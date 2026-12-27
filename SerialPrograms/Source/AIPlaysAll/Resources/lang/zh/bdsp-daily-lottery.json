@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll：Daily Lottery（晶灿钻石／明亮珍珠）每天在祝庆电视台抽奖。",
+ "Draw the lottery at Jubilife TV once a day, for as many days as you like. Experimental: not tried on a Switch yet.": "每天在祝庆电视台（Jubilife TV）抽奖一次，天数由你决定。实验性：尚未在 Switch 上试过。",
+ "<b>Before you start:</b><br>1. Go to the ground floor of Jubilife TV in Jubilife City, and stand in front of the woman at the lottery desk, so that A talks to her.<br>2. Start this program with the game on screen, and leave the Switch on. It draws once right away, and then once a day.<br>The clock of the Switch and the clock of this computer should show the same time. The program never changes the date: that gives no new draw, and it stops the daily events of the game for about a day.<br>The prize depends on how many digits match the ID No. of any Pokémon in your party or boxes. Pokémon that you got in trades help.": "<b>开始之前：</b><br>1. 前往祝庆市的祝庆电视台（Jubilife TV）一楼，站在抽奖柜台的女性面前，使按 A 就能与她对话。<br>2. 在显示游戏画面时开始此程序，并让 Switch 保持开机。程序会立即抽一次，之后每天抽一次。<br>Switch 的时钟应与这台电脑的时钟一致。程序绝不会更改日期：更改日期不会带来新的抽奖，还会让游戏的每日事件停止约一天。<br>奖品取决于中奖号码与你的队伍或盒子中任一宝可梦的 ID No. 有几位数字一致。通过交换得到的宝可梦会有帮助。",
+ "<b>Days:</b><br>How many draws to do, one a day. The first one is at the start.": "<b>天数：</b><br>要抽奖的次数，每天一次。第一次在开始时进行。",
+ "<b>Hour to Draw:</b><br>From the second day on, draw at this hour (0 - 23). The new day of the game begins at midnight.": "<b>抽奖时间（时）：</b><br>从第二天起，在这个小时（0～23）抽奖。游戏中新的一天从午夜开始。",
+ "<b>Minute to Draw:</b><br>Leave some minutes after midnight, in case the two clocks differ.": "<b>抽奖时间（分）：</b><br>请在午夜之后留出几分钟，以防两个时钟不一致。",
+ "<b>Save before Drawing:</b><br>Save the game before each draw.": "<b>抽奖前存档：</b><br>每次抽奖前存档。",
+ "<b>Save after Drawing:</b><br>Save the game after each draw, so that you keep the prize.": "<b>抽奖后存档：</b><br>每次抽奖后存档，以保住奖品。",
+ "Lottery Draw": "抽奖结果"
+}

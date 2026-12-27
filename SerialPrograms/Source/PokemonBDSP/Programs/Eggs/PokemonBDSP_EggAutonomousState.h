@@ -45,6 +45,7 @@ public:
         ShortcutDirectionOption& shortcut,
         Milliseconds travel_time_per_fetch,
         const Pokemon::StatsHuntIvJudgeFilterTable& filters,
+        std::string ability,    //  AIPlaysAll: as SummaryReader::read_ability() has it. Empty for any.
         uint8_t max_keepers,
         uint8_t existing_eggs_in_columns
     );
@@ -77,6 +78,10 @@ private:
     [[noreturn]] void process_error(const std::string& name, const char* message);
     void process_shiny(const ImageViewRGB32& screen);
 
+    //  AIPlaysAll: whether the Pokemon at the cursor in the box has the wanted ability.
+    //  This opens its summary and closes it again. Returns true if the ability can't be read.
+    bool has_wanted_ability();
+
 private:
     ProgramEnvironment& m_env;
     VideoStream& m_stream;
@@ -89,6 +94,7 @@ private:
     ShortcutDirectionOption& m_shortcut;
     Milliseconds m_travel_time_per_fetch;
     const Pokemon::StatsHuntIvJudgeFilterTable& m_filters;
+    std::string m_ability;
     uint8_t m_max_keepers;
 
     bool m_on_bike = true;

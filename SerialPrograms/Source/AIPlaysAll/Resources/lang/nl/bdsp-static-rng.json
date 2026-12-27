@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll: Static RNG (Brilliant Diamond en Shining Pearl) met Ramanas Park, de andere vaste Pokémon en de zwervers.",
+ "RNG manipulation for stationary, single-encounter Pokémon.<br>Experimental: not tried on a Switch yet.": "RNG-manipulatie voor Pokémon die op een vaste plek staan en die je maar één keer tegenkomt.<br>Experimenteel: nog niet op een Switch geprobeerd.",
+ "<b>Pokémon:</b><br>Where to save the game:<br>Azelf, Uxie, Dialga and Palkia: outside the cave or Spear Pillar.<br>Ramanas Park: in front of the empty pedestal, facing the camera, with the slate in the Bag. A slate for several Pokémon brings one of them at random.<br>The others: see \"Where You Meet It\" below. Rotom and Spiritomb: right in front of it, facing the camera.": "<b>Pokémon:</b><br>Waar je het spel opslaat:<br>Azelf, Uxie, Dialga en Palkia: buiten de grot of Spear Pillar.<br>Ramanas Park: voor het lege voetstuk, met je gezicht naar de camera en de plaat (slate) in de tas. Een plaat voor meerdere Pokémon brengt een willekeurige daarvan.<br>De andere: zie \"Waar je hem tegenkomt\" hieronder. Rotom en Spiritomb: er recht voor, met je gezicht naar de camera.",
+ "Where You Meet It": "Waar je hem tegenkomt",
+ "<b>From the save to the Pokémon:</b><br>Save where this works. Only people may be in sight there.": "<b>Van de save naar de Pokémon:</b><br>Sla op waar dit werkt. Er mogen daar alleen mensen in beeld zijn.",
+ "<b>Walk on for (milliseconds):</b><br>The Pokémon stops you, so too long is fine.": "<b>Loop door gedurende (milliseconden):</b><br>De Pokémon houdt je tegen, dus te lang is niet erg.",
+ "<b>The Pokémon is then:</b>": "<b>De Pokémon is dan:</b>",
+ "<b>A presses before the last one:</b><br>Count them once by hand. The last A press starts the battle, and that one is timed.": "<b>Keer A drukken vóór de laatste:</b><br>Tel ze één keer met de hand. De laatste druk op A start het gevecht, en die wordt getimed.",
+ "<b>People next to the Pokémon:</b><br>Count yourself, and anyone just off screen.": "<b>Mensen bij de Pokémon:</b><br>Tel jezelf mee, en iedereen net buiten beeld.",
+ "<b>Draw the eye box next to the Pokémon too:</b><br>The first time you stand there, the program waits until you have drawn it.": "<b>Teken ook het oogvak bij de Pokémon:</b><br>De eerste keer dat je daar staat, wacht het programma tot je het hebt getekend.",
+ "Second Eye Box Ready": "Tweede oogvak klaar",
+ "Eye Box Next to the Pokémon": "Oogvak bij de Pokémon"
+}

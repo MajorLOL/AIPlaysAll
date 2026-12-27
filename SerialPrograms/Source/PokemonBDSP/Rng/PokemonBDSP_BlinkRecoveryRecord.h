@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Common/Cpp/Time.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
@@ -37,8 +38,9 @@ std::string start_recovery_record(
     std::vector<std::unique_ptr<EyeBlinkWatcher>>& watchers
 );
 
-//  Writes each watcher's match scores, the blinks read, and a summary. Does nothing if
-//  "folder" is empty.
+//  Writes each watcher's match scores, the blinks read, and a summary.
+//  "extra" adds lines to the summary, as name and value.
+//  Does nothing if "folder" is empty.
 void write_recovery_record(
     SingleSwitchProgramEnvironment& env,
     const std::string& folder,
@@ -49,7 +51,8 @@ void write_recovery_record(
     const std::string& reason,
     const std::string& state_kind,
     const Pokemon::Xorshift128State& state,
-    const std::vector<uint8_t>& slots
+    const std::vector<uint8_t>& slots,
+    const std::vector<std::pair<std::string, std::string>>& extra = {}
 );
 
 //  Where a state's predicted blinks and the blinks read disagree, for the log.

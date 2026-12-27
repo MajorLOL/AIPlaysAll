@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll: Static RNG（ブリリアントダイヤモンド・シャイニングパール）。ハマナスパーク、ほかの固定シンボルのポケモン、徘徊するポケモンに対応。",
+ "RNG manipulation for stationary, single-encounter Pokémon.<br>Experimental: not tried on a Switch yet.": "決まった場所で一度だけ出会えるポケモンの乱数調整です。<br>実験的：Switchではまだ試していません。",
+ "<b>Pokémon:</b><br>Where to save the game:<br>Azelf, Uxie, Dialga and Palkia: outside the cave or Spear Pillar.<br>Ramanas Park: in front of the empty pedestal, facing the camera, with the slate in the Bag. A slate for several Pokémon brings one of them at random.<br>The others: see \"Where You Meet It\" below. Rotom and Spiritomb: right in front of it, facing the camera.": "<b>ポケモン：</b><br>セーブする場所：<br>アグノム（Azelf）、ユクシー（Uxie）、ディアルガ（Dialga）、パルキア（Palkia）：洞窟ややりのはしらの外。<br>ハマナスパーク（Ramanas Park）：石板をバッグに入れ、何も置かれていない台座の前でカメラのほうを向く。複数のポケモンに対応する石板では、そのうちの1匹がランダムに現れます。<br>そのほか：下の「出会う場所」を見てください。ロトム（Rotom）とミカルゲ（Spiritomb）：すぐ前でカメラのほうを向く。",
+ "Where You Meet It": "出会う場所",
+ "<b>From the save to the Pokémon:</b><br>Save where this works. Only people may be in sight there.": "<b>セーブした場所からポケモンまで：</b><br>この方法で行ける場所でセーブしてください。そこでは画面に人だけが見えるようにしてください。",
+ "<b>Walk on for (milliseconds):</b><br>The Pokémon stops you, so too long is fine.": "<b>さらに歩く時間（ミリ秒）：</b><br>ポケモンの前で止まるので、長すぎても問題ありません。",
+ "<b>The Pokémon is then:</b>": "<b>そのときのポケモンの位置：</b>",
+ "<b>A presses before the last one:</b><br>Count them once by hand. The last A press starts the battle, and that one is timed.": "<b>最後の1回より前にAボタンを押す回数：</b><br>一度、手で数えてください。最後のAボタンでバトルが始まり、そのタイミングを合わせます。",
+ "<b>People next to the Pokémon:</b><br>Count yourself, and anyone just off screen.": "<b>ポケモンの近くにいる人の数：</b><br>自分と、画面のすぐ外にいる人も数えてください。",
+ "<b>Draw the eye box next to the Pokémon too:</b><br>The first time you stand there, the program waits until you have drawn it.": "<b>ポケモンの近くでも目の枠を描く：</b><br>初めてそこに立ったとき、枠を描き終えるまでプログラムが待ちます。",
+ "Second Eye Box Ready": "2つ目の目の枠の準備完了",
+ "Eye Box Next to the Pokémon": "ポケモンの近くでの目の枠"
+}

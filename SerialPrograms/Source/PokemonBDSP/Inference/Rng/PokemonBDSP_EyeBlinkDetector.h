@@ -94,8 +94,12 @@ public:
 
     void discard_before(WallClock keep_from);
 
-    //  Remove the tracking box from the overlay, for while the eye is covered. It comes
-    //  back once the eye is matched again.
+    //  Put another watcher's samples ahead of this one's, when the same eye is watched in a new box.
+    //  Samples from the same time or later than this watcher's first are left out.
+    void add_earlier_samples(const std::vector<BlinkMatchSample>& earlier);
+
+    //  Remove the tracking box from the overlay, for while the eye is covered.
+    //  It comes back once the eye is matched again.
     void hide_tracking_box();
 
     //  Developer aid: also save every frame's search region, at reference scale,

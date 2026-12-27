@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll：Static RNG（晶灿钻石、明亮珍珠），支持玫瑰公园、其他固定位置的宝可梦和游走的宝可梦。",
+ "RNG manipulation for stationary, single-encounter Pokémon.<br>Experimental: not tried on a Switch yet.": "对固定位置、只能遇到一次的宝可梦进行乱数。<br>实验性：尚未在 Switch 上试过。",
+ "<b>Pokémon:</b><br>Where to save the game:<br>Azelf, Uxie, Dialga and Palkia: outside the cave or Spear Pillar.<br>Ramanas Park: in front of the empty pedestal, facing the camera, with the slate in the Bag. A slate for several Pokémon brings one of them at random.<br>The others: see \"Where You Meet It\" below. Rotom and Spiritomb: right in front of it, facing the camera.": "<b>宝可梦：</b><br>在哪里存档：<br>亚克诺姆（Azelf）、由克希（Uxie）、帝牙卢卡（Dialga）和帕路奇亚（Palkia）：洞窟或枪之柱外面。<br>玫瑰公园（Ramanas Park）：站在空的台座前，面向镜头，包包里带着石板。对应多只宝可梦的石板会随机出现其中一只。<br>其他：见下方的“遇到它的地点”。洛托姆（Rotom）和花岩怪（Spiritomb）：站在它正前方，面向镜头。",
+ "Where You Meet It": "遇到它的地点",
+ "<b>From the save to the Pokémon:</b><br>Save where this works. Only people may be in sight there.": "<b>从存档处到宝可梦：</b><br>请在能这样走到的地方存档。那里的画面中只能有人物。",
+ "<b>Walk on for (milliseconds):</b><br>The Pokémon stops you, so too long is fine.": "<b>继续走的时间（毫秒）：</b><br>宝可梦会挡住你，所以时间太长也没关系。",
+ "<b>The Pokémon is then:</b>": "<b>这时宝可梦在：</b>",
+ "<b>A presses before the last one:</b><br>Count them once by hand. The last A press starts the battle, and that one is timed.": "<b>最后一次之前按 A 的次数：</b><br>请先手动数一次。最后一次按 A 会开始对战，程序会对准这一次的时机。",
+ "<b>People next to the Pokémon:</b><br>Count yourself, and anyone just off screen.": "<b>宝可梦旁边的人数：</b><br>把自己算上，刚好在画面外的人也要算。",
+ "<b>Draw the eye box next to the Pokémon too:</b><br>The first time you stand there, the program waits until you have drawn it.": "<b>在宝可梦旁边也画出眼睛框：</b><br>第一次站到那里时，程序会等你画好。",
+ "Second Eye Box Ready": "第二个眼睛框已就绪",
+ "Eye Box Next to the Pokémon": "宝可梦旁边的眼睛框"
+}

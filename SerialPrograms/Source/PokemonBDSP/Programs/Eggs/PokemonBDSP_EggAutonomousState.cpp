@@ -5,7 +5,9 @@
  */
 
 #include <cmath>
+#include "CommonFramework/Exceptions/FatalProgramException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/ImageTools/ImageDiff.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
@@ -18,6 +20,8 @@
 #include "Pokemon/Pokemon_Notification.h"
 #include "PokemonBDSP/PokemonBDSP_Settings.h"
 #include "PokemonBDSP/Inference/PokemonBDSP_DialogDetector.h"
+#include "PokemonBDSP/Inference/PokemonBDSP_SummaryReader.h"
+#include "PokemonBDSP/Inference/BoxSystem/PokemonBDSP_BoxDetector.h"
 #include "PokemonBDSP/Inference/BoxSystem/PokemonBDSP_BoxGenderDetector.h"
 #include "PokemonBDSP/Inference/BoxSystem/PokemonBDSP_BoxNatureDetector.h"
 #include "PokemonBDSP/Inference/BoxSystem/PokemonBDSP_BoxShinyDetector.h"
@@ -102,6 +106,7 @@ EggAutonomousState::EggAutonomousState(
     ShortcutDirectionOption& shortcut,
     Milliseconds travel_time_per_fetch,
     const StatsHuntIvJudgeFilterTable& filters,
+    std::string ability,
     uint8_t max_keepers,
     uint8_t existing_eggs_in_columns
 )
@@ -114,6 +119,7 @@ EggAutonomousState::EggAutonomousState(
     , m_shortcut(shortcut)
     , m_travel_time_per_fetch(travel_time_per_fetch)
     , m_filters(filters)
+    , m_ability(std::move(ability))
     , m_max_keepers(max_keepers)
     , m_eggs_in_column(existing_eggs_in_columns)
 {}
@@ -154,6 +160,107 @@ void EggAutonomousState::process_shiny(const ImageViewRGB32& screen){
         false, true, {{{}, ShinyType::UNKNOWN_SHINY}}, std::nan(""),
         screen
     );
+}
+
+
+bool EggAutonomousState::has_wanted_ability(){
+    if (m_ability.empty()){
+        return true;
+    }
+    m_stream.log("Everything else fits. Looking up the ability...");
+
+    const size_t MAX_PAGES = 8;
+
+    //  Whether the panel of the box shows the same IVs and nature on both screens.
+    //  Row by row, since one other word is lost in the whole panel.
+    auto same_pokemon = [](const ImageViewRGB32& x, const ImageViewRGB32& y){
+        for (int row = 0; row < 7; row++){
+            const ImageFloatBox text(0.785, 0.196 + row * 0.0529, 0.200, 0.0515);
+            if (ImageMatch::pixel_RMSD(extract_box_reference(x, text), extract_box_reference(y, text)) > 25){
+                return false;
+            }
+        }
+        return true;
+    };
+
+    BoxDetector box;
+    BoxShinyDetector panel;
+    SummaryReader reader;
+
+    m_context.wait_for_all_requests();
+    const VideoSnapshot before = m_stream.video().snapshot();
+
+    //  Nothing is released if this gets lost: the program stops there.
+    //  This must not reset the game, since the right baby may be in the party.
+    auto stop = [&](const std::string& what){
+        m_stats.m_errors++;
+        m_env.update_stats();
+        throw_and_log<FatalProgramException>(
+            m_stream.logger(), ErrorReportMode::SEND_ERROR_REPORT,
+            what + " The program stopped here, so that nothing is lost. "
+            "This hatched Pokemon fits everything but the ability, which is not known.",
+            m_stream
+        );
+    };
+
+    //  Open the summary: it is the second option.
+    pbf_press_button(m_context, BUTTON_ZL, 160ms, 840ms);
+    pbf_move_right_joystick(m_context, {0, -1}, 160ms, 840ms);
+    pbf_press_button(m_context, BUTTON_ZL, 160ms, 2000ms);
+    m_context.wait_for_all_requests();
+
+    //  Go to its page Pokemon Skills. It does not matter on which page it opens.
+    VideoSnapshot screen;
+    bool found = false;
+    for (size_t c = 0; c < MAX_PAGES && !found; c++){
+        screen = m_stream.video().snapshot();
+        if (!screen || box.detect(screen)){
+            stop("The summary did not open.");
+        }
+        found = reader.is_skills_page(screen);
+        if (!found){
+            pbf_press_dpad(m_context, DPAD_RIGHT, 100ms, 1500ms);
+            m_context.wait_for_all_requests();
+        }
+    }
+    if (!found){
+        stop("The page Pokemon Skills of the summary was not found.");
+    }
+
+    std::string ability;
+    for (size_t c = 0; c < 3 && ability.empty(); c++){
+        m_context.wait_for(500ms);
+        screen = m_stream.video().snapshot();
+        if (screen){
+            ability = reader.read_ability(m_stream.logger(), m_language, screen);
+        }
+    }
+
+    //  Back to the box, with the cursor on the same Pokemon.
+    pbf_press_button(m_context, BUTTON_B, 160ms, 1840ms);
+    m_context.wait_for_all_requests();
+    bool returned = false;
+    for (size_t c = 0; c < 20 && !returned; c++){
+        screen = m_stream.video().snapshot();
+        returned = screen && box.detect(screen) && panel.is_panel(screen) && same_pokemon(before, screen);
+        if (!returned){
+            m_context.wait_for(500ms);
+        }
+    }
+    if (!returned){
+        stop("The box did not come back after the summary.");
+    }
+
+    if (ability.empty()){
+        m_stream.log("Could not read the ability. Keeping this Pokemon.", COLOR_RED);
+        return true;
+    }
+    if (ability != m_ability){
+        m_stream.log("The ability is " + ability + " instead of " + m_ability + ".", COLOR_PURPLE);
+        return false;
+    }
+    m_stream.log("The ability is " + ability + ".", COLOR_BLUE);
+    return true;
 }
 
 
@@ -225,6 +332,12 @@ bool EggAutonomousState::process_party(){
         NatureReader::Results nature = nature_detector.read(m_stream.logger(), screen);
 
         StatsHuntAction action = m_filters.get_action(shiny, gender, nature.nature, IVs);
+
+        //  AIPlaysAll: the ability takes a look at the summary, so only if everything else fits.
+        //  Shinies stay, whatever their ability is.
+        if (!shiny && action != StatsHuntAction::Discard && !has_wanted_ability()){
+            action = StatsHuntAction::Discard;
+        }
 
         switch (action){
         case StatsHuntAction::StopProgram:

@@ -1,0 +1,20 @@
+{
+ "@what": "AIPlaysAll: Trainer ID RNG（ブリリアントダイヤモンド・シャイニングパール）は、希望のID No.で新しいゲームを始めます。",
+ "Start a new game with the ID No. that you want, by watching Munchlax blink in the intro. Experimental: not tried on a Switch yet.": "オープニングのゴンベのまばたきを観察して、希望のID No.で新しいゲームを始めます。実験的：Switchではまだ試していません。",
+ "<b>How it works:</b><br>Only for a user without a save. The program never saves, but it closes the game, and with a save the game would then go on with that save.<br>1. Start a new game. Press A until the last text before you choose how you look: Munchlax is on screen and the text box has no arrow in its corner. Start this program there.<br>2. It watches Munchlax blink. After about ten minutes it knows every ID No. that is coming. If the ones you want are too far away, it closes the game and begins again.<br>3. At the right moment it picks your look and stops where you type your name. Type it, and answer Yes at once: Munchlax may blink again while you wait. Don't answer No, that changes your ID.<br>4. See the ID No. in the summary of your starter. Is it another one? Then run SID Finder there: it says how many advances after the seeds your ID was made. The log of this program says what to do with that number.": "<b>使い方：</b><br>セーブのないユーザー専用です。プログラムはセーブしませんが、ゲームを終了します。セーブがあると、ゲームはそのセーブの続きから始まってしまいます。<br>1. 新しいゲームを始めます。見た目を選ぶ直前の最後のメッセージまでAを押してください。画面にゴンベがいて、メッセージの枠の隅に矢印がない場面です。そこでこのプログラムを開始します。<br>2. ゴンベのまばたきを観察します。約10分後には、これから出るすべてのID No.がわかります。希望の番号が遠すぎる場合は、ゲームを終了して最初からやり直します。<br>3. ちょうどよいタイミングで見た目を選び、名前の入力画面で停止します。名前を入力し、すぐに「Yes（はい）」と答えてください。待っている間にゴンベがまたまばたきすることがあります。「No（いいえ）」と答えるとIDが変わるので、選ばないでください。<br>4. 最初のポケモンの「つよさをみる」でID No.を確認してください。違う番号の場合は、その画面でSID Finderを開始します。シードから何消費後にIDが作られたかがわかります。その数の使い方は、このプログラムのログに表示されます。",
+ "<b>ID No.s you want:</b><br>Six digits each, with a comma between them. The more there are, the sooner one comes.": "<b>希望のID No.：</b><br>それぞれ6桁で、カンマで区切ってください。多いほど早く見つかります。",
+ "<b>Six times the same digit:</b><br>Such as 777777.": "<b>同じ数字が6つ：</b><br>例：777777。",
+ "<b>Six digits in a row:</b><br>Such as 123456 or 987654.": "<b>連続する6つの数字：</b><br>例：123456、987654。",
+ "<b>The same from back to front:</b><br>Such as 123321.": "<b>前から読んでも後ろから読んでも同じ：</b><br>例：123321。",
+ "<b>At most two different digits:</b><br>Such as 122121.": "<b>数字は2種類まで：</b><br>例：122121。",
+ "<b>Below 1000:</b><br>000000 to 000999.": "<b>1000未満：</b><br>000000から000999まで。",
+ "<b>Your look, steps to the right:</b><br>How often to press right, from the look that the game points at first.": "<b>見た目、右へ動かす回数：</b><br>ゲームが最初に指している見た目から、右を押す回数です。",
+ "<b>Your look, steps down:</b><br>How often to press down.": "<b>見た目、下へ動かす回数：</b><br>下を押す回数です。",
+ "<b>Restarts:</b><br>Close the game and begin again at most this often. 0 = never: then it waits for the first ID No. that you want, even if that takes days.": "<b>やり直しの回数：</b><br>ゲームを終了して最初からやり直す回数の上限です。0 = やり直さない：何日かかっても、希望のID No.が出るまで待ちます。",
+ "<b>Longest wait (minutes):</b><br>Begin again when the first ID No. that you want is farther away than this. 0 = let the program choose what is fastest on average.": "<b>最長の待ち時間（分）：</b><br>希望のID No.がこれより先にしかない場合は、最初からやり直します。0 = 平均して最も早くなる時間をプログラムが選びます。",
+ "<b>What makes the ID:</b><br>The guides don't agree. The moment to press is the same for all three, but the later ones need a longer pause between two blinks. Choose a later one if your ID is sometimes right and sometimes not.": "<b>IDが決まる操作：</b><br>ガイドによって説明が違います。押すタイミングは3つとも同じですが、後の操作ほど、まばたきとまばたきの間隔が長い必要があります。IDが合ったり合わなかったりする場合は、後のものを選んでください。",
+ "<b>ID advances correction:</b><br>How many advances later than planned the game makes your ID. After a try, the log and SID Finder tell you what to fill in.": "<b>IDの消費数の補正：</b><br>予定より何消費遅れてIDが作られるかです。一度試すと、ログとSID Finderで入力する数がわかります。",
+ "<b>Wait after the blink:</b><br>From the blink to the A that opens the looks.": "<b>まばたき後の待ち時間：</b><br>まばたきから、見た目の選択を開くAまでの時間です。",
+ "<b>Time to open the looks:</b><br>From that A until a look can be picked.": "<b>見た目の選択が開くまでの時間：</b><br>そのAから、見た目を選べるようになるまでの時間です。",
+ "Look Picked": "見た目の選択完了"
+}
