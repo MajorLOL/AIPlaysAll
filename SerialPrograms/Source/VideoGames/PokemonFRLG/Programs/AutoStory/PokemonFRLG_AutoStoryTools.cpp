@@ -404,6 +404,15 @@ void wait_for_still_screen(StoryRuntime& rt){
     wait_until(rt.console, rt.context, 1000ms, { stable });
 }
 
+//  A computer that stands still for a moment gives no new pictures, and the
+//  player walks on: the board holds the button by itself. After the time of
+//  two tiles between two pictures (half a second walking, a quarter running),
+//  the video can take one tile for another on ground that repeats itself (a
+//  forest, a cave).
+Milliseconds video_gap(double frames_per_tile){
+    return frames_to_ms(2 * frames_per_tile);
+}
+
 //  Walks one right after the other: the video of the walk before saw the
 //  player stand still at its end (150 ms without the map moving), and the
 //  program has done nothing since. Then there is nothing to wait for: the
@@ -451,6 +460,7 @@ struct RunAttempt{
     bool lost = false;      //  The video lost the map on the way.
     bool lost_early = false;    //  ... so early that no step can have been made then.
     bool on_turn = false;       //  ... on the turn in place before the step.
+    bool gap = false;       //  The video missed a part of the run (video_gap()).
     RunEvent event = RunEvent::NONE;
     std::string video;      //  What the video tracker saw.
     //  The screen before the run (with the video check), to measure later
@@ -485,6 +495,7 @@ RunAttempt attempt_moves(
     BlackScreenWatcher battle_starting(COLOR_RED);
     WalkTracker tracker(direction, frames / tiles_per_move);
     tracker.plan(moves * tiles_per_move * AutoStoryScroll::TILE_PIXELS);
+    const Milliseconds gap_from = video_gap(frames / tiles_per_move);
     //  Text boxes count when they appear with the player standing, not when
     //  the place looks like one (the white bottom of the S.S. Anne
     //  corridors), all the time or as it comes into view.
@@ -655,7 +666,15 @@ RunAttempt attempt_moves(
         //  The video lags behind the game: keep watching until the player
         //  is seen standing still.
         tracker.stop_when_still(150ms);
-        if (wait_until(rt.console, rt.context, 700ms, { tracker }) == 0 && !dark &&
+        int still = wait_until(rt.console, rt.context, 700ms, { tracker });
+        if (still < 0 && tracker.tracker().tiles() != moves * tiles_per_move &&
+            tracker.last_picture_age() >= gap_from
+        ){
+            //  No new picture since the middle of the run: the next one
+            //  tells where it ended.
+            still = wait_until(rt.console, rt.context, 3000ms, { tracker });
+        }
+        if (still == 0 && !dark &&
             tracker.tracker().reliable() &&
             tracker.tracker().pixels() % AutoStoryScroll::TILE_PIXELS == 0
         ){
@@ -666,7 +685,23 @@ RunAttempt attempt_moves(
         }
     }
     const AutoStoryScroll::Tracker& t = tracker.tracker();
+    //  (In the dark the video does not count the steps anyway.)
+    result.gap = !dark && tracker.longest_gap() >= gap_from;
+    if (result.gap && result.event == RunEvent::NONE && !dialog.on_at_start()){
+        //  A text box may have stopped the player while there was no picture
+        //  (a trainer's words, a REPEL that wore off). One that is there
+        //  right after the gap is no proof on its own ("dialog" takes it for
+        //  scenery that came into view), but with the player standing, one
+        //  that stays is asked about.
+        WhiteDialogWatcher words(COLOR_RED);
+        if (wait_until(rt.console, rt.context, 600ms, { words }) == 0){
+            result.event = RunEvent::DIALOG;
+        }
+    }
     result.video = t.summary();
+    if (result.gap){
+        result.video += ", no picture for " + std::to_string(tracker.longest_gap().count()) + " ms";
+    }
     result.pixels = t.pixels();
     result.frames = t.frames();
     result.unsure = t.unsure_frames();
@@ -693,10 +728,16 @@ RunAttempt attempt_moves(
         //  A battle or a trainer stopped the player. The video saw up to
         //  that moment: the best guess there is, even unsure.
         result.moves = std::max(0, (tiles + tiles_per_move / 2) / tiles_per_move);
-        result.measured = t.reliable();
+        result.measured = t.reliable() && !result.gap;
     }else if (AutoStoryScroll::counts_run(t.lost(), t.reliable(), t.flashes())){
         result.moves = std::max(0, (tiles + tiles_per_move / 2) / tiles_per_move);
         result.measured = true;
+        if (result.gap && result.moves != moves){
+            //  The video missed a part of it, and nothing stopped the run:
+            //  it went on as timed.
+            result.moves = moves;
+            result.measured = false;
+        }
     }else{
         //  The picture changed on the way without a battle (a fade, a text
         //  box), or has too little detail (open water, darkness), or was
@@ -1814,7 +1855,15 @@ bool walk_run(
         if (!story_take_picture(rt, now)){
             return Looked::UNCLEAR;
         }
-        const AutoStoryPlace::Place place = AutoStoryPlace::find_place(now, rt.run_end_map, x, y);
+        //  Anywhere on this run and up to 4 tiles around it, not only near the
+        //  expected tile: when the computer missed a part of the run, the
+        //  count is off by all of that. (Indigo Plateau, 27 December 2026: the
+        //  player stood at the end of a run of 9 that was counted as 0. Up to
+        //  4 tiles from its start nothing fitted better than 0.191; on that
+        //  tile the map fits exactly.)
+        const AutoStoryPlace::Place place = AutoStoryPlace::find_place_on_run(
+            now, rt.run_end_map, x, y, dx, dy, (int)count - remaining, remaining
+        );
         rt.console.log(
             "Place on the map: expected " + rt.run_end_map + " (" + std::to_string(x) + ", " + std::to_string(y) +
             "), the player is " + place.summary()
@@ -1904,6 +1953,11 @@ bool walk_run(
             );
         }
         int made = a.moves;
+        if (scene_at_end && a.gap && a.event == RunEvent::DIALOG && moves == remaining){
+            //  The video missed a part of the way to the trigger, and there
+            //  is a text box: the scene's.
+            made = moves;
+        }
         if (leg.dark && !a.measured && (a.event != RunEvent::NONE || a.lost)){
             //  The step was made: battles and trainers start at its end.
             //  Unless the screen changed before it could be over: then it
@@ -2001,6 +2055,13 @@ bool walk_run(
             }
             return false;
         }
+        if (warp_at_end && remaining == 0 && a.lost && a.gap && a.event == RunEvent::NONE &&
+            look_at_place() != Looked::UNCLEAR
+        ){
+            //  The video missed the run, and the map of before is still there:
+            //  no warp yet.
+            continue;
+        }
         if (warp_at_end && remaining == 0 &&
             (a.event == RunEvent::BATTLE_START || a.lost)
         ){
@@ -2066,6 +2127,7 @@ bool walk_run(
         const bool no_step_at_all = a.lost && a.video_moves == 0 &&
             std::abs(a.pixels) < AutoStoryScroll::TILE_PIXELS / 2 &&
             a.unsure * 2 < a.frames;
+        int not_seen = 0;       //  moves that were timed, and taken as not made here
         if (a.event == RunEvent::NONE && a.lost && (encounters || no_step_at_all) && track && !leg.dark &&
             !(warp_at_end && remaining == 0) && !(scene_at_end && remaining == 0)
         ){
@@ -2082,8 +2144,9 @@ bool walk_run(
                     std::to_string(made) + " as timed.",
                     COLOR_ORANGE
                 );
-                remaining += made - seen;
-                rt.steps -= (uint64_t)(made - seen) * (uint64_t)tiles_per_move;
+                not_seen = made - seen;
+                remaining += not_seen;
+                rt.steps -= (uint64_t)not_seen * (uint64_t)tiles_per_move;
                 made = seen;
             }
             a.event = RunEvent::SCREEN_CHANGED;
@@ -2122,6 +2185,26 @@ bool walk_run(
                 battle = story_battle(rt, StoryBattleKind::TRAINER, label);
             }else if (ret >= 0){
                 battle = story_battle(rt, battle_kind, label);
+            }else if (not_seen > 0 && !surf && run.kind != RunKind::JUMP){
+                //  Nothing in the game stopped the run then: it was the video
+                //  that missed it. The board holds the button by itself, so
+                //  the run went on as timed. The looks below check that.
+                //  (Indigo Plateau, 27 December 2026: the computer stood still
+                //  for a second, "Walked down: 9 of 9 (video unsure) - 0 px, 5
+                //  frames, screen changed" was counted as 0, and from the end
+                //  of the run the player was sent 9 tiles further, against a
+                //  pillar, until the failure. Route 10, 13 December 2026: the
+                //  same with a run of 2, and the route went on 2 tiles beside
+                //  the gap in the fence.)
+                rt.console.log(
+                    "The screen changed but no battle came: nothing stopped the run. Counting " +
+                    std::to_string(not_seen) + (not_seen == 1 ? " move" : " moves") + " that the video did not show.",
+                    COLOR_ORANGE
+                );
+                made += not_seen;
+                remaining -= not_seen;
+                rt.steps += (uint64_t)not_seen * (uint64_t)tiles_per_move;
+                a.event = RunEvent::NONE;
             }else{
                 rt.console.log("The screen changed but no battle came. Walking on.", COLOR_ORANGE);
             }
@@ -2142,7 +2225,8 @@ bool walk_run(
         //  Center "Ran right: 7 of 7 (video unsure) - 107 px, screen
         //  changed" where every other time it was 6 of 7 and one more step;
         //  the run up then hit the Mart, 3 times from the same save.)
-        const bool timed_after_change = a.event == RunEvent::NONE && a.lost && !a.measured &&
+        //  Or the video missed a part of the run (see video_gap()).
+        const bool timed_after_change = a.event == RunEvent::NONE && (a.lost || a.gap) && !a.measured &&
             made == moves && track && !leg.dark && !surf && run.kind != RunKind::JUMP;
         if (timed_after_change){
             unsure_stop = true;
@@ -2154,8 +2238,9 @@ bool walk_run(
             //  is at most one more, so the check looks only that far. (A
             //  long run stopped early, up or down, was never checked: "2 of
             //  14" on Cerulean Cave B1F was really 1, and the route went on
-            //  a row too low into a wall.)
-            const int reach = (std::min(moves, made + 1) + 1) * tiles_per_move;
+            //  a row too low into a wall.) Unless the video missed a part of
+            //  it: anywhere on the run then.
+            const int reach = ((a.gap ? moves : std::min(moves, made + 1)) + 1) * tiles_per_move;
             AutoStoryScroll::Screen now;
             AutoStoryScroll::TileOffset offset;
             bool looked = false;
@@ -2220,7 +2305,8 @@ bool walk_run(
                 AutoStoryScroll::TILE_PIXELS / tiles_per_move;
             off = std::clamp(made - seen_tiles, 1, 3);
             rt.console.log(
-                "The screen changed on the way and the look after it did not tell: maybe " +
+                std::string(a.lost ? "The screen changed" : "The video stood still") +
+                " on the way and the look after it did not tell: maybe " +
                 std::to_string(off) + (off == 1 ? " tile" : " tiles") + " short.",
                 COLOR_ORANGE
             );
@@ -2236,11 +2322,14 @@ bool walk_run(
         if (trainer_came(battle)){
             return false;
         }
-        if (off != 0 && remaining == 0){
+        if (off != 0 && (remaining == 0 || a.gap)){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
             //  after Zapdos: 2 tiles too far left, and the run down missed
             //  the gap in the fence.)
+            //  Also halfway, when the video missed a part of what was walked
+            //  before something stopped the run: the count can be off by all
+            //  of that part.
             Looked looked;
             do{
                 looked = look_at_place();
