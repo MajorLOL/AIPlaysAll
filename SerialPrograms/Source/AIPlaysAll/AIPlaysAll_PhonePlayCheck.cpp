@@ -278,8 +278,10 @@ public:
             }
             return keys;
         };
-        const std::string GENERAL = "ABOUT ALLOW_HOME GOAL LIVE MAX_ACTIONS MAX_COST MCP_IDLE MCP_PORT MODEL ";
-        const std::string END = "PICTURE PLAYER RULES SETUP_TEXT TEXT_LANGUAGE ";
+        const char* const KEPT[] = {
+            "ABOUT", "ALLOW_HOME", "ALOUD", "GOAL", "LIVE", "MAX_ACTIONS", "MAX_COST", "MCP_IDLE", "MCP_PORT", "MODEL",
+            "ORDERS", "PICTURE", "PLAYER", "RULES", "SETUP_TEXT", "TEXT_LANGUAGE",
+        };
 
         const std::unique_ptr<PanelDescriptor> go = make_pokemon_go_claude_plays();
         const PanelListDescriptor::ProgramPanel any = AndroidList().make_program_panel("AI Plays");
@@ -293,13 +295,12 @@ public:
                 failures += "a program that is none\n";
                 continue;
             }
-            std::string keys = keys_of(*program);
-            //  (What every program has is not of interest here.)
-            const size_t notifications = keys.find("NOTIFICATIONS ");
-            if (notifications != std::string::npos){
-                keys.erase(notifications, 14);
+            //  (A setting that comes with every game of AI Plays may be new here.)
+            const std::string keys = " " + keys_of(*program);
+            for (const char* name : KEPT){
+                check(keys.find(std::string(" ") + name + " ") != std::string::npos, one->identifier() + ": no " + name + " in" + keys);
             }
-            check(keys == GENERAL + END, one->identifier() + ": its settings are " + keys);
+            check(keys.find(" TOPIC ") == std::string::npos, one->identifier() + ": a list of subjects that it does not have");
             const JsonValue json = program->make_instance()->to_json();
             const JsonObject& object = json.to_object_throw();
             const auto text = [&](const char* key){ const JsonValue* value = object.get_value(key); return value == nullptr ? std::string("-") : value->to_string_default("?"); };
