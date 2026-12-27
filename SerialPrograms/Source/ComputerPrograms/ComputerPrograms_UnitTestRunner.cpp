@@ -69,6 +69,7 @@
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
+#include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
@@ -195,6 +196,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_ButtonWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
+    AIPlaysAll::add_tests_Packages(ret);
     AIPlaysAll::add_tests_Switch2Wireless(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
