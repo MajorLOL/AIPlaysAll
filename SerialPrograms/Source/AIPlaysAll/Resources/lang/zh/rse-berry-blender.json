@@ -1,0 +1,9 @@
+{
+    "<b>Before you start:</b> stand in front of a Berry Blender with people around it, facing it, with a Pokéblock Case that has room, and the berries in the bag. Your capture card should give 60 pictures a second.<br>The program takes the berries from the bag, presses A when the arrow is on your marker and answers the questions. In the first turns, when the arrow is slow, it learns the delay of your picture and controller. A blended berry is gone. Nothing is saved, not by the program and not by the game: save yourself afterwards.<br><br>Experimental: tested against a drawn game, not on a console yet. Not for the Japanese games.": "<b>开始之前：</b>站在周围有人的树果混合器前，面向它。需要有空位的宝可方块盒，并且背包里有树果。采集卡应每秒提供 60 帧画面。<br>程序会从背包里选取树果，在指针指到你的标记时按 A，并回答问题。最初几圈指针很慢，程序会借此学习画面和手柄的延迟。混合过的树果会消失。程序和游戏都不会存档：之后请自己存档。<br><br>实验性：只在绘制的游戏上测试过，还没有在主机上测试。不适用于日文版游戏。",
+    "Blend berries in the order you choose, with an A at the right moment. (experimental)": "按你选择的顺序混合树果，并在合适的时机按 A。（实验性）",
+    "<b>Berries:</b><br>They are blended from top to bottom. A berry that is not in the bag is skipped.": "<b>树果：</b><br>从上到下依次混合。背包里没有的树果会跳过。",
+    "Berry": "树果",
+    "Times": "次数",
+    "<b>Start Over:</b><br>At the end of the list, go on with the first berry until none of them is left.": "<b>重新开始：</b><br>到列表末尾后，从第一种树果继续，直到全部用完。",
+    "<b>Delay (milliseconds):</b><br>From pressing A until it shows in the picture. The program learns this and writes it here for the next time.": "<b>延迟（毫秒）：</b><br>从按下 A 到画面上出现反应的时间。程序会学习它，并写在这里供下次使用。"
+}

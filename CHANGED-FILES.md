@@ -1483,6 +1483,18 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Ruby, Sapphire and Emerald: RNG, IDs, eggs, the lottery and the Berry Blender (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_CatchRng.cpp`, `PokemonRSE_CatchRng.h`, `PokemonRSE_EggCore.cpp`, `PokemonRSE_EggCore.h`, `PokemonRSE_EggPlanner.cpp`, `PokemonRSE_EggPlanner.h`, `PokemonRSE_EggRng.cpp`, `PokemonRSE_EggRng.h`, `PokemonRSE_EggTiming.cpp`, `PokemonRSE_EggTiming.h`, `PokemonRSE_Lottery.cpp`, `PokemonRSE_Lottery.h`, `PokemonRSE_LotteryCore.cpp`, `PokemonRSE_LotteryCore.h`, `PokemonRSE_Lottery_Tests.cpp`, `PokemonRSE_Lottery_Tests.h`, `PokemonRSE_RngCore.cpp`, `PokemonRSE_RngCore.h`, `PokemonRSE_RngData.h` (generated), `PokemonRSE_RngOptions.cpp`, `PokemonRSE_RngOptions.h`, `PokemonRSE_RngSession.cpp`, `PokemonRSE_RngSession.h`, `PokemonRSE_RngStatics.cpp`, `PokemonRSE_RngStatics.h`, `PokemonRSE_RngTiming.cpp`, `PokemonRSE_RngTiming.h`, `PokemonRSE_Rng_Tests.cpp`, `PokemonRSE_Rng_Tests.h`, `PokemonRSE_SidFinder.cpp`, `PokemonRSE_SidFinder.h`, `PokemonRSE_StarterRng.cpp`, `PokemonRSE_StarterRng.h`, `PokemonRSE_StaticRng.cpp`, `PokemonRSE_StaticRng.h`, `PokemonRSE_TrainerIdFinder.cpp`, `PokemonRSE_TrainerIdFinder.h`, `PokemonRSE_TrainerIds.cpp`, `PokemonRSE_TrainerIds.h`, `PokemonRSE_WildRng.cpp`, `PokemonRSE_WildRng.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender.cpp`, `PokemonRSE_BerryBlender.h`, `PokemonRSE_BerryBlender_Tests.cpp`, `PokemonRSE_BerryBlender_Tests.h`, `PokemonRSE_BlenderBerryTable.cpp`, `PokemonRSE_BlenderBerryTable.h`, `PokemonRSE_BlenderTiming.cpp`, `PokemonRSE_BlenderTiming.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_BlenderDetector.cpp`, `PokemonRSE_BlenderDetector.h`, `PokemonRSE_DigitReader.cpp`, `PokemonRSE_DigitReader.h`, `PokemonRSE_NewGameScreens.cpp`, `PokemonRSE_NewGameScreens.h`, `PokemonRSE_StatsReader.cpp`, `PokemonRSE_StatsReader.h`, `Menus/PokemonRSE_BerryPocketReader.cpp`, `Menus/PokemonRSE_BerryPocketReader.h`
+- A `SerialPrograms/Tools/RSERngData/gen_encounters.py` (makes the tables of the wild Pokémon)
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `PokemonRSE_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildItem.cpp`, `PokemonFRLG_WildItem.h` (the held item of a wild Pokémon in FireRed and LeafGreen)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.cpp`, `PokemonFRLG_WildRng.h`, and AIPlaysAll's own `PokemonFRLG_RngLoop_Tests.cpp`, `PokemonFRLG_SidSearch.cpp`, `PokemonFRLG_SidSearch.h`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `frlg-held-item.json`, `rse-berry-blender.json`, `rse-eggs.json`, `rse-lottery.json`, `rse-rng.json`, `rse-sid-finder.json`, `rse-trainer-id.json`
+
 ## The picture of a separate mGBA on Windows, clearer help in the RNG programs, no Trainer IDs in reports (27 December 2026)
 
 - M `mGBA/bridge.lua`, `bridge_test.lua`, `PROTOCOL.md`, `README.md`

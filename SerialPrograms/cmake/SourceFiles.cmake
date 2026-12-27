@@ -3058,6 +3058,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildItem.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildItem.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildPid.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildPid.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.cpp
@@ -3672,6 +3674,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h
+    Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BerryPocketReader.cpp
+    Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BerryPocketReader.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_PartyMenuDetector.cpp
@@ -3680,14 +3684,22 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_SummaryDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_SummaryDetector.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_BlenderDetector.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_BlenderDetector.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DigitReader.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DigitReader.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_NewGameScreens.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_NewGameScreens.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_StatsReader.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_StatsReader.h
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h
     Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.cpp
@@ -3721,6 +3733,55 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryWalk.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryWalk.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender_Tests.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BlenderBerryTable.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BlenderBerryTable.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BlenderTiming.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BlenderTiming.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_CatchRng.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_CatchRng.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggCore.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggCore.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggPlanner.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggPlanner.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggRng.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggRng.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggTiming.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggTiming.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Lottery.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Lottery.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_LotteryCore.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_LotteryCore.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Lottery_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Lottery_Tests.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngCore.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngCore.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngData.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngOptions.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngOptions.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngSession.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngSession.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngStatics.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngStatics.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngTiming.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngTiming.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Rng_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Rng_Tests.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_SidFinder.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_SidFinder.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_StarterRng.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_StarterRng.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_StaticRng.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_StaticRng.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_TrainerIdFinder.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_TrainerIdFinder.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_TrainerIds.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_TrainerIds.h
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_WildRng.cpp
+    Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_WildRng.h
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.cpp
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.cpp

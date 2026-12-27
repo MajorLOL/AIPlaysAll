@@ -226,6 +226,15 @@ struct SidGroup{
     uint16_t sid = 0;
     uint64_t advances = 0;
 };
+void add_sid(std::vector<SidGroup>& groups, uint16_t sid, uint64_t advances, double likelihood){
+    SidGroup& group = groups[sid / 8];
+    group.likelihood += likelihood;
+    if (likelihood > group.best_likelihood){
+        group.best_likelihood = likelihood;
+        group.sid = sid;
+        group.advances = advances;
+    }
+}
 std::vector<SidGroup> sids_from_tid(uint16_t tid){
     std::vector<SidGroup> groups(SID_GROUPS);
     uint32_t state = tid;
@@ -240,22 +249,14 @@ std::vector<SidGroup> sids_from_tid(uint16_t tid){
         if (advances % 2 == 0){
             likelihood *= EVEN_ADVANCE_LIKELIHOOD;
         }
-        const uint16_t sid = uint16_t(state >> 16);
-        SidGroup& group = groups[sid / 8];
-        group.likelihood += likelihood;
-        if (likelihood > group.best_likelihood){
-            group.best_likelihood = likelihood;
-            group.sid = sid;
-            group.advances = advances;
-        }
+        add_sid(groups, uint16_t(state >> 16), advances, likelihood);
     }
     return groups;
 }
 
-}
-
-
-SidSearchResult search_sids(const ShinyForSidSearch& shiny, const std::set<uint16_t>& only){
+SidSearchResult search_groups(
+    const ShinyForSidSearch& shiny, const std::vector<SidGroup>& groups, const std::set<uint16_t>& only
+){
     SidSearchResult result;
     for (const IvRange* range : iv_ranges(shiny)){
         if (range->low < 0 || range->low > range->high || range->high > 31){
@@ -277,7 +278,6 @@ SidSearchResult search_sids(const ShinyForSidSearch& shiny, const std::set<uint1
     PidCollector pids(shiny);
     collect_pids(pids, shiny);
 
-    const std::vector<SidGroup> groups = sids_from_tid(shiny.tid);
     double total = 0;
     for (size_t c = 0; c < SID_GROUPS; c++){
         const double likelihood = allowed[c] ? pids.likelihood(c) * groups[c].likelihood : 0;
@@ -296,6 +296,23 @@ SidSearchResult search_sids(const ShinyForSidSearch& shiny, const std::set<uint1
         }
     );
     return result;
+}
+
+}
+
+
+SidSearchResult search_sids(const ShinyForSidSearch& shiny, const std::set<uint16_t>& only){
+    return search_groups(shiny, sids_from_tid(shiny.tid), only);
+}
+
+SidSearchResult search_sids(
+    const ShinyForSidSearch& shiny, const std::vector<PossibleSid>& possible, const std::set<uint16_t>& only
+){
+    std::vector<SidGroup> groups(SID_GROUPS);
+    for (const PossibleSid& sid : possible){
+        add_sid(groups, sid.sid, sid.advances, sid.share);
+    }
+    return search_groups(shiny, groups, only);
 }
 
 IvRanges ivs_from_stats(
