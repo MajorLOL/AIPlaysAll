@@ -33,6 +33,7 @@ enum class PathAction{
     WAIT,
     START_LISTEN,
     END_LISTEN,
+    LOOK_FOR_SHINY,
 };
 const EnumDropdownDatabase<PathAction>& PathAction_Database();
 
@@ -79,6 +80,7 @@ public:
     FloatingPointOption left_y;
     MillisecondsOption jump_wait;
     MillisecondsOption wait;
+    SimpleIntegerOption<uint8_t> look_directions;
 };
 
 class CustomPathTableRow : public EditableTableRow{

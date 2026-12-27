@@ -19,12 +19,19 @@
 #include <tuple>
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QString>
 #include <QStringList>
+#include <QTemporaryDir>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
@@ -32,6 +39,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/Globals.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_Xoroshiro128Plus.h"
@@ -48,11 +56,15 @@ namespace LegendsArceus{
 //  The generator and the search
 //  ---------------------------------------------------------------------
 
+bool is_shiny(uint32_t pid, uint32_t id32){
+    return ((pid >> 16) ^ (pid & 0xffff) ^ (id32 >> 16) ^ (id32 & 0xffff)) < 16;
+}
+
 Stats generate(uint64_t seed, size_t rolls, int guaranteed_ivs){
     Pokemon::Xoroshiro128Plus rng(seed, XOROSHIRO_S1);
     Stats stats;
     stats.ec = (uint32_t)rng.next();
-    (void)rng.next();                       //  the made-up trainer ID
+    stats.made_up_id = (uint32_t)rng.next();
     for (size_t roll = 0; roll < rolls; roll++){
         stats.pid = (uint32_t)rng.next();
     }
@@ -88,7 +100,8 @@ inline void step(uint64_t& s0, uint64_t& s1){
 //  Only then are they looked at one by one.
 constexpr size_t LANES = 8;
 
-bool any_pid(uint64_t low, uint64_t upper, uint32_t pid, uint8_t max_rolls){
+//  "mask": the bits of the PID to look at.
+bool any_pid(uint64_t low, uint64_t upper, uint32_t pid, uint32_t mask, uint8_t max_rolls){
     uint64_t s0[LANES];
     uint64_t s1[LANES];
     for (size_t k = 0; k < LANES; k++){
@@ -100,14 +113,14 @@ bool any_pid(uint64_t low, uint64_t upper, uint32_t pid, uint8_t max_rolls){
     for (uint8_t roll = 0; roll < max_rolls; roll++){
         for (size_t k = 0; k < LANES; k++){
             step(s0[k], s1[k]);
-            hit |= (uint32_t)((uint32_t)(s0[k] + s1[k]) == pid);
+            hit |= (uint32_t)((((uint32_t)(s0[k] + s1[k]) ^ pid) & mask) == 0);
         }
     }
     return hit != 0;
 }
 
 void report_pids(
-    uint64_t low, uint64_t upper, size_t lanes, uint32_t pid, uint8_t max_rolls,
+    uint64_t low, uint64_t upper, size_t lanes, uint32_t pid, bool shiny, uint8_t max_rolls,
     std::vector<std::pair<uint64_t, uint8_t>>& hits
 ){
     for (size_t k = 0; k < lanes; k++){
@@ -115,9 +128,19 @@ void report_pids(
         uint64_t s0 = seed;
         uint64_t s1 = XOROSHIRO_S1;
         step(s0, s1);
+        const uint32_t made_up_id = (uint32_t)(s0 + s1);
         for (uint8_t roll = 1; roll <= max_rolls; roll++){
             step(s0, s1);
-            if ((uint32_t)(s0 + s1) == pid){
+            const uint32_t rolled = (uint32_t)(s0 + s1);
+            if (shiny){
+                //  The game stops rolling at the first shiny one.
+                if (is_shiny(rolled, made_up_id)){
+                    if (((rolled ^ pid) & 0xffff) == 0){
+                        hits.emplace_back(seed, roll);
+                    }
+                    break;
+                }
+            }else if (rolled == pid){
                 hits.emplace_back(seed, roll);
             }
         }
@@ -125,7 +148,10 @@ void report_pids(
 }
 
 bool fits(const Stats& wanted, const Stats& made){
-    if (wanted.ec != made.ec || wanted.pid != made.pid){
+    if (wanted.ec != made.ec || ((wanted.pid ^ made.pid) & (wanted.shiny ? 0xffff : 0xffffffff)) != 0){
+        return false;
+    }
+    if (wanted.shiny && !is_shiny(made.pid, made.made_up_id)){
         return false;
     }
     for (size_t c = 0; c < 6; c++){
@@ -174,12 +200,12 @@ std::vector<SeedMatch> find_seeds_in(
             const uint64_t end = first_upper + std::min(count, (chunk + 1) * CHUNK);
             uint64_t upper = start;
             for (; upper + LANES <= end; upper += LANES){
-                if (any_pid(low, upper, wanted.pid, max_rolls)){
-                    report_pids(low, upper, LANES, wanted.pid, max_rolls, mine);
+                if (any_pid(low, upper, wanted.pid, wanted.shiny ? 0xffff : 0xffffffff, max_rolls)){
+                    report_pids(low, upper, LANES, wanted.pid, wanted.shiny, max_rolls, mine);
                 }
             }
             if (upper < end){
-                report_pids(low, upper, (size_t)(end - upper), wanted.pid, max_rolls, mine);
+                report_pids(low, upper, (size_t)(end - upper), wanted.pid, wanted.shiny, max_rolls, mine);
             }
             std::lock_guard<std::mutex> lg(lock);
             done++;
@@ -332,8 +358,7 @@ BoxPokemon read_pa8(const std::vector<uint8_t>& data){
     mon.ivs[5] = (int)((iv32 >> 15) & 31);
     mon.ivs[3] = (int)((iv32 >> 20) & 31);
     mon.ivs[4] = (int)((iv32 >> 25) & 31);
-    const uint32_t xor_value = (mon.pid >> 16) ^ (mon.pid & 0xffff) ^ (mon.id32 >> 16) ^ (mon.id32 & 0xffff);
-    mon.shiny = xor_value < 16;
+    mon.shiny = is_shiny(mon.pid, mon.id32);
     return mon;
 }
 
@@ -369,16 +394,6 @@ std::string hex(uint64_t value, int digits){
 }
 
 
-}
-
-
-
-//  ---------------------------------------------------------------------
-//  The program
-//  ---------------------------------------------------------------------
-
-namespace{
-
 const char* const STAT_NAMES[6] = {"HP", "Atk", "Def", "SpA", "SpD", "Spe"};
 
 std::string ivs_text(const int ivs[6]){
@@ -388,6 +403,87 @@ std::string ivs_text(const int ivs[6]){
     }
     return text;
 }
+
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The last find of a hunt
+//  ---------------------------------------------------------------------
+
+Stats stats_of(const BoxPokemon& pokemon){
+    Stats stats;
+    stats.ec = pokemon.ec;
+    stats.pid = pokemon.pid;
+    stats.shiny = pokemon.shiny;
+    std::copy(std::begin(pokemon.ivs), std::end(pokemon.ivs), std::begin(stats.ivs));
+    return stats;
+}
+std::string stats_text(const Stats& stats){
+    return "EC " + hex(stats.ec, 8) + ", PID " + hex(stats.pid, 8) + ", IVs " + ivs_text(stats.ivs) +
+        (stats.shiny ? ", shiny" : "");
+}
+
+std::string last_find_file(){
+    return SETTINGS_PATH() + "AIPlaysAll-LegendsArceus-LastFind.json";
+}
+
+bool save_last_find(const std::string& path, const LastFind& find, std::string& error){
+    QJsonArray ivs;
+    for (int iv : find.stats.ivs){
+        ivs.append(iv);
+    }
+    QJsonObject object;
+    object["name"] = QString::fromStdString(find.name);
+    object["ec"] = QString::fromStdString(hex(find.stats.ec, 8));
+    object["pid"] = QString::fromStdString(hex(find.stats.pid, 8));
+    object["ivs"] = ivs;
+    object["shiny"] = find.stats.shiny;
+    QSaveFile file(QString::fromStdString(path));
+    const QByteArray data = QJsonDocument(object).toJson();
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()){
+        error = "Could not write " + path + ": " + file.errorString().toStdString();
+        return false;
+    }
+    return true;
+}
+
+bool load_last_find(const std::string& path, LastFind& find, std::string& error){
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly)){
+        error = "There is no last find yet. The Burmy Hunter keeps one when it can read the memory of a modded Switch.";
+        return false;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonArray ivs = object["ivs"].toArray();
+    LastFind ret;
+    ret.name = object["name"].toString().toStdString();
+    ret.stats.shiny = object["shiny"].toBool();
+    bool ok_ec = false;
+    bool ok_pid = false;
+    ret.stats.ec = object["ec"].toString().toUInt(&ok_ec, 16);
+    ret.stats.pid = object["pid"].toString().toUInt(&ok_pid, 16);
+    bool ok = ok_ec && ok_pid && ivs.size() == 6;
+    for (int c = 0; ok && c < 6; c++){
+        ret.stats.ivs[c] = ivs[c].toInt(-2);
+        ok = -1 <= ret.stats.ivs[c] && ret.stats.ivs[c] <= 31;
+    }
+    if (!ok){
+        error = "The file with the last find is broken: " + path;
+        return false;
+    }
+    find = std::move(ret);
+    return true;
+}
+
+
+
+//  ---------------------------------------------------------------------
+//  The program
+//  ---------------------------------------------------------------------
+
+namespace{
 
 bool parse_hex32(const std::string& text, uint32_t& value){
     QString s = QString::fromStdString(text).trimmed();
@@ -423,6 +519,7 @@ bool parse_ivs(const std::string& text, int ivs[6]){
 enum class Source{
     BY_HAND,
     SWITCH,
+    LAST_FIND,
 };
 
 
@@ -452,7 +549,8 @@ public:
             "64-bit seed. From its EC, PID and IVs this finds that seed, how many shiny rolls it had, and how many "
             "IVs were set to 31. It tries 4 billion seeds on every core of this computer: about a minute, less "
             "with fewer rolls. A port of Pokemon Automation's PLA-SeedFinder (BSD 3-Clause).<br>"
-            "<b>Not a shiny:</b> the game changes the PID of a shiny, so a shiny cannot be found this way.<br>"
+            "<b>A shiny:</b> the game changes half of its PID. Tick the box below for one that you type in; its six IVs "
+            "are then needed.<br>"
             "<b>The numbers:</b> the EC, PID and IVs are not shown in the game. Type them in from PKHeX, or let "
             "the program read them from a box of a modded Switch with "
             "<a href=\"https://github.com/PokemonAutomation/sys-botbase-cpp\">sys-botbase 3</a> "
@@ -465,6 +563,7 @@ public:
             {
                 {Source::BY_HAND, "hand",   "Typed in below"},
                 {Source::SWITCH,  "switch", "Read from a box of a modded Switch (sys-botbase)"},
+                {Source::LAST_FIND, "last-find", "The last find of a hunt (Burmy Hunter with a modded Switch)"},
             },
             LockMode::LOCK_WHILE_RUNNING,
             Source::BY_HAND
@@ -486,6 +585,11 @@ public:
             "<b>IVs:</b><br>HP, Atk, Def, SpA, SpD, Spe, with spaces between. -1 for one you do not know.",
             LockMode::LOCK_WHILE_RUNNING,
             "", "31 31 -1 31 15 6"
+        )
+        , IS_SHINY(
+            "<b>It is shiny:</b><br>For a " + Pokemon::STRING_POKEMON + " that you type in.",
+            LockMode::LOCK_WHILE_RUNNING,
+            false
         )
         , ADDRESS(
             false,
@@ -517,6 +621,7 @@ public:
         PA_ADD_OPTION(EC);
         PA_ADD_OPTION(PID);
         PA_ADD_OPTION(IVS);
+        PA_ADD_OPTION(IS_SHINY);
         PA_ADD_OPTION(ADDRESS);
         PA_ADD_OPTION(BOX);
         PA_ADD_OPTION(BOX_SLOT);
@@ -529,6 +634,14 @@ public:
         Stats wanted;
         if ((Source)SOURCE == Source::SWITCH){
             wanted = read_from_switch(env, scope);
+        }else if ((Source)SOURCE == Source::LAST_FIND){
+            LastFind find;
+            std::string error;
+            if (!load_last_find(last_find_file(), find, error)){
+                throw UserSetupError(env.logger(), error);
+            }
+            env.log("The last find: " + find.name + ".", COLOR_BLUE);
+            wanted = find.stats;
         }else{
             if (!parse_hex32(EC, wanted.ec)){
                 throw UserSetupError(env.logger(), "The EC must be 8 hex digits, like 0123abCD.");
@@ -539,12 +652,16 @@ public:
             if (!parse_ivs(IVS, wanted.ivs)){
                 throw UserSetupError(env.logger(), "The IVs must be six numbers from 0 to 31 (or -1), like 31 31 -1 31 15 6.");
             }
+            wanted.shiny = IS_SHINY;
+            if (wanted.shiny && std::any_of(std::begin(wanted.ivs), std::end(wanted.ivs), [](int iv){ return iv < 0; })){
+                throw UserSetupError(env.logger(), "For a shiny, all six IVs are needed.");
+            }
         }
 
         const uint8_t max_rolls = (uint8_t)(uint32_t)MAX_ROLLS;
         const size_t threads = std::max<size_t>(1, std::thread::hardware_concurrency());
         env.log(
-            "Searching: EC " + hex(wanted.ec, 8) + ", PID " + hex(wanted.pid, 8) + ", IVs " + ivs_text(wanted.ivs) +
+            "Searching: " + stats_text(wanted) +
             ", 1 to " + std::to_string(max_rolls) + " rolls, " + std::to_string(threads) + " threads.",
             COLOR_BLUE
         );
@@ -572,7 +689,7 @@ public:
 
         if (matches.empty()){
             env.log(
-                "No seed found (" + QString::number(seconds, 'f', 1).toStdString() + " s). Check the numbers; a shiny, "
+                "No seed found (" + QString::number(seconds, 'f', 1).toStdString() + " s). Check the numbers; "
                 "a Pokemon that was not wild (a gift, a trade, an egg) or more rolls than allowed cannot be found.",
                 COLOR_RED
             );
@@ -651,21 +768,10 @@ private:
         }
         env.log(
             "Box " + std::to_string(box + 1) + ", slot " + std::to_string(slot + 1) + ": Pokedex #" +
-            std::to_string(mon.species) + (mon.alpha ? " (alpha)" : "") + ", EC " + hex(mon.ec, 8) + ", PID " +
-            hex(mon.pid, 8) + ", IVs " + ivs_text(mon.ivs) + ".",
+            std::to_string(mon.species) + (mon.alpha ? " (alpha)" : "") + ", " + stats_text(stats_of(mon)) + ".",
             COLOR_BLUE
         );
-        if (mon.shiny){
-            throw UserSetupError(
-                env.logger(),
-                "This Pokemon is shiny: the game changed its PID, so its seed cannot be found. Pick one that is not shiny."
-            );
-        }
-        Stats stats;
-        stats.ec = mon.ec;
-        stats.pid = mon.pid;
-        std::copy(std::begin(mon.ivs), std::end(mon.ivs), std::begin(stats.ivs));
-        return stats;
+        return stats_of(mon);
     }
 
 private:
@@ -674,6 +780,7 @@ private:
     StringOption EC;
     StringOption PID;
     StringOption IVS;
+    BooleanCheckBoxOption IS_SHINY;
     StringOption ADDRESS;
     SimpleIntegerOption<uint32_t> BOX;
     SimpleIntegerOption<uint32_t> BOX_SLOT;
@@ -781,6 +888,70 @@ public:
                 }
             }
             check(!wrong_found, "a wrong IV");
+        }
+
+        //  A shiny: the search does not know the upper half of its PID.
+        {
+            //  Seeds whose third roll or an earlier one is shiny.
+            size_t tried = 0;
+            for (uint64_t c = 1; tried < 3 && c < 100000; c++){
+                const uint64_t seed = 0x5A5A000012345678ull + (c << 32);
+                uint8_t rolls = 0;
+                Stats made;
+                for (uint8_t roll = 1; roll <= 3 && rolls == 0; roll++){
+                    made = generate(seed, roll, 3);
+                    if (is_shiny(made.pid, made.made_up_id)){
+                        rolls = roll;
+                    }
+                }
+                if (rolls == 0){
+                    continue;
+                }
+                tried++;
+                Stats seen = made;
+                seen.shiny = true;
+                seen.made_up_id = 0;
+                seen.pid = (made.pid & 0xffff) | 0xBEEF0000;
+                const std::vector<SeedMatch> found = find_seeds_in(seen, 32, (seed >> 32) - 1000, 40000, 2, {}, nullptr);
+                check(
+                    found.size() == 1 && found[0].seed == seed && found[0].rolls == rolls && found[0].guaranteed_ivs == 3,
+                    "shiny seed " + hex(seed, 16) + " found, " + std::to_string(found.size()) + " matches"
+                );
+                Stats other = seen;
+                other.pid ^= 1;
+                check(find_seeds_in(other, 32, (seed >> 32) - 1000, 40000, 2, {}, nullptr).empty(), "another shiny");
+                seen.shiny = false;
+                check(find_seeds_in(seen, 32, (seed >> 32) - 1000, 40000, 2, {}, nullptr).empty(), "shiny, not said");
+            }
+            check(tried == 3, "shiny seeds to try");
+        }
+
+        //  The last find of a hunt, written and read back.
+        {
+            QTemporaryDir folder;
+            const std::string path = folder.path().toStdString() + "/find.json";
+            LastFind find;
+            std::string error;
+            check(!load_last_find(path, find, error) && !error.empty(), "no last find yet");
+            find.name = "Burmy";
+            find.stats.ec = 0x0123ABCD;
+            find.stats.pid = 0xFEDCBA98;
+            find.stats.shiny = true;
+            for (int c = 0; c < 6; c++){
+                find.stats.ivs[c] = c * 6;
+            }
+            check(save_last_find(path, find, error), "last find saved: " + error);
+            LastFind back;
+            check(load_last_find(path, back, error), "last find read: " + error);
+            check(
+                back.name == "Burmy" && back.stats.ec == 0x0123ABCD && back.stats.pid == 0xFEDCBA98 &&
+                back.stats.shiny && std::equal(std::begin(back.stats.ivs), std::end(back.stats.ivs), std::begin(find.stats.ivs)),
+                "last find is the same: " + stats_text(back.stats)
+            );
+            QFile file(QString::fromStdString(path));
+            check(file.open(QIODevice::WriteOnly) && file.write("{\"ec\": 5}") > 0, "broken file written");
+            file.close();
+            check(!load_last_find(path, back, error), "a broken file is refused");
         }
 
         //  Stop ends it.

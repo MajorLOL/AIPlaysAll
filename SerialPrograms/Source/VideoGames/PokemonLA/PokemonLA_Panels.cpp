@@ -9,7 +9,9 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonLA_Panels.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
+#include "AIPlaysAll/AIPlaysAll_LASeedCrack.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
+#include "AIPlaysAll/AIPlaysAll_LASpawnSearch.h"
 
 #include "PokemonLA_Settings.h"
 
@@ -21,6 +23,10 @@
 #include "Programs/General/PokemonLA_PokedexTasksReader.h"
 #include "Programs/General/PokemonLA_RamanasIslandCombee.h"
 #include "Programs/General/PokemonLA_ApplyGrits.h"
+#include "Programs/General/PokemonLA_AdvanceSpot.h"
+#include "Programs/General/PokemonLA_ArceusFight.h"
+#include "Programs/General/PokemonLA_EnamorusReset.h"
+#include "Programs/General/PokemonLA_HisuiRibbon.h"
 
 #include "Programs/Trading/PokemonLA_SelfBoxTrade.h"
 #include "Programs/Trading/PokemonLA_SelfTouchTrade.h"
@@ -30,7 +36,9 @@
 #include "Programs/Farming/PokemonLA_NuggetFarmerHighlands.h"
 #include "Programs/Farming/PokemonLA_TenacityCandyFarmer.h"
 #include "Programs/Farming/PokemonLA_LeapGrinder.h"
+#include "Programs/Farming/PokemonLA_DistortionFarmer.h"
 
+#include "Programs/ShinyHunting/PokemonLA_AlphaSneaselHunter.h"
 #include "Programs/ShinyHunting/PokemonLA_AutoMultiSpawn.h"
 #include "Programs/ShinyHunting/PokemonLA_GalladeFinder.h"
 #include "Programs/ShinyHunting/PokemonLA_CrobatFinder.h"
@@ -80,10 +88,19 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ApplyGrits>());
     ret.emplace_back(make_SingleSwitchProgram<PokedexTasksReader>());
     ret.emplace_back(make_SingleSwitchProgram<RamanasCombeeFinder>());
+    //  AIPlaysAll, experimental.
+    ret.emplace_back(make_SingleSwitchProgram<EnamorusReset>());
+    ret.emplace_back(make_SingleSwitchProgram<ArceusFight>());
+    ret.emplace_back(make_SingleSwitchProgram<HisuiRibbon>());
 
-    //  AIPlaysAll: the seed of a wild Pokemon, typed in or read from a modded Switch.
+    //  AIPlaysAll: the seed of a wild Pokemon, typed in or read from a modded Switch,
+    //  and what comes next at a spot.
     ret.emplace_back("---- RNG ----");
     ret.emplace_back(AIPlaysAll::LegendsArceus::make_SeedFinder());
+    ret.emplace_back(AIPlaysAll::LegendsArceus::make_SpawnSearch());
+    ret.emplace_back(AIPlaysAll::LegendsArceus::make_SeedCrack());
+    ret.emplace_back(make_SingleSwitchProgram<AdvanceSpot>());
+    ret.emplace_back(AIPlaysAll::LegendsArceus::make_PermuteMMOFiles());
 
     ret.emplace_back("---- Trading ----");
     ret.emplace_back(make_MultiSwitchProgram<SelfBoxTrade>());
@@ -96,6 +113,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<MagikarpMoveGrinder>());
     ret.emplace_back(make_SingleSwitchProgram<TenacityCandyFarmer>());
     ret.emplace_back(make_SingleSwitchProgram<LeapGrinder>());
+    ret.emplace_back(make_SingleSwitchProgram<DistortionFarmer>());     //  AIPlaysAll, experimental.
 
     ret.emplace_back("---- Shiny Hunting ----");
     ret.emplace_back(make_SingleSwitchProgram<CrobatFinder>());
@@ -106,6 +124,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntFlagPin>());
     ret.emplace_back(make_SingleSwitchProgram<PostMMOSpawnReset>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntCustomPath>());
+    ret.emplace_back(make_SingleSwitchProgram<AlphaSneaselHunter>());   //  AIPlaysAll, experimental.
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         ret.emplace_back("---- Untested/Beta/WIP ----");

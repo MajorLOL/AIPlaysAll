@@ -16,6 +16,7 @@
 #include "VideoGames/PokemonLA/Programs/PokemonLA_GameEntry.h"
 #include "VideoGames/PokemonLA/Programs/PokemonLA_RegionNavigation.h"
 #include "VideoGames/PokemonLA/Programs/PokemonLA_MountChange.h"
+#include "VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.h"
 #include "VideoGames/PokemonLA/Programs/PokemonLA_TimeOfDayChange.h"
 #include "PokemonLA_ShinyHunt-CustomPath.h"
 
@@ -204,16 +205,16 @@ void ShinyHuntCustomPath::run_path(SingleSwitchProgramEnvironment& env, ProContr
     std::vector<std::unique_ptr<CustomPathTableRow>> table = PATH.PATH.copy_snapshot();
 
     //  Check whether the user has set shiny sound listen action:
+    //  AIPlaysAll: or looks for the shiny symbol, which needs no sound.
+    bool has_listen_action = false;
     {
-        bool has_listen_action = false;
+        bool has_look_action = false;
         for (const std::unique_ptr<CustomPathTableRow>& row : table){
-            if (row->action == PathAction::START_LISTEN){
-                has_listen_action = true;
-                break;
-            }
+            has_listen_action |= row->action == PathAction::START_LISTEN;
+            has_look_action |= row->action == PathAction::LOOK_FOR_SHINY;
         }
-        if (has_listen_action == false){
-            throw UserSetupError(env.console, "No START LISTEN action specified.");
+        if (!has_listen_action && !has_look_action){
+            throw UserSetupError(env.console, "No START LISTEN or LOOK FOR SHINY action specified.");
         }
     }
 
@@ -244,6 +245,17 @@ void ShinyHuntCustomPath::run_path(SingleSwitchProgramEnvironment& env, ProContr
                 }else if (row->action == PathAction::END_LISTEN){
                     listen_for_shiny.store(false, std::memory_order_release);
                     continue;
+                }else if (row->action == PathAction::LOOK_FOR_SHINY){
+                    get_on_foot(env.console, context);
+                    const LookAroundResult result = look_around_on_foot(
+                        env.console, context, row->parameters.look_directions, 5,
+                        [](const FocusReading& reading){ return reading.shiny; }
+                    );
+                    if (result.found){
+                        stats.shinies++;
+                        on_shiny_picture(env, env.console, context, SHINY_DETECTED_DESTINATION, result.reading);
+                    }
+                    continue;
                 }
 
                 do_non_listen_action(env.console, context, *row);
@@ -252,7 +264,9 @@ void ShinyHuntCustomPath::run_path(SingleSwitchProgramEnvironment& env, ProContr
         },
         {{shiny_detector}}
     );
-    shiny_detector.throw_if_no_sound();
+    if (has_listen_action){
+        shiny_detector.throw_if_no_sound();
+    }
     if (ret == 0){
         on_shiny_sound(env, env.console, context, *shiny_action, shiny_coefficient);
     }

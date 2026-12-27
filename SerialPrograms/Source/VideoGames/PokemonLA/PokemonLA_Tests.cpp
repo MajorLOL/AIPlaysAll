@@ -5,6 +5,10 @@
  */
 
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "AIPlaysAll/AIPlaysAll_LAMemory.h"
+#include "AIPlaysAll/AIPlaysAll_LASeedCrack.h"
+#include "AIPlaysAll/AIPlaysAll_LASpawnSearch.h"
+#include "AIPlaysAll/AIPlaysAll_LASpawns.h"
 #include "Inference/PokemonLA_DialogDetector.h"
 #include "Inference/PokemonLA_BlackOutDetector.h"
 #include "Inference/PokemonLA_StatusInfoScreenDetector.h"
@@ -25,6 +29,12 @@
 #include "Inference/Battles/PokemonLA_BattleStartDetector.h"
 #include "Inference/Sounds/PokemonLA_ShinySoundDetector.h"
 #include "Programs/PokemonLA_GameSave.h"
+#include "Programs/PokemonLA_ShinyByPicture.h"
+#include "Programs/Farming/PokemonLA_DistortionFarmer.h"
+#include "Programs/General/PokemonLA_AdvanceSpot.h"
+#include "Programs/General/PokemonLA_ArceusFight.h"
+#include "Programs/General/PokemonLA_EnamorusReset.h"
+#include "Programs/General/PokemonLA_HisuiRibbon.h"
 #include "PokemonLA_Tests.h"
 
 namespace PokemonAutomation{
@@ -59,6 +69,18 @@ void add_tests(UnitTestDatabase& database){
     add_tests_ShinySoundDetector(database);
 
     add_tests_GameSave(database);
+
+    //  AIPlaysAll
+    add_tests_ShinyByPicture(database);
+    add_tests_DistortionFarmer(database);
+    add_tests_ArceusFight(database);
+    add_tests_EnamorusReset(database);
+    add_tests_HisuiRibbon(database);
+    add_tests_AdvanceSpot(database);
+    AIPlaysAll::LegendsArceus::add_tests_LASpawns(database);
+    AIPlaysAll::LegendsArceus::add_tests_LAMemory(database);
+    AIPlaysAll::LegendsArceus::add_tests_LASpawnSearch(database);
+    AIPlaysAll::LegendsArceus::add_tests_LASeedCrack(database);
 }
 
 

@@ -9,6 +9,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.h"
+#include "VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -38,6 +39,7 @@ private:
     class RunRoute;
 
     ShinyRequiresAudioText SHINY_REQUIRES_AUDIO;
+    ShinySignOption SHINY_SIGN;
 
     OverworldShinyDetectedActionOption SHINY_DETECTED_ENROUTE;
     OverworldShinyDetectedActionOption SHINY_DETECTED_DESTINATION;
