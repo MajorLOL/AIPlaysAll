@@ -36,6 +36,7 @@
 #include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_Resume.h"
+#include "AIPlaysAll/AIPlaysAll_PcAlert.h"
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
 //#include "CommonFramework/Environment/Environment.h"
 #include "Integrations/DiscordSettingsOption.h"
@@ -192,6 +193,7 @@ GlobalSettings::GlobalSettings()
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
+    , PC_ALERTS(CONSTRUCT_TOKEN)
     , WAIT_TIMES(
         "<b>Wait times:</b><br>"
         "How long the programs wait for what they look for, such as a menu or the YES/NO box. "
@@ -454,6 +456,7 @@ GlobalSettings::GlobalSettings()
     //  programs are the main window's own screen, there is no screen of their
     //  own at the start any more.)
     PA_ADD_OPTION(KEEP_SCREEN_ON);
+    PA_ADD_OPTION(PC_ALERTS);
     add_option(AIPlaysAll::VIDEO_MESSAGES(), "VIDEO_MESSAGES");
     PA_ADD_OPTION(WAIT_TIMES);
     PA_ADD_OPTION(LET_GO_AFTER_STOP);

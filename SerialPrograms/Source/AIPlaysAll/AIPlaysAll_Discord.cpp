@@ -69,6 +69,7 @@
 #include "AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll_PartCounts.h"
+#include "AIPlaysAll_PcAlert.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_StreamPanel.h"
@@ -1570,6 +1571,9 @@ void send_message(
     const std::vector<std::pair<std::string, std::string>>& fields,
     const std::vector<std::string>& tags, const std::string& picture, bool ping
 ){
+    if (ping){
+        PcAlert::message(title, fields, tags);
+    }
     std::vector<std::string> all = tags;
     if (std::find(all.begin(), all.end(), "Notifs") == all.end()){
         all.push_back("Notifs");
@@ -1646,9 +1650,6 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     };
 }
 
-namespace{
-
-//  The installation, when there is more than one; empty for installation 1.
 QString this_installation(){
     QString installation;
     if (!is_main_instance()){
@@ -1659,8 +1660,6 @@ QString this_installation(){
         }
     }
     return installation;
-}
-
 }
 
 namespace{
@@ -1785,6 +1784,9 @@ void program_ended(
     //  The last lines of its log, after the message about the end (if there is one).
     ScopeExit last_lines([]{ DiscordLog::program_ended(); });
     const char* what = end == ProgramEnd::FINISHED ? "finished" : end == ProgramEnd::STOPPED ? "stopped" : "stopped by an error";
+    if (end != ProgramEnd::STOPPED){
+        PcAlert::message("Program " + std::string(what), {{"Message:", reason}}, {}, title);
+    }
     if (!discord_settings().MESSAGES.ENDS){
         return;
     }

@@ -1,0 +1,11 @@
+{
+ "<b>Show a message in the corner of the screen:</b><br>When a program finds a shiny, is done, stops by an error or needs you. Not after Stop. It is also shown without Discord.": "<b>Afficher un message dans le coin de l'écran :</b><br>Quand un programme trouve un shiny, a fini, s'arrête sur une erreur ou a besoin de toi. Pas après Stop. Il s'affiche aussi sans Discord.",
+ "<b>Sound with it, how loud (0 to 100):</b><br>A shiny, a program that is done and an error each have their own sound. 0: no sound.": "<b>Le son avec, volume (0 à 100) :</b><br>Un shiny, un programme qui a fini et une erreur ont chacun leur son. 0 : pas de son.",
+ "<b>Try it:</b>": "<b>Essayer :</b>",
+ "Messages on this Computer": "Messages sur cet ordinateur",
+ "Shiny found!": "Shiny trouvé !",
+ "Show a message": "Afficher un message",
+ "The program is done": "Le programme a fini",
+ "The program stopped by an error": "Le programme s'est arrêté sur une erreur",
+ "This is an example. Click a message to go to AIPlaysAll.": "Ceci est un exemple. Clique sur un message pour aller à AIPlaysAll."
+}

@@ -17,6 +17,7 @@
 #include "Integrations/DiscordSettingsOption.h"
 #include "Integrations/DiscordWebhook.h"
 #include "Integrations/DppIntegration/DppClient.h"
+#include "AIPlaysAll/AIPlaysAll_PcAlert.h"
 #include "ProgramNotifications.h"
 
 //#include <iostream>
@@ -86,6 +87,10 @@ void send_raw_notification(
     const std::vector<std::pair<std::string, std::string>>& messages,
     const ImageAttachment& image
 ){
+    //  AIPlaysAll: what pings is told on this computer too.
+    if (should_ping){
+        AIPlaysAll::PcAlert::message(title, messages, tags, info.program_name);
+    }
     bool hasImageFile = false;
     std::shared_ptr<PendingFileSend> file;
     if (image.image.width() > 0 && image.image.height() > 0){ // if image not empty
@@ -137,6 +142,10 @@ void send_raw_notification(
     const std::vector<std::pair<std::string, std::string>>& messages,
     const std::string& filepath
 ){
+    //  AIPlaysAll: what pings is told on this computer too.
+    if (should_ping){
+        AIPlaysAll::PcAlert::message(title, messages, tags, info.program_name);
+    }
     std::shared_ptr<PendingFileSend> file = std::make_shared<PendingFileSend>(filepath, true);
     bool hasFile = !file->filepath().empty();
 

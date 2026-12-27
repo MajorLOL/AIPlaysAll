@@ -36,6 +36,7 @@ class SleepSuppressOptions;
 class DeviceAliasOptions;
 namespace AIPlaysAll{
     class SaveBackupOption;
+    class PcAlertOption;
 }
 namespace Integration{
     class DiscordSettingsOption;
@@ -161,6 +162,9 @@ public:
     BooleanCheckBoxOption ASK_GAME;
     BooleanCheckBoxOption ASK_PROGRAM;
     BooleanCheckBoxOption KEEP_SCREEN_ON;
+    //  AIPlaysAll: a card with a sound at a shiny, the end of a program or an
+    //  error (AIPlaysAll/AIPlaysAll_PcAlert.h).
+    Pimpl<AIPlaysAll::PcAlertOption> PC_ALERTS;
     EnumDropdownOption<WaitTimesMode> WAIT_TIMES;
     //  AIPlaysAll: after Stop the board is no controller of the console, so that
     //  your own can connect (AIPlaysAll/AIPlaysAll_LetGo.h).
