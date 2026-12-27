@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Options/NintendoSwitch_StartInGripMenuOption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Options/Pokemon_IvJudgeOption.h"
+#include "Pokemon/Pokemon_NatureChecker.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -32,11 +33,18 @@ public:
 
 
 
-class StatsReset : public SingleSwitchProgramInstance{
+class StatsReset : public SingleSwitchProgramInstance, private ConfigOption::Listener{
 public:
     using Descriptor = StatsReset_Descriptor;
     StatsReset();
+    ~StatsReset();
     virtual void program(SingleSwitchProgramEnvironment& env, ProControllerContext& context) override;
+
+private:
+    virtual void on_config_value_changed(void* object) override;
+
+    //  AIPlaysAll: Kubfu. Returns false if the scene did not end.
+    bool receive_kubfu(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
 private:
     StartInGripOrGameOption START_LOCATION;
@@ -48,15 +56,18 @@ private:
         TypeNull,
         Cosmog,
         Poipole,
+        Kubfu,  //  AIPlaysAll
     };
     EnumDropdownOption<GiftPokemon> POKEMON;
-    
+    StaticTextOption m_about_kubfu;
+
     IVJudgeFilterOption HP;
     IVJudgeFilterOption ATTACK;
     IVJudgeFilterOption DEFENSE;
     IVJudgeFilterOption SPATK;
     IVJudgeFilterOption SPDEF;
     IVJudgeFilterOption SPEED;
+    EnumDropdownOption<NatureCheckerFilter> NATURE;
 
     EventNotificationOption NOTIFICATION_PROGRAM_FINISH;
     EventNotificationsOption NOTIFICATIONS;

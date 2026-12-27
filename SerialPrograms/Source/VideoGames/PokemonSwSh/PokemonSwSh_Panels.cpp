@@ -46,6 +46,7 @@
 #include "Programs/NonShinyHunting/PokemonSwSh_StatsReset.h"
 #include "Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h"
 #include "Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.h"
+#include "Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.h"
 #include "Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.h"
 
 #include "Programs/EggPrograms/PokemonSwSh_EggAutonomous.h"
@@ -166,6 +167,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<StatsResetCalyrex>());
     ret.emplace_back(make_SingleSwitchProgram<StatsResetMoltres>());
     ret.emplace_back(make_SingleSwitchProgram<StatsResetRegi>());
+    ret.emplace_back(make_SingleSwitchProgram<StatsResetOverworld>());
 
     ret.emplace_back("---- Shiny Hunting ----");
     ret.emplace_back(make_SingleSwitchProgram<MultiGameFossil>());

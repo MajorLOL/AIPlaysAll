@@ -38,6 +38,13 @@ private:
     OverlayBoxScope m_box_spd;
 };
 
+//  AIPlaysAll: whether the Pokemon that the cursor of the box is on has this nature. Doesn't
+//  read it if any nature is good.
+bool box_nature_matches(
+    Logger& logger, VideoOverlay& overlay,
+    const ImageViewRGB32& frame, NatureCheckerFilter filter
+);
+
 
 
 }

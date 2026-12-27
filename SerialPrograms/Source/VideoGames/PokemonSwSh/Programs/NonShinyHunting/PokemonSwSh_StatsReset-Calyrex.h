@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "NintendoSwitch/Options/NintendoSwitch_StartInGripMenuOption.h"
 #include "Pokemon/Options/Pokemon_IvJudgeOption.h"
+#include "Pokemon/Pokemon_NatureChecker.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_BallSelectOption.h"
 
 namespace PokemonAutomation{
@@ -53,6 +54,7 @@ private:
     IVJudgeFilterOption CALYREX_SPATK;
     IVJudgeFilterOption CALYREX_SPDEF;
     IVJudgeFilterOption CALYREX_SPEED;
+    EnumDropdownOption<NatureCheckerFilter> CALYREX_NATURE;
 
     BooleanCheckBoxOption CHECK_HORSE_STATS;
     IVJudgeFilterOption HORSE_HP;
@@ -61,6 +63,7 @@ private:
     IVJudgeFilterOption HORSE_SPATK;
     IVJudgeFilterOption HORSE_SPDEF;
     IVJudgeFilterOption HORSE_SPEED;
+    EnumDropdownOption<NatureCheckerFilter> HORSE_NATURE;
 
     EventNotificationOption NOTIFICATION_CATCH_SUCCESS;
     EventNotificationOption NOTIFICATION_CATCH_FAILED;

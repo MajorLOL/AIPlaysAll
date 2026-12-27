@@ -3926,6 +3926,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_QuantityReader.cpp
@@ -4071,6 +4073,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.cpp
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.h
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_RegiSelector.h
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.cpp
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Field.cpp
@@ -4210,6 +4214,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.h
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.cpp
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset.cpp
@@ -4234,6 +4240,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.cpp
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp

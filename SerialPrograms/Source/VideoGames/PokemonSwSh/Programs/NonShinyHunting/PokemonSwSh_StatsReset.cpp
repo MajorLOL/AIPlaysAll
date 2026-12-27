@@ -4,6 +4,7 @@
  *
  */
 
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -15,9 +16,13 @@
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.h"
+#include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.h"
 #include "PokemonSwSh_StatsReset.h"
 
 namespace PokemonAutomation{
@@ -71,9 +76,17 @@ StatsReset::StatsReset()
             {GiftPokemon::TypeNull, "type-null",    "Type: Null"},
             {GiftPokemon::Cosmog,   "cosmog",       "Cosmog"},
             {GiftPokemon::Poipole,  "poipole",      "Poipole"},
+            {GiftPokemon::Kubfu,    "kubfu",        "Kubfu"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         GiftPokemon::TypeNull
+    )
+    , m_about_kubfu(
+        "<b>Kubfu:</b><br>"
+        "Save in front of Mustard when he has the secret armor for you, after his three trials: talking to him then starts the scene with Kubfu.<br>"
+        "Have 6 " + STRING_POKEMON + " in your party and nothing in the first place of the box that opens. The boxes must show the judge.<br>"
+        "In the options of the game: Text Speed on Fast, Give Nicknames on Don't give, Autosave off.<br>"
+        "Kubfu can't be shiny. Not tested on a console yet."
     )
     , HP("<b>HP:</b>")
     , ATTACK("<b>Attack:</b>", IvJudgeFilter::NoGood)
@@ -81,6 +94,12 @@ StatsReset::StatsReset()
     , SPATK("<b>Sp. Atk:</b>")
     , SPDEF("<b>Sp. Def:</b>")
     , SPEED("<b>Speed:</b>")
+    , NATURE(
+        "<b>Nature:</b><br>Only stop at this nature.",
+        NatureCheckerFilter_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        NatureCheckerFilter::Any
+    )
     , NOTIFICATION_PROGRAM_FINISH("Program Finished", true, true, ImageAttachmentMode::JPG)
     , NOTIFICATIONS({
         &NOTIFICATION_PROGRAM_FINISH,
@@ -92,14 +111,60 @@ StatsReset::StatsReset()
 
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(POKEMON);
+    PA_ADD_STATIC(m_about_kubfu);
     PA_ADD_OPTION(HP);
     PA_ADD_OPTION(ATTACK);
     PA_ADD_OPTION(DEFENSE);
     PA_ADD_OPTION(SPATK);
     PA_ADD_OPTION(SPDEF);
     PA_ADD_OPTION(SPEED);
+    PA_ADD_OPTION(NATURE);
 
     PA_ADD_OPTION(NOTIFICATIONS);
+
+    StatsReset::on_config_value_changed(this);
+    POKEMON.add_listener(*this);
+}
+StatsReset::~StatsReset(){
+    POKEMON.remove_listener(*this);
+}
+void StatsReset::on_config_value_changed(void* object){
+    m_about_kubfu.set_visibility(
+        POKEMON == GiftPokemon::Kubfu ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
+}
+
+
+bool StatsReset::receive_kubfu(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    //  A long scene with black screens in it. B goes on with the text and never starts it
+    //  again. Where the game asks something, the answer is A.
+    pbf_mash_button(context, BUTTON_A, 5000ms);
+
+    const WallClock deadline = current_time() + std::chrono::minutes(3);
+    while (current_time() < deadline){
+        context.wait_for_all_requests();
+        SelectionArrowWatcher question(env.console.overlay(), {0.40, 0.45, 0.40, 0.35});
+        YCommIconWatcher overworld;
+        int ret = run_until<ProControllerContext>(
+            env.console, context,
+            [](ProControllerContext& context){
+                pbf_mash_button(context, BUTTON_B, 30s);
+            },
+            {question, overworld}
+        );
+        if (ret == 0){
+            pbf_press_button(context, BUTTON_A, 160ms, 1000ms);
+            continue;
+        }
+        if (ret == 1){
+            //  Not for a moment between two parts of the scene.
+            context.wait_for(2000ms);
+            if (YCommIconDetector(COLOR_RED, true).detect(env.console.video().snapshot())){
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 
@@ -120,12 +185,21 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
     StatsReset_Descriptor::Stats& stats = env.current_stats<StatsReset_Descriptor::Stats>();
 
+    const bool KUBFU = POKEMON == GiftPokemon::Kubfu;
+    size_t kubfu_failures = 0;
+
     VideoSnapshot screen;
     while (true){
         env.update_stats();
 
         context.wait_for_all_requests();
-        {
+        if (KUBFU){
+            if (receive_kubfu(env, context)){
+                env.log("The scene with Kubfu is over.", COLOR_PURPLE);
+            }else{
+                env.log("The scene with Kubfu did not end.", COLOR_RED);
+            }
+        }else{
             BlackScreenOverWatcher detector;
             int result = run_until<ProControllerContext>(
                 env.console, context,
@@ -149,10 +223,15 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
         pbf_mash_button(context, BUTTON_B, 1000ms);
 
-        ssf_press_button(context, BUTTON_X, GameSettings::instance().OVERWORLD_TO_MENU_DELAY0, 160ms);
-        box_scroll(context, DPAD_RIGHT);
-        ssf_press_button(context, BUTTON_A, GameSettings::instance().MENU_TO_POKEMON_DELAY0, 160ms);
-        ssf_press_button(context, BUTTON_R, GameSettings::instance().POKEMON_TO_BOX_DELAY0, 160ms);
+        if (KUBFU){
+            menus_to_boxsystem(env.console, context);
+            context.wait_for(1000ms);
+        }else{
+            ssf_press_button(context, BUTTON_X, GameSettings::instance().OVERWORLD_TO_MENU_DELAY0, 160ms);
+            box_scroll(context, DPAD_RIGHT);
+            ssf_press_button(context, BUTTON_A, GameSettings::instance().MENU_TO_POKEMON_DELAY0, 160ms);
+            ssf_press_button(context, BUTTON_R, GameSettings::instance().POKEMON_TO_BOX_DELAY0, 160ms);
+        }
         context.wait_for_all_requests();
 
         {
@@ -166,6 +245,26 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             ok &= SPATK.matches(stats.errors, results.spatk);
             ok &= SPDEF.matches(stats.errors, results.spdef);
             ok &= SPEED.matches(stats.errors, results.speed);
+            ok &= box_nature_matches(env.console, env.console, screen, NATURE);
+
+            //  Nothing at all read: there is no Kubfu, or the boxes don't show the judge.
+            if (KUBFU &&
+                results.hp == IvJudgeValue::UnableToDetect && results.attack == IvJudgeValue::UnableToDetect &&
+                results.defense == IvJudgeValue::UnableToDetect && results.spatk == IvJudgeValue::UnableToDetect &&
+                results.spdef == IvJudgeValue::UnableToDetect && results.speed == IvJudgeValue::UnableToDetect
+            ){
+                ok = false;
+                if (++kubfu_failures >= 3){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::SEND_ERROR_REPORT,
+                        "Nothing to read in the first place of the box, 3 times in a row. "
+                        "Did you save in front of Mustard with 6 Pokemon in your party, and do the boxes show the judge?",
+                        env.console
+                    );
+                }
+            }else{
+                kubfu_failures = 0;
+            }
             if (ok){
                 break;
             }

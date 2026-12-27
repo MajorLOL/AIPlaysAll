@@ -76,6 +76,19 @@ NatureReader::Results BoxNatureDetector::read(Logger& logger, const ImageViewRGB
 }
 
 
+bool box_nature_matches(
+    Logger& logger, VideoOverlay& overlay,
+    const ImageViewRGB32& frame, NatureCheckerFilter filter
+){
+    if (filter == NatureCheckerFilter::Any){
+        return true;
+    }
+    const NatureReader::Results nature = BoxNatureDetector(overlay).read(logger, frame);
+    logger.log("Nature: " + nature.to_string());
+    return NatureChecker_filter_match(filter, nature.nature);
+}
+
+
 }
 }
 }
