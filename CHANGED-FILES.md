@@ -1238,6 +1238,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_GiftReset.cpp`, `PokemonFRLG_LegendaryReset.cpp`, `PokemonFRLG_LegendaryRunAway.cpp`, `PokemonFRLG_PrizeCornerReset.cpp`, `PokemonFRLG_ShinyHunt-Fishing.cpp`, `PokemonFRLG_ShinyHunt-Overworld.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
 
+## Turning in place without walking away (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TurnInPlace.cpp`, `AIPlaysAll_TurnInPlace.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/`: `PokemonFRLG_Navigation.cpp`, `PokemonFRLG_Navigation.h` (`grass_spin()`), `PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_RepelSpots.cpp`, `PokemonFRLG_ShinyHunt-Repel.cpp`, `PokemonFRLG_ShinyHunt-SweetScent.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_StarterRng.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/`: `frlg-turn-in-place.json` in each language
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Messages of the board (24 December 2026)
 
 - A `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `PABotBase2_DeviceHandle_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
