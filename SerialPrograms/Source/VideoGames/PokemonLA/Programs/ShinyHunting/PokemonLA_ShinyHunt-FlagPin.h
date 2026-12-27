@@ -13,6 +13,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_MiscOptions.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.h"
+#include "VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_TravelLocation.h"
 
 namespace PokemonAutomation{
@@ -43,6 +44,7 @@ private:
 
 private:
     ShinyRequiresAudioText SHINY_REQUIRES_AUDIO;
+    ShinySignOption SHINY_SIGN;
 
     WildTravelLocationOption TRAVEL_LOCATION;
 

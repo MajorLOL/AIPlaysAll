@@ -8,6 +8,7 @@
 #define PokemonAutomation_PokemonLA_BurmyFinder_H
 
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/StringOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
@@ -98,9 +99,13 @@ private:
     StopOnOption STOP_ON;
     ExitBattleMethodOption EXIT_METHOD;
 
+    BooleanCheckBoxOption LISTEN_ENROUTE;
     OverworldShinyDetectedActionOption SHINY_DETECTED_ENROUTE;
     EventNotificationOption FOUND_SHINY_OR_ALPHA;
     BattleMatchActionOption MATCH_DETECTED_OPTIONS;
+
+    BooleanCheckBoxOption READ_SEED;
+    StringOption SYSBOT_ADDRESS;
 
     EventNotificationOption NOTIFICATION_STATUS;
     EventNotificationsOption NOTIFICATIONS;

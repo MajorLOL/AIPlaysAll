@@ -91,6 +91,7 @@ FroslassFinder::FroslassFinder()
     })
 {
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
+    PA_ADD_OPTION(SHINY_SIGN);
     PA_ADD_OPTION(DASH_DURATION0);
     PA_ADD_OPTION(SHINY_DETECTED_ENROUTE);
     PA_ADD_OPTION(SHINY_DETECTED_DESTINATION);
@@ -129,6 +130,9 @@ void FroslassFinder::run_iteration(
 
         ShinySoundDetector shiny_detector(env.console, [&](float error_coefficient) -> bool{
             //  Warning: This callback will be run from a different thread than this function.
+            if (!SHINY_SIGN.by_sound()){
+                return false;
+            }
             stats.shinies++;
             shiny_coefficient = error_coefficient;
             OverworldShinyDetectedActionOption* action = shiny_action.load(std::memory_order_acquire);
@@ -160,11 +164,14 @@ void FroslassFinder::run_iteration(
             },
             {{shiny_detector}}
         );
-        shiny_detector.throw_if_no_sound();
-        if (ret == 0 || shiny_detector.last_detection() > destination_time){
-            OverworldShinyDetectedActionOption* action = shiny_action.load(std::memory_order_acquire);
-            on_shiny_sound(env, env.console, context, *action, shiny_coefficient);
+        if (SHINY_SIGN.by_sound()){
+            shiny_detector.throw_if_no_sound();
+            if (ret == 0 || shiny_detector.last_detection() > destination_time){
+                OverworldShinyDetectedActionOption* action = shiny_action.load(std::memory_order_acquire);
+                on_shiny_sound(env, env.console, context, *action, shiny_coefficient);
+            }
         }
+        SHINY_SIGN.look_at_destination(env, env.console, context, SHINY_DETECTED_DESTINATION, stats.shinies);
     }
 
     env.console.log("No shiny detected, Reset game!");

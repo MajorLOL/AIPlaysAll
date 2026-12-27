@@ -1,0 +1,20 @@
+{
+ "@what": "AIPlaysAll: Advance a Spot（Pokémon LEGENDS アルセウス）、この言語で。",
+ "Play the advances of a spawn spot up to the one you want.": "出現ポイントの消費数を、目標の消費数まで進めます。",
+ "<b>Experimental:</b> not tried on a console.<br><b>What it does:</b> it plays the advances of one spawn spot up to the one you want. It flies to your flag at the spot, defeats the Pokémon there with the first move, flies back to the camp and rests in the tent until another time of day: that is one advance. Find the advance you want with the Spawn Search or pla-reverse-gui.<br><b>Before you start:</b> put your flag on the spot, choose your first Pokémon (not an item) at the bottom right, and stand outside Jubilife Village, in the area of the spot.<br><b>Jubilife Village:</b> going back there gives the spot a new seed, so the program never goes there. When something goes wrong it loads its own last save at the camp: saving and closing the game keeps the seed.<br><b>Saving:</b> the program saves over your save, at the camp at the start and every few advances.<br><b>Not here:</b> catching (there is no check yet that a catch worked), legendaries and the weather. The weather counts for a fixed alpha too: check it before the last advance.": "<b>実験的：</b>まだ実機で試していません。<br><b>動作：</b>1つの出現ポイントの消費数を、目標まで進めます。ポイントに置いた旗まで飛び、そこにいるポケモンを1番目の技で倒し、キャンプへ飛んで戻り、テントで別の時間帯まで休みます。これで消費数が1つ進みます。目標の消費数はSpawn Searchかpla-reverse-guiで探してください。<br><b>始める前に：</b>旗をポイントに置き、右下で1番目のポケモン（道具ではなく）を選び、Jubilife Villageの外、ポイントのあるエリアに立ってください。<br><b>Jubilife Village：</b>そこへ戻るとポイントのシードが新しくなるので、プログラムは決して行きません。何か失敗したら、キャンプでの自分の最後のセーブを読み込みます。セーブしてゲームを閉じてもシードは変わりません。<br><b>セーブ：</b>プログラムはあなたのセーブに上書きします。始めにキャンプで、そして数消費ごとにセーブします。<br><b>対象外：</b>捕獲（捕まえられたかを確かめる仕組みがまだありません）、伝説のポケモン、天気。天気は固定のオヤブンにも関わります。最後の1つの前に確認してください。",
+ "<b>Camp:</b><br>The camp nearest to the spot. The program rests in its tent.": "<b>キャンプ：</b><br>ポイントに一番近いキャンプ。プログラムはそのテントで休みます。",
+ "<b>Spot:</b>": "<b>ポイント：</b>",
+ "<b>How the Pokémon leave:</b>": "<b>ポケモンがいなくなる方法：</b>",
+ "<b>The spot is empty now:</b><br>You just caught Pokémon 2 and did not rest since. The first rest then brings advance 0.": "<b>今ポイントは空：</b><br>ポケモン2を捕まえたばかりで、それから休んでいない場合。最初の休みで消費数0が出ます。",
+ "<b>Advance on the spot now:</b><br>When the spot is not empty.": "<b>今ポイントにいる消費数：</b><br>ポイントが空でない場合。",
+ "<b>Advance you want:</b>": "<b>目標の消費数：</b>",
+ "<b>Path (more at a time):</b><br>As the path tracker shows it, like 2->2->1. Its first step counts Pokémon 1 and 2, which you caught already.": "<b>経路（複数同時）：</b><br>path trackerの表示どおり、例えば 2->2->1。最初のステップには、もう捕まえたポケモン1と2も数えられています。",
+ "<b>Steps of the path played already:</b>": "<b>経路のうちもう進めたステップ数：</b>",
+ "<b>Stop this many before:</b><br>Do the last ones yourself, and check the Pokémon.": "<b>この数だけ手前で止める：</b><br>最後のいくつかは自分で進め、ポケモンを確認してください。",
+ "<b>Rests per advance (fixed alpha):</b><br>A fixed alpha comes back only after more than one rest. Check the number in your guide.": "<b>1消費あたりの休む回数（固定のオヤブン）：</b><br>固定のオヤブンは、1回より多く休まないと戻ってきません。回数はガイドで確認してください。",
+ "<b>First rest until:</b><br>Not the time of day it is now.": "<b>最初に休む時間帯：</b><br>今の時間帯以外。",
+ "<b>Then until:</b><br>The rests take turns between the two. The last one should end at the time of day of your target.": "<b>次に休む時間帯：</b><br>休むたびに2つを交互に使います。最後は目標の時間帯で終わるようにしてください。",
+ "<b>Save every this many advances:</b><br>0: never. Then a mistake stops the program, instead of going back to its last save.": "<b>この消費数ごとにセーブ：</b><br>0：セーブしない。その場合、失敗すると最後のセーブに戻らずにプログラムが止まります。",
+ "<b>Distance to the flag:</b><br>The program has arrived at the spot when it is this close to the flag.": "<b>旗までの距離：</b><br>旗にこの距離まで近づいたら、ポイントに着いたとみなします。",
+ "<b>Seconds to the flag:</b><br>Give up when the flag is not reached in this many seconds.": "<b>旗までの秒数：</b><br>この秒数で旗に着かなければあきらめます。"
+}

@@ -42,6 +42,10 @@
  *  bits are searched: 2^32 seeds, each with up to 32 rolls for the PID.
  *  Every seed that gives the PID is then checked against the IVs.
  *
+ *  A shiny (AIPlaysAll's addition): the game changes the upper 16 bits of its
+ *  PID. The lower 16 bits, and that the last roll was a shiny one, still leave
+ *  only a few hundred seeds; the IVs then tell which one it is.
+ *
  *  The Pokemon can be typed in, or read from a box of a modded Switch with
  *  sys-botbase (TCP, port 6000 by default). The place of box 1 slot 1 is
  *  the pointer that PKHeX-Plugins (LiveHeX, MIT) uses for each version of
@@ -81,7 +85,18 @@ struct Stats{
     uint32_t ec = 0;
     uint32_t pid = 0;
     int ivs[6] = {-1, -1, -1, -1, -1, -1};
+
+    //  For the search: this Pokemon is shiny. The game then writes a new upper
+    //  half in its PID, so that it is a shiny for its real trainer. Only the
+    //  lower half of the PID is looked at, and that the made-up trainer ID
+    //  made it a shiny.
+    bool shiny = false;
+    //  Of generate(): the made-up trainer ID.
+    uint32_t made_up_id = 0;
 };
+
+//  Whether a PID is shiny for a trainer ID (TID and SID).
+bool is_shiny(uint32_t pid, uint32_t id32);
 
 //  What the seed makes, with "rolls" PIDs (the last one stays) and
 //  "guaranteed_ivs" IVs of 31.
@@ -136,6 +151,27 @@ struct BoxPokemon{
 };
 //  From decrypted bytes.
 BoxPokemon read_pa8(const std::vector<uint8_t>& decrypted);
+
+
+//  Its numbers for the search.
+Stats stats_of(const BoxPokemon& pokemon);
+//  "EC 0123ABCD, PID 0123ABCD, IVs HP 31 Atk ...", with "shiny".
+std::string stats_text(const Stats& stats);
+
+
+//  ---- The last find of a hunt
+//  A hunt that can read the memory of the Switch (the Burmy Hunter) keeps
+//  what it found in a file in the settings folder, and the Seed Finder can
+//  start from it.
+
+struct LastFind{
+    std::string name;           //  "Burmy"
+    Stats stats;
+};
+std::string last_find_file();
+//  False with "error" when it did not work.
+bool save_last_find(const std::string& path, const LastFind& find, std::string& error);
+bool load_last_find(const std::string& path, LastFind& find, std::string& error);
 
 
 //  ---- sys-botbase
