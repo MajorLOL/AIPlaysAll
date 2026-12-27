@@ -151,6 +151,7 @@ All under the SIL Open Font License 1.1:
 - Jersey 20 by Sarah Cadigan-Fried, Copyright 2023 The Soft Type Project Authors: the name and the headings ([license](SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt)).
 - Newsreader, Copyright 2020 The Newsreader Project Authors: the headings of the setup ([license](SerialPrograms/Source/AIPlaysAll/Resources/setup/Newsreader-OFL.txt)).
 - Fredoka, Copyright 2016 The Fredoka Project Authors: the other texts of the setup ([license](SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-OFL.txt)).
+- Lato by Łukasz Dziedzic, Copyright 2011-2015: the font itself does not come along; the shapes of its ten digits, by which the Pokémon GO bot reads the numbers of the bag, were made from it ([license](SerialPrograms/Source/AIPlaysAll/Licenses/Lato-OFL.txt)).
 
 ## Names and logos
 

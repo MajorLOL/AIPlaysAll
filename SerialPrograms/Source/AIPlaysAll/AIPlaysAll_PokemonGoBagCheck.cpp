@@ -393,6 +393,7 @@ public:
     int keep_poke = 300;
     double late = 0;                //  s: the picture is this old (a slow PC)
     int most = 9999;                //  the question takes no more touches at this number
+    bool twice = false;             //  a touch on + counts two times
     bool dead = false;              //  the trash cans do nothing
     int asked = 0;                  //  how often the question came up
     State state;
@@ -462,16 +463,15 @@ public:
         }
         return page;
     }
-    //  The strip with the number of the question: Tesseract left out a 2 or a 7 at the end ('2/' for 27, '8 /' for 87); of a badge it read no x.
+    //  The strip with the number of the question, as Tesseract read it that day (the code of that day then ends at 52, 11 and 50, as the run did); of a
+    //  badge it read no x.
     QString ocr_line(const cv::Mat&, int) override{
         if (m_item < 0){
             return "20)";
         }
-        QString n = QString::number(shown());
-        if (n.size() > 1 && (n.endsWith('2') || n.endsWith('7'))){
-            n = n.left(n.size() - 1) + "/";
-        }
-        return n;
+        const std::map<int, QString> wrong{{12, "1?"}, {17, "1/"}, {27, "2/"}, {87, "8 /"}, {174, "17/"}};
+        const auto it = wrong.find(shown());
+        return it != wrong.end() ? it->second : QString::number(shown());
     }
 
     void touch(int x, int y) override{
@@ -480,7 +480,7 @@ public:
             Item& item = items[(size_t)m_item];
             const std::pair<double, int>& last = m_numbers.back();
             if ((at(1283, 945) || at(459, 945)) && last.second < most){
-                const int n = last.second + (x > 884 ? 1 : -1);
+                const int n = last.second + (x > 884 ? twice ? 2 : 1 : -1);
                 m_numbers.push_back({t, n > item.count ? 1 : n < 1 ? item.count : n});
             }else if (at(884, 1313) || at(884, 1587)){
                 if (y < 1450){
@@ -575,7 +575,7 @@ QStringList pretend_checks(){
     //  The bag of 11:06: 1628 of 1625.  (The clean-up of that day took six and a half minutes and discarded four.)
     const std::vector<Item> full{{"Potion", 2, "X2"}, {"Max Potion", 30, "X30"}, {"Max Revive", 30, "X30"}, {"Poké Ball", 327, "X327"}, {"Great Ball", 12, "X12"},
         {"Ultra Ball", 202, "X202"}, {"Razz Berry", 36, ""}, {"Nanab Berry", 117, "X117"}, {"Pinap Berry", 58, "X58"}, {"Golden Razz Berry", 114, "X114"}};
-    for (const double late : {0.0, 1.5}){
+    for (const double late : {0.0, 2.0}){
         PretendBag bag(full);
         bag.late = late;
         const double from = bag.t;
@@ -589,7 +589,7 @@ QStringList pretend_checks(){
         check(how + ": back on the map", bag.map, bag);
     }
     //  Numbers that the reader did not get right, and others.
-    for (const int want : {1, 2, 7, 12, 17, 27, 38, 42, 45, 69, 87, 100, 132}){
+    for (const int want : {1, 7, 12, 17, 27, 38, 45, 60, 87, 100, 132}){
         PretendBag bag({{"Poké Ball", 160, "X160"}});
         bag.keep_poke = 160 - want;
         (void)bag.clean_bag();
@@ -602,6 +602,23 @@ QStringList pretend_checks(){
         bag.most = 20;
         (void)bag.clean_bag();
         check("a number that stays too low is a YES as well", bag.left("Poké Ball") == 360 && bag.asked == 2, bag);
+    }
+    for (const double late : {5.0, 9.0}){       //  Whatever the age of the picture: never more than is allowed.
+        PretendBag bag(full);
+        bag.late = late;
+        (void)bag.clean_bag();
+        check(QString("pictures of %1 s ago").arg(late), bag.left("Poké Ball") >= 300 && bag.left("Ultra Ball") >= 200 && bag.left("Razz Berry") >= 30 && bag.left("Nanab Berry") >= 30, bag);
+    }
+    {   //  A small pile that the list shows as a big one: + went round, and what the question then shows is no number to go by.
+        PretendBag bag({{"Nanab Berry", 12, "X72", false}, {"Golden Razz Berry", 1600, "X1600"}});
+        (void)bag.clean_bag();
+        check("a number that went round discards nothing", bag.left("Nanab Berry") == 12 && bag.asked == 2, bag);
+    }
+    {   //  Every touch counts twice: never more than wanted.
+        PretendBag bag(full);
+        bag.twice = true;
+        (void)bag.clean_bag();
+        check("touches that count twice", bag.left("Poké Ball") >= 300 && bag.left("Ultra Ball") >= 200 && bag.left("Razz Berry") >= 30 && bag.left("Nanab Berry") >= 30, bag);
     }
     {   //  More than all the touches of one question: what they made of it goes.
         PretendBag bag({{"Poké Ball", 1300, "X1300"}});

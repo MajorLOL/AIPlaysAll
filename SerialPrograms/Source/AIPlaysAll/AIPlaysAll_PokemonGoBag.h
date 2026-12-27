@@ -10,7 +10,7 @@
  *    which of the names that were read in the bag are such an item (the name as read, a little misread is fine), and the rows of a page of the bag with
  *    the number under each ('x487');
  *  - clean_bag(): open the bag, look at it page by page, tap the trash can of an item that has too many, set the number of the question 'Discard <item>?'
- *    (discard_dialog() reads its title, YES, NO and the number; set_discard_number() taps - and + until it shows what is wanted) and press YES only
+ *    (discard_dialog() reads its title, YES, NO and the number; set_discard_number() taps - or + until it shows what is wanted) and press YES only
  *    when the question names that item and that number or a lower one - anything else gets NO, and one more try - and back to the map;
  *  - open_bag(), bag_to_map(), leave_question(): the way to the bag (looking at what is really on the screen at every step) and back from wherever the
  *    routine ended, never confirming a question to exit or to discard;
@@ -161,8 +161,8 @@ struct Dialog{
 std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img);
 //  _canvas(): a place on the picture as a place on the canvas.
 std::pair<int, int> canvas(const cv::Mat& img, double x, double y);
-//  Tap - and + of the open question until it shows `target` (at most `tries` rounds), or fewer when that does not work.  The last picture and what was read
-//  on it: a number that is there is one that the touches and the reading agree on, or that was read twice.
+//  Tap - or + of the open question as often as it takes to get to `target`, never more (in at most `tries` rounds).  The last picture and what was read on
+//  it: the target, or a lower number when touches did nothing.
 std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int target, int tries = DISCARD_TRIES);
 
 

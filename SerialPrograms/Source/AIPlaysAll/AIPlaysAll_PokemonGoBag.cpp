@@ -553,58 +553,47 @@ std::pair<int, int> canvas(const cv::Mat& img, double x, double y){
     return {(int)(x * CANVAS_W / img.cols), (int)(y * CANVAS_H / img.rows)};
 }
 
-//  The question once more, after touches that should have made its number `counted` of `was`.  On a slow PC the picture can be older than the last of them,
-//  and touches for a number that was not there any more went past the one that is wanted.  So a number that does not fit the touches (or any number, when it
-//  is not `sure` that they are all taken) counts only when it is read twice in a row, and the old number only when it stays for four looks.
-static std::optional<Dialog> look_again(Host& host, cv::Mat& img, long long was, long long counted, bool sure){
+//  The question after touches that should have made its number `counted`.  The picture of a slow PC can be older than the last of them: another number
+//  counts when it is read twice in a row and is not the one of before the touches (`seen`), or when it stays that way.
+static std::optional<Dialog> look_again(Host& host, cv::Mat& img, long long seen, long long counted){
     std::optional<Dialog> d;
     std::optional<long long> before;
-    for (int look = 1; look <= 4; look++){
+    for (int look = 0; look < 4; look++){
         host.sleep(0.8);
         img = host.screenshot();
         d = discard_dialog(host, img);
         const std::optional<long long> n = d.has_value() ? d->n : std::nullopt;
-        if (n.has_value() && ((sure && *n == counted) || (n == before && (*n != was || look == 4)))){
-            return d;
+        if (n.has_value() && (*n == counted || (n == before && *n != seen))){
+            break;
         }
         before = n;
-    }
-    if (d.has_value()){
-        number_of(QString(), d->n, d->n_text);
     }
     return d;
 }
 
+//  The touches are counted, and there are never more of them than bring the first number to `target`: whatever is read in between (a digit that is missing, a
+//  picture of a while ago), the number cannot get past it.  Touches that did nothing make it lower, and that is what is returned then.
 std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int target, int tries){
     cv::Mat img = host.screenshot();
     std::optional<Dialog> d = discard_dialog(host, img);
-    long long goal = target;
-    std::optional<long long> counted;                   //  the number that the touches should have made
-    int odd = 0;                                        //  how often it was another one
-    for (int i = 0; i < tries; i++){
-        if (!d.has_value() || (!d->n.has_value() && !counted.has_value())){
-            return {img, d};
-        }
-        const long long n = d->n.has_value() ? *d->n : *counted;
-        if (d->n.has_value() && (n == goal || (odd >= 2 && n > 0 && n < goal))){
-            return {img, d};                            //  (the touches do not do what they should: fewer is good as well)
-        }
-        if (!d->n.has_value() && n == goal && --goal < 1){
-            return {img, d};                            //  (the number that is wanted cannot be read: one fewer, which may be read)
-        }
-        const double x = goal > n ? DISCARD_PLUS_X : DISCARD_MINUS_X;
-        const long long step = n > goal ? n - goal : goal - n;
-        const std::pair<int, int> at = canvas(img, x * img.cols, d->number_y);
-        const int taps = (int)std::min<long long>(step, MAX_TAPS_AT_ONCE);
+    if (!d.has_value() || !d->n.has_value()){
+        return {img, d};
+    }
+    const bool up = *d->n < target;
+    long long counted = *d->n;                          //  the number when every touch is taken
+    long long seen = counted;                           //  the last one that was read
+    for (int i = 0; i < tries && (up ? counted < target : counted > target); i++){
+        const std::pair<int, int> at = canvas(img, (up ? DISCARD_PLUS_X : DISCARD_MINUS_X) * img.cols, d->number_y);
+        const int taps = (int)std::min<long long>(up ? target - counted : counted - target, MAX_TAPS_AT_ONCE);
         host.swipes(std::vector<Loop::Stroke>(taps, Loop::Stroke{at.first, at.second, at.first, at.second, 70}));      //  (one adb command: up to 40 taps in a row)
-        counted = goal > n ? n + taps : n - taps;
-        d = look_again(host, img, n, *counted, odd == 0);
-        if (d.has_value() && d->n.has_value() && *d->n != *counted){
-            odd++;
-            if (goal > n && *d->n < n){                 //  + goes on at 1 after the last one: there are fewer than the list seemed to say
-                number_of(QString(), d->n, d->n_text);
-                return {img, d};
-            }
+        counted += up ? taps : -taps;
+        d = look_again(host, img, seen, counted);
+        if (!d.has_value()){
+            break;
+        }
+        if (d->n.has_value()){
+            seen = *d->n;
+            counted = up ? std::max(counted, seen) : std::min(counted, seen);
         }
     }
     return {img, d};
@@ -783,6 +772,7 @@ int clean_bag(Host& host, State& state){
     int gone = 0;
     std::set<QString> done;
     std::map<QString, int> missed;                              //  how often a kind was not discarded as wanted: it is tried once more
+    std::map<QString, int> left;                                //  how many a kind should have left after that
     cv::Mat prev;
     int still = 0;
     const std::vector<Rule> rules_now = plan(host);
@@ -851,7 +841,8 @@ int clean_bag(Host& host, State& state){
             };
             const QString shown = py_title(r.name);
             std::optional<int> counted = badge_number(img, r.y);
-            if (!counted.has_value()){
+            const bool certain = counted.has_value();           //  (read by the shape of its digits)
+            if (!certain){
                 counted = r.count.has_value() ? r.count : badge_count(host, img, r.y);
             }
             if (!counted.has_value()){
@@ -860,6 +851,10 @@ int clean_bag(Host& host, State& state){
                 continue;
             }
             const int count = *counted;
+            if (left.count(kind) > 0 && left[kind] != count){
+                host.log(QString("bag clean-up: %1: %2 where %3 should be left - left as it is").arg(shown).arg(count).arg(left[kind]));
+                continue;                                       //  (a picture of a while ago: no second question on an old number)
+            }
             if (count <= r.keep){
                 host.log(QString("bag clean-up: %1: %2 - kept").arg(shown).arg(count));
                 continue;
@@ -883,8 +878,9 @@ int clean_bag(Host& host, State& state){
             named.replace("DISCARD", "");
             named = py_strip(named);
             //  (gamebot.py: only the name as it was read in the list.  "Poke Bal" there and POKE BALL in the question: NO, and the balls stayed)
-            //  (27 December 2026: a number below the wanted one is a YES as well - never one above it)
-            if ((named != r.name && named != kind) || !d.n.has_value() || *d.n < 1 || *d.n > want){
+            //  (27 December 2026: a number below the wanted one is a YES as well - never one above it, and not when the count of the list is not certain:
+            //  after the last one there is + goes on at 1)
+            if ((named != r.name && named != kind) || !d.n.has_value() || *d.n < 1 || *d.n > want || (*d.n < want && !certain)){
                 host.log(QString("bag clean-up: the question reads '%1' with %2 - not %3 %4: answering NO").arg(d.title, d.n_text, shown).arg(want));
                 const std::pair<int, int> no = canvas(shot, d.no.first, d.no.second);
                 host.tap(no.first, no.second);
@@ -896,6 +892,7 @@ int clean_bag(Host& host, State& state){
                 gone += going;
                 host.log(QString("bag clean-up: discarded %1 %2").arg(going).arg(shown) + (going < want ? QString(" (%1 fewer than wanted)").arg(want - going) : QString()));
                 if (going < want){
+                    left[kind] = count - going;
                     once_more();
                 }
                 if (room.has_value() && room->first - gone <= room->second - Map::BAG_FREE){
