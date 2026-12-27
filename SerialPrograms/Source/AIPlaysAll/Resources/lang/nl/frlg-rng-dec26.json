@@ -1,0 +1,4 @@
+{
+ "This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.": "Dit programma rekent met de tijden van een echte Switch. In een emulator kan het dus niet spelen. Kies daar een ander programma. Draait het spel wel op een Switch? Zet Apparaat dan in de Game Settings op Nintendo Switch 1 and 2.",
+ "<b>Egg Method:</b><br>The method of your target in the RNG search tool. It decides the IVs of the egg, not its nature or whether it is shiny.<br>All methods are checked during calibration regardless of this setting.": "<b>Eimethode:</b><br>De methode van je doel in de RNG-zoektool. Die bepaalt de IV's van het ei, niet de nature en ook niet of het shiny is.<br>Tijdens het kalibreren worden alle methodes gecontroleerd, wat hier ook staat."
+}

@@ -1,0 +1,4 @@
+{
+ "This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.": "Ce programme compte avec les temps d'une vraie Switch : il ne peut donc pas jouer dans un émulateur. Choisis-y un autre programme. Le jeu tourne bien sur une Switch ? Alors mets Appareil sur Nintendo Switch 1 and 2 dans les Game Settings.",
+ "<b>Egg Method:</b><br>The method of your target in the RNG search tool. It decides the IVs of the egg, not its nature or whether it is shiny.<br>All methods are checked during calibration regardless of this setting.": "<b>Méthode de l'œuf :</b><br>La méthode de ta cible dans l'outil de recherche RNG. Elle décide des IV de l'œuf, pas de sa nature ni de son caractère shiny.<br>Toutes les méthodes sont vérifiées pendant la calibration, quel que soit ce réglage."
+}

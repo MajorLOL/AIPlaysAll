@@ -24,6 +24,7 @@
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
+#include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_EggRng.h"
 
 namespace PokemonAutomation{
@@ -202,6 +203,19 @@ EggRng::EggRng()
         LockMode::LOCK_WHILE_RUNNING,
         10000, 700, 1000000000 // default, min
         )
+    , EGG_METHOD(
+        "<b>Egg Method:</b><br>"
+        "The method of your target in the RNG search tool. It decides the IVs of the egg, not its nature or whether it is shiny.<br>"
+        "All methods are checked during calibration regardless of this setting.",
+        {
+            {AdvRngMethod::Method1, "normal", "Normal"},
+            {AdvRngMethod::Method2, "split", "Split"},
+            {AdvRngMethod::Method3, "alternate", "Alternate"},
+            {AdvRngMethod::Method4, "mixed", "Mixed"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        AdvRngMethod::Method1
+        )
     , m_program_settings("Program Settings")
     , SEED_RADIUS(
         "<b>Nearby Seed Radius:</b><br>"
@@ -289,6 +303,7 @@ EggRng::EggRng()
     PA_ADD_OPTION(m_pickup_settings);
     PA_ADD_OPTION(PICKUP_SEED);
     PA_ADD_OPTION(PICKUP_ADVANCES);
+    PA_ADD_OPTION(EGG_METHOD);
     PA_ADD_OPTION(m_program_settings);
     PA_ADD_OPTION(SEED_RADIUS);
     PA_ADD_OPTION(STARTING_POINT);
@@ -657,11 +672,14 @@ bool EggRng::pickup_frame_check(
     const uint16_t& TARGET_PICKUP_SEED,
     const RngStats& EGG_STATS,
     AdvIVs& PARENT_A,
-    AdvIVs& PARENT_B
+    AdvIVs& PARENT_B,
+    std::vector<AdvRngMethod>& methods_hit
 ){
     RngCalibrations& calibrations = hist.calibrations;
     RngUncertainHistory& egg_uncertain_history = hist.egg_uncertain;
     RngCalibrationHistory& pickup_calibration_history = hist.pickup;
+    const size_t results_before = pickup_calibration_history.total_results;
+    methods_hit.clear();
 
     static const uint16_t MAX_HISTORY_LENGTH = 5;
     static const uint64_t INITIAL_ADVANCES_RADIUS = 128;
@@ -719,16 +737,22 @@ bool EggRng::pickup_frame_check(
         update_failed_searches(failed_searches, pickup_hits);
     }
 
-    if (pickup_calibration_history.results.empty()){
+    // an egg without a clear result says nothing: the newest result is then of an earlier egg
+    if (pickup_calibration_history.total_results == results_before){
         return false;
     }
 
-    auto newest_result = pickup_calibration_history.results.back();
-    return (
-        newest_result.seed == TARGET_PICKUP_SEED
-        && newest_result.advance == PICKUP_ADVANCES
-    );
-    
+    if (!have_hit_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, pickup_calibration_history.results.back())){
+        return false;
+    }
+
+    // the methods that give this egg on the target frame
+    std::vector<AdvRngState> target_hits;
+    for (const auto& pair : search_eggs(filters, 0)){
+        target_hits.emplace_back(pair.second);
+    }
+    methods_hit = methods_on_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, target_hits);
+    return true;
 }
 
 
@@ -739,6 +763,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
 
     EggRng_Descriptor::Stats& stats = env.current_stats<EggRng_Descriptor::Stats>();
 
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
     check_free_party_slots(env.console, context, STARTING_POINT == EggProgramState::pickup_calibration ? 2 : 3);
 
@@ -802,7 +827,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
 
     // searchers
     AdvRngWildSearcher wild_searcher(TARGET_HELD_SEED, HELD_ADVANCES, ENCOUNTER_SLOTS, AdvRngMethod::Any);
-    AdvRngEggSearcher egg_searcher(TARGET_HELD_SEED, HELD_ADVANCES, TARGET_PICKUP_SEED, PICKUP_ADVANCES, AdvRngMethod::Any);
+    AdvRngEggSearcher egg_searcher(TARGET_HELD_SEED, HELD_ADVANCES, TARGET_PICKUP_SEED, PICKUP_ADVANCES, EGG_METHOD);
 
     ParentIVsRow& rowA = static_cast<ParentIVsRow&>(*PARENT_IVS.table()[0]);
     ParentIVsRow& rowB = static_cast<ParentIVsRow&>(*PARENT_IVS.table()[1]);
@@ -811,7 +836,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
 
     AdvPokemonResult target_result = egg_searcher.generate_pokemon(PARENT_A, PARENT_B);
     RNG_TARGET.set_target(target_result, EGG_SPECIES.slug(), 5);
-    log_target_pokemon(env.console, target_result, EGG_SPECIES.slug(), 5, true);
+    log_target_pokemon(env.console, target_result, EGG_SPECIES.slug(), 5, egg_method_name(EGG_METHOD));
     if (parent_ivs_not_set(PARENT_A, PARENT_B)){
         env.log(
             "Every Parent IV is still 31, the default. The eggs are only recognized with the IVs of your own two parents.",
@@ -874,6 +899,16 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     uint16_t failed_egg_searches = 0;
     std::string finish_message;
     uint16_t times_not_held = 0;
+    RngParityCheck held_parity_check(LANGUAGE);
+    RngParityCheck pickup_parity_check(LANGUAGE);
+
+    // The methods of the last egg on the target frame. The same frame nearly always gives the same method,
+    // so one more try is enough to know it.
+    std::vector<AdvRngMethod> methods_hit;
+    const AdvRngMethod TARGET_METHOD = EGG_METHOD;
+    const uint8_t MAX_OTHER_METHOD_HITS = 2;
+    uint8_t other_method_hits = 0;
+    bool target_hit = false;
 
     EggProgramState program_state = STARTING_POINT;
 
@@ -898,16 +933,27 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
             break;
         }
 
-        if (hist.pickup.results.size() > 0){
-            env.log("Checking for nonshiny target hit...");
-            if (have_hit_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, hist.pickup.results.back())){
-                env.log("Target Hit!");
-                stats.nonshiny++;
-                finish_message = nonshiny_hit_message();
-                env.log(finish_message, COLOR_ORANGE);
-                break;
-            }
-            env.log("Missed target.");
+        if (target_hit){
+            env.log("Target Hit!");
+            stats.nonshiny++;
+            finish_message = nonshiny_hit_message();
+            env.log(finish_message, COLOR_ORANGE);
+            break;
+        }
+
+        if (other_method_hits >= MAX_OTHER_METHOD_HITS){
+            finish_message = other_egg_method_message(TARGET_METHOD, methods_hit);
+            break;
+        }
+
+        // The save still has the egg that waits, so the starting point stays.
+        const bool held_out_of_reach = held_parity_check.out_of_reach(hist.held, HELD_ADVANCES);
+        if (held_out_of_reach || pickup_parity_check.out_of_reach(hist.pickup, PICKUP_ADVANCES)){
+            finish_message = held_out_of_reach
+                ? "Held Advances: " + out_of_reach_message(HELD_ADVANCES)
+                : "Pickup Advances: " + out_of_reach_message(PICKUP_ADVANCES);
+            env.log(finish_message, COLOR_RED);
+            break;
         }
 
         if (failed_searches >= 5){
@@ -1029,17 +1075,33 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 hist, egg_searcher,
                 temp_candies_left, failed_egg_searches, shiny_found,
                 TARGET_HELD_SEED, TARGET_PICKUP_SEED,
-                EGG_STATS, PARENT_A, PARENT_B
+                EGG_STATS, PARENT_A, PARENT_B, methods_hit
             );
             stats.pickupframes++;
 
-            if (pickup_finished){
-                stats.balls += (balls_left - temp_balls_left);
-                stats.candies += (candies_left - temp_candies_left);
-                env.log("Hit pickup frame!");
-                program_state = EggProgramState::finished;
-                STARTING_POINT.set(EggProgramState::held_prep);
+            if (!pickup_finished){
+                env.log("Missed the target pickup frame.");
+                continue;
             }
+
+            if (!shiny_found && !methods_hit.empty()
+                && std::find(methods_hit.begin(), methods_hit.end(), TARGET_METHOD) == methods_hit.end()
+            ){
+                other_method_hits++;
+                stats.nonshiny++;
+                env.log(other_egg_method_message(TARGET_METHOD, methods_hit), COLOR_ORANGE);
+                if (other_method_hits < MAX_OTHER_METHOD_HITS){
+                    env.log("Trying once more with the same timing.");
+                }
+                continue;
+            }
+
+            stats.balls += (balls_left - temp_balls_left);
+            stats.candies += (candies_left - temp_candies_left);
+            env.log("Hit pickup frame!");
+            target_hit = !shiny_found;
+            program_state = EggProgramState::finished;
+            STARTING_POINT.set(EggProgramState::held_prep);
             continue;
 
         case EggProgramState::finished:

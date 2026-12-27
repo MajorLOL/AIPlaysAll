@@ -20,6 +20,7 @@
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
+#include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_StaticRng.h"
@@ -288,6 +289,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     StaticRng_Descriptor::Stats& stats = env.current_stats<StaticRng_Descriptor::Stats>();
 
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
     check_free_party_slots(env.console, context, 1);
 
@@ -300,11 +302,13 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  The same steps as in Starter RNG.
     std::vector<SidCandidate> sid_candidates;
     RngTarget found_target{};
+    RngTargetFilters::Parity target_parity = RngTargetFilters::Parity::ANY;
     auto find_target = [&](){
         RngTargetFilters target_filters;
         target_filters.shiny_required = true;
         target_filters.min_advances = FIND_MIN_ADVANCES;
         target_filters.max_advances = FIND_MAX_ADVANCES;
+        target_filters.parity = target_parity;
         //  prepare_timings() refuses the earliest seeds of the list.
         target_filters.min_seed_time_ms = find_target_min_seed_time_ms(RNG_CALIBRATION.seed_calibration);
         //  Only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
@@ -467,6 +471,25 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     uint16_t failed_searches = 0;
     std::string finish_message;
 
+    RngParityCheck parity_check(LANGUAGE);
+
+    //  "Find the target myself": from the target that is hit now to another one.
+    auto find_other_target = [&](){
+        find_target();
+        TARGET_SEED = found_target.seed.seed;
+        TARGET_ADVANCES = found_target.advances;
+        use_seed();
+        searcher = AdvRngSearcher(TARGET_SEED, TARGET_ADVANCES, AdvRngMethod::Method1);
+        target_result = searcher.generate_pokemon();
+        RNG_TARGET.set_target(target_result, SPECIES, LEVEL);
+        log_target_pokemon(env.console, target_result, SPECIES, LEVEL);
+        //  The history belongs to the old seed. The calibrations found stay.
+        calibration_history = RngCalibrationHistory();
+        uncertain_history = RngUncertainHistory();
+        parity_check = RngParityCheck(LANGUAGE);
+        failed_searches = 0;
+    };
+
     while (true){
         if (calibration_history.results.size() > 0){
             env.log("Checking for nonshiny target hit...");
@@ -495,21 +518,23 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     env.log(finish_message, COLOR_RED);
                     break;
                 }
-                find_target();
-                TARGET_SEED = found_target.seed.seed;
-                TARGET_ADVANCES = found_target.advances;
-                use_seed();
-                searcher = AdvRngSearcher(TARGET_SEED, TARGET_ADVANCES, AdvRngMethod::Method1);
-                target_result = searcher.generate_pokemon();
-                RNG_TARGET.set_target(target_result, SPECIES, LEVEL);
-                log_target_pokemon(env.console, target_result, SPECIES, LEVEL);
-                //  The history belongs to the old seed. The calibrations found stay.
-                calibration_history = RngCalibrationHistory();
-                uncertain_history = RngUncertainHistory();
-                failed_searches = 0;
+                find_other_target();
                 continue;
             }
             env.log("Missed target.");
+            if (parity_check.out_of_reach(calibration_history, TARGET_ADVANCES)){
+                const std::string message = out_of_reach_message(TARGET_ADVANCES);
+                env.log(message, COLOR_RED);
+                if (!FIND_TARGET){
+                    finish_message = message;
+                    break;
+                }
+                target_parity = TARGET_ADVANCES % 2 == 0
+                    ? RngTargetFilters::Parity::ODD
+                    : RngTargetFilters::Parity::EVEN;
+                find_other_target();
+                continue;
+            }
         }
 
         if (failed_searches >= 5){

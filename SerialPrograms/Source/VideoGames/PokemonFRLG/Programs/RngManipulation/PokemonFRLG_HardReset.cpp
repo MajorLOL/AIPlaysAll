@@ -4,6 +4,8 @@
  *
  */
 
+#include <algorithm>
+#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
@@ -50,6 +52,32 @@ bool start_game_and_wait(
     return result == 0;
 }
 
+}
+
+void require_switch_for_rng(ConsoleHandle& console){
+    if (GameSettings::instance().DEVICE == GameSettings::Device::switch_1_2){
+        return;
+    }
+    //  error_advice() in AIPlaysAll_Setup.cpp knows this error by its first line.
+    throw UserSetupError(
+        console,
+        "This RNG program only works on a Nintendo Switch.\n\n"
+        "It counts in the times and the random numbers of the game on a Switch, and an emulator runs those at "
+        "another speed.\n\n"
+        "If the game does run on a Switch, set the Device in this game's Game Settings to Nintendo Switch 1 and 2."
+    );
+}
+
+uint64_t seed_delay_after_launch(uint64_t seed_delay, Milliseconds launch_delay, bool timed){
+    if (!timed || launch_delay <= INITIAL_LAUNCH_DELAY){
+        return seed_delay;
+    }
+    const uint64_t extra = uint64_t((launch_delay - INITIAL_LAUNCH_DELAY).count());
+    //  The title screen needs its time: a later seed is better than a press that is lost.
+    if (seed_delay <= MIN_TITLE_SCREEN_DELAY){
+        return seed_delay;
+    }
+    return std::max(MIN_TITLE_SCREEN_DELAY, seed_delay - std::min(extra, seed_delay));
 }
 
 void rng_reset_and_return_home(
@@ -181,7 +209,9 @@ void rng_reset_and_return_home(
                     return;
                 }else{
                     console.log("Detected Home screen, but no black screen. Trying again from the beginning...", COLOR_BLUE);
-                    launch_delay += 50ms; // bump this up in case it was too short
+                    // bump this up in case it was too short. The seed stays the same: seed_delay_after_launch()
+                    launch_delay += 50ms;
+                    console.log("Launch delay from now on: " + std::to_string(launch_delay.count()) + "ms");
                     break; // back to the outer loop
                 }
                 return;
@@ -216,12 +246,19 @@ void reset_and_perform_blind_sequence(
     PokemonFRLG_RngTarget target,
     const SeedButton& seed_button,
     const BlackoutButton& extra_button,
-    const RngTimings& timings,
+    const RngTimings& planned_timings,
     Milliseconds& launch_delay,
     bool safari_zone,
     uint8_t profile
 ){
     rng_reset_and_return_home(console, context, launch_delay, profile); 
+    RngTimings timings = planned_timings;
+    timings.seed_delay = seed_delay_after_launch(
+        planned_timings.seed_delay, launch_delay, !GameSettings::instance().HANDLE_ONLINE_LICENSE_CHECK
+    );
+    if (timings.seed_delay != planned_timings.seed_delay){
+        console.log("Seed delay after the longer launch delay: " + std::to_string(timings.seed_delay) + "ms");
+    }
     ConsoleType console_type = console.state().console_type();
     const bool cast_again = (target == PokemonFRLG_RngTarget::fishing || target == PokemonFRLG_RngTarget::safarizonefish)
         && prepare_fishing_text_reading(console, language);

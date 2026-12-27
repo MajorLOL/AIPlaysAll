@@ -19,6 +19,7 @@
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
+#include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RoamingLegendaryRng.h"
 
 namespace PokemonAutomation{
@@ -237,6 +238,7 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
 
     RoamingLegendaryRng_Descriptor::Stats& stats = env.current_stats<RoamingLegendaryRng_Descriptor::Stats>();
 
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
     check_free_party_slots(env.console, context, 1);
 
@@ -307,6 +309,7 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
     uint16_t failed_to_encounter = 0;
     uint16_t failed_searches = 0;
     std::string finish_message;
+    RngParityCheck parity_check(LANGUAGE);
 
     while (true){
         if (calibration_history.results.size() > 0){
@@ -319,6 +322,11 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
                 break;
             }
             env.log("Missed target.");
+            if (parity_check.out_of_reach(calibration_history, ADVANCES)){
+                finish_message = out_of_reach_message(ADVANCES);
+                env.log(finish_message, COLOR_RED);
+                break;
+            }
         }
 
         if (failed_searches >= 5){

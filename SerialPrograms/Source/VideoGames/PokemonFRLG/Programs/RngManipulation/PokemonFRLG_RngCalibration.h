@@ -55,6 +55,8 @@ struct RngUncertainHistory{
 struct RngCalibrationHistory{
     std::vector<RngCalibrations> calibrations;
     std::vector<AdvRngState> results;
+    // AIPlaysAll: every result ever added. "results" only keeps the newest ones.
+    size_t total_results = 0;
 };
 
 
@@ -98,7 +100,7 @@ void log_target_pokemon(
     const AdvPokemonResult& result,
     const std::string& species,
     uint8_t level,
-    bool normal_method_note = false
+    const std::string& egg_method = ""
 );
 // same as above, plus the encounter slot
 void log_target_pokemon(ConsoleHandle& console, const AdvWildPokemonResult& result);

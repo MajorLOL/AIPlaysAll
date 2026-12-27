@@ -126,7 +126,7 @@ older `bridge.lua` is loaded, the log says so once and AI Plays goes on without 
 ## Not yet
 
 - The FRLG programs that restart the game through the HOME menu (the RNG programs' hard reset) do not
-  work on mGBA: HOME does nothing there. The AutoStory restarts with the game's own soft reset, which
+  work on mGBA: HOME does nothing there. They say so and stop at the start. The AutoStory restarts with the game's own soft reset, which
   works. No program of Ruby, Sapphire and Emerald restarts through HOME.
 - The built-in mGBA gives no sound, so a hunt that listens for the shiny sound does not notice a shiny
   there. Those of Ruby, Sapphire and Emerald say so and stop at the start; those of FireRed and
