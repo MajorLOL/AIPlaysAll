@@ -4,19 +4,26 @@
  *
  */
 
+#include <algorithm>
+#include <array>
+#include <vector>
 #include "Common/Cpp/Exceptions.h"
-#include "CommonFramework/Exceptions/FatalProgramException.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
-#include "CommonTools/Async/InferenceRoutines.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/StartupChecks/VideoResolutionCheck.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
-#include "VideoGames/PokemonSV/Inference/PokemonSV_PokemonSummaryReader.h"
+#include "Tests/ImageUnitTest.h"
+#include "VideoGames/PokemonSV/Inference/PokemonSV_PokemonMovesReader.h"
+#include "VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxDetection.h"
 #include "VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxRoutines.h"
-#include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
+#include "VideoGames/PokemonSV/Programs/Boxes/PokemonSV_CandyRoutines.h"
+#include "PokemonSV_RememberMove.h"
 #include "PokemonSV_ThreeSegmentDudunsparceFinder.h"
 
 namespace PokemonAutomation{
@@ -29,9 +36,9 @@ ThreeSegmentDudunsparceFinder_Descriptor::ThreeSegmentDudunsparceFinder_Descript
     : SingleSwitchProgramDescriptor(
         "PokemonSV:ThreeSegmentDudunsparceFinder",
         STRING_POKEMON + " SV", "Three-Segment Dudunsparce Finder",
-        "Programs/PokemonSV/ThreeSegmentDudunsparceFinder.html",
-        "Check whether a box of Dunsparce contains at least one that evolves into Three-Segment Dudunsparce.",
-        PanelQualityStanding::OFFICIAL_BETA,
+        "",
+        "Evolve boxes of Dunsparce and keep a picture of each Dudunsparce, to look for the Three-Segment Form.",
+        PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,
         AllowCommandsWhenRunning::DISABLE_COMMANDS
@@ -39,13 +46,19 @@ ThreeSegmentDudunsparceFinder_Descriptor::ThreeSegmentDudunsparceFinder_Descript
 {}
 struct ThreeSegmentDudunsparceFinder_Descriptor::Stats : public StatsTracker{
     Stats()
-        : m_attempts(m_stats["Attempts"])
+        : m_boxes(m_stats["Boxes"])
+        , m_evolved(m_stats["Evolved"])
+        , m_not_evolved(m_stats["Not Evolved"])
         , m_errors(m_stats["Errors"])
     {
-        m_display_order.emplace_back("Attempts");
+        m_display_order.emplace_back("Boxes");
+        m_display_order.emplace_back("Evolved");
+        m_display_order.emplace_back("Not Evolved");
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
-    std::atomic<uint64_t>& m_attempts;
+    std::atomic<uint64_t>& m_boxes;
+    std::atomic<uint64_t>& m_evolved;
+    std::atomic<uint64_t>& m_not_evolved;
     std::atomic<uint64_t>& m_errors;
 };
 std::unique_ptr<StatsTracker> ThreeSegmentDudunsparceFinder_Descriptor::make_stats() const{
@@ -55,143 +68,321 @@ std::unique_ptr<StatsTracker> ThreeSegmentDudunsparceFinder_Descriptor::make_sta
 
 
 ThreeSegmentDudunsparceFinder::ThreeSegmentDudunsparceFinder()
-    : GO_HOME_WHEN_DONE(false)
-    , HAS_CLONE_RIDE_POKEMON(
-        "<b>Cloned Ride Legendary 2nd in Party:</b><br>"
-        "Ride legendary cannot be cloned after patch 1.0.1. To preserve the existing clone while hatching eggs, "
-        "place it as second in party before starting the program."
-        "The program will skip the first row of eggs in the box as a result.",
+    : INSTRUCTIONS(
+        "Fill the columns of the boxes with Dunsparce from the top, and keep one other " + STRING_POKEMON + " in your party. "
+        "Open the first of these boxes last. Set \"Skip Move Learning\" to On in the options of the game, and save the game. "
+        "Then open the bag from the main menu, put the cursor on the candy and start the program.<br>"
+        "A Dunsparce evolves when it gains a level while it knows Hyper Drill. From level 32 on the program lets it remember that move. "
+        "If it already has four moves, the first one makes room.<br>"
+        "<b>The program does not recognize the form.</b> About 1 in 100 has three segments, and the small pictures in the boxes look the same for both. "
+        "So look through the kept pictures of the 3D models before you release anything."
+    )
+    , GO_HOME_WHEN_DONE(false)
+    , LANGUAGE(
+        "<b>Game Language:</b>",
+        PokemonMovesOCR::instance().languages(),
         LockMode::LOCK_WHILE_RUNNING,
-        false)
+        true
+    )
+    , BOXES(
+        "<b>Number of Boxes:</b><br>Starting with the box that you opened last and continuing to the right.",
+        LockMode::LOCK_WHILE_RUNNING,
+        1, 1, 32
+    )
+    , LEVEL_CANDIES(
+        "<b>Candies to Reach Level 32:</b><br>Given first to every Dunsparce. 0 if all of them have that level. "
+        "From level 1 this takes 2 Exp. Candy XL or 31 Rare Candy.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 100
+    )
+    , CANDIES(
+        "<b>Candies to Evolve:</b><br>Given once it knows Hyper Drill. It has to gain at least one level from them.",
+        LockMode::LOCK_WHILE_RUNNING,
+        1, 1, 100
+    )
+    , PICTURES(
+        "<b>Picture of Every Dudunsparce:</b><br>How many pictures to keep. The oldest go first; 0 keeps none. They are in "
+        "Screenshots/ResetPictures, with a page (index.html) that shows them all. The number is the place: 1 to 5 are the first "
+        "column of the first box from top to bottom, 6 to 10 the second column, and 31 is the start of the second box."
+    )
+    , NOTIFICATION_EVOLVED("Evolved", true, false, ImageAttachmentMode::JPG)
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
+        &NOTIFICATION_EVOLVED,
         &NOTIFICATION_STATUS_UPDATE,
         &NOTIFICATION_PROGRAM_FINISH,
         &NOTIFICATION_ERROR_RECOVERABLE,
         &NOTIFICATION_ERROR_FATAL,
     })
 {
+    PA_ADD_OPTION(INSTRUCTIONS);
+    PA_ADD_OPTION(LANGUAGE);
+    PA_ADD_OPTION(BOXES);
+    PA_ADD_OPTION(LEVEL_CANDIES);
+    PA_ADD_OPTION(CANDIES);
+    PA_ADD_OPTION(PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
-    PA_ADD_OPTION(HAS_CLONE_RIDE_POKEMON);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
-void ThreeSegmentDudunsparceFinder::check_one_column(
-    SingleSwitchProgramEnvironment& env,
-    ProControllerContext& context,
-    uint8_t column_index
-){
-    enter_box_system_from_overworld(env.program_info(), env.console, context);
-    const uint8_t expected_empty_slots_in_party = HAS_CLONE_RIDE_POKEMON ? 4 : 5;
-    if (check_empty_slots_in_party(env.program_info(), env.console, context) != expected_empty_slots_in_party){
-        throw_and_log<FatalProgramException>(
-            env.console, ErrorReportMode::SEND_ERROR_REPORT,
-            "Your party should have " + std::to_string(6 - expected_empty_slots_in_party) + " " + STRING_POKEMON +
-            " and " + std::to_string(expected_empty_slots_in_party) + " empty slots.",
-            env.console
-        );
-    }
 
-    load_one_column_to_party(env, env.console, context, NOTIFICATION_ERROR_FATAL, column_index, HAS_CLONE_RIDE_POKEMON);
-    const int empty_party_slots = check_empty_slots_in_party(env.program_info(), env.console, context);
-    if (empty_party_slots == 5){
-        env.log("Empty column");
-        env.console.overlay().add_log("Empty column");
-        return;
-    }
-    const int num_pokemon_in_party = 6 - empty_party_slots;
-    const int menu_index = -1;
-    // go to bag from box system
-    enter_menu_from_box_system(env.program_info(), env.console, context, menu_index);
-    enter_bag_from_menu(env.program_info(), env.console, context);
-    // move cursor to the "Other Items" tab
-    for (size_t c = 0; c < 4; c++){
-        pbf_press_dpad(context, DPAD_RIGHT, 160ms, 840ms);
-    }
-    context.wait_for_all_requests();
-    // move to candies:
 
-    // Exp M: 3k exp points. from Tera Raid Battles (2★, 3★, 4★)
-    // Exp L: 10k exp points. from Tera Raid Battles (4★, 5★, 6★, 7★)
-    // Exp XL: 30k exp points. from Tera Raid Battles (5★, 6★, 7★)
-
-    // - 3 exp L to go to lv 31 from lv 1
-    // - 4 Exp L to go to lv 34 from lv 1
-    // - 11 exp M to go to lv 32 from lv 1
-    // - 1 exp M to go from lv 32 to lv 33
-
-    // so total 12 exp M per dunsparce. 12 * 30 = 360 exp M
-    // or 3 expl L + 2 exp M per dunsparce. 90 exp M and 60 exp M
-    // or 1 exp XL + 2 exp M per dunsparce. 30 exp XL and 60 exp M
-    
-    // go down 5 to go to candy XL
-    for (size_t c = 0; c < 5; c++){
-        pbf_press_dpad(context, DPAD_DOWN, 160ms, 840ms);
-    }
-    // press A to bring up sub menu: "Use this item", "Give to Pokemon", "Cancel"
-    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-    // press A again to select "Use this item"
-    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-    // now the cursor is on the first pokemon
-    const int starting_pokemon_in_party = HAS_CLONE_RIDE_POKEMON ? 2 : 1;
-    for (int i_pokemon = starting_pokemon_in_party; i_pokemon < num_pokemon_in_party; i_pokemon++){
-        // go down to the target pokemon
-        for (int c = 0; c < i_pokemon; c++){
-            pbf_press_dpad(context, DPAD_DOWN, 160ms, 840ms);
-        }
-        // select the pokemon. This will open up the item count "x1"
-        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-        // press A again to apply the x1 candy XL to the pokemon
-        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-        // wait for some more time to let the level up animation finish
-        pbf_wait(context, Seconds(1));
-        // press A to clear the "dudunsparce grew up to lv 31" message box
-        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-    }
-
-    // leave bag and move to menu, enter the first dunsparce's sub-menu
-    enter_menu_from_bag(env.program_info(), env.console, context, starting_pokemon_in_party, MenuSide::LEFT);
-    // press A again to go into pokemon status summary screen
-    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-    // wait until we are in pokemon status summary screen
-    PokemonSummaryWatcher summary_watcher;
-    int ret = wait_until(
-        env.console, context,
-        Seconds(3),
-        {summary_watcher}
-    );
-    if (ret < 0){
-        throw_and_log<FatalProgramException>(
-            env.console, ErrorReportMode::NO_ERROR_REPORT,
-            "ThreeSegmentDudunsparceFinder::check_one_column(): No pokemon status summary screen found.",
-            env.console
-        );
-    }
-    // move to the moves screen
-    pbf_press_dpad(context, DPAD_RIGHT, 160ms, 840ms);
-
-    for (int i_pokemon = starting_pokemon_in_party; i_pokemon < num_pokemon_in_party; i_pokemon++){
-        // press A to open submenu "Remember moves", "Forget a move", "Use TMs to learn moves", "Quit"
-        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-        // press A to select "Remember moves"
-        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-        // wait until Remember Move list to appear
-        // XXX
-    }
+uint64_t dudunsparce_picture_number(size_t box, size_t column, size_t row){
+    return (uint64_t)(box * 30 + column * 5 + row + 1);
 }
+
+
+namespace{
+
+//  The right side of the box system with the 3D model on it. Measured on
+//  BoxPokemonInfoDetector/Magnemite_False_3.png of the test pictures.
+const ImageFloatBox DISPLAY_BOX(0.652, 0.224, 0.347, 0.552);
+
+}
+
+bool box_displays_pokemon(const ImageViewRGB32& screen){
+    if (!SomethingInBoxSlotDetector(COLOR_RED).detect(screen)){
+        return false;
+    }
+    //  The other views have the number and the name of the species here. An egg
+    //  has nothing here in any view.
+    if (image_stats(extract_box_reference(screen, ImageFloatBox(0.66, 0.08, 0.33, 0.04))).stddev.sum() > 50){
+        return false;
+    }
+    //  The model stands on a dark area.
+    const double above = image_stats(extract_box_reference(screen, ImageFloatBox(0.66, 0.15, 0.02, 0.05))).average.sum();
+    const double inside = image_stats(extract_box_reference(screen, ImageFloatBox(0.66, 0.24, 0.02, 0.05))).average.sum();
+    return inside < 0.8 * above;
+}
+
+
+
+class ThreeSegmentDudunsparceFinder::Run{
+public:
+    Run(ThreeSegmentDudunsparceFinder& options, SingleSwitchProgramEnvironment& env, ProControllerContext& context)
+        : m_options(options)
+        , m_env(env)
+        , m_context(context)
+        , m_stats(env.current_stats<ThreeSegmentDudunsparceFinder_Descriptor::Stats>())
+        , m_candies(env.program_info(), env.console, context)
+        , m_pictures(env.logger(), "Dudunsparce", options.PICTURES)
+        , m_last_number(0)
+        , m_display_works(true)
+        , m_candies_left(true)
+        , m_any_with_move(false)
+    {}
+    ~Run(){
+        //  After an error: keep the pictures of the evolutions.
+        for (const Evolved& evolved : m_evolved){
+            add_picture(evolved, evolved.picture);
+        }
+    }
+
+    //  Returns false if the candies ran out.
+    bool run(){
+        m_candies.remember_candy();
+        m_candies.leave_bag();
+        for_each_box_column(
+            m_env, m_env.console, m_context, m_options.NOTIFICATION_ERROR_RECOVERABLE, m_options.BOXES,
+            [&](uint8_t box, uint8_t column, uint8_t count){
+                send_program_status_notification(m_env, m_options.NOTIFICATION_STATUS_UPDATE);
+                evolve_column(box, column, count);
+                return m_candies_left && m_any_with_move;
+            },
+            [&]{
+                display_evolved();
+                m_stats.m_boxes++;
+                m_env.update_stats();
+            }
+        );
+        //  Of a box that was not finished.
+        display_evolved();
+
+        if (m_candies_left && !m_any_with_move){
+            throw UserSetupError(
+                m_env.logger(),
+                "Found no Dunsparce that knows Hyper Drill or can remember it. "
+                "Is there one in the first box, do they have level 32, and is the game language right?"
+            );
+        }
+        return m_candies_left;
+    }
+
+private:
+    struct Evolved{
+        size_t box;
+        size_t column;
+        size_t row;
+        ImageRGB32 picture;     //  The last message of the evolution. Small, because there can be 30 of them.
+    };
+
+    //  From the main menu and back to it, with the column in the slots 1 to
+    //  "count" of the party.
+    void evolve_column(uint8_t box, uint8_t column, uint8_t count){
+        std::array<bool, 6> evolved{};
+
+        auto give = [&](const std::vector<uint8_t>& slots, uint16_t amount){
+            if (slots.empty()){
+                return;
+            }
+            m_candies_left = m_candies.enter_bag((size_t)count + 1);
+            for (uint8_t slot : slots){
+                if (!m_candies_left){
+                    break;
+                }
+                const CandyUser::Result result = m_candies.use(slot, amount);
+                m_candies_left = result.used;
+                if (result.evolved){
+                    evolved[slot] = true;
+                    m_stats.m_evolved++;
+                    m_env.update_stats();
+                    m_evolved.emplace_back(Evolved{
+                        box, column, (size_t)slot - 1,
+                        result.picture->scale_to(960, 540)
+                    });
+                }
+            }
+            m_candies.leave_bag();
+        };
+
+        if (m_options.LEVEL_CANDIES > 0){
+            std::vector<uint8_t> slots;
+            for (uint8_t slot = 1; slot <= count; slot++){
+                slots.emplace_back(slot);
+            }
+            give(slots, m_options.LEVEL_CANDIES);
+        }
+
+        //  One that evolved already does not need the move any more.
+        std::vector<uint8_t> ready;
+        for (uint8_t slot = 1; slot <= count && m_candies_left; slot++){
+            if (evolved[slot]){
+                m_any_with_move = true;
+                continue;
+            }
+            const RememberMoveResult result = remember_move(
+                m_env.program_info(), m_env.console, m_context,
+                m_options.LANGUAGE, slot, "hyper-drill"
+            );
+            if (result == RememberMoveResult::NOT_IN_LIST){
+                m_env.log("Slot " + std::to_string(slot) + " cannot remember Hyper Drill. It gets no candy.", COLOR_ORANGE);
+                continue;
+            }
+            m_any_with_move = true;
+            ready.emplace_back(slot);
+        }
+        if (m_candies_left){
+            give(ready, m_options.CANDIES);
+        }
+
+        for (uint8_t slot = 1; slot <= count; slot++){
+            if (!evolved[slot]){
+                m_stats.m_not_evolved++;
+            }
+        }
+        m_env.update_stats();
+    }
+
+    //  In the box system, with the box of these open: look at each once more.
+    void display_evolved(){
+        //  One that evolved while it gained its first levels can be out of order.
+        std::sort(
+            m_evolved.begin(), m_evolved.end(),
+            [](const Evolved& a, const Evolved& b){
+                return dudunsparce_picture_number(a.box, a.column, a.row) < dudunsparce_picture_number(b.box, b.column, b.row);
+            }
+        );
+        while (!m_evolved.empty()){
+            const ImageRGB32 display = display_pokemon(m_evolved.front());
+
+            const Evolved evolved = std::move(m_evolved.front());
+            m_evolved.erase(m_evolved.begin());
+
+            const ImageViewRGB32& picture = display ? display : evolved.picture;
+            add_picture(evolved, picture);
+            send_program_notification(
+                m_env, m_options.NOTIFICATION_EVOLVED,
+                COLOR_GREEN, "A Dunsparce evolved",
+                {
+                    {
+                        "Place",
+                        "Box " + std::to_string(evolved.box + 1) +
+                        ", column " + std::to_string(evolved.column + 1) +
+                        ", row " + std::to_string(evolved.row + 1)
+                    },
+                    {"Form", "Not recognized. Count the segments on the picture."},
+                }, "",
+                picture
+            );
+        }
+    }
+
+    //  In the box system. The view with the 3D model is the only one that tells
+    //  the forms apart.
+    ImageRGB32 display_pokemon(const Evolved& evolved){
+        if (!m_display_works){
+            return ImageRGB32();
+        }
+        move_box_cursor(
+            m_env.program_info(), m_env.console, m_context,
+            BoxCursorLocation::SLOTS, (uint8_t)evolved.row, (uint8_t)evolved.column
+        );
+        //  "+" goes around the views: stats, judge, model.
+        for (size_t c = 0; c < 5; c++){
+            m_context.wait_for(std::chrono::milliseconds(500));
+            if (box_displays_pokemon(m_env.console.video().snapshot())){
+                //  A guess: how long it takes until the model is there.
+                m_context.wait_for(std::chrono::milliseconds(3000));
+                const VideoSnapshot screen = m_env.console.video().snapshot();
+                return extract_box_reference(screen, DISPLAY_BOX).copy();
+            }
+            pbf_press_button(m_context, BUTTON_PLUS, 160ms, 840ms);
+            m_context.wait_for_all_requests();
+        }
+        m_env.log("The box system does not display the " + STRING_POKEMON + ". Keeping pictures of the evolution instead.", COLOR_ORANGE);
+        m_display_works = false;
+        return ImageRGB32();
+    }
+
+    //  The number of a picture is the place in the boxes. So count the places
+    //  without one as well.
+    void add_picture(const Evolved& evolved, const ImageViewRGB32& picture){
+        const uint64_t number = dudunsparce_picture_number(evolved.box, evolved.column, evolved.row);
+        for (; m_last_number + 1 < number; m_last_number++){
+            m_pictures.add(ImageViewRGB32());
+        }
+        m_pictures.add(picture);
+        m_last_number++;
+    }
+
+private:
+    ThreeSegmentDudunsparceFinder& m_options;
+    SingleSwitchProgramEnvironment& m_env;
+    ProControllerContext& m_context;
+    ThreeSegmentDudunsparceFinder_Descriptor::Stats& m_stats;
+
+    CandyUser m_candies;
+    AIPlaysAll::ResetPictures m_pictures;
+    uint64_t m_last_number;
+
+    std::vector<Evolved> m_evolved;     //  Not displayed yet.
+    bool m_display_works;
+    bool m_candies_left;
+    bool m_any_with_move;
+};
+
+
 
 void ThreeSegmentDudunsparceFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
-
     ThreeSegmentDudunsparceFinder_Descriptor::Stats& stats = env.current_stats<ThreeSegmentDudunsparceFinder_Descriptor::Stats>();
 
-    //  Connect the controller.
-    require_player(env.console, context, BUTTON_L);
+    //  Connect the controller. This does nothing in the bag.
+    require_player(env.console, context, BUTTON_LCLICK);
 
+    bool candies_left = true;
     try{
-        for (uint8_t i = 0; i < 6; i++){
-            check_one_column(env, context, i);
-        }
+        candies_left = Run(*this, env, context).run();
     }catch (OperationFailedException&){
         stats.m_errors++;
         env.update_stats();
@@ -199,13 +390,66 @@ void ThreeSegmentDudunsparceFinder::program(SingleSwitchProgramEnvironment& env,
     }
 
     env.update_stats();
+    if (!candies_left){
+        env.log("Stopped: the candies are used up, or no longer recognized in the bag.", COLOR_ORANGE);
+    }
     GO_HOME_WHEN_DONE.run_end_of_program(context);
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(
+        env, NOTIFICATION_PROGRAM_FINISH,
+        candies_left ? "" : "The candies are used up, or no longer recognized in the bag."
+    );
 }
 
 
 
+namespace{
 
+class Test_DudunsparcePictureNumber : public UnitTest{
+public:
+    Test_DudunsparcePictureNumber()
+        : UnitTest("PokemonSV::dudunsparce_picture_number")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        if (dudunsparce_picture_number(0, 0, 0) != 1 || dudunsparce_picture_number(0, 0, 4) != 5){
+            return "the first column";
+        }
+        if (dudunsparce_picture_number(0, 1, 0) != 6 || dudunsparce_picture_number(0, 5, 4) != 30){
+            return "the other columns";
+        }
+        if (dudunsparce_picture_number(1, 0, 0) != 31){
+            return "the second box";
+        }
+        return true;
+    }
+};
+
+class Test_BoxDisplaysPokemon : public ImageUnitTest{
+public:
+    Test_BoxDisplaysPokemon(const std::string& image, bool expected)
+        : ImageUnitTest("PokemonSV::box_displays_pokemon - " + image, {image})
+        , m_expected(expected)
+    {}
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        return box_displays_pokemon(images[0]) == m_expected;
+    }
+
+private:
+    bool m_expected;
+};
+
+}
+
+void add_tests_ThreeSegmentDudunsparceFinder(UnitTestDatabase& database){
+    database.add<Test_DudunsparcePictureNumber>();
+    database.add<Test_BoxDisplaysPokemon>("PokemonSV/BoxPokemonInfoDetector/Magnemite_False_3.png", true);
+    database.add<Test_BoxDisplaysPokemon>("PokemonSV/BoxPokemonInfoDetector/Deerling_True_1.png", false);
+    database.add<Test_BoxDisplaysPokemon>("PokemonSV/BoxPokemonInfoDetector/Dragapult_2_False_2.png", false);
+    database.add<Test_BoxDisplaysPokemon>("PokemonSV/BoxPokemonInfoDetector/Egg_False_3.png", false);
+    database.add<Test_BoxDisplaysPokemon>("PokemonSV/BoxBottomButtonDetector/Empty_True_True.png", false);
+}
 
 
 }

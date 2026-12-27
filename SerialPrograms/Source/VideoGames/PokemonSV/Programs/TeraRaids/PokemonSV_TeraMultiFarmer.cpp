@@ -125,6 +125,8 @@ struct TeraMultiFarmer_Descriptor::Stats : public StatsTracker{
         , m_joiners(m_stats["Total Joiners"])
         , m_wins(m_stats["Wins"])
         , m_losses(m_stats["Losses"])
+        , m_skips(m_stats["Date Skips"])
+        , m_skipped(m_stats["Skipped"])
         , m_banned(m_stats["Banned"])
         , m_errors(m_stats["Errors"])
     {
@@ -134,6 +136,8 @@ struct TeraMultiFarmer_Descriptor::Stats : public StatsTracker{
         m_display_order.emplace_back("Total Joiners", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Wins");
         m_display_order.emplace_back("Losses");
+        m_display_order.emplace_back("Date Skips", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Skipped", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Banned", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
@@ -143,6 +147,8 @@ struct TeraMultiFarmer_Descriptor::Stats : public StatsTracker{
     std::atomic<uint64_t>& m_joiners;
     std::atomic<uint64_t>& m_wins;
     std::atomic<uint64_t>& m_losses;
+    std::atomic<uint64_t>& m_skips;
+    std::atomic<uint64_t>& m_skipped;
     std::atomic<uint64_t>& m_banned;
     std::atomic<uint64_t>& m_errors;
 };
@@ -152,6 +158,7 @@ std::unique_ptr<StatsTracker> TeraMultiFarmer_Descriptor::make_stats() const{
 
 
 TeraMultiFarmer::~TeraMultiFarmer(){
+    ROLL_NEW_RAID.remove_listener(*this);
     HOSTING_MODE.remove_listener(*this);
     HOSTING_SWITCH.remove_listener(*this);
 }
@@ -182,6 +189,15 @@ TeraMultiFarmer::TeraMultiFarmer()
         LockMode::LOCK_WHILE_RUNNING,
         Mode::FARM_ALONE
     )
+    , ROLL_NEW_RAID(
+        "<b>Roll a New Raid Every Time (experimental):</b><br>"
+        "The host does not reset the game to play the same raid again. It moves its date by one day until "
+        "there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. "
+        "Only the clock of the host is changed. Its time must be unsynced.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , ROLL_FILTER(4, true)
     , RECOVERY_MODE(
         "<b>Recovery Mode:</b>",
         {
@@ -216,6 +232,9 @@ TeraMultiFarmer::TeraMultiFarmer()
     PA_ADD_OPTION(HOSTING_MODE);
     PA_ADD_OPTION(HOSTING_OPTIONS);
 
+    PA_ADD_OPTION(ROLL_NEW_RAID);
+    PA_ADD_OPTION(ROLL_FILTER);
+
     PA_ADD_OPTION(*PLAYERS[0]);
     PA_ADD_OPTION(*PLAYERS[1]);
     PA_ADD_OPTION(*PLAYERS[2]);
@@ -234,6 +253,7 @@ TeraMultiFarmer::TeraMultiFarmer()
 
     HOSTING_SWITCH.add_listener(*this);
     HOSTING_MODE.add_listener(*this);
+    ROLL_NEW_RAID.add_listener(*this);
 }
 void TeraMultiFarmer::update_active_consoles(size_t switch_count){
     for (size_t c = 0; c < 4; c ++){
@@ -252,6 +272,8 @@ void TeraMultiFarmer::on_config_value_changed(void* object){
     HOSTING_OPTIONS.set_visibility(hosting);
     BAN_LIST.set_visibility(hosting);
     JOIN_REPORT.set_visibility(hosting);
+
+    ROLL_FILTER.set_visibility(ROLL_NEW_RAID ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
 }
 
 
@@ -265,10 +287,63 @@ void TeraMultiFarmer::reset_host(const ProgramInfo& info, ConsoleHandle& console
         }
     }
     reset_game_from_home(info, console, context, 5000ms);
+    m_host_roll.on_restart(current_time(), true);
 }
 void TeraMultiFarmer::reset_joiner(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context){
     pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY1);
     reset_game_from_home(info, console, context, 5000ms);
+}
+void TeraMultiFarmer::roll_raid_host(ProgramEnvironment& env, ConsoleHandle& console, ProControllerContext& context){
+    TeraMultiFarmer_Descriptor::Stats& stats = env.current_stats<TeraMultiFarmer_Descriptor::Stats>();
+    while (true){
+        switch (m_host_roll.next_action()){
+        case TeraHostRoll::Action::SAVE_AND_RESTART:
+            console.log("Restarting the game before the next date skip.");
+            save_game_from_overworld(env.program_info(), console, context);
+            reset_game(env.program_info(), console, context);
+            m_host_roll.on_restart(current_time(), false);
+            continue;
+        case TeraHostRoll::Action::SKIP_DAY:
+            day_skip_from_overworld(console, context);
+            pbf_wait(context, GameSettings::instance().RAID_SPAWN_DELAY0);
+            context.wait_for_all_requests();
+            m_host_roll.on_day_skipped(current_time());
+            stats.m_skips++;
+            env.update_stats();
+            continue;
+        case TeraHostRoll::Action::CHECK_RAID:
+            break;
+        }
+
+        bool only_events = ROLL_FILTER.EVENT_CHECK_MODE == TeraRollFilter::EventCheckMode::CHECK_ONLY_EVENT;
+        TeraHostRoll::RaidCheck check = TeraHostRoll::RaidCheck::NO_RAID;
+        TeraRaidData raid_data;
+        switch (ROLL_FILTER.run_filter(env.program_info(), console, context, raid_data)){
+        case TeraRollFilter::FilterResult::NO_RAID:
+            break;
+        case TeraRollFilter::FilterResult::FAILED:
+            check = TeraHostRoll::RaidCheck::REFUSED;
+            stats.m_skipped++;
+            env.update_stats();
+            break;
+        case TeraRollFilter::FilterResult::PASSED:
+            check = TeraHostRoll::RaidCheck::CHOSEN;
+            break;
+        }
+
+        if (!m_host_roll.on_raid_checked(check, only_events)){
+            throw UserSetupError(
+                console,
+                "No raid after " + std::to_string(m_host_roll.days_without_raid() - 1) + " date skips. "
+                "The host must stand in front of a den, and the time of its Switch must be unsynced."
+            );
+        }
+        if (check == TeraHostRoll::RaidCheck::CHOSEN){
+            close_raid(env.program_info(), console, context);
+            save_game_from_overworld(env.program_info(), console, context);
+            return;
+        }
+    }
 }
 bool TeraMultiFarmer::run_raid_host(ProgramEnvironment& env, ConsoleHandle& console, ProControllerContext& context){
     TeraMultiFarmer_Descriptor::Stats& stats = env.current_stats<TeraMultiFarmer_Descriptor::Stats>();
@@ -281,16 +356,26 @@ bool TeraMultiFarmer::run_raid_host(ProgramEnvironment& env, ConsoleHandle& cons
     if (win){
         stats.m_wins++;
         env.update_stats();
-        if (HOSTING_MODE == Mode::HOST_ONLINE){
+        if (HOSTING_MODE == Mode::HOST_ONLINE || ROLL_NEW_RAID){
             exit_tera_win_without_catching(env.program_info(), console, context, 0);
         }
-        reset_host(env.program_info(), console, context);
+        if (!ROLL_NEW_RAID){
+            reset_host(env.program_info(), console, context);
+        }
 //        if (HOSTING_MODE == Mode::HOST_ONLINE){
 //            connect_to_internet_from_overworld(env.program_info(), console, context);
 //        }
     }else{
         stats.m_losses++;
         env.update_stats();
+        if (ROLL_NEW_RAID){
+            //  Same wait as the Tera Self Farmer before its next date skip.
+            context.wait_for(std::chrono::seconds(3));
+        }
+    }
+
+    if (ROLL_NEW_RAID){
+        m_host_roll.on_raid_played(HOSTING_MODE == Mode::HOST_ONLINE);
     }
 
 //    open_raid(console, context);
@@ -525,6 +610,7 @@ bool TeraMultiFarmer::run_raid(
     return win;
 }
 void TeraMultiFarmer::program(MultiSwitchProgramEnvironment& env, CancellableScope& scope){
+    TeraMultiFarmer_Descriptor::Stats& stats = env.current_stats<TeraMultiFarmer_Descriptor::Stats>();
     size_t host_index = HOSTING_SWITCH.current_value();
     if (host_index >= env.consoles()){
         throw UserSetupError(env.logger(), "The host Switch doesn't exist.");
@@ -569,6 +655,7 @@ void TeraMultiFarmer::program(MultiSwitchProgramEnvironment& env, CancellableSco
     );
     KillSwitchTracker kill_switch(env);
 
+    m_host_roll = TeraHostRoll();
     m_last_time_fix = WallClock::min();
     for (uint16_t wins = 0; wins < MAX_WINS;){
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
@@ -598,6 +685,28 @@ void TeraMultiFarmer::program(MultiSwitchProgramEnvironment& env, CancellableSco
         }
 
         try{
+            //  AIPlaysAll: the joiners wait in the overworld meanwhile. They only
+            //  go to the code entry once there is a raid.
+            if (ROLL_NEW_RAID){
+                env.run_in_parallel<ProController>(scope, [&](ConsoleHandle& console, ProControllerContext& context){
+                    if (console.index() != host_index){
+                        return;
+                    }
+                    try{
+                        roll_raid_host(env, console, context);
+                    }catch (OperationFailedException&){
+                        stats.m_errors++;
+                        env.update_stats();
+                        m_reset_required[host_index].store(true, std::memory_order_relaxed);
+                        throw;
+                    }
+                });
+                //  That may have taken long.
+                if (HOSTING_MODE == Mode::HOST_ONLINE){
+                    kill_switch.check_kill_switch(HOSTING_OPTIONS.REMOTE_KILL_SWITCH);
+                }
+            }
+
             std::string lobby_code;
             std::array<std::map<Language, std::string>, 4> player_names;
             bool win = run_raid(env, scope, lobby_code, player_names);
@@ -619,6 +728,12 @@ void TeraMultiFarmer::program(MultiSwitchProgramEnvironment& env, CancellableSco
             fail_tracker.report_successful_raid();
         }catch (OperationFailedExceptionWithScreenshot& e){
 //            cout << "caught: TeraMultiFarmer::program" << endl;
+
+            //  AIPlaysAll: a joiner's error can stop the host in the middle of the
+            //  raid. Nothing can be rolled from there, so go back to the save.
+            if (ROLL_NEW_RAID && m_host_roll.next_action() == TeraHostRoll::Action::CHECK_RAID){
+                m_reset_required[host_index].store(true, std::memory_order_relaxed);
+            }
 
             e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
             if (RECOVERY_MODE != RecoveryMode::SAVE_AND_RESET){

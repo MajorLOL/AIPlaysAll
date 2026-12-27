@@ -348,8 +348,14 @@ std::vector<uint8_t> MgbaCore::read(uint32_t address, size_t bytes) const{
     if (!m_data->loaded){
         return ret;
     }
+    int segment = -1;
+    if (address > 0xffff && m_data->core->platform(m_data->core) == mPLATFORM_GB){
+        //  A bank by its number (MgbaLink::banked_address()).
+        segment = (int)(address >> 16) - 1;
+        address &= 0xffff;
+    }
     for (size_t c = 0; c < bytes; c++){
-        ret[c] = (uint8_t)m_data->core->rawRead8(m_data->core, (uint32_t)(address + c), -1);
+        ret[c] = (uint8_t)m_data->core->rawRead8(m_data->core, (uint32_t)(address + c), segment);
     }
     return ret;
 }

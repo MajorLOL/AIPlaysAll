@@ -48,6 +48,7 @@
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
+#include "ClaudePlays/ClaudePlays_Orders.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll_PhonePlay.h"
@@ -954,6 +955,7 @@ public:
         , RULES(preset.pokemon_go_rules)
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        add_option(TELL.ORDERS, "ORDERS");
         add_option(WHO.PLAYER, "PLAYER");
         add_option(WHO.PORT, "MCP_PORT");
         add_option(WHO.IDLE, "MCP_IDLE");
@@ -971,6 +973,7 @@ public:
         PA_ADD_OPTION(PICTURE);
         PA_ADD_OPTION(LIVE);
         PA_ADD_OPTION(ALLOW_HOME);
+        add_option(TELL.ALOUD, "ALOUD");
         PA_ADD_OPTION(RULES);
     }
 
@@ -1069,23 +1072,31 @@ public:
             own_phone && m_preset.make_tools ? m_preset.make_tools(*own_phone, topic) : nullptr
         );
         PhoneHost host(env, scope);
+        PlayerSession player(
+            env.logger(), scope, host, game, TELL,
+            (facts.name.empty() ? std::string("Phone") : facts.name) + ": AI Plays", external
+        );
         Ending ending;
         if (external){
-            ending = serve_claude_code(env.logger(), host, game, WHO, limits);
+            ending = serve_claude_code(env.logger(), player.host(), player.game(), WHO, limits);
         }else{
-            PlaySession claude(make_setup(game, model));
+            PlaySession::Setup setup = make_setup(player.game(), model);
+            setup.viewers = player.viewers();
+            PlaySession claude(std::move(setup));
             env.log(
                 "AI Plays: " + PlaySession::who_answers(scope, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
                 " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                 ". Goal: " + one_line(goal, 300),
                 COLOR_BLUE
             );
-            ending = play(host, game, claude, goal, limits);
+            ending = play(player.host(), player.game(), claude, goal, limits);
             if (ending.failed){
+                player.ended(scope, ending);
                 throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
             }
         }
         env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+        player.ended(scope, ending);
         note_ending(ending);
     }
 
@@ -1094,6 +1105,8 @@ private:
     StaticTextOption SETUP_TEXT;
     WhoPlays WHO;
     const std::unique_ptr<IntegerEnumDropdownOption> TOPIC;
+    //  The player tells the AI something, and a voice reads it out (ClaudePlays_Orders.h).
+    PlayerOptions TELL;
     TextEditOption GOAL;
     TextEditOption ABOUT;
     OCR::LanguageOCROption TEXT_LANGUAGE;

@@ -31,6 +31,7 @@ enum class SortingRuleType
     Ability,
     Level,
     RegionalDexNo,
+    Best_IVs,
 };
 
 struct SortingRule

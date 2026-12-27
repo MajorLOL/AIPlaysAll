@@ -15,6 +15,7 @@
 #include "VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_TeraAIOption.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_TeraCatchOnWinOption.h"
+#include "VideoGames/PokemonSV/Options/PokemonSV_TeraRewardTable.h"
 
 namespace PokemonAutomation{
     struct VideoSnapshot;
@@ -43,6 +44,7 @@ public:
     SimpleIntegerOption<uint16_t> MAX_CATCHES;
     BooleanCheckBoxOption STOP_ON_SHINY;
     SimpleIntegerOption<uint8_t> STOP_ON_RARE_ITEMS;
+    TeraRewardTable STOP_ON_REWARDS;
 };
 
 
@@ -52,6 +54,7 @@ public:
     using Descriptor = TeraSelfFarmer_Descriptor;
     ~TeraSelfFarmer();
     TeraSelfFarmer();
+    virtual std::string check_validity() const override;
     virtual void program(SingleSwitchProgramEnvironment& env, ProControllerContext& context) override;
 
 private:
@@ -77,6 +80,7 @@ private:
     EventNotificationsOption NOTIFICATIONS;
 
     uint16_t m_number_caught;
+    TeraRewardTracker m_rewards;
 
     //  Per iteration flags.
 //    bool m_battle_finished;

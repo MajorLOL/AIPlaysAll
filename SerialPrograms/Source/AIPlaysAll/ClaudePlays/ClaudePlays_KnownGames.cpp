@@ -279,6 +279,81 @@ std::vector<KnownGame> make_known_games(){
         "", 0
     );
 
+    //  The Game Boy, in the built-in emulator. The names are those that the
+    //  easy start finds by the cartridge (ClaudePlays_EasyStart.cpp).
+    add(
+        GameId::GAME_BOY, "gb-mario-land", "Super Mario Land",
+        "This is a 2D platform game: the d-pad runs, A jumps (held longer: higher), B held runs faster and, with a flower, "
+        "throws a ball, START pauses. The screen only goes on to the right, never back. In two levels Mario steers a "
+        "submarine or a plane: there A or B shoots. It cannot save.",
+        "", 0
+    );
+    add(
+        GameId::GAME_BOY, "gb-links-awakening", "The Legend of Zelda: Link's Awakening",
+        "This is an action adventure seen from above: the d-pad walks, A and B use the items set on them (the sword, the "
+        "shield, the feather that jumps), START opens the inventory where A or B puts an item on that button, SELECT opens "
+        "the map. A also talks, reads and opens. To save, press A, B, START and SELECT together.",
+        "", 0
+    );
+    add(
+        GameId::GAME_BOY, "gb-metroid-2", "Metroid II: Return of Samus",
+        "This is an action adventure from the side: the d-pad walks, UP aims up, DOWN crouches and once more rolls into a "
+        "ball, A jumps, B shoots, SELECT changes between the beam and the missiles, START pauses. The Metroids of an area "
+        "have to be beaten with missiles before the acid sinks and the way down opens. It saves only at the save points.",
+        "", 0
+    );
+    add(
+        GameId::GAME_BOY, "gb-trading-card-game", "Pok\xc3\xa9mon Trading Card Game",
+        "This is a card game with turns, without hurry: the d-pad moves the cursor or walks, A picks and talks, B goes back, "
+        "START opens the menu with the decks and the save (in a duel: the own active card), SELECT sorts a list. In a turn "
+        "one energy card may be played, and an attack ends the turn. Eight club masters each give a medal.",
+        "", 0
+    );
+
+    //  The Nintendo DS, in the user's own emulator or a real one.
+    add(
+        GameId::NINTENDO_DS, "ds-pokemon-dp", "Pok\xc3\xa9mon Diamond and Pearl",
+        "The d-pad walks, held B runs once the player has the Running Shoes, A talks and confirms, B goes back, X opens the "
+        "menu (the save is in it), Y uses the registered item. The touch screen shows the Poketch, a watch with apps. In a "
+        "battle it has the choices, which the d-pad and A pick as well. A in front of a tree, a boulder or water asks to "
+        "use the hidden move, if a member of the team knows it and the badge for it is there.",
+        "", 0
+    );
+    add(
+        GameId::NINTENDO_DS, "ds-pokemon-platinum", "Pok\xc3\xa9mon Platinum",
+        "The d-pad walks, held B runs once the player has the Running Shoes, A talks and confirms, B goes back, X opens the "
+        "menu (the save is in it), Y uses the registered item. The touch screen shows the Poketch, a watch with apps. In a "
+        "battle it has the choices, which the d-pad and A pick as well. A in front of a tree, a boulder or water asks to "
+        "use the hidden move, if a member of the team knows it and the badge for it is there. The story goes through the "
+        "Distortion World, where the way also runs along walls and ceilings: look often there.",
+        "", 0
+    );
+    add(
+        GameId::NINTENDO_DS, "ds-pokemon-hgss", "Pok\xc3\xa9mon HeartGold and SoulSilver",
+        "The d-pad walks, held B runs once the player has the Running Shoes, A talks and confirms, B goes back. The menu is "
+        "on the touch screen all the time (the team, the bag, the Pokegear, the save): touch it, or press X and pick with "
+        "the d-pad and A. Two registered items are on the touch screen, and so is a switch that keeps the shoes on. In a "
+        "battle the touch screen has the choices. The first member of the team walks behind the player and is no obstacle.",
+        "", 0
+    );
+    add(
+        GameId::NINTENDO_DS, "ds-pokemon-bw", "Pok\xc3\xa9mon Black and White",
+        "The d-pad walks, held B runs once the player has the Running Shoes, A talks and confirms, B goes back, X opens the "
+        "menu on the touch screen (the save is in it), Y uses a registered item. Otherwise the touch screen shows a "
+        "device for wireless play: it is not needed for the story. In a battle the touch screen has the choices, which "
+        "the d-pad and A pick as well. A machine that teaches a move can be used again and again. Dark, moving grass can bring two at once.",
+        "", 0
+    );
+    add(
+        GameId::NINTENDO_DS, "ds-pokemon-b2w2", "Pok\xc3\xa9mon Black 2 and White 2",
+        "The d-pad walks, held B runs once the player has the Running Shoes, A talks and confirms, B goes back, X opens the "
+        "menu on the touch screen (the save is in it), Y uses a registered item. Otherwise the touch screen shows a "
+        "device for wireless play: it is not needed for the story. In a battle the touch screen has the choices, which "
+        "the d-pad and A pick as well. A machine that teaches a move can be used again and again. The story starts in Aspertia City, two years "
+        "after Black and White: gyms and ways differ from those games.",
+        "", 0
+    );
+
     //  The consoles over Wi-Fi, with programs of their own.
     add_on(
         "wiiu", "wiiu-mario-kart-8", "Mario Kart 8",
@@ -427,6 +502,7 @@ int known_games_tests(std::string& report){
     }
     if (known_games(GameId::NINTENDO_64).empty() || !known_games(GameId::SCARLET_VIOLET).empty() ||
         known_games(GameId::PLAYSTATION_3).empty() || known_games(GameId::STEAM).empty() ||
+        known_games(GameId::NINTENDO_DS).empty() ||
         known_games_on("wiiu").empty() || known_games_on("vita").empty() || known_games_on("3ds").empty() ||
         !known_games_on("switch").empty() || !known_games_on("").empty()
     ){

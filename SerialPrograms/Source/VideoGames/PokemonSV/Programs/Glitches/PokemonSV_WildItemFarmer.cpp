@@ -33,7 +33,7 @@ WildItemFarmer_Descriptor::WildItemFarmer_Descriptor()
         "PokemonSV:WildItemFarmer",
         Pokemon::STRING_POKEMON + " SV", "Wild Item Farmer",
         "Programs/PokemonSV/WildItemFarmer.html",
-        "Farm an item held by a wild " + Pokemon::STRING_POKEMON + ".",
+        "Farm an item held by a wild " + Pokemon::STRING_POKEMON + ". The item glitch that this was made for only works in version 3.0.0 of the game.",
         PanelQualityStanding::UNMAINTAINED,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,

@@ -1,0 +1,19 @@
+{
+ "@what": "AIPlaysAll: Mass Outbreak FinderとShiny Hunt - Mass Outbreak（スカーレット・バイオレット）は大量発生を探し、レッツゴーで戦います。",
+ "Skip days until there is a mass outbreak of the Pokémon that you want. (experimental)": "欲しいポケモンの大量発生が見つかるまで日付を飛ばします。（実験的）",
+ "Stand outdoors in Paldea where no wild Pokémon can reach you, for example in a city, and not riding. The maps of Kitakami and the Blueberry Academy are not supported.<br>Turn off \"Synchronize Clock via Internet\" in the settings of the Switch.<br><b>This saves the game now and then.</b>": "パルデア地方の屋外で、野生のポケモンが近づけない場所（街の中など）に、ライドポケモンから降りて立ってください。キタカミの里とブルーベリー学園のマップには対応していません。<br>Switchの設定で「インターネットで時間をあわせる（Synchronize Clock via Internet）」をオフにしてください。<br><b>ときどきゲームをセーブします。</b>",
+ "<b>Pokémon to Find:</b><br>Not every Pokémon of this list has mass outbreaks. All forms of a Pokémon count. One that is not in your Pokédex yet has a question mark on the map instead of its icon, so it cannot be found by its name.": "<b>探すポケモン：</b><br>この一覧のすべてのポケモンに大量発生があるわけではありません。すべてのフォルムが対象です。まだポケモン図鑑に登録されていないポケモンは、マップ上でアイコンの代わりに「？」が表示されるため、名前では探せません。",
+ "<b>Also Find Unknown Pokémon:</b><br>Look for mass outbreaks with a question mark too. The map does not tell which Pokémon that is. This takes about twice as long, and was not tested with a real game yet.": "<b>未登録のポケモンも探す：</b><br>「？」が表示された大量発生も探します。どのポケモンかはマップではわかりません。時間が約2倍かかります。実際のゲームではまだ試していません。",
+ "<b>When Found:</b>": "<b>見つかったとき：</b>",
+ "<b>Save the Game When Found:</b><br>Only if the program stops there. The mass outbreak stays until midnight of the Switch's clock.": "<b>見つかったらゲームをセーブ：</b><br>そこでプログラムが停止する場合だけです。大量発生は、Switchの時計で午前0時になるまで続きます。",
+ "<b>Maximum Number of Days:</b><br>Stop after skipping this many days. 0 disables this option.": "<b>最大日数：</b><br>この日数を飛ばしたら停止します。0にするとこのオプションは無効になります。",
+ "Mass Outbreak Found": "大量発生が見つかりました",
+ "Date Skips": "日付変更",
+ "Outbreaks": "大量発生",
+ "Unknown": "不明",
+ "Shiny hunt a mass outbreak with Let's Go. (experimental)": "大量発生でレッツゴーを使って色違いを探します。（実験的）",
+ "Stand in the middle of a mass outbreak, on flat ground without water or cliffs nearby, and not riding. Mass Outbreak Finder finds one for you. This does not work for one in the water, such as of Finizen.<br>Put a strong Pokémon first in your party that is good against the type of the outbreak. It knocks out everything with Let's Go, but it refuses to fight a shiny Pokémon. Then the program throws a ball to start the battle, and stops there.<br>The sound of the game must be on, because the program hears what was knocked out. Take medicine along for the healing.<br>A sandwich with Sparkling Power improves the odds. The program does not make one.": "大量発生の中心で、近くに水や崖のない平らな場所に、ライドポケモンから降りて立ってください。大量発生はMass Outbreak Finderで探せます。ナミイルカのような水上の大量発生には対応していません。<br>大量発生のタイプに強いポケモンを手持ちの先頭にしてください。レッツゴーですべて倒しますが、色違いのポケモンとは戦おうとしません。そのときプログラムはボールを投げてバトルを始め、そこで停止します。<br>倒したことを音で聞き取るため、ゲームの音を出しておいてください。回復用の薬を持っていってください。<br>かがやきパワーの付くサンドウィッチで確率が上がります。プログラムはサンドウィッチを作りません。",
+ "<b>Walk This Long:</b><br>The program walks this long away from where you stand and back again, in another direction each time. If it finds nothing there any more, it looks up to twice as far.": "<b>歩く時間：</b><br>立っている場所からこの時間だけ歩いて離れ、また戻ります。毎回違う方向に歩きます。そこで何も見つからなくなると、最大で2倍の距離まで探します。",
+ "<b>Maximum Number of Knockouts:</b><br>Stop after knocking out this many. A mass outbreak is over after 100 to 120, but the program also counts other Pokémon. 0 disables this option.": "<b>倒す数の上限：</b><br>この数だけ倒したら停止します。大量発生は100～120匹で終わりますが、プログラムはほかのポケモンも数えます。0にするとこのオプションは無効になります。",
+ "<b>Minutes without a Knockout:</b><br>Stop if nothing was knocked out for this long. 0 disables this option.": "<b>何も倒さない時間（分）：</b><br>この時間、何も倒していなければ停止します。0にするとこのオプションは無効になります。"
+}

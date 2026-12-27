@@ -4,6 +4,7 @@
  *
  */
 
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -72,6 +73,11 @@ SizeChecker::SizeChecker()
         LockMode::LOCK_WHILE_RUNNING,
         2, 1, 32
     )
+    , STOP_AFTER_MARKS(
+        "<b>Stop after this many marks:</b><br>0 checks all the boxes.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        0, 0, 960
+    )
     , NOTIFICATION_MARK("Mark/Ribbon Given", true, false, ImageAttachmentMode::JPG, { "Notifs" })
     , NOTIFICATIONS({
         &NOTIFICATION_MARK,
@@ -81,10 +87,36 @@ SizeChecker::SizeChecker()
 {
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(BOXES_TO_CHECK);
+    PA_ADD_OPTION(STOP_AFTER_MARKS);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
 
+namespace{
+
+//  AIPlaysAll: Where a Pokemon is, counted from 1. Nobody reads the number of the
+//  box, so box 1 is the one that was open at the start.
+std::string slot_to_str(uint8_t box, uint8_t row, uint8_t col){
+    return "box " + std::to_string(box + 1) + ", row " + std::to_string(row + 1) + ", column " + std::to_string(col + 1);
+}
+
+//  AIPlaysAll: The list for the end of the program. A notification only has room
+//  for a part of a long list. The log has every one of them.
+std::string marked_slots_to_str(const std::vector<std::string>& slots, size_t max_slots){
+    if (slots.empty()){
+        return "No marks or ribbons given.";
+    }
+    std::string str = "Marks/ribbons given: " + std::to_string(slots.size()) + ". Box 1 is the box that was open at the start.";
+    for (size_t c = 0; c < slots.size() && c < max_slots; c++){
+        str += "\n" + slots[c];
+    }
+    if (slots.size() > max_slots){
+        str += "\nand " + std::to_string(slots.size() - max_slots) + " more, see the log.";
+    }
+    return str;
+}
+
+}
 
 
 void SizeChecker::enter_check_mode(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -137,10 +169,14 @@ void SizeChecker::enter_check_mode(SingleSwitchProgramEnvironment& env, ProContr
 
 
 
-void SizeChecker::exit_check_mode(SingleSwitchProgramEnvironment& env, ProControllerContext& context, VideoSnapshot screen){
+bool SizeChecker::exit_check_mode(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    VideoSnapshot screen, const std::string& slot
+){
     SizeChecker_Descriptor::Stats& stats = env.current_stats<SizeChecker_Descriptor::Stats>();
     env.console.log("Check size and exit box mode...");
     WallClock start = current_time();
+    bool marked = false;
 
     while (true){
         if (current_time() - start > std::chrono::minutes(2)){
@@ -169,18 +205,20 @@ void SizeChecker::exit_check_mode(SingleSwitchProgramEnvironment& env, ProContro
         case 0: // ribbon
             stats.m_mark++;
             env.update_stats();
+            marked = true;
+            env.log("Mark/Ribbon given: " + slot, COLOR_BLUE);
 
             send_program_notification(
                 env, NOTIFICATION_MARK,
                 COLOR_ORANGE, "Mark/Ribbon Given",
-                {}, "",
+                {{"Slot", slot}}, "",
                 screen
             );
         case 1: // dialog
             pbf_press_button(context, BUTTON_A, 160ms, 40ms);
             continue;
         case 2: // overworld
-            return;
+            return marked;
 
         default:
             OperationFailedExceptionWithScreenshot::fire(
@@ -204,8 +242,12 @@ void SizeChecker::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     //  Connect the controller.
     require_player(env.console, context, BUTTON_L);
 
+    //  AIPlaysAll: Where the marks are, and whether there are enough of them.
+    std::vector<std::string> marked_slots;
+    bool stop = false;
+
     // Loop through boxes.
-    for (uint8_t box = 0; box < BOXES_TO_CHECK; box++){
+    for (uint8_t box = 0; box < BOXES_TO_CHECK && !stop; box++){
         enter_check_mode(env, context);
         context.wait_for_all_requests();
 
@@ -215,8 +257,8 @@ void SizeChecker::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         context.wait_for_all_requests();
 
         // Loop through the rows and columns.
-        for (uint8_t row = 0; row < 5; row++){
-            for (uint8_t col = 0; col < 6; col++){
+        for (uint8_t row = 0; row < 5 && !stop; row++){
+            for (uint8_t col = 0; col < 6 && !stop; col++){
                 enter_check_mode(env, context);
                 context.wait_for_all_requests();
                 move_box_cursor(env.program_info(), env.console, context, BoxCursorLocation::SLOTS, row, col);
@@ -265,12 +307,22 @@ void SizeChecker::program(SingleSwitchProgramEnvironment& env, ProControllerCont
                 }
                 context.wait_for_all_requests();
 
-                exit_check_mode(env, context, screen);
+                const std::string slot = slot_to_str(box, row, col);
+                if (exit_check_mode(env, context, screen, slot)){
+                    marked_slots.emplace_back(slot);
+                    const uint16_t limit = STOP_AFTER_MARKS;
+                    stop = limit != 0 && marked_slots.size() >= limit;
+                }
                 context.wait_for_all_requests();
 
                 stats.m_checked++;
                 env.update_stats();
             }
+        }
+
+        if (stop){
+            env.log("Found enough marks. Stopping...");
+            break;
         }
 
         stats.m_boxes++;
@@ -280,8 +332,42 @@ void SizeChecker::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     // handle last box space being empty
     press_Bs_to_back_to_overworld(env.program_info(), env.console, context);
 
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    env.log(marked_slots_to_str(marked_slots, marked_slots.size()), COLOR_BLUE);
+    send_program_finished_notification(
+        env, NOTIFICATION_PROGRAM_FINISH,
+        marked_slots_to_str(marked_slots, 20)
+    );
     GO_HOME_WHEN_DONE.run_end_of_program(context);
+}
+
+
+
+
+namespace{
+
+class Test_SizeCheckerSlots : public UnitTest{
+public:
+    Test_SizeCheckerSlots()
+        : UnitTest("PokemonSV::SizeChecker - list of the marks")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::string first = slot_to_str(0, 0, 0);
+        const std::string last = slot_to_str(31, 4, 5);
+        if (first != "box 1, row 1, column 1" || last != "box 32, row 5, column 6"){
+            return "Wrong slot: " + first + " or " + last;
+        }
+        const std::string start = "Marks/ribbons given: 2. Box 1 is the box that was open at the start.\n";
+        return marked_slots_to_str({}, 20) == "No marks or ribbons given."
+            && marked_slots_to_str({first, last}, 2) == start + first + "\n" + last
+            && marked_slots_to_str({first, last}, 1) == start + first + "\nand 1 more, see the log.";
+    }
+};
+
+}
+
+void add_tests_SizeChecker(UnitTestDatabase& database){
+    database.add<Test_SizeCheckerSlots>();
 }
 
 

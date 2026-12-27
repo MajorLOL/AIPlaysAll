@@ -412,11 +412,13 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool n3ds_ok = false;
             bool usum_ok = false;
             bool ds_ok = false;
+            bool ds_games_ok = false;
             bool rse_ok = false;
             bool android_ok = false;
             bool forza_ok = false;
             bool xd_ok = false;
             bool colosseum_ok = false;
+            int game_boy_ok = 0;
             int retro_ok = 0;
             bool retro_wrong = false;
             bool switch_ok = true;
@@ -449,6 +451,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool n3ds = listed_game.name == ThreeDS::LIST_NAME;
                 const bool usum = listed_game.name == ThreeDS::USUM_LIST_NAME;
                 const bool ds = listed_game.name == PokemonDS::LIST_NAME;
+                //  Every game of the DS, for an AI: on a real one, or in an emulator on this computer.
+                const bool ds_games = listed_game.name == "Nintendo DS games";
                 //  Shiny Jirachi plays Ruby and Sapphire on a GameCube.
                 const bool rse = listed_game.name.endsWith(" Ruby, Sapphire, and Emerald");
                 const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
@@ -495,6 +499,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     usum_ok = listed_game.programs == (int)ThreeDS::usum_program_count() && only("3ds");
                 }else if (ds){
                     ds_ok = listed_game.programs == (int)PokemonDS::program_count() && only("3ds");
+                }else if (ds_games){
+                    ds_games_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"3ds", "steam"};
                 }else if (rse){
                     rse_ok = listed_game.consoles == QStringList{"switch", "switch2", "retro"};
                 }else if (LATER.count(listed_game.name) != 0){
@@ -509,6 +515,12 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     }else{
                         retro_wrong = true;
                     }
+                }else if (game_is_for_console(listed_game, "mgba")){
+                    //  The built-in emulator needs no console: under "Game Boy" for
+                    //  who has none, and with the games of both Switches.
+                    if (listed_game.programs == 2 && listed_game.consoles == QStringList{"switch", "switch2", "mgba"}){
+                        game_boy_ok++;
+                    }
                 }else{
                     bool fine = game_is_for_console(listed_game, "switch");
                     for (const char* other : OTHERS){
@@ -519,9 +531,14 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !ds_ok || !rse_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !ds_ok || !ds_games_ok || !rse_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
+            }
+            //  Red/Blue/Yellow, Gold/Silver/Crystal, and "Game Boy" for the rest.
+            if (game_boy_ok != 3){
+                failed++;
+                logger.log("UI test: the three lists of the built-in emulator are not under the Game Boy and the Switches", COLOR_RED);
             }
             if (phone_ok != (int)PhoneGame::own_lists().size()){
                 failed++;
@@ -7309,6 +7326,23 @@ int check_spare_hp(Logger& logger){
             }
         }
         check(found, starter + ": the story goes through Mt. Moon");
+
+        //  Three POTIONs of the Mart in Pewter City (its second item), after
+        //  BROCK and before the first trainers on the way to Mt. Moon.
+        std::string potions;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            bool battles = false;
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script.step(segment, k);
+                battles |= step.type == StepType::BATTLE;
+                if (step.type == StepType::BUY && std::string(step.label) == "BuyPotions"){
+                    potions += std::string(segment.id) + " " + std::to_string(step.p0) + " " + std::to_string(step.p1) +
+                        (battles ? " late;" : ";");
+                }
+            }
+        }
+        check(potions == "C2_01_RUNNING_SHOES_ROUTE3 1 3;", starter + ": the POTIONs for Mt. Moon: " + potions);
     }
 
     StoryLostBattle lost;

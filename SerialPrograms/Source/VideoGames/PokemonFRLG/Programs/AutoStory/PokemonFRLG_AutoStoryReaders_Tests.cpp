@@ -686,6 +686,153 @@ public:
 
 
 
+//  A move that the foe's DISABLE blocks is no move without PP, and LEECH SEED
+//  where it is worth its turn. The IVYSAUR and the foes are those of a tester's
+//  three lost battles against Super Nerd Miguel in Mt. Moon (27 December 2026).
+class Test_RefusedMoves : public UnitTest{
+public:
+    Test_RefusedMoves()
+        : UnitTest("PokemonFRLG::AutoStory a move that the foe disabled is used again")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool fine, const std::string& what){
+            if (!fine){
+                failures += what + "; ";
+            }
+        };
+
+        StoryBattleSettings settings;
+        for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+            if (std::string("ivysaur") == info.slug){
+                settings.lead_species = &info;
+                settings.lead_type1 = info.type1;
+                settings.lead_type2 = info.type2;
+            }
+        }
+        settings.lead_level = 16;
+        auto knows = [](StoryBattleMemory& memory, const std::vector<std::string>& names){
+            for (size_t slot = 0; slot < names.size(); slot++){
+                for (size_t i = 0; i < AutoStoryDex::moves().size(); i++){
+                    if (names[slot] == AutoStoryDex::moves()[i].name){
+                        memory.moves[slot] = (int)i;
+                    }
+                }
+            }
+        };
+        auto pick = [&](StoryBattleMemory& memory, const std::string& foe, double foe_hp){
+            return memory.moves[story_pick_move(logger, memory, settings, foe, foe_hp)];
+        };
+        auto name = [](int move){
+            return move < 0 ? std::string("no move") : std::string(AutoStoryDex::moves()[(size_t)move].name);
+        };
+
+        //  GRIMER disables TACKLE: VINE WHIP for two turns, then TACKLE again.
+        {
+            StoryBattleMemory memory;
+            knows(memory, {"TACKLE", "GROWL", "SLEEP POWDER", "VINE WHIP"});
+            std::string used;
+            for (int turn = 0; turn < 6; turn++){
+                int slot = story_pick_move(logger, memory, settings, "grimer", 0.8);
+                if (slot == 0 && turn >= 1 && turn < 3){
+                    check(!memory.refused.refuse(slot, true, 3, 35), "DISABLE taken for no PP");
+                    slot = story_pick_move(logger, memory, settings, "grimer", 0.8);
+                }
+                used += name(memory.moves[slot]) + " ";
+                memory.refused.turn(slot);
+            }
+            check(
+                used == "TACKLE VINE WHIP VINE WHIP TACKLE TACKLE TACKLE ",
+                "the moves against GRIMER with TACKLE disabled: " + used
+            );
+        }
+        //  VINE WHIP has no PP left: TACKLE is tried every turn, but never twice
+        //  in the same one.
+        {
+            StoryBattleMemory memory;
+            knows(memory, {"TACKLE", "GROWL", "SLEEP POWDER", "VINE WHIP"});
+            memory.no_pp = 1 << 3;
+            for (int turn = 0; turn < 4; turn++){
+                check(name(pick(memory, "grimer", 0.8)) == "TACKLE", "the only attack is not tried again");
+                memory.refused.refuse(0, true, 3, 35);
+                const int other = story_pick_move(logger, memory, settings, "grimer", 0.8);
+                check(other == 1 || other == 2, "TACKLE again in the turn it was refused in");
+                memory.refused.turn(other);
+            }
+        }
+        //  The next battle: free again.
+        {
+            StoryBattleMemory memory;
+            knows(memory, {"TACKLE", "GROWL", "SLEEP POWDER", "VINE WHIP"});
+            memory.refused.refuse(0, true, 3, 35);
+            check(name(pick(memory, "grimer", 1)) == "VINE WHIP", "TACKLE in the turn it was refused in");
+            memory.refused.battle_over();
+            check(name(pick(memory, "grimer", 1)) == "TACKLE", "TACKLE still left out in the next battle");
+        }
+        //  Refused without a word: by the PP used, or the third time in a row.
+        {
+            StoryRefusedMoves refused;
+            check(refused.refuse(2, false, 10, 10) && refused.left_out() == 0, "all 10 PP used is out of PP");
+            check(!refused.refuse(0, false, 3, 35) && refused.left_out() == 1, "the first time");
+            refused.turn(3);
+            refused.turn(3);
+            check(!refused.refuse(0, false, 3, 35), "the second time");
+            refused.battle_over();
+            check(refused.left_out() == 0 && refused.refuse(0, false, 3, 35), "the third time, in the next battle");
+            check(!refused.refuse(0, false, 3, 35), "counted from the start again");
+            refused.turn(0);
+            check(!refused.refuse(0, false, 3, 35) && !refused.refuse(0, false, 3, 35), "it went through in between");
+            check(!refused.refuse(0, true, 40, 35), "DISABLE read, whatever the PP");
+            check(!refused.refuse(-1, false, 0, 0) && !refused.refuse(4, false, 0, 0), "no such slot");
+        }
+
+        //  LEECH SEED: in a trainer battle, where it saves a turn.
+        auto seeds = [&](const std::string& foe, double foe_hp, bool expected, const std::string& what){
+            StoryBattleMemory memory;
+            knows(memory, {"TACKLE", "GROWL", "LEECH SEED", "VINE WHIP"});
+            check((name(pick(memory, foe, foe_hp)) == "LEECH SEED") == expected, "LEECH SEED: " + what);
+        };
+        seeds("grimer", 1, false, "not in a wild battle");
+        settings.trainer_battle = true;
+        seeds("grimer", 1, true, "on GRIMER");
+        seeds("koffing", 1, true, "on KOFFING");
+        seeds("grimer", 0.2, false, "not on a GRIMER that is nearly down");
+        seeds("geodude", 1, false, "not on GEODUDE, that VINE WHIP brings down");
+        seeds("oddish", 1, false, "not on a GRASS Pokemon");
+        seeds("tentacruel", 1, false, "not on TENTACRUEL (LIQUID OOZE)");
+        seeds("", 1, false, "not on a foe that was not read");
+        seeds("grimer", -1, false, "not without the foe's HP");
+        {
+            StoryBattleMemory memory;
+            knows(memory, {"TACKLE", "GROWL", "LEECH SEED", "VINE WHIP"});
+            memory.seed_picks = 1;
+            check(name(pick(memory, "grimer", 1)) == "LEECH SEED", "LEECH SEED: once more after a miss");
+            memory.seed_picks = 2;
+            check(name(pick(memory, "grimer", 1)) == "TACKLE", "LEECH SEED: not a third time");
+            memory.reset_foe();
+            check(name(pick(memory, "koffing", 1)) == "LEECH SEED", "LEECH SEED: on the next foe");
+            memory.foe_seeded = true;
+            check(name(pick(memory, "koffing", 0.8)) != "LEECH SEED", "LEECH SEED: not on a foe that has it");
+            memory.foe_seeded = false;
+            memory.no_pp = 1 << 2;
+            check(name(pick(memory, "koffing", 1)) != "LEECH SEED", "LEECH SEED: without PP");
+            settings.lead_species = nullptr;
+            settings.lead_level = 0;
+            memory.no_pp = 0;
+            check(name(pick(memory, "koffing", 1)) != "LEECH SEED", "LEECH SEED: without an estimate");
+        }
+        check(leech_seed_saves_a_turn(1, 0.2) && !leech_seed_saves_a_turn(1, 0.3), "a turn sooner: 5 hits or 4, 4 or 4");
+        check(!leech_seed_saves_a_turn(0, 0.2) && !leech_seed_saves_a_turn(1, 0), "nothing to compare");
+
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
+
 //  Where the player stands when the video missed a whole run (the computer
 //  stood still for a moment): the map tells, on every long run of the story.
 class Test_PlacesOnRuns : public UnitTest{
@@ -975,6 +1122,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_SaveNotedAtStop>();
     database.add<Test_FixedDamageWeakening>();
     database.add<Test_FewestTurns>();
+    database.add<Test_RefusedMoves>();
     database.add<Test_PlacesOnRuns>();
     database.add<Test_VideoGap>();
     database.add<Test_NurseQuestion>();

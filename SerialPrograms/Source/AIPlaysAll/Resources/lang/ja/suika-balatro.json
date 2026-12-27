@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll：スイカゲームとBalatroのテキスト（この言語）。",
+ "Suika Game": "スイカゲーム",
+ "Balatro": "Balatro",
+ "An AI plays Suika Game toward a goal you write down. The program brings the cloud to the place that the AI picks, drops the fruit and tells it what lies in the box. Experimental: it was never tried with the game itself.": "あなたが書いた目標に向けて、AIがスイカゲームをプレイします。AIが選んだ場所までプログラムが雲を動かし、フルーツを落として、箱の中にあるものを伝えます。実験的機能：実際のゲームではまだ試されていません。",
+ "An AI plays Balatro toward a goal you write down. The program works out for it what each hand scores with your jokers, and which cards are best to throw away. Experimental: it was never tried with the game itself.": "あなたが書いた目標に向けて、AIがBalatroをプレイします。手持ちのジョーカーで各役が何点になるか、どのカードを捨てるのがよいかをプログラムが計算します。実験的機能：実際のゲームではまだ試されていません。"
+}

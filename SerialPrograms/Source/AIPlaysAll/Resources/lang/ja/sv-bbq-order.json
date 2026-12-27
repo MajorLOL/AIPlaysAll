@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll：BBQ Farmer（スカーレット・バイオレット）：失敗したブルレクの扱い、順番、エラー後の続行。",
+ "<b>Quests that Fail:</b><br>What to do with a quest that still fails after the number of retries above. Rerolling costs 10 BP, or 50 BP for a bonus quest. If there is not enough BP, the quest is skipped.": "<b>失敗するブルレク：</b><br>上の回数だけやり直しても失敗するブルレクをどうするかを選びます。別のブルレクへの変更（リロール）には10BP、ボーナスのブルレクでは50BPかかります。BPが足りないときはスキップします。",
+ "<b>Quest Order (experimental):</b><br>With the most BP per minute, the program does bonus quests first and then the best quest of the list, again and again. The minutes per quest are estimates from the program's own routes. Nobody measured them yet.": "<b>ブルレクの順番（実験的）：</b><br>1分あたりのBPが多い順にすると、まずボーナスのブルレクを行い、そのあとは一覧で一番効率のよいブルレクを繰り返し行います。1つにかかる時間は、プログラム自身のルートから出した推定値です。まだ誰も測っていません。",
+ "<b>Go on after an Error (experimental):</b><br>Save at the start. After an error, restart the game from the last save and skip the quest that failed. The program still stops after 3 errors in a row. You lose what happened since the last save, so save more often with the option above.": "<b>エラーのあとも続ける（実験的）：</b><br>開始時にセーブします。エラーが起きたら、最後のセーブからゲームを再開し、失敗したブルレクをスキップします。エラーが3回続くと、プログラムは停止します。最後のセーブのあとの進行は失われるので、上の設定でこまめにセーブしてください。",
+ "Quests Skipped": "スキップしたブルレク",
+ "Quests Rerolled": "変更したブルレク"
+}

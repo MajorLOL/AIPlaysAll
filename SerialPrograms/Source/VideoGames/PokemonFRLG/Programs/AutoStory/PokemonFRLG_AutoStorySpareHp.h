@@ -12,10 +12,11 @@
  *      HP, fought 10 to 17 wild Pokemon, and stood in front of the Team Rocket
  *      Grunt next to the fossils with 8%, 15% and 19% of it: three losses, and
  *      the program stopped (26 December 2026, build 0.3.23.2). Simulated with
- *      the game's own numbers, 300 times each: from level 16 to Cerulean City
- *      in 11 of 100 tries with the wild battles and in 78 without them
- *      (SQUIRTLE: 18 and 76). The experience is made up for right after it:
- *      the training on Route 4 goes to a level, not to a number of battles.
+ *      the game's own numbers, few tries get through with the wild battles, and
+ *      58 of 100 without them (WARTORTLE: 62). What it took for the rest of the
+ *      way, past Super Nerd Miguel: PokemonFRLG_AutoStoryRefusedMove.h. The
+ *      experience is made up for right after it: the training on Route 4 goes
+ *      to a level, not to a number of battles.
  *
  *  2.  After a lost battle, from the save before it up to that battle. The
  *      reset brings the same team back to the same way, and the same wild

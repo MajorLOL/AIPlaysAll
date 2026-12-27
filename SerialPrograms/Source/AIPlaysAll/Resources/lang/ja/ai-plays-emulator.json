@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll：内蔵エミュレーター用のAI Playsの設定（この言語）。",
+ "<b>The game stands still while the AI thinks:</b><br>On: nothing happens in the game between two actions of the AI, so that a slow AI can play a quick game too. Off: the game goes on all the time, as on a console.": "<b>AIが考えている間、ゲームを止める：</b><br>オン：AIの操作と操作の間、ゲームは止まったままです。遅いAIでも、動きの速いゲームをプレイできます。オフ：本体と同じように、ゲームは進み続けます。",
+ "<b>The program reads the game's memory:</b><br>Of the games that it knows (such as Pokemon Red), the program tells the AI where the player is and how the team or the enemies stand, and helps it on its way. It only reads: nothing in the game is changed. Off: the AI has the picture and the text on it, and nothing else.": "<b>プログラムがゲームのメモリを読み取る：</b><br>対応しているゲーム（Pokemon Redなど）では、プレイヤーの位置や、手持ちや敵の状態をプログラムがAIに伝え、進行を助けます。読み取るだけで、ゲームの内容は何も変更しません。オフ：AIが使えるのは、映像とそこに表示された文字だけです。",
+ "<b>The AI may go back:</b><br>On: the AI can undo its last few actions when something went wrong, such as a jump that fell short. A save that the game made in that time is undone too. Off: what happened in the game stays as it is.": "<b>AIがやり直せるようにする：</b><br>オン：ジャンプが届かなかったときなど、うまくいかなかったときに、AIが直前のいくつかの操作を取り消せます。その間にゲームが行ったセーブも取り消されます。オフ：ゲームで起きたことはそのまま残ります。"
+}

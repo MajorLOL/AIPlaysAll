@@ -373,7 +373,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Pewter City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: ToRunningShoesAide |
+| **1** | Pewter City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: BuyPotions |
 
 **Step 1:** Pewter City Pokemon Center 1F (7, 4), facing up
 

@@ -496,7 +496,32 @@ private:
 };
 
 
+//  Which bridges can read a bank of a Game Boy game by its number.
+class Test_ReadsBanks : public UnitTest{
+public:
+    Test_ReadsBanks()
+        : UnitTest("Controllers::MgbaLink - banks of a Game Boy game")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        static_assert(banked_address(0, 0x4000) == 0x00014000);
+        static_assert(banked_address(0x1ff, 0x7fff) == 0x02007fff);
+        for (std::string_view version : {"bridge-0.4", "bridge-0.10", "bridge-1.0", "builtin-0.10.5"}){
+            if (!version_reads_banks(version)){
+                return std::format("{} can read banks", version);
+            }
+        }
+        for (std::string_view version : {"", "bridge-", "bridge-0", "bridge-0.", "bridge-0.1", "bridge-0.2", "bridge-0.3", "bridge-x.9", "other-0.4"}){
+            if (version_reads_banks(version)){
+                return std::format("\"{}\" cannot read banks", version);
+            }
+        }
+        return true;
+    }
+};
+
+
 void add_framing_and_reply_tests(UnitTestDatabase& database){
+    database.add<Test_ReadsBanks>();
     const LineFramingCase LINE_FRAMING_CASES[] = {
         {.name = "one line", .input = {{"OK\n"}, 16}, .expectation = {{"OK"}, false}},
         {.name = "CR before LF dropped", .input = {{"OK 5\r\n"}, 16}, .expectation = {{"OK 5"}, false}},

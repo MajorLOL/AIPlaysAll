@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll：Stats Reset - Starter（スカーレット・バイオレット）は、性格と能力値が合うまで最初のポケモンを選び直します。",
+ "Take your first partner Pokémon again and again until it has the nature and the stats that you want. It can never be shiny: the game does not allow it.": "希望の性格と能力値になるまで、最初のポケモンを何度も選び直します。色違いは出ません。ゲームの仕様です。",
+ "<b>Starter:</b><br>Stand right in front of this one in Nemona's house, facing it, and save there. Turn Autosave off first.<br>The program does not save: do that yourself when it has found a good one.": "<b>最初のポケモン：</b><br>ネモの家で、このポケモンのすぐ前に、ポケモンのほうを向いて立ち、そこでセーブしてください。先に「おまかせレポート（Autosave）」をオフにしてください。<br>プログラムはセーブしません。よいポケモンが見つかったら、自分でセーブしてください。",
+ "<b>Stop Conditions:</b><br>The program stops when the starter fits one of these lines.<br>The IVs are calculated from the stats. At level 5 a stat shows at most three groups of IVs (such as 0-17 and 18-31), and a line fits when its range overlaps with the group. So 31 means \"in the best group\", not a sure 31.": "<b>停止条件：</b><br>最初のポケモンがどれか1つの行に合うと、プログラムは停止します。<br>個体値は能力値から計算します。レベル5では、1つの能力値から分かる個体値のグループは最大3つ（0-17と18-31など）で、行の範囲がグループと重なれば合うとみなします。そのため31は「一番よいグループに入っている」という意味で、31が確実なわけではありません。"
+}

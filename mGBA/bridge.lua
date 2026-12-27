@@ -27,7 +27,7 @@ if type(MGBA_BRIDGE_CONFIG) == "table" then
 end
 
 local PROTOCOL_VERSION = "1"
-local BRIDGE_VERSION = "bridge-0.3"  -- 0.2: READ; 0.3: FRAME <path> (AIPlaysAll)
+local BRIDGE_VERSION = "bridge-0.4"  -- 0.2: READ; 0.3: FRAME <path>; 0.4: READ of a bank of a Game Boy game (AIPlaysAll)
 local STATE_FLAGS = 31          -- C.SAVESTATE.ALL; includes SAVEDATA (the load default 29 does not)
 local KEY_MASK_MAX = 0x3FF      -- 10 GBA keys
 local MAX_LINE = 4096
@@ -40,6 +40,7 @@ local port = nil
 local client = nil
 local inbuf = ""
 local grant = nil       -- paced mode: stall while currentFrame() >= grant; nil = run free
+local stall_from = nil  -- when the stall began, or the last GRANT in it came (a client that thinks says "GRANT 0" again)
 local pending = {}      -- queued KEYS, sorted by frame: { frame = F, mask = M }
 local held = nil        -- mask the bridge holds; nil = leave the keys to mGBA's own input
 local applied_frame, applied_mask = nil, nil -- last time the held mask changed
@@ -207,6 +208,7 @@ function handlers.GRANT(args)
     end
     if CONFIG.mode == "paced" then
         grant = f
+        stall_from = now_s()
     end
     return "OK " .. emu:currentFrame()
 end
@@ -298,7 +300,39 @@ local function parse_number(s)
     return to_int(s)
 end
 
+local function is_game_boy()
+    local ok, platform = pcall(function() return emu:platform() end)
+    return ok and platform == 1  -- C.PLATFORM.GB
+end
+
+-- A Game Boy game has parts with banks. The number of a bank and one, in the high 16 bits of the
+-- address, reads that bank, whichever is in: of the ROM (0x4000-0x7FFF), the save RAM (0xA000-0xBFFF)
+-- or the work RAM (0xD000-0xDFFF). mGBA has each part as one long piece. nil: there is no such bank.
+local BANKED = {
+    { from = 0x4000, to = 0x7FFF, size = 0x4000, domain = "cart0" },
+    { from = 0xA000, to = 0xBFFF, size = 0x2000, domain = "sram" },
+    { from = 0xD000, to = 0xDFFF, size = 0x1000, domain = "wram" },
+}
+local function read_bank(bank, address, length)
+    for _, part in ipairs(BANKED) do
+        if address >= part.from and address + length - 1 <= part.to then
+            local domain = emu.memory and emu.memory[part.domain]
+            local ok, data = pcall(function()
+                return domain:readRange(bank * part.size + (address - part.from), length)
+            end)
+            if ok and type(data) == "string" and #data == length then
+                return data
+            end
+            return nil
+        end
+    end
+    return nil
+end
+
 local function read_bytes(address, length)
+    if address > 0xFFFF and is_game_boy() then
+        return read_bank((address >> 16) - 1, address & 0xFFFF, length)
+    end
     if emu.readRange then
         local ok, data = pcall(function() return emu:readRange(address, length) end)
         if ok and type(data) == "string" and #data == length then
@@ -318,6 +352,9 @@ function handlers.READ(args)
         return "ERR usage READ <address> <length 1.." .. READ_MAX .. ">"
     end
     local data = read_bytes(address, length)
+    if data == nil then
+        return "ERR no such bank"
+    end
     return "OK " .. (data:gsub(".", function(c) return string.format("%02X", c:byte()) end))
 end
 
@@ -448,7 +485,7 @@ local function on_frame()
     if emu:currentFrame() < grant then
         return
     end
-    local start = now_s()
+    stall_from = now_s()
     while client ~= nil and grant ~= nil and emu:currentFrame() >= grant do
         wait_readable(client)
         if server ~= nil then
@@ -457,7 +494,7 @@ local function on_frame()
         if client ~= nil then
             client:poll()
         end
-        if CONFIG.stall_limit_s > 0 and start ~= nil and now_s() - start > CONFIG.stall_limit_s then
+        if CONFIG.stall_limit_s > 0 and stall_from ~= nil and now_s() - stall_from > CONFIG.stall_limit_s then
             warn("no GRANT for " .. CONFIG.stall_limit_s .. " s; dropping the grant and running free")
             grant = nil
         end

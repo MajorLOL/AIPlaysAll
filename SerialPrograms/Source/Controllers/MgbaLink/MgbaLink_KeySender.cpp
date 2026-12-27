@@ -64,6 +64,10 @@ KeySender::~KeySender(){
         return;
     }
     try{
+        if (m_standing_still){
+            //  The clock of before is far ahead of the emulator by now.
+            anchor_where_it_stands(*m_attachment);
+        }
         if (m_attachment->held_mask.value_or(0) != 0){
             restart_schedule(*m_attachment);
             push_now(*m_attachment, 0, ONE_FRAME);
@@ -78,7 +82,32 @@ bool KeySender::is_ready() const{
     return m_registry.find(m_address).has_value();
 }
 
-KeySender::Attachment& KeySender::attach(){
+void KeySender::start_granting(Attachment& attachment){
+    m_pacer.reset();
+    m_pacer.emplace(m_logger, m_thread_pool, attachment.connection, attachment.clock, m_grant_period);
+}
+
+void KeySender::hold(Attachment& attachment){
+    m_pacer.reset();
+    m_standing_still = true;
+    m_pacer.emplace(m_logger, m_thread_pool, attachment.connection, Pacer::HoldStill());
+}
+
+void KeySender::anchor_where_it_stands(Attachment& attachment){
+    m_pacer.reset();
+    m_standing_still = false;
+    const std::shared_ptr<Connection> link = connection(attachment);
+    const uint64_t frame = hold_and_read_frame(m_logger, *link);
+    const uint16_t held = attachment.held_mask.value_or(0);
+    attachment.clock = FrameClock(current_time(), frame);
+    restart_schedule(attachment);
+    //  (The keys that were held when it began to stand still are held on.)
+    if (held != 0){
+        attachment.held_mask = held;
+    }
+}
+
+KeySender::Attachment& KeySender::attach(bool grant){
     std::optional<LinkRegistry::Link> link = m_registry.find(m_address);
     if (!link){
         throw ConnectionException(&m_logger, std::format(
@@ -91,12 +120,19 @@ KeySender::Attachment& KeySender::attach(){
         if (!m_pacer || !m_pacer->running()){
             throw ConnectionException(&m_logger, "MgbaLink: the connection to mGBA was lost.");
         }
+        if (m_standing_still){
+            anchor_where_it_stands(*m_attachment);
+            if (grant){
+                start_granting(*m_attachment);
+            }
+        }
         return *m_attachment;
     }
 
     //  A new connection (first use, or the video source reconnected).
     m_pacer.reset();
     m_attachment.reset();
+    m_standing_still = false;
     m_input_log = InputLog();
 
     //  The frame the emulator is held on is the anchor. The pacer releases
@@ -178,6 +214,20 @@ bool KeySender::wait_for_frame(
 void KeySender::push(Cancellable* cancellable, uint16_t mask, WallDuration duration){
     std::unique_lock<Mutex> lg(m_lock);
     uint64_t epoch = m_epoch;
+
+    if (m_standing_still){
+        //  Sent before the first grant: mGBA stands on the frame that the
+        //  clock begins with, so these keys cannot come late. (A connection
+        //  that is new grants already.)
+        Attachment& held = attach(false);
+        m_replace_pending = false;
+        push_now(held, mask, duration);
+        if (!m_pacer){
+            start_granting(held);
+        }
+        return;
+    }
+
     Attachment* attachment = &attach();
 
     uint64_t start = attachment->schedule.end_frame();
@@ -219,8 +269,14 @@ void KeySender::cancel(){
     if (!m_attachment){
         return;
     }
-    restart_schedule(*m_attachment);
     try{
+        if (m_standing_still){
+            anchor_where_it_stands(*m_attachment);
+            push_now(*m_attachment, 0, ONE_FRAME);
+            start_granting(*m_attachment);
+            return;
+        }
+        restart_schedule(*m_attachment);
         push_now(*m_attachment, 0, ONE_FRAME);
     }catch (ConnectionException&){
         //  Logged by the exception. With the connection gone, the bridge
@@ -241,7 +297,8 @@ uint64_t KeySender::jump(const JumpCommand& command){
     m_epoch++;
     m_replace_pending = false;
     m_cv.notify_all();
-    Attachment& attachment = attach();
+    const bool stands_still = m_standing_still;
+    Attachment& attachment = attach(!stands_still);
     std::shared_ptr<Connection> link = connection(attachment);
     std::string_view line = command.line();
     std::string_view name = line.substr(0, line.find(' '));
@@ -257,7 +314,11 @@ uint64_t KeySender::jump(const JumpCommand& command){
         frame = hold_and_read_frame(m_logger, *link);
     }catch (ConnectionException&){
         //  A refused command leaves mGBA where it was: the old clock holds.
-        m_pacer.emplace(m_logger, m_thread_pool, attachment.connection, attachment.clock, m_grant_period);
+        if (stands_still){
+            hold(attachment);
+        }else{
+            start_granting(attachment);
+        }
         throw;
     }
 
@@ -271,9 +332,57 @@ uint64_t KeySender::jump(const JumpCommand& command){
         send(attachment, KeysCommand{frame, 0});
     }
     restart_schedule(attachment);
-    m_pacer.emplace(m_logger, m_thread_pool, attachment.connection, attachment.clock, m_grant_period);
+    if (stands_still){
+        hold(attachment);
+    }else{
+        start_granting(attachment);
+    }
     m_logger.log(std::format("MgbaLink: {} on {}: re-anchored at frame {}.", name, m_address, frame));
     return frame;
+}
+
+bool KeySender::stand_still(){
+    std::lock_guard<Mutex> lg(m_lock);
+    const std::optional<LinkRegistry::Link> link = m_registry.find(m_address);
+    if (!link){
+        return false;
+    }
+    if (m_standing_still && m_attachment && m_attachment->serial == link->serial){
+        return m_pacer && m_pacer->running();
+    }
+    try{
+        Attachment& attachment = attach();
+        m_pacer.reset();
+        //  (Held at once: the pacer's own thread may take a moment to say it.)
+        hold_and_read_frame(m_logger, *connection(attachment));
+        hold(attachment);
+        return true;
+    }catch (ConnectionException&){
+        return false;
+    }
+}
+void KeySender::run_on(){
+    std::lock_guard<Mutex> lg(m_lock);
+    if (!m_standing_still || !m_attachment){
+        return;
+    }
+    try{
+        anchor_where_it_stands(*m_attachment);
+        if (m_attachment->held_mask.value_or(0) != 0){
+            push_now(*m_attachment, 0, ONE_FRAME);
+        }
+        start_granting(*m_attachment);
+    }catch (ConnectionException&){
+        //  (Logged by the exception. Without a connection it runs by itself.)
+    }
+}
+bool KeySender::is_standing_still() const{
+    std::lock_guard<Mutex> lg(m_lock);
+    if (!m_standing_still || !m_attachment || !m_pacer || !m_pacer->running()){
+        return false;
+    }
+    const std::optional<LinkRegistry::Link> link = m_registry.find(m_address);
+    return link && link->serial == m_attachment->serial;
 }
 
 std::vector<uint8_t> KeySender::read_memory(uint32_t address, size_t bytes) const{
@@ -284,6 +393,23 @@ std::vector<uint8_t> KeySender::read_memory(uint32_t address, size_t bytes) cons
         throw ConnectionException(&m_logger, std::format("MgbaLink: no connection to {}.", m_address));
     }
     return link->connection->read_memory(address, bytes);
+}
+
+bool KeySender::reads_banks() const{
+    const std::optional<LinkRegistry::Link> link = m_registry.find(m_address);
+    return link && link->connection && link->connection->reads_banks();
+}
+
+void KeySender::save_state(std::string_view file) const{
+    //  Not under m_lock either: the game goes on (or stands) as it was.
+    const std::optional<LinkRegistry::Link> link = m_registry.find(m_address);
+    if (!link || !link->connection){
+        throw ConnectionException(&m_logger, std::format("MgbaLink: no connection to {}.", m_address));
+    }
+    const std::string reply = link->connection->command(std::format("SAVE {}", file));
+    if (!parse_ok_frame_reply(reply)){
+        throw ConnectionException(&m_logger, std::format("MgbaLink: unexpected SAVE reply: {}", reply));
+    }
 }
 
 std::string KeySender::input_log_text() const{

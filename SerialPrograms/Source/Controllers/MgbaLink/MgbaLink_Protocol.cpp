@@ -119,6 +119,30 @@ std::optional<std::vector<uint8_t>> parse_read_reply(std::string_view reply){
 }
 
 
+bool version_reads_banks(std::string_view bridge_version){
+    if (bridge_version.starts_with("builtin-")){
+        return true;
+    }
+    const std::string_view PREFIX = "bridge-";
+    if (!bridge_version.starts_with(PREFIX)){
+        return false;
+    }
+    bridge_version.remove_prefix(PREFIX.size());
+    const char* const end = bridge_version.data() + bridge_version.size();
+    uint32_t generation = 0;
+    uint32_t release = 0;
+    std::from_chars_result first = std::from_chars(bridge_version.data(), end, generation);
+    if (first.ec != std::errc() || first.ptr == end || *first.ptr != '.'){
+        return false;
+    }
+    std::from_chars_result second = std::from_chars(first.ptr + 1, end, release);
+    if (second.ec != std::errc()){
+        return false;
+    }
+    return generation > 0 || release >= 4;
+}
+
+
 std::vector<std::string> LineSplitter::push(std::string_view data){
     std::vector<std::string> lines;
     if (m_overflowed){

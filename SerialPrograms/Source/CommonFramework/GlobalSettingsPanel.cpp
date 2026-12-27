@@ -104,6 +104,7 @@ GlobalSettings::GlobalSettings()
             {SetupConsole::STEAM,       "steam",      "Steam Deck and PC (the wired board as a gamepad)"},
             {SetupConsole::VITA,        "vita",       "PlayStation Vita (over the network, vita-agent-bridge)"},
             {SetupConsole::N3DS,        "3ds",        "Nintendo 3DS (over the network, Luma3DS and NTR-HR)"},
+            {SetupConsole::MGBA,        "mgba",       "Game Boy (in the emulator that is built into this program)"},
         },
         LockMode::UNLOCK_WHILE_RUNNING,
         SetupConsole::NONE

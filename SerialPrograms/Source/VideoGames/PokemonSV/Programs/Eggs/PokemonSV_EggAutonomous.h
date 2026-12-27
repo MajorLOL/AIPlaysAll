@@ -22,6 +22,7 @@
 namespace PokemonAutomation{
 
 class OperationFailedException;
+class UnitTestDatabase;
 
 namespace NintendoSwitch{
 namespace PokemonSV{
@@ -36,6 +37,31 @@ public:
     virtual std::unique_ptr<StatsTracker> make_stats() const override;
 
 };
+
+
+
+//  AIPlaysAll: what to do when the goal is reached: a filter with "Stop Program",
+//  or "Max Keepers".
+enum class EggAfterGoal{
+    StopAtOnce,
+    HatchRest,
+};
+
+//  What to do with a hatched baby.
+struct EggBabyPlan{
+    bool move_to_keep_box = false;
+    bool goal_reached = false;
+    bool stop_now = false;
+
+    bool operator==(const EggBabyPlan&) const = default;
+};
+EggBabyPlan plan_for_baby(
+    Pokemon::StatsHuntAction action,
+    size_t kept_before, size_t max_keepers,
+    EggAfterGoal after_goal
+);
+
+void add_tests_EggAutonomous(UnitTestDatabase& database);
 
 
 
@@ -87,6 +113,7 @@ private:
     EnumDropdownOption<EggAutoLocation> LOCATION;
 
     SimpleIntegerOption<uint8_t> MAX_KEEPERS;
+    EnumDropdownOption<EggAfterGoal> AFTER_GOAL;
 
     enum class AutoSave{
         NoAutoSave,
@@ -130,6 +157,10 @@ private:
     // When we find a pokemon to keep, we don't want the game to be reset if we haven't placed a save to protect the
     // kept the pokemon. This flag is used to signal when we are in this "don't reset" stage.
     bool m_in_critical_to_save_stage = false;
+    // AIPlaysAll: the goal is reached, and the program stops after the rest of the eggs in the box.
+    // A reset never brings back the time before the goal: a baby is either saved, or it is still an egg
+    // that hatches again.
+    bool m_goal_reached = false;
 };
 
 void change_settings_egg_program(SingleSwitchProgramEnvironment& env, ProControllerContext& context,  Language language);

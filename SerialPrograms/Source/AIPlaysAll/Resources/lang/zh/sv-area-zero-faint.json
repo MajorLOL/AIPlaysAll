@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll：零区的刷异色（朱／紫）在宝可梦濒死后可以继续。",
+ "<b>Go On if Your Pokémon Faints (experimental):</b><br>If it faints while running away from a battle, run away with the next Pokémon of your party and heal at the station before going on. Take at least 2 Pokémon that can fight. If this is off, the program stops.": "<b>宝可梦濒死后继续（实验性）：</b><br>如果它在逃离对战时濒死，就用队伍里的下一只宝可梦逃跑，并先在观测站回复再继续。请至少携带 2 只能够战斗的宝可梦。如果关闭此选项，程序会停止。",
+ "Fainted": "濒死"
+}

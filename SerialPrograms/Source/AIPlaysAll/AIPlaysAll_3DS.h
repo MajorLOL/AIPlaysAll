@@ -75,6 +75,10 @@ protected:
 //  How many programs the list has (for the test).
 size_t program_count();
 
+//  AI Plays for a game of the DS on a real DS or 3DS with the boards built in, for
+//  the tile of those games (ClaudePlays/ClaudePlays_DualScreen.h).
+std::unique_ptr<PanelDescriptor> make_ds_play();
+
 
 //  Pokémon Ultra Sun and Ultra Moon on the 3DS, a list of its own (shown for
 //  the 3DS only): a shiny hunt by soft resets, timed by when the battle menu

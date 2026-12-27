@@ -1,0 +1,12 @@
+{
+ "@what": "AIPlaysAll：Mark Walker（朱／紫）为获得搭档之证或 Itemfinder Mark 而行走。",
+ "Walk for the Partner Mark or the Itemfinder Mark. (experimental)": "为获得搭档之证（Partner Mark）或拾取道具的证章（Itemfinder Mark）而行走。（实验性）",
+ "Stand on a flat, open place without wild Pokémon, for example the Olive Roll field near Cortondo, on foot or on your ride.<br>Fill your party with Pokémon that like you a lot: with a friendship of 200 or more, each of them has a chance of 1 in 100 for every 10,000 steps that you walk. That is about 20 to 30 minutes on foot, so expect a day or two for one Pokémon.<br><b>The game does not say when the mark is there.</b> Look at the Memories page of the summary.": "站在没有野生宝可梦的平坦开阔处，例如圆模镇附近滚橄榄的场地，步行或骑乘都可以。<br>让队伍里都是非常喜欢你的宝可梦：亲密度达到 200 以上时，你每走 10,000 步，每只宝可梦都有 1/100 的几率获得证章。步行大约需要 20 到 30 分钟，所以一只宝可梦预计要一两天。<br><b>获得证章时游戏不会提示。</b>请在宝可梦详情的回忆页面查看。",
+ "Stand outside at a Pokémon Center with many sparkling items on flat land around it, not riding.<br>Put the Pokémon that you want the mark on first in your party. It walks ahead of you and picks up items: each item has a chance of 1 in 100 for the mark. This needs game version 2.0.1 or newer.<br><b>The game does not say when the mark is there.</b> Look at the Memories page of the summary.<br>The program runs away from every battle, even from a shiny Pokémon.": "站在宝可梦中心外面，周围平地上要有许多闪光的道具，不要骑乘。<br>把想要获得证章的宝可梦放在队伍第一位。它会走在你前面并拾取道具：每个道具都有 1/100 的几率带来证章。这需要 2.0.1 或更新的游戏版本。<br><b>获得证章时游戏不会提示。</b>请在宝可梦详情的回忆页面查看。<br>程序会逃离所有对战，即使对手是异色宝可梦也一样。",
+ "<b>Mark:</b>": "<b>证章：</b>",
+ "<b>Seconds per Round:</b><br>How long to walk away from the Pokémon Center before flying back to it. Another Pokémon Center must not come closer.": "<b>每轮秒数：</b><br>离开宝可梦中心行走多久后再飞回去。途中不能离另一个宝可梦中心更近。",
+ "<b>First Direction (degrees):</b><br>The direction of the first round. 0 is north, 90 is east, 180 is south, 270 is west.": "<b>第一个方向（度）：</b><br>第一轮的方向。0 是北，90 是东，180 是南，270 是西。",
+ "<b>Number of Directions:</b><br>Take turns going this many ways, spread evenly and clockwise. 1 always goes the same way.": "<b>方向数量：</b><br>按顺时针均匀分布，轮流走这么多个方向。设为 1 则总是走同一个方向。",
+ "<b>Save the game every this many minutes:</b><br>0 never saves. For the Itemfinder Mark the game is restarted too, because players report that this brings back the items.": "<b>每隔这么多分钟存档：</b><br>设为 0 则从不存档。对于 Itemfinder Mark，还会重启游戏，因为有玩家反映这样道具会重新出现。",
+ "Minutes Walked": "行走分钟数"
+}
