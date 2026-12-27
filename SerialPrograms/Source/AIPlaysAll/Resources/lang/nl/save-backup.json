@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Kopieën van de save (ingebouwde mGBA)",
+ "<b>Copies to keep of each game:</b><br>The oldest go first.": "<b>Kopieën om te bewaren van elk spel:</b><br>De oudste gaan het eerst weg.",
+ "<b>Copy the save every so many hours:</b><br>Only of a game in the built-in mGBA, and only when the save changed; the list of your runs is copied with it. The copies are in the folder SaveBackups. 0: no copies.": "<b>Kopieer de save elke zoveel uur:</b><br>Alleen van een spel in de ingebouwde mGBA, en alleen als de save veranderd is; de lijst van je runs gaat mee. De kopieën staan in de map SaveBackups. 0: geen kopieën.",
+ "Copies of the Save (built-in mGBA)": "Kopieën van de save (ingebouwde mGBA)"
+}

@@ -37,6 +37,7 @@
 #include <QPushButton>
 #include <QButtonGroup>
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_SaveBackup.h"
 #include "AIPlaysAll_SettingsSearch.h"
 #include "AIPlaysAll_VideoMessages.h"
 
@@ -237,7 +238,7 @@ int group_of(const ConfigOption& option){
         &s.WATCH_PAGE, &s.WATCH_HOME_NETWORK, &s.WATCH_PORT, &s.WATCH_TOKEN, &s.WATCH_PASSWORD,
     };
     const ConfigOption* const files[] = {
-        s.CHECK_FOR_UPDATES.get(), &s.OPEN_BASE_FOLDER_BUTTON, &s.STATS_FILE, &s.TEMP_FOLDER,
+        s.CHECK_FOR_UPDATES.get(), &s.OPEN_BASE_FOLDER_BUTTON, &s.STATS_FILE, s.SAVE_BACKUPS.get(), &s.TEMP_FOLDER,
         &s.OCR_LIBRARY, &s.OCR_WARNING, &s.RESOURCE_DOWNLOAD_TABLE, &s.DOWNLOAD_ERROR,
     };
     const ConfigOption* const look[] = {

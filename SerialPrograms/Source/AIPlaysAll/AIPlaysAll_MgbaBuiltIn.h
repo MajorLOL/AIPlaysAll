@@ -139,6 +139,8 @@ public:
 
     //  The cartridge's save as it is now (see MgbaCore::save_data()).
     std::vector<uint8_t> save_data() const;
+    //  The same of the player's own game, also while it is put aside.
+    std::vector<uint8_t> players_save_data() const;
 
     //  The game's memory, without the side effects of a real read.
     std::vector<uint8_t> read_memory(uint32_t address, size_t bytes) const;

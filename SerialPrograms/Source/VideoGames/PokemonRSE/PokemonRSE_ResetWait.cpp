@@ -19,7 +19,7 @@ Milliseconds gba_frames(uint32_t frames){
 }
 
 
-ResetWaitOption::ResetWaitOption(bool emerald)
+ResetWaitOption::ResetWaitOption(bool emerald, bool ticked)
     : BatchOption(LockMode::LOCK_WHILE_RUNNING)
     , SAME_NUMBERS(
         emerald ?
@@ -34,7 +34,7 @@ ResetWaitOption::ResetWaitOption(bool emerald)
         "same random numbers, so each try waits one frame longer than the last one. When the game itself says that its "
         "battery is dry, this happens without the tick. With a new battery a hunt is much faster.",
         LockMode::LOCK_WHILE_RUNNING,
-        false
+        ticked
     )
     , FRAMES(
         "<b>Frames to wait:</b><br>"
