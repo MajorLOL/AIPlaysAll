@@ -51,6 +51,7 @@
 #include "PokemonFRLG_AutoStoryNewGame.h"
 #include "PokemonFRLG_AutoStoryPlace.h"
 #include "PokemonFRLG_AutoStoryQuestion.h"
+#include "PokemonFRLG_AutoStorySceneText.h"
 #include "PokemonFRLG_AutoStorySlowSteps.h"
 #include "PokemonFRLG_AutoStorySmallRoom.h"
 #include "PokemonFRLG_AutoStoryTools.h"
@@ -90,6 +91,28 @@ constexpr double SPIN_FRAMES = 8;
 //  letter and the top of the first line cut off, "WARNING!" not read. The
 //  text starts at GBA x = 16, y = 121 of 240 x 160.)
 const ImageFloatBox DIALOG_TEXT_BOX(0.040, 0.745, 0.910, 0.205);
+
+//  Something was printed there between two pictures of it, of the same size:
+//  one pixel in a thousand is another color (a letter is five of them), by
+//  more than the noise of a capture card.
+bool text_box_changed(const ImageViewRGB32& before, const ImageViewRGB32& after){
+    const size_t width = after.width();
+    const size_t height = after.height();
+    size_t others = 0;
+    for (size_t y = 0; y < height; y++){
+        for (size_t x = 0; x < width; x++){
+            const Color was(before.pixel(x, y));
+            const Color is(after.pixel(x, y));
+            const int apart = std::max({
+                std::abs((int)was.red() - (int)is.red()),
+                std::abs((int)was.green() - (int)is.green()),
+                std::abs((int)was.blue() - (int)is.blue()),
+            });
+            others += apart > 60 ? 1 : 0;
+        }
+    }
+    return others * 1000 > width * height;
+}
 
 
 Milliseconds frames_to_ms(double frames){
@@ -2995,6 +3018,33 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
 
 
 
+namespace{
+//  Whether the player is free to move: then the start menu opens on +. As
+//  in_overworld(), without its B's between the tries: they would press away
+//  the text of a scene that goes on. Ends as soon as one comes.
+bool start_menu_opens(StoryRuntime& rt){
+    StartMenuWatcher start_menu(COLOR_RED);
+    SelectionDialogWatcher yes_no(COLOR_RED);
+    WhiteDialogWatcher dialog(COLOR_RED);
+    BattleMenuWatcher battle_menu(COLOR_RED);
+    AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+    rt.context.wait_for_all_requests();
+    const int seen = run_until<ProControllerContext>(
+        rt.console, rt.context,
+        [](ProControllerContext& context){
+            pbf_press_button(context, BUTTON_PLUS, 200ms, 1800ms);
+        },
+        { start_menu, yes_no, dialog, battle_menu, battle_text }
+    );
+    if (seen != 0){
+        return false;
+    }
+    pbf_mash_button(rt.context, BUTTON_B, 500ms);
+    rt.context.wait_for_all_requests();
+    return true;
+}
+}
+
 bool story_cutscene(
     StoryRuntime& rt,
     Milliseconds min_time, Milliseconds max_time,
@@ -3013,6 +3063,8 @@ bool story_cutscene(
     //  and how many times such a box stayed (A pressed on it).
     WallClock no_arrow_since = WallClock::max();
     int no_arrow_times = 0;
+    //  How many times in a row nothing came up (StoryRuntime::scene_text).
+    int nothing_in_row = 0;
     //  "Faster battles": when a page of text was pressed away, the time of
     //  that press. Most scenes end with their last text: the player is free
     //  the moment the box closes. So once the minimum time is over and
@@ -3066,6 +3118,9 @@ bool story_cutscene(
             );
             continue;
         }
+        if (ret >= 0){
+            nothing_in_row = 0;
+        }
         switch (ret){
         case 0:{
             bool yes = answer_yes;
@@ -3075,6 +3130,9 @@ bool story_cutscene(
                 if (story_says(question, "nickname")){
                     yes = false;
                 }
+            }
+            if (rt.scene_text != nullptr){
+                rt.scene_text->question(story_read_page(rt), yes);
             }
             if (rt.gift_watch && !rt.gift_seen && !answer_yes){
                 //  The scene of a gift: its one question is the nickname.
@@ -3097,6 +3155,30 @@ bool story_cutscene(
                     rt.gift_seen = true;
                     rt.console.log("The Pokemon was handed over: \"" + text + "\"", COLOR_BLUE);
                 }
+            }
+            if (rt.scene_text != nullptr && !answer_yes){
+                //  Somebody wants to know what the scene says: the page is
+                //  read before it is pressed away.
+                if (story_wait_for_page(rt, 5000ms, true) == StoryPage::QUESTION){
+                    break;
+                }
+                (void)rt.scene_text->page(story_read_page(rt));
+                if (!rt.scene_text->was_new() &&
+                    ++dialog_in_row % 5 == 0 && current_time() - start >= min_time
+                ){
+                    //  Nothing new to read, again and again: a place that only
+                    //  looks like a text box? (The check presses B, also when
+                    //  there is a text after all: look anew then.)
+                    if (in_overworld(rt.console, rt.context)){
+                        rt.console.log("Cutscene over: " + what);
+                        return false;
+                    }
+                    break;
+                }
+                pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+                rt.context.wait_for_all_requests();
+                text_pressed = current_time();
+                break;
             }
             //  Answering YES, not this check: it presses START and then B,
             //  and B goes to the text (Oak's aide on Route 15: five pages,
@@ -3129,6 +3211,9 @@ bool story_cutscene(
             }
             if (screen && arrow.detect(screen)){
                 no_arrow_since = WallClock::max();
+                if (rt.scene_text != nullptr){
+                    rt.scene_text->page(story_read_page(rt));
+                }
                 pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
                 rt.context.wait_for_all_requests();
                 text_pressed = current_time();
@@ -3145,10 +3230,13 @@ bool story_cutscene(
                 //  box): A now, not after 8 seconds. (The Safari Zone's
                 //  desk: three such pages, the 40 seconds of the scene ran
                 //  out.) A YES/NO box is answered in its own round.
-                const std::string text = story_read_dialog(rt);
+                const std::string text = rt.scene_text == nullptr ? story_read_dialog(rt) : story_read_page(rt);
                 int letters = 0;
                 for (char ch : text){
                     letters += std::isalpha((unsigned char)ch) ? 1 : 0;
+                }
+                if (rt.scene_text != nullptr){
+                    rt.scene_text->page(text);
                 }
                 if (letters >= 8){
                     rt.console.log("Last page of a text (no advance arrow): A. \"" + text + "\"");
@@ -3198,7 +3286,11 @@ bool story_cutscene(
         default:
             if (current_time() - start >= min_time){
                 //  The start menu only opens when the player is free to move.
-                if (in_overworld(rt.console, rt.context)){
+                //  (Somebody walks up between two texts: the B's of
+                //  in_overworld() would press the next one away. They have
+                //  their turn for a text without the usual box.)
+                const bool with_b = rt.scene_text == nullptr || ++nothing_in_row % 3 == 0;
+                if (with_b ? in_overworld(rt.console, rt.context) : start_menu_opens(rt)){
                     rt.console.log("Cutscene over: " + what);
                     return false;
                 }
@@ -4353,6 +4445,89 @@ std::string story_read_dialog(StoryRuntime& rt){
 
 std::string story_read_people(StoryRuntime& rt){
     return read_people_text(rt.console, DIALOG_TEXT_BOX);
+}
+
+std::string story_read_page(StoryRuntime& rt){
+    auto letters = [](const std::string& text){
+        return std::count_if(text.begin(), text.end(), [](char ch){ return std::isalpha((unsigned char)ch) != 0; });
+    };
+    std::string text = story_read_dialog(rt);
+    //  What someone says is blue or red: hardly a letter of that is dark
+    //  enough for the reading above.
+    if (letters(text) < 8){
+        std::string people = story_read_people(rt);
+        if (letters(people) > letters(text)){
+            return people;
+        }
+    }
+    return text;
+}
+
+StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed_up){
+    //  The box is still for this long: longer than the slowest text of the
+    //  game takes for two letters (8 frames each).
+    const Milliseconds STILL = 500ms;
+    //  A page at the game's fast text is printed by then.
+    const Milliseconds SLOW = 1500ms;
+
+    rt.context.wait_for_all_requests();
+    const WallClock start = current_time();
+    const ImageFloatBox box = GameSettings::instance().GAME_BOX.inner_to_outer(DIALOG_TEXT_BOX);
+    ImageRGB32 last;
+    WallClock last_frame = WallClock::min();
+    WallClock changed = start;
+    while (true){
+        const VideoSnapshot screen = rt.console.video().snapshot();
+        if (!screen){
+            return StoryPage::WHOLE;
+        }
+        SelectionDialogDetector yes_no(COLOR_RED);
+        if (yes_no.detect(screen)){
+            return StoryPage::QUESTION;
+        }
+        AdvanceWhiteDialogDetector arrow(COLOR_RED);
+        if (arrow.detect(screen)){
+            return StoryPage::WHOLE;
+        }
+        const WallClock now = current_time();
+        if (screen.timestamp != last_frame){
+            last_frame = screen.timestamp;
+            const ImageViewRGB32 text = extract_box_reference(screen, box);
+            if (last.width() != text.width() || last.height() != text.height() || text_box_changed(last, text)){
+                last = text.copy();
+                changed = now;
+            }
+        }
+        if (now - changed >= STILL){
+            return StoryPage::WHOLE;
+        }
+        if (now - start >= longest){
+            return StoryPage::PRINTING;
+        }
+        if (rt.scene_text != nullptr && speed_up && now - start >= SLOW && now - changed < 200ms){
+            //  The game's slow text. B while a page prints makes it print a
+            //  letter per frame as long as B is held, and a B that is held
+            //  already does not press the page away (pokefirered, text.c).
+            //  One that comes just after the last letter does: so the page is
+            //  read first, and B only goes to one that still prints then.
+            (void)rt.scene_text->page(story_read_page(rt));
+            const VideoSnapshot first = rt.console.video().snapshot();
+            pbf_wait(rt.context, 150ms);
+            rt.context.wait_for_all_requests();
+            const VideoSnapshot second = rt.console.video().snapshot();
+            if (first && second && !yes_no.detect(second) && !arrow.detect(second)){
+                const ImageViewRGB32 was = extract_box_reference(first, box);
+                const ImageViewRGB32 is = extract_box_reference(second, box);
+                if (was.width() == is.width() && was.height() == is.height() && text_box_changed(was, is)){
+                    speed_up = false;
+                    pbf_press_button(rt.context, BUTTON_B, 1200ms, 100ms);
+                }
+            }
+        }else{
+            pbf_wait(rt.context, 100ms);
+        }
+        rt.context.wait_for_all_requests();
+    }
 }
 
 bool story_close_repel_text(StoryRuntime& rt){

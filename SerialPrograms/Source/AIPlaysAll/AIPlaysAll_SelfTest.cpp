@@ -1092,10 +1092,14 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 CancellableHolder<CancellableScope> cancel;
                 std::vector<std::string> lines;
                 uint64_t actions = 0;
+                //  An AI that says that the goal is reached is asked to check
+                //  it: a test of its own (the others count the requests).
+                std::atomic<bool> checks{false};
                 virtual void log(const std::string& text, Color) override{ lines.push_back(text); }
                 virtual void show(const std::string&, Color) override{}
                 virtual void count(uint64_t done, const Assistant::PlayUsage&) override{ actions = done; }
                 virtual CancellableScope& scope() override{ return cancel; }
+                virtual bool asks_to_check() const override{ return checks; }
             };
             MadeUpConsole console;
             TestHost host;
@@ -1433,6 +1437,110 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
             }
 
+            //  "The goal is reached" is checked first: the AI gets the goal and a
+            //  picture, and says it once more. It is asked again when it did
+            //  something since, and what it says last is what counts.
+            {
+                const QJsonObject press{{"buttons", QJsonArray{"A"}}};
+                const QJsonObject look{{"image", false}};
+                const auto done = [](bool reached, const char* summary){
+                    return QJsonObject{{"reached", reached}, {"summary", summary}};
+                };
+                struct Check{
+                    const char* name;
+                    std::vector<std::pair<QString, QJsonObject>> calls;
+                    size_t asked;
+                    bool reached;
+                    size_t presses;
+                    const char* summary;
+                    uint64_t max_actions = 0;
+                    size_t looks = 0;
+                };
+                const std::vector<Check> cases{
+                    {"it is", {{"press", press}, {"done", done(true, "Won.")}, {"done", done(true, "Won, I see it.")}},
+                        1, true, 1, "The AI says the goal is reached. Won, I see it."},
+                    {"it was not yet", {{"done", done(true, "Won.")}, {"press", press}, {"done", done(true, "Now.")}, {"done", done(true, "Yes.")}},
+                        2, true, 1, "The AI says the goal is reached. Yes."},
+                    {"it cannot be", {{"done", done(true, "Won.")}, {"done", done(false, "The door is shut.")}},
+                        1, false, 0, "The AI says the goal is not reached. The door is shut."},
+                    {"it says itself that it is not", {{"done", done(false, "The door is shut.")}},
+                        0, false, 0, "The AI says the goal is not reached. The door is shut."},
+                    {"it is, after a look", {{"done", done(true, "Won.")}, {"look", look}, {"done", done(true, "Yes.")}},
+                        1, true, 0, "The AI says the goal is reached. Yes.", 0, 1},
+                    {"the session ends at a look", {{"done", done(true, "Won.")}, {"look", look}, {"look", look}},
+                        1, true, 0, "The AI says the goal is reached. Won. (It was checking that when the session ended: Stopped after", 1, 1},
+                    {"the session ends at a press", {{"done", done(true, "Won.")}, {"press", press}, {"look", look}},
+                        1, false, 1, "Stopped after 1 actions", 1},
+                };
+                size_t checked_well = 0;
+                for (const Check& item : cases){
+                    for (const auto& [tool, input] : item.calls){
+                        backend.claude_calls(tool, input);
+                    }
+                    const int before = backend.requests_to_claude();
+                    MadeUpConsole check_console;
+                    TestHost check_host;
+                    check_host.checks = true;
+                    ClaudePlays::Ending check_ending;
+                    AsyncTask check_task = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+                        try{
+                            ClaudePlays::GameFacts facts;
+                            facts.name = "a game made up for the test";
+                            ClaudePlays::AnyGame game(check_console, facts, ClaudePlays::AnyGameOptions());
+                            Assistant::PlaySession session(ClaudePlays::make_setup(game, ClaudePlays::Model::HAIKU));
+                            ClaudePlays::Limits limits;
+                            if (item.max_actions > 0){
+                                limits.max_actions = item.max_actions;
+                            }
+                            check_ending = ClaudePlays::play(check_host, game, session, "Win the first battle.", limits);
+                        }catch (...){
+                            //  Stopped by the scope: what was done so far tells.
+                        }
+                    });
+                    for (int waited = 0; waited < 30000 && !check_task.is_finished(); waited += 20){
+                        let_run(20);
+                    }
+                    if (!check_task.is_finished()){
+                        check_host.cancel.cancel(nullptr);
+                    }
+                    check_task.wait_and_ignore_exceptions();
+                    let_run(100);
+                    size_t asked = 0;
+                    for (const std::string& line : check_host.lines){
+                        asked += line.find("asked to check it") != std::string::npos ? 1 : 0;
+                    }
+                    //  The question itself, in the last request. (Not where the
+                    //  AI looked or pressed after it: the API has it by then.)
+                    const QByteArray last_request = backend.last_request();
+                    const bool question = item.asked == 0 || item.looks > 0 || item.max_actions > 0 || (
+                        last_request.contains("The goal, word for word: \\\"Win the first battle.\\\"") &&
+                        last_request.contains("The picture shows the screen as it is.") &&
+                        last_request.contains("image/jpeg")
+                    );
+                    if (check_ending.failed || check_ending.reached != item.reached || asked != item.asked || !question ||
+                        check_console.did.size() != item.presses || check_ending.actions != item.presses + item.looks ||
+                        backend.requests_to_claude() - before != (int)item.calls.size() ||
+                        check_ending.summary.rfind(item.summary, 0) != 0
+                    ){
+                        failed++;
+                        logger.log(
+                            std::string("Assistant test: failed: the check of a goal that is reached, where ") + item.name + ": " +
+                            std::to_string(asked) + " times asked" + (question ? "" : ", not with the goal and a picture") + ", " +
+                            std::to_string(check_console.did.size()) + " presses, " +
+                            std::to_string(backend.requests_to_claude() - before) + " requests; " + check_ending.summary,
+                            COLOR_RED
+                        );
+                    }else{
+                        checked_well++;
+                    }
+                }
+                logger.log(
+                    "Assistant test: \"the goal is reached\" is checked first: " + std::to_string(checked_well) + " of " +
+                    std::to_string(cases.size()) + " as they should be.",
+                    checked_well == cases.size() ? COLOR_BLUE : COLOR_RED
+                );
+            }
+
             //  Several calls in one answer where the session ends: at the last
             //  action and at the cost, a "done" behind another call counts, and
             //  nothing more is run. A last turn that does not come does not make
@@ -1714,6 +1822,17 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                         "a tool that does not exist is refused and nothing is done"
                     );
 
+                    //  The program does not know the goal of another AI program.
+                    gate_host.checks = true;
+                    const Response checks = rpc(
+                        R"({"jsonrpc":"2.0","id":70,"method":"tools/call","params":{"name":"done","arguments":{"reached":true,"summary":"Done."}}})"
+                    );
+                    gate(
+                        text_of(checks).find("the session is not over yet") != std::string::npos &&
+                        text_of(checks).find("Think of the goal the user gave you") != std::string::npos &&
+                        object_of(checks).value("result").toObject().value("content").toArray().size() == 2 && !gate_task.is_finished(),
+                        "done is checked first, with a picture: " + text_of(checks)
+                    );
                     const Response done = rpc(
                         R"({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"done","arguments":{"reached":true,"summary":"Played through the server."}}})"
                     );
@@ -2094,7 +2213,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     "the session ended as the AI program said: " + gate_ending.summary
                 );
                 gate(
-                    gate_ending.timing.actions == 3 && gate_ending.timing.turns == 3 &&
+                    gate_ending.timing.actions == 3 && gate_ending.timing.turns == 4 &&
                     gate_ending.summary.find("Reaction time: the AI program ") != std::string::npos,
                     "the AI program's turns and the console's actions are timed (" + std::to_string(gate_ending.timing.turns) +
                     " turns, " + std::to_string(gate_ending.timing.actions) + " actions)"
@@ -2920,6 +3039,17 @@ int check_assistant(const QString& out, Logger& logger){
         ){
             wrong++;
             logger.log("Assistant test: failed: what another AI program is told in AI Plays of FireRed and LeafGreen", COLOR_RED);
+        }
+        //  The same game in the emulator is not on a Switch.
+        const std::string emulated = NintendoSwitch::PokemonFRLG::claude_plays_instructions(
+            allow_save, false, NintendoSwitch::PokemonFRLG::ClaudeRules::all(), Language::English, true
+        );
+        if (instructions.find("on a real Nintendo Switch") == std::string::npos ||
+            emulated.find("Nintendo Switch") != std::string::npos || emulated.find("capture card") != std::string::npos ||
+            emulated.find("in the emulator mGBA") == std::string::npos
+        ){
+            wrong++;
+            logger.log("Assistant test: failed: what the AI is told FireRed and LeafGreen run on", COLOR_RED);
         }
         //  What Claude knows of the game itself (16 December 2026).
         if (instructions.find("How FireRed and LeafGreen work") == std::string::npos ||

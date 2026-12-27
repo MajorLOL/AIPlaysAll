@@ -36,7 +36,9 @@
 #include "Inference/PokemonFRLG_TypeReader.h"
 #include "Inference/PokemonFRLG_WildEncounterReader.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
+#include "Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
+#include "Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h"
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
@@ -73,6 +75,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AdvanceWhiteDialogDetector(database);
     add_tests_AdvanceBattleDialogDetector(database);
     add_tests_AutoStoryReaders(database);
+    add_tests_AutoStorySceneText(database);
     add_tests_BagDetector(database);
     add_tests_BallReader(database);
     add_tests_BattleLevelUpReader(database);
@@ -84,6 +87,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxGenderReader(database);
     add_tests_BoxSelectionModeDetector(database);
     add_tests_BoxSorter(database);
+    add_tests_ClaudeAdvice(database);
     add_tests_EggBreeder(database);
     add_tests_EliteFourRoomDetector(database);
     add_tests_HallOfFameSavingDetector(database);

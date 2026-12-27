@@ -5,6 +5,7 @@
  */
 
 #include "Common/Cpp/Exceptions.h"
+#include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
@@ -41,6 +42,21 @@ namespace NintendoSwitch{
 static bool controller_reports_player_number(ProController& controller){
     return dynamic_cast<PABotBase2_OemController*>(&controller) != nullptr
         || dynamic_cast<NintendoSwitch2::PABotBase2_OemController*>(&controller) != nullptr;
+}
+
+//  AIPlaysAll: the console greeted the controller and gives it no player, also
+//  not after the presses of require_player(): "Pro Controller Wired
+//  Communication" is off, or the pairing is gone. (That the console refuses it
+//  comes once, when it is plugged in, and not to a page that opens later.)
+//  Empty for a controller that does not read its player lights.
+template <typename OemControllerType>
+static std::string not_taken_error(ProController& controller){
+    auto* oem = dynamic_cast<OemControllerType*>(&controller);
+    return oem == nullptr ? "" : AIPlaysAll::not_taken_error(oem->controller_type(), oem->error_string());
+}
+static std::string not_taken_error(ProController& controller){
+    const std::string error = not_taken_error<PABotBase2_OemController>(controller);
+    return error.empty() ? not_taken_error<NintendoSwitch2::PABotBase2_OemController>(controller) : error;
 }
 
 void require_player(
@@ -111,6 +127,10 @@ void require_player(
         }
 
         if (retries >= 5){
+            const std::string not_taken = not_taken_error(context.controller());
+            if (!not_taken.empty()){
+                throw UserSetupError(logger, not_taken);
+            }
             if (required == ControllerPlayerNumber::PLAYER1){
                 throw UserSetupError(
                     logger,

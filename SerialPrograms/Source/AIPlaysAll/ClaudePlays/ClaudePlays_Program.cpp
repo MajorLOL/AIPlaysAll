@@ -41,6 +41,7 @@
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_Calibrate.h"
 #include "ClaudePlays_Consoles.h"
+#include "ClaudePlays_Ending.h"
 #include "ClaudePlays_External.h"
 #include "ClaudePlays_GameCard.h"
 #include "ClaudePlays_KnownGames.h"
@@ -1136,6 +1137,9 @@ public:
     virtual CancellableScope& scope() override{
         return m_scope;
     }
+    //  Done has to come without another step: the other program goes on from
+    //  that place, and sees there whether it is the right one.
+    virtual bool asks_to_check() const override{ return false; }
 
 private:
     SingleSwitchProgramEnvironment& m_env;
@@ -1525,7 +1529,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             const Ending ending = serve_claude_code(env.console, host, game, WHO, limits);
             env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             host.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
-            send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
+            send_ending(env, NOTIFICATION_PROGRAM_FINISH, ending);
             return;
         }
         PlaySession claude(make_setup(game, model));
@@ -1543,7 +1547,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
         env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
         host.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
-        send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
+        send_ending(env, NOTIFICATION_PROGRAM_FINISH, ending);
     };
 
     if (profile.pad == PadKind::IPHONE_KEYBOARD){

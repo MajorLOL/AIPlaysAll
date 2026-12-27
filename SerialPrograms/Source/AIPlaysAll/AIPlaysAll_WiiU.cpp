@@ -45,6 +45,7 @@
 #include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "ClaudePlays/ClaudePlays_Measure.h"
+#include "ClaudePlays/ClaudePlays_Ending.h"
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
@@ -1313,6 +1314,7 @@ public:
                 }
             }
             env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            note_ending(ending);
             env.log(
                 "Bridge: " + bridge.stats_text() + "; " + std::to_string(console.looks_without_new_picture()) +
                 " looks without a new picture."

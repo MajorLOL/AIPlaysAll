@@ -30,6 +30,7 @@
 #include "Common/Qt/QtThreadPool_Tests.h"
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
 #include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
@@ -63,6 +64,7 @@
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll/AIPlaysAll_ArknightsPlay.h"
+#include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
@@ -181,6 +183,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Kernels::add_tests(ret);
     Pokemon::add_tests_AutoStory(ret);
     add_tests_ScreenEvents(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Rounds(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
@@ -213,6 +216,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);
     AIPlaysAll::Arknights::add_tests_Arknights(ret);
+    AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);

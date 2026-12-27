@@ -92,6 +92,10 @@ public:
         (void)actions;
         return "";
     }
+    //  Whether an AI that says that the goal is reached is asked to check that
+    //  first, with a picture beside it (DONE_CHECKS). False: the program sees
+    //  by itself whether it is, or goes on from the place where the AI stops.
+    virtual bool asks_to_check() const{ return true; }
 };
 
 
@@ -110,11 +114,27 @@ public:
     //  and "done".) A call that cannot be run as asked is an error result,
     //  not an exception: Claude is told, and decides what to do.
     virtual PlayResult run(const PlayCall& call) = 0;
+    //  The player had the controller since the last call: the game is not where
+    //  that left it.
+    virtual void player_played(){}
     //  What was tried on the screen as it is now and left it as it was
     //  (Tries::here(), ClaudePlays_Tries.h): a conversation that starts over
     //  has to know it. Empty: nothing.
     virtual std::string tried() const{ return ""; }
+    //  What the program advises as the game is now ("heal first"), in a
+    //  sentence: a conversation that starts over has to know it too. Empty:
+    //  nothing.
+    virtual std::string advice() const{ return ""; }
+    //  What there is to check "the goal is reached" against: the screen with a
+    //  picture of it (the tool "look", if the game has it), and what the
+    //  program itself has seen happen.
+    virtual PlayResult evidence();
 };
+
+//  An AI is glad to say that the goal is reached: PokeAgent's players and our
+//  own runs have it say so in front of the gym. So it is asked to check it, at
+//  most this often in a session, and again only when it did something since.
+const int DONE_CHECKS = 3;
 
 //  The notes the AI writes down in a session (the tool "note"): they come
 //  along when its conversation starts over. A note with an "about" (place,
@@ -200,6 +220,9 @@ extern const std::string AI_SAYS;
 struct Ending{
     //  Claude said that the goal is reached.
     bool reached = false;
+    //  Nobody knows whether it is: another AI program, whose goal the program
+    //  does not have, left without a word on it.
+    bool unknown = false;
     //  The API could not be reached, or refused: "summary" says why. A
     //  program reports that as its error.
     bool failed = false;
