@@ -1324,6 +1324,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
 
+## Scarlet/Violet Stats Reset checks the Attack with Strength Sap (26 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_OwnHpReader.cpp`, `PokemonSV_OwnHpReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AttackCheck.cpp`, `PokemonSV_AttackCheck.h`, `PokemonSV_StrengthSap.cpp`, `PokemonSV_StrengthSap.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsReset.cpp`, `PokemonSV_StatsReset.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`
