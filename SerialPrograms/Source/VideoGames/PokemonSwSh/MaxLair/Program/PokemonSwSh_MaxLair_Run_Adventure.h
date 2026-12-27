@@ -32,6 +32,7 @@ void loop_adventures(
     size_t host_index, size_t boss_slot,
     const EndBattleDecider& decider,
     bool go_home_when_done,
+    const OreLimits& ore_limits,
     HostingSettings& HOSTING,
     TouchDateIntervalOption& TOUCH_DATE_INTERVAL,
     EventNotificationOption& notification_status,

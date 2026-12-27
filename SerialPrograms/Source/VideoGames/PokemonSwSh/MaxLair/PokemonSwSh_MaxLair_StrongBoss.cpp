@@ -117,6 +117,7 @@ MaxLairStrongBoss::MaxLairStrongBoss()
         0.75, 0, 1.0
     )
     , CONSOLES(MaxLairStrongBoss_ConsoleFactory())
+    , ORE(true)
     , NOTIFICATION_STATUS("Status Update", true, false)
     , NOTIFICATION_SHINY("Shiny Catch", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATIONS({
@@ -135,6 +136,7 @@ MaxLairStrongBoss::MaxLairStrongBoss()
 
     PA_ADD_OPTION(CONSOLES);
     PA_ADD_OPTION(HOSTING);
+    PA_ADD_OPTION(ORE);
 
     PA_ADD_OPTION(TOUCH_DATE_INTERVAL);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -152,6 +154,16 @@ std::string MaxLairStrongBoss::check_validity() const{
         return error;
     }
     error = HOSTING.check_validity(active_consoles);
+    if (!error.empty()){
+        return error;
+    }
+    const CaughtScreenActionsOption& host_actions =
+        static_cast<const MaxLairStrongBoss_ConsoleOptions&>(CONSOLES[CONSOLES.HOST.current_value()]).actions();
+    error = ORE.check_validity(
+        BOSS_SLOT.current_value(),
+        host_actions.no_shinies == CaughtScreenAction::RESET ||
+        host_actions.shiny_nonboss == CaughtScreenAction::RESET
+    );
     if (!error.empty()){
         return error;
     }
@@ -259,6 +271,7 @@ void MaxLairStrongBoss::program(MultiSwitchProgramEnvironment& env, CancellableS
         host_index, BOSS_SLOT.current_value(),
         decider,
         GO_HOME_WHEN_DONE,
+        ORE.limits(),
         HOSTING,
         TOUCH_DATE_INTERVAL,
         NOTIFICATION_STATUS,

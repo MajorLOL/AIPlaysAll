@@ -74,6 +74,7 @@ MaxLairBossFinder::MaxLairBossFinder()
     : MultiSwitchProgramInstance({"Notifs", "LiveHost"})
     , GO_HOME_WHEN_DONE(false)
     , CONSOLES(MaxLairBossFinder_ConsoleFactory())
+    , ORE(false)
     , NOTIFICATION_STATUS("Status Update", true, false)
     , NOTIFICATION_SHINY("Shiny Catch", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATIONS({
@@ -90,6 +91,7 @@ MaxLairBossFinder::MaxLairBossFinder()
     PA_ADD_OPTION(CONSOLES);
     PA_ADD_OPTION(BOSS_LIST);
     PA_ADD_OPTION(HOSTING);
+    PA_ADD_OPTION(ORE);
 
     PA_ADD_OPTION(TOUCH_DATE_INTERVAL);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -107,6 +109,10 @@ std::string MaxLairBossFinder::check_validity() const{
         return error;
     }
     error = HOSTING.check_validity(active_consoles);
+    if (!error.empty()){
+        return error;
+    }
+    error = ORE.check_validity(0, false);
     if (!error.empty()){
         return error;
     }
@@ -207,6 +213,7 @@ void MaxLairBossFinder::program(MultiSwitchProgramEnvironment& env, CancellableS
         host_index, 0,
         decider,
         GO_HOME_WHEN_DONE,
+        ORE.limits(),
         HOSTING,
         TOUCH_DATE_INTERVAL,
         NOTIFICATION_STATUS,

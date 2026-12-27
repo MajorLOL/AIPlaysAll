@@ -20,11 +20,13 @@ namespace PokemonSwSh{
 namespace MaxLairInternal{
 
 
+//  Returns an empty image if it doesn't get to the lobby. "ore" has a stop
+//  message if that is because of the limit that the player has set.
 std::shared_ptr<const ImageRGB32> enter_lobby(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     size_t boss_slot, bool connect_to_internet,
-    ReadableQuantity999& ore
+    OreKeeper& ore
 );
 
 

@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll：Max Lair 程序（剑／盾）中的极矿石：保留多少，以及如何赚回来。",
+ "Dynite Ore": "极矿石",
+ "<b>Ore to Keep:</b><br>Stop the program before your Dynite Ore can get below this number. The game asks up to 10 ore when you keep leaving adventures early, so the program stops when you have less than this number plus 10.": "<b>保留的极矿石：</b><br>在你的极矿石可能低于这个数量之前停止程序。如果你一直中途离开冒险，游戏最多会要 10 个极矿石，所以当你的数量少于这个数加 10 时，程序就会停止。",
+ "<b>Earn Ore Below:</b><br>With less ore than this, the program finishes its adventures instead of resetting the game, until it has enough ore again. This must be at least 20 more than \"Ore to Keep\". Set to zero to never do this.": "<b>低于此数时赚取：</b><br>极矿石少于这个数量时，程序会把冒险打完而不是重置游戏，直到极矿石再次足够。这个数必须比“保留的极矿石”至少大 20。设为 0 则从不这样做。",
+ "<b>Earn Ore Until:</b><br>Reset the game again from this much ore.": "<b>赚取到：</b><br>达到这个数量后，程序又会重置游戏。",
+ "A finished adventure gives 1 ore for each Pokémon that you beat and 2 more for beating the boss. You get more if nobody faints or if you play with others. It also makes the next two resets free.<br>Finishing adventures uses up balls. The boss is never taken. While the host earns ore, it plays against any boss, so that the path of your Boss Slot stays saved.": "打完一次冒险，每打败一只宝可梦得 1 个极矿石，打败头目再得 2 个。如果没有宝可梦倒下，或者和别人一起玩，会得到更多。之后的两次重置也是免费的。<br>打完冒险会消耗精灵球。程序从不带走头目。主机方赚取极矿石时会挑战任意头目，这样你的“头目位置”的路线会一直保留。"
+}
