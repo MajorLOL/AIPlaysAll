@@ -122,6 +122,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShort.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySpareHp.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
@@ -7236,6 +7237,86 @@ int check_place(Logger& logger){
 }
 
 
+//  Where the FRLG AutoStory runs from wild battles to keep the lead's HP for the
+//  trainers ahead: Mt. Moon with BULBASAUR and SQUIRTLE, and up to a battle that
+//  was lost.
+int check_spare_hp(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory saving HP: " + what, COLOR_RED);
+        }
+    };
+
+    struct Story{
+        const char* starter;
+        const StoryScript& script;
+        bool hard;
+    };
+    for (const Story& story : {
+        Story{"BULBASAUR",  AutoStoryData::story_BULBASAUR(),  true},
+        Story{"SQUIRTLE",   AutoStoryData::story_SQUIRTLE(),   true},
+        Story{"CHARMANDER", AutoStoryData::story_CHARMANDER(), false},
+    }){
+        const std::string starter = story.starter;
+        const StoryScript& script = story.script;
+        bool found = false;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            const bool mt_moon = std::string(segment.id) == "C2_02_MT_MOON";
+            found |= mt_moon;
+            //  Up to the last trainer in Mt. Moon, and nowhere else.
+            size_t last = (size_t)-1;
+            for (size_t k = 0; mt_moon && story.hard && k < segment.step_count; k++){
+                if (script.step(segment, k).type == StepType::BATTLE){
+                    last = k;
+                }
+            }
+            check(!mt_moon || !story.hard || last != (size_t)-1, starter + ": there are trainers in Mt. Moon");
+            for (size_t k = 0; k < segment.step_count; k++){
+                const bool expected = last != (size_t)-1 && k <= last;
+                check(
+                    story_hard_way(script, segment, k, starter) == expected,
+                    starter + ": " + segment.id + " step " + std::to_string(k + 1)
+                );
+                //  No Pokemon Center before the last trainer: the wild battles
+                //  are run from all the way.
+                check(
+                    !expected || script.step(segment, k).type != StepType::HEAL,
+                    starter + ": healed in Mt. Moon, step " + std::to_string(k + 1)
+                );
+            }
+        }
+        check(found, starter + ": the story goes through Mt. Moon");
+    }
+
+    StoryLostBattle lost;
+    check(!lost.ahead(0, 0) && !lost.ahead(12, 5), "nothing was lost");
+    lost.lost(12, 7);
+    check(lost.ahead(12, 0) && lost.ahead(12, 7), "from the save up to the battle");
+    check(lost.ahead(11, 40), "from a save in the part before it");
+    lost.lost(12, 3);
+    check(lost.ahead(12, 7), "a loss before it: still up to the one further on");
+    lost.lost(12, 9);
+    check(lost.ahead(12, 9), "a loss further on: up to there");
+    check(!lost.ahead(12, 10), "past it: over");
+    check(!lost.ahead(12, 0), "and forgotten");
+    lost.lost(13, 0);
+    check(lost.ahead(12, 11) && lost.ahead(13, 0) && !lost.ahead(14, 0), "the next one");
+
+    logger.log(
+        "AutoStory test: saving HP for the trainers ahead: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory's option "Short story": what each training of the three
 //  stories asks for with it and without it, the steps that are only for it, the
 //  moves the lead keeps, the tries in the League, and the healing items of the
@@ -11611,6 +11692,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_look_after_stop(logger);
         failed += check_place(logger);
         failed += check_short_story(logger);
+        failed += check_spare_hp(logger);
         failed += check_prize_money(logger);
         failed += check_early_birds(logger);
         failed += check_safari_table(logger);
