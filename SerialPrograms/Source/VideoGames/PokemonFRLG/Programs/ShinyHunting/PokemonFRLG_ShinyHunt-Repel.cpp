@@ -31,6 +31,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 #include "PokemonFRLG_ShinyHunt-Repel.h"
 
 namespace PokemonAutomation{
@@ -149,28 +150,11 @@ enum class SpinEnd{
 };
 
 //  Turns in place until a battle starts, a text comes up, or "limit" is
-//  over.
-//
-//  A press in the direction the player already faces is a step, not a turn:
-//  it uses the Repel, and it walks the player out of the grass. Two things
-//  keep that from happening:
-//
-//  - Three directions in turn, never only two. When the game misses a press,
-//    the next one is still a turn. With left and right only, it would be a
-//    step, and so would all presses after it: a step takes longer than the
-//    time to the next press, which the game then misses too.
-//
-//  - After a battle the player faces the direction of the turn that started
-//    it, any of the three. So the next call starts with the fourth: this
-//    one uses up (or down, with "down"), left and right, the next one the
-//    other. Call it with "down" swapped every time.
-SpinEnd turn_in_place(
+//  over. Swap "leftright" every time (AIPlaysAll_TurnInPlace.h).
+SpinEnd turn_until_battle(
     ConsoleHandle& console, ProControllerContext& context,
-    bool down, bool watch_dialogs, std::chrono::milliseconds limit
+    bool leftright, bool watch_dialogs, std::chrono::milliseconds limit
 ){
-    const Milliseconds HOLD = 33ms;
-    const Milliseconds RELEASE = 150ms;
-
     BlackScreenWatcher battle_triggered(COLOR_RED);
     AdvanceBattleDialogWatcher battle_entered(COLOR_RED);
     WhiteDialogWatcher dialog(COLOR_RED);
@@ -184,23 +168,7 @@ SpinEnd turn_in_place(
     const int ret = run_until<ProControllerContext>(
         console, context,
         [=](ProControllerContext& subcontext){
-            //  After a battle the game takes no buttons until the picture has
-            //  faded in.
-            pbf_wait(subcontext, 700ms);
-
-            const JoystickPosition turns[] = {
-                {0, down ? -1. : +1.},
-                {-1, 0},
-                {+1, 0},
-            };
-            for (Milliseconds time = 0ms; time < limit; time += 3 * (HOLD + RELEASE)){
-                for (const JoystickPosition& turn : turns){
-                    pbf_move_left_joystick(subcontext, turn, HOLD, RELEASE);
-                }
-            }
-            //  The screen of a battle turns black about 1.5 seconds after
-            //  the turn that started it.
-            pbf_wait(subcontext, 2500ms);
+            AIPlaysAll::turn_in_place(subcontext, leftright, limit);
             subcontext.wait_for_all_requests();
         },
         watchers
@@ -315,7 +283,8 @@ ShinyHuntRepel::ShinyHuntRepel()
         "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a "
         "place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild "
         "Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are "
-        "left. Stand at that place in the grass (or anywhere in a cave), facing left or right."
+        "left. Stand at that place in the grass (or in a cave), facing left or right. Don't stand on the tile of an "
+        "exit or right above or below a sign: turning towards it leaves the cave or opens the sign."
         "<br><br>"
         "The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough "
         "for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees "
@@ -583,15 +552,15 @@ void ShinyHuntRepel::program(SingleSwitchProgramEnvironment& env, ProControllerC
     );
 
     RepelCheck check(place, lead_level);
-    bool down = false;
+    bool leftright = false;     //  Down first: the player faces left or right.
     bool watch_dialogs = true;
     int without_battle = 0;     //  Turns that ended without a battle, in a row.
     int repels_in_vain = 0;
     while (true){
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
 
-        const SpinEnd end = turn_in_place(env.console, context, down, watch_dialogs, limit);
-        down = !down;
+        const SpinEnd end = turn_until_battle(env.console, context, leftright, watch_dialogs, limit);
+        leftright = !leftright;
 
         if (end == SpinEnd::DIALOG){
             //  "REPEL's effect wore off...": only after real steps, so it
