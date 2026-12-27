@@ -11,8 +11,8 @@
  *    bottom right of the avatar: sent_arrow());
  *  - is_friend_list(), is_gift_screen(), find_pill_button(), send_button(), has_sticker_button(), any_text(): the readers of the screens (the green
  *    pill buttons OPEN and SEND are found by their colour and shape; ADD STICKER is read, because the SEND label below it is not);
- *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, whether opening or sending is over for today)
- *    and the place in the list where the next round starts, one file for each Pokémon GO app on the phone;
+ *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, with whom it went wrong, whether opening or
+ *    sending is over for today) and the place in the list where the next round starts, one file for each Pokémon GO app on the phone;
  *  - visit_friend(): tap the friend, open the gift that waits (and skip the overview of what it holds, if it is still there), scroll the profile in
  *    small slow steps until the SEND GIFT or TRADE label is in view (never starting the scroll on the row FRIENDSHIP LEVEL: profile_swipe_y(); a
  *    friendship level that opened anyway is closed: is_friendship_screen()), look at the colour of the gift icon above it (pink: a gift can be sent,
@@ -113,6 +113,7 @@ struct State{
     QString day;                                        //  'yyyy-MM-dd'
     QStringList sent;
     QStringList opened;
+    QStringList failed;                                 //  (new here) the friends whose gift did not open, or who closed the list: not visited any more today
     bool open_blocked = false;                          //  the limit of gifts: no opening any more today
     bool bag_full_round = false;                        //  gamebot.gift_round['bag_full']: a full bag, no more opening in this round (not kept)
     bool send_blocked = false;                          //  no gifts left to send today
@@ -162,6 +163,8 @@ bool has_sticker_button(Loop::Host& host, const cv::Mat& img);
 std::optional<Button> send_button(Loop::Host& host, const cv::Mat& img);
 //  Is it the friend list (the strip at the top says FRIENDS and SOCIAL, ME or PARTY)?
 bool is_friend_list(Loop::Host& host, const cv::Mat& img);
+//  The same from the lines of the whole screen: two of its tabs are read at the top (ME, FRIENDS, SOCIAL; one of them is missed now and then).
+bool shows_friend_list(const Nav::Lines& lines);
 //  Do two pictures of the friend list show the same part of it?  The names and texts are compared, without the avatars (the glow around a friend who is
 //  online) and the buttons at the bottom.  On a picture of the list of 24 December 2026 less than 0.2% differs for the same list (as JPEG, in the size of
 //  the video, one pixel off), 5% for a list that moved 5 pixels, and 1.1% when only one of the friends is another one.
@@ -200,6 +203,11 @@ int profile_swipe_y(const Nav::Lines& lines, int y);
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
 //  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.  Returns false when the
 //  list showed a gift, and the profile of the friend opened without one.
+//  26 and 27 December 2026: one friend lost the list on both days.  On the first day his gift 'was still open' after OPEN; on both days BACK closed what
+//  was taken for a gift, SEND GIFT was looked for on the friend list, a line there that says 'sent you a Gift!' was taken for the label of a gift that is
+//  sent already, and the next BACK closed the list.  (There is no picture of what was taken for the gift; probably the profile, with a lot of pink on it:
+//  it is one BACK away from the list as well.)  So a pink screen without the button of a gift is no gift when the text is that of the profile, the
+//  search stops when the list is there, and a friend with whom this happens is left alone for the rest of the day.
 bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
 //  Where the next round starts, in scrolls from the top of the list.  This one was to start at `start` and stopped at `scrolled`, which was the end of the
 //  list or not (`ended`).  The bag got full at `full_at`: the next round starts there, for the gifts that are left.  Not when it was full there the last

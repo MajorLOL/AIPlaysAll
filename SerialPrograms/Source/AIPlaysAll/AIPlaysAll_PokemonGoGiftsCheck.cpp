@@ -137,6 +137,9 @@ State state_of(const QJsonObject& o){
     state.open_blocked = o.value("open_blocked").toBool();
     state.send_blocked = o.value("send_blocked").toBool();
     state.scrolled = o.value("scrolled").toInt();
+    for (const QJsonValue& v : o.value("failed").toArray()){
+        state.failed << v.toString();
+    }
     return state;
 }
 
@@ -448,6 +451,14 @@ public:
     bool dead_swipes = false;                           //  the first swipe after every visit does nothing
     qsizetype room = 1000;                              //  so many gifts fit in the bag
     Then then = Then::PROFILE;
+    bool sends = false;                                 //  gifts are sent too: the icon on every profile is grey
+    QString pink;                                       //  the profile of this friend is as pink as a gift ...
+    bool unreadable = false;                            //  ... and nothing can be read on it
+    QStringList no_gift;                                //  these friends have no gift
+    QStringList stuck;                                  //  the gifts of these friends do not open
+    bool nameless = false;                              //  at the bottom of every screen is a friend whose name cannot be read, and who has a gift
+    QString day = "2026-12-24";
+    QStringList visits;                                 //  the friends that were tapped on the list
     int middle = 0;                                     //  taps in the middle of the screen
     int friendships = 0;                                //  ... that opened the page of the friendship level
 
@@ -492,7 +503,7 @@ public:
     }
     cv::Mat picture() override{
         cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(90, 90, 90));
-        if (m_screen == Screen::GIFT){                  //  the pink bow
+        if (m_screen == Screen::GIFT || (m_screen == Screen::PROFILE && m_friend == pink)){       //  the pink bow
             cv::rectangle(img, cv::Rect(600, 300, 500, 400), cv::Scalar(255, 0, 255), cv::FILLED);
         }
         if (m_screen == Screen::LIST && m_page == 0){   //  the grey arrow of ANNA
@@ -511,14 +522,20 @@ public:
             const auto row = [&](const QString& name, int y){
                 if (!name.isEmpty()){
                     out.push_back(line(name + " TODAY", y));
-                    out.push_back(line(name + (m_opened.contains(name) ? " CAUGHT PIKACHU!" : " SENT YOU A GIFT!"), y + 70));
+                    out.push_back(line(name + (m_opened.contains(name) || no_gift.contains(name) ? " CAUGHT PIKACHU!" : " SENT YOU A GIFT!"), y + 70));
                 }
             };
             row(m_page > 0 ? here() : "ANNA", 800);
             row(m_page > 0 ? "" : "BERT", 1300);
+            if (nameless){
+                out.push_back(line("SENT YOU A GIFT!", 1950));
+            }
             return out;
         }
         case Screen::PROFILE:
+            if (unreadable && m_friend == pink){
+                return {};
+            }
             if (then == Then::PROFILE){
                 return {line(m_friend, 300), line("SEND GIFT", 1500), line("LEVEL 40", 1900)};
             }
@@ -542,15 +559,19 @@ public:
         }else if (m_screen == Screen::LIST && y > 700){
             m_friend = m_page > 0 ? here() : y < 1100 ? "ANNA" : "BERT";
             m_dead = dead_swipes;
+            visits << m_friend;
             if (closers.contains(m_friend)){
                 return show(Screen::MAP);
             }
-            const Gift gift = m_opened.contains(m_friend) ? Gift::NONE : m_friend == "ANNA" ? m_anna : Gift::THERE;
+            const Gift gift = m_opened.contains(m_friend) || no_gift.contains(m_friend) ? Gift::NONE : m_friend == "ANNA" ? m_anna : Gift::THERE;
             m_gift_at = gift == Gift::SLOW ? t + 5 : 0;
             show(gift == Gift::THERE ? Screen::GIFT : Screen::PROFILE);
         }else if (m_screen == Screen::GIFT && y == OPEN_BTN.y){
             if (m_opened.size() >= room){
                 return show(Screen::FULL);
+            }
+            if (stuck.contains(m_friend)){
+                return;
             }
             m_opened << m_friend;
             m_gift_at = 0;
@@ -594,7 +615,8 @@ public:
             return show(Screen::MAP);
         }
     }
-    bool wanted(const QString& key) override{ return key != "gifts_send"; }
+    bool wanted(const QString& key) override{ return key != "gifts_send" || sends; }
+    QString today() override{ return day; }
     std::optional<QByteArray> gift_state_read(const QString&) override{
         return m_memory.isEmpty() ? QString(R"({"day": "%1", "scrolled": %2})").arg(today()).arg(start).toUtf8() : m_memory;
     }
@@ -741,9 +763,57 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     const QStringList below{"DORA", "EMMA", "FRED", "GINA", "HUGO", "IVAN"};
     check_places("a friend who closes the list every time", 3, below, {"FRED"}, 2, "came off -> 0, came off -> 0, opened: EMMA GINA HUGO IVAN ANNA BERT DORA");
     check_places("the list is lost further down than the round started", 3, below, {"FRED", "HUGO"}, 3,
-        "did not come off -> 5, came off -> 0, did not come off -> 5, opened: EMMA GINA IVAN ANNA BERT DORA");
+        "did not come off -> 5, came off -> 0, came off -> 0, opened: EMMA GINA IVAN ANNA BERT DORA");
     check_places("the list is lost where the round started", 3, below, {"EMMA", "FRED"}, 1, "did not come off -> 0, opened: DORA");
     check_places("no friend can be read where the round starts", 12, QStringList(30, ""), {}, 3, "did not come off -> 4, did not come off -> 0, came off -> 0, opened: ANNA BERT");
+    //  26 and 27 December 2026: the same friend lost the friend list on both days, 3.5 minutes each time.  The friends who are tapped on the list in three
+    //  rounds (the third one on the next day), who is remembered after each of them, and what is kept of it.
+    const auto check_days = [&](const char* what, GiftList list, const char* wanted, const QStringList& pictures){
+        QStringList days;
+        for (const char* day : {"2026-12-24", "2026-12-24", "2026-12-25"}){
+            list.day = day;
+            list.visits.clear();
+            const Round round = Gifts::gifts_round(list);
+            const State memory = load_gift_state(list);
+            days << QString("%1%2%3").arg(list.visits.join(" "), round.failed ? " lost" : "", memory.failed.isEmpty() ? "" : " (not " + memory.failed.join(" ") + ")");
+        }
+        QStringList kept = list.kept;
+        for (const char* name : {"g_gifts_start.png", "g_gifts_no_name.png", "g_gift_none.png", "g_gift_opened.png", "g_friend_profile.png"}){
+            kept.removeAll(name);
+        }
+        const QString went = days.join(", ");
+        if (went != wanted || kept != pictures){
+            report << QString("FAILED: gifts, %1: the visits '%2' and kept '%3', and not '%4' and '%5'").arg(what, went, kept.join(" "), wanted, pictures.join(" "));
+            failed++;
+        }
+    };
+    {
+        GiftList list(GiftList::Gift::THERE, 0, {"DORA", "EMMA"});
+        list.sends = true;
+        list.nameless = true;
+        check_days("nothing special", list, "ANNA BERT DORA EMMA, , BERT DORA EMMA", {});
+        GiftList pink = list;
+        pink.pink = "DORA";
+        check_days("a profile that is as pink as a gift", pink, "ANNA BERT DORA EMMA, , BERT DORA EMMA", {"g_gift_pink.png"});
+        pink.no_gift = QStringList{"DORA"};
+        check_days("the same, and no gift from that friend", pink, "ANNA BERT DORA EMMA, , BERT DORA EMMA", {"g_gift_pink.png", "g_gift_pink.png"});
+        pink.unreadable = true;
+        check_days("the same, and nothing can be read on that profile", pink, "ANNA BERT DORA EMMA (not DORA),  (not DORA), BERT DORA EMMA (not DORA)", {"g_gift_closed.png", "g_gift_closed.png"});
+        pink.no_gift.clear();
+        check_days("the same, and a gift from that friend", pink, "ANNA BERT DORA EMMA (not DORA),  (not DORA), BERT DORA EMMA (not DORA)",
+            {"g_gift_not_opened.png", "g_gift_closed.png", "g_gift_closed.png"});
+        pink.sends = false;
+        check_days("the same, and no gifts are sent", pink, "ANNA BERT DORA EMMA (not DORA),  (not DORA), ", {"g_gift_not_opened.png"});
+        GiftList stuck = list;
+        stuck.stuck = QStringList{"DORA"};
+        check_days("a gift that does not open", stuck, "ANNA BERT DORA EMMA (not DORA),  (not DORA), BERT DORA EMMA (not DORA)", {"g_gift_not_opened.png", "g_gift_not_opened.png"});
+        GiftList closer = list;
+        closer.closers = QStringList{"DORA"};
+        check_days("a friend who closes the list", closer, "ANNA BERT DORA EMMA (not DORA),  (not DORA), BERT DORA EMMA (not DORA)", {"g_gifts_lost.png", "g_gifts_lost.png"});
+        closer.closers << "EMMA";
+        check_days("two friends who close the list", closer, "ANNA BERT DORA EMMA lost (not DORA EMMA),  (not DORA EMMA), BERT DORA EMMA lost (not DORA EMMA)",
+            {"g_gifts_lost.png", "g_gifts_lost.png", "g_gifts_lost.png", "g_gifts_lost.png"});
+    }
     //  25 to 27 December 2026: after 11 of the 52 gifts that were opened before one was sent, the page of the friendship level was open.
     const auto check_open = [&](const char* what, GiftList::Then then, int taps){
         GiftList list(GiftList::Gift::THERE, 0);
