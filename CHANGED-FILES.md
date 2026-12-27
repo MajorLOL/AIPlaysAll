@@ -1469,6 +1469,40 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-trade-two-switches.json`
 
+## Sword and Shield: the Max Lair, raids, dens and RNG (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.cpp`, `AIPlaysAll_TwitchRaidVote.h`
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.cpp`, `NintendoSwitch_SelectedButtonDetector.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.cpp`, `NintendoSwitch_FriendRequestDecline.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.cpp`, `NintendoSwitch2_CheckedDaySkipper.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_CheckUnitTest.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.cpp`, `PokemonSwSh_DenStarsReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_MaxMoveEffect.cpp`, `PokemonSwSh_MaxLair_AI_MaxMoveEffect.h`, `PokemonSwSh_MaxLair_AI_Tests.cpp`, `PokemonSwSh_MaxLair_AI_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_FieldTracker.cpp`, `PokemonSwSh_MaxLair_FieldTracker.h`, `PokemonSwSh_MaxLair_Ore.cpp`, `PokemonSwSh_MaxLair_Ore.h`, `PokemonSwSh_MaxLair_Ore_Tests.cpp`, `PokemonSwSh_MaxLair_Ore_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.cpp`, `PokemonSwSh_MaxLair_Options_BallTable.h`, `PokemonSwSh_MaxLair_Options_Ore.cpp`, `PokemonSwSh_MaxLair_Options_Ore.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.cpp`, `PokemonSwSh_DaySkipperTownMap.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.cpp`, `PokemonSwSh_RaidBanList.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG.cpp`, `PokemonSwSh_DenRNG.h`, `PokemonSwSh_DenRNG_Tests.cpp`, `PokemonSwSh_DenRNG_Tests.h`, `PokemonSwSh_DenSeedFinder.cpp`, `PokemonSwSh_DenSeedFinder.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp`, `NintendoSwitch_FriendDelete.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`, `PokemonSwSh_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.cpp`, `PokemonSwSh_DenMonReader.h`, `PokemonSwSh_RaidLobbyReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/PokemonSwSh_MaxLair_BossFinder.cpp`, `PokemonSwSh_MaxLair_BossFinder.h`, `PokemonSwSh_MaxLair_Standard.cpp`, `PokemonSwSh_MaxLair_Standard.h`, `PokemonSwSh_MaxLair_StrongBoss.cpp`, `PokemonSwSh_MaxLair_StrongBoss.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI.h`, `PokemonSwSh_MaxLair_AI_SelectMove.cpp`, `PokemonSwSh_MaxLair_AI_Tools.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State.cpp`, `PokemonSwSh_MaxLair_State.h`, `PokemonSwSh_MaxLair_StateMachine.cpp`, `PokemonSwSh_MaxLair_StateMachine.h`, `PokemonSwSh_MaxLair_StateTracker.cpp`, `PokemonSwSh_MaxLair_StateTracker.h`, `PokemonSwSh_MaxLair_Stats.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_Adventure.cpp`, `PokemonSwSh_MaxLair_Run_Adventure.h`, `PokemonSwSh_MaxLair_Run_Battle.cpp`, `PokemonSwSh_MaxLair_Run_CaughtScreen.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.h`, `PokemonSwSh_MaxLair_Run_StartSolo.cpp`, `PokemonSwSh_MaxLair_Run_StartSolo.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp`, `PokemonSwSh_PkmnLib_Battle.h`, `PokemonSwSh_PkmnLib_Matchup.cpp`, `PokemonSwSh_PkmnLib_Matchup.h`, `PokemonSwSh_PkmnLib_Moves.h`, `PokemonSwSh_PkmnLib_Pokemon.cpp`, `PokemonSwSh_PkmnLib_Pokemon.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_RaidItemFarmerOKHO.cpp`, `PokemonSwSh_RaidItemFarmerOKHO.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperEU.cpp`, `PokemonSwSh_DaySkipperEU.h`, `PokemonSwSh_DaySkipperJPN-7.8k.cpp`, `PokemonSwSh_DaySkipperJPN-7.8k.h`, `PokemonSwSh_DaySkipperJPN.cpp`, `PokemonSwSh_DaySkipperJPN.h`, `PokemonSwSh_DaySkipperUS.cpp`, `PokemonSwSh_DaySkipperUS.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_AutoHost-MultiGame.cpp`, `PokemonSwSh_AutoHost-MultiGame.h`, `PokemonSwSh_AutoHost-Rolling.cpp`, `PokemonSwSh_AutoHost-Rolling.h`, `PokemonSwSh_AutoHost.cpp`, `PokemonSwSh_AutoHost.h`, `PokemonSwSh_AutoHostStats.cpp`, `PokemonSwSh_AutoHostStats.h`, `PokemonSwSh_DenRoller.cpp`, `PokemonSwSh_DenRoller.h`, `PokemonSwSh_LobbyWait.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.cpp`, `PokemonSwSh_OverworldRNG.h`, `PokemonSwSh_OverworldRNGOptions.cpp`, `PokemonSwSh_OverworldRNGOptions.h`, `PokemonSwSh_OverworldRNG_Tests.cpp`, `PokemonSwSh_OverworldShinyRNG.cpp`, `PokemonSwSh_OverworldShinyRNG.h`, `PokemonSwSh_ShinyValueFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-BerryTree.cpp`, `PokemonSwSh_ShinyHuntAutonomous-BerryTree.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Resources/PokemonSwSh_MaxLairDatabase.cpp`, `PokemonSwSh_MaxLairDatabase.h`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `switch-friend-requests.json`, `swsh-berry-tree.json`, `swsh-day-skipper-map.json`, `swsh-den-seed.json`, `swsh-den-stars.json`, `swsh-max-lair-balls.json`, `swsh-max-lair-ore.json`, `swsh-raid-host.json`, `swsh-raid-item-farmer.json`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `swsh-shiny-rng.json`
+
 ## Shiny Jirachi, the Celebi of Colosseum, and a 3DS or DS with boards built in (27 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_PokemonAgetoCelebi.cpp`, `AIPlaysAll_PokemonAgetoCelebi.h`, `AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h`, `AIPlaysAll_PokemonWishmaker.cpp`, `AIPlaysAll_PokemonWishmaker.h`, `AIPlaysAll_PokemonWishmakerPrograms.cpp`, `AIPlaysAll_PokemonWishmakerPrograms.h`
