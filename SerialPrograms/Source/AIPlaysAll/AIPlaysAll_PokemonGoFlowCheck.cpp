@@ -597,6 +597,11 @@ public:
     int given_up = 0;                           //  YES to 'Exit the Trainer Battle?' in a fight
     int left = 0;                               //  BACK on the list with leagues that can be read
     QStringList teams;                          //  the parties that the fights were fought with
+    QStringList certain;                        //  ... and which of the three were certain ("yyn")
+    std::vector<std::pair<QString, QString>> parties{{"1498 1499 1497", "TOXTRICITY WEEZING NOCTOWL"}};      //  the CPs and the names on the party
+                                                //  screen of each battle, as they are read there ("-": nothing); the last one stays
+    QString cup;                                //  the name of a cup in front of the league
+    std::pair<QString, QString> changed;        //  the CPs and the names from the moment that one of the party was tapped, to change it for another one
     bool stopped = false;                       //  the person pressed Stop during the fight
 
     cv::Mat picture() override{ return m_screen == FIGHT ? m_fight : cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
@@ -628,9 +633,10 @@ public:
             out.push_back(line);
         }
         if (m_screen == PARTY){
-            for (const auto& [text, y] : {std::pair<const char*, int>("GREAT LEAGUE", 300), std::pair<const char*, int>("MAX CP PER POKEMON: 1500", 380),
-                                          std::pair<const char*, int>("CHOOSE YOUR PARTY", 1100), std::pair<const char*, int>("1498 1499 1497", 1488),
-                                          std::pair<const char*, int>("TOXTRICITY WEEZING NOCTOWL", 1815), std::pair<const char*, int>("USE THIS PARTY", 1930)}){
+            const std::pair<QString, QString>& party = parties.at(std::min((size_t)fights, parties.size() - 1));
+            for (const auto& [text, y] : {std::pair<QString, int>(cup + "GREAT LEAGUE", 300), std::pair<QString, int>("MAX CP PER POKEMON: 1500", 380),
+                                          std::pair<QString, int>("CHOOSE YOUR PARTY", 1100), std::pair<QString, int>(party.first, 1488),
+                                          std::pair<QString, int>(party.second, 1815), std::pair<QString, int>("USE THIS PARTY", 1930)}){
                 Nav::Line line;
                 line.text = text;
                 line.x = 553;
@@ -650,6 +656,9 @@ public:
         if (m_screen == MAP && (size_t)fights < m_script.size()){       //  (the menus between the map and the party screen are not played here)
             show(PARTY);
             return;
+        }
+        if (m_screen == PARTY && y < 1900 && !changed.first.isEmpty()){
+            parties = {changed};
         }
         if (m_screen == HOME && y > 2050){
             show(LIST);
@@ -674,10 +683,13 @@ public:
     bool stop() override{ return stopped && fights > 0; }
     Loop::Result fight(const std::vector<Battle::Mon>& team, const std::vector<Point>&) override{
         QStringList mons;
+        QString sure;
         for (const Battle::Mon& mon : team){
-            mons << mon.species;
+            mons << (mon.species.isEmpty() ? QString("? %1").arg(mon.cp) : mon.species);
+            sure += mon.sure ? 'y' : 'n';
         }
         teams << mons.join("/");
+        certain << sure;
         const Part& part = m_script.at(std::min((size_t)fights, m_script.size() - 1));
         fights++;
         t += 20;
@@ -700,6 +712,75 @@ private:
     const std::vector<Part> m_script;
     Screen m_screen = MAP;
 };
+
+//  25 December 2026, 22:12 to 22:23: 'TASEDEMARIT' for Togedemaru, and four battles were fought with a Raichu, a Stunfisk and a Lapras in mind.  What is
+//  read of each party, and the party that has to be fought with.
+int check_party_names(QStringList& report){
+    struct Case{
+        const char* name;
+        std::vector<std::pair<QString, QString>> read;      //  (the CPs and the names of the party screen, battle after battle)
+        QStringList fought;
+        QStringList certain;
+        const char* told;                                   //  what the log has to say of it ("": nothing)
+    };
+    const QString cps = "1498 1468 1497";
+    const QString whole = "TOXTRICITY TOGEDEMARU ORICORIO";
+    const QString all = "toxtricity/togedemaru/oricorio_baile";
+    const std::vector<Case> cases = {
+        {"a name that is cut off, after it was read whole", {{cps, whole}, {cps, "TOXTRICITY TASEDEMARIT ORICORIO"}}, {all, all}, {"yyy", "yyy"},
+            "read as 'TASEDEMARIT', CP 1468) is Togedemaru, as in the last party"},
+        {"a name that says nothing, after it was read whole", {{cps, whole}, {cps, "TOXTRICITY NYY ORICORIO"}}, {all, all}, {"yyy", "yyy"}, "as in the last party"},
+        {"a name that is cut off, in the first battle", {{cps, "TOXTRICITY TASEDEMARIT ORICORIO"}}, {all}, {"yny"}, "is taken for Togedemaru"},
+        {"another name that is cut off", {{"1495 1498 1497", "KECLEON ZANSANSE ZERAORA"}}, {"kecleon/zangoose/zeraora"}, {"yny"}, "is taken for Zangoose"},
+        {"a name that says nothing, in the first battle", {{cps, "TOXTRICITY NYY ORICORIO"}}, {"toxtricity/? 1468/oricorio_baile"}, {"yny"}, "is not known"},
+        {"a name that says nothing, with another party before it", {{"1498 1469 1497", whole}, {cps, "TOXTRICITY NYY ORICORIO"}},
+            {all, "toxtricity/? 1468/oricorio_baile"}, {"yyy", "yny"}, "is not known"},
+        {"a name that is not read", {{cps, whole}, {cps, "TOXTRICITY - ORICORIO"}}, {all, all}, {"yyy", "yyy"}, "its name was not read, CP 1468) is Togedemaru"},
+        {"a tile that is not read: the others keep their places", {{"1498 - 1497", "TOXTRICITY - ORICORIO"}}, {"toxtricity/? 0/oricorio_baile"}, {"yny"},
+            "its CP was not read"},
+        {"the first tile not read", {{"- 1468 1497", "- TOGEDEMARU ORICORIO"}}, {"? 0/togedemaru/oricorio_baile"}, {"nyy"}, "its CP was not read"},
+        {"no party that is read", {{"- - -", "- - -"}}, {"raichu/stunfisk/lapras"}, {"nnn"}, "was not read - it is taken to be Raichu (CP 1484), Stunfisk"},
+        {"no party that is read, after one that was", {{cps, whole}, {"- - -", "- - -"}}, {all, all}, {"yyy", "nnn"}, "was not read - it is taken to be Toxtricity (CP 1498)"},
+        {"a name like one that cannot have this CP", {{"1498 1498 1497", "TOXTRICITY PANSAGF ORICORIO"}}, {"toxtricity/? 1498/oricorio_baile"}, {"yny"}, "is not known"},
+        {"two with the same CP, and only the name of the second one is read", {{"1497 1497 1498", "- ORICORIO TOXTRICITY"}},
+            {"? 1497/oricorio_baile/toxtricity"}, {"nyy"}, "its name was not read, CP 1497) is not known"},
+        {"one word of a name of two", {{"1498 1495 1497", "TOXTRICITY TAPU ORICORIO"}}, {"toxtricity/tapu_koko/oricorio_baile"}, {"yny"}, "is taken for Tapu"},
+        {"a whole name, and only another form of it can have this CP", {{"1498 4100 1497", "TOXTRICITY GIRATINA ORICORIO"}},
+            {"toxtricity/giratina_altered/oricorio_baile"}, {"yyy"}, ""},
+        {"one letter wrong, and with the lower part gone it is as much like another name", {{"1498 1208 1497", "TOXTRICITY NIDARINA ORICORIO"}},
+            {"toxtricity/nidorina/oricorio_baile"}, {"yny"}, "is taken for Nidorina"},
+        {"a party that is the team in mind, with a name that is cut off", {{"1484 1471 1489", "RAICHU STLINFICK LAPRAS"}}, {"raichu/stunfisk/lapras"}, {"yyy"},
+            "is Stunfisk, as in the last party"},
+    };
+    int wrong = 0;
+    const std::optional<std::vector<Battle::Mon>> team = Battle::team_from_party({{"Raichu", 1484}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {});
+    if (!team.has_value()){
+        report << "FAILED: the party Raichu, Stunfisk, Lapras is not made from the data";
+        return 1;
+    }
+    for (const Case& one : cases){
+        LetGo game(cv::Mat(), LetGo::PARTY, {{"win", LetGo::PARTY}});
+        game.parties = one.read;
+        (void)battle_run(game, *team, (int)one.read.size());
+        if (game.teams != one.fought || game.certain != one.certain || !game.told.join(" / ").contains(one.told)){
+            wrong++;
+            report << QString("FAILED: %1: fought with %2 (certain: %3), not with %4 (%5) - %6").arg(one.name, game.teams.join(", "), game.certain.join(", "),
+                one.fought.join(", "), one.certain.join(", "), game.told.join(" / "));
+        }
+    }
+    //  A cup, and one of the party is far under its limit: it is changed for another one, whose name is not read.  Nothing stays of the Snover.
+    LetGo cup(cv::Mat(), LetGo::PARTY, {{"win", LetGo::PARTY}});
+    cup.cup = "HOLIDAY CUP: ";
+    cup.parties = {{"1498 507 1497", "TOXTRICITY SNOVER ORICORIO"}};
+    cup.changed = {cps, "TOXTRICITY - ORICORIO"};
+    (void)battle_run(cup, *team, 1);
+    if (cup.teams != QStringList{"toxtricity/? 1468/oricorio_baile"} || cup.certain != QStringList{"yny"}){
+        wrong++;
+        report << QString("FAILED: one of the party was changed and its name was not read: fought with %1 (certain: %2) - %3")
+            .arg(cup.teams.join(", "), cup.certain.join(", "), cup.told.join(" / "));
+    }
+    return wrong;
+}
 
 int check_let_go(const QString& fixtures, QStringList& report){
     const cv::Mat raw = cv::imread((fixtures + "/fight/fight_ready.jpg").toStdString());
@@ -759,6 +840,14 @@ int check_let_go(const QString& fixtures, QStringList& report){
             wrong++;
             report << QString("FAILED: a fight %1 was not fought on with the party of its party screen: %2").arg(one.name, game.teams.join(", "));
         }
+    }
+    //  No party screen was seen before it: the team in mind may be another one, so what its buttons say must not be kept for those three (24 December 2026).
+    LetGo unseen(fight, FIGHT, {{"loss", MAP}});
+    (void)battle_run(unseen, Battle::team_from_party({{"Raichu", 1484}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {}).value_or(std::vector<Battle::Mon>()), 1);
+    if (unseen.certain != QStringList{"nnn"} || !unseen.told.join(" / ").contains("its party was not seen")){
+        wrong++;
+        report << QString("FAILED: a fight that is there before its party was seen is fought as if the team in mind were certain (%1): %2")
+            .arg(unseen.certain.join(", "), unseen.told.join(" / "));
     }
     return wrong;
 }
@@ -954,6 +1043,7 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
         }
     }
 
+    wrong += check_party_names(report);
     wrong += check_leagues(report);
     wrong += check_let_go(fixtures, report);
     wrong += check_reward(report);
