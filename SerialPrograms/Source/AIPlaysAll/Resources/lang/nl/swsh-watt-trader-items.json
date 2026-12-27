@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Watt Trader Farmer (Sword en Shield): alleen gekozen voorwerpen kopen.",
+ "<b>Game Language:</b><br>Only needed if you list items below.": "<b>Speltaal:</b><br>Alleen nodig als je hieronder voorwerpen kiest.",
+ "<b>Items to Buy:</b><br>Leave this empty to buy everything. Otherwise the program reads the name of each item and only buys these, as many as you have Watts for. An item with a name that it can't read is not bought. The dealers in the Wild Area sell something else every day: one kind of Ball, Wishing Pieces and five TRs. Experimental: reading the names is not tested on a console yet.": "<b>Te kopen voorwerpen:</b><br>Laat dit leeg om alles te kopen. Anders leest het programma de naam van elk voorwerp en koopt het alleen deze, zoveel als je watts hebt. Een voorwerp waarvan het de naam niet kan lezen, wordt niet gekocht. De verkopers in de Wild Area hebben elke dag iets anders: één soort Ball, Wishing Pieces en vijf TR's. Experimenteel: het lezen van de namen is nog niet op een console getest.",
+ "Item": "Voorwerp"
+}

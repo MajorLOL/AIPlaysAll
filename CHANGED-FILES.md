@@ -1517,6 +1517,29 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp` (a line each)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Sword and Shield: resets, farms, boxes and battles (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.cpp`, `AIPlaysAll_KeysAfterRun.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.cpp`, `PokemonSwSh_Commands_Camera.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.cpp`, `PokemonSwSh_BoxCursorFinder.h`, `PokemonSwSh_BoxScreenReader.cpp`, `PokemonSwSh_BoxScreenReader.h`, `PokemonSwSh_DialogMenuDetector.cpp`, `PokemonSwSh_DialogMenuDetector.h`, `PokemonSwSh_MarkReader.cpp`, `PokemonSwSh_MarkReader.h`, `PokemonSwSh_MenuRowReader.cpp`, `PokemonSwSh_MenuRowReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.cpp`, `PokemonSwSh_WalkDirection.h`, `PokemonSwSh_WattTraderItems.cpp`, `PokemonSwSh_WattTraderItems.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.cpp`, `PokemonSwSh_BoxNavigation.h`, `PokemonSwSh_MarkCheck.cpp`, `PokemonSwSh_MarkCheck.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleConsole.cpp`, `PokemonSwSh_BattleConsole.h`, `PokemonSwSh_BattleRunner.cpp`, `PokemonSwSh_BattleRunner.h`, `PokemonSwSh_BattleScreens.cpp`, `PokemonSwSh_BattleScreens.h`, `PokemonSwSh_BattleTeamTable.cpp`, `PokemonSwSh_BattleTeamTable.h`, `PokemonSwSh_BattleTower.cpp`, `PokemonSwSh_BattleTower.h`, `PokemonSwSh_Battles_Tests.cpp`, `PokemonSwSh_Battles_Tests.h`, `PokemonSwSh_ChampionCup.cpp`, `PokemonSwSh_ChampionCup.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.cpp`, `PokemonSwSh_BoxShinyFinder.h`, `PokemonSwSh_DiggingDuo.cpp`, `PokemonSwSh_DiggingDuo.h`, `PokemonSwSh_MassAttachItems.cpp`, `PokemonSwSh_MassAttachItems.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.cpp`, `PokemonSwSh_StatsReset-Overworld.h`, `PokemonSwSh_StatsResetCheck.cpp`, `PokemonSwSh_StatsResetCheck.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`, `es.json`, `fr.json`, `ja.json`, `nl.json`, `zh.json`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`, `PokemonSwSh_Settings.cpp`, `PokemonSwSh_Settings.h`, `PokemonSwSh_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.cpp`, `PokemonSwSh_BoxEggDetector.h`, `PokemonSwSh_BoxNatureDetector.cpp`, `PokemonSwSh_BoxNatureDetector.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.cpp`, `PokemonSwSh_DateSpam-BerryFarmer2.h`, `PokemonSwSh_DateSpam-WattTraderFarmer.cpp`, `PokemonSwSh_DateSpam-WattTraderFarmer.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.cpp`, `PokemonSwSh_StatsReset-Calyrex.h`, `PokemonSwSh_StatsReset-Moltres.cpp`, `PokemonSwSh_StatsReset-Moltres.h`, `PokemonSwSh_StatsReset-Regi.cpp`, `PokemonSwSh_StatsReset-Regi.h`, `PokemonSwSh_StatsReset.cpp`, `PokemonSwSh_StatsReset.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldTrigger.cpp`, `PokemonSwSh_ShinyHuntAutonomous-Overworld.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FastCodeEntry.cpp`, `PokemonSwSh_FastCodeEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-StrongSpawn.cpp`, `PokemonSwSh_ShinyHuntAutonomous-StrongSpawn.h`, `PokemonSwSh_ShinyHuntAutonomous-Whistling.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `swsh-apricorns.json`, `swsh-battles.json`, `swsh-box-shinies.json`, `swsh-camera.json`, `swsh-code-keyboard.json`, `swsh-digging-duo.json`, `swsh-mass-attach-items.json`, `swsh-stats-reset.json`, `swsh-strong-spawn.json`, `swsh-watt-trader-items.json`
+
 ## Fate/Grand Order on the Android phone (25 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/FateGrandOrder/` (`FateGrandOrder.cpp`, `FateGrandOrder.h`, `FateGrandOrder_Bot.cpp`, `FateGrandOrder_Bot.h`, `FateGrandOrder_Command.cpp`, `FateGrandOrder_Command.h`, `FateGrandOrder_PictureList.cpp`, `FateGrandOrder_Places.h`, `FateGrandOrder_Tests.cpp`, `FateGrandOrder_Tests.h`, `FateGrandOrder_Vision.cpp`, `FateGrandOrder_Vision.h`)

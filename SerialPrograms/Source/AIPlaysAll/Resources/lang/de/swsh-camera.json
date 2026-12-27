@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Schwert und Schild: umgekehrte Kamerasteuerung in den Spieleinstellungen.",
+ "<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.": "<font size=4><b>Kamerasteuerung:</b></font> Stelle dies genauso ein wie in den Optionen des Spiels.",
+ "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Vertikale Kamera umgekehrt:</b><br>Aktivieren, wenn die vertikale Kamerasteuerung in den Optionen des Spiels umgekehrt ist.",
+ "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Horizontale Kamera umgekehrt:</b><br>Aktivieren, wenn die horizontale Kamerasteuerung in den Optionen des Spiels umgekehrt ist."
+}

@@ -2023,6 +2023,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.h
     Source/AIPlaysAll/AIPlaysAll_SysBot.cpp
     Source/AIPlaysAll/AIPlaysAll_SysBot.h
+    Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.cpp
+    Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.h
     Source/AIPlaysAll/AIPlaysAll_Language.cpp
     Source/AIPlaysAll/AIPlaysAll_Language.h
     Source/AIPlaysAll/AIPlaysAll_LetGo.cpp
@@ -4034,6 +4036,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Resources/PokemonSV_TournamentPrizeNames.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.cpp
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.h
+    Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.cpp
+    Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.cpp
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_EggRoutines.cpp
@@ -4062,6 +4066,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEmptySlotDetector.cpp
@@ -4070,10 +4076,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxGenderDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_FishingDetector.cpp
@@ -4084,6 +4094,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_QuantityReader.cpp
@@ -4229,6 +4243,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.cpp
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.h
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_RegiSelector.h
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.cpp
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.h
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.cpp
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Field.cpp
@@ -4294,6 +4312,20 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWoolooScreens.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWoolooScreens.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWoolooScreens_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleConsole.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleConsole.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleRunner.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleRunner.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleScreens.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleScreens.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTeamTable.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTeamTable.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTower.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTower.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_Battles_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_Battles_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_ChampionCup.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_ChampionCup.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.cpp
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.cpp
@@ -4341,10 +4373,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_AutonomousBallThrower.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxReorderNationalDex.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxReorderNationalDex.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_ClothingBuyer.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_ClothingBuyer.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DexRecFinder.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DexRecFinder.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassRelease.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassRelease.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_SurpriseTrade.cpp
@@ -4368,10 +4406,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.h
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.cpp
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset.h
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.cpp
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.h
     Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldMovement.cpp
     Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldMovement.h
     Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldTargetTracker.cpp
@@ -4386,12 +4428,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.h
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.cpp
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterDetection.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterDetection.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.cpp
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp

@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h"
@@ -89,6 +90,12 @@ StatsResetRegi::StatsResetRegi()
     , SPATK("<b>Sp. Atk:</b>")
     , SPDEF("<b>Sp. Def:</b>")
     , SPEED("<b>Speed:</b>")
+    , NATURE(
+        "<b>Nature:</b><br>Only stop at this nature. The five natures that change no stat look the same to the program.",
+        NatureCheckerFilter_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        NatureCheckerFilter::Any
+    )
     , NOTIFICATION_CATCH_SUCCESS("Catch Success", true, false, std::chrono::seconds(3600))
     , NOTIFICATION_CATCH_FAILED("Catch Failed", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
@@ -109,6 +116,7 @@ StatsResetRegi::StatsResetRegi()
     PA_ADD_OPTION(SPATK);
     PA_ADD_OPTION(SPDEF);
     PA_ADD_OPTION(SPEED);
+    PA_ADD_OPTION(NATURE);
 
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -215,7 +223,8 @@ void StatsResetRegi::program(SingleSwitchProgramEnvironment& env, ProControllerC
 
         context.wait_for_all_requests();
         IvJudgeReaderScope reader(env.console, LANGUAGE);
-        IvJudgeReader::Results results = reader.read(env.console, env.console.video().snapshot());
+        VideoSnapshot screen = env.console.video().snapshot();
+        IvJudgeReader::Results results = reader.read(env.console, screen);
         bool ok = true;
         ok &= HP.matches(stats.errors, results.hp);
         ok &= ATTACK.matches(stats.errors, results.attack);
@@ -223,6 +232,7 @@ void StatsResetRegi::program(SingleSwitchProgramEnvironment& env, ProControllerC
         ok &= SPATK.matches(stats.errors, results.spatk);
         ok &= SPDEF.matches(stats.errors, results.spdef);
         ok &= SPEED.matches(stats.errors, results.speed);
+        ok &= box_nature_matches(env.console, env.console, screen, NATURE);
         env.update_stats();
         match_found = ok;
 

@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: Mass Attach Items（ソード・シールド）：ボックスのポケモン全員に同じどうぐを持たせる。",
+ "Give the same item to every Pokémon in one or more boxes.": "1つまたは複数のボックスのポケモン全員に、同じどうぐを持たせます。",
+ "<b>What you need:</b><br>Give the item yourself to the first Pokémon of the first box, the one at the top left. The program reads there which item it is and gives the same item to all the others.<br>Then open the boxes in the game, go to that box and leave the cursor in it. At the top of the screen, next to X, the first of the three choices must be on: \"Sort Pokémon\". Two boxes next to each other need different names.<br>The program checks the name of the item in the bag before it gives it, and what the Pokémon holds after that. It stops when the item runs out. Eggs are left alone. It never takes an item away.<br>It does not save the game.<br>Not tested on a console yet: the way through the menus is from descriptions of the game.": "<b>必要なもの：</b><br>最初のボックスの左上にいる1匹目のポケモンに、自分でそのどうぐを持たせてください。プログラムはそこでどのどうぐかを読み取り、ほかのポケモン全員に同じものを持たせます。<br>次に、ゲームでボックスを開き、そのボックスに移動して、カーソルを中に置いてください。画面の上、Xのとなりの3つのうち、いちばん左（英語では「Sort Pokémon」）が選ばれている必要があります。となり合う2つのボックスには、違う名前を付けてください。<br>持たせる前にバッグの中のどうぐの名前を確認し、その後でポケモンが何を持っているかを確認します。どうぐがなくなると停止します。タマゴには何もしません。どうぐを取り上げることはありません。<br>ゲームのセーブはしません。<br>ゲーム機ではまだ試していません。メニューの進み方は、ゲームの説明をもとにしています。",
+ "<b>Game Language:</b><br>To read the names of the items.": "<b>ゲームの言語：</b><br>どうぐの名前を読み取るために使います。",
+ "<b>Number of Boxes:</b><br>This box and the ones to the right of it.": "<b>ボックスの数：</b><br>このボックスと、その右にあるボックスです。",
+ "<b>A Pokémon Holds Something Else:</b>": "<b>ほかのどうぐを持っているポケモンがいたら：</b>",
+ "Leave it and go on with the next one": "そのままにして次へ進む"
+}

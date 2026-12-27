@@ -115,6 +115,7 @@
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
+#include "AIPlaysAll_KeysAfterRun.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_LetGo.h"
 #include "AIPlaysAll_Logo.h"
@@ -8137,6 +8138,7 @@ private:
             cancel_auto_restart();
         }
         m_error_card.clear();
+        take_keys_after_run();      //  (of an earlier run)
         //  The program gets the capture card: the page lets go of it first.
         m_input.borrow(canvas.app().program_picture);
         if (!canvas.run_here(m_game, program->name)){
@@ -8255,6 +8257,7 @@ private:
         if (m_run != RunState::PLAYING || !canvas.app().start_program){
             return;
         }
+        take_keys_after_run();      //  (of an earlier run)
         canvas.app().start_program();
         m_by_itself = false;
         m_run = RunState::STARTING;
@@ -8361,7 +8364,9 @@ private:
         case RunState::RUNNING:
         case RunState::STOPPING:
             if (!busy){
-                end_run(canvas, true);
+                if (!(take_keys_after_run() && m_run == RunState::RUNNING && keys_after_run(canvas))){
+                    end_run(canvas, true);
+                }
             }else{
                 run_still_running();
             }
@@ -8376,6 +8381,30 @@ private:
         default:
             break;
         }
+    }
+    //  The program is done and the player goes on with the keyboard
+    //  (AIPlaysAll_KeysAfterRun.h): it stays open, as after "Play with the
+    //  keyboard", so that its controller stays connected. Escape closes it.
+    bool keys_after_run(Canvas& canvas){
+        if (!canvas.app_error().isEmpty() || !canvas.hosting_run_here() || !keys_offered(canvas)){
+            return false;
+        }
+        m_run = RunState::PLAYING;
+        m_run_wait = 0;
+        run_ended_here();
+        if (!m_run_spans.empty() && m_run_spans.back().second < 0){
+            m_run_spans.back().second = m_clock;
+        }
+        if (!m_keys_on){
+            m_keys_on = true;
+            //  In another window now? That one keeps the keyboard; the console
+            //  gets it with the first key that is pressed here.
+            if (canvas.hasFocus()){
+                give_keys(canvas);
+            }
+            toast(T("The keyboard plays the console. Escape gives it back."));
+        }
+        return true;
     }
     void end_run(Canvas& canvas, bool close_it){
         //  Why it stopped, before the program and its error are gone.
@@ -23385,6 +23414,53 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.8);
             checker.check(window_screen.page_state().contains(";full=no;") && window_screen.page_state().contains(";run=none;"),
                 "Escape gives the keyboard back, a second Escape leaves the picture");
+            //  A program that hands over to the player when it is done (Fast
+            //  Code Entry, AIPlaysAll_KeysAfterRun.h).
+            {
+                const int opened_before = record.opened;
+                const int started_before = record.started;
+                const int closed_before = record.closed;
+                const auto run_it = [&]{
+                    window_screen.click("start");
+                    window_screen.wait(0.3);
+                    window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+                    window_screen.wait(0.6);
+                };
+                window_screen.click("prog:3");
+                window_screen.wait(0.3);
+                run_it();
+                checker.check(window_screen.page_state().contains(";run=running;") && window_screen.page_state().contains(";keys=page;"),
+                    "a program that hands over: while it runs the keyboard is the page's");
+                ask_keys_after_run();
+                window_screen.set_state(false, "Ready");
+                window_screen.wait(0.6);
+                checker.check(window_screen.page_state().contains(";run=playing;running=Push Joy Sticks;keys=console;")
+                    && window_screen.hosting() && record.closed == closed_before && record.opened == opened_before + 1,
+                    "when it is done, the keyboard plays the console by itself, and the program stays open (connected)");
+                send(QEvent::KeyPress, Qt::Key_W, "w");
+                send(QEvent::KeyRelease, Qt::Key_W, "w");
+                checker.check(record.keys.endsWith("+W-W") && window_screen.page_state().contains(";query=;"),
+                    "the first key goes to the console");
+                save(window_screen, folder, "setup-61-keys-after-run");
+                run_it();
+                checker.check(record.started == started_before + 2 && record.opened == opened_before + 1 && window_screen.page_state().contains(";run=running;"),
+                    "Start starts it once more, without opening it again");
+                window_screen.set_state(false, "Ready");
+                window_screen.wait(0.6);
+                checker.check(window_screen.page_state().contains(";run=none;") && window_screen.page_state().contains(";keys=page;")
+                    && record.closed == closed_before + 1 && !window_screen.hosting(),
+                    "a run that did not ask for it is closed when it is done, and the keyboard is the page's");
+                run_it();
+                ask_keys_after_run();
+                window_screen.click("start");
+                window_screen.wait(0.2);
+                window_screen.set_state(false, "Ready");
+                window_screen.wait(0.6);
+                checker.check(window_screen.page_state().contains(";run=none;") && window_screen.page_state().contains(";keys=page;")
+                    && record.closed == closed_before + 2 && !window_screen.hosting(),
+                    "after Stop the keyboard is not given to the console");
+                record.stopped--;
+            }
             //  (The counts of the checks below.)
             record.opened = opened;
             record.started = started;
