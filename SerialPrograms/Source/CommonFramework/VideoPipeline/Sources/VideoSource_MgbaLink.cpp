@@ -281,10 +281,12 @@ VideoSource_MgbaLink::~VideoSource_MgbaLink(){
 
 VideoSnapshot VideoSource_MgbaLink::snapshot_latest_blocking(){
     std::lock_guard<Mutex> lg(m_lock);
+    compose_raw_picture_locked();
     return m_last;
 }
 VideoSnapshot VideoSource_MgbaLink::snapshot_recent_nonblocking(WallClock min_time){
     std::lock_guard<Mutex> lg(m_lock);
+    compose_raw_picture_locked();
     if (m_last.timestamp < min_time){
         return VideoSnapshot();
     }
@@ -344,9 +346,18 @@ void VideoSource_MgbaLink::poll_loop(){
 
 void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& host, uint16_t port){
     //  Shared: a controller for the same address sends its commands on it.
-    std::shared_ptr<Connection> connection = std::make_shared<Connection>(
-        logger, GlobalThreadPools::unlimited_realtime(), host, port
-    );
+    std::shared_ptr<Connection> connection;
+    if (virtual_clock() != nullptr && m_builtin && m_builtin->attach_local_client()){
+        //  A thread that waits for a socket looks busy to the virtual clock.
+        connection = std::make_shared<Connection>(
+            logger, GlobalThreadPools::unlimited_realtime(), "the built-in mGBA",
+            [emulator = m_builtin](std::string_view line){ return emulator->command(line); }
+        );
+    }else{
+        connection = std::make_shared<Connection>(
+            logger, GlobalThreadPools::unlimited_realtime(), host, port
+        );
+    }
     {
         std::lock_guard<Mutex> lg(m_lock);
         if (m_stopping){
@@ -366,11 +377,13 @@ void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& hos
         std::lock_guard<Mutex> lg(m_lock);
         m_connection = nullptr;
         m_last = VideoSnapshot();
+        m_raw = RawPicture();
         throw;
     }
     std::lock_guard<Mutex> lg(m_lock);
     m_connection = nullptr;
     m_last = VideoSnapshot();
+    m_raw = RawPicture();
 }
 
 void VideoSource_MgbaLink::poll_connected(Logger& logger, Connection& connection){
@@ -423,16 +436,13 @@ void VideoSource_MgbaLink::poll_builtin(Connection& connection){
         }
         FrameClock::Stamp stamp = clock->stamp(now, frame.number, MAX_CLOCK_LAG);
         last_frame = frame.number;
-        ImageViewRGB32 view(
-            const_cast<uint32_t*>(frame.pixels->data()),
-            frame.width * sizeof(uint32_t),
-            frame.width,
-            frame.height
-        );
-        publish_frame(
-            compose_mgba_frame(view, mgba_compose_geometry(frame.width, frame.height)),
-            stamp.time
-        );
+        RawPicture picture{std::move(frame.pixels), frame.width, frame.height, stamp.time};
+        if (virtual_clock() != nullptr){
+            //  Hundreds of pictures a second, of which a program looks at a few.
+            publish_raw_picture(std::move(picture));
+        }else{
+            publish_frame(picture.compose(), stamp.time);
+        }
 
         //  About once a second: is the emulator still there? (A lost
         //  connection throws, and the poller connects again.)
@@ -440,6 +450,44 @@ void VideoSource_MgbaLink::poll_builtin(Connection& connection){
             connection.command("STATUS");
         }
     }while (!wait_or_stop(POLL_PERIOD));
+}
+
+ImageRGB32 VideoSource_MgbaLink::RawPicture::compose() const{
+    ImageViewRGB32 view(
+        const_cast<uint32_t*>(pixels->data()),
+        width * sizeof(uint32_t),
+        width,
+        height
+    );
+    return compose_mgba_frame(view, mgba_compose_geometry(width, height));
+}
+
+void VideoSource_MgbaLink::compose_raw_picture_locked(){
+    if (!m_raw.pixels){
+        return;
+    }
+    m_last = VideoSnapshot(m_raw.compose(), m_raw.timestamp);
+    m_raw = RawPicture();
+}
+
+void VideoSource_MgbaLink::publish_raw_picture(RawPicture picture){
+    using Pixels = std::shared_ptr<const std::vector<uint32_t>>;
+    //  The FPS readout and the stream history get the small picture.
+    const WallClock timestamp = picture.timestamp;
+    QImage image(
+        (const uchar*)picture.pixels->data(),
+        (int)picture.width,
+        (int)picture.height,
+        (qsizetype)(picture.width * sizeof(uint32_t)),
+        QImage::Format_ARGB32,
+        [](void* owner){ delete static_cast<Pixels*>(owner); },
+        new Pixels(picture.pixels)
+    );
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        m_raw = std::move(picture);
+    }
+    report_source_frame(std::make_shared<QtVideoFrame>(timestamp, QVideoFrame(image)));
 }
 
 void VideoSource_MgbaLink::publish_frame(ImageRGB32 frame, WallClock timestamp){

@@ -31,6 +31,21 @@ Connection::Connection(
 {
     m_socket.add_listener(*this);
 }
+Connection::Connection(
+    Logger& logger,
+    ThreadPool& thread_pool,
+    std::string name,
+    LocalBridge bridge
+)
+    : m_logger(logger)
+    , m_host(std::move(name))
+    , m_port(0)
+    , m_timeout(std::chrono::seconds(5))
+    , m_bridge(std::move(bridge))
+    , m_socket(thread_pool)
+{
+    m_socket.add_listener(*this);
+}
 Connection::~Connection(){
     close();
     m_socket.remove_listener(*this);
@@ -50,15 +65,18 @@ HelloReply Connection::open(){
             "MgbaLink: open() called twice on one connection; make a new one to reconnect."
         );
     }
-    connect_socket();
+    if (!m_bridge){
+        connect_socket();
+    }
     std::string reply = command("HELLO 1");
     std::optional<HelloReply> hello = parse_hello_reply(reply);
     if (!hello){
         fail(std::format("Unexpected HELLO reply: {}", reply));
     }
     m_logger.log(std::format(
-        "MgbaLink: connected to {}:{}, game {}, {}, mode {}.",
-        m_host, m_port, hello->game_code, hello->bridge_version, hello->mode
+        "MgbaLink: connected to {}, game {}, {}, mode {}.",
+        m_bridge ? m_host : std::format("{}:{}", m_host, m_port),
+        hello->game_code, hello->bridge_version, hello->mode
     ));
     return *hello;
 }
@@ -85,6 +103,22 @@ void Connection::connect_socket(){
 }
 
 void Connection::close() noexcept{
+    if (m_bridge){
+        //  Always: the bridge holds this client's keys and grant until then.
+        try{
+            std::lock_guard<Mutex> command_lg(m_command_lock);
+            {
+                std::lock_guard<Mutex> lg(m_lock);
+                m_aborted = true;
+                if (m_said_bye){
+                    return;
+                }
+                m_said_bye = true;
+            }
+            m_bridge("BYE");
+        }catch (...){}
+        return;
+    }
     bool aborted = true;
     try{
         std::lock_guard<Mutex> lg(m_lock);
@@ -111,6 +145,21 @@ void Connection::abort() noexcept{
 std::string Connection::command(std::string_view line){
     std::lock_guard<Mutex> command_lg(m_command_lock);
     std::string_view name = line.substr(0, line.find(' '));
+    if (m_bridge){
+        bool closed;
+        {
+            std::lock_guard<Mutex> lg(m_lock);
+            closed = m_aborted;
+        }
+        if (closed){
+            fail(std::format("No reply to {} (aborted).", name));
+        }
+        std::string reply = m_bridge(line);
+        if (reply.starts_with("ERR")){
+            fail(std::format("{} -> {}", name, reply));
+        }
+        return reply;
+    }
     //  A line the bridge sent unasked ("ERR busy" right after connecting)
     //  is still read as this command's reply, even after the bridge closed.
     std::string data(line);

@@ -10,6 +10,7 @@
 #include <chrono>
 #include <map>
 #include <mutex>
+#include "Common/Cpp/Time.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_StuckWatch.h"
@@ -30,7 +31,7 @@ StoryProgress& progress_now(){
 }
 int64_t now_ms(){
     return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch()
+        current_time().time_since_epoch()
     ).count();
 }
 
@@ -151,6 +152,28 @@ StoryProgress last_story_progress(){
 StoryProgress story_progress(){
     std::lock_guard<std::mutex> lg(progress_lock());
     return progress_now();
+}
+
+
+namespace{
+std::function<void(const StoryMoment&)>& story_follower(){
+    static std::function<void(const StoryMoment&)> follower;
+    return follower;
+}
+}
+void set_story_follower(std::function<void(const StoryMoment& moment)> follower){
+    std::lock_guard<std::mutex> lg(progress_lock());
+    story_follower() = std::move(follower);
+}
+void story_moment(const StoryMoment& moment){
+    std::function<void(const StoryMoment&)> follower;
+    {
+        std::lock_guard<std::mutex> lg(progress_lock());
+        follower = story_follower();
+    }
+    if (follower){
+        follower(moment);
+    }
 }
 
 

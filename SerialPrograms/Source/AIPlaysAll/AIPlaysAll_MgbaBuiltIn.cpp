@@ -159,22 +159,28 @@ MgbaBuiltIn::MgbaBuiltIn(Logger& logger, ThreadPool& thread_pool, Options option
     m_latest.width = m_core->width();
     m_latest.height = m_core->height();
 
-    m_server = std::make_unique<ServerSocket>(thread_pool);
-    m_server->add_listener(*this);
-    //  One program at a time: a second client is closed right away.
-    m_server->set_max_connections(1);
-    m_error = listen();
-    if (!m_error.empty()){
-        m_logger.log("Built-in mGBA: " + m_error, COLOR_RED);
-        m_server->remove_listener(*this);
-        m_server.reset();
-        return;
+    if (m_options.listen){
+        m_server = std::make_unique<ServerSocket>(thread_pool);
+        m_server->add_listener(*this);
+        //  One program at a time: a second client is closed right away.
+        m_server->set_max_connections(1);
+        m_error = listen();
+        if (!m_error.empty()){
+            m_logger.log("Built-in mGBA: " + m_error, COLOR_RED);
+            m_server->remove_listener(*this);
+            m_server.reset();
+            return;
+        }
     }
     m_logger.log(std::format(
         "Built-in mGBA (libmgba {}): {} \"{}\" runs, MgbaLink v1 on {}.",
         MgbaCore::library_version(), m_game_code, m_game_title, address()
     ));
-    m_thread = std::thread([this]{ run_loop(); });
+    VirtualClock* clock = ClockThread::expect();
+    m_thread = std::thread([this, clock]{
+        ClockThread clock_thread(clock);
+        run_loop();
+    });
 }
 MgbaBuiltIn::~MgbaBuiltIn(){
     {
@@ -196,6 +202,9 @@ MgbaBuiltIn::~MgbaBuiltIn(){
 }
 
 std::string MgbaBuiltIn::address() const{
+    if (!m_options.listen){
+        return "this program";
+    }
     return "127.0.0.1:" + std::to_string(m_port);
 }
 
@@ -264,7 +273,8 @@ void MgbaBuiltIn::run_loop(){
         const uint64_t frame = m_core->frame();
 
         //  Paced: hold at the granted frame until a later GRANT.
-        if (m_grant && m_client && frame >= *m_grant){
+        const bool has_client = m_client || m_local_client;
+        if (m_grant && has_client && frame >= *m_grant){
             if (!m_stalled){
                 m_stalled = true;
                 m_stall_start = current_time();
@@ -298,7 +308,7 @@ void MgbaBuiltIn::run_loop(){
 
         //  Free running (no client, or no GRANT yet): keep to the console's own
         //  speed times "speed". Paced, the client's grants set the speed.
-        const bool paced = m_grant && m_client;
+        const bool paced = m_grant && has_client;
         if (paced || m_options.speed <= 0){
             m_reset_clock = true;
             if (m_options.speed <= 0 && !paced){
@@ -339,11 +349,12 @@ void MgbaBuiltIn::apply_due_locked(uint64_t frame){
 }
 
 void MgbaBuiltIn::drop_client_locked(const std::string& reason){
-    if (!m_client){
+    if (!m_client && !m_local_client){
         return;
     }
     m_logger.log("Built-in mGBA: client disconnected (" + reason + "); keys released, running free.");
     m_client.reset();
+    m_local_client = false;
     m_inbuf.clear();
     m_grant.reset();
     m_pending.clear();
@@ -486,7 +497,31 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
 std::string MgbaBuiltIn::command(std::string_view line){
     std::lock_guard<Mutex> lg(m_lock);
     bool bye = false;
-    return handle_line_locked(line, bye);
+    std::string reply = handle_line_locked(line, bye);
+    if (bye && m_local_client){
+        drop_client_locked("BYE");
+    }
+    return reply;
+}
+bool MgbaBuiltIn::attach_local_client(){
+    std::lock_guard<Mutex> lg(m_lock);
+    if (m_client || m_local_client){
+        return false;
+    }
+    m_local_client = true;
+    m_grant.reset();
+    m_pending.clear();
+    m_held.reset();
+    m_logger.log("Built-in mGBA: client connected (in this program).");
+    return true;
+}
+std::vector<uint8_t> MgbaBuiltIn::save_data() const{
+    std::lock_guard<Mutex> lg(m_lock);
+    return m_core->save_data();
+}
+std::vector<uint8_t> MgbaBuiltIn::read_memory(uint32_t address, size_t bytes) const{
+    std::lock_guard<Mutex> lg(m_lock);
+    return m_core->read(address, bytes);
 }
 
 
@@ -498,7 +533,14 @@ void MgbaBuiltIn::on_listen_finished(const std::string& error_message){
     m_cv.notify_all();
 }
 void MgbaBuiltIn::on_connect(AbstractServerSocket::ConnectionPtr connection){
-    std::lock_guard<Mutex> lg(m_lock);
+    std::unique_lock<Mutex> lg(m_lock);
+    if (m_local_client){
+        lg.unlock();
+        const std::string busy = "ERR busy\n";
+        connection->send(busy.data(), busy.size(), std::chrono::seconds(5));
+        connection->close();
+        return;
+    }
     m_client = std::move(connection);
     m_inbuf.clear();
     m_grant.reset();
@@ -571,7 +613,7 @@ BuiltInHolder& holder(){
 
 }  // namespace
 
-std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path){
+std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path, const std::string& save_path){
     BuiltInHolder& h = holder();
     std::lock_guard<Mutex> lg(h.lock);
     if (h.running && h.running->ok() && h.running->rom_path() == rom_path){
@@ -581,6 +623,10 @@ std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path){
     h.running.reset();
     MgbaBuiltIn::Options options;
     options.rom_path = rom_path;
+    options.save_path = save_path;
+    //  The virtual clock waits for the threads of the socket, and those are
+    //  never idle.
+    options.listen = virtual_clock() == nullptr;
     //  It outlives the program page that asked for it, so it does not log with
     //  the logger of that page.
     auto emulator = std::make_shared<MgbaBuiltIn>(global_logger_tagged(), GlobalThreadPools::unlimited_normal(), std::move(options));
