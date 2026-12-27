@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <opencv2/imgproc.hpp>
@@ -137,6 +138,110 @@ cv::Mat bag_image(const cv::Mat& img, int variant){
     return img;
 }
 
+//  What the digits 0 to 9 look like: how much of each of 7 x 10 parts of the sign is ink (0: none, 9: all of it), row after row.  THIN is the number of
+//  'Discard <item>?', BOLD the one in the badge of an item (the fonts are Lato Light and Lato Heavy).
+constexpr int SIGN_COLS = 7;
+constexpr int SIGN_ROWS = 10;
+typedef const char* Digits[10];
+const Digits THIN = {
+    "0265620 2500052 5100015 6000006 6000006 6000006 6000006 5100015 2500052 0265620",
+    "0028200 0556200 5305200 0005200 0005200 0005200 0005200 0005200 0005200 2557655",
+    "0365640 3500044 4000016 0000025 0000061 0000530 0005200 0052000 1610000 7666666",
+    "0365550 2500035 4100006 0000024 0003540 0001253 0000007 4000007 5300026 0555550",
+    "0000630 0003530 0015330 0050330 0420330 2400330 7444554 1111441 0000330 0000330",
+    "0666664 0600000 0600000 2523200 2432461 0000017 0000007 0000007 2000054 4655530",
+    "0001710 0006100 0053000 0340000 2745550 6200025 7000007 6000007 5200034 0455540",
+    "6666668 0000024 0000060 0000340 0000600 0004300 0006000 0042000 0160000 0520000",
+    "0455540 3400043 5100015 3400043 0454540 2521252 7000007 7000007 6200026 0555550",
+    "0455550 4300025 7000007 7000007 5400046 0355471 0000530 0003500 0026000 0171000",
+};
+const Digits BOLD = {
+    "0389720 2985892 6920396 8900098 9700079 9800089 8900098 6920396 2985892 0389720",
+    "0038900 0599900 7979900 3519900 0019900 0019900 0019900 0019900 1449944 2999999",
+    "0379850 3985795 7920298 0100297 0000694 0004960 0059700 0597000 5996776 9999999",
+    "0379951 3985796 6920197 0000296 0017971 0015895 0000099 7800199 5975795 0589850",
+    "0001880 0006980 0049780 0196580 0780580 4920580 8988898 3555795 0000580 0000580",
+    "0699996 0787772 0960000 2963300 3999982 0110497 0000099 1100297 7965893 2699730",
+    "0005960 0049700 0198100 0794200 4999971 8942596 9800098 8800197 4964793 0489840",
+    "9999999 6777798 0000394 0000880 0004950 0008910 0049500 0089100 0495000 0881000",
+    "0489840 3973793 6910296 5930395 1797970 3975894 9910198 9900099 6963695 1589850",
+    "0389840 4973695 8910088 9900089 7952598 1899994 0023970 0018910 0189400 0795000",
+};
+
+//  The digit that a sign (white on black, cut out to its edges) looks like, when it looks like one of them and like no other.
+std::optional<int> digit_of(const cv::Mat& sign, const Digits& digits){
+    cv::Mat grid;
+    cv::resize(sign, grid, cv::Size(SIGN_COLS, SIGN_ROWS), 0, 0, cv::INTER_AREA);
+    int digit = -1;
+    double best = 1;
+    double second = 1;
+    for (int d = 0; d < 10; d++){
+        double differs = 0;
+        for (int r = 0; r < SIGN_ROWS; r++){
+            for (int c = 0; c < SIGN_COLS; c++){
+                differs += std::abs(grid.at<uchar>(r, c) / 255.0 - (digits[d][r * (SIGN_COLS + 1) + c] - '0') / 9.0);
+            }
+        }
+        differs /= SIGN_COLS * SIGN_ROWS;
+        if (differs < best){
+            second = best;
+            best = differs;
+            digit = d;
+        }else{
+            second = std::min(second, differs);
+        }
+    }
+    //  (pictures of 26 and 27 December 2026: a digit differs 0.01 to 0.06 from its own, and at least 0.08 (thin) or 0.15 (bold) from every other)
+    return best <= 0.09 && second - best >= 0.04 ? std::optional<int>(digit) : std::nullopt;
+}
+
+//  The number in a box of the picture: dark signs of `low` to `high` of the height of the box, side by side on one line.  A picture next to the number
+//  that reaches the edge of the box is no sign of it.
+struct Signs{
+    std::optional<int> number;          //  when every sign is a digit
+    int count = 0;                      //  how many signs there are
+    bool cut = false;                   //  something dark reaches the edge of the box
+};
+Signs read_signs(const cv::Mat& box, const Digits& digits, double low, double high){
+    cv::Mat gray, dark, labels, stats, centres;
+    cv::cvtColor(box, gray, cv::COLOR_BGR2GRAY);
+    cv::threshold(gray, dark, 0, 255, cv::THRESH_BINARY_INV | cv::THRESH_OTSU);
+    Signs out;
+    std::vector<cv::Rect> signs, edge;
+    const int parts = cv::connectedComponentsWithStats(dark, labels, stats, centres);
+    for (int i = 1; i < parts; i++){
+        const cv::Rect r(stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP), stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT));
+        if (r.x == 0 || r.y == 0 || r.br().x == box.cols || r.br().y == box.rows){
+            edge.push_back(r);
+        }else if (r.height >= low * box.rows && r.height <= high * box.rows){
+            signs.push_back(r);
+        }
+    }
+    std::sort(signs.begin(), signs.end(), [](const cv::Rect& a, const cv::Rect& b){ return a.x < b.x; });
+    out.count = (int)signs.size();
+    out.cut = !edge.empty();
+    if (signs.empty() || signs.size() > 4){
+        return out;
+    }
+    int number = 0;
+    for (size_t i = 0; i < signs.size(); i++){
+        const cv::Rect& r = signs[i];
+        const std::optional<int> digit = digit_of(dark(r), digits);
+        if (!digit.has_value() || std::abs(r.y - signs[0].y) > 0.1 * r.height || (i > 0 && r.x - signs[i - 1].br().x > 0.6 * r.height)){
+            return out;
+        }
+        number = number * 10 + *digit;
+    }
+    const cv::Rect& last = signs.back();
+    for (const cv::Rect& r : edge){
+        if (r.x >= last.br().x && r.x - last.br().x < 0.6 * last.height && r.y < last.br().y && r.br().y > last.y){
+            return out;                 //  (one more digit, that the edge of the box cuts through)
+        }
+    }
+    out.number = number;
+    return out;
+}
+
 }
 
 
@@ -259,6 +364,13 @@ std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& p
     const std::vector<Nav::Word> words = words_of(lines);
     for (const Nav::Line& line : lines){
         QString name = plain_name(line.text);
+        bool heading = false;                           //  ('POKÉ BALLS' above the balls: it was taken for a Poké Ball without a number, in every clean-up)
+        for (const Rule& rule : plan){
+            heading = heading || name == rule.name + 'S';
+        }
+        if (heading){
+            continue;
+        }
         std::optional<int> keep = keep_for(name, plan);
         QStringList tail = py_split(name);
         const qsizetype all = tail.size();
@@ -286,6 +398,14 @@ std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& p
     return out;
 }
 
+
+std::optional<int> badge_number(const cv::Mat& img, int y){
+    const int h = img.rows;
+    const int w = img.cols;
+    const cv::Range down(std::clamp((int)(y + COUNT_BOX[0] * h), 0, h), std::clamp((int)(y + COUNT_BOX[1] * h), 0, h));
+    const cv::Range across((int)(COUNT_BOX[2] * w), (int)(BADGE_RIGHT * w));
+    return down.size() > 0 && across.size() > 0 ? read_signs(img(down, across), BOLD, 0.22, 0.38).number : std::nullopt;
+}
 
 std::optional<int> badge_count(Host& host, const cv::Mat& img, int y){
     const int h = img.rows;
@@ -404,11 +524,21 @@ std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img){
     cv::Mat gray, bw;
     cv::cvtColor(img(cv::Range(top, bottom), cv::Range(left, right)), gray, cv::COLOR_BGR2GRAY);
     cv::threshold(gray, bw, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
-    QString read = discard_digits(host.ocr_line(bw, 1));
+    //  The digits by their shape: the text reader left the last one out of every third number (27 December 2026: 27 was read as 2 and 87 as 8, so the taps
+    //  went past the number and back until the tries were gone, and the bag stayed full).  It reads the number only when a shape is not known, and then the
+    //  number has to have as many digits as there are signs.
+    const cv::Range tall(std::max(0, ny - (int)(NUMBER_BOX[0] * h)), std::min(h, ny + (int)(NUMBER_BOX[0] * h)));
+    const cv::Range wide((int)(NUMBER_BOX[1] * w), (int)(NUMBER_BOX[2] * w));
+    const Signs signs = read_signs(img(tall, wide), THIN, 0.35, 0.8);
+    const bool whole = signs.count > 0 && !signs.cut;
+    QString read = whole && signs.number.has_value() ? QString::number(*signs.number) : discard_digits(host.ocr_line(bw, 1));
     if (read.isEmpty()){        //  (build 0.3.0.11: a lone digit close to the edges was not read) - once more with white around it
         cv::Mat padded;
         cv::copyMakeBorder(bw, padded, 40, 40, 40, 40, cv::BORDER_CONSTANT, cv::Scalar(255));
         read = discard_digits(host.ocr_line(padded, 1));
+    }
+    if (whole && read.size() != signs.count){
+        read.clear();
     }
     Dialog d;
     d.title = title->text;
@@ -423,25 +553,59 @@ std::pair<int, int> canvas(const cv::Mat& img, double x, double y){
     return {(int)(x * CANVAS_W / img.cols), (int)(y * CANVAS_H / img.rows)};
 }
 
-std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int target, int tries){
-    cv::Mat img = host.screenshot();
-    std::optional<Dialog> d = discard_dialog(host, img);
-    for (int i = 0; i < tries; i++){
-        if (!d.has_value() || !d->n.has_value()){
-            return {img, d};
-        }
-        const long long n = *d->n;
-        if (n == target){
-            return {img, d};
-        }
-        const double x = target > n ? DISCARD_PLUS_X : DISCARD_MINUS_X;
-        const long long step = n > target ? n - target : target - n;
-        const std::pair<int, int> at = canvas(img, x * img.cols, d->number_y);
-        const int taps = (int)std::min<long long>(step, MAX_TAPS_AT_ONCE);
-        host.swipes(std::vector<Loop::Stroke>(taps, Loop::Stroke{at.first, at.second, at.first, at.second, 70}));      //  (one adb command: up to 40 taps in a row)
+//  The question once more, after touches that should have made its number `counted` of `was`.  On a slow PC the picture can be older than the last of them,
+//  and touches for a number that was not there any more went past the one that is wanted.  So a number that does not fit the touches (or any number, when it
+//  is not `sure` that they are all taken) counts only when it is read twice in a row, and the old number only when it stays for four looks.
+static std::optional<Dialog> look_again(Host& host, cv::Mat& img, long long was, long long counted, bool sure){
+    std::optional<Dialog> d;
+    std::optional<long long> before;
+    for (int look = 1; look <= 4; look++){
         host.sleep(0.8);
         img = host.screenshot();
         d = discard_dialog(host, img);
+        const std::optional<long long> n = d.has_value() ? d->n : std::nullopt;
+        if (n.has_value() && ((sure && *n == counted) || (n == before && (*n != was || look == 4)))){
+            return d;
+        }
+        before = n;
+    }
+    if (d.has_value()){
+        number_of(QString(), d->n, d->n_text);
+    }
+    return d;
+}
+
+std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int target, int tries){
+    cv::Mat img = host.screenshot();
+    std::optional<Dialog> d = discard_dialog(host, img);
+    long long goal = target;
+    std::optional<long long> counted;                   //  the number that the touches should have made
+    int odd = 0;                                        //  how often it was another one
+    for (int i = 0; i < tries; i++){
+        if (!d.has_value() || (!d->n.has_value() && !counted.has_value())){
+            return {img, d};
+        }
+        const long long n = d->n.has_value() ? *d->n : *counted;
+        if (d->n.has_value() && (n == goal || (odd >= 2 && n > 0 && n < goal))){
+            return {img, d};                            //  (the touches do not do what they should: fewer is good as well)
+        }
+        if (!d->n.has_value() && n == goal && --goal < 1){
+            return {img, d};                            //  (the number that is wanted cannot be read: one fewer, which may be read)
+        }
+        const double x = goal > n ? DISCARD_PLUS_X : DISCARD_MINUS_X;
+        const long long step = n > goal ? n - goal : goal - n;
+        const std::pair<int, int> at = canvas(img, x * img.cols, d->number_y);
+        const int taps = (int)std::min<long long>(step, MAX_TAPS_AT_ONCE);
+        host.swipes(std::vector<Loop::Stroke>(taps, Loop::Stroke{at.first, at.second, at.first, at.second, 70}));      //  (one adb command: up to 40 taps in a row)
+        counted = goal > n ? n + taps : n - taps;
+        d = look_again(host, img, n, *counted, odd == 0);
+        if (d.has_value() && d->n.has_value() && *d->n != *counted){
+            odd++;
+            if (goal > n && *d->n < n){                 //  + goes on at 1 after the last one: there are fewer than the list seemed to say
+                number_of(QString(), d->n, d->n_text);
+                return {img, d};
+            }
+        }
     }
     return {img, d};
 }
@@ -618,6 +782,7 @@ int clean_bag(Host& host, State& state){
     }
     int gone = 0;
     std::set<QString> done;
+    std::map<QString, int> missed;                              //  how often a kind was not discarded as wanted: it is tried once more
     cv::Mat prev;
     int still = 0;
     const std::vector<Rule> rules_now = plan(host);
@@ -666,20 +831,31 @@ int clean_bag(Host& host, State& state){
         std::vector<Row> todo;
         bool here = false;                                      //  a kind of the list on this page
         for (const Row& r : rows(lines, h, rules_now)){
-            if (0.12 * h < r.y && r.y < 0.86 * h && index_of(r.name) >= 0){
-                seen = std::max(seen, index_of(r.name));
+            const QString kind = kind_name(r.name, rules_now);  //  ('Poke Bal' with the X button over it, and then 'Poke Ball': one kind)
+            if (0.12 * h < r.y && r.y < 0.86 * h && index_of(kind) >= 0){
+                seen = std::max(seen, index_of(kind));
                 here = true;
             }
-            if (done.count(r.name) == 0 && 0.12 * h < r.y && r.y < 0.86 * h){
+            if (done.count(kind) == 0 && 0.12 * h < r.y && r.y < 0.86 * h){
                 todo.push_back(r);
             }
         }
         bool acted = false;
         for (const Row& r : todo){
-            done.insert(r.name);
+            const QString kind = kind_name(r.name, rules_now);
+            done.insert(kind);
+            const auto once_more = [&]{
+                if (++missed[kind] < 2){
+                    done.erase(kind);
+                }
+            };
             const QString shown = py_title(r.name);
-            const std::optional<int> counted = r.count.has_value() ? r.count : badge_count(host, img, r.y);
+            std::optional<int> counted = badge_number(img, r.y);
             if (!counted.has_value()){
+                counted = r.count.has_value() ? r.count : badge_count(host, img, r.y);
+            }
+            if (!counted.has_value()){
+                host.save_picture("g_bag_no_number.png", img);
                 host.log(QString("bag clean-up: %1: its number was not read - left as it is").arg(shown));
                 continue;
             }
@@ -698,6 +874,7 @@ int clean_bag(Host& host, State& state){
             host.save_picture(QString("g_bag_discard_%1.png").arg(done.size()), shot);
             if (!asked.second.has_value()){
                 host.log(QString("bag clean-up: the question to discard %1 did not come up").arg(shown));
+                once_more();
                 acted = true;
                 break;
             }
@@ -706,15 +883,21 @@ int clean_bag(Host& host, State& state){
             named.replace("DISCARD", "");
             named = py_strip(named);
             //  (gamebot.py: only the name as it was read in the list.  "Poke Bal" there and POKE BALL in the question: NO, and the balls stayed)
-            if ((named != r.name && named != kind_name(r.name, rules_now)) || !d.n.has_value() || *d.n != want){
+            //  (27 December 2026: a number below the wanted one is a YES as well - never one above it)
+            if ((named != r.name && named != kind) || !d.n.has_value() || *d.n < 1 || *d.n > want){
                 host.log(QString("bag clean-up: the question reads '%1' with %2 - not %3 %4: answering NO").arg(d.title, d.n_text, shown).arg(want));
                 const std::pair<int, int> no = canvas(shot, d.no.first, d.no.second);
                 host.tap(no.first, no.second);
+                once_more();
             }else{
+                const int going = (int)*d.n;
                 const std::pair<int, int> yes = canvas(shot, d.yes.first, d.yes.second);
                 host.tap(yes.first, yes.second);
-                gone += want;
-                host.log(QString("bag clean-up: discarded %1 %2").arg(want).arg(shown));
+                gone += going;
+                host.log(QString("bag clean-up: discarded %1 %2").arg(going).arg(shown) + (going < want ? QString(" (%1 fewer than wanted)").arg(want - going) : QString()));
+                if (going < want){
+                    once_more();
+                }
                 if (room.has_value() && room->first - gone <= room->second - Map::BAG_FREE){
                     host.log(QString("bag clean-up: the bag is not full any more (%1/%2, at least %3 free) - stopping").arg(room->first - gone).arg(room->second).arg(Map::BAG_FREE));
                 }

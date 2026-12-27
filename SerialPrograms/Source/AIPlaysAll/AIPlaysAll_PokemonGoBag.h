@@ -11,7 +11,7 @@
  *    the number under each ('x487');
  *  - clean_bag(): open the bag, look at it page by page, tap the trash can of an item that has too many, set the number of the question 'Discard <item>?'
  *    (discard_dialog() reads its title, YES, NO and the number; set_discard_number() taps - and + until it shows what is wanted) and press YES only
- *    when the question names that item and that number - anything else gets NO - and back to the map;
+ *    when the question names that item and that number or a lower one - anything else gets NO, and one more try - and back to the map;
  *  - open_bag(), bag_to_map(), leave_question(): the way to the bag (looking at what is really on the screen at every step) and back from wherever the
  *    routine ended, never confirming a question to exit or to discard;
  *  - bag_ocr(), bag_like(): reading a page of the bag with a second, third and fourth way of looking at the picture when the first
@@ -66,9 +66,11 @@ inline constexpr double TRASH_DY = -0.017;              //  ... a little above t
 inline constexpr double COUNT_DY_FROM = 0.04;           //  the count 'x487' stands under the left of the picture, this far under the name (fraction of the height)
 inline constexpr double COUNT_DY_TO = 0.16;
 inline constexpr double COUNT_BOX[4] = {0.06, 0.15, 0.03, 0.17};    //  the badge 'x487' read on its own: rows under the name, columns (fractions)
+inline constexpr double BADGE_RIGHT = 0.21;             //  ... and by the shape of its digits, up to four of them: to this column
 inline constexpr double DISCARD_MINUS_X = 0.26;         //  'Discard <item>?': the - and + buttons ...
 inline constexpr double DISCARD_PLUS_X = 0.726;
 inline constexpr double DISCARD_NUMBER_AT = 0.458;      //  ... and the number between them: this far from the title down to YES
+inline constexpr double NUMBER_BOX[3] = {0.06, 0.37, 0.63};         //  the box of its digits: this far up and down (fraction of the height), columns (between - and +)
 inline constexpr double DISCARD_YES_ABOVE_NO = 0.285;   //  YES when its white letters on the green button were not read: this far up from NO to the title
 inline constexpr int CLEAN_PAGES = 30;                  //  pages of the bag that are looked through
 inline constexpr double OCR_SCALE = 0.6;                //  the names in the bag list are big: a smaller picture reads them faster
@@ -142,6 +144,8 @@ struct Row{
     std::optional<int> count;           //  the number under the picture ('x487') when it was read
 };
 std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& plan);
+//  The number of that badge by the shape of its digits (27 December 2026: Tesseract does not read it when the picture of the item reaches into the badge).
+std::optional<int> badge_number(const cv::Mat& img, int y);
 //  bag_count(img, y): the number of the badge under the picture of the row whose name is at y, read on its own (the page reading often misses it).
 std::optional<int> badge_count(Host& host, const cv::Mat& img, int y);
 
@@ -157,7 +161,8 @@ struct Dialog{
 std::optional<Dialog> discard_dialog(Host& host, const cv::Mat& img);
 //  _canvas(): a place on the picture as a place on the canvas.
 std::pair<int, int> canvas(const cv::Mat& img, double x, double y);
-//  Tap - and + of the open question until it shows `target` (at most `tries` rounds).  The last picture and what was read on it.
+//  Tap - and + of the open question until it shows `target` (at most `tries` rounds), or fewer when that does not work.  The last picture and what was read
+//  on it: a number that is there is one that the touches and the reading agree on, or that was read twice.
 std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int target, int tries = DISCARD_TRIES);
 
 
