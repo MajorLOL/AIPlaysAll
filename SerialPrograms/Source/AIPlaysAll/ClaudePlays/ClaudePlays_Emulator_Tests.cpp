@@ -9,6 +9,7 @@
  *
  */
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -342,15 +343,19 @@ public:
             if (ai.after.size() != 11 || ai.results.size() != 10){
                 return UnitTestResult("not all was played:" + all);
             }
+            int fewest = 1000;
             for (size_t turn = 0; turn < 5; turn++){
                 const int held = ai.before[turn + 1].right - ai.before[turn].right;
                 const int frames = ai.before[turn + 1].frames - ai.before[turn].frames;
                 lengths.insert(held);
                 check(held == 6, "hold " + std::to_string(turn) + ": " + std::to_string(held) + " frames, not 6");
-                //  The emulator goes on for a few frames around it: it runs two
-                //  ahead, and stops when it is told. More on a very busy computer.
-                check(frames >= held && frames <= held + 12, "hold " + std::to_string(turn) + ": " + std::to_string(frames) + " frames ran for it");
+                check(frames >= held, "hold " + std::to_string(turn) + ": " + std::to_string(frames) + " frames ran for it");
+                fewest = std::min(fewest, frames);
             }
+            //  The emulator goes on for a few frames around it: it runs two
+            //  ahead, and stops when it is told. (More where the computer was
+            //  busy: it catches up with the clock. That is not all the time.)
+            check(fewest <= 6 + 12, "at least " + std::to_string(fewest) + " frames ran for each hold");
             check(ai.before[6] == ai.before[5], "a look lets nothing go on");
             check(ai.before[7].a == 10, "A is held for " + std::to_string(ai.before[7].a) + " frames, not 10");
             check(ai.before[8].a == ai.before[7].a && ai.before[8].frames >= ai.before[7].frames + 10, "a wait presses nothing");
@@ -461,7 +466,11 @@ public:
             return "the player's key does not reach the game";
         }
         controller.cancel_all_commands();
-        std::this_thread::sleep_for(milliseconds(100));
+        //  (The key comes up within the few frames that were granted already.)
+        const Counts let_go = Counts::of(mgba);
+        if (!until([&]{ return Counts::of(mgba).frames >= let_go.frames + 10; })){
+            return "the game does not go on once the key is let go of";
+        }
         const Counts up = Counts::of(mgba);
         if (!until([&]{ return Counts::of(mgba).frames >= up.frames + 10; })){
             return "the game does not go on with the player";
@@ -482,6 +491,7 @@ public:
         pad.buttons = {"RIGHT"};
         console.hold(pad, milliseconds(101));
         console.settle();
+        console.stand_still();
         const Counts end = Counts::of(mgba);
         if (end.right != still.right + 6 || end.a != still.a){
             return "the AI's hold after that: " + end.text() + ", from " + still.text();

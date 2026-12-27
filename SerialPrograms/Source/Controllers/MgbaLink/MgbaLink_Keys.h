@@ -72,6 +72,10 @@ struct KeysCommand{
 //  after "now". The end of each state is placed from app time, so rounding
 //  does not add up over many states, but every state lasts at least one
 //  frame. Not thread-safe.
+//
+//  AIPlaysAll: "now" says little about the emulator on a busy computer. Who
+//  knows the first frame that the emulator cannot run yet ("not_run_yet"), says
+//  it: a state that comes late then still starts where the previous one ends.
 class KeySchedule{
 public:
     //  The pacer grants this far ahead, so commands for the next frames
@@ -87,7 +91,10 @@ public:
     //  Appends "mask" held for "duration". Returns the command to send, or
     //  nullopt if the keys do not change (or "duration" is zero, which holds
     //  nothing and is dropped).
-    std::optional<KeysCommand> push(WallClock now, uint16_t mask, WallDuration duration);
+    std::optional<KeysCommand> push(
+        WallClock now, uint16_t mask, WallDuration duration,
+        std::optional<uint64_t> not_run_yet = std::nullopt
+    );
 
     //  The frame the last state ends on: the next state starts there.
     uint64_t end_frame() const{
