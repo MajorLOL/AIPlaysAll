@@ -373,6 +373,17 @@ struct StoryStep{
     uint32_t legs_c;
 };
 
+//  The party slot where the starter waits while this step trains another one in
+//  front: a team member's own (GRIND's p2), or the sixth, where a Pokemon of the
+//  boxes comes in. (RAISE has no slot in p2: it is -1 there.) 0: the starter is
+//  in front.
+inline int story_training_slot(const StoryStep& step){
+    if (step.type == StepType::RAISE){
+        return 6;
+    }
+    return step.type == StepType::GRIND && step.p2 > 1 ? step.p2 : 0;
+}
+
 //  The fossil of Mt. Moon, as SKIP_IF_OWNED's p2 has it: 1 the DOME FOSSIL
 //  (KABUTO), 2 the HELIX FOSSIL (OMANYTE).
 enum class StoryFossil : int{

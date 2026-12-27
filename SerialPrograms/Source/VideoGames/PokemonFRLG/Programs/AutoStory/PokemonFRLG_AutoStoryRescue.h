@@ -521,6 +521,11 @@ std::vector<std::string> test_story_rescue(size_t& plans);
 //  is wrong, a line each; "runs": how many there are.
 std::vector<std::string> test_places_on_runs(size_t& runs);
 
+//  For the test: story_training_slot() of every step of the three stories. What
+//  is wrong, a line each; "boxes" and "members": the steps that train a Pokemon
+//  of the boxes and a team member in front of the party.
+std::vector<std::string> test_training_slots(size_t& boxes, size_t& members);
+
 
 }
 }

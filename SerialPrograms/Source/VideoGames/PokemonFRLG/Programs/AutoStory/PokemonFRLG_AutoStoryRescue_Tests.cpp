@@ -10,6 +10,7 @@
 #include <tuple>
 #include "PokemonFRLG_AutoStoryData.h"
 #include "PokemonFRLG_AutoStoryRescue.h"
+#include "PokemonFRLG_AutoStoryTools.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -186,6 +187,40 @@ std::vector<std::string> test_story_rescue(size_t& plans){
         {"MAP_INDIGO_PLATEAU_EXTERIOR", "Indigo Plateau"},
     }){
         expect(story_fly_words(map) == name, "fly to \"" + story_fly_words(map) + "\", expected \"" + name + "\"");
+    }
+    return failed;
+}
+
+
+std::vector<std::string> test_training_slots(size_t& boxes, size_t& members){
+    std::vector<std::string> failed;
+    boxes = 0;
+    members = 0;
+    const StoryScript* const stories[] = {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER(),
+    };
+    for (const StoryScript* story : stories){
+        const StoryScript& script = *story;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script.step(segment, k);
+                const int slot = story_training_slot(step);
+                bool good = slot == 0;
+                if (step.type == StepType::RAISE){
+                    boxes++;
+                    good = slot == 6;
+                }else if (step.type == StepType::GRIND && !story_species_list(step.text).empty()){
+                    members++;
+                    good = slot > 1 && slot <= 6;
+                }
+                if (!good && failed.size() < 20){
+                    failed.push_back(
+                        std::string(segment.id) + " step " + std::to_string(k + 1) + ": party slot " + std::to_string(slot)
+                    );
+                }
+            }
+        }
     }
     return failed;
 }
