@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 27 December 2026: 3248 added, 896 changed and 66 removed, 4210 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and nearly half of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 27 December 2026: 3280 added, 902 changed and 66 removed, 4248 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and nearly half of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -32,8 +32,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/FrameReplay` | 5 | 0 | 0 |
 | `SerialPrograms/Scripts` | 84 | 5 | 0 |
 | `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
-| `SerialPrograms/Source/AIPlaysAll` | 578 | 0 | 0 |
-| `SerialPrograms/Source/AIPlaysAll/Resources` | 1398 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll` | 580 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll/Resources` | 1422 | 0 | 0 |
 | `SerialPrograms/Source/CommonFramework` | 38 | 150 | 6 |
 | `SerialPrograms/Source/CommonTools` | 9 | 39 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
@@ -56,7 +56,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 150 | 61 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 29 | 18 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSV` | 10 | 92 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSV` | 16 | 98 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSwSh` | 160 | 43 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 3 | 0 |
 | `SerialPrograms/TesterPictures` | 10 | 0 | 0 |
