@@ -1310,10 +1310,10 @@ bool load_raise_file(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, cons
 }
 
 //  The species that this step trains in front of the party, with the starter in
-//  the step's party slot (p2) meanwhile: a team member, or the Pokemon of the
-//  boxes whose training is under way. None: the starter is in front.
+//  another slot meanwhile (story_training_slot()): a team member, or the Pokemon
+//  of the boxes whose training is under way. None: the starter is in front.
 std::set<std::string> trained_in_front(const StoryStep& step){
-    if (step.type == StepType::GRIND && step.p2 > 1){
+    if (step.type == StepType::GRIND && story_training_slot(step) != 0){
         return story_species_list(step.text);
     }
     std::string text;
@@ -4321,7 +4321,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const std::string id = script.segments[first].id;
         if (id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0){
             const StoryStep& start = script.step(script.segments[first], first_step);
-            story_check_lead(rt, trained_in_front(start), start.p2);
+            story_check_lead(rt, trained_in_front(start), story_training_slot(start));
         }
         //  The game options of a save made elsewhere (by hand, or by
         //  another program): a slow text held up the first save (a report
