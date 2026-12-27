@@ -1227,6 +1227,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
 
+## A tile for Pokémon XD and one for Pokémon Colosseum (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrre.h`, `AIPlaysAll_PokemonOrreScreen.cpp`, `AIPlaysAll_PokemonOrreScreen.h`, `AIPlaysAll_PokemonXdEevee.cpp`, `AIPlaysAll_PokemonXdEevee.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pokemon-xd-colosseum.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A Trainer ID that is not sure gives no SIDs (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`

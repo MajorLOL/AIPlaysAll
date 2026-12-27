@@ -10,6 +10,7 @@
  *
  */
 
+#include <algorithm>
 #include <vector>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -1166,7 +1167,9 @@ QString timing_html(const std::string& code, const ThemeColors& theme){
 
 //  The lists of games of this console: what runs in each, and the games the
 //  program knows more of (their frames a second and their presses).
-QString games_html(const std::string& code, const ThemeColors& theme){
+//  "guide_code" is the page's own console, "switch2" for the Switch 2; "code" is
+//  "switch" for both.
+QString games_html(const std::string& code, const std::string& guide_code, const ThemeColors& theme){
     using namespace ClaudePlays;
     struct Row{
         QString game;
@@ -1196,7 +1199,12 @@ QString games_html(const std::string& code, const ThemeColors& theme){
     };
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
-        if (profile.console != code || id == GameId::OTHER_GAMES){
+        //  (Pokemon XD is on more than one console.)
+        const std::vector<std::string> consoles = consoles_of_list(profile.title);
+        const bool here = consoles.size() > 1
+            ? std::find(consoles.begin(), consoles.end(), guide_code) != consoles.end()
+            : profile.console == code;
+        if (!here || id == GameId::OTHER_GAMES){
             continue;
         }
         Row row;
@@ -1292,7 +1300,7 @@ QString guide_html(const Guide& guide){
         html += list(guide.games, false);
     }
     if (!play.empty()){
-        html += games_html(play, theme);
+        html += games_html(play, guide.code, theme);
     }
 
     html += heading("Good to know", theme);

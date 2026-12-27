@@ -102,6 +102,12 @@ enum class GameId{
     //  The Legend of Zelda: Breath of the Wild, a tile of its own on the
     //  Switch (Snowball bowling, AIPlaysAll_ZeldaBotW.h).
     ZELDA_BOTW,
+    //  The two GameCube games in Orre, each with programs of its own
+    //  (AIPlaysAll_PokemonOrre.h). Pokemon XD is on the Switch 2 too, in the
+    //  GameCube app of Nintendo Switch Online: AI Plays plays it there.
+    POKEMON_XD,
+    //  On a GameCube, with a BlueRetro adapter.
+    POKEMON_COLOSSEUM,
     //  Dragon Quest Monsters: The Withered World (Dragon Quest Monsters 4), a
     //  tile of its own on the Switch (Reload Until Found, Monster Marathons
     //  and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
@@ -194,8 +200,8 @@ bool is_other_games_choice(GameId id);
 //  The consoles of a list of games by its name, when the list is one of a
 //  game here that is not played on the Switch: {"ps3"}, {"xbox"}, {"retro"},
 //  {"xbox360"}, {"psremote"}, {"xboxremote"}, {"iphone"}, {"psclassic"},
-//  {"psdirect"}, {"xboxdirect"} or {"steam"}. Empty:
-//  not one of them.
+//  {"psdirect"}, {"xboxdirect"} or {"steam"}. Pokemon XD is on two:
+//  {"switch2", "retro"}. Empty: not one of them.
 std::vector<std::string> consoles_of_list(const std::string& list_name);
 
 //  The name of the list of games "Other Games".
