@@ -30,6 +30,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoMap.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoSight.h"
@@ -878,6 +879,163 @@ int check_places(QStringList& report){
     return failed;
 }
 
+
+//  ---- the stop: was it spun, and is the bag full? (27 December 2026)
+
+//  The screen of a PokéStop: the ring around the photo, of which `before` is purple when it opens and `after` once it was swiped (the rest is blue).  From
+//  swipe `pink_at` on the pink message is there (0: never); what it is about says the main menu.  The storage and the bag are cleaned up by the real code.
+class Stop : public Pretend::Game{
+public:
+    double before = 0;
+    double after = 0;
+    int pink_at = 0;
+    bool menu_full = false;                     //  what the main menu says of the bag
+    int gives = 0;                              //  what a clean-up throws away
+    State state;
+
+    int swipes = 0;
+    int spun = 0;
+    int looks = 0;                              //  at the main menu
+    int cleaned = 0;
+    bool closed = false;                        //  the app is closed for this run
+
+    cv::Mat picture() override{
+        cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(240, 225, 200));
+        const cv::Point middle(883, 1066);
+        cv::circle(img, middle, 420, cv::Scalar(220, 130, 40), 52);
+        const double purple = swipes > 0 ? after : before;
+        if (purple > 0){
+            cv::ellipse(img, middle, cv::Size(420, 420), 0, -90, -90 + 360 * purple, cv::Scalar(200, 70, 135), 52);
+        }
+        cv::circle(img, middle, 390, cv::Scalar(120, 125, 120), cv::FILLED);
+        if (pink_at > 0 && swipes >= pink_at){
+            cv::rectangle(img, cv::Rect(610, 1050, 550, 110), cv::Scalar(152, 106, 200), cv::FILLED);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        Nav::Line line;
+        line.text = menu_full ? "YOUR ITEM BAG IS FULL." : "TRY AGAIN LATER.";
+        line.x = 884;
+        line.y = 1105;
+        line.words.push_back(Nav::Word{line.text, line.x, line.y});
+        return pink_at > 0 && swipes >= pink_at ? Nav::Lines{line} : Nav::Lines();
+    }
+    void touch(int, int) override{}
+    void drag(int, int, int, int) override{ swipes++; }
+    void go_back() override{ map = true; }
+    bool setting(const QString& key, bool fallback) override{ return key == "sight_filters" || fallback; }
+    QString count(const QString& key) override{
+        spun += key == "stops" ? 1 : 0;
+        return "(counted)";
+    }
+    void check_menu_full() override{
+        looks++;
+        state.bag_is_full = menu_full;
+    }
+    void check_all_full() override{ Bag::check_all_full(*this, state); }
+    int clean_bag() override{
+        cleaned++;
+        return gives;
+    }
+    void run_done() override{ closed = true; }
+};
+
+int check_stops(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto check = [&](const char* name, const Stop& game, bool ok){
+        played++;
+        if (!ok){
+            failed++;
+            report << QString("FAILED: %1: %2 spun, %3 failed, %4 looks at the menu, %5 clean-ups, %6 (%7)").arg(QString::fromUtf8(name)).arg(game.spun)
+                .arg(game.state.spin_fails).arg(game.looks).arg(game.cleaned).arg(QString(game.closed ? "closed" : "not closed"), game.told.join(" / "));
+        }
+    };
+    const auto play_stop = [](Stop& game){
+        game.t = 100000;
+        (void)do_pokestop(game, game.state, game.screenshot());
+    };
+    {
+        //  24 December 2026, 14:28 (g_spin_failed.png): 0.378 of the ring purple, the other half blue
+        Stop game;
+        game.after = 0.378;
+        play_stop(game);
+        check("a stop of which only a part of the ring turned purple was spun", game, game.spun == 1 && game.state.spin_fails == 0 && game.swipes == 1 && game.map);
+    }
+    {
+        Stop game;
+        game.before = 0.02;
+        game.after = 0.05;
+        play_stop(game);
+        check("a stop with a blue ring took no spin", game, game.spun == 0 && game.state.spin_fails == 1 && game.swipes == 4 && game.map
+              && game.kept.contains("g_spin_failed.png") && game.told.join("\n").contains("% of the ring is purple, "));
+    }
+    {
+        Stop game;
+        game.before = 0.3;
+        game.after = 0.3;
+        play_stop(game);
+        check("a ring that was partly purple before the swipe says nothing", game, game.spun == 0 && game.state.spin_fails == 1);
+    }
+    {
+        //  26 December, 13:50: 1583 of 1625 items, and the bot closed the app for a full bag
+        Stop game;
+        game.after = 0.3;
+        game.pink_at = 1;
+        game.gives = 10;
+        game.state.storage_full = true;
+        game.state.bag_cleaned = 100000 - 600;
+        play_stop(game);
+        check("a pink message at a stop that was spun, and there is room in the bag", game, game.spun == 1 && game.state.spin_fails == 0 && game.looks == 1
+              && game.cleaned == 0 && !game.closed && game.state.spin);
+    }
+    {
+        Stop game;
+        game.pink_at = 1;
+        play_stop(game);
+        check("a pink message at a stop that was not spun, and there is room in the bag", game, game.spun == 0 && game.state.spin_fails == 1 && game.looks == 1
+              && game.cleaned == 0 && game.state.spin && game.told.join("\n").contains("spin refused (the game says 'TRY AGAIN LATER.', and the bag is not full)"));
+    }
+    {
+        Stop game;
+        game.pink_at = 1;
+        game.menu_full = true;
+        game.gives = 10;
+        play_stop(game);
+        check("the bag is full: it is cleaned up at once, and the stops go on", game, game.spun == 0 && game.state.spin_fails == 0 && game.cleaned == 1
+              && game.state.spin && !game.state.bag_is_full && game.state.stops_rest_until == 0);
+    }
+    //  The storage and the bag are full, and the bag was cleaned up ten minutes ago (27 December, 11:34: only 8 items could go then).
+    for (const bool gave : {true, false}){
+        Stop game;
+        game.map = true;
+        game.t = 100000;
+        game.gives = 3;
+        game.state.storage_full = true;
+        game.state.bag_is_full = true;
+        game.state.bag_cleaned = 100000 - 600;
+        game.state.bag_gave = gave;
+        game.check_all_full();
+        check(gave ? "the last clean-up threw something away: the bag is cleaned up once more, the app plays on"
+                   : "nothing in the bag could go the last time: the app is closed", game,
+              game.cleaned == (gave ? 1 : 0) && game.closed == !gave && game.state.bag_is_full == !gave);
+    }
+    {
+        Stop game;
+        game.map = true;
+        game.t = 100000;
+        game.state.storage_full = true;
+        game.state.bag_is_full = true;
+        game.state.bag_cleaned = 100000 - 600;
+        game.state.bag_gave = true;
+        game.check_all_full();
+        check("the bag is cleaned up once more, and now nothing can go: the app is closed", game, game.cleaned == 1 && game.closed && !game.state.bag_gave);
+    }
+    report << QString("map: %1 stops and full bags played, %2 went another way").arg(played).arg(failed);
+    return failed;
+}
+
 }
 
 
@@ -892,7 +1050,7 @@ int run_map_checks(const QString& golden, QStringList& report){
     const QJsonArray readers = root.value("readers").toArray();
     const QJsonObject constants = root.value("constants").toObject();
     const double start = root.value("start").toDouble();
-    int failed = check_places(report);
+    int failed = check_places(report) + check_stops(report);
 
     //  the numbers
     const auto mine = map_constants();
