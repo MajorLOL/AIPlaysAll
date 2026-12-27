@@ -68,6 +68,7 @@
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_LetGo.h"
+#include "AIPlaysAll/AIPlaysAll_Favorites.h"
 #include "AIPlaysAll/AIPlaysAll_Switch2Wireless.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
@@ -291,6 +292,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_ButtonWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
     AIPlaysAll::add_tests_LetGo(ret);
+    AIPlaysAll::add_tests_Favorites(ret);
     AIPlaysAll::add_tests_SameButtons(ret);
     AIPlaysAll::add_tests_MacroSeveral(ret);
     AIPlaysAll::add_tests_Packages(ret);

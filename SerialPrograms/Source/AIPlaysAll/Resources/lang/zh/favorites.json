@@ -1,0 +1,10 @@
+{
+ "%1 is in Favorites now, at the top of the list.": "%1 已加入收藏，显示在列表顶部。",
+ "%1 is no longer in Favorites.": "%1 已从收藏中移除。",
+ "Favorites": "收藏",
+ "Other programs": "其他程序",
+ "Put it in Favorites, at the top of the list (Ctrl+D)": "加入收藏，显示在列表顶部（Ctrl+D）",
+ "Put the program in Favorites, or take it out": "将程序加入收藏或移除",
+ "Take it out of Favorites (Ctrl+D)": "从收藏中移除（Ctrl+D）",
+ "The star could not be saved.": "无法保存收藏。"
+}

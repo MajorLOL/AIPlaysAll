@@ -1405,6 +1405,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::reach_console_again()`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Favorites in the list of programs (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Favorites.cpp`, `AIPlaysAll_Favorites.h` (which programs have a star, with their unit test)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (the stars and the section *Favorites* on the page with the programs, and their checks in the setup test), `AIPlaysAll_Home.h` (`HomeProgram::id`)
+- M `SerialPrograms/Source/CommonFramework/Panels/PanelList.cpp`, `PanelList.h` (`ProgramSummary::identifier`), `SerialPrograms/Source/PanelLists.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/favorites.json`
+
 ## The console does not take the keyboard's controller (22 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`, `controller_type()`)

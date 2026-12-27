@@ -112,6 +112,7 @@
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_Embed.h"
+#include "AIPlaysAll_Favorites.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
@@ -170,6 +171,7 @@ const QColor ORANGE(0x4c, 0x8d, 0xff);
 //  The chips (a board's serial, a file): a light blue with the blue of the
 //  logo. Until 1 December 2026 the yellow of the old logo's chat bubble.
 const QColor YELLOW(0xa9, 0xc8, 0xff);
+const QColor STAR(0xff, 0xc8, 0x3d);            //  of a program in Favorites
 //  What an AI (Claude) does is always in Claude's orange, so that it is seen
 //  at a glance: the program AI Plays, its tag "AI Play", its section.
 const QColor AI_ORANGE(0xe8, 0x87, 0x5b);
@@ -1926,6 +1928,20 @@ bool is_ai_program(const HomeProgram& program){
 //  The tag of a program in the list: quiet, but Claude's in its orange.
 ChipKind tag_chip_kind(const HomeProgram& program){
     return is_ai_program(program) ? ChipKind::AI_RING : ChipKind::RING;
+}
+
+//  A star with five points around "center": filled, or only its outline.
+void draw_star(QPainter& painter, const QPointF& center, double radius, const QColor& color, bool filled){
+    constexpr double PI = 3.14159265358979;
+    QPolygonF star;
+    for (int c = 0; c < 10; c++){
+        const double r = c % 2 == 0 ? radius : 0.45 * radius;
+        const double angle = PI * c / 5 - PI / 2;
+        star << center + QPointF(r * std::cos(angle), r * std::sin(angle));
+    }
+    painter.setPen(QPen(color, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(filled ? QBrush(color) : QBrush(Qt::NoBrush));
+    painter.drawPolygon(star);
 }
 
 //  A chip with its right end at x; returns its width.
@@ -7257,6 +7273,7 @@ public:
             }
         }
         m_sections = sections.size() > 1;
+        m_favorites = favorites();
         rebuild_view(QString());
         if (!picked.isEmpty()){
             for (size_t c = 0; c < m_view.size(); c++){
@@ -7508,6 +7525,11 @@ public:
             }
             return;
         }
+        if (id.startsWith("star:")){
+            toggle_favorite(id.mid(5).toInt());
+            canvas.set_focus_id("start");
+            return;
+        }
         if (running_here() && (id.startsWith("prog:") || id == "search-clear" || id == "all")){
             //  Not while a program runs here: it is stopped first.
             return;
@@ -7656,6 +7678,10 @@ public:
                     m_keys_sent++;
                 }
             }
+            return true;
+        }
+        if ((modifiers & Qt::ControlModifier) && key == Qt::Key_D){
+            toggle_favorite(m_selected);
             return true;
         }
         if (running_here()){
@@ -7861,7 +7887,7 @@ public:
         return "selected=" + program + ";query=" + m_query + ";level=" + QString::number(m_level) +
             ";log=" + QString::number(m_log.size()) + ";shown=" + QString::number(visible_lines().size()) +
             ";range=" + (m_selection ? QString::number((int)std::lround(std::fabs(m_sel_a - m_sel_b))) : QString("0")) +
-            ";rows=" + QString::number(m_view.size()) + ";options=" + options_state_name() +
+            ";rows=" + QString::number(m_view.size()) + ";stars=" + QString::number(m_favorites.size()) + ";options=" + options_state_name() +
             ";host=" + (m_host != nullptr && !m_host->isHidden() ? "shown" : "hidden") +
             ";full=" + (m_video_full ? "yes" : "no") + ";wide=" + (m_wide.target > 0.5 ? "yes" : "no") +
             ";layout=" + QString::number(m_layout) + ";list=" + (m_away.target > 0.5 ? "away" : "shown") +
@@ -7929,6 +7955,11 @@ private:
                 m_view.push_back((int)c);
             }
         }
+        //  The programs with a star first, in a section of their own.
+        std::stable_partition(m_view.begin(), m_view.end(), [this](int index){
+            return is_favorite(m_programs[(size_t)index]);
+        });
+        const bool any_favorite = !m_view.empty() && is_favorite(m_programs[(size_t)m_view[0]]);
         m_selected = m_view.empty() ? -1 : 0;
         for (size_t c = 0; c < m_view.size(); c++){
             if (m_programs[(size_t)m_view[c]].name == keep){
@@ -7940,11 +7971,17 @@ private:
         }
         m_items.clear();
         double y = 0;
-        QString section = "\x01";
+        QString last_section = "\x01";
         for (size_t c = 0; c < m_view.size(); c++){
             const HomeProgram& program = m_programs[(size_t)m_view[c]];
-            if (m_sections && program.section != section){
-                section = program.section;
+            QString section = m_sections ? program.section : QString();
+            if (is_favorite(program)){
+                section = T("Favorites");
+            }else if (section.isEmpty() && any_favorite){
+                section = T("Other programs");
+            }
+            if (section != last_section){
+                last_section = section;
                 if (!section.isEmpty()){
                     Item item;
                     item.header = true;
@@ -7970,6 +8007,44 @@ private:
     void set_query(const QString& query){
         m_query = query;
         rebuild_view(query);
+    }
+    bool is_favorite(const HomeProgram& program) const{
+        return m_favorites.count(program.id) != 0;
+    }
+    //  Its star on or off. The rows that are seen stay where they are, unless
+    //  the top of the list is: the program is seen there then.
+    void toggle_favorite(int view){
+        if (view < 0 || view >= (int)m_view.size()){
+            return;
+        }
+        const HomeProgram& program = m_programs[(size_t)m_view[(size_t)view]];
+        if (program.id.isEmpty()){
+            return;
+        }
+        const bool favorite = !is_favorite(program);
+        if (!set_favorite(program.id, favorite)){
+            toast(T("The star could not be saved."));
+            return;
+        }
+        const double scroll = m_scroll.target;
+        const double above = favorites_height();
+        if (favorite){
+            m_favorites.insert(program.id);
+        }else{
+            m_favorites.erase(program.id);
+        }
+        rebuild_view(m_query);
+        m_scroll.jump(std::max(0.0, std::min(max_scroll(), scroll <= 0 ? 0 : scroll + favorites_height() - above)));
+        toast((favorite ? T("%1 is in Favorites now, at the top of the list.") : T("%1 is no longer in Favorites.")).arg(program.name));
+    }
+    //  How far down the list the programs without a star begin.
+    double favorites_height() const{
+        for (const Item& item : m_items){
+            if (item.view >= 0 && !is_favorite(m_programs[(size_t)m_view[(size_t)item.view]])){
+                return item.y;
+            }
+        }
+        return m_content;
     }
     double max_scroll() const{
         return std::max(0.0, m_content - LIST_RECT.height());
@@ -9861,8 +9936,10 @@ private:
             }
             const QRectF row(LIST_RECT.left(), y, LIST_RECT.width(), ROW_PITCH - 5);
             const QString id = "prog:" + QString::number(item.view);
+            const QString star_id = "star:" + QString::number(item.view);
             const bool selected = item.view == m_selected;
-            const bool hover = canvas.hovered(id);
+            const bool star_hover = canvas.hovered(star_id);
+            const bool hover = canvas.hovered(id) || star_hover;
             const HomeProgram& program = m_programs[(size_t)m_view[(size_t)item.view]];
             const bool ai = is_ai_program(program);
             if (selected){
@@ -9875,13 +9952,22 @@ private:
                 const double w = draw_chip(painter, program.tag, right, row.center().y(), tag_chip_kind(program), a, 17, 28, 12);
                 right -= w + 10;
             }
+            //  Its star: gold in Favorites; of another program only where the
+            //  person is (the mouse, or the program that is picked).
+            const bool favorite = is_favorite(program);
+            if (favorite || hover || selected){
+                const QColor color = favorite ? with_alpha(STAR, a) : white((star_hover ? 0.95 : 0.45) * a);
+                draw_star(painter, QPointF(row.left() + 19, row.center().y()), star_hover ? 11.5 : 10, color, favorite);
+            }
+            const double text_left = row.left() + 38;
             const QFont font = ui_font(24, selected ? 600 : 500);
-            const QString shown = QFontMetricsF(font).elidedText(program.name, Qt::ElideRight, right - (row.left() + 20));
-            draw_text_cy(painter, shown, row.left() + 20, row.center().y() + 1, font, white(a));
+            const QString shown = QFontMetricsF(font).elidedText(program.name, Qt::ElideRight, right - text_left);
+            draw_text_cy(painter, shown, text_left, row.center().y() + 1, font, white(a));
             //  Only the part that can be seen can be pressed.
             const QRectF visible = row.intersected(LIST_RECT);
             if (visible.height() > 6){
                 canvas.add_hit(id, visible, true, false);
+                canvas.add_hit(star_id, QRectF(visible.left(), visible.top(), 36, visible.height()), true, false);
             }
         }
         painter.restore();
@@ -11299,6 +11385,11 @@ private:
         if (id == "log-health"){
             return m_health_tip;
         }
+        if (id.startsWith("star:")){
+            const int view = id.mid(5).toInt();
+            const bool favorite = view >= 0 && view < (int)m_view.size() && is_favorite(m_programs[(size_t)m_view[(size_t)view]]);
+            return favorite ? T("Take it out of Favorites (Ctrl+D)") : T("Put it in Favorites, at the top of the list (Ctrl+D)");
+        }
         if (id == "errcard:report"){
             return T("Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.");
         }
@@ -11507,6 +11598,7 @@ private:
 
     //  The list.
     std::vector<int> m_view;                //  the programs that match, as indexes into m_programs
+    std::set<QString> m_favorites;          //  the programs with a star (HomeProgram::id), of every game
     std::vector<Item> m_items;
     double m_content = 0;
     int m_selected = -1;                    //  index in m_view
@@ -17995,6 +18087,7 @@ void Canvas::paint_keys_card(QPainter& painter){
         {"Type", "Search the programs of a game"},
         {"Tab", "Go to the next button (Shift+Tab: back)"},
         {"Escape", "Give the keyboard back, leave the big picture, end the tour"},
+        {"Ctrl+D", "Put the program in Favorites, or take it out"},
         {"Ctrl+F", "Search in Settings"},
         {"Ctrl+M", "Make the window small"},
         {"Ctrl + / -", "Larger or smaller text in the log"},
@@ -19157,6 +19250,7 @@ std::vector<HomeProgram> test_programs(){
         program.game = game;
         program.section = QString::fromLatin1(section);
         program.name = name;
+        program.id = QString("Test%1:").arg(game) + name;
         program.description = QString::fromLatin1(description);
         program.tag = QString::fromLatin1(tag);
         program.tag_meaning = QString::fromLatin1(meaning);
@@ -22472,6 +22566,33 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(programs_canvas.page_name() == "programs" && programs_canvas.page_state().contains(";query=;") && programs_canvas.page_state().contains(";rows=9;"),
             "Escape empties the search first");
 
+        //  Favorites: a star puts a program at the top of the list.
+        checker.check(programs_canvas.has_hit("star:4") && programs_canvas.page_state().contains(";stars=0;"), "every program has its star, and none is on");
+        programs_canvas.click("star:4");
+        checker.check(programs_canvas.page_state().contains(";stars=1;") && programs_canvas.page_state().startsWith("selected=Turbo A;"),
+            "a click on the star of another program leaves the one that is picked");
+        programs_canvas.press_key(Qt::Key_Home);
+        checker.check(programs_canvas.page_state().startsWith("selected=Prevent Sleep;"), "the program with a star is the first of the list");
+        programs_canvas.press_key(Qt::Key_End);
+        programs_canvas.press_key(Qt::Key_D, Qt::ControlModifier);
+        checker.check(programs_canvas.page_state().contains(";stars=2;") && programs_canvas.page_state().startsWith("selected=Typewriter;"),
+            "Ctrl+D gives the program that is picked its star");
+        programs_canvas.press_key(Qt::Key_Up);
+        checker.check(programs_canvas.page_state().startsWith("selected=Prevent Sleep;"), "the favorites keep the order of the list");
+        programs_canvas.press_key(Qt::Key_Down);
+        programs_canvas.press_key(Qt::Key_Down);
+        checker.check(programs_canvas.page_state().startsWith("selected=Turbo A;"), "the other programs follow");
+        programs_canvas.wait(0.6);
+        save(programs_canvas, folder, "setup-44b-programs-favorites");
+        programs_canvas.type_text("tur");
+        checker.check(programs_canvas.page_state().contains(";rows=3;") && programs_canvas.page_state().startsWith("selected=Turbo A;"), "the search goes on over both");
+        programs_canvas.press_key(Qt::Key_Escape);
+        programs_canvas.click("star:0");
+        programs_canvas.click("star:0");
+        checker.check(programs_canvas.page_state().contains(";stars=0;") && programs_canvas.page_state().startsWith("selected=Turbo A;"), "a star that is clicked again is off");
+        programs_canvas.press_key(Qt::Key_Home);
+        checker.check(programs_canvas.page_state().startsWith("selected=Turbo A;"), "and the list is as it was");
+
         //  The log: the levels.
         programs_canvas.click("lvl:2");
         checker.check(programs_canvas.page_state().contains(";shown=2;"), "Warn shows the two warnings");
@@ -22784,6 +22905,27 @@ int run_setup_test(QApplication& application, const QString& folder){
         second.scroll("prog:1", -3);
         second.wait(0.8);
         checker.check(!second.has_hit("prog:0") && second.has_hit("prog:8"), "the wheel scrolls the list");
+        //  A star further down the list: the program goes to the top, and what is
+        //  on the screen stays where it is.
+        {
+            QRectF before;
+            QRectF after;
+            bool seen = second.hit_rect("prog:7", before);
+            second.click("star:8");
+            second.wait(0.5);
+            //  The program above it is one further in the list now.
+            seen = second.hit_rect("prog:8", after) && seen;
+            checker.check(seen && std::abs(before.top() - after.top()) < 1.5,
+                "a star further down the list leaves the rest of it where it is (" + QString::number(before.top()) + ", " + QString::number(after.top()) + ")");
+            save(second, folder, "setup-49b-programs-favorite-below");
+            second.scroll("prog:9", +20);
+            second.wait(0.8);
+            checker.check(second.has_hit("star:0") && second.page_state().contains(";stars=1;"), "and its program is at the top");
+            save(second, folder, "setup-49c-programs-favorite-on-top");
+            second.click("star:0");
+            second.wait(0.3);
+            checker.check(second.page_state().contains(";stars=0;"), "a click on its star there takes it out again");
+        }
         second.scroll("prog:8", +10);
         second.wait(0.8);
         checker.check(second.has_hit("prog:0"), "and back");
