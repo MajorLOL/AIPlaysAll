@@ -268,6 +268,11 @@ void add_tests_TypewriterTextMapping(UnitTestDatabase& database){
         false
     );
     add_case(database, KeyboardLayout::AZERTY, std::string(1, (uint8_t)0xe9), {}, true);  //  é
+
+    //
+    //  Japanese (NintendoSwitch_TypewriterJapanese_Tests.cpp).
+    //
+    add_tests_TypewriterJapanese(database);
 }
 
 
