@@ -16,6 +16,7 @@
 //  split_words() and count_words(): words in a text that was read.
 #include "AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll_PokemonXdEevee.h"
+#include "AIPlaysAll_PokemonOrreMenu.h"
 #include "AIPlaysAll_PokemonOrreScreen.h"
 
 namespace PokemonAutomation{
@@ -506,7 +507,7 @@ OrreStep OrreRound::step(const OrreLook& look, WallClock now){
             }
             //  A for everything: it talks to the desk, goes on with the text,
             //  and ENTRY and YES are the first choices.
-            return {OrrePress::A, 700};
+            return {orre_never_yes(look.text) ? OrrePress::B : OrrePress::A, 700};
         }
         begin_fighting(now);
     }
@@ -605,7 +606,107 @@ OrreStep OrreRound::step(const OrreLook& look, WallClock now){
     //  come after it. For what does not go away with it, A now and then.
     m_presses = 0;
     m_same_text = same ? m_same_text + 1 : 0;
-    return {m_same_text % 6 == 5 ? OrrePress::A : OrrePress::B, 500};
+    return {m_same_text % 6 == 5 && !orre_never_yes(look.text) ? OrrePress::A : OrrePress::B, 500};
+}
+
+
+//
+//  One battle
+//
+
+namespace{
+
+//  After "... defeated ...!" and the words that follow it: no text for this
+//  long, and the player can walk again.
+constexpr auto END_OF_BATTLE = 4s;
+//  No menu and no text for this long: longer than any move. The battle is over,
+//  and nobody read how it ended.
+constexpr auto NO_BATTLE = 30s;
+
+}   //  namespace
+
+OrreBattle::OrreBattle(std::vector<DqWords> favourites, WallClock now)
+    : m_round(std::move(favourites), now)
+    , m_last_text_at(now)
+{
+    m_round.begin_fighting(now);
+}
+
+OrreStep OrreBattle::step(const OrreLook& look, WallClock now){
+    if (m_state != State::FIGHTING){
+        return {};
+    }
+    const OrreScreen screen = orre_screen(look.text);
+    if (screen == OrreScreen::COMMAND || screen == OrreScreen::MOVES){
+        //  It goes on: the words were about something else.
+        m_ended = false;
+    }
+    if (screen == OrreScreen::NOTHING){
+        const WallClock::duration limit =
+            m_evolving ? WallClock::duration(EVOLUTION_LIMIT) + 5s :
+            m_ended ? WallClock::duration(END_OF_BATTLE) :
+            WallClock::duration(NO_BATTLE);
+        if (now - m_last_text_at >= limit){
+            m_state = m_said;
+            return {};
+        }
+        if (m_ended && !m_evolving){
+            return {OrrePress::NOTHING, 400};
+        }
+    }else{
+        m_last_text_at = now;
+        m_evolving = screen == OrreScreen::EVOLVING;
+        //  (That is always after a battle.)
+        m_ended |= m_evolving;
+    }
+
+    if (!m_ended && screen == OrreScreen::OTHER_TEXT){
+        //  First how it is lost: "... was defeated by ..." has both.
+        for (const char* words : {
+            "defeated by", "no more usable", "no usable", "out of usable", "blacked out", "whited out",
+            "You lost", "lost the battle", "lost to",
+        }){
+            if (orre_says(look.text, words)){
+                m_ended = true;
+                m_said = State::LOST;
+            }
+        }
+        if (!m_ended && orre_says(look.text, "defeated")){
+            m_ended = true;
+            m_said = State::WON;
+        }
+    }
+
+    if (screen == OrreScreen::WON || screen == OrreScreen::LOST || screen == OrreScreen::DESK){
+        //  Words of the desk of a colosseum, said by somebody else.
+        return {OrrePress::B, 500};
+    }
+    const OrreStep ret = m_round.step(look, now);
+    if (m_round.state() == OrreRound::State::STUCK){
+        m_state = State::STUCK;
+    }
+    return ret;
+}
+
+void OrreBattle::finish(State otherwise){
+    if (m_state == State::FIGHTING){
+        m_state = m_said == State::OVER ? otherwise : m_said;
+    }
+}
+
+int read_orre_level(const std::string& text, std::string& name){
+    //  "Lv." is read as "Ly", "1v" and so on.
+    static const std::regex GREW("([A-Za-z][^\\n]*?)\\s+grew\\s+to[^0-9]{0,12}([0-9]{1,3})(?![0-9])");
+    std::smatch match;
+    if (!std::regex_search(text, match, GREW)){
+        return 0;
+    }
+    const int level = std::stoi(match[2].str());
+    if (level < 2 || level > 100){
+        return 0;
+    }
+    name = match[1].str();
+    return level;
 }
 
 

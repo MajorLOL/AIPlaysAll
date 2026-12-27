@@ -486,9 +486,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (forza){
                     forza_ok = listed_game.programs == 3 && only("steam");
                 }else if (xd){
-                    xd_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"switch2", "retro"};
+                    xd_ok = listed_game.programs == 9 && listed_game.consoles == QStringList{"switch2", "retro"};
                 }else if (colosseum){
-                    colosseum_ok = listed_game.programs == 5 && only("retro");
+                    colosseum_ok = listed_game.programs == 10 && only("retro");
                 }else if (android){
                     android_ok = listed_game.programs == (int)Android::android_program_count() && only("mobile");
                 }else if (PhoneGame::own_lists().contains(listed_game.name)){

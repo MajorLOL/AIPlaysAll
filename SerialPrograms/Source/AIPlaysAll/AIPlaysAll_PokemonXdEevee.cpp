@@ -10,6 +10,7 @@
 #include <numeric>
 #include <random>
 #include <set>
+#include <utility>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "AIPlaysAll_PokemonXdEevee.h"
 
@@ -45,16 +46,28 @@ constexpr size_t MOST_STATES = 10000;
 constexpr int MOST_MISSED = 30;
 //  The most steps for one picture that are believed. (Two or four are likely.)
 constexpr int64_t MOST_STEPS_AT_ONCE = 8;
+//  With less tries than this, nothing is said about how many it takes at once.
+constexpr size_t FIRST_TRIES = 6;
 //  With this many different tries it is known how many it takes at once.
 constexpr size_t ENOUGH_TRIES = 8;
+//  For a Trainer ID so many more for each try that says something else: often
+//  only one comes within the longest wait.
+constexpr size_t MORE_TRIES = 4;
 //  This many tries in a row may not fit before the older ones are given up.
 constexpr int MAX_MISFITS = 2;
 
 //  Shorter than this, and the game may not have come back yet.
 constexpr double SHORTEST_WAIT = 4;
 constexpr double FIRST_WAIT = 6;
-//  Any shiny one: a closer one is tried again before one that comes later.
+//  A closer one is tried again before one that comes later, when at least this
+//  many come in the usual wait, with four steps for each picture: any shiny
+//  one, or a few Trainer IDs.
 constexpr double USUAL_WAIT = 20 * 60;
+constexpr double ENOUGH_TARGETS = 4;
+//  A Trainer ID that takes longer than this waits until the first tries are
+//  done. They are short, and without them half of the long ones and more would
+//  be for a moment that never comes.
+constexpr double LONG_WAIT = 3 * 60;
 //  Between the first try and the second one, to measure the speed.
 constexpr double WAIT_BETWEEN = 15;
 
@@ -152,6 +165,42 @@ XdEevee xd_new_game(uint32_t seed){
     return ret;
 }
 
+bool XdWanted::fits(int nature_, const XdStats& ivs) const{
+    if (nature >= 0 && nature != nature_){
+        return false;
+    }
+    for (size_t c = 0; c < ivs.size(); c++){
+        if (ivs[c] < least_ivs[c]){
+            return false;
+        }
+    }
+    return true;
+}
+bool XdWanted::fits(const XdEevee& new_game) const{
+    const bool id = trainer_ids.empty() || std::any_of(trainer_ids.begin(), trainer_ids.end(), [&](const auto& range){
+        return new_game.trainer_id >= range.first && new_game.trainer_id <= range.second;
+    });
+    return id && (!shiny || new_game.shiny) && fits(new_game.nature, new_game.ivs);
+}
+double XdWanted::share() const{
+    double ret = shiny ? 1. / 8192 : 1.;
+    if (nature >= 0){
+        ret /= 25;
+    }
+    for (int iv : least_ivs){
+        ret *= (32 - iv) / 32.;
+    }
+    if (!trainer_ids.empty()){
+        //  Ranges can have IDs in common.
+        std::vector<char> ids(0x10000);
+        for (const auto& [from, to] : trainer_ids){
+            std::fill(ids.begin() + from, ids.begin() + to + 1, (char)1);
+        }
+        ret *= (double)std::count(ids.begin(), ids.end(), (char)1) / 0x10000;
+    }
+    return ret;
+}
+
 const std::array<std::string, 25>& xd_nature_names(){
     static const std::array<std::string, 25> NAMES{{
         "Hardy", "Lonely", "Brave", "Adamant", "Naughty",
@@ -221,11 +270,15 @@ std::vector<uint32_t> xd_new_games_like(const XdEeveeSeen& seen){
 //  The hunt
 //
 
-XdEeveeHunt::XdEeveeHunt(int nature, double max_wait)
-    : m_nature(nature)
+XdEeveeHunt::XdEeveeHunt(XdWanted wanted, double max_wait)
+    : m_wanted(std::move(wanted))
     , m_max_wait(std::max(max_wait, FIRST_WAIT + 2 * WAIT_BETWEEN))
-    , m_usual_wait(nature < 0 ? std::min(m_max_wait, USUAL_WAIT) : m_max_wait)
-{}
+    , m_usual_wait(m_max_wait)
+{
+    if (m_wanted.share() * USUAL_WAIT * EXPECTED_SPEED / 4 >= ENOUGH_TARGETS){
+        m_usual_wait = std::min(m_max_wait, USUAL_WAIT);
+    }
+}
 
 double XdEeveeHunt::speed_of(const std::vector<Point>& points){
     //  The middle one of the speeds between every two tries: one try that was
@@ -264,7 +317,7 @@ int64_t XdEeveeHunt::steps_at_once(const std::vector<Point>& points){
     //  more steps for each, even less of them. This can be too high as long as
     //  the tries end on the same few states: then the next one is for another
     //  state, and shows it. (One in eight tries may have been read wrong.)
-    if (points.size() < 6){
+    if (points.size() < FIRST_TRIES){
         return 1;
     }
     for (int64_t ret = MOST_STEPS_AT_ONCE; ret > 1; ret--){
@@ -346,16 +399,24 @@ XdEeveeHunt::Plan XdEeveeHunt::next(){
         return plan;
     }
     const std::vector<Point>& points = m_tracks[0].points;
-    const double other_wait = points.back().wait + WAIT_BETWEEN;
+    const double later = points.back().wait + WAIT_BETWEEN;
+    const double other_wait = later <= m_max_wait ? later : FIRST_WAIT;
     if (m_tracks.size() > 1){
-        plan.wait = other_wait <= m_max_wait ? other_wait : FIRST_WAIT;
+        plan.wait = other_wait;
         return plan;
     }
 
     const int64_t at_once = steps_at_once(points);
+    plan.at_once = at_once;
     for (double max_wait : {m_usual_wait, m_max_wait}){
         bool missed = false;
         if (find_target(plan, max_wait, at_once, missed)){
+            if (!m_wanted.trainer_ids.empty() && points.size() < FIRST_TRIES && plan.wait > LONG_WAIT){
+                m_target_steps.reset();
+                m_target.reset();
+                plan.target.reset();
+                plan.wait = other_wait;
+            }
             return plan;
         }
         if (missed){
@@ -364,56 +425,122 @@ XdEeveeHunt::Plan XdEeveeHunt::next(){
             return next();
         }
     }
-    plan.wait = other_wait <= m_max_wait ? other_wait : FIRST_WAIT;
+    plan.wait = other_wait;
     //  Maybe there is one after all, when it takes less steps at once.
     std::set<int64_t> different;
     for (const Point& point : points){
         different.emplace(point.steps);
     }
-    plan.out_of_reach = at_once == 1 || different.size() >= ENOUGH_TRIES;
+    size_t enough = ENOUGH_TRIES;
+    if (!m_wanted.trainer_ids.empty()){
+        //  Was one read wrong, or does it show that it takes less at once?
+        for (int64_t steps : different){
+            enough += steps % at_once != 0 ? MORE_TRIES : 0;
+        }
+    }
+    plan.out_of_reach = at_once == 1 || different.size() >= enough;
     return plan;
 }
 
-bool XdEeveeHunt::find_target(Plan& plan, double max_wait, int64_t at_once, bool& missed){
-    //  The first shiny one that comes.
-    const std::vector<Point>& points = m_tracks[0].points;
+bool XdEeveeHunt::look_ahead(const Track& track, double max_wait, const Look& look){
+    const std::vector<Point>& points = track.points;
     const double speed = std::clamp(speed_of(points), SLOWEST_SPEED, FASTEST_SPEED);
     const double from = SHORTEST_WAIT;
     const int64_t first = (int64_t)std::ceil(steps_at(points, from));
     const int64_t last = (int64_t)std::floor(steps_at(points, from) + (max_wait - from) * speed);
-    uint32_t state = xd_rng_advance(m_tracks[0].base, (uint32_t)first);
+    uint32_t state = xd_rng_advance(track.base, (uint32_t)first);
     for (int64_t steps = first; steps <= last; steps++, next_number(state)){
+        if (look(steps, xd_new_game(state))){
+            return true;
+        }
+    }
+    return false;
+}
+double XdEeveeHunt::wait_for(const std::vector<Point>& points, int64_t steps, double max_wait){
+    //  A few times, as the closest tries can be other ones there.
+    const double speed = std::clamp(speed_of(points), SLOWEST_SPEED, FASTEST_SPEED);
+    double wait = SHORTEST_WAIT;
+    for (int c = 0; c < 4; c++){
+        wait += ((double)steps - steps_at(points, wait)) / speed;
+    }
+    return std::clamp(wait, SHORTEST_WAIT, max_wait);
+}
+
+bool XdEeveeHunt::find_target(Plan& plan, double max_wait, int64_t at_once, bool& missed){
+    //  The first one that comes.
+    const std::vector<Point>& points = m_tracks[0].points;
+    plan.passed_over = 0;
+    return look_ahead(m_tracks[0], max_wait, [&](int64_t steps, const XdEevee& eevee){
+        if (!m_wanted.fits(eevee)){
+            return false;
+        }
         if (steps % at_once != 0){
-            continue;
+            plan.passed_over++;
+            return false;
         }
-        const XdEevee eevee = xd_new_game(state);
-        if (!eevee.shiny || (m_nature >= 0 && eevee.nature != m_nature)){
-            continue;
-        }
-        //  The wait whose middle is right on it: twice, as the closest tries
-        //  can be other ones there.
-        double wait = from;
-        for (int c = 0; c < 4; c++){
-            wait += ((double)steps - steps_at(points, wait)) / speed;
-        }
-        wait = std::clamp(wait, SHORTEST_WAIT, max_wait);
+        const double wait = wait_for(points, steps, max_wait);
         //  The second try is not for one right after the first: the time
         //  between them is what tells the speed.
         if (points.size() == 1 && std::abs(wait - points[0].wait) < WAIT_BETWEEN){
-            continue;
+            return false;
         }
         const auto iter = m_missed.find(steps);
         if (iter != m_missed.end() && iter->second >= MOST_MISSED){
             missed = true;
-            continue;
+            return false;
         }
         plan.wait = wait;
         plan.target = eevee;
         m_target_steps = steps;
         m_target = eevee;
         return true;
+    });
+}
+
+std::vector<XdEeveeHunt::OtherId> XdEeveeHunt::other_ids(size_t count) const{
+    std::vector<OtherId> ret;
+    if (m_tracks.size() != 1 || m_wanted.trainer_ids.empty()){
+        return ret;
     }
-    return false;
+    const std::vector<Point>& points = m_tracks[0].points;
+    XdWanted rest = m_wanted;
+    rest.trainer_ids.clear();
+    auto distance = [&](uint16_t id){
+        int closest = 0x10000;
+        for (const auto& [from, to] : m_wanted.trainer_ids){
+            closest = std::min(closest, id < from ? from - id : id > to ? id - to : 0);
+        }
+        return closest;
+    };
+    //  After a few tries it is not known yet how many steps are taken at once:
+    //  what comes with four of them comes with two too.
+    const int64_t at_once = points.size() < FIRST_TRIES ? 4 : steps_at_once(points);
+    for (double max_wait : {std::min(m_max_wait, USUAL_WAIT), m_max_wait}){
+        std::map<uint16_t, int64_t> soonest;
+        look_ahead(m_tracks[0], max_wait, [&](int64_t steps, const XdEevee& eevee){
+            if (steps % at_once == 0 && rest.fits(eevee)){
+                soonest.emplace(eevee.trainer_id, steps);
+            }
+            return false;
+        });
+        std::vector<std::pair<int, uint16_t>> closest;
+        for (const auto& item : soonest){
+            const int away = distance(item.first);
+            if (away != 0){
+                closest.emplace_back(away, item.first);
+            }
+        }
+        if (closest.size() < count && max_wait < m_max_wait){
+            continue;
+        }
+        std::sort(closest.begin(), closest.end());
+        closest.resize(std::min(closest.size(), count));
+        for (const auto& item : closest){
+            ret.emplace_back(OtherId{item.second, wait_for(points, soonest.at(item.second), max_wait)});
+        }
+        break;
+    }
+    return ret;
 }
 
 bool XdEeveeHunt::is_target(const XdEeveeSeen& seen) const{
@@ -422,6 +549,15 @@ bool XdEeveeHunt::is_target(const XdEeveeSeen& seen) const{
         (int)(seen.trainer_id == m_target->trainer_id) +
         (int)(seen.nature == m_target->nature) +
         (int)(seen.stats == m_target->stats) >= 2;
+}
+bool XdEeveeHunt::is_on_screen(const XdEeveeSeen& seen) const{
+    if (m_wanted.shiny || m_wanted.least_ivs != XdStats{} || seen.trainer_id < 0){
+        return false;
+    }
+    XdEevee read;
+    read.trainer_id = (uint16_t)seen.trainer_id;
+    read.nature = seen.nature;
+    return m_wanted.fits(read);
 }
 
 XdEeveeHunt::Result XdEeveeHunt::add(double wait, const XdEeveeSeen& seen){
@@ -434,7 +570,7 @@ XdEeveeHunt::Result XdEeveeHunt::add(double wait, const XdEeveeSeen& seen){
     //  where it was expected.)
     if ((wrong || ret.outcome == Outcome::STARTED_AGAIN || ret.outcome == Outcome::LEARNING) && is_target(seen)){
         ret = Result();
-        ret.outcome = Outcome::SHINY;
+        ret.outcome = Outcome::FOUND;
         ret.eevee = m_target;
         ret.read_differently =
             seen.trainer_id != m_target->trainer_id || seen.nature != m_target->nature ||
@@ -445,6 +581,12 @@ XdEeveeHunt::Result XdEeveeHunt::add(double wait, const XdEeveeSeen& seen){
         //  Six numbers: one of them is the first thing to be read wrong.
         m_misfits = misfits;
         ret = add_seen(wait, without_stats);
+    }
+    if (ret.outcome != Outcome::FOUND && is_on_screen(seen)){
+        //  Whatever the calculation says of it: there it is.
+        ret.read_differently = ret.outcome != Outcome::FITS && ret.outcome != Outcome::LEARNING;
+        ret.outcome = Outcome::FOUND;
+        return ret;
     }
     if (ret.outcome == Outcome::STARTED_AGAIN){
         m_missed.clear();
@@ -509,7 +651,14 @@ XdEeveeHunt::Result XdEeveeHunt::add_seen(double wait, const XdEeveeSeen& seen){
 
     if (m_tracks.size() > 1){
         if (ret.outcome == Outcome::FITS){
-            ret.outcome = Outcome::LEARNING;
+            //  The very same Eevee after another wait: whichever of its states
+            //  it is, no later try tells them apart.
+            const bool same = std::any_of(m_tracks.begin(), m_tracks.end(), [](const Track& track){
+                return stands_still(track.points) && std::all_of(
+                    track.points.begin(), track.points.end(), [](const Point& point){ return point.steps == 0; }
+                );
+            });
+            ret.outcome = same ? Outcome::STANDS_STILL : Outcome::LEARNING;
         }
         return ret;
     }
@@ -518,8 +667,8 @@ XdEeveeHunt::Result XdEeveeHunt::add_seen(double wait, const XdEeveeSeen& seen){
     if (m_target_steps && ret.outcome == Outcome::FITS){
         ret.steps_off = track.points.back().steps - *m_target_steps;
     }
-    if (ret.eevee->shiny){
-        ret.outcome = Outcome::SHINY;
+    if (m_wanted.fits(*ret.eevee) || (m_wanted.shiny && ret.eevee->shiny)){
+        ret.outcome = Outcome::FOUND;
     }else if (stands_still(track.points)){
         ret.outcome = Outcome::STANDS_STILL;
     }
@@ -660,6 +809,13 @@ XdEeveeSeen read_made_up(const XdEevee& eevee, Reading reading, int tries){
     return seen;
 }
 
+XdWanted shiny_one(int nature){
+    XdWanted ret;
+    ret.shiny = true;
+    ret.nature = nature;
+    return ret;
+}
+
 class Test_PokemonXdEevee_Hunt : public UnitTest{
 public:
     Test_PokemonXdEevee_Hunt()
@@ -676,7 +832,7 @@ public:
         constexpr uint32_t GAMES = 4;
 
         auto hunt = [&](MadeUpGame game, int nature, double max_wait, Reading reading, double& minutes){
-            XdEeveeHunt calculation(nature, max_wait);
+            XdEeveeHunt calculation(shiny_one(nature), max_wait);
             minutes = 0;
             for (int tries = 1; tries <= 400; tries++){
                 const XdEeveeHunt::Plan plan = calculation.next();
@@ -686,7 +842,7 @@ public:
                 minutes += (plan.wait + 110) / 60;
                 const XdEevee eevee = game.play(plan.wait);
                 const XdEeveeHunt::Result result = calculation.add(plan.wait, read_made_up(eevee, reading, tries));
-                if (result.outcome == Outcome::SHINY){
+                if (result.outcome == Outcome::FOUND){
                     return result.eevee && result.eevee->shiny && result.eevee->pid == eevee.pid ? tries : -2;
                 }
                 if (result.outcome == Outcome::STANDS_STILL){
@@ -740,7 +896,7 @@ public:
         //  the first one.
         using Tries = std::vector<std::pair<double, uint32_t>>;
         auto after = [&](uint32_t base, const Tries& tries, Reading reading, Outcome& outcome){
-            XdEeveeHunt ret(-1, 10800);
+            XdEeveeHunt ret(shiny_one(-1), 10800);
             for (const auto& [wait, steps] : tries){
                 ret.next();
                 outcome = ret.add(wait, read_made_up(xd_new_game(xd_rng_advance(base, steps)), reading, 1)).outcome;
@@ -767,7 +923,7 @@ public:
         //  The European version.
         for (Reading reading : {Reading::RIGHT, Reading::WITHOUT_STATS}){
             MadeUpGame europe{0x27182818, 0.5, 0.03, 1, std::mt19937(7)};
-            XdEeveeHunt still(-1, 600);
+            XdEeveeHunt still(shiny_one(-1), 600);
             outcome = Outcome::LEARNING;
             for (int c = 0; c < 6 && outcome != Outcome::STANDS_STILL; c++){
                 const double wait = still.next().wait;
@@ -779,7 +935,7 @@ public:
         //  What cannot be.
         XdEeveeSeen wrong;
         wrong.stats = {{31, 17, 17, 17, 18, 16}};
-        XdEeveeHunt other(-1, 600);
+        XdEeveeHunt other(shiny_one(-1), 600);
         check(other.add(6, wrong).outcome == Outcome::IMPOSSIBLE, "nothing without the ID");
         wrong.trainer_id = 12345;
         wrong.stats[1] = 99;
@@ -793,11 +949,188 @@ public:
     }
 };
 
+class Test_PokemonXdEevee_TrainerId : public UnitTest{
+public:
+    Test_PokemonXdEevee_TrainerId()
+        : UnitTest("AIPlaysAll::PokemonXdEevee - the waits lead to a wanted Trainer ID")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        using Outcome = XdEeveeHunt::Outcome;
+        using Ids = std::vector<std::pair<uint16_t, uint16_t>>;
+        auto wanted = [](Ids ids, bool shiny, int nature){
+            XdWanted ret;
+            ret.trainer_ids = std::move(ids);
+            ret.shiny = shiny;
+            ret.nature = nature;
+            return ret;
+        };
+        auto about = [](double value, double expected){ return std::abs(value / expected - 1) < 1e-9; };
+
+        //  How much of all new games is that?
+        check(about(wanted({{777, 777}}, false, -1).share(), 1. / 65536), "one ID");
+        check(about(wanted({{100, 199}, {150, 249}, {100, 100}}, false, -1).share(), 150. / 65536), "ranges that overlap");
+        check(about(wanted({{0, 65535}}, true, 3).share(), 1. / 8192 / 25), "every ID, shiny, one nature");
+        check(about(XdWanted().share(), 1), "everything");
+
+        //  Tries until it is there. -1: out of reach.
+        auto hunt = [&](
+            MadeUpGame game, const XdWanted& what, double max_wait, Reading reading, double& minutes,
+            XdEeveeHunt::Plan& last, std::vector<XdEeveeHunt::OtherId>& others
+        ){
+            XdEeveeHunt calculation(what, max_wait);
+            minutes = 0;
+            for (int tries = 1; tries <= 400; tries++){
+                last = calculation.next();
+                if (last.out_of_reach){
+                    others = calculation.other_ids(5);
+                    return -1;
+                }
+                if (last.wait < 4 || last.wait > max_wait || (last.target && !what.fits(*last.target))){
+                    return -2;
+                }
+                minutes += (last.wait + 110) / 60;
+                const XdEevee eevee = game.play(last.wait);
+                const XdEeveeHunt::Result result = calculation.add(last.wait, read_made_up(eevee, reading, tries));
+                const bool there = what.fits(eevee);
+                if (result.outcome == Outcome::FOUND){
+                    return there ? tries : -3;
+                }
+                //  A shiny one that comes before anything is known is not
+                //  noticed. An ID always is, when it is read right.
+                if (there && !what.shiny && reading == Reading::RIGHT){
+                    return -4;
+                }
+            }
+            return -5;
+        };
+
+        for (const auto& [name, what, at_once, reading] : {
+            std::tuple<const char*, XdWanted, uint32_t, Reading>
+            {"one ID, two steps a picture", wanted({{12345, 12345}}, false, -1), 2, Reading::RIGHT},
+            {"one ID, four steps a picture", wanted({{12345, 12345}}, false, -1), 4, Reading::RIGHT},
+            {"one ID, a wrong digit now and then", wanted({{12345, 12345}}, false, -1), 2, Reading::WRONG_ID_NOW_AND_THEN},
+            {"three IDs", wanted({{777, 777}, {12345, 12345}, {54321, 54321}}, false, -1), 4, Reading::RIGHT},
+            {"a range of a hundred", wanted({{10000, 10099}}, false, -1), 4, Reading::RIGHT},
+            {"a range of a hundred, the HP are never read right", wanted({{10000, 10099}}, false, -1), 2, Reading::WRONG_HP_ALWAYS},
+            {"a wide range", wanted({{10000, 19999}}, false, -1), 4, Reading::RIGHT},
+            {"a range and a nature", wanted({{10000, 10099}}, false, 15), 2, Reading::RIGHT},
+            {"a wide range and shiny", wanted({{10000, 19999}}, true, -1), 2, Reading::RIGHT},
+            {"a nature alone", wanted({}, false, 3), 2, Reading::RIGHT},
+        }){
+            constexpr uint32_t GAMES = 3;
+            int most = 0;
+            double all_minutes = 0;
+            for (uint32_t seed = 1; seed <= GAMES; seed++){
+                double minutes = 0;
+                XdEeveeHunt::Plan last;
+                std::vector<XdEeveeHunt::OtherId> others;
+                const int tries = hunt(
+                    MadeUpGame{seed * 0x9e3779b9, 119.88, 0.03, at_once, std::mt19937(seed)}, what, 180 * 60, reading,
+                    minutes, last, others
+                );
+                check(tries > 0, std::string(name) + ": game " + std::to_string(seed) + " gives " + std::to_string(tries));
+                most = std::max(most, tries);
+                all_minutes += minutes;
+            }
+            logger.log(
+                std::string(name) + ": " + std::to_string(all_minutes / GAMES) + " minutes, " + std::to_string(most)
+                + " tries at most"
+            );
+        }
+
+        //  The game goes on by two steps, and in the next quarter of an hour
+        //  this ID only lies between them.
+        constexpr double MAX_WAIT = 900;
+        const uint32_t loaded = 0x31415926;
+        const uint32_t first = xd_rng_advance(loaded, 1051);
+        std::map<uint16_t, std::array<int, 2>> comes;
+        for (uint32_t steps = 0; steps < 110000; steps++){
+            comes[xd_new_game(xd_rng_advance(first, steps)).trainer_id][steps % 2]++;
+        }
+        int odd_id = -1;
+        for (const auto& [id, times] : comes){
+            if (odd_id < 0 && id >= 20000 && times[0] == 0 && times[1] != 0){
+                odd_id = id;
+            }
+        }
+        double minutes = 0;
+        XdEeveeHunt::Plan last;
+        std::vector<XdEeveeHunt::OtherId> others;
+        int tries = hunt(
+            MadeUpGame{loaded, 119.88, 0.03, 2, std::mt19937(3)}, wanted({{(uint16_t)odd_id, (uint16_t)odd_id}}, false, -1),
+            MAX_WAIT, Reading::RIGHT, minutes, last, others
+        );
+        check(tries == -1 && last.at_once == 2 && last.passed_over > 0, "only between the steps: " + std::to_string(tries));
+        check(others.size() == 5, "five others: " + std::to_string(others.size()));
+        logger.log("Only between the steps: known after " + std::to_string(minutes) + " minutes.");
+        for (const XdEeveeHunt::OtherId& other : others){
+            check(other.trainer_id != odd_id && other.wait >= 4 && other.wait <= MAX_WAIT, "another one within reach");
+            check(comes[other.trainer_id][0] != 0, "that comes: " + std::to_string(other.trainer_id));
+            check(std::abs(other.trainer_id - odd_id) < 200, "and is close: " + std::to_string(other.trainer_id));
+        }
+        if (!others.empty()){
+            const uint16_t id = others[0].trainer_id;
+            tries = hunt(
+                MadeUpGame{loaded, 119.88, 0.03, 2, std::mt19937(4)}, wanted({{id, id}}, false, -1), MAX_WAIT,
+                Reading::RIGHT, minutes, last, others
+            );
+            check(tries > 0, "and the closest one is found: " + std::to_string(tries));
+        }
+
+        //  One ID and a shiny Eevee: not within three hours, but there are IDs
+        //  that have one.
+        const XdWanted too_much = wanted({{12345, 12345}}, true, -1);
+        tries = hunt(
+            MadeUpGame{loaded, 119.88, 0.03, 2, std::mt19937(3)}, too_much, 180 * 60, Reading::RIGHT, minutes, last, others
+        );
+        check(tries == -1 && last.passed_over == 0 && minutes < 10, "one ID and shiny: " + std::to_string(tries));
+        check(others.size() == 5, "five others with a shiny one: " + std::to_string(others.size()));
+        for (const XdEeveeHunt::OtherId& other : others){
+            logger.log("Shiny with ID " + std::to_string(other.trainer_id) + " after " + std::to_string(other.wait) + " seconds");
+            check(other.wait <= 180 * 60, "within the longest wait");
+        }
+        XdEeveeHunt without_ids(shiny_one(-1), 180 * 60);
+        check(without_ids.other_ids(5).empty(), "no other IDs without IDs");
+
+        //  What is on the screen counts, whatever the calculation says.
+        const XdEevee came = xd_new_game(0x12345678);
+        const XdWanted this_id = wanted({{came.trainer_id, came.trainer_id}}, false, -1);
+        XdEeveeHunt first_try(this_id, 600);
+        XdEeveeHunt::Result result = first_try.add(6, read_made_up(came, Reading::RIGHT, 1));
+        check(result.outcome == Outcome::FOUND && !result.read_differently, "in the first try");
+        XdEeveeSeen only_id;
+        only_id.trainer_id = came.trainer_id;
+        XdEeveeHunt id_alone(this_id, 600);
+        result = id_alone.add(6, only_id);
+        check(result.outcome == Outcome::FOUND && result.read_differently, "only the ID could be read");
+        XdEeveeHunt with_nature(wanted({{came.trainer_id, came.trainer_id}}, false, came.nature), 600);
+        check(with_nature.add(6, only_id).outcome != Outcome::FOUND, "the nature is wanted too, and was not read");
+
+        //  The European version, with an Eevee that four states give.
+        const XdEeveeSeen same = read_made_up(xd_new_game(0x300d4045), Reading::RIGHT, 1);
+        XdEeveeHunt europe(this_id, 600);
+        check(europe.add(6, same).outcome == Outcome::LEARNING, "the first Eevee");
+        check(europe.add(21, same).outcome == Outcome::STANDS_STILL, "the same one after another wait");
+
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
 }   //  namespace
 
 void add_tests_PokemonXdEevee(UnitTestDatabase& database){
     database.add<Test_PokemonXdEevee_Calculation>();
     database.add<Test_PokemonXdEevee_Hunt>();
+    database.add<Test_PokemonXdEevee_TrainerId>();
 }
 
 

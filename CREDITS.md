@@ -84,6 +84,16 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
 
+- **yatsuna827**: how Pokémon XD and Pokémon Colosseum draw their random teams, Pokémon and IDs, for the RNG programs of both games
+
+  From six projects, all MIT, Copyright (c) 2021, 2022, 2024 and 2025 yatsuna827 (`yatsuna827-MIT.txt`, with the year of each). Written anew in C++ from their C# and Python:
+  - [PokemonXDRNGLibrary](https://github.com/yatsuna827/PokemonXDRNGLibrary), commit `4d8338c9`: the teams of a quick battle, what each menu takes, and the Shadow Pokémon, gifts and trades of XD, in `AIPlaysAll_PokemonXdRng.*`.
+  - [xddb](https://github.com/yatsuna827/xddb), commit `d6f61c4b`: the same teams, and the numbers that `AIPlaysAll_PokemonXdRng_Tests.cpp` compares with. Its database is not here.
+  - [PokemonCoRNGLibrary](https://github.com/yatsuna827/PokemonCoRNGLibrary), commit `5f88ffe5`: the teams of Battle Now, the Shadow Pokémon, the starters, the name screen and the Snag List of Colosseum, in `AIPlaysAll_PokemonColosseumRng.*`.
+  - [CoSearch](https://github.com/yatsuna827/CoSearch), commit `db419816`: the steps before a battle, and the two Shadow Pokémon after the story, in the same files.
+  - [PokemonCOSeedDataBaseAPI](https://github.com/yatsuna827/PokemonCOSeedDataBaseAPI), commit `96d4be66`: rows of teams with their seed, for the tests in `AIPlaysAll_PokemonColosseumRng.cpp`.
+  - [PokemonStandardLibrary](https://github.com/yatsuna827/PokemonStandardLibrary), commit `71912533`: the base stats and gender ratios of the species, in the tables of those files.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
@@ -96,6 +106,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [LADX-Disassembly](https://github.com/zladx/LADX-Disassembly) by zladx, with [Data Crystal](https://datacrystal.tcrf.net/), [M2RoS](https://github.com/alex-west/M2RoS) by alex-west, and [supermarioland](https://github.com/kaspermeerts/supermarioland) by kaspermeerts | The same for Link's Awakening, Metroid II and Super Mario Land (no code or text taken) |
 | [The Wishmaker guide of Wi-Fi Labs](https://github.com/Wi-Fi-Labs/Labs-Guides) and [Jirachi-Finder](https://github.com/Lincoln-LM/Jirachi-Finder) | How the Jirachi of the bonus disc comes from the save of Ruby or Sapphire, and a save to check the calculation with (no code taken) |
 | [blisy.net](https://blisy.net/gc/ageto.html) | How many random numbers each action on the Japanese bonus disc of Pokémon Colosseum uses, and a known Celebi to check the calculation with |
+| [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Shadow_Pok%C3%A9mon) and the [BlueRetro wiki](https://github.com/darthcloud/BlueRetro/wiki) | When a Shadow Pokémon of Pokémon Colosseum becomes shiny, how Mt. Battle goes, and with which buttons a BlueRetro adapter resets a GameCube |
 | [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
 | [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |

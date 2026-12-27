@@ -17,11 +17,11 @@
  *  American and European ones. They are in the tests
  *  (add_tests_PokemonXdEevee()).
  *
- *  So an Eevee can be calculated, and the shiny ones found: the ID and what
- *  the summary says of one Eevee tell where the generator was, and how many
- *  steps it makes in a second follows from two tries with different waits.
- *  XdEeveeHunt does that and says how long to wait in the next try. It has no
- *  controller and no video.
+ *  So a new game can be calculated, and the ones with a shiny Eevee or a
+ *  wanted Trainer ID found: the ID and what the summary says of one Eevee tell
+ *  where the generator was, and how many steps it makes in a second follows
+ *  from two tries with different waits. XdEeveeHunt does that and says how
+ *  long to wait in the next try. It has no controller and no video.
  *
  */
 
@@ -30,9 +30,11 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 
@@ -64,6 +66,20 @@ struct XdEevee{
 //  The new game that begins with this state: its upper half is the Trainer ID.
 XdEevee xd_new_game(uint32_t seed);
 
+//  What is wanted of it. The first values take everything.
+struct XdWanted{
+    int nature = -1;
+    XdStats least_ivs{};
+    bool shiny = false;
+    //  New game: these Trainer IDs, from and to.
+    std::vector<std::pair<uint16_t, uint16_t>> trainer_ids;
+
+    bool fits(int nature_, const XdStats& ivs) const;
+    bool fits(const XdEevee& new_game) const;
+    //  About which part of all new games fits.
+    double share() const;
+};
+
 //  "Hardy" to "Quirky", in the order of the games.
 const std::array<std::string, 25>& xd_nature_names();
 
@@ -87,25 +103,40 @@ std::vector<uint32_t> xd_new_games_like(const XdEeveeSeen& seen);
 
 class XdEeveeHunt{
 public:
-    //  "nature": 0 to 24, or -1 for any. No try waits longer than "max_wait"
-    //  seconds. Without a nature, one that comes in the first twenty minutes is
-    //  tried again before a later one is.
-    XdEeveeHunt(int nature, double max_wait);
+    //  No try waits longer than "max_wait" seconds. When what is wanted comes
+    //  often enough, one in the first twenty minutes is tried again before a
+    //  later one is.
+    XdEeveeHunt(XdWanted wanted, double max_wait);
 
     struct Plan{
         //  Seconds between the loading of the suspend point and the A that
         //  confirms the name.
         double wait = 0;
-        //  The Eevee this wait is for. Without one, the try is there to learn
-        //  where the generator is.
+        //  The new game this wait is for. Without one, the try is there to
+        //  learn where the generator is.
         std::optional<XdEevee> target;
-        //  There is no such Eevee within the longest wait.
+        //  There is no such game within the longest wait.
         bool out_of_reach = false;
+        //  The generator takes this many steps at once, as far as it is known
+        //  (1: not yet). So many that fit come before the target (or in all,
+        //  when it is out of reach), but lie between those steps.
+        int64_t at_once = 1;
+        int passed_over = 0;
     };
     Plan next();
 
+    //  Other Trainer IDs that do come with this suspend point, with the rest
+    //  of what is wanted: the closest to the wanted ones, first those in the
+    //  first twenty minutes.
+    struct OtherId{
+        uint16_t trainer_id;
+        double wait;
+    };
+    std::vector<OtherId> other_ids(size_t count) const;
+
     enum class Outcome{
-        SHINY,
+        //  What is wanted. (Or another shiny one, when a shiny one is wanted.)
+        FOUND,
         //  It fits with the tries before it, "steps_off" steps away from the
         //  target.
         FITS,
@@ -128,8 +159,9 @@ public:
         std::optional<int64_t> steps_off;
         //  When there is only one that fits.
         std::optional<XdEevee> eevee;
-        //  SHINY, but one of the things on the summary was read differently:
-        //  the rest is exactly the target.
+        //  FOUND, but one of the things on the summary was read differently:
+        //  the rest is exactly the target. Or it does not fit with the tries
+        //  before it.
         bool read_differently = false;
     };
     //  The try with this wait gave this Eevee.
@@ -156,14 +188,23 @@ private:
     static double crookedness(const std::vector<Point>& points);
     static void keep_straightest(std::vector<Track>& tracks);
 
-    //  Is there a shiny one to wait for, at most this long? "missed": there is
-    //  one, but it was missed too often.
+    //  Calls "look" with every state that comes from the shortest wait to this
+    //  one, until it returns true.
+    using Look = std::function<bool(int64_t steps, const XdEevee& new_game)>;
+    static bool look_ahead(const Track& track, double max_wait, const Look& look);
+    //  The wait whose middle is right on this step.
+    static double wait_for(const std::vector<Point>& points, int64_t steps, double max_wait);
+
+    //  Is there one to wait for, at most this long? "missed": there is one, but
+    //  it was missed too often.
     bool find_target(Plan& plan, double max_wait, int64_t at_once, bool& missed);
 
     Result add_seen(double wait, const XdEeveeSeen& seen);
     bool is_target(const XdEeveeSeen& seen) const;
+    //  Is everything that is wanted to be seen on the summary itself?
+    bool is_on_screen(const XdEeveeSeen& seen) const;
 
-    int m_nature;
+    XdWanted m_wanted;
     double m_max_wait;
     double m_usual_wait;
     std::vector<Track> m_tracks;

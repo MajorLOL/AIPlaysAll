@@ -16,6 +16,15 @@
  *      moment on which the Eevee is shiny. XdEeveeHunt
  *      (AIPlaysAll_PokemonXdEevee.h) calculates that moment from the Eevees
  *      that came before.
+ *    - Trainer ID (Pokemon XD): the same, for a new game with a Trainer ID that
+ *      the player chooses, or with one of several. For the American version. The
+ *      one for the European version, Trainer ID (EU), counts instead and is in
+ *      AIPlaysAll_PokemonXdSeed.h, with Seed Finder and Shadow RNG.
+ *
+ *  The other programs of the two tiles have files of their own:
+ *  AIPlaysAll_PokemonOrreMtBattle.h (Mt. Battle), and for Pokemon Colosseum
+ *  AIPlaysAll_PokemonColosseumHunt.h, AIPlaysAll_PokemonColosseumSeed.h and
+ *  AIPlaysAll_PokemonAgetoCelebi.h.
  *
  *  Pokemon XD is on the Switch 2 since March 2026 ("Nintendo GameCube -
  *  Nintendo Classics"); there the picture is 4:3 in the middle and the Pro
@@ -32,6 +41,7 @@
 #define PokemonAutomation_AIPlaysAll_PokemonOrre_H
 
 #include <vector>
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
@@ -86,6 +96,8 @@ private:
     EnumDropdownOption<OrreConsole> CONSOLE;
     SimpleIntegerOption<uint16_t> ROUNDS;
     StringOption MOVES;
+    BooleanCheckBoxOption LEARN;
+    StringOption KEEP;
     SimpleIntegerOption<uint16_t> MAX_LOSSES;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;
@@ -118,6 +130,44 @@ public:
 
 private:
     StaticTextOption HOW_TO;
+    IntegerEnumDropdownOption NATURE;
+    SimpleIntegerOption<uint16_t> MAX_TRIES;
+    ResetPicturesOption KEEP_PICTURES;
+    EventNotificationOption NOTIFICATION_FOUND;
+    EventNotificationOption NOTIFICATION_STATUS_UPDATE;
+    EventNotificationsOption NOTIFICATIONS;
+};
+
+
+
+//  "Timed": Trainer ID (EU) is PokemonXdTrainerId.
+class PokemonXdTimedTrainerId_Descriptor : public NintendoSwitch::SingleSwitchProgramDescriptor{
+public:
+    PokemonXdTimedTrainerId_Descriptor();
+
+    struct Stats;
+    virtual std::unique_ptr<StatsTracker> make_stats() const override;
+    virtual std::unique_ptr<GameConsole::ConsoleProgramInstance> make_instance(
+        GameConsole::ConsoleSystemSession& system
+    ) const override;
+};
+
+class PokemonXdTimedTrainerId : public NintendoSwitch::SingleSwitchProgramInstance{
+public:
+    PokemonXdTimedTrainerId();
+
+    virtual void program(
+        NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope
+    ) override;
+    virtual void start_program_border_check(
+        VideoStream& stream,
+        FeedbackType feedback_type
+    ) override{}
+
+private:
+    StaticTextOption HOW_TO;
+    StringOption TRAINER_IDS;
+    BooleanCheckBoxOption SHINY;
     IntegerEnumDropdownOption NATURE;
     SimpleIntegerOption<uint16_t> MAX_TRIES;
     ResetPicturesOption KEEP_PICTURES;

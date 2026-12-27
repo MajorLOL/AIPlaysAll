@@ -1435,6 +1435,17 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Pokémon XD and Pokémon Colosseum: chosen Trainer IDs, Shadow Pokémon, Mt. Battle and a shiny hunt (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrreSeedSearch.h`, `AIPlaysAll_PokemonXdRng.cpp`, `AIPlaysAll_PokemonXdRng.h`, `AIPlaysAll_PokemonXdRng_Tests.cpp`, `AIPlaysAll_PokemonXdSeed.cpp`, `AIPlaysAll_PokemonXdSeed.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonColosseumRng.cpp`, `AIPlaysAll_PokemonColosseumRng.h`, `AIPlaysAll_PokemonColosseumSeed.cpp`, `AIPlaysAll_PokemonColosseumSeed.h` (with their tests)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonColosseumHunt.cpp`, `AIPlaysAll_PokemonColosseumHunt.h`, `AIPlaysAll_PokemonOrreMtBattle.cpp`, `AIPlaysAll_PokemonOrreMtBattle.h`, `AIPlaysAll_PokemonOrreMenu.cpp`, `AIPlaysAll_PokemonOrreMenu.h` (with their tests)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrrePlayer.cpp`, `AIPlaysAll_PokemonOrrePlayer.h` (taken out of `AIPlaysAll_PokemonOrre.cpp`)
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/yatsuna827-MIT.txt`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `colosseum-rng.json`, `colosseum-shiny-hunt.json`, `mt-battle.json`, `xd-rng.json`, `xd-trainer-id.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrre.h`, `AIPlaysAll_PokemonOrreScreen.cpp`, `AIPlaysAll_PokemonOrreScreen.h`, `AIPlaysAll_PokemonXdEevee.cpp`, `AIPlaysAll_PokemonXdEevee.h`, `AIPlaysAll_SelfTest.cpp`, `Resources/lang/*/pokemon-xd-colosseum.json`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Scarlet and Violet: Synchro Machine Farmer (26 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_SynchroMachineFarmer.cpp`, `PokemonSV_SynchroMachineFarmer.h`

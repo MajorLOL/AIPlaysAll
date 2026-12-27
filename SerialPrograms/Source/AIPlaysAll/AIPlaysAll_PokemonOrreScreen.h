@@ -226,6 +226,49 @@ private:
 };
 
 
+//  One battle that has begun already, up to and with the words after it. (Of a
+//  round of a colosseum the desk says how it ended; of a trainer the battle.)
+class OrreBattle{
+public:
+    enum class State{
+        FIGHTING,
+        WON,
+        LOST,
+        //  It is over, and what was read does not say how it ended.
+        OVER,
+        //  It does not go on: "problem" says what.
+        STUCK,
+    };
+
+    OrreBattle(std::vector<DqWords> favourites, WallClock now);
+
+    OrreStep step(const OrreLook& look, WallClock now);
+
+    State state() const{ return m_state; }
+    //  The words after it have begun.
+    bool ended() const{ return m_ended; }
+    //  What is on the screen now is not about the battle any more: it is over.
+    //  "otherwise": how, when nothing was read about that before.
+    void finish(State otherwise);
+
+    const std::string& problem() const{ return m_round.problem(); }
+    uint64_t commands() const{ return m_round.commands(); }
+
+private:
+    OrreRound m_round;
+    State m_state = State::FIGHTING;
+    //  What the texts said about the end.
+    State m_said = State::OVER;
+    bool m_ended = false;
+    //  Its text can go away before the end, and a press would stop it.
+    bool m_evolving = false;
+    WallClock m_last_text_at;
+};
+
+//  "TURO grew to Lv. 31!": who, and which level. 0: the text says something else.
+int read_orre_level(const std::string& text, std::string& name);
+
+
 void add_tests_PokemonOrreScreen(UnitTestDatabase& database);
 
 
