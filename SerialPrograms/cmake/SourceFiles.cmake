@@ -3223,6 +3223,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_IntroScreens.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_IntroScreens.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_IntroScreens_Tests.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_LockTargetPlate.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_LockTargetPlate.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MainMenuDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MainMenuDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.cpp
@@ -3253,6 +3255,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Options/PokemonLZA_HyperspaceRewardOption.h
     Source/VideoGames/PokemonLZA/Options/PokemonLZA_HyperspaceRewardTable.cpp
     Source/VideoGames/PokemonLZA/Options/PokemonLZA_HyperspaceRewardTable.h
+    Source/VideoGames/PokemonLZA/Options/PokemonLZA_RouteTable.cpp
+    Source/VideoGames/PokemonLZA/Options/PokemonLZA_RouteTable.h
     Source/VideoGames/PokemonLZA/Options/PokemonLZA_ShinyDetectedAction.cpp
     Source/VideoGames/PokemonLZA/Options/PokemonLZA_ShinyDetectedAction.h
     Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp
@@ -3263,6 +3267,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/PokemonLZA_Tests.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_DonutMaker.cpp
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_DonutMaker.h
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_FlavorPowerMatching.cpp
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_FlavorPowerMatching.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_FriendshipFarmer.cpp
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_FriendshipFarmer.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_HyperspaceRewardReset.cpp
@@ -3275,14 +3281,34 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_MegaShardFarmer.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RestaurantFarmer.cpp
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RestaurantFarmer.h
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleFarmer.cpp
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleFarmer.h
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleRun.cpp
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleRun.h
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleRun_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleRun_Tests.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_WigglytuffFarmer.cpp
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_WigglytuffFarmer.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.h
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.cpp
     Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ProfileClaims.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ProfileClaims.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ProfileClaims_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ProfileClaims_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_NewSpeciesFinder.cpp
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_NewSpeciesFinder.h
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_NewSpeciesSearch.cpp
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_NewSpeciesSearch.h
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_NewSpeciesSearch_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_NewSpeciesSearch_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_SameRatings.cpp
+    Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_SameRatings.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_WeatherFinder.cpp
@@ -3311,6 +3337,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BoxSorter.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BoxSorter.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_CatchFight.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_CatchFight.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_ClothingBuyer.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_ClothingBuyer.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutBerrySession.cpp
@@ -3325,8 +3353,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_LockOnSweep.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_PartySelection.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_PartySelection.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_PostKillCatcher.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_PostKillCatcher.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_Programs_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_Programs_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_RouteRunner.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_RouteRunner.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_StallBuyer.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_StallBuyer.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp
@@ -3347,6 +3381,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_HelioptileHunter.h
     Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_HyperspaceHunter.cpp
     Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_HyperspaceHunter.h
+    Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_OwnRoute.cpp
+    Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_OwnRoute.h
     Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_HyperspaceLegendary.cpp
     Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_HyperspaceLegendary.h
     Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_ShinyHunt_OverworldReset.cpp

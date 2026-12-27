@@ -23,6 +23,7 @@
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_ButtonDetector.h"
 #include "VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_RunFromBattleDetector.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_PartySelection.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.h"
 #include "PokemonLZA_RestaurantFarmer.h"
 
@@ -88,6 +89,13 @@ RestaurantFarmer::RestaurantFarmer()
         10,
         0
     )
+    , FIRST_POKEMON_EACH_ROUND(
+        "<b>Start Each Round with the First " + STRING_POKEMON + ":</b><br>"
+        "Before each round, go back to the left " + STRING_POKEMON + " of your party. "
+        "Otherwise a round starts with the one that fought last, for example because the first one fainted.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
         &NOTIFICATION_STATUS_UPDATE,
@@ -96,6 +104,7 @@ RestaurantFarmer::RestaurantFarmer()
     })
 {
     PA_ADD_OPTION(STOP_AFTER_CURRENT);
+    PA_ADD_OPTION(FIRST_POKEMON_EACH_ROUND);
     PA_ADD_OPTION(BATTLE_AI);
 
     PA_ADD_OPTION(NUM_ROUNDS);
@@ -108,6 +117,7 @@ RestaurantFarmer::RestaurantFarmer()
 
 bool RestaurantFarmer::run_lobby(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     RestaurantFarmer_Descriptor::Stats& stats = env.current_stats<RestaurantFarmer_Descriptor::Stats>();
+    bool first_pokemon_up_next = !FIRST_POKEMON_EACH_ROUND;
 
     while (true){
         context.wait_for_all_requests();
@@ -147,6 +157,12 @@ bool RestaurantFarmer::run_lobby(SingleSwitchProgramEnvironment& env, ProControl
             env.log_debug("Detected A button.");
             if (STOP_AFTER_CURRENT.should_stop()){
                 return true;
+            }
+            if (!first_pokemon_up_next){
+                //  Once a round. A round with another Pokemon is better than none.
+                first_pokemon_up_next = true;
+                select_first_in_party(env.console, context);
+                continue;
             }
             pbf_press_button(context, BUTTON_A, 160ms, 80ms);
             continue;

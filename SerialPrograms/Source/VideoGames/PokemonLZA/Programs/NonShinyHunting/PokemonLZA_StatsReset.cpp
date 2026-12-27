@@ -4,6 +4,7 @@
  *
  */
 
+#include <format>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -20,9 +21,12 @@
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_CatchFight.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_FastTravelNavigation.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_RouteRunner.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.h"
+#include "PokemonLZA_SameRatings.h"
 #include "PokemonLZA_StatsReset.h"
 
 namespace PokemonAutomation{
@@ -84,9 +88,41 @@ StatsReset::StatsReset()
             {GiftPokemon::MELMETAL,     "melmetal",     "Melmetal"},
             {GiftPokemon::VOLCANION,    "volcanion",    "Volcanion"},
             {GiftPokemon::HOOPA,        "hoopa",        "Hoopa"},
+            {GiftPokemon::XERNEAS,      "xerneas",      "Xerneas (experimental)"},
+            {GiftPokemon::YVELTAL,      "yveltal",      "Yveltal (experimental)"},
+            {GiftPokemon::ZYGARDE,      "zygarde",      "Zygarde (experimental)"},
+            {GiftPokemon::DIANCIE,      "diancie",      "Diancie (experimental)"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         GiftPokemon::FLOETTE
+    )
+    , STRONG_WILD_ONE_NOTES(
+        "<b>Experimental: not tried on a console yet.</b> Before you start:<br>"
+        "1. Have a full party, and the top left slot of the box free with the cursor on it: the catch has to land there.<br>"
+        "2. Get to where the fight can begin, then fast travel to the closest point, or heal at a Pokémon Center. That makes the backup save. "
+        "The catch overwrites the normal save, and the program goes back to the backup save every time.<br>"
+        "3. Write down the route from there to the fight in the table.<br>"
+        "4. Pick a ball. Balls and medicine come back with every reset.<br>"
+        "Xerneas (Wild Zone 11) and Yveltal (Rouge District) always have three perfect stats. "
+        "Zygarde (Wild Zone 20) fights three times in a row."
+    )
+    , ROUTE(
+        "<b>Route to the Fight:</b><br>"
+        "The steps from where the backup save puts you to the fight. None is built in: nobody has measured one yet. "
+        "After the last step the program presses A until the fight begins, so end it in front of the Pokémon."
+    )
+    , FIGHT_TIME_LIMIT(
+        "<b>Longest Fight:</b><br>Reset when a fight takes longer than this.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        60s, 60min,
+        "12 min"
+    )
+    , MISSES_BEFORE_BALL(
+        "<b>Misses Before a Ball:</b><br>"
+        "Throw a ball after this many tries in a row without anything to lock on to. "
+        "A knocked out Pokémon cannot be locked on to, but one out of sight can't either: raise this when balls fly too early.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        1, 1, 5
     )
     , RIGHT_SCROLLS(
         "<b>" + STRING_POKEBALL + " Right-Scrolls:</b><br>"
@@ -133,6 +169,10 @@ StatsReset::StatsReset()
 
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(POKEMON);
+    PA_ADD_STATIC(STRONG_WILD_ONE_NOTES);
+    PA_ADD_OPTION(ROUTE);
+    PA_ADD_OPTION(FIGHT_TIME_LIMIT);
+    PA_ADD_OPTION(MISSES_BEFORE_BALL);
     PA_ADD_OPTION(RIGHT_SCROLLS);
     PA_ADD_OPTION(SCROLL_HOLD);
     PA_ADD_OPTION(SCROLL_RELEASE);
@@ -161,7 +201,8 @@ void StatsReset::on_config_value_changed(void* object){
         POKEMON == GiftPokemon::GENESECT ||
         POKEMON == GiftPokemon::MARSHADOW ||
         POKEMON == GiftPokemon::MELTAN ||
-        POKEMON == GiftPokemon::VOLCANION
+        POKEMON == GiftPokemon::VOLCANION ||
+        is_strong_wild_one()
     )
         ? ConfigOptionState::ENABLED
         : ConfigOptionState::HIDDEN;
@@ -172,9 +213,16 @@ void StatsReset::on_config_value_changed(void* object){
     )
         ? ConfigOptionState::ENABLED
         : ConfigOptionState::HIDDEN;
-    ConfigOptionState state_battle = (POKEMON == GiftPokemon::HOOPA)
+    ConfigOptionState state_battle = (POKEMON == GiftPokemon::HOOPA || is_strong_wild_one())
         ? ConfigOptionState::ENABLED
         : ConfigOptionState::HIDDEN;
+    ConfigOptionState state_strong_wild_one = is_strong_wild_one()
+        ? ConfigOptionState::ENABLED
+        : ConfigOptionState::HIDDEN;
+    STRONG_WILD_ONE_NOTES.set_visibility(state_strong_wild_one);
+    ROUTE.set_visibility(state_strong_wild_one);
+    FIGHT_TIME_LIMIT.set_visibility(state_strong_wild_one);
+    MISSES_BEFORE_BALL.set_visibility(state_strong_wild_one);
     RIGHT_SCROLLS.set_visibility(state_ball);
     SCROLL_HOLD.set_visibility(state_ball);
     SCROLL_RELEASE.set_visibility(state_ball);
@@ -308,6 +356,55 @@ static void reset_to_backup_save(
     );
 }
 
+bool StatsReset::is_strong_wild_one() const{
+    switch (POKEMON){
+    case GiftPokemon::XERNEAS:
+    case GiftPokemon::YVELTAL:
+    case GiftPokemon::ZYGARDE:
+    case GiftPokemon::DIANCIE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool StatsReset::fight_strong_wild_one(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    const std::optional<RouteFailure> failure = run_route(ROUTE.snapshot(), make_route_hooks(env.console, context, LANGUAGE));
+    if (failure){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::NO_ERROR_REPORT,
+            std::format("Route to the Fight, step {}: {}", failure->step, failure->reason),
+            env.console
+        );
+    }
+    const FightEnd end = fight_and_catch(
+        env, env.console, context,
+        BATTLE_AI,
+        BallThrowOptions{
+            .right_scrolls = RIGHT_SCROLLS,
+            .scroll_hold = SCROLL_HOLD,
+            .scroll_release = SCROLL_RELEASE,
+            .after_throw = POST_THROW_WAIT,
+        },
+        MISSES_BEFORE_BALL, FIGHT_TIME_LIMIT
+    );
+    switch (end){
+    case FightEnd::AFTER_BALL:
+        return true;
+    case FightEnd::LOST:
+    case FightEnd::TIME_UP:
+        return false;
+    case FightEnd::NEVER_BEGAN:
+    case FightEnd::STUCK:
+        break;
+    }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::NO_ERROR_REPORT,
+        std::string("Stats Reset: ") + to_string(end) + ". Check the end of the route.",
+        env.console
+    );
+}
+
 void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
 
@@ -316,10 +413,54 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
     StatsReset_Descriptor::Stats& stats = env.current_stats<StatsReset_Descriptor::Stats>();
 
+    //  AIPlaysAll: for Xerneas and the others. Neither goes on for hours for nothing.
+    constexpr size_t MOST_ERRORS_IN_A_ROW = 5;
+    constexpr size_t MOST_FIGHTS_WITHOUT_A_CATCH = 25;
+    size_t errors_in_a_row = 0;
+    size_t fights_without_a_catch = 0;
+    SameRatings same_ratings;
+    if (is_strong_wild_one()){
+        check_route(ROUTE.snapshot(), env.console, LANGUAGE);
+    }
+
     VideoSnapshot screen;
     while (true){
         env.update_stats();
         context.wait_for_all_requests();
+
+        if (fights_without_a_catch >= MOST_FIGHTS_WITHOUT_A_CATCH){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT,
+                std::format(
+                    "{} fights in a row without a catch in the top left slot of the box. "
+                    "Check that the slot is free, that the party is full and that your team can win.",
+                    fights_without_a_catch
+                ),
+                env.console
+            );
+        }
+        if (is_strong_wild_one()){
+            bool caught = false;
+            try{
+                caught = fight_strong_wild_one(env, context);
+                errors_in_a_row = 0;
+            }catch (OperationFailedException& e){
+                errors_in_a_row++;
+                stats.errors++;
+                env.log_error(e.message());
+                if (errors_in_a_row >= MOST_ERRORS_IN_A_ROW){
+                    throw;
+                }
+            }
+            if (!caught){
+                if (errors_in_a_row == 0){
+                    stats.catch_fail++;
+                    fights_without_a_catch++;
+                }
+                reset_to_backup_save(env, context, stats.errors);
+                continue;
+            }
+        }
 
         if (POKEMON == GiftPokemon::FLOETTE || POKEMON == GiftPokemon::MAGEARNA){
             // fly to Quasartico Inc.
@@ -614,7 +755,7 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         }
 
         context.wait_for_all_requests();
-        {
+        if (!is_strong_wild_one()){
             BlackScreenOverWatcher detector;
             OverworldPartySelectionWatcher overworld(COLOR_WHITE, &env.console.overlay());
             RunFromBattleWatcher battle_menu(COLOR_GREEN, &env.console.overlay(), 10ms);
@@ -669,6 +810,25 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             IvJudgeReaderScope reader(env.console, LANGUAGE);
             screen = env.console.video().snapshot();
             IvJudgeReader::Results results = reader.read(env.console, screen);
+            if (is_strong_wild_one()){
+                if (nothing_was_read(results)){
+                    env.log_info("No catch in the top left slot of the box.", COLOR_PURPLE);
+                    stats.catch_fail++;
+                    fights_without_a_catch++;
+                    pbf_mash_button(context, BUTTON_B, 3s);
+                    reset_to_backup_save(env, context, stats.errors);
+                    continue;
+                }
+                fights_without_a_catch = 0;
+                if (same_ratings.add(results)){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::NO_ERROR_REPORT,
+                        "Four catches in a row have the same stats, so a reset does not change them. "
+                        "Make a new backup save before the fight, and check that it is not from after the catch.",
+                        env.console
+                    );
+                }
+            }
             bool ok = true;
             ok &= HP.matches(stats.errors, results.hp);
             ok &= ATTACK.matches(stats.errors, results.attack);

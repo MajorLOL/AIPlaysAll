@@ -22,6 +22,7 @@
 #include "Programs/NonShinyHunting/PokemonLZA_WeatherFinder.h"
 #include "Programs/Farming/PokemonLZA_HyperspaceRewardReset.h"
 #include "Programs/Farming/PokemonLZA_DonutMaker.h"
+#include "Programs/NonShinyHunting/PokemonLZA_NewSpeciesFinder.h"
 
 //  Trading
 
@@ -33,6 +34,7 @@
 #include "Programs/Farming/PokemonLZA_FriendshipFarmer.h"
 #include "Programs/Farming/PokemonLZA_InPlaceCatcher.h"
 #include "Programs/Farming/PokemonLZA_WigglytuffFarmer.h"
+#include "Programs/Farming/PokemonLZA_RoyaleFarmer.h"
 
 //  Shiny Hunting
 #include "Programs/ShinyHunting/PokemonLZA_AutoFossil.h"
@@ -43,6 +45,7 @@
 #include "Programs/ShinyHunting/PokemonLZA_WildZoneCafe.h"
 #include "Programs/ShinyHunting/PokemonLZA_ShinyHunt_FlySpotReset.h"
 #include "Programs/ShinyHunting/PokemonLZA_ShinyHunt_HyperspaceHunter.h"
+#include "Programs/ShinyHunting/PokemonLZA_ShinyHunt_OwnRoute.h"
 #include "Programs/ShinyHunting/PokemonLZA_ShinyHunt_HyperspaceLegendary.h"
 #include "Programs/ShinyHunting/PokemonLZA_ShuttleRun.h"
 #include "Programs/ShinyHunting/PokemonLZA_SewerHunter.h"
@@ -59,6 +62,7 @@
 #include "Programs/AutoStory/PokemonLZA_AutoStory.h"
 #include "Programs/Pilot/PokemonLZA_FollowStory.h"
 #include "Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h"
+#include "Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -88,6 +92,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
     ret.emplace_back(make_SingleSwitchProgram<FollowStory>());
     ret.emplace_back(make_SingleSwitchProgram<ClaimMysteryGift>());
+    ret.emplace_back(make_SingleSwitchProgram<ClaimVivillonProfiles>());
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<ClothingBuyer>());
@@ -96,6 +101,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<PostKillCatcher>());
     ret.emplace_back(make_SingleSwitchProgram<BoxSorter>());
     ret.emplace_back(make_SingleSwitchProgram<WeatherFinder>());
+    ret.emplace_back(make_SingleSwitchProgram<NewSpeciesFinder>());
     ret.emplace_back(make_SingleSwitchProgram<HyperspaceRewardReset>());
     ret.emplace_back(make_SingleSwitchProgram<DonutMaker>());
     if (IS_BETA_VERSION){
@@ -108,6 +114,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<FriendshipFarmer>());
     ret.emplace_back(make_SingleSwitchProgram<InPlaceCatcher>());
     ret.emplace_back(make_SingleSwitchProgram<WigglytuffFarmer>());
+    ret.emplace_back(make_SingleSwitchProgram<RoyaleFarmer>());
     if (IS_BETA_VERSION){
     }
 
@@ -122,13 +129,12 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_HelioptileHunter>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_HyperspaceLegendary>());
     ret.emplace_back(make_SingleSwitchProgram<LZA_TurboMacro>());
-    if (IS_BETA_VERSION){
-        ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_ShuttleRun>());
-    }
-    if (STATIC_GLOBALS.DEVELOPER_MODE){
-        ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_HyperspaceHunter>());
-        ret.emplace_back(make_SingleSwitchProgram<BeldumHunter>());
-    }
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_ShuttleRun>());
+    //  AIPlaysAll: a route of the player's own. The two below it were in
+    //  developer mode only.
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_OwnRoute>());
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHunt_HyperspaceHunter>());
+    ret.emplace_back(make_SingleSwitchProgram<BeldumHunter>());
 
 //    ret.emplace_back("---- Non-Shiny Hunting ----");
     if (IS_BETA_VERSION){
