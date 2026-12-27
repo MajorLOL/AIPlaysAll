@@ -14,7 +14,7 @@ Windows is the main platform; Linux (AppImage) and macOS (Apple Silicon, not sig
 
 ## Start here
 
-1. **Download** `AIPlaysAll-Windows.zip` from [releases](https://github.com/MajorLOL/AIPlaysAll/releases), unzip it into a folder of its own and run `AIPlaysAll.exe`. Take the [latest release](https://github.com/MajorLOL/AIPlaysAll/releases/latest): the stable build, or the newest beta while there is no stable build yet ([which build](#which-build-to-take)).
+1. **Download** `AIPlaysAll-Windows.zip` from [releases](https://github.com/MajorLOL/AIPlaysAll/releases), unzip it into a folder of its own and run `AIPlaysAll.exe` (Windows 10 version 1809 or newer, 64-bit). Take the [latest release](https://github.com/MajorLOL/AIPlaysAll/releases/latest): the stable build, or the newest beta while there is no stable build yet ([which build](#which-build-to-take)).
 2. **Follow the setup** at the first start: language, console, board, game.
 3. **Read the [quick start for testers](docs/QUICKSTART.md)**: the setup, a first program and how to report a problem, on one page.
 
