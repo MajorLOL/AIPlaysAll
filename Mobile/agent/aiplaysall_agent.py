@@ -165,9 +165,9 @@ AUDIO_FIRST_SOUND_SECONDS = 12
 
 #  The apps that /v1/app may close and start: the Pokemon GO of the Play Store and the other stores.
 APP_PACKAGE = re.compile(r"^com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60}\Z")
-#  The other games that AIPlaysAll has programs for: Arknights and Azur Lane (the English ones, whose words the programs read) and
-#  Fate/Grand Order (each region is an app of its own). The same list is in AIPlaysAll_PhoneUsb.cpp.
-OTHER_GAMES = re.compile(r"^com\.(YoStarEN\.(Arknights|AzurLane)"
+#  The other games that AIPlaysAll has programs for: Arknights and Azur Lane (the English ones, whose words the programs read),
+#  Arknights: Endfield and Fate/Grand Order (each region is an app of its own). The same list is in AIPlaysAll_PhoneUsb.cpp.
+OTHER_GAMES = re.compile(r"^com\.(YoStarEN\.(Arknights|AzurLane)|gryphline\.endfield\.gp"
                          r"|(aniplex\.fategrandorder|bilibili\.fatego|komoe\.fgomycard|netmarble\.fgok)[A-Za-z0-9._]{0,40})\Z")
 APP_ACTIONS = ("stop", "start", "state", "end", "list", "games")
 APP_MAIN = "com.nianticlabs.pokemongo"      #  the Play Store version: always first in the list

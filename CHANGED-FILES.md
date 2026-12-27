@@ -551,6 +551,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-esp32s3.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-pico.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/widgets.qss`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/arknights-maps.txt`, `Resources/lang/*/arknights-ai.json`, `arknights-operators.json`, `arknights-script.json`, `arknights-workshop.json`, `discord-live-log.json`, `endfield.json`, `phone-game-window.json`, `docs/ARKNIGHTS-SCRIPTS.md` (27 December 2026)
 - A `SerialPrograms/Source/AIPlaysAll/Tools/TutorialFilms.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/make_films.sh`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/tutorial_audio.py`
@@ -1512,6 +1513,40 @@ AIPlaysAll's own:
 ## Shiny Jirachi, the Celebi of Colosseum, and a 3DS or DS with boards built in (27 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_PokemonAgetoCelebi.cpp`, `AIPlaysAll_PokemonAgetoCelebi.h`, `AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h`, `AIPlaysAll_PokemonWishmaker.cpp`, `AIPlaysAll_PokemonWishmaker.h`, `AIPlaysAll_PokemonWishmakerPrograms.cpp`, `AIPlaysAll_PokemonWishmakerPrograms.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AntiCheat.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AntiCheat.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsAI.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsAI.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattle.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattle.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattleCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattleTools.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattleTools.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsFight.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsMap.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsMap.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsOperators.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsOperators.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsOperatorsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsScript.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsScript.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshopCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DiscordLog.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DiscordLog.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DiscordLog_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Endfield.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Endfield.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow_Test.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhonePlay.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhonePlayCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WindowMouse.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WindowMouse.h`
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/Poke-Controller-Modified-Extension-MIT.txt`, `Resources/lang/*/jirachi-celebi-ds.json`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_WindowVideo.cpp`, `AIPlaysAll_WindowVideo.h`, `ClaudePlays/ClaudePlays_Games.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp` (a line each)
@@ -1521,6 +1556,7 @@ AIPlaysAll's own:
 
 - A `SerialPrograms/Source/AIPlaysAll/FateGrandOrder/` (`FateGrandOrder.cpp`, `FateGrandOrder.h`, `FateGrandOrder_Bot.cpp`, `FateGrandOrder_Bot.h`, `FateGrandOrder_Command.cpp`, `FateGrandOrder_Command.h`, `FateGrandOrder_PictureList.cpp`, `FateGrandOrder_Places.h`, `FateGrandOrder_Tests.cpp`, `FateGrandOrder_Tests.h`, `FateGrandOrder_Vision.cpp`, `FateGrandOrder_Vision.h`)
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/FGA-MIT.txt`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Arknights-Tile-Pos-MIT.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/fate-grand-order.json`
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`

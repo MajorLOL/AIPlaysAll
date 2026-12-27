@@ -45,6 +45,7 @@
 #include <QUrlQuery>
 #include <QVBoxLayout>
 #include "Common/Cpp/Color.h"
+#include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
@@ -65,6 +66,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_DiscordCleanup.h"
+#include "AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll_DirectStream.h"
@@ -329,6 +331,14 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , LIVE_LOG(
+        "<b>The live log of the program that runs:</b><br>The lines of the log, as the Watch page shows them: at most "
+        "once a minute, and the rest when the program ends. Of a busy minute only the newest lines, with how many were "
+        "left out. Keys, tokens and the name of your Windows account are taken out, but whoever sees the channel reads "
+        "along. Never pings. Only to a Discord webhook with the tag Log (not to Notifs): give it a channel of its own.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(STREAM);
@@ -341,6 +351,7 @@ MessagesOption::MessagesOption()
     PA_ADD_OPTION(PARTS);
     PA_ADD_OPTION(PARTS_LIMIT);
     PA_ADD_OPTION(UPDATES);
+    PA_ADD_OPTION(LIVE_LOG);
 }
 
 DiscordOption::DiscordOption()
@@ -1756,6 +1767,14 @@ void story_stop_test_log(const QString& path){
         " in the folder of AIPlaysAll (Copy for AI on the programs page gives the same)");
 }
 
+void program_started(const std::string& title){
+    if (is_test_run()){
+        return;
+    }
+    const QString installation = this_installation();
+    DiscordLog::program_started(installation.isEmpty() ? title : title + " (" + installation.toStdString() + ")");
+}
+
 void program_ended(
     const std::string& title, ProgramEnd end, const std::string& reason,
     const std::string& stats, int64_t ran_ms, bool own_message
@@ -1763,6 +1782,8 @@ void program_ended(
     if (is_test_run()){
         return;
     }
+    //  The last lines of its log, after the message about the end (if there is one).
+    ScopeExit last_lines([]{ DiscordLog::program_ended(); });
     const char* what = end == ProgramEnd::FINISHED ? "finished" : end == ProgramEnd::STOPPED ? "stopped" : "stopped by an error";
     if (!discord_settings().MESSAGES.ENDS){
         return;
@@ -2037,6 +2058,8 @@ void start(){
         note(text, problem);
         global_logger_tagged().log(text, problem ? COLOR_ORANGE : COLOR_BLUE);
     });
+    //  (Not in the log: what is in there would be sent.)
+    DiscordLog::start(note);
 }
 
 
@@ -2385,6 +2408,10 @@ QWidget* channels_page(QWidget* parent){
     QLabel* no_updates = label(page, "ppAssistantSmall", QString());
     no_updates->setVisible(false);
     layout->addWidget(no_updates);
+    //  Said while the live log is on, but no webhook would take it.
+    QLabel* no_log = label(page, "ppAssistantSmall", QString());
+    no_log->setVisible(false);
+    layout->addWidget(no_log);
 
     section(page, layout, "A webhook for a channel");
     layout->addWidget(label(page, "ppCardText",
@@ -2428,6 +2455,9 @@ QWidget* channels_page(QWidget* parent){
     ));
     layout->addWidget(label(page, "ppCardText",
         "Updates: a newer build of AIPlaysAll is out (once per build)."
+    ));
+    layout->addWidget(label(page, "ppCardText",
+        "Log: the live log of the program that runs, once its option below is on. Notifs does not get it."
     ));
     layout->addWidget(label(page, "ppCardText",
         "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\n"
@@ -2510,7 +2540,7 @@ QWidget* channels_page(QWidget* parent){
         }
     });
 
-    const auto refresh = [state, help, no_updates, phone, phone_steps, phone_help]{
+    const auto refresh = [state, help, no_updates, no_log, phone, phone_steps, phone_help]{
         const QString topic = phone_topic();
         phone->setVisible(topic.isEmpty());
         phone_steps->setVisible(!topic.isEmpty());
@@ -2530,6 +2560,11 @@ QWidget* channels_page(QWidget* parent){
             ? tr_ui("No webhook has the tag Updates or Notifs: a newer build of AIPlaysAll is not said in Discord. Add Updates to the tags of a channel's webhook.")
             : QString());
         no_updates->setVisible(missing);
+        const bool no_channel = discord_settings().MESSAGES.LIVE_LOG && !DiscordLog::has_webhook();
+        no_log->setText(no_channel
+            ? tr_ui("The live log goes nowhere yet: no Discord webhook that is on has the tag Log. Add Log to the tags of a channel's webhook.")
+            : QString());
+        no_log->setVisible(no_channel);
     };
     refresh();
     QObject::connect(phone, &QPushButton::clicked, page, [refresh](bool){

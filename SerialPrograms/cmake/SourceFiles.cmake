@@ -1684,13 +1684,35 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.h
     Source/AIPlaysAll/AIPlaysAll_Android.cpp
     Source/AIPlaysAll/AIPlaysAll_Android.h
+    Source/AIPlaysAll/AIPlaysAll_AntiCheat.cpp
+    Source/AIPlaysAll/AIPlaysAll_AntiCheat.h
     Source/AIPlaysAll/AIPlaysAll_Arknights.cpp
     Source/AIPlaysAll/AIPlaysAll_Arknights.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsAI.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsAI.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsBattle.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsBattle.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsBattleCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsBattleTools.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsBattleTools.h
     Source/AIPlaysAll/AIPlaysAll_ArknightsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsFight.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsMap.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsMap.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsOperators.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsOperators.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsOperatorsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.h
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsScript.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsScript.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshopCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_AzurLane.cpp
     Source/AIPlaysAll/AIPlaysAll_AzurLane.h
     Source/AIPlaysAll/AIPlaysAll_AzurLaneCheck.cpp
@@ -1761,6 +1783,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Discord.h
     Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp
     Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h
+    Source/AIPlaysAll/AIPlaysAll_Endfield.cpp
+    Source/AIPlaysAll/AIPlaysAll_Endfield.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_OpenH264.cpp
@@ -1862,8 +1886,13 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.h
     Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow_Test.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
+    Source/AIPlaysAll/AIPlaysAll_PhonePlay.h
+    Source/AIPlaysAll/AIPlaysAll_PhonePlayCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.h
     Source/AIPlaysAll/AIPlaysAll_PhoneUsb.cpp
@@ -2099,11 +2128,16 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DiscordCleanup.cpp
     Source/AIPlaysAll/AIPlaysAll_DiscordCleanup.h
     Source/AIPlaysAll/AIPlaysAll_DiscordCleanup_Tests.cpp
+    Source/AIPlaysAll/AIPlaysAll_DiscordLog.cpp
+    Source/AIPlaysAll/AIPlaysAll_DiscordLog.h
+    Source/AIPlaysAll/AIPlaysAll_DiscordLog_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.cpp
     Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.h
     Source/AIPlaysAll/AIPlaysAll_OtherWebhooks_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
+    Source/AIPlaysAll/AIPlaysAll_WindowMouse.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowMouse.h
     Source/AIPlaysAll/AIPlaysAll_WindowPicture.cpp
     Source/AIPlaysAll/AIPlaysAll_WindowPicture.h
     Source/AIPlaysAll/AIPlaysAll_WindowPlace.cpp

@@ -397,6 +397,9 @@ void ProgramSession::run_program(){
         //  AIPlaysAll: for the card of the stream while no program plays
         //  (AIPlaysAll_StoryProgress.h, program_run()).
         AIPlaysAll::program_run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
+        //  AIPlaysAll: its live log in Discord, when that is on
+        //  (AIPlaysAll_DiscordLog.h).
+        AIPlaysAll::Discord::program_started(m_descriptor.category() + ": " + m_descriptor.display_name());
         //  AIPlaysAll: which parts of it fail (AIPlaysAll_PartCounts.h).
         AIPlaysAll::PartCounts::run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
         AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;

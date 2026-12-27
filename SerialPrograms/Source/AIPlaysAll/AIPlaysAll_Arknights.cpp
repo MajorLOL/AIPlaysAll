@@ -5,19 +5,22 @@
  *
  */
 
-#include <atomic>
+#include <QDateTime>
+#include <QDir>
 #include "Common/Cpp/CancellableScope.h"
-#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/EditableTableOption.h"
+#include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
-#include "Common/Cpp/Options/StaticTextOption.h"
-#include "CommonFramework/Globals.h"
+#include "Common/Cpp/Options/TextEditOption.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
-#include "CommonFramework/ProgramStats/StatsTracking.h"
-#include "CommonFramework/Tools/ProgramEnvironment.h"
-#include "ComputerPrograms/ComputerProgram.h"
+#include "CommonTools/Options/StringSelectOption.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
-#include "AIPlaysAll_StuckWatch.h"
-#include "AIPlaysAll_ArknightsPlay.h"
+#include "AIPlaysAll_ArknightsAI.h"
+#include "AIPlaysAll_ArknightsBattle.h"
+#include "AIPlaysAll_ArknightsOperators.h"
+#include "AIPlaysAll_ArknightsProgram.h"
+#include "AIPlaysAll_ArknightsWorkshop.h"
 #include "AIPlaysAll_Arknights.h"
 
 namespace PokemonAutomation{
@@ -29,121 +32,48 @@ using namespace PhoneGame;
 namespace{
 
 
-const char* const LIST_NAME = "Arknights";
-
-const char* const SETUP =
-    "<b>Experimental:</b> new, and not tried on a phone yet. Stay with it the first time, and tell us how it goes.<br>"
-    "<b>A program that plays for you is most likely against the rules of Arknights</b> and can get the account "
-    "suspended: use a spare account, at your own risk.<br>"
-    "<b>What it needs:</b> an Android phone on this computer's USB (the setup, console \"Android phone\") with the "
-    "English version of Arknights, signed in, and its standard home screen (no other theme).<br>"
-    "<b>It never spends</b> Originite Prime, Orundum or money.";
-
-
-struct ArknightsStats : public StatsTracker{
-    ArknightsStats()
-        : battles(m_stats["Battles"])
-        , lost(m_stats["Lost"])
-        , recruited(m_stats["Recruited"])
-        , hired(m_stats["Hired"])
-        , collected(m_stats["Collected"])
-        , potions(m_stats["Potions"])
-    {
-        m_display_order.emplace_back("Battles");
-        m_display_order.emplace_back("Lost", HIDDEN_IF_ZERO);
-        m_display_order.emplace_back("Recruited");
-        m_display_order.emplace_back("Hired");
-        m_display_order.emplace_back("Collected");
-        m_display_order.emplace_back("Potions", HIDDEN_IF_ZERO);
-    }
-
-    std::atomic<uint64_t>& battles;
-    std::atomic<uint64_t>& lost;
-    std::atomic<uint64_t>& recruited;
-    std::atomic<uint64_t>& hired;
-    std::atomic<uint64_t>& collected;
-    std::atomic<uint64_t>& potions;
-};
-
-void count(ProgramEnvironment& env, Event event){
-    ArknightsStats& stats = env.current_stats<ArknightsStats>();
-    switch (event){
-    case Event::BATTLE_WON:     stats.battles++;    break;
-    case Event::BATTLE_LOST:    stats.lost++;       break;
-    case Event::RECRUITED:      stats.recruited++;  break;
-    case Event::HIRED:          stats.hired++;      break;
-    case Event::COLLECTED:      stats.collected++;  break;
-    case Event::POTION:         stats.potions++;    break;
-    case Event::STILL_BUSY:
-        //  A battle takes minutes: not stuck.
-        note_run_progress();
-        return;
-    }
-    env.update_stats();
-}
-
-PhoneOptions phone_options(){
-    PhoneOptions options;
-    options.game = LIST_NAME;
-    options.package = PACKAGE;
-    return options;
-}
-
-
-class ArknightsDescriptor : public ComputerProgramDescriptor{
-public:
-    using Make = std::unique_ptr<ComputerProgramInstance> (*)();
-
-    ArknightsDescriptor(const std::string& identifier, const std::string& name, const std::string& description, Make make)
-        : ComputerProgramDescriptor(identifier, LIST_NAME, name, "", description, PanelQualityStanding::EXPERIMENTAL)
-        , m_make(make)
-    {}
-    virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override{
-        return m_make();
-    }
-    virtual std::unique_ptr<StatsTracker> make_stats() const override{
-        return std::make_unique<ArknightsStats>();
-    }
-
-private:
-    const Make m_make;
-};
-
-
-//  What the three programs have in common.
-class ArknightsProgram : public ComputerProgramInstance{
-protected:
-    explicit ArknightsProgram(const char* about)
-        : SETUP_TEXT(SETUP)
-        , ABOUT_TEXT(about)
-        , DOWNLOAD(
-            "<b>Let the game download its data:</b><br>After an update the game asks this before it opens. Off: the "
-            "program stops there. Have the phone on Wi-Fi.",
-            LockMode::LOCK_WHILE_RUNNING,
-            true
-        )
-    {
-        PA_ADD_OPTION(SETUP_TEXT);
-        PA_ADD_OPTION(ABOUT_TEXT);
-    }
-
-    void play(ProgramEnvironment& env, CancellableScope& scope, const std::function<void(AgentPhone&, ArknightsPlayer&)>& what) const{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Arknights, experimental)", COLOR_BLUE);
-        AgentPhone phone(env, scope, phone_options());
-        PlayOptions options;
-        options.download = DOWNLOAD;
-        options.happened = [&env](Event event){ count(env, event); };
-        ArknightsPlayer player(phone, std::move(options));
-        play_program([&]{ what(phone, player); });
-    }
-
-    StaticTextOption SETUP_TEXT;
-    StaticTextOption ABOUT_TEXT;
-    BooleanCheckBoxOption DOWNLOAD;
-};
-
-
 //  ---- The daily round
+
+//  What to make in the Workshop: chosen from the names that the game has.
+class WorkshopRow : public EditableTableRow{
+public:
+    explicit WorkshopRow(EditableTableOption& parent_table)
+        : EditableTableRow(parent_table)
+        , item(workshop_database(), LockMode::LOCK_WHILE_RUNNING, "Skill Summary - 2")
+        , times(LockMode::LOCK_WHILE_RUNNING, 1, 1, 99)
+    {
+        PA_ADD_OPTION(item);
+        PA_ADD_OPTION(times);
+    }
+    virtual std::unique_ptr<EditableTableRow> clone() const override{
+        std::unique_ptr<WorkshopRow> ret = std::make_unique<WorkshopRow>(parent());
+        ret->item.set_by_index(item.index());
+        ret->times.set(times);
+        return ret;
+    }
+
+    StringSelectCell item;
+    SimpleIntegerCell<uint16_t> times;
+};
+class WorkshopTable : public EditableTableOption_t<WorkshopRow>{
+public:
+    WorkshopTable()
+        : EditableTableOption_t<WorkshopRow>(
+            "<b>What to make in the Workshop:</b><br>From top to bottom, each at most this many times a run.",
+            LockMode::LOCK_WHILE_RUNNING
+        )
+    {}
+    virtual std::vector<std::string> make_header() const override{
+        return {"Material", "Times"};
+    }
+    std::vector<WorkshopWish> wishes() const{
+        std::vector<WorkshopWish> ret;
+        for (const std::unique_ptr<WorkshopRow>& row : copy_snapshot()){
+            ret.push_back(WorkshopWish{row->item.slug(), (int)row->times});
+        }
+        return ret;
+    }
+};
 
 class DailyRound : public ArknightsProgram{
 public:
@@ -165,6 +95,11 @@ public:
             "left for you to choose. With this on, one with Senior Operator too.",
             LockMode::LOCK_WHILE_RUNNING, false
         )
+        , WORKSHOP(
+            "<b>Workshop:</b><br>Make the materials of the list below in the Workshop of your Base. It stops when the "
+            "materials, the LMD or the Morale of its operator run out.",
+            LockMode::LOCK_WHILE_RUNNING, false
+        )
         , STAGE(
             "<b>Use up the Sanity:</b><br>Repeat the stage you played last (\"To the most recent stage\") with Auto "
             "Deploy until the Sanity is used up. Without potions.",
@@ -178,6 +113,8 @@ public:
         PA_ADD_OPTION(CREDITS);
         PA_ADD_OPTION(RECRUIT);
         PA_ADD_OPTION(LEAVE_SENIOR);
+        PA_ADD_OPTION(WORKSHOP);
+        PA_ADD_OPTION(WORKSHOP_LIST);
         PA_ADD_OPTION(STAGE);
         PA_ADD_OPTION(MISSIONS);
         PA_ADD_OPTION(DOWNLOAD);
@@ -185,13 +122,19 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        play(env, scope, [&](AgentPhone& phone, ArknightsPlayer& player){
+        play(env, scope, [&](Host& phone, ArknightsPlayer& player){
             RoundOptions round;
             round.base = BASE;
             round.friends = FRIENDS;
             round.credits = CREDITS;
             round.recruit = RECRUIT;
             round.recruitment.leave_senior = LEAVE_SENIOR;
+            if (WORKSHOP){
+                round.workshop = WORKSHOP_LIST.wishes();
+                if (round.workshop.empty()){
+                    phone.log("Workshop: nothing is chosen in the list, so nothing is made.", COLOR_ORANGE);
+                }
+            }
             round.stage = STAGE;
             round.missions = MISSIONS;
             player.start();
@@ -214,6 +157,8 @@ private:
     BooleanCheckBoxOption CREDITS;
     BooleanCheckBoxOption RECRUIT;
     BooleanCheckBoxOption LEAVE_SENIOR;
+    BooleanCheckBoxOption WORKSHOP;
+    WorkshopTable WORKSHOP_LIST;
     BooleanCheckBoxOption STAGE;
     BooleanCheckBoxOption MISSIONS;
     BooleanCheckBoxOption CLOSE_GAME;
@@ -246,7 +191,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        play(env, scope, [&](AgentPhone&, ArknightsPlayer& player){
+        play(env, scope, [&](Host&, ArknightsPlayer& player){
             StageOptions options;
             options.times = (int)TIMES;
             options.potions = (int)POTIONS;
@@ -257,6 +202,148 @@ public:
 private:
     SimpleIntegerOption<uint32_t> TIMES;
     SimpleIntegerOption<uint32_t> POTIONS;
+};
+
+
+//  ---- Battles by a script
+
+class ScriptText : public TextEditOption{
+public:
+    ScriptText()
+        : TextEditOption(
+            "<b>The script:</b><br>One order a line, such as: deploy Myrtle 4,3 right. All of them are in "
+            "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/ARKNIGHTS-SCRIPTS.md\">the guide to the scripts</a>.",
+            LockMode::LOCK_WHILE_RUNNING,
+            "",
+            "stage 1-7\n"
+            "deploy Fang 5,4 right\n"
+            "at 5 kills: deploy Kroos 4,3 right\n"
+            "always skill Kroos"
+        )
+    {}
+    Script script() const{ return read_script(QString::fromStdString(*this)); }
+};
+
+enum class ScriptWork{
+    PLAY,
+    TILES,
+};
+
+class BattleScript : public ArknightsProgram{
+public:
+    BattleScript()
+        : ArknightsProgram(
+            "<b>What it does:</b> plays battles by a script that you write: who goes where and when, skills, retreats, and "
+            "the devices of a stage. For stages without Auto Deploy, for the first time and again.<br>"
+            "<b>First</b> choose the squad for the stage in the game, and open the map with the stage on it. With Auto Deploy on, "
+            "the program turns it off. A script without a line \"stage\" is for the screen as it is: a battle that is under way, "
+            "or a mode with rules of its own.<br>"
+            "<b>The tiles:</b> column,row, counted from the top left of the map. For the stages up to 2022 the program has the map; for "
+            "others it works out where the tiles are. \"Show the tiles\" draws their numbers on a picture."
+        )
+        , WORK(
+            "<b>What to do:</b>",
+            {
+                {ScriptWork::PLAY, "play", "Play the script"},
+                {ScriptWork::TILES, "tiles", "Show the tiles of the battle that is open"},
+            },
+            LockMode::LOCK_WHILE_RUNNING,
+            ScriptWork::PLAY
+        )
+        , TIMES(
+            "<b>How many times:</b><br>Win each stage of the script this many times. A script without a stage is played this many times.",
+            LockMode::LOCK_WHILE_RUNNING, 1, 1, 9999
+        )
+        , MOST_LOST(
+            "<b>Stop after this many lost battles:</b><br>For each stage.",
+            LockMode::LOCK_WHILE_RUNNING, 1, 1, 99
+        )
+    {
+        PA_ADD_OPTION(WORK);
+        PA_ADD_OPTION(SCRIPT);
+        PA_ADD_OPTION(TIMES);
+        PA_ADD_OPTION(MOST_LOST);
+        PA_ADD_OPTION(DOWNLOAD);
+    }
+
+    virtual std::string check_validity() const override{
+        const std::string error = ArknightsProgram::check_validity();
+        if (!error.empty() || WORK == ScriptWork::TILES){
+            return error;
+        }
+        const Script script = SCRIPT.script();
+        if (!script.mistakes.isEmpty()){
+            return script.mistakes.join("\n").toStdString();
+        }
+        if (script.stages.empty() || script.stages.front().orders.empty()){
+            return "The script has no orders yet.";
+        }
+        return std::string();
+    }
+
+    virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
+        play(env, scope, [&](Host& phone, ArknightsPlayer& player){
+            const Script script = SCRIPT.script();
+            if (WORK == ScriptWork::TILES){
+                show_tiles(phone, script);
+                return;
+            }
+            FightOptions options;
+            options.times = (int)TIMES;
+            options.most_lost = (int)MOST_LOST;
+            options.refuse = [](const Screen& screen, const QPoint& point){
+                return QString::fromStdString(Android::phone_touch_refusal(screen, point, *ai_preset().limits, Android::PhoneRules::all(false)));
+            };
+            int missed = 0;
+            for (const StageScript& stage : script.stages){
+                if (stage.stage.isEmpty()){
+                    for (int turn = 0; turn < options.times; turn++){
+                        missed += player.run_script(stage, options);
+                    }
+                    continue;
+                }
+                player.open_stage(stage.stage);
+                const FightResult result = player.fight(stage, options);
+                missed += result.missed;
+                phone.log(
+                    QString("Stage %1: %2 won, %3 lost").arg(stage.stage).arg(result.won).arg(result.lost)
+                        + (result.unknown > 0 ? QString(", %1 whose result was not seen.").arg(result.unknown) : QString(".")),
+                    result.lost + result.unknown > 0 ? COLOR_ORANGE : COLOR_BLUE
+                );
+            }
+            if (missed > 0){
+                phone.log(QString("The script is done. Orders that did not work out: %1. The log above says why.").arg(missed), COLOR_ORANGE);
+            }else{
+                phone.log("The script is done.", COLOR_GREEN);
+            }
+        });
+    }
+
+private:
+    static void show_tiles(Host& phone, const Script& script){
+        //  (A map that the script has is drawn as it is written there: to see whether it is right.)
+        Battle battle(phone, script.stages.empty() ? std::nullopt : script.stages.front().map, BattleRules());
+        if (!battle.there_is_one(20)){
+            throw GameStopped{"There is no battle on the screen. Start one, wait until there is enough DP for a card, and press Start again."};
+        }
+        const QImage tiles = battle.tiles_picture();
+        if (tiles.isNull()){
+            phone.keep_picture(phone.picture(), "tiles not found");
+            throw GameStopped{"The tiles could not be worked out. Wait until there is enough DP for a card that can stand on many tiles, and press Start again."};
+        }
+        const QString folder = QString::fromStdString(USER_FILE_PATH() + "Arknights");
+        const QString file = folder + "/Tiles-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png";
+        if (!QDir().mkpath(folder) || !tiles.save(file)){
+            throw GameStopped{"The picture could not be saved in " + folder + "."};
+        }
+        phone.log("For the script: " + battle.map()->text(), COLOR_BLUE);
+        phone.log("The picture with the tiles: " + file, COLOR_GREEN);
+    }
+
+    EnumDropdownOption<ScriptWork> WORK;
+    ScriptText SCRIPT;
+    SimpleIntegerOption<uint32_t> TIMES;
+    SimpleIntegerOption<uint32_t> MOST_LOST;
 };
 
 
@@ -291,7 +378,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        play(env, scope, [&](AgentPhone&, ArknightsPlayer& player){
+        play(env, scope, [&](Host&, ArknightsPlayer& player){
             RecruitOptions options;
             options.most = (int)MOST;
             options.leave_senior = LEAVE_SENIOR;
@@ -312,10 +399,49 @@ private:
 };
 
 
-template <typename Program>
-std::unique_ptr<ComputerProgramInstance> make(){
-    return std::make_unique<Program>();
-}
+//  ---- Who the player has
+
+class WriteOperatorList : public ArknightsProgram{
+public:
+    WriteOperatorList()
+        : ArknightsProgram(
+            "<b>What it does:</b> goes through the Operator page of the game and writes down who you have: name, stars, "
+            "class and level. Someone's Elite phase is filled in only where the level proves it (above level 80 is Elite 2 for a "
+            "6-star operator) and stays empty otherwise. Potential and skills are pictures in the game and are not in the list.<br>"
+            "<b>Where it goes:</b> to two files on this computer, a table (.csv) and a .json, in the folder \"Arknights\" "
+            "of the program's files. The log says where. The program never sends the list anywhere: upload it yourself where you want it."
+        )
+        , CLOSE_GAME("<b>Close the game at the end</b>", LockMode::LOCK_WHILE_RUNNING, false)
+    {
+        PA_ADD_OPTION(DOWNLOAD);
+        PA_ADD_OPTION(CLOSE_GAME);
+    }
+
+    virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
+        play(env, scope, [&](Host& phone, ArknightsPlayer& player){
+            player.start();
+            const OperatorList list = player.read_operators();
+            if (CLOSE_GAME){
+                phone.stop_app(PACKAGE);
+            }
+            if (list.not_read > 0){
+                phone.log(
+                    QString("Cards that could not be read, so not on the list: %1 (near %2).").arg(list.not_read).arg(list.near_those.join(", ")),
+                    COLOR_ORANGE
+                );
+            }
+            const QString folder = QString::fromStdString(USER_FILE_PATH() + "Arknights");
+            const QString saved = save_operators(list, folder, QDateTime::currentDateTime());
+            if (saved.isEmpty()){
+                throw GameStopped{"The list could not be saved in " + folder + "."};
+            }
+            phone.log(QString("%1 operators, saved as %2.csv and .json").arg(list.operators.size()).arg(saved), COLOR_GREEN);
+        });
+    }
+
+private:
+    BooleanCheckBoxOption CLOSE_GAME;
+};
 
 
 }   //  namespace
@@ -341,10 +467,21 @@ std::vector<PanelEntry> ArknightsList::make_panels() const{
         make<RepeatStage>
     ));
     ret.emplace_back(std::make_unique<ArknightsDescriptor>(
+        "AIPlaysAll:ArknightsBattleScript", "Battle Script",
+        "Plays battles by a script of yours: who is deployed where and when, with skills and retreats.",
+        make<BattleScript>
+    ));
+    ret.emplace_back(std::make_unique<ArknightsDescriptor>(
         "AIPlaysAll:ArknightsRecruit", "Recruit",
         "Hires who is ready and recruits again, with the tags that promise the most stars.",
         make<Recruit>
     ));
+    ret.emplace_back(std::make_unique<ArknightsDescriptor>(
+        "AIPlaysAll:ArknightsOperatorList", "Operator List",
+        "Writes down the operators you have, in a file on this computer.",
+        make<WriteOperatorList>
+    ));
+    ret.emplace_back(Android::make_phone_play(ai_preset()));
     return ret;
 }
 

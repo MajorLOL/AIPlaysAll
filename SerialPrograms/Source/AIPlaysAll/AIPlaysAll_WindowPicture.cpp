@@ -285,6 +285,22 @@ bool StillWindow::look(int width, int height, WallClock now){
 
 
 
+PictureBox place_on_canvas(const PictureBox& part, int canvas_width, int canvas_height){
+    PictureBox to{0, 0, canvas_width, canvas_height};
+    if (part.empty()){
+        return to;
+    }
+    const double shape = (double)part.width * canvas_height / ((double)part.height * canvas_width);
+    if (shape < 0.985){
+        to.width = std::max(1, (int)std::lround((double)part.width * canvas_height / part.height));
+        to.x = (canvas_width - to.width) / 2;
+    }else if (shape > 1.015){
+        to.height = std::max(1, (int)std::lround((double)part.height * canvas_width / part.width));
+        to.y = (canvas_height - to.height) / 2;
+    }
+    return to;
+}
+
 ImageRGB32 put_on_canvas(
     const RawPicture& picture, const PictureBox& part,
     size_t canvas_width, size_t canvas_height
@@ -301,15 +317,7 @@ ImageRGB32 put_on_canvas(
     //  Where it goes.
     const int canvas_w = (int)canvas_width;
     const int canvas_h = (int)canvas_height;
-    PictureBox to{0, 0, canvas_w, canvas_h};
-    const double shape = (double)box.width * canvas_h / ((double)box.height * canvas_w);
-    if (shape < 0.985){
-        to.width = std::max(1, (int)std::lround((double)box.width * canvas_h / box.height));
-        to.x = (canvas_w - to.width) / 2;
-    }else if (shape > 1.015){
-        to.height = std::max(1, (int)std::lround((double)box.height * canvas_w / box.width));
-        to.y = (canvas_h - to.height) / 2;
-    }
+    const PictureBox to = place_on_canvas(box, canvas_w, canvas_h);
     if (to.width < canvas_w || to.height < canvas_h){
         canvas.fill(0xff000000);
     }

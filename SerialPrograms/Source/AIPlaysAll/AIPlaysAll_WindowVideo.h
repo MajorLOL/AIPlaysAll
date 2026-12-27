@@ -29,6 +29,8 @@
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
 #include "CommonFramework/VideoPipeline/VideoSource.h"
+#include "AIPlaysAll_WindowPicture.h"
+#include "AIPlaysAll_WindowPlace.h"
 
 class QApplication;
 class QObject;
@@ -86,10 +88,26 @@ public:
         SHOWN,
     };
 
+    //  What a picture shows of which window, for a program that clicks in it
+    //  (AIPlaysAll_PhoneGameWindow.h). In pixels of the screen.
+    struct View{
+        //  nullptr: not known (not Windows, or its title bar was not measured).
+        WindowHandle window = nullptr;
+        //  What the program draws itself, without the title bar and the borders.
+        int width = 0;
+        int height = 0;
+        //  The part of that which is on the canvas.
+        PictureBox part;
+    };
+
     //  "resolution": 1280x720, or else 1920x1080 is made. "black_bars": black
     //  bars around a 16:9 game are cut off; not for a window of another shape
     //  (both screens of a 3DS), of which a part can be black for a while.
-    VideoSource_Window(Logger& logger, std::string title, Resolution resolution, bool black_bars = true);
+    //  "every": no more than one picture in this time.
+    VideoSource_Window(
+        Logger& logger, std::string title, Resolution resolution, bool black_bars = true,
+        std::chrono::milliseconds every = std::chrono::milliseconds(0)
+    );
     virtual ~VideoSource_Window();
 
     virtual Resolution current_resolution() const override{
@@ -115,12 +133,15 @@ public:
 
     State state() const{ return m_state.load(std::memory_order_acquire); }
 
+    //  The last picture, and what it shows.
+    VideoSnapshot snapshot_with_view(View& view);
+
 private:
     class Finder;   //  In the thread of the window: looks for the window.
     class Worker;   //  In a thread of its own: takes the pictures of it.
     class Display;
 
-    void publish(const VideoSnapshot& snapshot);
+    void publish(const VideoSnapshot& snapshot, const View& view);
     void no_picture(State state);
 
 private:
@@ -128,6 +149,7 @@ private:
     const std::string m_title;
     const Resolution m_resolution;
     const bool m_black_bars;
+    const std::chrono::milliseconds m_every;
     VideoFormatSet m_formats;
 
     std::atomic<State> m_state;
@@ -137,6 +159,7 @@ private:
 
     Mutex m_lock;
     VideoSnapshot m_last;
+    View m_view;
 
     std::unique_ptr<QObject> m_finder;
     QObject* m_worker = nullptr;

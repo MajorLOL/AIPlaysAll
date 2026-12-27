@@ -114,6 +114,8 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Gale of Darkness", 0xff4a3a86, 0xff8a8f9c},
         {"Colosseum",       0xffa85a24, 0xffc8a04a},
         {"Android",         0xff3da35d, 0xff3da35d},
+        //  (Before Arknights: its name has that word too.)
+        {"Endfield",        0xff34372f, 0xffe3cf2a},
         {"Arknights",       0xff2b2f36, 0xff22a7d0},
         {"Azur Lane",       0xff2f6fd0, 0xffe8b23a},
         {"Fate/Grand",      0xff1f3d7a, 0xffc9a24b},

@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 #include <QByteArray>
@@ -47,6 +49,8 @@
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_Mobile.h"
+#include "AIPlaysAll_PhoneGame.h"
+#include "AIPlaysAll_PhonePlay.h"
 #include "AIPlaysAll_PhoneRules.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Android.h"
@@ -112,24 +116,9 @@ void check_agent(Logger& logger, const MobileAgent& agent, MobileInfo& info){
 }
 
 
-//  The phone, worked through the agent, and its screen.
-class PhoneConsole : public PlayConsole{
+//  A phone that is played with touches.
+class TouchConsole : public PlayConsole{
 public:
-    //  "video": the live picture of the agent, or null for a screenshot each
-    //  time. "phone_width" x "phone_height": the screen as the agent says it
-    //  is (upright), for the live picture, which is smaller.
-    PhoneConsole(
-        CancellableScope& scope, const MobileAgent& agent, MobileVideo* video,
-        int phone_width, int phone_height, Language language
-    )
-        : m_scope(scope)
-        , m_agent(agent)
-        , m_video(video)
-        , m_phone_width(phone_width)
-        , m_phone_height(phone_height)
-        , m_language(language)
-    {}
-
     static const PadLayout& phone_layout(){
         static const PadLayout layout{
             "an Android phone (the program works it over USB with ADB: the screen is a touch "
@@ -148,6 +137,49 @@ public:
     virtual const PadLayout& layout() const override{
         return phone_layout();
     }
+
+    //  The screen as the last picture had it (0 before the first).
+    virtual int width() const = 0;
+    virtual int height() const = 0;
+
+    //  In pixels of that screen.
+    virtual void touch(int x, int y, int ms) = 0;
+    virtual void swipe(int x1, int y1, int x2, int y2, int ms) = 0;
+
+    //  For the rules (AIPlaysAll_PhoneRules.h): a new picture of the screen,
+    //  read twice, the button under (x, y) of the screen and the whole
+    //  screen. False: no picture came.
+    virtual bool read_for_rules(int x, int y, std::string& button, std::string& whole) = 0;
+    //  For the limits of a game: a new picture with the places of its text. Its
+    //  pixels can be larger than those of the screen (the live picture). Nothing:
+    //  no picture came.
+    virtual std::optional<PhoneGame::Screen> read_screen() = 0;
+
+    //  Something was done on the phone: the next picture must be one that came after it.
+    virtual void acted(){}
+};
+
+
+//  The phone, worked through the agent, and its screen.
+class PhoneConsole : public TouchConsole{
+public:
+    //  "video": the live picture of the agent, or null for a screenshot each
+    //  time. "phone_width" x "phone_height": the screen as the agent says it
+    //  is (upright), for the live picture, which is smaller. "reader": reads
+    //  text with its places (null: read_screen() does not work).
+    PhoneConsole(
+        CancellableScope& scope, const MobileAgent& agent, MobileVideo* video,
+        int phone_width, int phone_height, Language language, PhoneGame::Host* reader
+    )
+        : m_scope(scope)
+        , m_agent(agent)
+        , m_video(video)
+        , m_phone_width(phone_width)
+        , m_phone_height(phone_height)
+        , m_language(language)
+        , m_reader(reader)
+    {}
+
     virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
         //  A key of Android is a press, not a hold: each one once, then the
         //  rest of the time waited.
@@ -170,34 +202,27 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         QImage picture;
-        if (m_video != nullptr && live_picture(picture)){
-            //  The live picture is smaller than the screen: the screen, turned
-            //  as the picture is.
-            const bool wide = picture.width() > picture.height();
-            const int long_side = std::max(m_phone_width, m_phone_height);
-            const int short_side = std::min(m_phone_width, m_phone_height);
-            m_width = wide ? long_side : short_side;
-            m_height = wide ? short_side : long_side;
-        }else{
-            QString error;
-            if (!m_agent.screen(picture, &error) || picture.isNull()){
-                return false;
-            }
-            m_width = picture.width();
-            m_height = picture.height();
+        if (!take(picture)){
+            return false;
         }
         const ImageRGB32 frame = QImage_to_ImageRGB32(picture.convertToFormat(QImage::Format_ARGB32));
         use(frame);
         return true;
     }
     virtual std::string read_text(const ImageViewRGB32& picture) override{
+        if (m_reader != nullptr){
+            const QImage image = to_QImage_owning(picture);
+            const PhoneGame::Screen words(image, m_reader->read(image));
+            std::string text;
+            for (const PhoneGame::TextLine& line : words.lines()){
+                text += line.text.toStdString() + "\n";
+            }
+            return text;
+        }
         return OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
     }
 
-    //  For the rules (AIPlaysAll_PhoneRules.h): a new picture of the screen,
-    //  read twice, the button under (x, y) of the screen and the whole
-    //  screen. False: no picture came.
-    bool read_for_rules(int x, int y, std::string& button, std::string& whole){
+    virtual bool read_for_rules(int x, int y, std::string& button, std::string& whole) override{
         const double fx = m_width > 1 ? (double)x / (double)(m_width - 1) : 0.5;
         const double fy = m_height > 1 ? (double)y / (double)(m_height - 1) : 0.5;
         return screen([&](const ImageViewRGB32& picture){
@@ -211,11 +236,18 @@ public:
         });
     }
 
-    //  The screen as the last picture had it (0 before the first).
-    int width() const{ return m_width; }
-    int height() const{ return m_height; }
+    virtual std::optional<PhoneGame::Screen> read_screen() override{
+        QImage picture;
+        if (m_reader == nullptr || !take(picture)){
+            return std::nullopt;
+        }
+        return PhoneGame::Screen(picture, m_reader->read(picture));
+    }
 
-    void touch(int x, int y, int ms){
+    virtual int width() const override{ return m_width; }
+    virtual int height() const override{ return m_height; }
+
+    virtual void touch(int x, int y, int ms) override{
         QString error;
         if (!m_agent.tap(x, y, ms, &error)){
             throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, "The touch did not reach the phone: " + error.toStdString());
@@ -223,7 +255,7 @@ public:
         m_scope.wait_for(std::chrono::milliseconds(ms));
         acted();
     }
-    void swipe(int x1, int y1, int x2, int y2, int ms){
+    virtual void swipe(int x1, int y1, int x2, int y2, int ms) override{
         QString error;
         if (!m_agent.swipe(x1, y1, x2, y2, ms, &error)){
             throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, "The swipe did not reach the phone: " + error.toStdString());
@@ -232,9 +264,7 @@ public:
         acted();
     }
 
-private:
-    //  After a touch or a key, the next picture must be one that came after it.
-    void acted(){
+    virtual void acted() override{
         if (m_video == nullptr){
             return;
         }
@@ -242,6 +272,28 @@ private:
         if (serial != 0){
             m_after = serial;
         }
+    }
+
+private:
+    //  The screen as it is now: the live picture, or a screenshot. False: none came.
+    bool take(QImage& picture){
+        if (m_video != nullptr && live_picture(picture)){
+            //  The live picture is smaller than the screen: the screen, turned
+            //  as the picture is.
+            const bool wide = picture.width() > picture.height();
+            const int long_side = std::max(m_phone_width, m_phone_height);
+            const int short_side = std::min(m_phone_width, m_phone_height);
+            m_width = wide ? long_side : short_side;
+            m_height = wide ? short_side : long_side;
+            return true;
+        }
+        QString error;
+        if (!m_agent.screen(picture, &error) || picture.isNull()){
+            return false;
+        }
+        m_width = picture.width();
+        m_height = picture.height();
+        return true;
     }
     //  The newest live picture that came after the last action, waited for a
     //  moment: as JPEG a still screen sends its picture again about once a
@@ -268,20 +320,84 @@ private:
     const int m_phone_width;
     const int m_phone_height;
     const Language m_language;
+    PhoneGame::Host* const m_reader;
     quint64 m_after = 0;
     int m_width = 0;
     int m_height = 0;
 };
 
 
-//  The tools of any game, a touch and a swipe.
-class PhoneGame : public Game{
+//  Any phone of AIPlaysAll_PhoneGame.h, for the tests.
+class HostConsole : public TouchConsole{
 public:
-    PhoneGame(Logger& logger, PhoneConsole& console, GameFacts facts, AnyGameOptions options, PhoneRules rules)
+    explicit HostConsole(PhoneGame::Host& phone)
+        : m_phone(phone)
+    {}
+    virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
+        for (const std::string& name : input.buttons){
+            if (name == "BACK"){
+                m_phone.back();
+            }
+        }
+        wait(duration);
+    }
+    virtual void mash(const std::string& name, std::chrono::milliseconds duration) override{
+        PadInput input;
+        input.buttons.push_back(name);
+        hold(input, duration);
+    }
+    virtual void wait(std::chrono::milliseconds duration) override{
+        m_phone.wait((int)duration.count());
+    }
+    virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
+        const QImage picture = take();
+        const ImageRGB32 frame = QImage_to_ImageRGB32(picture.convertToFormat(QImage::Format_ARGB32));
+        use(frame);
+        return true;
+    }
+    virtual std::string read_text(const ImageViewRGB32&) override{
+        return PhoneGame::Screen(m_picture, m_phone.read(m_picture)).text_in().toStdString();
+    }
+    virtual int width() const override{ return m_picture.width(); }
+    virtual int height() const override{ return m_picture.height(); }
+    virtual void touch(int x, int y, int ms) override{ m_phone.tap(x, y, ms); }
+    virtual void swipe(int x1, int y1, int x2, int y2, int ms) override{ m_phone.swipe(x1, y1, x2, y2, ms); }
+    virtual bool read_for_rules(int x, int y, std::string& button, std::string& whole) override{
+        const std::optional<PhoneGame::Screen> now = read_screen();
+        button = phone_text_at(*now, QPoint(x, y));
+        whole = now->text_in().toStdString();
+        return true;
+    }
+    virtual std::optional<PhoneGame::Screen> read_screen() override{
+        const QImage picture = take();
+        return PhoneGame::Screen(picture, m_phone.read(picture));
+    }
+
+private:
+    const QImage& take(){
+        m_picture = m_phone.picture();
+        return m_picture;
+    }
+
+    PhoneGame::Host& m_phone;
+    QImage m_picture;
+};
+
+
+//  The tools of any game, a touch and a swipe, and those of the game itself.
+class TouchGame : public Game{
+public:
+    //  "limits" and "tools" can be null.
+    TouchGame(
+        Logger& logger, TouchConsole& console, GameFacts facts, AnyGameOptions options, PhoneRules rules,
+        const PhoneLimits* limits, std::unique_ptr<PhoneTools> tools
+    )
         : m_logger(logger)
         , m_console(console)
         , m_options(options)
         , m_rules(rules)
+        , m_limits(limits)
+        , m_tools(std::move(tools))
         , m_any(console, std::move(facts), options)
     {}
 
@@ -314,13 +430,20 @@ public:
             "\"ms\":{\"type\":\"integer\",\"description\":\"how long the move takes\"}"
             "},\"required\":[\"x1\",\"y1\",\"x2\",\"y2\"]}";
         list.push_back(std::move(swipe));
+        if (m_tools){
+            for (PlayTool& tool : m_tools->tools()){
+                list.push_back(std::move(tool));
+            }
+        }
         return list;
     }
     virtual std::string instructions() const override{
         return m_any.instructions() +
             "\n\nThe pictures are of the phone's screen. Almost everything on a phone is done by touching: use the "
             "tools \"touch\" and \"swipe\". BACK is Android's back key; HOME leaves the game for the home screen. "
-            "Each picture is taken after your last action is done." + phone_rule_instructions(m_rules);
+            "Each picture is taken after your last action is done." + phone_rule_instructions(m_rules) +
+            (m_limits != nullptr ? phone_limits_instructions(*m_limits) : std::string()) +
+            (m_tools && !m_tools->instructions().empty() ? "\n\n" + m_tools->instructions() : std::string());
     }
     virtual std::string screen() override{
         return m_any.screen();
@@ -330,6 +453,15 @@ public:
     }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch" && call.name != "swipe"){
+            if (m_tools){
+                if (std::optional<PlayResult> own = m_tools->run(call)){
+                    m_console.acted();
+                    if (!own->is_error){
+                        m_any.done(call);
+                    }
+                    return std::move(*own);
+                }
+            }
             return m_any.run(call);
         }
         PlayResult result;
@@ -367,7 +499,11 @@ public:
             const int ms = std::clamp(input.contains("ms") ? input.value("ms").toInt() : 120, 50, 3000);
             //  What Claude may not do: the button under the finger and the
             //  screen are read first (AIPlaysAll_PhoneRules.h).
-            if (m_rules.any()){
+            if (m_limits != nullptr){
+                if (!within_limits(px, py, "touch", result)){
+                    return result;
+                }
+            }else if (m_rules.any()){
                 std::string button;
                 std::string whole;
                 if (!m_console.read_for_rules(px, py, button, whole)){
@@ -402,6 +538,10 @@ public:
             return result;
         }
         const int ms = std::clamp(input.contains("ms") ? input.value("ms").toInt() : 300, 50, 3000);
+        //  A swipe that ends on the button it began on is a touch to a game.
+        if (m_limits != nullptr && !within_limits(x1, y1, "swipe", result)){
+            return result;
+        }
         m_console.swipe(x1, y1, x2, y2, ms);
         m_any.done(call);
         result.text = "Swiped in " + std::to_string(ms) + " ms. Look to see what it did.";
@@ -409,6 +549,35 @@ public:
     }
 
 private:
+    //  May a finger come down on (x, y) of the screen, by the limits of this game? The
+    //  screen is read as it is now. False: "result" says why not.
+    bool within_limits(int x, int y, const std::string& what, PlayResult& result){
+        const std::optional<PhoneGame::Screen> now = m_console.read_screen();
+        if (!now || now->width() <= 0 || now->height() <= 0){
+            result.is_error = true;
+            result.text = "No " + what + " made: the program could not read the screen first. Look, and try again.";
+            return false;
+        }
+        int px = 0;
+        int py = 0;
+        phone_point(x, y, m_console.width(), m_console.height(), now->width(), now->height(), px, py);
+        const std::string why = phone_touch_refusal(*now, QPoint(px, py), *m_limits, m_rules);
+        if (why.empty()){
+            return true;
+        }
+        const std::string button = one_line(phone_text_at(*now, QPoint(px, py)), 80);
+        m_logger.log(
+            "AI Plays: a " + what + " refused: " + why + ". The button: " + button +
+            ". The screen: " + one_line(now->text_in().toStdString(), 200),
+            COLOR_ORANGE
+        );
+        result.is_error = true;
+        result.text = "No " + what + " made: " + why +
+            (button.empty() ? std::string() : " (the button reads \"" + button + "\")") +
+            ". Press BACK to leave this screen, or go on elsewhere.";
+        return false;
+    }
+
     //  The size of the last whole picture Claude saw: the screen as it
     //  stood, fitted to as many pixels as the picture asked for
     //  (area_picture() of ClaudePlays_AnyGame.cpp does the same).
@@ -424,10 +593,61 @@ private:
     }
 
     Logger& m_logger;
-    PhoneConsole& m_console;
+    TouchConsole& m_console;
     const AnyGameOptions m_options;
     const PhoneRules m_rules;
+    const PhoneLimits* const m_limits;
+    const std::unique_ptr<PhoneTools> m_tools;
     AnyGame m_any;
+};
+
+
+//  What the AI is told about the game of a preset.
+GameFacts facts_of(const PhonePreset& preset, const PlayTopic* topic){
+    GameFacts facts;
+    facts.name = preset.game;
+    facts.notes =
+        "The console is an Android phone. Phone games are played by touching the screen: tapping buttons, "
+        "swiping and dragging. BACK closes a window or goes back.";
+    if (!preset.notes.empty()){
+        facts.notes += " " + preset.notes;
+    }
+    if (topic != nullptr){
+        facts.notes += std::string("\n\nThe player chose to play: ") + topic->name + ".\n" + topic->notes;
+    }
+    return facts;
+}
+
+AnyGameOptions game_options(bool large){
+    AnyGameOptions options;
+    options.picture_width = large ? 648 : 432;
+    options.picture_height = large ? 1152 : 768;
+    return options;
+}
+
+
+//  A game on a phone of the tests, with all that it needs.
+class HostGame : public Game{
+public:
+    HostGame(
+        Logger& logger, PhoneGame::Host& phone, const PhonePreset& preset, const PlayTopic* topic, const PhoneRules& rules
+    )
+        : m_console(phone)
+        , m_game(
+            logger, m_console, facts_of(preset, topic), game_options(preset.large_pictures), rules,
+            preset.limits ? &*preset.limits : nullptr,
+            preset.make_tools ? preset.make_tools(phone, topic) : nullptr
+        )
+    {}
+    virtual std::vector<PlayTool> tools() const override{ return m_game.tools(); }
+    virtual std::string instructions() const override{ return m_game.instructions(); }
+    virtual std::string screen() override{ return m_game.screen(); }
+    virtual std::string tried() const override{ return m_game.tried(); }
+    virtual PlayResult run(const PlayCall& call) override{ return m_game.run(call); }
+
+private:
+    HostConsole m_console;
+    TouchGame m_game;
 };
 
 
@@ -558,71 +778,121 @@ enum class Picture{
     LARGE,
 };
 
+
+//  The two programs for any game and for Pokemon GO.
+std::string any_game_setup(const std::string& warning){
+    return EXPERIMENTAL + warning +
+        "<b>What it does:</b> an AI plays the game toward the goal below. It gets "
+        "pictures of the phone's screen and the text the program reads from it, and touches and swipes the "
+        "screen, or presses BACK. Each step waits for the AI to think, so this is for games that wait (puzzles, "
+        "cards, menus, turn by turn), not for quick action.<br>"
+        "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+        "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+        "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
+        "game on the phone yourself.";
+}
+PhonePreset make_any_game(){
+    PhonePreset preset;
+    preset.identifier = "AIPlaysAll:AndroidClaudePlays";
+    preset.list_name = ANDROID_LIST_NAME;
+    preset.description =
+        "An AI plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
+        "and touches and swipes it, over USB.";
+    preset.setup = any_game_setup(
+        "<b>Many games save by themselves, and some spend money:</b> what the AI does in the "
+        "game can be final. Stay away from games with purchases in them, or turn purchases off in the Play "
+        "Store first.<br>"
+    );
+    preset.goal =
+        "Look at the screen and say which game it shows, where it is at and what could be done from here. "
+        "Do not touch anything.";
+    preset.goal_example = "For example: Play today's daily puzzle and stop when it is solved.";
+    preset.about_example = "For example: Mini Metro. Drag from a station to another to draw a line.";
+    return preset;
+}
+const PhonePreset& any_game_preset(){
+    static const PhonePreset preset = make_any_game();
+    return preset;
+}
+PhonePreset make_pokemon_go(){
+    PhonePreset preset = make_any_game();
+    preset.identifier = "AIPlaysAll:PokemonGoClaudePlays";
+    preset.list_name = Pokemon::STRING_POKEMON + " GO";
+    preset.description =
+        "An AI plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
+        "and touches and swipes it, over USB.";
+    preset.setup = any_game_setup(
+        "<b>Automating Pokemon GO is against Niantic's Terms of Service</b> and can get the account "
+        "banned: use a spare account, at your own risk. What the AI does in the game is final (an item "
+        "thrown away, a Pokemon transferred): give it a goal where that does not matter, and watch it.<br>"
+    );
+    preset.game = Pokemon::STRING_POKEMON + " GO";
+    preset.notes =
+        "The game is Pokemon GO: tap a PokeStop to open it and swipe across its photo to spin it; tap a "
+        "Pokemon on the map to catch it, then swipe up from the Poke Ball toward the Pokemon to throw it "
+        "(a quick swipe of about 200 ms); the Poke Ball button at the bottom of the map opens the menu.";
+    preset.pokemon_go_rules = true;
+    return preset;
+}
+const PhonePreset& pokemon_go_preset(){
+    static const PhonePreset preset = make_pokemon_go();
+    return preset;
+}
+
+
 class PlayProgram_Descriptor : public ComputerProgramDescriptor{
 public:
-    //  pokemon_go: the same program in the list of Pokemon GO, with what
-    //  Claude should know about that game.
-    PlayProgram_Descriptor(bool pokemon_go)
+    PlayProgram_Descriptor(const PhonePreset& preset)
         : ComputerProgramDescriptor(
-            pokemon_go ? "AIPlaysAll:PokemonGoClaudePlays" : "AIPlaysAll:AndroidClaudePlays",
-            pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string(ANDROID_LIST_NAME),
-            "AI Plays",
-            "",
-            pokemon_go
-                ? "An AI plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
-                  "and touches and swipes it, over USB."
-                : "An AI plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
-                  "and touches and swipes it, over USB.",
+            preset.identifier, preset.list_name, "AI Plays", "", preset.description,
             PanelQualityStanding::EXPERIMENTAL
         )
-        , m_pokemon_go(pokemon_go)
+        , m_preset(preset)
     {}
     virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
 
 private:
-    const bool m_pokemon_go;
+    const PhonePreset& m_preset;
 };
+
+IntegerEnumDropdownDatabase topic_database(const PhonePreset& preset){
+    IntegerEnumDropdownDatabase database;
+    for (size_t index = 0; index < preset.topics.size(); index++){
+        database.add(index, preset.topics[index].slug, preset.topics[index].name);
+    }
+    return database;
+}
 
 class PlayProgram : public ComputerProgramInstance{
 public:
-    PlayProgram(bool pokemon_go)
-        : m_pokemon_go(pokemon_go)
-        , SETUP_TEXT(
-            EXPERIMENTAL + (pokemon_go
-                ? std::string(
-                    "<b>Automating Pokemon GO is against Niantic's Terms of Service</b> and can get the account "
-                    "banned: use a spare account, at your own risk. What the AI does in the game is final (an item "
-                    "thrown away, a Pokemon transferred): give it a goal where that does not matter, and watch it.<br>"
-                )
-                : std::string(
-                    "<b>Many games save by themselves, and some spend money:</b> what the AI does in the "
-                    "game can be final. Stay away from games with purchases in them, or turn purchases off in the Play "
-                    "Store first.<br>"
-                )) +
-            "<b>What it does:</b> an AI plays the game toward the goal below. It gets "
-            "pictures of the phone's screen and the text the program reads from it, and touches and swipes the "
-            "screen, or presses BACK. Each step waits for the AI to think, so this is for games that wait (puzzles, "
-            "cards, menus, turn by turn), not for quick action.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
-            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
-            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
-            "game on the phone yourself."
-        )
+    PlayProgram(const PhonePreset& preset)
+        : m_preset(preset)
+        , SETUP_TEXT(preset.setup)
         , WHO()
-        , GOAL(
-            "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the game is at, if "
-            "that helps, and when the goal is reached. (Not used when another AI program plays: give the goal to that program.)",
+        , TOPIC(preset.topics.empty() ? nullptr : std::make_unique<IntegerEnumDropdownOption>(
+            "<b>What to play:</b><br>The AI is told how this part of the game works, which buttons it has and when to "
+            "stop.",
+            topic_database(preset),
             LockMode::LOCK_WHILE_RUNNING,
-            "Look at the screen and say which game it shows, where it is at and what could be done from here. "
-            "Do not touch anything.",
-            "For example: Play today's daily puzzle and stop when it is solved."
+            0
+        ))
+        , GOAL(
+            preset.topics.empty()
+                ? "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the game is at, if "
+                  "that helps, and when the goal is reached. (Not used when another AI program plays: give the goal to that program.)"
+                : "<b>Goal:</b><br>What the AI should do, in your own words (any language), and when it is done. Empty: "
+                  "the usual goal of what you chose above, where it has one. (Not used when another AI program plays: "
+                  "give the goal to that program.)",
+            LockMode::LOCK_WHILE_RUNNING,
+            preset.goal,
+            preset.goal_example
         )
         , ABOUT(
             "<b>About the game (optional):</b><br>Which game it is and what the AI should know about it: its "
             "controls, what to stay away from. Without it the AI finds out from the screen.",
             LockMode::LOCK_WHILE_RUNNING,
             "",
-            "For example: Mini Metro. Drag from a station to another to draw a line."
+            preset.about_example
         )
         , TEXT_LANGUAGE(
             "<b>Language of the text:</b><br>The language of the text in the game. The program reads text from the "
@@ -650,13 +920,13 @@ public:
             "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, a reading, "
             "a touch, a swipe, a wait.",
             LockMode::LOCK_WHILE_RUNNING,
-            100, 1, 100000
+            preset.max_actions, 1, 100000
         )
         , MAX_COST(
             "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from "
             "the public prices; the invoice is what counts. 0: no limit.",
             LockMode::LOCK_WHILE_RUNNING,
-            0.50, 0, 1000
+            preset.max_cost, 0, 1000
         )
         , PICTURE(
             "<b>Pictures for the AI:</b><br>Of the whole screen, in its own shape. The large one shows small text "
@@ -666,7 +936,7 @@ public:
                 {Picture::LARGE, "large", "As many pixels as 648 x 1152 (about 995 tokens)"},
             },
             LockMode::LOCK_WHILE_RUNNING,
-            Picture::SMALL
+            preset.large_pictures ? Picture::LARGE : Picture::SMALL
         )
         , LIVE(
             "<b>Live picture:</b><br>The AI looks at the live picture of the phone (a fraction of a second, 720 "
@@ -681,15 +951,20 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             false
         )
-        , RULES(pokemon_go)
+        , RULES(preset.pokemon_go_rules)
     {
         PA_ADD_OPTION(SETUP_TEXT);
         add_option(WHO.PLAYER, "PLAYER");
         add_option(WHO.PORT, "MCP_PORT");
         add_option(WHO.IDLE, "MCP_IDLE");
+        if (TOPIC){
+            add_option(*TOPIC, "TOPIC");
+        }
         PA_ADD_OPTION(GOAL);
         PA_ADD_OPTION(ABOUT);
-        PA_ADD_OPTION(TEXT_LANGUAGE);
+        if (!preset.limits){
+            PA_ADD_OPTION(TEXT_LANGUAGE);
+        }
         PA_ADD_OPTION(MODEL);
         PA_ADD_OPTION(MAX_ACTIONS);
         PA_ADD_OPTION(MAX_COST);
@@ -701,14 +976,13 @@ public:
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
         env.log(
-            PROGRAM_NAME + " build " + PROGRAM_BUILD + " (" +
-            (m_pokemon_go ? Pokemon::STRING_POKEMON + " GO" : std::string("Android games")) +
-            ": AI Plays, experimental)",
+            PROGRAM_NAME + " build " + PROGRAM_BUILD + " (" + m_preset.list_name + ": AI Plays, experimental)",
             COLOR_BLUE
         );
 
         const bool external = WHO.claude_code();
-        const std::string goal = trimmed(GOAL);
+        const PlayTopic* topic = TOPIC ? &m_preset.topics[TOPIC->current_value()] : nullptr;
+        const std::string goal = phone_play_goal(topic, GOAL);
         if (!external){
             if (goal.empty()){
                 throw UserSetupError(env.logger(), "Write down a goal for the AI first.");
@@ -719,10 +993,7 @@ public:
             }
         }
 
-        const bool small = (Picture)PICTURE == Picture::SMALL;
-        AnyGameOptions options;
-        options.picture_width = small ? 432 : 648;
-        options.picture_height = small ? 768 : 1152;
+        AnyGameOptions options = game_options((Picture)PICTURE == Picture::LARGE);
         options.allow_home = ALLOW_HOME;
         options.external = external;
         //  A screenshot over ADB is a second or more: the picture is taken
@@ -730,19 +1001,10 @@ public:
         //  is asked to.
         options.timing = console_traits("mobile").timing;
 
-        GameFacts facts;
-        facts.notes =
-            "The console is an Android phone. Phone games are played by touching the screen: tapping buttons, "
-            "swiping and dragging. BACK closes a window or goes back.";
-        if (m_pokemon_go){
-            facts.name = Pokemon::STRING_POKEMON + " GO";
-            facts.notes +=
-                " The game is Pokemon GO: tap a PokeStop to open it and swipe across its photo to spin it; tap a "
-                "Pokemon on the map to catch it, then swipe up from the Poke Ball toward the Pokemon to throw it "
-                "(a quick swipe of about 200 ms); the Poke Ball button at the bottom of the map opens the menu.";
-        }
+        GameFacts facts = facts_of(m_preset, topic);
         facts.user_notes = trimmed(ABOUT);
-        const Language text_language = TEXT_LANGUAGE;
+        //  (The limits of a game are read in English.)
+        const Language text_language = m_preset.limits ? Language::English : (Language)TEXT_LANGUAGE;
         if (text_language != Language::English){
             facts.text_language = language_data(text_language).name;
         }
@@ -761,6 +1023,19 @@ public:
             COLOR_BLUE
         );
 
+        //  A game with an app of its own: the phone is woken and the game brought to the front. The same
+        //  phone reads the screen for the limits, and is what the tools of the game's own play on.
+        std::unique_ptr<PhoneGame::AgentPhone> own_phone;
+        if (!m_preset.package.empty()){
+            PhoneGame::PhoneOptions phone_options;
+            phone_options.game = QString::fromStdString(m_preset.game);
+            phone_options.package = QString::fromStdString(m_preset.package);
+            own_phone = std::make_unique<PhoneGame::AgentPhone>(env, scope, phone_options);
+            env.log("Starting " + m_preset.game + ".");
+            own_phone->start_app(phone_options.package);
+            own_phone->wait(3000);
+        }
+
         //  The live picture of the agent (screenrecord, or scrcpy when the agent
         //  is started with it): a fraction of a second in place of a screenshot
         //  of a second or more. Without a picture in ten seconds: screenshots.
@@ -778,7 +1053,7 @@ public:
             }
         }
 
-        PhoneConsole console(scope, agent, video.get(), info.width, info.height, text_language);
+        PhoneConsole console(scope, agent, video.get(), info.width, info.height, text_language, own_phone.get());
         const PhoneRules rules = RULES.rules();
         if (rules.any() && text_language != Language::English){
             env.log("What the AI may not do: the program knows the English words of these screens only.", COLOR_ORANGE);
@@ -786,7 +1061,13 @@ public:
         if (!rules.any()){
             env.log("What the AI may not do: every rule is off. The AI can buy, delete and sign out.", COLOR_ORANGE);
         }
-        PhoneGame game(env.logger(), console, facts, options, rules);
+        if (m_preset.limits){
+            env.log(m_preset.limits->never_spent + " are never spent, whatever the options say.", COLOR_BLUE);
+        }
+        TouchGame game(
+            env.logger(), console, facts, options, rules, m_preset.limits ? &*m_preset.limits : nullptr,
+            own_phone && m_preset.make_tools ? m_preset.make_tools(*own_phone, topic) : nullptr
+        );
         PhoneHost host(env, scope);
         Ending ending;
         if (external){
@@ -809,9 +1090,10 @@ public:
     }
 
 private:
-    const bool m_pokemon_go;
+    const PhonePreset& m_preset;
     StaticTextOption SETUP_TEXT;
     WhoPlays WHO;
+    const std::unique_ptr<IntegerEnumDropdownOption> TOPIC;
     TextEditOption GOAL;
     TextEditOption ABOUT;
     OCR::LanguageOCROption TEXT_LANGUAGE;
@@ -825,7 +1107,7 @@ private:
 };
 
 std::unique_ptr<ComputerProgramInstance> PlayProgram_Descriptor::make_instance() const{
-    return std::make_unique<PlayProgram>(m_pokemon_go);
+    return std::make_unique<PlayProgram>(m_preset);
 }
 
 
@@ -891,12 +1173,63 @@ std::vector<PanelEntry> AndroidList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Android games (experimental) ----");
     ret.emplace_back(std::make_unique<ConnectProgram_Descriptor>());
-    ret.emplace_back(std::make_unique<PlayProgram_Descriptor>(false));
+    ret.emplace_back(make_phone_play(any_game_preset()));
     return ret;
 }
 
 std::unique_ptr<PanelDescriptor> make_pokemon_go_claude_plays(){
-    return std::make_unique<PlayProgram_Descriptor>(true);
+    return make_phone_play(pokemon_go_preset());
+}
+
+std::unique_ptr<PanelDescriptor> make_phone_play(const PhonePreset& preset){
+    return std::make_unique<PlayProgram_Descriptor>(preset);
+}
+
+std::string phone_play_goal(const PlayTopic* topic, const std::string& written){
+    const std::string own = trimmed(written);
+    if (topic == nullptr || std::string(topic->goal).empty()){
+        return own;
+    }
+    return own.empty() ? std::string(topic->goal) : own;
+}
+
+std::unique_ptr<Game> make_phone_play_game(
+    Logger& logger, PhoneGame::Host& phone, const PhonePreset& preset, const PlayTopic* topic, const PhoneRules& rules
+){
+    return std::make_unique<HostGame>(logger, phone, preset, topic, rules);
+}
+
+std::string phone_preset_failures(const PhonePreset& preset){
+    std::string failures;
+    const auto needs = [&](const std::string& text, const char* what){
+        if (trimmed(text).empty()){
+            failures += preset.identifier + ": no " + what + "\n";
+        }
+    };
+    needs(preset.identifier, "identifier");
+    needs(preset.list_name, "tile");
+    needs(preset.description, "description");
+    needs(preset.setup, "text for the page");
+    needs(preset.goal_example, "example of a goal");
+    std::set<std::string> slugs;
+    std::set<std::string> names;
+    for (const PlayTopic& topic : preset.topics){
+        needs(topic.slug, "slug of a topic");
+        needs(topic.name, "name of a topic");
+        needs(topic.notes, "explanation of a topic");
+        if (!slugs.insert(topic.slug).second || !names.insert(topic.name).second){
+            failures += preset.identifier + ": two topics are called " + topic.name + "\n";
+        }
+    }
+    if (preset.limits){
+        needs(preset.package, "package, which its limits need");
+        needs(preset.game, "name of the game");
+        needs(preset.limits->never_spent, "currency that is never spent");
+        if (preset.limits->currencies.empty()){
+            failures += preset.identifier + ": its limits name no currency\n";
+        }
+    }
+    return failures;
 }
 
 size_t android_program_count(){
