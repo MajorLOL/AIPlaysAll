@@ -86,6 +86,7 @@ PostMMOSpawnReset::PostMMOSpawnReset()
     })
 {
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
+    PA_ADD_OPTION(SHINY_SIGN);
     PA_ADD_OPTION(TURN_DURATION0);
     PA_ADD_OPTION(FORWARD_DURATION0);
     PA_ADD_OPTION(WAIT_DURATION0);
@@ -104,6 +105,9 @@ void PostMMOSpawnReset::run_iteration(SingleSwitchProgramEnvironment& env, ProCo
         float shiny_coefficient = 1.0;
         ShinySoundDetector shiny_detector(env.console, [&](float error_coefficient) -> bool{
             //  Warning: This callback will be run from a different thread than this function.
+            if (!SHINY_SIGN.by_sound()){
+                return false;
+            }
             stats.shinies++;
             shiny_coefficient = error_coefficient;
             return on_shiny_callback(env, env.console, SHINY_DETECTED, error_coefficient);
@@ -130,10 +134,13 @@ void PostMMOSpawnReset::run_iteration(SingleSwitchProgramEnvironment& env, ProCo
             },
             {{shiny_detector}}
         );
-        shiny_detector.throw_if_no_sound();
-        if (ret == 0){
-            on_shiny_sound(env, env.console, context, SHINY_DETECTED, shiny_coefficient);
+        if (SHINY_SIGN.by_sound()){
+            shiny_detector.throw_if_no_sound();
+            if (ret == 0){
+                on_shiny_sound(env, env.console, context, SHINY_DETECTED, shiny_coefficient);
+            }
         }
+        SHINY_SIGN.look_at_destination(env, env.console, context, SHINY_DETECTED, stats.shinies);
     }
 
     stats.attempts++;

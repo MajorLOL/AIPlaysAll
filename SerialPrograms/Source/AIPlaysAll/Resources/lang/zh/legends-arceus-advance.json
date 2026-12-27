@@ -1,0 +1,20 @@
+{
+ "@what": "AIPlaysAll：Advance a Spot（宝可梦传说 阿尔宙斯），本语言版本。",
+ "Play the advances of a spawn spot up to the one you want.": "把一个出现点的推进数推进到你想要的那一个。",
+ "<b>Experimental:</b> not tried on a console.<br><b>What it does:</b> it plays the advances of one spawn spot up to the one you want. It flies to your flag at the spot, defeats the Pokémon there with the first move, flies back to the camp and rests in the tent until another time of day: that is one advance. Find the advance you want with the Spawn Search or pla-reverse-gui.<br><b>Before you start:</b> put your flag on the spot, choose your first Pokémon (not an item) at the bottom right, and stand outside Jubilife Village, in the area of the spot.<br><b>Jubilife Village:</b> going back there gives the spot a new seed, so the program never goes there. When something goes wrong it loads its own last save at the camp: saving and closing the game keeps the seed.<br><b>Saving:</b> the program saves over your save, at the camp at the start and every few advances.<br><b>Not here:</b> catching (there is no check yet that a catch worked), legendaries and the weather. The weather counts for a fixed alpha too: check it before the last advance.": "<b>实验性：</b>还没有在主机上试过。<br><b>功能：</b>把一个出现点的推进数推进到你想要的那一个。它飞到你在出现点插的旗帜，用第一个招式打倒那里的宝可梦，飞回营地，在帐篷里休息到另一个时段：这就是一次推进。你想要的推进数可以用 Spawn Search 或 pla-reverse-gui 找到。<br><b>开始之前：</b>把旗帜插在出现点，在右下角选中你的第一只宝可梦（不是道具），并站在 Jubilife Village 之外、出现点所在的区域。<br><b>Jubilife Village：</b>回到那里会让出现点换一个新种子，所以程序从不去那里。出错时，它会读取自己在营地的最后一个存档：存档后关闭游戏，种子保持不变。<br><b>存档：</b>程序会覆盖你的存档，开始时在营地存一次，之后每隔几次推进存一次。<br><b>不包括：</b>捕捉（还没有确认捕捉成功的检查）、传说的宝可梦和天气。天气对固定的头目也有影响：在最后一次推进前确认一下。",
+ "<b>Camp:</b><br>The camp nearest to the spot. The program rests in its tent.": "<b>营地：</b><br>离出现点最近的营地。程序在它的帐篷里休息。",
+ "<b>Spot:</b>": "<b>出现点：</b>",
+ "<b>How the Pokémon leave:</b>": "<b>宝可梦怎样离开：</b>",
+ "<b>The spot is empty now:</b><br>You just caught Pokémon 2 and did not rest since. The first rest then brings advance 0.": "<b>出现点现在是空的：</b><br>你刚捕捉了宝可梦 2，之后没有休息过。这样第一次休息会带来推进 0。",
+ "<b>Advance on the spot now:</b><br>When the spot is not empty.": "<b>出现点现在的推进数：</b><br>出现点不是空的时候。",
+ "<b>Advance you want:</b>": "<b>想要的推进数：</b>",
+ "<b>Path (more at a time):</b><br>As the path tracker shows it, like 2->2->1. Its first step counts Pokémon 1 and 2, which you caught already.": "<b>路径（同时多只）：</b><br>按 path tracker 显示的样子，例如 2->2->1。它的第一步把你已经捕捉的宝可梦 1 和 2 也算在内。",
+ "<b>Steps of the path played already:</b>": "<b>路径中已经完成的步数：</b>",
+ "<b>Stop this many before:</b><br>Do the last ones yourself, and check the Pokémon.": "<b>提前这么多停下：</b><br>最后几次自己来，并检查宝可梦。",
+ "<b>Rests per advance (fixed alpha):</b><br>A fixed alpha comes back only after more than one rest. Check the number in your guide.": "<b>每次推进休息的次数（固定的头目）：</b><br>固定的头目要休息不止一次才会回来。次数请查看你的攻略。",
+ "<b>First rest until:</b><br>Not the time of day it is now.": "<b>第一次休息到：</b><br>不要选现在的时段。",
+ "<b>Then until:</b><br>The rests take turns between the two. The last one should end at the time of day of your target.": "<b>然后休息到：</b><br>每次休息在这两个时段之间轮换。最后一次应结束在目标的时段。",
+ "<b>Save every this many advances:</b><br>0: never. Then a mistake stops the program, instead of going back to its last save.": "<b>每隔这么多次推进存档：</b><br>0：从不。这样出错时程序会停下，而不是回到它的最后一个存档。",
+ "<b>Distance to the flag:</b><br>The program has arrived at the spot when it is this close to the flag.": "<b>到旗帜的距离：</b><br>离旗帜这么近时，程序就算到了出现点。",
+ "<b>Seconds to the flag:</b><br>Give up when the flag is not reached in this many seconds.": "<b>到旗帜的秒数：</b><br>在这么多秒内没到旗帜就放弃。"
+}

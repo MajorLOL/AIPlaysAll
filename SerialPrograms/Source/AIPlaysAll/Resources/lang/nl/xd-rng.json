@@ -15,7 +15,7 @@
  "<b>Steps of the game itself:</b><br>How far the generator goes between the main menu and the Trainer ID. The program corrects this number with the ID that came.": "<b>Stappen van het spel zelf:</b><br>Hoe ver de generator loopt tussen het hoofdmenu en het Trainer ID. Het programma verbetert dit getal met het ID dat kwam.",
  "<b>Steps of the game itself:</b><br>How far the generator goes between the main menu and the first moment of the battle, or the gift. A first guess is 28 for a battle on the European version and 26 on the American one, and 4 less for a gift.": "<b>Stappen van het spel zelf:</b><br>Hoe ver de generator loopt tussen het hoofdmenu en het eerste moment van het gevecht, of het cadeau. Een eerste schatting is 28 voor een gevecht op de Europese versie en 26 op de Amerikaanse, en 4 minder voor een cadeau.",
  "<b>What to do now:</b>": "<b>Wat je nu moet doen:</b>",
- "Your Turn": "Jij bent aan de beurt",
+ "Your Turn": "Jouw beurt",
  "<b>European version</b><br>There a visit to the name screen of a new game moves the generator by 2 steps. In the American one it runs on in that screen, so the program does not use it.": "<b>Europese versie</b><br>Daar zet een bezoek aan het naamscherm van een nieuw spel de generator 2 stappen verder. In de Amerikaanse loopt hij door op dat scherm, dus gebruikt het programma het daar niet.",
  "<b>Pokemon:</b>": "<b>Pokemon:</b>",
  "<b>Shiny</b><br>Only for the prize of Mt. Battle, which gets your own Trainer ID.": "<b>Shiny</b><br>Alleen voor de prijs van Mt. Battle, die je eigen Trainer ID krijgt.",

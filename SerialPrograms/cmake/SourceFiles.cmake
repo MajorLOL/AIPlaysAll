@@ -2114,8 +2114,19 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_IslandFinderMap.h
     Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.cpp
     Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.h
+    Source/AIPlaysAll/AIPlaysAll_LAMemory.cpp
+    Source/AIPlaysAll/AIPlaysAll_LAMemory.h
+    Source/AIPlaysAll/AIPlaysAll_LASeedCrack.cpp
+    Source/AIPlaysAll/AIPlaysAll_LASeedCrack.h
+    Source/AIPlaysAll/AIPlaysAll_LASeedCrackPanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_LASeedCrack_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.cpp
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.h
+    Source/AIPlaysAll/AIPlaysAll_LASpawnSearch.cpp
+    Source/AIPlaysAll/AIPlaysAll_LASpawnSearch.h
+    Source/AIPlaysAll/AIPlaysAll_LASpawns.cpp
+    Source/AIPlaysAll/AIPlaysAll_LASpawns.h
+    Source/AIPlaysAll/AIPlaysAll_LASpawnsTests.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
@@ -3321,6 +3332,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/PokemonLA_TravelLocations.h
     Source/VideoGames/PokemonLA/PokemonLA_WeatherAndTime.cpp
     Source/VideoGames/PokemonLA/PokemonLA_WeatherAndTime.h
+    Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.cpp
+    Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_IngoBattleGrinder.cpp
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_IngoBattleGrinder.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_IngoMoveGrinder.cpp
@@ -3333,14 +3346,22 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_NuggetFarmerHighlands.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_TenacityCandyFarmer.cpp
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_TenacityCandyFarmer.h
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_AdvanceSpot.cpp
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_AdvanceSpot.h
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ApplyGrits.cpp
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ApplyGrits.h
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ArceusFight.cpp
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ArceusFight.h
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_BraviaryHeightGlitch.cpp
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_BraviaryHeightGlitch.h
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ClothingBuyer.cpp
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ClothingBuyer.h
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_DistortionWaiter.cpp
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_DistortionWaiter.h
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_EnamorusReset.cpp
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_EnamorusReset.h
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_HisuiRibbon.cpp
+    Source/VideoGames/PokemonLA/Programs/General/PokemonLA_HisuiRibbon.h
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_MMORoutines.cpp
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_MMORoutines.h
     Source/VideoGames/PokemonLA/Programs/General/PokemonLA_OutbreakFinder.cpp
@@ -3369,8 +3390,13 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Programs/PokemonLA_MountChange.h
     Source/VideoGames/PokemonLA/Programs/PokemonLA_RegionNavigation.cpp
     Source/VideoGames/PokemonLA/Programs/PokemonLA_RegionNavigation.h
+    Source/VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.cpp
+    Source/VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.h
+    Source/VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPictureTests.cpp
     Source/VideoGames/PokemonLA/Programs/PokemonLA_TimeOfDayChange.cpp
     Source/VideoGames/PokemonLA/Programs/PokemonLA_TimeOfDayChange.h
+    Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_AlphaSneaselHunter.cpp
+    Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_AlphaSneaselHunter.h
     Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_AutoMultiSpawn.cpp
     Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_AutoMultiSpawn.h
     Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_BurmyFinder.cpp

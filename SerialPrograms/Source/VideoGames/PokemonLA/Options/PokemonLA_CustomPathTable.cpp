@@ -31,7 +31,8 @@ const EnumDropdownDatabase<PathAction>& PathAction_Database(){
         {PathAction::JUMP,                  "jump",                 "Jump"},
         {PathAction::WAIT,                  "wait",                 "Wait"},
         {PathAction::START_LISTEN,          "start-listen",         "Start Listen"},
-        {PathAction::END_LISTEN,            "end-listen",           "End Listen"}
+        {PathAction::END_LISTEN,            "end-listen",           "End Listen"},
+        {PathAction::LOOK_FOR_SHINY,        "look-for-shiny",       "Look for Shiny (Picture)"},
     });
     return database;
 }
@@ -74,6 +75,7 @@ void CustomPathCell::operator=(const CustomPathCell& x){
     left_y.set(x.left_y);
     jump_wait.set(x.jump_wait.current_text());
     wait.set(x.wait.current_text());
+    look_directions.set(x.look_directions);
 }
 CustomPathCell::CustomPathCell(EnumDropdownCell<PathAction>& action)
     : BatchOption(LockMode::LOCK_WHILE_RUNNING, true)
@@ -101,6 +103,11 @@ CustomPathCell::CustomPathCell(EnumDropdownCell<PathAction>& action)
         0ms, Milliseconds::max(),
         "2000 ms"
     )
+    , look_directions(
+        "Directions to look in (4 is a quarter turn each time):",
+        LockMode::LOCK_WHILE_RUNNING,
+        4, 1, 12
+    )
 {
     PA_ADD_STATIC(text);
     PA_ADD_OPTION(mount);
@@ -110,6 +117,7 @@ CustomPathCell::CustomPathCell(EnumDropdownCell<PathAction>& action)
     PA_ADD_OPTION(left_y);
     PA_ADD_OPTION(jump_wait);
     PA_ADD_OPTION(wait);
+    PA_ADD_OPTION(look_directions);
 
     CustomPathCell::on_config_value_changed(this);
     action.add_listener(*this);
@@ -123,6 +131,7 @@ void CustomPathCell::on_config_value_changed(void* object){
     left_y.set_visibility(ConfigOptionState::HIDDEN);
     jump_wait.set_visibility(ConfigOptionState::HIDDEN);
     wait.set_visibility(ConfigOptionState::HIDDEN);
+    look_directions.set_visibility(ConfigOptionState::HIDDEN);
     switch (m_action){
     case PathAction::NO_ACTION:
         break;
@@ -155,6 +164,11 @@ void CustomPathCell::on_config_value_changed(void* object){
     case PathAction::END_LISTEN:
         text.set_text("If shiny detected, use \"Enroute Shiny Action\".");
         text.set_visibility(ConfigOptionState::ENABLED);
+        break;
+    case PathAction::LOOK_FOR_SHINY:
+        text.set_text("Get off, lock on to the Pokémon around you and look for the shiny symbol. Needs no sound. If shiny detected, use \"Destination Shiny Action\".");
+        text.set_visibility(ConfigOptionState::ENABLED);
+        look_directions.set_visibility(ConfigOptionState::ENABLED);
         break;
     default:
         break;
@@ -200,6 +214,9 @@ JsonValue CustomPathTableRow::to_json() const{
         break;
     case PathAction::WAIT:
         obj["WaitMs"] = parameters.wait.to_json();
+        break;
+    case PathAction::LOOK_FOR_SHINY:
+        obj["LookDirections"] = parameters.look_directions.to_json();
         break;
     default:
         break;
@@ -279,6 +296,12 @@ void CustomPathTableRow::load_json(const JsonValue& json){
         value = obj->get_value("WaitMs");
         if (value != nullptr){
             parameters.wait.load_json(*value);
+        }
+        break;
+    case PathAction::LOOK_FOR_SHINY:
+        value = obj->get_value("LookDirections");
+        if (value != nullptr){
+            parameters.look_directions.load_json(*value);
         }
         break;
     default:

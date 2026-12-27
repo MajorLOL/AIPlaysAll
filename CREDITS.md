@@ -76,14 +76,6 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA), commit `dab8df3b`, MIT, Copyright (c) 2017 Jerry Ho 何建霖 (`FGA-MIT.txt`). Written anew in C++ from its Kotlin (the module `scripts`: the places on the screen, the order of the steps, the skill command and the card priority) in `AIPlaysAll/FateGrandOrder`. The pictures of the buttons and of the supports are not here: a program downloads them from that commit the first time, each with a check that it is the right file. They show parts of the game and belong to its owners; FGA's license is for FGA's own work. The list of their names and SHA-256, which also gives the names of the Servants and Craft Essences to choose from, is in `FateGrandOrder_PictureList.cpp`.
 
-- **FGA-Modified**: where the list of supports of Fate/Grand Order shows the levels of the append skills and of the Noble Phantasm
-
-  From [puruuun/FGA-Modified](https://github.com/puruuun/FGA-Modified), commit `4333ddb9`, a version of FGA, MIT, Copyright (c) 2017 Jerry Ho 何建霖, Copyright (c) 2026 puruuun (`FGA-Modified-MIT.txt`). Taken over in `FateGrandOrder_Places.h` and `FateGrandOrder_Bot.cpp`: the places of `SupportSkillLayout.kt` and `SupportNpLayout.kt`, and how `SupportSkillDisplay.kt` goes through the button Skill Display. None of its pictures is here or downloaded: its example pictures were used once, to check what the program recognises.
-
-- **Poke-Controller Modified Extension**: what the control boards for the buttons of a 3DS or DS take
-
-  From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
-
 - **yatsuna827**: how Pokémon XD and Pokémon Colosseum draw their random teams, Pokémon and IDs, for the RNG programs of both games
 
   From six projects, all MIT, Copyright (c) 2021, 2022, 2024 and 2025 yatsuna827 (`yatsuna827-MIT.txt`, with the year of each). Written anew in C++ from their C# and Python:
@@ -93,6 +85,18 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
   - [CoSearch](https://github.com/yatsuna827/CoSearch), commit `db419816`: the steps before a battle, and the two Shadow Pokémon after the story, in the same files.
   - [PokemonCOSeedDataBaseAPI](https://github.com/yatsuna827/PokemonCOSeedDataBaseAPI), commit `96d4be66`: rows of teams with their seed, for the tests in `AIPlaysAll_PokemonColosseumRng.cpp`.
   - [PokemonStandardLibrary](https://github.com/yatsuna827/PokemonStandardLibrary), commit `71912533`: the base stats and gender ratios of the species, in the tables of those files.
+
+- **FGA-Modified**: where the list of supports of Fate/Grand Order shows the levels of the append skills and of the Noble Phantasm
+
+  From [puruuun/FGA-Modified](https://github.com/puruuun/FGA-Modified), commit `4333ddb9`, a version of FGA, MIT, Copyright (c) 2017 Jerry Ho 何建霖, Copyright (c) 2026 puruuun (`FGA-Modified-MIT.txt`). Taken over in `FateGrandOrder_Places.h` and `FateGrandOrder_Bot.cpp`: the places of `SupportSkillLayout.kt` and `SupportNpLayout.kt`, and how `SupportSkillDisplay.kt` goes through the button Skill Display. None of its pictures is here or downloaded: its example pictures were used once, to check what the program recognises.
+
+- **Poke-Controller Modified Extension**: what the control boards for the buttons of a 3DS or DS take
+
+  From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
+
+- **PokeAPI**: the average height and weight and the gender ratio of each Pokémon of Legends: Arceus, for Seed from Two Pokémon
+
+  From [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) (`data/v2/csv`), BSD 3-Clause, Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors (`PokeAPI-BSD-3-Clause.txt`); the numbers of 258 species and forms of Hisui are in the table of `AIPlaysAll_LASeedCrack.cpp`.
 
 ## Sources of facts about the games
 
@@ -122,6 +126,9 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [InputRedirectionClient-Qt](https://github.com/TuxSH/InputRedirectionClient-Qt), Snickerstream and Chokistream | How a program on the computer talks to Luma3DS and NTR-HR on a Nintendo 3DS (no code taken) |
 | [Billo's guides](https://billo-guides.github.io/retail/swsh/overworld) | The steps of the overworld RNG of Sword and Shield on a Switch without changes |
 | [owoow](https://github.com/LegoFigure11/owoow) by LegoFigure11 and contributors (GPL-3.0) | In which order Sword and Shield draw their random numbers for a Pokémon in the overworld, and numbers to compare the calculation with; its code was not copied |
+| [pla-reverse-gui](https://github.com/Lincoln-LM/pla-reverse-gui) by Lincoln-LM (GPL-3.0), its wiki "Usage Guide" | Legends: Arceus: how the seed of a spawn spot follows from two Pokémon that came from it, and which of their details are needed; its code was not copied |
+| [PermuteMMO](https://github.com/kwsch/PermuteMMO) by kwsch, [PLA-Live-Map](https://github.com/Lincoln-LM/PLA-Live-Map) by Lincoln-LM and [ParLiAment](https://github.com/LegoFigure11/ParLiAment) by LegoFigure11 (all GPL-3.0) | Legends: Arceus: how the spawns follow from a seed, the format of PermuteMMO's files and the places in memory of version 1.1.1; their code was not copied |
+| [Billo's guide to legendaries in Legends: Arceus](https://billo-guides.github.io/retail/la/legendary) | Legends: Arceus: what saving, closing and Jubilife Village do to the seed of a spot, for Advance a Spot |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
 | Anubis: the [item printer seeds](https://gist.github.com/Lusamine/112d4230919fadd254f0e6dfca850471) (kept by Lusamine) and the [Daily Highlight findings](https://docs.google.com/spreadsheets/d/1pNYtCJKRh_efX9LvzjCiA-0n2lGSFnVmSWwmPzgSOMw) | Which seeds of the Item Printer give what, and the RNG of the Highlight Watt Trader of Sword and Shield (in Pokémon Automation's code) |
 | The tables of [yakkun.com](https://yakkun.com/sv/theory/n3337) and the guide of [mixer12](https://note.com/mixer12/n/n1d7d9c583bc9) (both Japanese) | Scarlet and Violet: how players read the Attack of a wild Pokémon from Strength Sap, and the Attack stats that the tests compare with |

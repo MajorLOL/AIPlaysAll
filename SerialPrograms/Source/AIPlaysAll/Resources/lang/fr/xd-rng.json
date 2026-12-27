@@ -15,7 +15,7 @@
  "<b>Steps of the game itself:</b><br>How far the generator goes between the main menu and the Trainer ID. The program corrects this number with the ID that came.": "<b>Pas du jeu lui-même :</b><br>De combien le générateur avance entre le menu principal et le Trainer ID. Le programme corrige ce nombre avec l'ID obtenu.",
  "<b>Steps of the game itself:</b><br>How far the generator goes between the main menu and the first moment of the battle, or the gift. A first guess is 28 for a battle on the European version and 26 on the American one, and 4 less for a gift.": "<b>Pas du jeu lui-même :</b><br>De combien le générateur avance entre le menu principal et le premier instant du combat, ou le cadeau. Une première estimation est 28 pour un combat dans la version européenne et 26 dans la version américaine, et 4 de moins pour un cadeau.",
  "<b>What to do now:</b>": "<b>Que faire maintenant :</b>",
- "Your Turn": "À vous de jouer",
+ "Your Turn": "À toi",
  "<b>European version</b><br>There a visit to the name screen of a new game moves the generator by 2 steps. In the American one it runs on in that screen, so the program does not use it.": "<b>Version européenne</b><br>Là, une visite à l'écran du nom d'une nouvelle partie fait avancer le générateur de 2 pas. Dans la version américaine, il avance tout seul sur cet écran, le programme ne l'utilise donc pas.",
  "<b>Pokemon:</b>": "<b>Pokemon :</b>",
  "<b>Shiny</b><br>Only for the prize of Mt. Battle, which gets your own Trainer ID.": "<b>Chromatique</b><br>Seulement pour le prix de Mt. Battle, qui reçoit votre propre Trainer ID.",

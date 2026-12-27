@@ -15,7 +15,7 @@
  "<b>Steps of the game itself:</b><br>How far the generator goes between the main menu and the Trainer ID. The program corrects this number with the ID that came.": "<b>ゲーム自体の消費数：</b><br>メインメニューから表ID（TID）までに乱数が進む数です。実際に出たIDをもとに、プログラムが補正します。",
  "<b>Steps of the game itself:</b><br>How far the generator goes between the main menu and the first moment of the battle, or the gift. A first guess is 28 for a battle on the European version and 26 on the American one, and 4 less for a gift.": "<b>ゲーム自体の消費数：</b><br>メインメニューから、バトルの最初の瞬間、またはポケモンを受け取るまでに乱数が進む数です。最初の目安は、バトルならヨーロッパ版で28、アメリカ版で26、受け取りなら4少ない数です。",
  "<b>What to do now:</b>": "<b>今すること：</b>",
- "Your Turn": "プレイヤーの番です",
+ "Your Turn": "出番です",
  "<b>European version</b><br>There a visit to the name screen of a new game moves the generator by 2 steps. In the American one it runs on in that screen, so the program does not use it.": "<b>ヨーロッパ版</b><br>ヨーロッパ版では、新しいゲームの名前入力画面に一度入ると、乱数が2つ進みます。アメリカ版ではその画面で乱数が進み続けるので、プログラムは使いません。",
  "<b>Pokemon:</b>": "<b>ポケモン：</b>",
  "<b>Shiny</b><br>Only for the prize of Mt. Battle, which gets your own Trainer ID.": "<b>色違い</b><br>自分の表ID（TID）が付く、バトル山の賞品だけです。",
