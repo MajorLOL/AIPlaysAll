@@ -124,7 +124,8 @@ POINTS = [
                 "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
                 "searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties "
                 "are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: "
-                "the battles are fought with the party of the game.",
+                "the battles are fought with the party of the game. With a full Pokémon storage the bot first looks at the Battle "
+                "screen: when a reward that does not fit is in the way, no battle can start, and the parties wait too.",
         "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
                 "party: no party for "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
@@ -148,11 +149,12 @@ POINTS = [
                 "goes back. In the Great, Ultra and Master League a weak Pokémon stays: that party can be your own. A "
                 "Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not "
                 "fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the "
-                "bag has room.",
+                "bag has room. The same with *Your Pokémon storage is full*: the bot does not try again in this run while the "
+                "storage is full. Without such a reward it fights with a full storage too.",
         "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ",
                 "battle: the list with '", "battle: taking ", "battle: putting back ", "battle: it stays in the party: ", "battle: battle ",
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
-                "battle: could not get back to the map - restarting the game"],
+                "battle: the reward of the last set waits for room in the Pokémon storage", "battle: could not get back to the map - restarting the game"],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
                      "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full", "g_battle_storage_full",
                      "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_swap", "g_battle_wait", "g_battle_bars",
@@ -190,7 +192,7 @@ POINTS = [
                 "places are free (or nothing more may go).",
         "log": ["menu check: ", "the bag is full at the start", "bag clean-up: the bag is full - discarding: ",
                 "bag clean-up: done - ", "bag: step "],
-        "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N"],
+        "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N", "g_bag_no_number"],
         "funcs": ["bag_first", "check_menu_full", "clean_bag", "open_bag"],
         "stop": "Close the bag and the main menu (back to the map) and press Start. What was thrown away is "
                 "gone; the rest is counted again.",
@@ -290,12 +292,13 @@ POINTS = [
     {
         "part": "map", "key": "spin", "title": "PokéStops",
         "when": "*Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).",
-        "does": "Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is "
-                "too far away is closed again. Now and then the game takes no spin for a while, also of a stop "
-                "next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When the "
-                "bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.",
-        "log": ["PokéStop on map (", "stop spun", "stop already spun", "spin failed (too far away?)",
-                "the PokéStops take no spin now (", "BAG FULL - clean up your bag"],
+        "does": "Opens the stop, swipes the photo until the ring (or a good part of it) turns purple and closes it. A stop "
+                "that takes no spin is closed again. Now and then the game takes no spin for a while, also of a stop "
+                "next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When a "
+                "pink message comes up the bot asks the main menu whether the bag is full (the message can also be *Try again "
+                "later*). A full bag is cleaned up at once (at most every 20 minutes) or the spinning pauses for 30 minutes.",
+        "log": ["PokéStop on map (", "stop spun", "stop already spun", "spin failed (", "spin refused (",
+                "the PokéStops take no spin now (", "BAG FULL at the PokéStop - cleaning up the bag now", "BAG FULL - clean up your bag"],
         "pictures": ["g_spin_failed"],
         "funcs": ["do_pokestop"],
         "stop": "Close the stop and press Start.",
@@ -314,12 +317,12 @@ POINTS = [
     },
     {
         "part": "between", "key": "storage-full", "title": "Pokémon storage or bag full",
-        "when": "The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.",
+        "when": "The Poké Ball button on the map turns gold (storage full), the main menu says FULL, or a stop says the bag is full.",
         "does": "With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage "
                 "is full* only stops are spun). Only you can make room, so AIPlaysAll tells it: in the log and, with "
-                "a ping, in Discord (tag *Stuck*), again after a day while it is still full. When it reads that 20 places or "
-                "fewer are left, it tells that once too. When both are full the bag is cleaned up first; if that frees "
-                "nothing and *Close the game when both are full* is on, the game is closed: in a daily run the "
+                "a ping, in Discord (tag *Stuck*), again after a day while it is still full. In between the log says it once each time that the app is "
+                "played. When it reads that 20 places or fewer are left, it tells that once too. When both are full the bag is "
+                "cleaned up first, as often as there is something to throw away; if that frees nothing and *Close the game when both are full* is on, the game is closed: in a daily run the "
                 "next app comes, otherwise the bot waits until you open the game again.",
         "log": ["POKÉMON STORAGE FULL", "POKÉMON STORAGE AND BAG FULL", "catching re-enabled"],
         "pictures": ["g_opslag_vol"],

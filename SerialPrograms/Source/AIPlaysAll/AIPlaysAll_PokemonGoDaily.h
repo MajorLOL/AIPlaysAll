@@ -112,6 +112,9 @@ public:
     //  Is a team without its battle party (parties_due()), and making them (make_battle_parties(): the game fights with the saved party).
     virtual bool parties_due(const QString& package) = 0;
     virtual void make_parties(const QString& package, const Beat& beat, const Ask& stop) = 0;
+    //  Asked before the parties are made: does the reward of the last set wait for room in the full Pokémon storage?  No battle starts then, so the
+    //  parties can wait too (not in the Python code, so false in its stories).
+    virtual bool battles_wait(){ return false; }
     //  The watchdog of one app starts and stops (start_watchdog()).
     virtual void watchdog(const QString& package, bool start) = 0;
     //  The time of the day: the moment of hh:mm on the day (the local day) of `now` (time.mktime(...), hours and minutes that are too big or too small
