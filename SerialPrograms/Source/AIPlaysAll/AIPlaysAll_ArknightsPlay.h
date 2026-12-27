@@ -76,6 +76,8 @@ std::optional<int> recruit_permits(const PhoneGame::Screen& screen);
 //  Sanity as the stage's page says it, and what one start costs. Nothing: not read.
 std::optional<int> sanity_left(const PhoneGame::Screen& screen);
 std::optional<int> sanity_cost(const PhoneGame::Screen& screen);
+//  The number beside Auto Deploy: how many battles one start plays in a row. 1 when there is none.
+int battles_a_start(const PhoneGame::Screen& screen);
 
 
 enum class Event{

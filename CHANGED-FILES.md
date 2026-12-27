@@ -394,6 +394,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLane.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLane.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLaneCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp`

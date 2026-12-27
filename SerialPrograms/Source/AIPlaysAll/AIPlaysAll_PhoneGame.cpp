@@ -36,7 +36,7 @@ namespace PhoneGame{
 
 
 const QStringList& own_lists(){
-    static const QStringList names{"Arknights", "Fate/Grand Order"};
+    static const QStringList names{"Arknights", "Azur Lane", "Fate/Grand Order"};
     return names;
 }
 
