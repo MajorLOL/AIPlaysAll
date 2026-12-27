@@ -33,7 +33,7 @@ BerryFarmer2_Descriptor::BerryFarmer2_Descriptor()
         "PokemonSwSh:BerryFarmer2",
         STRING_POKEMON + " SwSh", "Date Spam - Berry Farmer 2",
         "Programs/PokemonSwSh/DateSpam-BerryFarmer2.html",
-        "Farm berries using Feedback.",
+        "Farm berries or Apricorns using Feedback.",
         PanelQualityStanding::OFFICIAL,
         ProgramControllerClass::StandardController_PerformanceClassSensitive,
         FeedbackType::REQUIRED,
@@ -69,6 +69,16 @@ BerryFarmer2::BerryFarmer2()
             COLOR_BLUE
         )
     )
+    //  AIPlaysAll: Apricorns fall from these trees too.
+    , m_apricorns(
+        "<b>Apricorns:</b> the berry trees on the Isle of Armor drop them as well. Stand right in front of the tree and start this program there.<br>"
+        "Forest of Focus: every tree, in several colors and with hardly any berries. This is the best place if the color does not matter.<br>"
+        "Red: the tree by the Armor Station. Pink: on the coast to the west of it. Black: next to the Master Dojo. "
+        "Green and Yellow: by the pond in the Soothing Wetlands. Blue: Challenge Beach. White: in the southeast of the Training Lowlands.<br>"
+        "One tree is enough: this program changes the date after every visit, so the same tree is full again.<br>"
+        "The Cram-o-matic makes Balls of four Apricorns: see <i>Cram-o-matic RNG</i>. "
+        "<i>Daily Highlight RNG</i> buys 5 or 10 Apricorns of one color at a time for Watts."
+    )
     , FETCH_ATTEMPTS(
         "<b>Number of Fetch Attempts:</b>",
         LockMode::UNLOCK_WHILE_RUNNING,
@@ -78,6 +88,17 @@ BerryFarmer2::BerryFarmer2()
         "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ",
         LockMode::UNLOCK_WHILE_RUNNING,
         100
+    )
+    , MAX_SHAKES(
+        "<b>Shakes per Day:</b><br>Shake the tree at most this many times before the next day. "
+        "With fewer shakes it happens less often that a " + STRING_POKEMON + " falls out and takes what you had. 0 goes on until the leaves shake wildly.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        0
+    )
+    , MAX_DAYS(
+        "<b>Number of Days:</b><br>Stop after this many days. 0 is no limit. Save the game yourself at the end.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        0
     )
     , ENCOUNTER_BOT_OPTIONS(false, true)
     , NOTIFICATIONS({
@@ -123,9 +144,12 @@ BerryFarmer2::BerryFarmer2()
     )
 {
     PA_ADD_OPTION(REQUIRES_AUDIO);
+    PA_ADD_OPTION(m_apricorns);
     PA_ADD_OPTION(START_LOCATION);
     PA_ADD_OPTION(FETCH_ATTEMPTS);
     PA_ADD_OPTION(SAVE_ITERATIONS0);
+    PA_ADD_OPTION(MAX_SHAKES);
+    PA_ADD_OPTION(MAX_DAYS);
 
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(ENCOUNTER_BOT_OPTIONS);
@@ -249,7 +273,13 @@ uint16_t BerryFarmer2::do_secondary_attempts(SingleSwitchProgramEnvironment& env
     Rustling current_rustling = rustling;
     uint16_t attempts = 0;
 
-    while ((current_rustling == Rustling::Slow || current_rustling == Rustling::No) && no_rustling < 3){
+    //  AIPlaysAll: the first shake of the day was before this function.
+    auto may_shake = [&]{
+        uint16_t max_shakes = MAX_SHAKES;
+        return max_shakes == 0 || attempts + 1 < max_shakes;
+    };
+
+    while ((current_rustling == Rustling::Slow || current_rustling == Rustling::No) && no_rustling < 3 && may_shake()){
         /* Slow or No rustling, not in Battle! */
         pbf_mash_button(context, BUTTON_ZL, 1920ms);
         pbf_mash_button(context, BUTTON_B, 80ms);
@@ -266,7 +296,7 @@ uint16_t BerryFarmer2::do_secondary_attempts(SingleSwitchProgramEnvironment& env
     if (no_rustling >= 3){
         return attempts;
     }
-    if (current_rustling == Rustling::Fast){
+    if (current_rustling == Rustling::Fast && may_shake()){
         // this is the last tree interaction for this time skip
         pbf_mash_button(context, BUTTON_ZL, SECONDARY_ATTEMPT_MASH_TIME0);
         pbf_mash_button(context, BUTTON_B, 80ms);
@@ -297,7 +327,15 @@ void BerryFarmer2::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     uint8_t year = MAX_YEAR;
     uint16_t save_count = 0;
     uint32_t c = 0;
+    uint32_t days = 0;
     while (c < FETCH_ATTEMPTS){
+        //  AIPlaysAll
+        if (MAX_DAYS != 0 && days >= MAX_DAYS){
+            env.log("This is how many days you wanted.", COLOR_PURPLE);
+            break;
+        }
+        days++;
+
         env.update_stats();
         uint16_t iteration_attempts = 1;
         env.log("Fetch Attempts: " + tostr_u_commas(c));

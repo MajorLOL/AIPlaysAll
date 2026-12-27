@@ -38,6 +38,13 @@ private:
     OverlayBoxScope m_box_spd;
 };
 
+//  AIPlaysAll: whether the Pokemon that the cursor of the box is on has this nature. Doesn't
+//  read it if any nature is good. True if it can't be read: this is used to throw a Pokemon away.
+bool box_nature_matches(
+    Logger& logger, VideoOverlay& overlay,
+    const ImageViewRGB32& frame, NatureCheckerFilter filter
+);
+
 
 
 }

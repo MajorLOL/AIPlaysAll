@@ -7,6 +7,9 @@
 #ifndef PokemonAutomation_PokemonSwSh_WattTraderFarmer_H
 #define PokemonAutomation_PokemonSwSh_WattTraderFarmer_H
 
+#include <string>
+#include "CommonTools/Options/LanguageOCROption.h"
+#include "CommonTools/Options/StringSelectTableOption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 
 namespace PokemonAutomation{
@@ -34,7 +37,21 @@ public:
 private:
     void buy_one(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
+    //  AIPlaysAll: whether to buy the item that the arrow points to. Always yes if the list is empty.
+    enum class Choice{
+        BUY,
+        NOT_WANTED,
+        CANT_READ,
+    };
+    std::string read_item(SingleSwitchProgramEnvironment& env);
+    Choice read_choice(SingleSwitchProgramEnvironment& env);
 
+private:
+    //  AIPlaysAll: only buy these.
+    OCR::LanguageOCROption LANGUAGE;
+    StringSelectTableOption ITEMS;
+
+    size_t m_names_read = 0;
 };
 
 

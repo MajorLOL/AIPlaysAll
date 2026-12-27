@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Watt Trader Farmer（ソード・シールド）：選んだどうぐだけを買う。",
+ "<b>Game Language:</b><br>Only needed if you list items below.": "<b>ゲームの言語：</b><br>下でどうぐを選ぶときだけ必要です。",
+ "<b>Items to Buy:</b><br>Leave this empty to buy everything. Otherwise the program reads the name of each item and only buys these, as many as you have Watts for. An item with a name that it can't read is not bought. The dealers in the Wild Area sell something else every day: one kind of Ball, Wishing Pieces and five TRs. Experimental: reading the names is not tested on a console yet.": "<b>買うどうぐ：</b><br>すべて買うときは空のままにしてください。どうぐを入れると、プログラムが名前を1つずつ読み取り、ここにあるものだけを、ワットが足りる分だけ買います。名前を読み取れないどうぐは買いません。ワイルドエリアのワット商人の品ぞろえは毎日変わります：ボール1種類、ねがいのかたまり、わざレコード5種類です。実験的：名前の読み取りは、ゲーム機ではまだ試していません。",
+ "Item": "どうぐ"
+}

@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll : Watt Trader Farmer (Épée et Bouclier) : n'acheter que les objets choisis.",
+ "<b>Game Language:</b><br>Only needed if you list items below.": "<b>Langue du jeu :</b><br>Nécessaire seulement si tu choisis des objets ci-dessous.",
+ "<b>Items to Buy:</b><br>Leave this empty to buy everything. Otherwise the program reads the name of each item and only buys these, as many as you have Watts for. An item with a name that it can't read is not bought. The dealers in the Wild Area sell something else every day: one kind of Ball, Wishing Pieces and five TRs. Experimental: reading the names is not tested on a console yet.": "<b>Objets à acheter :</b><br>Laisse vide pour tout acheter. Sinon, le programme lit le nom de chaque objet et n'achète que ceux-ci, autant que tes watts le permettent. Un objet dont il ne peut pas lire le nom n'est pas acheté. Les marchands des Terres Sauvages vendent autre chose chaque jour : une sorte de Ball, des Morceaux Vœu et cinq DT. Expérimental : la lecture des noms n'est pas encore testée sur une console.",
+ "Item": "Objet"
+}

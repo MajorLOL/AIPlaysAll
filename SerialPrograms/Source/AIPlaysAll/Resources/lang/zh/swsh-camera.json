@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll：剑／盾：游戏设置中的反向镜头控制。",
+ "<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.": "<font size=4><b>镜头控制：</b></font>请设成与游戏选项相同。",
+ "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.": "<b>镜头上下反向：</b><br>如果游戏选项中镜头的上下操作设为反向，请勾选此项。",
+ "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.": "<b>镜头左右反向：</b><br>如果游戏选项中镜头的左右操作设为反向，请勾选此项。"
+}

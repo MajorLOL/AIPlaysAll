@@ -10,6 +10,19 @@
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxGenderDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h"
+#include "VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.h"
+#include "VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_Battles_Tests.h"
+#include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h"
+#include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h"
+#include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h"
+#include "VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.h"
+#include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State_Tests.h"
@@ -34,6 +47,20 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_PartyMenuDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_YCommDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_SelectionArrowFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_CameraStick(database);
+    NintendoSwitch::PokemonSwSh::add_tests_MarkReader(database);
+    NintendoSwitch::PokemonSwSh::add_tests_StatsResetCheck(database);
+    NintendoSwitch::PokemonSwSh::add_tests_Battles(database);
+    //  AIPlaysAll: the boxes, the Watt Trader and the Digging Duo.
+    NintendoSwitch::PokemonSwSh::add_tests_BoxCursorFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BoxScreenReader(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BoxNavigation(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BoxShinyFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_MassAttachItems(database);
+    NintendoSwitch::PokemonSwSh::add_tests_DialogMenuDetector(database);
+    NintendoSwitch::PokemonSwSh::add_tests_MenuRowReader(database);
+    NintendoSwitch::PokemonSwSh::add_tests_WattTraderItems(database);
+    NintendoSwitch::PokemonSwSh::add_tests_DiggingDuo(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBattleMenuDetector(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairEnterLobbyOrePrompt(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBossState(database);

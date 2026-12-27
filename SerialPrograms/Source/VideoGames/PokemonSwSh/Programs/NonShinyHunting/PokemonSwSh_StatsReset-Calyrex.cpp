@@ -15,6 +15,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
@@ -94,6 +95,12 @@ StatsResetCalyrex::StatsResetCalyrex()
     , CALYREX_SPATK("<b>Calyrex Sp. Atk:</b>")
     , CALYREX_SPDEF("<b>Calyrex Sp. Def:</b>")
     , CALYREX_SPEED("<b>Calyrex Speed:</b>")
+    , CALYREX_NATURE(
+        "<b>Calyrex Nature:</b>",
+        NatureCheckerFilter_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        NatureCheckerFilter::Any
+    )
     , CHECK_HORSE_STATS(
         "<b>Check Horse stats</b>",
         LockMode::LOCK_WHILE_RUNNING,
@@ -105,6 +112,12 @@ StatsResetCalyrex::StatsResetCalyrex()
     , HORSE_SPATK("<b>Horse Sp. Atk:</b>")
     , HORSE_SPDEF("<b>Horse Sp. Def:</b>")
     , HORSE_SPEED("<b>Horse Speed:</b>")
+    , HORSE_NATURE(
+        "<b>Horse Nature:</b>",
+        NatureCheckerFilter_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        NatureCheckerFilter::Any
+    )
     , NOTIFICATION_CATCH_SUCCESS("Catch Success", true, false, std::chrono::seconds(3600))
     , NOTIFICATION_CATCH_FAILED("Catch Failed", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
@@ -128,6 +141,7 @@ StatsResetCalyrex::StatsResetCalyrex()
     PA_ADD_OPTION(CALYREX_SPATK);
     PA_ADD_OPTION(CALYREX_SPDEF);
     PA_ADD_OPTION(CALYREX_SPEED);
+    PA_ADD_OPTION(CALYREX_NATURE);
 
     PA_ADD_OPTION(CHECK_HORSE_STATS);
     PA_ADD_OPTION(HORSE_HP);
@@ -136,6 +150,7 @@ StatsResetCalyrex::StatsResetCalyrex()
     PA_ADD_OPTION(HORSE_SPATK);
     PA_ADD_OPTION(HORSE_SPDEF);
     PA_ADD_OPTION(HORSE_SPEED);
+    PA_ADD_OPTION(HORSE_NATURE);
 
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -260,7 +275,8 @@ void StatsResetCalyrex::program(SingleSwitchProgramEnvironment& env, ProControll
         if (CHECK_HORSE_STATS){
             context.wait_for_all_requests();
             IvJudgeReaderScope reader(env.console, LANGUAGE);
-            IvJudgeReader::Results results = reader.read(env.console, env.console.video().snapshot());
+            VideoSnapshot screen = env.console.video().snapshot();
+            IvJudgeReader::Results results = reader.read(env.console, screen);
             bool horse_ok = true;
             horse_ok &= HORSE_HP.matches(stats.errors, results.hp);
             horse_ok &= HORSE_ATTACK.matches(stats.errors, results.attack);
@@ -268,6 +284,7 @@ void StatsResetCalyrex::program(SingleSwitchProgramEnvironment& env, ProControll
             horse_ok &= HORSE_SPATK.matches(stats.errors, results.spatk);
             horse_ok &= HORSE_SPDEF.matches(stats.errors, results.spdef);
             horse_ok &= HORSE_SPEED.matches(stats.errors, results.speed);
+            horse_ok &= box_nature_matches(env.console, env.console, screen, HORSE_NATURE);
             if (horse_ok){
                 match_found = true;
             }
@@ -277,7 +294,8 @@ void StatsResetCalyrex::program(SingleSwitchProgramEnvironment& env, ProControll
             context.wait_for_all_requests();
             
             IvJudgeReaderScope reader(env.console, LANGUAGE);
-            IvJudgeReader::Results results = reader.read(env.console, env.console.video().snapshot());
+            VideoSnapshot screen = env.console.video().snapshot();
+            IvJudgeReader::Results results = reader.read(env.console, screen);
             bool calyrex_ok = true;
             calyrex_ok &= CALYREX_HP.matches(stats.errors, results.hp);
             calyrex_ok &= CALYREX_ATTACK.matches(stats.errors, results.attack);
@@ -285,6 +303,7 @@ void StatsResetCalyrex::program(SingleSwitchProgramEnvironment& env, ProControll
             calyrex_ok &= CALYREX_SPATK.matches(stats.errors, results.spatk);
             calyrex_ok &= CALYREX_SPDEF.matches(stats.errors, results.spdef);
             calyrex_ok &= CALYREX_SPEED.matches(stats.errors, results.speed);
+            calyrex_ok &= box_nature_matches(env.console, env.console, screen, CALYREX_NATURE);
             if (calyrex_ok){
                 match_found = true;
             }
