@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <format>
 #include <optional>
+#include <utility>
 #include "Common/Cpp/Strings/Unicode.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
@@ -575,7 +576,7 @@ std::string mark_to_string(Mark mark){
 }
 
 
-MarkResult find_mark(Language language, const std::vector<std::string>& lines){
+MarkResult find_mark(Language language, const std::vector<std::string>& lines, bool titles){
     const MarkLanguage data = mark_language(language);
     if (data.texts == nullptr){
         return {};
@@ -587,12 +588,15 @@ MarkResult find_mark(Language language, const std::vector<std::string>& lines){
         normalized.emplace_back(OCR::normalize_utf32(line));
     }
 
-    //  The best fit. Of two that fit as well, the longer one: "슬슬 졸린" has "졸린" in it.
+    //  The best fit. Of two that fit as well: the one that is there letter for letter, as
+    //  "ごうせつ" and "こうせつ" are the same without their accents, and then the longer one,
+    //  as "슬슬 졸린" has "졸린" in it.
     MarkResult best;
     double best_distance = 1;
+    bool best_exact = false;
     size_t best_length = 0;
     for (size_t index = 0; index < MARKS; index++){
-        for (const char* text : {data.texts[index].name, data.texts[index].title}){
+        for (const char* text : {data.texts[index].name, titles ? data.texts[index].title : nullptr}){
             if (text == nullptr){
                 continue;
             }
@@ -602,10 +606,15 @@ MarkResult find_mark(Language language, const std::vector<std::string>& lines){
                 if (!distance){
                     continue;
                 }
-                if (*distance < best_distance || (*distance == best_distance && target.size() > best_length)){
+                const bool exact = lines[c].find(text) != std::string::npos;
+                if (*distance > best_distance){
+                    continue;
+                }
+                if (*distance < best_distance || std::pair(exact, target.size()) > std::pair(best_exact, best_length)){
                     best.mark = (Mark)((size_t)Mark::Lunchtime + index);
                     best.text = lines[c];
                     best_distance = *distance;
+                    best_exact = exact;
                     best_length = target.size();
                 }
             }
@@ -616,13 +625,16 @@ MarkResult find_mark(Language language, const std::vector<std::string>& lines){
     }
 
     //  "... Mark", but none that is known. The headline of the page can have the word
-    //  too: by itself, in the plural or together with the ribbons.
+    //  too: by itself, in the plural or together with the ribbons. The markings of the
+    //  boxes are something else.
     const std::u32string mark = normalize(data.mark);
     const std::u32string ribbon = normalize(data.ribbon);
+    const std::u32string marking = normalize(U"marking");
     for (size_t c = 0; c < lines.size(); c++){
         const std::u32string& line = normalized[c];
         if (line.find(mark) == std::u32string::npos ||
             line.find(ribbon) != std::u32string::npos ||
+            line.find(marking) != std::u32string::npos ||
             line.size() < mark.size() + 2
         ){
             continue;
@@ -703,7 +715,7 @@ public:
                     if (text == nullptr){
                         continue;
                     }
-                    const Mark actual = find_mark(language, {"Keldeo", "Lv. 65", text}).mark;
+                    const Mark actual = find_mark(language, {"Keldeo", "Lv. 65", text}, text == texts[c].title).mark;
                     if (actual != expected){
                         return std::format(
                             "{} \"{}\": {}", language_data(language).name, text, mark_to_string(actual)
@@ -734,6 +746,7 @@ public:
             Case{Language::English, {}, Mark::NONE},
             Case{Language::English, {"Ribbons & Marks", "Marks", "Mark"}, Mark::NONE},
             Case{Language::English, {"Best Friends Ribbon"}, Mark::NONE},
+            Case{Language::English, {"Change markings"}, Mark::NONE},
             Case{Language::English, {
                 "Articuno", "Lv. 70", "No. 144", "Type", "Psychic", "Flying", "Original Trainer",
                 "ID No.", "Item", "None", "Exp. Points", "To Next Lv.",
@@ -743,13 +756,21 @@ public:
             Case{Language::German, {"Arktos", "Hitziges Wesen", "Liebt es, um sich zu schlagen"}, Mark::NONE},
             Case{Language::None, {"Rare Mark"}, Mark::NONE},
         }){
-            const MarkResult actual = find_mark(item.language, item.lines);
+            const MarkResult actual = find_mark(item.language, item.lines, true);
             if (actual.mark != item.expected){
                 return std::format(
                     "\"{}\": {}, from \"{}\"",
                     item.lines.empty() ? "" : item.lines[0], mark_to_string(actual.mark), actual.text
                 );
             }
+        }
+
+        //  A nature, an ability and a move that look like a title.
+        if (find_mark(Language::Italian, {"Gentile"}, false).mark != Mark::NONE ||
+            find_mark(Language::Spanish, {"Madrugador"}, false).mark != Mark::NONE ||
+            find_mark(Language::French, {"Balle Fer"}, false).mark != Mark::NONE
+        ){
+            return "A word of another page was taken for a title.";
         }
 
         //  The filter.

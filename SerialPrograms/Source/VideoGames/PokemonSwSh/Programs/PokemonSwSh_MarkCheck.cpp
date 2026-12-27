@@ -122,7 +122,7 @@ MarkResult check_mark_from_box(
     for (size_t page = 2; page <= MAX_PAGES; page++){
         pbf_press_dpad(context, DPAD_RIGHT, 160ms, 1200ms);
         std::vector<std::string> current = read_page(stream, context, language, "page " + std::to_string(page));
-        const MarkResult result = find_mark(language, current);
+        const MarkResult result = find_mark(language, current, false);
         if (result.mark != Mark::NONE){
             stream.log("Mark: " + mark_to_string(result.mark) + ", from \"" + result.text + "\"", COLOR_BLUE);
             return result;
@@ -139,8 +139,13 @@ MarkResult check_mark_from_box(
     }
 
     //  The page can have only the icon. With A the game shows the name and the title.
+    //  What is on every page, such as the name of the Pokemon, is no title.
     pbf_press_button(context, BUTTON_A, 160ms, 1200ms);
-    const MarkResult result = find_mark(language, read_page(stream, context, language, "last page after A"));
+    std::vector<std::string> lines = read_page(stream, context, language, "last page after A");
+    std::erase_if(lines, [&](const std::string& line){
+        return std::find(first.begin(), first.end(), line) != first.end();
+    });
+    const MarkResult result = find_mark(language, lines, true);
     stream.log(
         "Mark: " + mark_to_string(result.mark) + (result.text.empty() ? "" : ", from \"" + result.text + "\""),
         result.mark == Mark::NONE ? COLOR_PURPLE : COLOR_BLUE

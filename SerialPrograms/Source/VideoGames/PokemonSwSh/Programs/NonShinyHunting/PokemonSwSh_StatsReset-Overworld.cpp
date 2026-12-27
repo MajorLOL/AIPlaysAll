@@ -53,7 +53,9 @@ namespace{
 const size_t CAMP_APP_INDEX = 6;
 
 //  In a row: no battle with the right Pokemon, and battles in which it was not caught.
+//  Zapdos is hard to touch: many rides without a battle say nothing.
 const size_t MAX_FAILURES = 5;
+const size_t MAX_FAILURES_ZAPDOS = 15;
 const size_t MAX_FAILED_CATCHES = 20;
 
 //  How many times to let it appear before the game is started again. Articuno flies away if the
@@ -74,6 +76,9 @@ const JoystickPosition MAP_NUDGES[] = {
     {+0.25, -0.25},
     {-0.25, -0.25},
 };
+
+//  In the boxes: which Pokemon it is, below the name that the player can give.
+const ImageFloatBox BOX_KIND(0.70, 0.100, 0.22, 0.040);
 
 std::string names_of(const std::set<std::string>& slugs){
     std::string ret;
@@ -366,27 +371,39 @@ bool StatsResetOverworld::wait_for_battle(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     const std::function<void(ProControllerContext& context)>& actions
 ) const{
-    context.wait_for_all_requests();
-    {
-        StartBattleWatcher battle_start;
+    for (size_t attempts = 0; attempts < 3; attempts++){
+        context.wait_for_all_requests();
+        {
+            StartBattleWatcher battle_start;
+            StandardBattleMenuWatcher battle_menu(false);
+            int ret = run_until<ProControllerContext>(
+                env.console, context,
+                [&](ProControllerContext& context){
+                    actions(context);
+                },
+                {battle_start, battle_menu}
+            );
+            if (ret < 0){
+                return false;
+            }
+            if (ret == 1){
+                return true;
+            }
+        }
+        //  A white screen or a text. This can be something else than a battle.
+        env.log("Maybe a battle. Waiting for its menu...");
         StandardBattleMenuWatcher battle_menu(false);
-        int ret = run_until<ProControllerContext>(
-            env.console, context,
-            [&](ProControllerContext& context){
-                actions(context);
-            },
-            {battle_start, battle_menu}
-        );
+        YCommIconWatcher overworld;
+        int ret = wait_until(env.console, context, 45s, {battle_menu, overworld});
+        if (ret == 0){
+            return true;
+        }
         if (ret < 0){
             return false;
         }
-        if (ret == 1){
-            return true;
-        }
+        env.log("It was not a battle.", COLOR_ORANGE);
     }
-    env.log("Maybe a battle. Waiting for its menu...");
-    StandardBattleMenuWatcher battle_menu(false);
-    return wait_until(env.console, context, 45s, {battle_menu}) == 0;
+    return false;
 }
 
 void StatsResetOverworld::wait_for_overworld(
@@ -547,17 +564,21 @@ bool StatsResetOverworld::is_right_pokemon(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context
 ) const{
     context.wait_for_all_requests();
-    context.wait_for(500ms);
-    const std::set<std::string> names = read_name(env.console, LANGUAGE, {0.76, 0.04, 0.15, 0.044});
-    if (names.empty()){
-        env.log("Could not read which " + STRING_POKEMON + " this is.", COLOR_ORANGE);
-        return true;
+    for (size_t attempts = 0; attempts < 3; attempts++){
+        context.wait_for(500ms);
+        const std::set<std::string> names = read_name(env.console, LANGUAGE, {0.76, 0.04, 0.15, 0.044});
+        if (names.empty()){
+            continue;
+        }
+        if (names.contains(target_slug())){
+            return true;
+        }
+        env.log("Another " + STRING_POKEMON + ": " + names_of(names), COLOR_RED);
+        return false;
     }
-    if (names.contains(target_slug())){
-        return true;
-    }
-    env.log("Another " + STRING_POKEMON + ": " + names_of(names), COLOR_RED);
-    return false;
+    //  Catching it does no harm, and the boxes show what it is.
+    env.log("Could not read which " + STRING_POKEMON + " this is.", COLOR_ORANGE);
+    return true;
 }
 
 
@@ -630,7 +651,18 @@ bool StatsResetOverworld::catch_pokemon(
     pbf_press_dpad(context, DPAD_LEFT, 80ms, 1000ms);
     pbf_press_dpad(context, DPAD_UP, 80ms, 1000ms);
     pbf_press_dpad(context, DPAD_UP, 80ms, 1000ms);
-    context.wait_for_all_requests();
+    change_view_to_judge(env.console, context, LANGUAGE);
+    context.wait_for(500ms);
+
+    //  The kind, below the name that the player can give.
+    const std::set<std::string> names = read_name(env.console, LANGUAGE, BOX_KIND);
+    if (!names.empty() && !names.contains(target_slug())){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "The last " + STRING_POKEMON + " of the party is not the right one, but: " + names_of(names) + ". You need exactly 5 in your party when you save.",
+            env.console
+        );
+    }
     return true;
 }
 
@@ -640,24 +672,10 @@ bool StatsResetOverworld::check_pokemon(
 ){
     StatsResetOverworld_Descriptor::Stats& stats = env.current_stats<StatsResetOverworld_Descriptor::Stats>();
 
-    change_view_to_judge(env.console, context, LANGUAGE);
-    context.wait_for(500ms);
-
-    //  The kind, below the name that the player can give.
-    const std::set<std::string> names = read_name(env.console, LANGUAGE, {0.70, 0.100, 0.22, 0.040});
-    const std::string expected = target_slug();
-    if (!expected.empty() && !names.empty() && !names.contains(expected)){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "The last " + STRING_POKEMON + " of the party is not the one that was caught, but: " + names_of(names) + ". You need exactly 5 in your party when you save.",
-            env.console
-        );
-    }
-
     VideoSnapshot screen = env.console.video().snapshot();
     IvJudgeReaderScope reader(env.console, LANGUAGE);
     const IvJudgeReader::Results ivs = reader.read(env.console, screen);
-    env.log(names_of(names) + ": " + ivs.to_string());
+    env.log("Judge: " + ivs.to_string());
 
     bool ok = true;
     ok &= HP.matches(stats.errors, ivs.hp);
@@ -714,6 +732,9 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
     }
 
     if (only_read){
+        change_view_to_judge(env.console, context, LANGUAGE);
+        context.wait_for(500ms);
+        env.log("Read: " + names_of(read_name(env.console, LANGUAGE, BOX_KIND)));
         check_pokemon(env, context);
         send_program_finished_notification(
             env, NOTIFICATION_PROGRAM_FINISH,
@@ -728,6 +749,7 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
     WallClock last_touch = current_time();
     m_map_nudge = 0;
 
+    const size_t max_failures = TARGET == Target::ZAPDOS ? MAX_FAILURES_ZAPDOS : MAX_FAILURES;
     size_t failures = 0;
     size_t failed_catches = 0;
     while (true){
@@ -763,7 +785,7 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
             stats.errors++;
             env.update_stats();
             failures++;
-            if (failures >= MAX_FAILURES){
+            if (failures >= max_failures){
                 throw;
             }
             e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);

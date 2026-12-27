@@ -80,8 +80,10 @@ struct MarkResult{
     std::string text;   //  Where it was read.
 };
 
-//  Finds a mark in the lines of text of a screen: its name or the title that it gives.
-MarkResult find_mark(Language language, const std::vector<std::string>& lines);
+//  Finds a mark in the lines of text of a screen by its name. With "titles" also by the title
+//  that it gives: only where no moves, abilities and natures are, which can look like one
+//  ("Gentile" is a nature and nearly "il Gentile").
+MarkResult find_mark(Language language, const std::vector<std::string>& lines, bool titles);
 
 
 
