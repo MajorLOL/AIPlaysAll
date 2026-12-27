@@ -46,6 +46,7 @@
 #include "Programs/RngManipulation/PokemonFRLG_RngLoop_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_ShinyEggPlan_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h"
 #include "Programs/ShinyHunting/PokemonFRLG_RepelSpots.h"
@@ -114,6 +115,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_SummaryNumberReader(database);
     add_tests_SelectionDialogDetector(database);
     add_tests_ShinyColorReader(database);
+    add_tests_ShinyEggPlan(database);
     add_tests_ShinySymbolDetector(database);
     add_tests_SlotMachine(database);
     add_tests_SummaryDetector(database);

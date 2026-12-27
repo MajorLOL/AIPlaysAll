@@ -62,6 +62,9 @@ struct EggFrameTarget{
     int16_t seed_position;
     SeedButton seed_button;
     BlackoutButton extra_button;
+    // AIPlaysAll: the target itself. "Make the egg shiny" takes another pickup target while it runs.
+    uint16_t seed;
+    uint64_t advances;
 };
 struct EggFrameTargets{
     EggFrameTarget held;

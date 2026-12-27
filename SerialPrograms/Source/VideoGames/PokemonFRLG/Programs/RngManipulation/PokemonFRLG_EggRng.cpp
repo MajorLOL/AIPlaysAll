@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <algorithm>
+#include <format>
+#include <functional>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Strings/StringTools.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -26,6 +28,7 @@
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
+#include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_EggRngChecks.h"
 #include "PokemonFRLG_EggRng.h"
 
@@ -35,6 +38,22 @@ namespace PokemonFRLG{
 
 static const int64_t FIXED_SEED_OFFSET = -845;              // ms, approximate
 static const uint64_t CONTINUE_SCREEN_FRAMES = 200;
+
+//  AIPlaysAll: 0 is any nature, the others are the AdvNature plus one.
+static const IntegerEnumDropdownDatabase& egg_nature_database(){
+    static const IntegerEnumDropdownDatabase database = [](){
+        IntegerEnumDropdownDatabase ret;
+        ret.add(0, "any", "Any");
+        for (size_t c = 0; c < (size_t)AdvNature::Any; c++){
+            const std::string name = nature_to_string(AdvNature(c));
+            std::string slug = name;
+            slug[0] = (char)(slug[0] - 'A' + 'a');
+            ret.add(c + 1, slug, name);
+        }
+        return ret;
+    }();
+    return database;
+}
 
 ParentIVsRow::ParentIVsRow(int index, std::string&& label)
     : StaticTableRow(label)
@@ -223,6 +242,64 @@ EggRng::EggRng()
         LockMode::LOCK_WHILE_RUNNING,
         AdvRngMethod::Method1
         )
+    , m_shiny_egg_settings("Shiny Egg (experimental)")
+    , SHINY_EGG(
+        "<b>Make the egg shiny (experimental):</b><br>"
+        "Whatever egg waits at the Day Care, 1 in 8,192 pickup advances makes it a shiny one. The program works out "
+        "which one and aims for it, so you need no Pickup Seed or Pickup Advances from an RNG search tool: it does "
+        "not use those two options.<br>"
+        "It only works for an egg that the program let the parents make, or one of which you know the Held Seed and "
+        "about the Held Advances: fill those in, and set \"Starting Point\" to \"Pickup Frame Calibration\". An egg of "
+        "which you know nothing cannot be done: take it, and let the program make a new one. For a new egg the Held "
+        "Seed and Held Advances can stay as they are. The program saves the first egg that it knows well enough, "
+        "and fills in where that one was made.<br>"
+        "It stops at a shiny. What it knows of the egg and each new target are in the log. Not tested on a console yet.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+        )
+    , TID(
+        "<b>TID:</b><br>"
+        "Your Trainer ID, from the trainer card (SID Helper shows it too).",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 65535
+        )
+    , SIDS(
+        "<b>Possible SIDs:</b><br>"
+        "Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. "
+        "One SID when you know it for sure.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "", "7337 Advances: 64694"
+        )
+    , SHINY_EGG_NATURE(
+        "<b>Nature of the shiny egg:</b><br>"
+        "An egg can only be shiny with 8 of the 25 natures, and which ones is fixed once the parents make it: about 1 egg "
+        "in 3 can have the one that you choose. If the egg that waits cannot, the program stops as soon as it knows that, "
+        "and says which ones it can have. Then choose one of those or \"Any\", or take the egg and start again at "
+        "\"Parents Dropped Off\".",
+        egg_nature_database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        0
+        )
+    , SHINY_EGG_MIN_IVS(
+        "<b>Fewest IVs in total:</b><br>"
+        "The six IVs of the shiny egg added up, at most 186. 0: any IVs. It goes by the Parent IVs and the Egg "
+        "Method above: with another method the IVs turn out different.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 186
+        )
+    , SHINY_EGG_MIN_ADVANCES(
+        "<b>Fewest pickup advances:</b><br>"
+        "The program picks the egg up after at least this many advances. It takes more if it needs them to get to the "
+        "Day-Care Man.",
+        LockMode::LOCK_WHILE_RUNNING,
+        3000, 700, 10000000
+        )
+    , SHINY_EGG_MAX_ADVANCES(
+        "<b>Most pickup advances:</b><br>"
+        "The program picks the egg up after at most this many advances: about 7,200 a minute of waiting.",
+        LockMode::LOCK_WHILE_RUNNING,
+        100000, 700, 10000000
+        )
     , m_program_settings("Program Settings")
     , SEED_RADIUS(
         "<b>Nearby Seed Radius:</b><br>"
@@ -311,6 +388,14 @@ EggRng::EggRng()
     PA_ADD_OPTION(PICKUP_SEED);
     PA_ADD_OPTION(PICKUP_ADVANCES);
     PA_ADD_OPTION(EGG_METHOD);
+    PA_ADD_OPTION(m_shiny_egg_settings);
+    PA_ADD_OPTION(SHINY_EGG);
+    PA_ADD_OPTION(TID);
+    PA_ADD_OPTION(SIDS);
+    PA_ADD_OPTION(SHINY_EGG_NATURE);
+    PA_ADD_OPTION(SHINY_EGG_MIN_IVS);
+    PA_ADD_OPTION(SHINY_EGG_MIN_ADVANCES);
+    PA_ADD_OPTION(SHINY_EGG_MAX_ADVANCES);
     PA_ADD_OPTION(m_program_settings);
     PA_ADD_OPTION(SEED_RADIUS);
     PA_ADD_OPTION(STARTING_POINT);
@@ -362,6 +447,362 @@ void EggRng::prep_held_resets(SingleSwitchProgramEnvironment& env, ProController
 
 // }
 
+
+//  AIPlaysAll
+static EggFrameTarget egg_frame_target(uint16_t seed, uint64_t advances, const SeedMatch& match){
+    return {
+        match.seed_delay, match.seed_values, match.seed_position, match.seed_button, match.extra_button,
+        seed, advances
+    };
+}
+
+//  What "Make the egg shiny" knows while the program runs.
+struct EggRng::ShinyEggHunt{
+    const SeedsDatabase* seeds_db;
+    int16_t gender_threshold;
+    AdvIVs parent_a;
+    AdvIVs parent_b;
+    std::vector<SidCandidate> sids;
+    std::vector<InitialSeedEntry> seeds;
+    RngTargetFilters::Parity parity = RngTargetFilters::Parity::ANY;
+
+    //  Those of the options.
+    RngCalibrations held_calibrations;
+    RngCalibrations pickup_calibrations;
+
+    //  The eggs that can be the one that waits, what is left of them, and the pickup that the program aims at. As long
+    //  as there is no egg in the save they are about the one of the held target.
+    bool egg_in_save = false;
+    std::vector<HeldEgg> held_eggs;
+    std::optional<ShinyEggPlan> plan;
+    ShinyEggTarget target;
+    //  Held Advances when the plan was made.
+    uint64_t held_advances;
+    //  The last ShinyEggPlan::message() in the log.
+    std::string message;
+
+    //  Whether the wild Pokemon of this reset told the seed.
+    bool seed_known = false;
+    //  The eggs that hatched in this part, held or pickup, and the timing that they have in common.
+    std::vector<EggSighting> eggs;
+    std::optional<double> timing;
+
+    //  Whether the program is told to stop: with filters that nothing passes a search takes seconds.
+    std::function<bool()> cancelled;
+
+    //  As far from the target as an egg is searched for while Rare Candies can still tell more.
+    uint64_t search_radius() const{ return timing ? KNOWN_TIMING_RADIUS : SHINY_EGG_RADIUS; }
+};
+
+std::unique_ptr<EggRng::ShinyEggHunt> EggRng::start_shiny_egg(
+    SingleSwitchProgramEnvironment& env, const SeedsDatabase& seeds_db, const RngStats& EGG_STATS,
+    const AdvIVs& PARENT_A, const AdvIVs& PARENT_B
+){
+    std::string error;
+    std::vector<SidCandidate> sids = parse_sid_candidates(SIDS, error);
+    if (!error.empty()){
+        throw UserSetupError(env.console, "Possible SIDs: " + error);
+    }
+    env.log("TID " + std::to_string(TID) + ", " + std::to_string(sids.size()) + " possible SIDs.");
+    if (TID == 0){
+        env.log("The TID is still 0, the default. The egg only becomes shiny with your own Trainer ID.", COLOR_ORANGE);
+    }
+    env.log("\"Make the egg shiny\" is on: the Pickup Seed and Pickup Advances of the options are not used.");
+
+    auto hunt = std::make_unique<ShinyEggHunt>();
+    hunt->seeds_db = &seeds_db;
+    hunt->gender_threshold = EGG_STATS.gender_threshold;
+    hunt->parent_a = PARENT_A;
+    hunt->parent_b = PARENT_B;
+    hunt->sids = std::move(sids);
+    //  As Static RNG does: only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
+    hunt->seeds = initial_seed_entries(seeds_db, SOUND, "Help", LANGUAGE != Language::Japanese);
+    hunt->held_calibrations = {
+        HELD_CALIBRATION.seed_calibration / FRLG_FRAME_DURATION,
+        HELD_CALIBRATION.csf_calibration,
+        HELD_CALIBRATION.advances_calibration
+    };
+    hunt->pickup_calibrations = {
+        PICKUP_CALIBRATION.seed_calibration / FRLG_FRAME_DURATION,
+        PICKUP_CALIBRATION.csf_calibration,
+        PICKUP_CALIBRATION.advances_calibration
+    };
+    return hunt;
+}
+
+ShinyEggFilters EggRng::shiny_egg_filters(const ShinyEggHunt& hunt) const{
+    ShinyEggFilters filters;
+    //  Which natures an egg can have when it is shiny only shows once it is made.
+    const size_t nature = hunt.egg_in_save ? SHINY_EGG_NATURE.current_value() : 0;
+    filters.nature = nature == 0 ? AdvNature::Any : AdvNature(nature - 1);
+    filters.min_iv_total = SHINY_EGG_MIN_IVS;
+    filters.method = EGG_METHOD;
+    filters.parent_a = hunt.parent_a;
+    filters.parent_b = hunt.parent_b;
+    //  prepare_timings() refuses a target that comes before the program can be there. 200 more, because the
+    //  calibration still moves.
+    filters.min_advances = std::max<uint64_t>(
+        SHINY_EGG_MIN_ADVANCES,
+        CONTINUE_SCREEN_FRAMES
+            + min_ingame_advances(PokemonFRLG_RngTarget::eggpickup, LANGUAGE, PICKUP_CALIBRATION.advances_calibration) + 200
+    );
+    filters.max_advances = SHINY_EGG_MAX_ADVANCES;
+    //  It refuses the earliest seeds of the list too.
+    filters.min_seed_time_ms = find_target_min_seed_time_ms(PICKUP_CALIBRATION.seed_calibration);
+    filters.parity = hunt.parity;
+    return filters;
+}
+
+std::string EggRng::plan_shiny_egg(
+    SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+    EggFrameTargets& frame_targets, bool egg_in_save, std::vector<HeldEgg> held_eggs
+){
+    hunt.eggs.clear();
+    hunt.timing.reset();
+    hunt.egg_in_save = egg_in_save;
+    hunt.held_advances = HELD_ADVANCES;
+    hunt.held_eggs = std::move(held_eggs);
+    hunt.plan.emplace(hunt.held_eggs, TID, hunt.sids);
+    if (hunt.egg_in_save){
+        hunt.message = hunt.plan->message(hunt.gender_threshold);
+        env.log(hunt.message, COLOR_BLUE);
+    }
+    return aim_at_shiny_egg(
+        env, hunt, frame_targets, hunt.plan->best_target(hunt.seeds, shiny_egg_filters(hunt), hunt.cancelled)
+    );
+}
+
+//  With a target that is only shiny for eggs that the one that waits most likely is not, the program would go on for hours
+//  for nothing: then the filters leave no pickup for the likely ones. As long as the timing is not known, the likely ones
+//  still change with every egg that hatches.
+double EggRng::least_probability(const ShinyEggHunt& hunt) const{
+    if (!hunt.timing){
+        return 0;
+    }
+    ShinyEggFilters any = shiny_egg_filters(hunt);
+    any.nature = AdvNature::Any;
+    any.min_iv_total = 0;
+    const std::optional<ShinyEggTarget> best = hunt.plan->best_target(hunt.seeds, any, hunt.cancelled);
+    return best ? best->probability / 30 : 0;
+}
+
+std::string EggRng::aim_at_shiny_egg(
+    SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+    EggFrameTargets& frame_targets, const std::optional<ShinyEggTarget>& target
+){
+    const double least = least_probability(hunt);
+    if (!target || target->probability < least){
+        const ShinyEggFilters filters = shiny_egg_filters(hunt);
+        std::string message = no_shiny_egg_target_message(filters, [&](const ShinyEggFilters& loosened){
+            const std::optional<ShinyEggTarget> other = hunt.plan->best_target(hunt.seeds, loosened, hunt.cancelled);
+            return other && other->probability >= least;
+        });
+        if (filters.nature != AdvNature::Any){
+            message += " Each egg can only be shiny with 8 of the 25 natures. This one most likely can with: "
+                + shiny_natures(*hunt.plan->likeliest_egg(), TID, hunt.plan->sids())
+                + ". To go on with this egg, choose one of those or \"Any\" and start again. To try another egg, take "
+                "this one, repeat the in-game setup and start at \"Parents Dropped Off\".";
+        }
+        return message;
+    }
+    //  It is reached the way initial_seed_entries() found it.
+    const SeedMatch match = hunt.seeds_db->find_seed(
+        target->seed.seed, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH, LANGUAGE != Language::Japanese
+    );
+    if (!match.found){
+        return "The target Seed was not found in the seed database for this game version, language, and sound setting.";
+    }
+    hunt.target = *target;
+    frame_targets.pickup = egg_frame_target(target->seed.seed, target->advances, match);
+    env.log(
+        "Found a target: seed " + to_hex_string(target->seed.seed) + ", " + std::to_string(target->advances)
+        + " advances, shiny for SID " + std::to_string(target->sid) + " and the egg of Held Advances "
+        + std::to_string(target->egg.advances) + std::format(" ({:.1f}% that a hit is shiny).", target->probability * 100),
+        COLOR_BLUE
+    );
+    RNG_TARGET.set_target(target->pokemon, EGG_SPECIES.slug(), 5);
+    log_target_pokemon(env.console, target->pokemon, EGG_SPECIES.slug(), 5, egg_method_name(EGG_METHOD));
+    return "";
+}
+
+//  Not select_calibrations_for_frame(): after an unclear egg of the pickup part that one goes for another seed. Here
+//  only the seed of the target gives a shiny. It also leaves the wild Pokemon out once there are enough eggs, but the
+//  eggs that count are all of resets that hit the seed: the misses show a drift.
+RngCalibrations EggRng::shiny_egg_calibrations(
+    SingleSwitchProgramEnvironment& env, const ShinyEggHunt& hunt,
+    const EggCalibrationHistories& hist, const EggFrameTarget& target, bool pickup_frame, uint16_t times_not_held
+){
+    RngCalibrations calibrations = calibrations_of_timing(
+        hunt.timing, pickup_frame ? hunt.pickup_calibrations : hunt.held_calibrations,
+        (hunt.timing ? 0 : hunt.eggs.size()) + times_not_held / 4
+    );
+    if (!hist.wild.results.empty()){
+        calibrations.seed_offset = get_seed_calibration_frames(
+            agreeing_seeds(hist.wild, target.seed_values, target.seed_position), target.seed_values, target.seed_position
+        );
+        env.log("Updated Seed Calibration (frames): " + std::to_string(calibrations.seed_offset));
+    }
+    return calibrations;
+}
+
+std::optional<uint64_t> EggRng::shiny_egg_to_save(
+    SingleSwitchProgramEnvironment& env, const ShinyEggHunt& hunt, const RngCalibrations& calibrations,
+    const EggFrameTarget& target, uint16_t current_seed
+){
+    const std::vector<uint16_t> nearby = seeds_around(target.seed_values, target.seed_position, -1, SEED_RADIUS);
+    if (std::find(nearby.begin(), nearby.end(), current_seed) == nearby.end()){
+        env.log("This seed is far from the Held Seed, so the wild Pokemon may have been misread. Not saving this egg.");
+        return std::nullopt;
+    }
+    const std::optional<uint64_t> advances = held_advances_to_save(
+        hunt.eggs, hunt.timing, target.advances, calibrations
+    );
+    env.log(
+        advances ? "The program knows well enough when this egg was made: it will do for the shiny one."
+                 : "The program does not know well enough yet when this egg was made. Hatching it to find out..."
+    );
+    return advances;
+}
+
+void EggRng::remember_held_egg(Logger& logger, uint16_t seed, uint64_t advances){
+    HELD_SEED.set(std::format("{:04X}", seed));
+    HELD_ADVANCES.set(advances);
+    logger.log(
+        "The egg that waits was most likely made on seed " + to_hex_string(seed) + ", " + std::to_string(advances)
+        + " advances. The Held Seed and Held Advances are set to that.",
+        COLOR_BLUE
+    );
+}
+
+std::string EggRng::learn_from_egg(
+    SingleSwitchProgramEnvironment& env, EggRng_Descriptor::Stats& stats, ShinyEggHunt& hunt,
+    EggCalibrationHistories& hist, EggFrameTargets& frame_targets
+){
+    if (!hunt.seed_known){
+        env.log("Not shiny. Without the seed it was picked up on, this egg tells nothing else.");
+        return "";
+    }
+
+    const uint64_t advances = frame_targets.pickup.advances;
+    hunt.timing = pickup_timing(hunt.eggs, hunt.held_eggs, hunt.pickup_calibrations);
+    if (hunt.timing){
+        env.log(
+            "The eggs so far agree on the timing: this one was expected on about "
+            + std::to_string(expected_advances(*hunt.timing, advances, hist.calibrations)) + " advances."
+        );
+    }
+    const ShinyEggResult result = shiny_egg_result(hunt.eggs.back(), hunt.timing);
+    if (!result.on_target){
+        env.log("Missed the target pickup frame.");
+    }else if (std::all_of(result.hits.begin(), result.hits.end(), [&](const auto& hit){
+        return hit.second.advance == advances;
+    })){
+        env.log("Target Hit, and the egg is not shiny.");
+        stats.nonshiny++;
+    }else{
+        env.log("Possibly hit the target pickup frame, and the egg is not shiny.");
+    }
+
+    const ShinyEggStep step = hunt.plan->record(hunt.target, result);
+    if (step == ShinyEggStep::NOTHING_LEFT){
+        HELD_ADVANCES.set(hunt.held_advances);
+        return no_shiny_egg_left_message();
+    }
+    const std::string message = hunt.plan->message(hunt.gender_threshold);
+    if (message != hunt.message){
+        hunt.message = message;
+        env.log(message, COLOR_BLUE);
+    }
+    const std::vector<HeldEgg> eggs = hunt.plan->eggs();
+    if (eggs.size() == 1 && eggs[0].advances != HELD_ADVANCES){
+        remember_held_egg(env.console, eggs[0].seed, eggs[0].advances);
+    }
+
+    if (step == ShinyEggStep::SAME_TARGET){
+        set_pickup_history(hunt, hist, frame_targets.pickup);
+        return "";
+    }
+    const std::optional<ShinyEggTarget> next = hunt.plan->next_target(
+        hunt.target, hunt.seeds, shiny_egg_filters(hunt), hunt.cancelled
+    );
+    if (next && next->seed.seed == frame_targets.pickup.seed && next->advances == advances
+        && next->probability >= least_probability(hunt)
+    ){
+        hunt.target = *next;
+        env.log(std::format("The target stays the same ({:.1f}% that a hit is shiny).", next->probability * 100));
+        set_pickup_history(hunt, hist, frame_targets.pickup);
+        return "";
+    }
+    return go_to_shiny_egg(env, hunt, hist, frame_targets, next);
+}
+
+//  For RngParityCheck, which looks at the last pickups.
+void EggRng::set_pickup_history(const ShinyEggHunt& hunt, EggCalibrationHistories& hist, const EggFrameTarget& target){
+    const std::optional<HeldEgg> likeliest = hunt.plan->likeliest_egg();
+    hist.pickup = hunt.timing && likeliest
+        ? pickups_of_timing(hunt.eggs, *hunt.timing, *likeliest, target.seed, target.advances)
+        : RngCalibrationHistory();
+}
+
+//  The timing that was found stays, that of the seed too.
+std::string EggRng::go_to_shiny_egg(
+    SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+    EggCalibrationHistories& hist, EggFrameTargets& frame_targets, const std::optional<ShinyEggTarget>& target
+){
+    const EggFrameTarget old_target = frame_targets.pickup;
+    const std::string problem = aim_at_shiny_egg(env, hunt, frame_targets, target);
+    if (problem.empty()){
+        hunt.pickup_calibrations.seed_offset = hist.calibrations.seed_offset;
+        move_seeds_to_target(
+            hist.wild, old_target.seed_values, old_target.seed_position,
+            frame_targets.pickup.seed_values, frame_targets.pickup.seed_position
+        );
+        set_pickup_history(hunt, hist, frame_targets.pickup);
+    }
+    return problem;
+}
+
+std::string EggRng::aim_at_other_parity(
+    SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+    EggCalibrationHistories& hist, EggFrameTargets& frame_targets
+){
+    const uint64_t advances = frame_targets.pickup.advances;
+    env.log(out_of_reach_message(advances), COLOR_RED);
+    hunt.parity = advances % 2 == 0 ? RngTargetFilters::Parity::ODD : RngTargetFilters::Parity::EVEN;
+    return go_to_shiny_egg(
+        env, hunt, hist, frame_targets, hunt.plan->best_target(hunt.seeds, shiny_egg_filters(hunt), hunt.cancelled)
+    );
+}
+
+//  The matches of an egg that hatched with each of the eggs that can be the one that waits.
+static EggHits search_held_eggs(
+    Logger& logger, AdvRngEggSearcher& searcher, AdvRngFilters& filters,
+    const std::vector<HeldEgg>& eggs, const EggFrameTarget& pickup, uint64_t radius,
+    AdvIVs& PARENT_A, AdvIVs& PARENT_B, AdvEggCompatibility compatibility, int16_t gender_threshold
+){
+    EggHits ret;
+    for (const HeldEgg& egg : eggs){
+        const EggHits hits = searcher.search(
+            filters, { egg.seed }, egg.advances, egg.advances,
+            { pickup.seed }, pickup.advances - std::min(pickup.advances, radius), pickup.advances + radius,
+            PARENT_A, PARENT_B, compatibility,
+            gender_threshold, 0
+        );
+        ret.insert(ret.end(), hits.begin(), hits.end());
+    }
+    logger.log("Number of search hits: " + std::to_string(ret.size()));
+    return ret;
+}
+
+//  "Make the egg shiny" learns the timing from all eggs together (held_timing() and pickup_timing()), and that of the
+//  seed from every wild Pokemon that tells it. These are for what refine_egg_calibration() and
+//  refine_calibration_with_rare_candy() make of a single one.
+struct HistoriesOfOne{
+    RngUncertainHistory uncertain;
+    RngCalibrationHistory calibration;
+};
+
+
 bool EggRng::reset_and_check_seed(
     SingleSwitchProgramEnvironment& env, 
     ProControllerContext& context,
@@ -379,7 +820,8 @@ bool EggRng::reset_and_check_seed(
     const bool& previously_hit_held_frame,
     Milliseconds& launch_delay,
     const std::set<std::string>& SPECIES_LIST,
-    bool pickup_frame
+    bool pickup_frame,
+    ShinyEggHunt* hunt
 ){
     RngCalibrations& calibrations = hist.calibrations;
     RngUncertainHistory& wild_uncertain_history = hist.wild_uncertain;
@@ -394,7 +836,8 @@ bool EggRng::reset_and_check_seed(
 
     static const uint64_t WILD_ADVANCES_RADIUS = 4096;
     
-    static const uint16_t MAX_HISTORY_LENGTH = 2;
+    //  "Make the egg shiny" learns the seed timing from the wild Pokemon alone: shiny_egg_calibrations().
+    const uint16_t MAX_HISTORY_LENGTH = hunt != nullptr ? 5 : 2;
 
     send_program_status_notification(
         env, NOTIFICATION_STATUS_UPDATE,
@@ -402,12 +845,16 @@ bool EggRng::reset_and_check_seed(
     );
     env.update_stats();
 
-    uint64_t advances = pickup_frame ? PICKUP_ADVANCES : HELD_ADVANCES;
+    uint64_t advances = frame_target.advances;
     PokemonFRLG_RngTarget target = pickup_frame ? PokemonFRLG_RngTarget::eggpickup : PokemonFRLG_RngTarget::eggheld;  
 
-    select_calibrations_for_frame(
-        env, hist, SEED_VALUES, SEED_POSITION, advances, pickup_frame, previously_hit_held_frame, times_not_held
-    );
+    if (hunt != nullptr){
+        calibrations = shiny_egg_calibrations(env, *hunt, hist, frame_target, pickup_frame, times_not_held);
+    }else{
+        select_calibrations_for_frame(
+            env, hist, SEED_VALUES, SEED_POSITION, advances, pickup_frame, previously_hit_held_frame, times_not_held
+        );
+    }
 
     uint64_t ingame_advances = advances - CONTINUE_SCREEN_FRAMES;
 
@@ -477,6 +924,10 @@ bool EggRng::reset_and_check_seed(
     );
     shiny_found = (catch_outcome == WildCatchOutcome::shiny);
     if (shiny_found){
+        env.log(
+            "This is the wild Pokemon, not the egg: catch it yourself. If you save the game after that, repeat the "
+            "in-game setup and start at \"Parents Dropped Off\" the next time."
+        );
         return true;
     }
     if (catch_outcome == WildCatchOutcome::failed){
@@ -485,12 +936,22 @@ bool EggRng::reset_and_check_seed(
 
     // For the wild step we only need to confirm the correct seed was hit; advance timing is
     // irrelevant and wild_history is largely unused, so result_determined just checks same_seeds.
+    HistoriesOfOne one_wild;
     std::vector<AdvRngState> search_hits = refine_calibration_with_rare_candy(
         env, context, LANGUAGE, pokemon, filters, species_stats->base_stats,
-        wild_uncertain_history, wild_history, calibrations,
+        hunt != nullptr ? one_wild.uncertain : wild_uncertain_history,
+        hunt != nullptr ? one_wild.calibration : wild_history, calibrations,
         MAX_HISTORY_LENGTH, candies_left, AdvRngMethod::Any, false,
         stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
         [&](AdvRngFilters& f){
+            if (hunt != nullptr){
+                return search_far_seeds_first(
+                    env.console, SEED_VALUES, SEED_POSITION, SEED_RADIUS, wild_advances_estimate, WILD_ADVANCES_RADIUS,
+                    [&](const std::vector<uint16_t>& seeds, uint64_t min_advances, uint64_t max_advances){
+                        return wild_searcher.search(f, seeds, min_advances, max_advances, species_stats->gender_threshold);
+                    }
+                );
+            }
             return get_wild_search_results(env.console, wild_searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, wild_advances_estimate, WILD_ADVANCES_RADIUS, species_stats->gender_threshold);
         },
         [&](const std::vector<AdvRngState>& h){
@@ -500,6 +961,30 @@ bool EggRng::reset_and_check_seed(
         [](const std::vector<AdvRngState>& h){ return same_seeds(h); }
     );
     candies_left -= uint64_t(pokemon.stats.size() - 1);
+
+    //  AIPlaysAll: "Make the egg shiny" has the egg already in the pickup part. It is only left behind on another seed.
+    if (hunt != nullptr){
+        hunt->seed_known = !search_hits.empty() && same_seeds(search_hits);
+        if (hunt->seed_known){
+            wild_history.results.emplace_back(search_hits[0]);
+            wild_history.calibrations.emplace_back(calibrations);
+            wild_history.total_results++;
+            if (wild_history.results.size() > MAX_HISTORY_LENGTH){
+                wild_history.results.erase(wild_history.results.begin());
+                wild_history.calibrations.erase(wild_history.calibrations.begin());
+            }
+        }
+        if (!hunt->seed_known && pickup_frame && can_be_on_seed(search_hits, frame_target.seed)){
+            env.log("The wild Pokemon does not tell the seed. The egg can be the shiny one all the same. Hatching it...");
+            failed_searches = search_hits.empty() ? uint16_t(failed_searches + 1) : uint16_t(0);
+            return true;
+        }
+        if (!hunt->seed_known && !pickup_frame && !search_hits.empty()){
+            env.log("The wild Pokemon fits more than one seed, so this egg cannot be saved. Resetting...");
+            failed_searches = 0;
+            return false;
+        }
+    }
 
     if (search_hits.size() == 0){
         env.log("No Wild RNG matches found. Resetting...");
@@ -546,10 +1031,11 @@ bool EggRng::held_frame_check(
     uint16_t& failed_searches,
     bool& shiny_found,
     bool& previously_hit_held_frame,
-    const uint16_t& TARGET_HELD_SEED,
+    const EggFrameTarget& TARGET,
     const RngStats& EGG_STATS,
     AdvIVs& PARENT_A,
-    AdvIVs& PARENT_B
+    AdvIVs& PARENT_B,
+    ShinyEggHunt* hunt
 ){
     RngCalibrations& calibrations = hist.calibrations;
     RngUncertainHistory& egg_uncertain_history = hist.egg_uncertain;
@@ -562,14 +1048,19 @@ bool EggRng::held_frame_check(
 
     uint64_t advances_radius = 
         previously_hit_held_frame ? 4 
+        : hunt != nullptr ? hunt->search_radius()
         : get_advances_radius(env.console, held_calibration_history, INITIAL_ADVANCES_RADIUS);
 
     pbf_mash_button(context, BUTTON_B, 5000ms); // return to overworld
     walk_from_pond_to_daycare_man(env.console, context);
 
     // decide if it's a good idea to save and commit to this held frame
+    std::optional<uint64_t> shiny_egg;
+    if (hunt != nullptr){
+        shiny_egg = shiny_egg_to_save(env, *hunt, calibrations, TARGET, current_seed);
+    }
     bool locked_in = false;
-    if (previously_hit_held_frame && (current_seed == TARGET_HELD_SEED)){
+    if (shiny_egg || (previously_hit_held_frame && (current_seed == TARGET.seed))){
         if (ROCK_SMASH){
             env.log("Smashing rock on the beach...");
             smash_daycare_rock(env.console, context);
@@ -577,6 +1068,12 @@ bool EggRng::held_frame_check(
         env.log("Committing to this Held Frame and saving the game...");
         save_game_to_overworld(env.console, context);
         locked_in = true;
+    }
+    if (shiny_egg){
+        //  If the program is stopped from here on, it can go on with this egg.
+        context.wait_for_all_requests();
+        remember_held_egg(env.console, current_seed, *shiny_egg);
+        STARTING_POINT.set(EggProgramState::pickup_calibration);
     }
 
     // collect and hatch egg
@@ -597,22 +1094,24 @@ bool EggRng::held_frame_check(
 
     // narrow down possible hits 
     auto elapsed_ms = std::chrono::duration_cast<Milliseconds>(elapsed);
-    uint64_t advances_estimate = uint64_t(HELD_ADVANCES + 2 * elapsed_ms.count() / FRLG_FRAME_DURATION);
+    uint64_t advances_estimate = uint64_t(TARGET.advances + 2 * elapsed_ms.count() / FRLG_FRAME_DURATION);
     env.log("Test pickup advances estimate: " + std::to_string(advances_estimate));    
 
     auto search_eggs = [&](AdvRngFilters& f, uint64_t radius){
         return get_egg_search_results(
             env.console, egg_searcher, f,
             { current_seed }, { current_seed },
-            HELD_ADVANCES, radius, advances_estimate, HELD_CHECK_ADVANCES_RADIUS,
+            TARGET.advances, radius, advances_estimate, HELD_CHECK_ADVANCES_RADIUS,
             PARENT_A, PARENT_B, COMPATIBILITY,
             EGG_STATS.gender_threshold, 0
         );
     };
     std::vector<std::pair<AdvRngState, AdvRngState>> egg_hits;
+    HistoriesOfOne one_egg;
     std::vector<AdvRngState> held_hits = refine_egg_calibration(
         env, context, LANGUAGE, observed_egg, filters, EGG_STATS.base_stats,
-        egg_uncertain_history, held_calibration_history, calibrations,
+        hunt != nullptr ? one_egg.uncertain : egg_uncertain_history,
+        hunt != nullptr ? one_egg.calibration : held_calibration_history, calibrations,
         MAX_HISTORY_LENGTH, candies_left,
         EggRefineOptions{ true, 1, 0 },
         stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
@@ -639,10 +1138,28 @@ bool EggRng::held_frame_check(
         update_failed_searches(failed_searches, held_hits);
     }
 
+    //  "Make the egg shiny" takes any egg that it knows. What just hatched came from the same save, and it tells better
+    //  which one that is.
+    if (hunt != nullptr){
+        hunt->eggs.push_back({ TARGET.advances, calibrations, search_eggs(filters, SHINY_EGG_RADIUS) });
+        if (!shiny_egg){
+            hunt->timing = held_timing(hunt->eggs, hunt->held_calibrations);
+            return false;
+        }
+        hunt->held_eggs = held_eggs_in_save(
+            current_seed, COMPATIBILITY, EGG_SPECIES.slug(), hunt->eggs, hunt->held_calibrations
+        );
+        const std::optional<uint64_t> clear = clear_held_advances(hunt->held_eggs);
+        if (clear && *clear != *shiny_egg){
+            remember_held_egg(env.console, current_seed, *clear);
+        }
+        return true;
+    }
+
     bool possibly_hit_held_frame = false;
     if (egg_uncertain_history.results.size()){
         for (const AdvRngState& hit : held_hits){
-            if (have_hit_target(TARGET_HELD_SEED, HELD_ADVANCES, hit)){
+            if (have_hit_target(TARGET.seed, TARGET.advances, hit)){
                 possibly_hit_held_frame = true;
                 break;
             }
@@ -654,7 +1171,7 @@ bool EggRng::held_frame_check(
     }
 
     bool definitely_hit_held_frame = confirm_held_frame_hit(
-        held_calibration_history, egg_uncertain_history, locked_in, TARGET_HELD_SEED, HELD_ADVANCES
+        held_calibration_history, egg_uncertain_history, locked_in, TARGET.seed, TARGET.advances
     );
 
     if (locked_in && definitely_hit_held_frame){
@@ -691,12 +1208,12 @@ bool EggRng::pickup_frame_check(
     uint64_t& candies_left,
     uint16_t& failed_searches,
     bool& shiny_found,
-    const uint16_t& TARGET_HELD_SEED,
-    const uint16_t& TARGET_PICKUP_SEED,
+    const EggFrameTargets& TARGETS,
     const RngStats& EGG_STATS,
     AdvIVs& PARENT_A,
     AdvIVs& PARENT_B,
-    std::vector<AdvRngMethod>& methods_hit
+    std::vector<AdvRngMethod>& methods_hit,
+    ShinyEggHunt* hunt
 ){
     RngCalibrations& calibrations = hist.calibrations;
     RngUncertainHistory& egg_uncertain_history = hist.egg_uncertain;
@@ -707,7 +1224,9 @@ bool EggRng::pickup_frame_check(
     static const uint16_t MAX_HISTORY_LENGTH = 5;
     static const uint64_t INITIAL_ADVANCES_RADIUS = 128;
 
-    uint64_t advances_radius = get_advances_radius(env.console, pickup_calibration_history, INITIAL_ADVANCES_RADIUS);
+    uint64_t advances_radius =
+        hunt != nullptr ? hunt->search_radius()
+        : get_advances_radius(env.console, pickup_calibration_history, INITIAL_ADVANCES_RADIUS);
 
     pbf_mash_button(context, BUTTON_B, 5000ms); // return to overworld
     walk_from_pond_to_daycare_man(env.console, context);
@@ -719,6 +1238,9 @@ bool EggRng::pickup_frame_check(
     if (shiny_found){
         return true;
     }
+    if (hunt != nullptr && !hunt->seed_known){
+        return false;
+    }
 
     // ... read ...
     AdvObservedPokemon observed_egg = read_summary(env.console, context, LANGUAGE);
@@ -727,19 +1249,28 @@ bool EggRng::pickup_frame_check(
     RNG_FILTERS.set(filters);
 
     // ...and narrow down possible hits
+    const EggFrameTarget& TARGET = TARGETS.pickup;
     auto search_eggs = [&](AdvRngFilters& f, uint64_t radius){
+        if (hunt != nullptr){
+            return search_held_eggs(
+                env.console, egg_searcher, f, hunt->held_eggs, TARGET, radius,
+                PARENT_A, PARENT_B, COMPATIBILITY, EGG_STATS.gender_threshold
+            );
+        }
         return get_egg_search_results(
             env.console, egg_searcher, f,
-            { TARGET_HELD_SEED }, { TARGET_PICKUP_SEED },
-            HELD_ADVANCES, 0, PICKUP_ADVANCES, radius,
+            { TARGETS.held.seed }, { TARGET.seed },
+            TARGETS.held.advances, 0, TARGET.advances, radius,
             PARENT_A, PARENT_B, COMPATIBILITY,
             EGG_STATS.gender_threshold, 0
         );
     };
     std::vector<std::pair<AdvRngState, AdvRngState>> egg_hits;
+    HistoriesOfOne one_egg;
     std::vector<AdvRngState> pickup_hits = refine_egg_calibration(
         env, context, LANGUAGE, observed_egg, filters, EGG_STATS.base_stats,
-        egg_uncertain_history, pickup_calibration_history, calibrations,
+        hunt != nullptr ? one_egg.uncertain : egg_uncertain_history,
+        hunt != nullptr ? one_egg.calibration : pickup_calibration_history, calibrations,
         MAX_HISTORY_LENGTH, candies_left,
         EggRefineOptions{ false, 2, 1 },
         stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
@@ -757,6 +1288,13 @@ bool EggRng::pickup_frame_check(
 
     env.log("RNG Search finished");
     count_egg_method(env.console, hist.methods, egg_hits);
+
+    //  Whether these eggs keep failing to match is up to ShinyEggPlan: learn_from_egg().
+    if (hunt != nullptr){
+        hunt->eggs.push_back({ TARGET.advances, calibrations, search_eggs(filters, SHINY_EGG_RADIUS) });
+        return false;
+    }
+
     if (pickup_hits.empty() && !search_eggs(filters, INITIAL_ADVANCES_RADIUS).empty()){
         //  The search radius has become smaller since: a miss, not an egg that cannot match.
         env.log("The egg matches further away from the target.");
@@ -770,7 +1308,7 @@ bool EggRng::pickup_frame_check(
         return false;
     }
 
-    if (!have_hit_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, pickup_calibration_history.results.back())){
+    if (!have_hit_target(TARGET.seed, TARGET.advances, pickup_calibration_history.results.back())){
         return false;
     }
 
@@ -779,7 +1317,7 @@ bool EggRng::pickup_frame_check(
     for (const auto& pair : search_eggs(filters, 0)){
         target_hits.emplace_back(pair.second);
     }
-    methods_hit = methods_on_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, target_hits);
+    methods_hit = methods_on_target(TARGET.seed, TARGET.advances, target_hits);
     return true;
 }
 
@@ -823,10 +1361,29 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     const SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
     warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
 
+    ParentIVsRow& rowA = static_cast<ParentIVsRow&>(*PARENT_IVS.table()[0]);
+    ParentIVsRow& rowB = static_cast<ParentIVsRow&>(*PARENT_IVS.table()[1]);
+    AdvIVs PARENT_A = { rowA.hp, rowA.atk, rowA.def, rowA.spa, rowA.spd, rowA.spe };
+    AdvIVs PARENT_B = { rowB.hp, rowB.atk, rowB.def, rowB.spa, rowB.spd, rowB.spe };
+
+    // AIPlaysAll: "Make the egg shiny". Null if it is off.
+    std::unique_ptr<ShinyEggHunt> hunt;
+    if (SHINY_EGG){
+        hunt = start_shiny_egg(env, seeds_db, EGG_STATS, PARENT_A, PARENT_B);
+        hunt->cancelled = [&context]{ return context.cancelled(); };
+    }
+    // It never goes back to the held seed of an egg that waits already, and looks at the advances around it too.
+    const bool held_target_needed = !hunt || STARTING_POINT != EggProgramState::pickup_calibration;
+
     // held timings
     const uint16_t TARGET_HELD_SEED = parse_seed(env.console, HELD_SEED);
     const SeedMatch held_match = seeds_db.find_seed(TARGET_HELD_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
-    if (!held_match.found){
+    if (!held_match.found && held_target_needed){
+        if (hunt){
+            throw UserSetupError(env.console, held_seed_not_found_message(seed_with_egg(
+                hunt->seeds, HELD_ADVANCES, COMPATIBILITY, find_target_min_seed_time_ms(HELD_CALIBRATION.seed_calibration)
+            )));
+        }
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "EggRng(): Held Seed was not found in the seed database for this game version, language, and sound setting.",
@@ -836,45 +1393,87 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     env.log("Target Held Seed Value: " + to_hex_string(TARGET_HELD_SEED)
         + " (delay " + std::to_string(held_match.seed_delay) + "ms, button mode " + held_match.button_mode + ")");
 
+    if (!held_match.found){
+        env.log(
+            "The Held Seed is not in the seed list for this game version, language and sound setting. Is it a typing error? "
+            "With another seed than that of the egg that waits, no egg will ever be shiny.",
+            COLOR_ORANGE
+        );
+    }
+
     // An advance on which the game makes no egg cannot be hit. The pickup frames count on it too: the eggs are
     // compared with the one of the held target.
     const std::string no_egg = no_egg_on_target_message(
         TARGET_HELD_SEED, HELD_ADVANCES, COMPATIBILITY, STARTING_POINT == EggProgramState::pickup_calibration
     );
-    if (!no_egg.empty()){
-        throw UserSetupError(env.console, no_egg);
+    const std::string other_species = other_species_on_target_message(
+        EGG_SPECIES.slug(), TARGET_HELD_SEED, HELD_ADVANCES
+    );
+    if (no_egg.empty() && !other_species.empty() && held_target_needed){
+        throw UserSetupError(env.console, other_species);
     }
-
-    // pickup timings
-    const uint16_t TARGET_PICKUP_SEED = parse_seed(env.console, PICKUP_SEED);
-    const SeedMatch pickup_match = seeds_db.find_seed(TARGET_PICKUP_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
-    if (!pickup_match.found){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "EggRng(): Pickup Seed was not found in the seed database for this game version, language, and sound setting.",
-            env.console
+    if (!no_egg.empty()){
+        if (held_target_needed){
+            throw UserSetupError(env.console, no_egg);
+        }
+        env.log(
+            "The game makes no egg on exactly these Held Advances. The program looks at the "
+            + std::to_string(SHINY_EGG_RADIUS) + " advances before and after them."
         );
     }
-    env.log("Target Pickup Seed Value: " + to_hex_string(TARGET_PICKUP_SEED)
-        + " (delay " + std::to_string(pickup_match.seed_delay) + "ms, button mode " + pickup_match.button_mode + ")");
 
     EggFrameTargets frame_targets{
-        { held_match.seed_delay, held_match.seed_values, held_match.seed_position, held_match.seed_button, held_match.extra_button },
-        { pickup_match.seed_delay, pickup_match.seed_values, pickup_match.seed_position, pickup_match.seed_button, pickup_match.extra_button }
+        egg_frame_target(TARGET_HELD_SEED, HELD_ADVANCES, held_match),
+        {}
     };
+
+    // pickup timings
+    if (hunt){
+        if (held_target_needed){
+            env.log(
+                "Looking for a shiny pickup for the egg of the held target, to see that there is one. "
+                "The real target follows once there is an egg in the save."
+            );
+        }
+        std::vector<HeldEgg> held_eggs = held_eggs_around(
+            TARGET_HELD_SEED, HELD_ADVANCES, held_target_needed ? 0 : SHINY_EGG_RADIUS, COMPATIBILITY
+        );
+        std::erase_if(held_eggs, [&](const HeldEgg& egg){
+            return !egg_can_be_species(EGG_SPECIES.slug(), egg.pid_low);
+        });
+        const std::string problem = plan_shiny_egg(
+            env, *hunt, frame_targets, !held_target_needed, std::move(held_eggs)
+        );
+        context.throw_if_cancelled();
+        if (!problem.empty()){
+            throw UserSetupError(env.console, problem);
+        }
+    }else{
+        const uint16_t TARGET_PICKUP_SEED = parse_seed(env.console, PICKUP_SEED);
+        const SeedMatch pickup_match = seeds_db.find_seed(TARGET_PICKUP_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
+        if (!pickup_match.found){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "EggRng(): Pickup Seed was not found in the seed database for this game version, language, and sound setting.",
+                env.console
+            );
+        }
+        env.log("Target Pickup Seed Value: " + to_hex_string(TARGET_PICKUP_SEED)
+            + " (delay " + std::to_string(pickup_match.seed_delay) + "ms, button mode " + pickup_match.button_mode + ")");
+        frame_targets.pickup = egg_frame_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, pickup_match);
+    }
 
     // searchers
     AdvRngWildSearcher wild_searcher(TARGET_HELD_SEED, HELD_ADVANCES, ENCOUNTER_SLOTS, AdvRngMethod::Any);
-    AdvRngEggSearcher egg_searcher(TARGET_HELD_SEED, HELD_ADVANCES, TARGET_PICKUP_SEED, PICKUP_ADVANCES, EGG_METHOD);
+    AdvRngEggSearcher egg_searcher(
+        TARGET_HELD_SEED, HELD_ADVANCES, frame_targets.pickup.seed, frame_targets.pickup.advances, EGG_METHOD
+    );
 
-    ParentIVsRow& rowA = static_cast<ParentIVsRow&>(*PARENT_IVS.table()[0]);
-    ParentIVsRow& rowB = static_cast<ParentIVsRow&>(*PARENT_IVS.table()[1]);
-    AdvIVs PARENT_A = { rowA.hp, rowA.atk, rowA.def, rowA.spa, rowA.spd, rowA.spe };
-    AdvIVs PARENT_B = { rowB.hp, rowB.atk, rowB.def, rowB.spa, rowB.spd, rowB.spe };
-
-    AdvPokemonResult target_result = egg_searcher.generate_pokemon(PARENT_A, PARENT_B);
-    RNG_TARGET.set_target(target_result, EGG_SPECIES.slug(), 5);
-    log_target_pokemon(env.console, target_result, EGG_SPECIES.slug(), 5, egg_method_name(EGG_METHOD));
+    if (!hunt){
+        AdvPokemonResult target_result = egg_searcher.generate_pokemon(PARENT_A, PARENT_B);
+        RNG_TARGET.set_target(target_result, EGG_SPECIES.slug(), 5);
+        log_target_pokemon(env.console, target_result, EGG_SPECIES.slug(), 5, egg_method_name(EGG_METHOD));
+    }
     if (parent_ivs_not_set(PARENT_A, PARENT_B)){
         env.log(
             "Every Parent IV is still 31, the default. The eggs are only recognized with the IVs of your own two parents.",
@@ -916,7 +1515,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     env.log("Checking pickup frame timings...");
     prepare_timings(
         env.console, PokemonFRLG_RngTarget::eggpickup,
-        frame_targets.pickup.seed_delay, CONTINUE_SCREEN_FRAMES, PICKUP_ADVANCES - CONTINUE_SCREEN_FRAMES,
+        frame_targets.pickup.seed_delay, CONTINUE_SCREEN_FRAMES, frame_targets.pickup.advances - CONTINUE_SCREEN_FRAMES,
         false,
         {
             PICKUP_CALIBRATION.seed_calibration / FRLG_FRAME_DURATION,
@@ -971,6 +1570,12 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
             break;
         }
 
+        // "Make the egg shiny" has nothing left to aim at. The save still has the egg, so the starting point stays.
+        if (hunt && !finish_message.empty()){
+            env.log(finish_message, COLOR_RED);
+            break;
+        }
+
         if (target_hit){
             env.log("Target Hit!");
             stats.nonshiny++;
@@ -984,14 +1589,24 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
             break;
         }
 
-        // The save still has the egg that waits, so the starting point stays.
-        const bool held_out_of_reach = held_parity_check.out_of_reach(hist.held, HELD_ADVANCES);
-        if (held_out_of_reach || pickup_parity_check.out_of_reach(hist.pickup, PICKUP_ADVANCES)){
-            finish_message = held_out_of_reach
-                ? "Held Advances: " + out_of_reach_message(HELD_ADVANCES)
-                : "Pickup Advances: " + out_of_reach_message(PICKUP_ADVANCES);
-            env.log(finish_message, COLOR_RED);
-            break;
+        if (hunt){
+            // It need not hit the held target, and it can take a pickup target that is within reach.
+            if (pickup_parity_check.out_of_reach(hist.pickup, frame_targets.pickup.advances)){
+                finish_message = aim_at_other_parity(env, *hunt, hist, frame_targets);
+                context.throw_if_cancelled();
+                pickup_parity_check = RngParityCheck(LANGUAGE);
+                continue;
+            }
+        }else{
+            // The save still has the egg that waits, so the starting point stays.
+            const bool held_out_of_reach = held_parity_check.out_of_reach(hist.held, HELD_ADVANCES);
+            if (held_out_of_reach || pickup_parity_check.out_of_reach(hist.pickup, PICKUP_ADVANCES)){
+                finish_message = held_out_of_reach
+                    ? "Held Advances: " + out_of_reach_message(HELD_ADVANCES)
+                    : "Pickup Advances: " + out_of_reach_message(PICKUP_ADVANCES);
+                env.log(finish_message, COLOR_RED);
+                break;
+            }
         }
 
         if (failed_searches >= 5){
@@ -1024,6 +1639,10 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
 
         if (stats.resets > MAX_RESETS){
             env.log("Max resets reached.");
+            if (hunt && program_state == EggProgramState::pickup_calibration){
+                finish_message = max_resets_without_shiny_egg_message(hunt->plan->sids().size());
+                env.log(finish_message, COLOR_RED);
+            }
             break;
         }
 
@@ -1058,10 +1677,10 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 times_not_held, shiny_found, previously_hit_held_frame,
                 launch_delay,
                 SPECIES_LIST,
-                false
+                false, hunt.get()
             );
 
-            if (!hit_seed) { continue; }
+            if (!hit_seed || shiny_found) { continue; }
 
             held_finished = held_frame_check(
                 env, context, stats,
@@ -1069,13 +1688,22 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 timestamp, current_seed,
                 temp_candies_left, failed_egg_searches,
                 shiny_found, previously_hit_held_frame,
-                TARGET_HELD_SEED,
-                EGG_STATS, PARENT_A, PARENT_B
+                frame_targets.held,
+                EGG_STATS, PARENT_A, PARENT_B, hunt.get()
             );
             stats.heldframes++;
 
+            if (shiny_found){
+                //  The egg hatched, so nothing waits at the Day Care once the player saves it.
+                STARTING_POINT.set(EggProgramState::held_prep);
+                continue;
+            }
+
             if (held_finished){
-                env.log("Hit held frame after saving. Moving on to pickup frame calibration...");
+                env.log(
+                    hunt ? "The egg is in the save. Moving on to pickup frame calibration..."
+                         : "Hit held frame after saving. Moving on to pickup frame calibration..."
+                );
                 stats.balls += (balls_left - temp_balls_left);
                 stats.candies += (candies_left - temp_candies_left);
                 balls_left = temp_balls_left;
@@ -1091,6 +1719,10 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                     PICKUP_CALIBRATION.csf_calibration,
                     PICKUP_CALIBRATION.advances_calibration
                 };
+                if (hunt){
+                    finish_message = plan_shiny_egg(env, *hunt, frame_targets, true, hunt->held_eggs);
+                    context.throw_if_cancelled();
+                }
             }
             continue;
 
@@ -1106,19 +1738,25 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 times_not_held, shiny_found, previously_hit_held_frame,
                 launch_delay,
                 SPECIES_LIST,
-                true
+                true, hunt.get()
             );
 
-            if (!hit_seed) { continue; }
+            if (!hit_seed || shiny_found) { continue; }
 
             pickup_finished = pickup_frame_check(
                 env, context, stats,
                 hist, egg_searcher,
                 temp_candies_left, failed_egg_searches, shiny_found,
-                TARGET_HELD_SEED, TARGET_PICKUP_SEED,
-                EGG_STATS, PARENT_A, PARENT_B, methods_hit
+                frame_targets,
+                EGG_STATS, PARENT_A, PARENT_B, methods_hit, hunt.get()
             );
             stats.pickupframes++;
+
+            if (hunt && !shiny_found){
+                finish_message = learn_from_egg(env, stats, *hunt, hist, frame_targets);
+                context.throw_if_cancelled();
+                continue;
+            }
 
             if (!pickup_finished){
                 env.log("Missed the target pickup frame.");

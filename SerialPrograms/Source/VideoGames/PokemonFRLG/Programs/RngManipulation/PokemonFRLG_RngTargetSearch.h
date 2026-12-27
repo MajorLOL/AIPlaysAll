@@ -43,6 +43,11 @@ uint32_t lcrng_previous(uint32_t state);
 //  2^32 states, so every pair has exactly one distance.
 uint32_t lcrng_distance(uint32_t from, uint32_t to);
 
+//  The GBA frame rate, as Ten Lines uses it (SYSTEM_TIMING_DATA in src/tenLines/index.ts).
+inline constexpr double GBA_FRAMES_PER_SECOND = 16777216.0 / 280896.0;
+//  In game, FRLG advances the RNG twice a frame (prepare_timings()).
+inline constexpr double ADVANCES_PER_SECOND = 2 * GBA_FRAMES_PER_SECOND;
+
 //  The static, gift or starter Pokemon (Method 1) generated from "state", the RNG state
 //  just before the PID is rolled: the next two calls give the low and high PID halves,
 //  the two after that the IVs (HP/Atk/Def, then Spe/SpA/SpD).
