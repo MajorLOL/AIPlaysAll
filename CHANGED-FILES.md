@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 27 December 2026: 3280 added, 902 changed and 66 removed, 4248 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and nearly half of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 27 December 2026: 3281 added, 902 changed and 66 removed, 4249 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and nearly half of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -10,7 +10,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 |---|---|---|---|
 | `(top folder)` | 9 | 6 | 0 |
 | `.azure-pipelines` | 0 | 2 | 0 |
-| `.github` | 23 | 2 | 8 |
+| `.github` | 24 | 2 | 8 |
 | `3rdParty-Core` | 2 | 0 | 2 |
 | `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
 | `3rdParty/Monocypher-4.0.2` | 5 | 0 | 0 |
