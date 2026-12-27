@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll：Battle Tower（晶灿钻石／明亮珍珠）在对战塔进行单打对战，赚取 BP。",
+ "Win BP in the Battle Tower: single battles against the game's own Trainers, with your team. Experimental: not tried on a Switch yet.": "在对战塔赚取 BP：用你的队伍与游戏自带的训练家进行单打对战。实验性：尚未在 Switch 上试过。",
+ "<b>How it works:</b><br>1. Put the three Pokémon that you want to use first in your party: healthy, at level 50 or higher, and not Legendary.<br>2. In the Battle Tower, stand in front of the attendant behind the middle counter (single battles) and face her. Then start this program.<br>It prefers super effective moves, and otherwise follows your order of moves below. The game only shows what is super effective against Pokémon that your Pokédex knows. The program never switches by choice, so a strong team matters most.<br><b>What is a guess:</b> what the attendants ask, and who won a battle, which follows from the HP bars. If the program gets stuck at the counter, play on to your first battle yourself and start it there.": "<b>使用方法：</b><br>1. 把你想用的三只宝可梦放在队伍最前面：状态健康、等级 50 或以上，并且不是传说的宝可梦。<br>2. 在对战塔里，站在中间柜台（单打对战）的接待员面前并面向她，然后开始运行本程序。<br>程序优先使用效果绝佳的招式，其他情况按照下面的招式顺序。只有当对手是你的宝可梦图鉴里已有的宝可梦时，游戏才会显示招式是否效果绝佳。程序不会主动替换宝可梦，所以最重要的是队伍够强。<br><b>属于推测的部分：</b>接待员会问什么，以及谁赢了对战（根据 HP 条判断）。如果程序卡在柜台，请自己玩到第一场对战，再从那里开始。",
+ "<b>Game Language:</b><br>To read what the game says about each move, such as \"Super effective\". With \"None\" the program only follows your order of moves.": "<b>游戏语言：</b><br>用来读取游戏对每个招式的提示，例如“效果绝佳”。选择“None”时，程序只按照你的招式顺序。",
+ "<b>Start:</b><br>Where you are in the game when you start the program.": "<b>开始位置：</b><br>开始程序时你在游戏中的位置。",
+ "<b>Already Won in This Set:</b><br>Only for a start in a battle: how many of the seven battles you have already won.": "<b>本轮已赢场数：</b><br>仅用于在对战中开始：七场对战中你已经赢了几场。",
+ "<b>Order of Moves, First Pokémon:</b><br>Which move to use first when several are equally good. 1 is the top one. Put moves that do no damage last.": "<b>招式顺序，第一只宝可梦：</b><br>有几个招式同样好时先用哪一个。1 是最上面的招式。请把不造成伤害的招式放在最后。",
+ "<b>Order of Moves, Second Pokémon:</b>": "<b>招式顺序，第二只宝可梦：</b>",
+ "<b>Order of Moves, Third Pokémon:</b>": "<b>招式顺序，第三只宝可梦：</b>",
+ "<b>Sets:</b><br>Stop after this many sets of seven won battles. 0 = no limit.": "<b>轮数：</b><br>赢下七场为一轮，完成这么多轮后停止。0 = 不限制。",
+ "<b>Stop When the Streak Ends:</b><br>Stop after a lost battle. Otherwise the program starts over at the counter.": "<b>连胜中断时停止：</b><br>输掉一场对战后停止。否则程序会回到柜台重新开始。"
+}

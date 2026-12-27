@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll：Fossil Reset（晶灿钻石／明亮珍珠）在黑金市的矿业博物馆通过重置刷异色化石宝可梦。",
+ "Shiny hunt a fossil at the Oreburgh Mining Museum by resetting the game. Experimental: not tried on a Switch yet.": "在黑金市的矿业博物馆（Oreburgh Mining Museum）通过重置游戏刷异色化石宝可梦。实验性：尚未在 Switch 上试过。",
+ "<b>Before you start:</b><br>1. Keep one place free in your party. The program looks at the last Pokémon of your party.<br>2. Bring one kind of fossil. With more than one kind, the first in the list is taken.<br>3. In the Oreburgh Mining Museum, stand at the counter of the woman who restores fossils, so that A talks to her.<br>4. Save the game there, and start this program with the game on screen.<br>When it finds a shiny it stops, with the game not saved. Save it yourself.": "<b>开始之前：</b><br>1. 在队伍中留出一个空位。程序会查看队伍中的最后一只宝可梦。<br>2. 只带一种化石。如果有多种，会选择列表中的第一种。<br>3. 在黑金市的矿业博物馆（Oreburgh Mining Museum），站在负责复原化石的女性的柜台前，使按 A 就能与她对话。<br>4. 在那里存档，然后在显示游戏画面时开始此程序。<br>找到异色后程序会停止，但不会存档。请自行存档。",
+ "<b>Maximum resets:</b><br>Set this to zero for no limit.": "<b>最大重置次数：</b><br>设为 0 表示不限制。",
+ "Shiny Fossil": "异色化石宝可梦"
+}
