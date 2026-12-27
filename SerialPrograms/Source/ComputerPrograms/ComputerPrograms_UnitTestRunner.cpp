@@ -53,7 +53,11 @@
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonDS.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonWishmaker.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonXdEevee.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
@@ -64,6 +68,7 @@
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
+#include "AIPlaysAll/AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll/AIPlaysAll_ArknightsPlay.h"
@@ -212,7 +217,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_StarForce(ret);
     AIPlaysAll::add_tests_AnimalCrossing(ret);
     AIPlaysAll::add_tests_DragonQuestMonsters(ret);
+    AIPlaysAll::add_tests_PokemonAgetoCelebi(ret);
+    AIPlaysAll::PokemonDS::add_tests_PokemonDS(ret);
     AIPlaysAll::add_tests_PokemonOrreScreen(ret);
+    AIPlaysAll::add_tests_PokemonWishmaker(ret);
+    AIPlaysAll::add_tests_PokemonWishmakerPrograms(ret);
     AIPlaysAll::add_tests_PokemonXdEevee(ret);
     AIPlaysAll::add_tests_ResetPictures(ret);
     AIPlaysAll::add_tests_TasMovie(ret);
@@ -223,6 +232,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_Forza(ret);
     AIPlaysAll::add_tests_InazumaEleven(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
+    AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);
     AIPlaysAll::Arknights::add_tests_Arknights(ret);

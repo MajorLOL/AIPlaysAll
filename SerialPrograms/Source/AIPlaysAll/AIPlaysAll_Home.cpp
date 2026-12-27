@@ -12,6 +12,7 @@
 #include "AIPlaysAll_WiiU.h"
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
+#include "AIPlaysAll_PokemonDS.h"
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_PhoneGame.h"
 
@@ -43,7 +44,7 @@ QStringList consoles_of_game(const QString& name){
         return QStringList{"vita"};
     }
     //  The list of the Nintendo 3DS (AIPlaysAll_3DS.h): over the network.
-    if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME){
+    if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME || name == PokemonDS::LIST_NAME){
         return QStringList{"3ds"};
     }
     //  The list of another console (the AI Plays of the PlayStation 3 and
@@ -94,6 +95,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Let's Go",        0xffe3b437, 0xff9a693b},
         {"Ruby",            0xffc23048, 0xff2f62c0},
         {"Ultra Sun",       0xffe07a1c, 0xff3a4cc0},
+        {" DS games",       0xff3c5aa8, 0xff8f94a3},
         {"Arceus",          0xff5c6ea8, 0xff5c6ea8},
         {"Z-A",             0xff27a587, 0xff27a587},
         {"Pokopia",         0xffe2875c, 0xffe2875c},

@@ -1480,3 +1480,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Tools/FRLGStoryGen/Source/Engine.*`, `MapShades.cpp`, `Render.*`, `Sim.*`, `Spec_Emerald.cpp`, `Story.*`, `Story_Steps.cpp`, `main.cpp`, `CMakeLists.txt`, `README.md`
 - M `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`
+
+## Shiny Jirachi, the Celebi of Colosseum, and a 3DS or DS with boards built in (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_PokemonAgetoCelebi.cpp`, `AIPlaysAll_PokemonAgetoCelebi.h`, `AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h`, `AIPlaysAll_PokemonWishmaker.cpp`, `AIPlaysAll_PokemonWishmaker.h`, `AIPlaysAll_PokemonWishmakerPrograms.cpp`, `AIPlaysAll_PokemonWishmakerPrograms.h`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Poke-Controller-Modified-Extension-MIT.txt`, `Resources/lang/*/jirachi-celebi-ds.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_WindowVideo.cpp`, `AIPlaysAll_WindowVideo.h`, `ClaudePlays/ClaudePlays_Games.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp` (a line each)
+- M `SerialPrograms/cmake/SourceFiles.cmake`

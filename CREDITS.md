@@ -71,6 +71,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA), commit `dab8df3b`, MIT, Copyright (c) 2017 Jerry Ho 何建霖 (`FGA-MIT.txt`). Written anew in C++ from its Kotlin (the module `scripts`: the places on the screen, the order of the steps, the skill command and the card priority) in `AIPlaysAll/FateGrandOrder`. The pictures of the buttons and of the supports are not here: a program downloads them from that commit the first time, each with a check that it is the right file. They show parts of the game and belong to its owners; FGA's license is for FGA's own work. The list of their names and SHA-256, which also gives the names of the Servants and Craft Essences to choose from, is in `FateGrandOrder_PictureList.cpp`.
 
+- **Poke-Controller Modified Extension**: what the control boards for the buttons of a 3DS or DS take
+
+  From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
@@ -78,6 +82,9 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | **Source** | **What for** |
 | --- | --- |
 | [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands; how a new game makes its Trainer ID and Secret ID |
+| [pret/pokeruby](https://github.com/pret/pokeruby), [pret/pokeplatinum](https://github.com/pret/pokeplatinum) and [pret/pokeheartgold](https://github.com/pret/pokeheartgold) | How Ruby and Sapphire write their save, for the shiny Jirachi; from what the DS games make their random numbers, the Coin Toss of the Pokétch and what Professor Elm says on the phone (no code taken) |
+| [The Wishmaker guide of Wi-Fi Labs](https://github.com/Wi-Fi-Labs/Labs-Guides) and [Jirachi-Finder](https://github.com/Lincoln-LM/Jirachi-Finder) | How the Jirachi of the bonus disc comes from the save of Ruby or Sapphire, and a save to check the calculation with (no code taken) |
+| [blisy.net](https://blisy.net/gc/ageto.html) | How many random numbers each action on the Japanese bonus disc of Pokémon Colosseum uses, and a known Celebi to check the calculation with |
 | [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
 | [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |

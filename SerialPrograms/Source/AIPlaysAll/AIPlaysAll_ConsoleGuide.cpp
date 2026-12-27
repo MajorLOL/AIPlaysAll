@@ -344,6 +344,7 @@ const std::vector<Guide>& guides(){
                 LIMIT_UNTESTED,
                 "BlueRetro maps the buttons by position. On the GameCube, the digital click of L and R needs the web settings of BlueRetro.",
                 "BlueRetro is no longer updated (archived in December 2025). Whether it pairs with this board is not known yet: try one console first.",
+                "Shiny Jirachi and Celebi (GameCube) also need a bonus disc, a link cable and a Game Boy Advance: the page of each program lists what exactly.",
             },
             {
                 "BlueRetro does not pair: start the board first, then turn on the console; keep them within 1 m (3 ft) of each other.",
@@ -737,6 +738,7 @@ const std::vector<Guide>& guides(){
                 "A 3DS with Luma3DS; a New 3DS or New 2DS is best (on the older ones NTR-HR sends only a few pictures a second).",
                 "NTR-HR (free), installed with BootNTR Selector as its page says.",
                 "The 3DS and the computer on the same home network, and UDP port 8001 open in the firewall of the computer.",
+                "Or everything over USB, also for games of the DS: a 3DS or DS that was opened, with a control board (3DS Controller or Qingpi) and a capture board that cc3dsfs shows built in.",
             },
             {
                 {"Computer", "Wi-Fi (InputRedirection)", "3DS with Luma3DS"},
@@ -751,6 +753,7 @@ const std::vector<Guide>& guides(){
             "A press is one small message over Wi-Fi, a few milliseconds. The picture comes as a stream: on a New 3DS often 40 to 60 pictures a second with a little delay, on an older 3DS only a few.",
             {
                 "The list Nintendo 3DS: Connect the 3DS, and AI Plays with the touch screen.",
+                "The list Pokémon DS games: the date and time for a shiny or strong gift, and beeps to press on the right moment. For every DS and 3DS, with nothing connected.",
             },
             {
                 LIMIT_UNTESTED,
@@ -838,8 +841,8 @@ const Quickest QUICKEST[] = {
         "The only way, over Wi-Fi: keep the Vita close to the router. A half-size picture comes four times as fast as a full one.",
         nullptr},
     {"3ds",
-        "The only way, over the network: a New 3DS or New 2DS gives the most pictures a second.",
-        nullptr},
+        "Over the network: a New 3DS or New 2DS gives the most pictures a second.",
+        "Also possible, and quicker: a control board and a capture board built into the 3DS or DS, over USB. They are expensive, hard to find and need soldering."},
 };
 const Quickest* find_quickest(const QString& code){
     for (const Quickest& quickest : QUICKEST){

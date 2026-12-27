@@ -1,0 +1,906 @@
+/*  AIPlaysAll Nintendo 3DS and DS: how the buttons and the picture get there
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <thread>
+#include <vector>
+#include <QByteArray>
+#include <QElapsedTimer>
+#include <QHostAddress>
+#include <QPainter>
+#include <QTcpSocket>
+#include <QUdpSocket>
+#include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Logging/AbstractLogger.h"
+#include "Common/Cpp/SerialConnection/SerialConnection.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "Common/Qt/Redispatch.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/Logging/Logger.h"
+#include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "AIPlaysAll_BoardFirmware.h"
+#include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_WindowPicture.h"
+#include "AIPlaysAll_WindowVideo.h"
+#include "AIPlaysAll_3DSLink.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace ThreeDS{
+
+
+const char* const BOARD_NEEDS =
+    "<b>With a control board</b> (for a 3DS without other software on it, and for games of the DS and the GBA): a 3DS or "
+    "DS that was opened, with two boards built in. One for the buttons and the touch screen: a \"3DS Controller\" "
+    "(3dscontroller.com; for the first DS, the 3DS, the 3DS XL and the New 3DS XL) or a \"Qingpi\" (3DS XL). And one for "
+    "the picture, a capture board that <a href=\"https://github.com/Lorenzooone/cc3dsfs\">cc3dsfs</a> shows. Both are "
+    "connected to this computer with USB. Have cc3dsfs open with both screens in one window, one above the other, "
+    "without a gap between them, not minimized. The boards are sold by small makers in Japan and need soldering, or "
+    "a console that has them already.";
+
+
+//  ---- The control boards
+
+namespace{
+
+//  The bit of a button in the packet of a board, 0 for one that it does not
+//  have.
+struct ButtonBit{
+    const char* name;
+    uint16_t controller;
+    uint16_t qingpi;
+};
+const ButtonBit BUTTON_BITS[] = {
+    {"A",       0x001, 0x0004},
+    {"B",       0x002, 0x0002},
+    {"X",       0x004, 0x0008},
+    {"Y",       0x008, 0x0001},
+    {"L",       0x010, 0x0010},
+    {"R",       0x020, 0x0020},
+    {"HOME",    0x040, 0x1000},
+    {"START",   0x080, 0x0200},
+    {"SELECT",  0x100, 0x0100},
+    {"ZL",      0,     0x0040},
+    {"ZR",      0,     0x0080},
+};
+
+bool holds(const PadState& state, const char* name){
+    return std::find(state.buttons.begin(), state.buttons.end(), name) != state.buttons.end();
+}
+
+//  -1 to 1 as 0 to 255, 128 in the middle.
+uint8_t stick_byte(double value){
+    return (uint8_t)std::clamp((int)std::lround(128 + std::clamp(value, -1.0, 1.0) * 128), 0, 255);
+}
+
+}
+
+uint32_t control_board_baud_rate(ControlBoard board){
+    return board == ControlBoard::QINGPI ? 9600 : 115200;
+}
+
+BoardPacket control_board_packet(ControlBoard board, const PadState& state){
+    const bool qingpi = board == ControlBoard::QINGPI;
+    uint16_t buttons = 0;
+    for (const ButtonBit& bit : BUTTON_BITS){
+        if (holds(state, bit.name)){
+            buttons |= qingpi ? bit.qingpi : bit.controller;
+        }
+    }
+    const bool up = holds(state, "UP") && !holds(state, "DOWN");
+    const bool down = holds(state, "DOWN") && !holds(state, "UP");
+    const bool left = holds(state, "LEFT") && !holds(state, "RIGHT");
+    const bool right = holds(state, "RIGHT") && !holds(state, "LEFT");
+
+    //  To the right and down are the larger ones.
+    const uint8_t x = stick_byte(state.circle_x);
+    const uint8_t y = stick_byte(-state.circle_y);
+
+    //  (0, 0) is "not touched" for both.
+    const bool touched = state.touch_x >= 0 && state.touch_y >= 0;
+    const uint16_t touch_x = touched ? (uint16_t)std::clamp(state.touch_x, 1, BOTTOM_WIDTH - 1) : 0;
+    const uint8_t touch_y = touched ? (uint8_t)std::clamp(state.touch_y, 1, BOTTOM_HEIGHT - 1) : 0;
+
+    if (qingpi){
+        //  The d-pad from up, with the clock; 8 for nothing.
+        const uint8_t hat =
+            up ? (right ? 1 : left ? 7 : 0) :
+            down ? (right ? 3 : left ? 5 : 4) :
+            right ? 2 : left ? 6 : 8;
+        return {
+            0xab, (uint8_t)(buttons & 0xff), (uint8_t)(buttons >> 8), hat,
+            x, y, 128, 128,
+            (uint8_t)(touch_x & 0xff), (uint8_t)(touch_x >> 8), touch_y,
+        };
+    }
+
+    const uint8_t hat = (uint8_t)((up ? 8 : 0) | (right ? 4 : 0) | (down ? 2 : 0) | (left ? 1 : 0));
+    const auto axis = [&](uint8_t value) -> uint8_t{
+        if (board == ControlBoard::CONTROLLER){
+            return (uint8_t)(255 - value);
+        }
+        return value >= 128 ? value : (uint8_t)(127 - value);
+    };
+    return {
+        0xa1, (uint8_t)(((buttons & 0xf) << 4) | hat), (uint8_t)((buttons >> 4) & 0x3f),
+        0xa2, axis(x), axis(y),
+        0xb2, (uint8_t)(touched ? 1 : 0), (uint8_t)(touch_x >> 8), (uint8_t)(touch_x & 0xff), touch_y,
+    };
+}
+
+
+//  ---- The picture of a window
+
+bool cut_window(const QImage& canvas, WindowLayout layout, QImage& top, QImage& bottom){
+    const int height = canvas.height() / 2 * 2;
+    const bool ds = layout == WindowLayout::SCREENS_DS;
+    //  400 : 480, or 256 : 384.
+    const int width = ds ? height * 2 / 3 : height * 5 / 6;
+    if (height < BOTTOM_HEIGHT || width > canvas.width()){
+        return false;
+    }
+    const int left = (canvas.width() - width) / 2;
+    const auto part = [&](const QRect& from, int to_width){
+        return canvas.copy(from).scaled(to_width, TOP_HEIGHT, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+            .convertToFormat(QImage::Format_RGB32);
+    };
+    if (ds){
+        const QImage screen = part(QRect(left, 0, width, height / 2), BOTTOM_WIDTH);
+        QImage wide(TOP_WIDTH, TOP_HEIGHT, QImage::Format_RGB32);
+        wide.fill(Qt::black);
+        QPainter painter(&wide);
+        painter.drawImage((TOP_WIDTH - BOTTOM_WIDTH) / 2, 0, screen);
+        painter.end();
+        top = wide;
+        bottom = part(QRect(left, height / 2, width, height / 2), BOTTOM_WIDTH);
+        return true;
+    }
+    const int narrow = width * BOTTOM_WIDTH / TOP_WIDTH;
+    top = part(QRect(left, 0, width, height / 2), TOP_WIDTH);
+    bottom = part(QRect(left + (width - narrow) / 2, height / 2, narrow, height / 2), BOTTOM_WIDTH);
+    return true;
+}
+
+int find_screens_window(const QStringList& titles, const QString& wanted){
+    const int exact = find_window_title(titles, wanted);
+    if (exact >= 0 || wanted.trimmed().isEmpty()){
+        return exact;
+    }
+    int found = -1;
+    for (qsizetype c = 0; c < titles.size(); c++){
+        if (titles[c].startsWith(wanted.trimmed(), Qt::CaseInsensitive)){
+            if (found >= 0){
+                //  Two of them: a guess could show the wrong console.
+                return -1;
+            }
+            found = (int)c;
+        }
+    }
+    return found;
+}
+
+
+//  ---- What the programs work with
+
+int64_t clock_ms(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()
+    ).count();
+}
+int64_t age_of(int64_t when_ms){
+    return when_ms < 0 ? -1 : clock_ms() - when_ms;
+}
+
+
+void Pad::hold(CancellableScope& scope, const PadState& state, std::chrono::milliseconds duration){
+    const auto end = std::chrono::steady_clock::now() + duration;
+    try{
+        for (;;){
+            send(state);
+            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(end - std::chrono::steady_clock::now());
+            if (left.count() <= 0){
+                break;
+            }
+            scope.wait_for(std::min(left, std::chrono::milliseconds(50)));
+        }
+    }catch (...){
+        release();
+        throw;
+    }
+    release();
+}
+void Pad::release(){
+    const PadState none;
+    for (int c = 0; c < 3; c++){
+        send(none);
+    }
+}
+
+
+Pictures Stream::latest() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return m_pictures;
+}
+int64_t Stream::without_ms() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return clock_ms() - std::max({m_started_ms, m_pictures.top_ms, m_pictures.bottom_ms});
+}
+int64_t Stream::without_bottom_ms() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return clock_ms() - std::max(m_started_ms, m_pictures.bottom_ms);
+}
+bool Stream::wait_newer(uint64_t count, int msec) const{
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < msec){
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (m_pictures.count > count){
+                return true;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+}
+QString Stream::error() const{
+    std::lock_guard<std::mutex> lg(m_lock);
+    return m_error;
+}
+void Stream::begin(){
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_started_ms = clock_ms();
+}
+void Stream::set_error(const QString& error){
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_error = error;
+}
+void Stream::publish(bool top, const QImage& picture){
+    std::lock_guard<std::mutex> lg(m_lock);
+    (top ? m_pictures.top : m_pictures.bottom) = picture;
+    (top ? m_pictures.top_ms : m_pictures.bottom_ms) = clock_ms();
+    m_pictures.count++;
+    m_error.clear();
+}
+void Stream::publish(const QImage& top, const QImage& bottom){
+    std::lock_guard<std::mutex> lg(m_lock);
+    m_pictures.top = top;
+    m_pictures.bottom = bottom;
+    m_pictures.top_ms = m_pictures.bottom_ms = clock_ms();
+    m_pictures.count++;
+    m_error.clear();
+}
+
+
+std::string no_picture_text(const Stream& stream, const char* what){
+    const QString error = stream.error();
+    return "No new picture of " + std::string(what) + " came from the console for " + std::to_string(NO_PICTURE_MS / 1000) +
+        " seconds" + (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") + ". " + stream.advice();
+}
+void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec){
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < msec){
+        const Pictures now = stream.latest();
+        if (!now.top.isNull() && !now.bottom.isNull()){
+            return;
+        }
+        scope.wait_for(std::chrono::milliseconds(50));
+    }
+    const QString error = stream.error();
+    throw OperationFailedException(
+        ErrorReportMode::NO_ERROR_REPORT,
+        "No picture of both screens came in " + std::to_string(msec / 1000) + " seconds" +
+        (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") + ". " + stream.first_advice()
+    );
+}
+
+
+namespace{
+
+
+//  ---- Over Wi-Fi
+
+//  The buttons, over UDP to InputRedirection.
+class WifiPad : public Pad{
+public:
+    explicit WifiPad(const QHostAddress& host)
+        : m_host(host)
+    {}
+    ~WifiPad(){
+        release();
+    }
+    virtual void send(const PadState& state) override{
+        const QByteArray data = input_packet(state);
+        (void)m_socket.writeDatagram(data, m_host, (quint16)INPUT_PORT);
+    }
+
+private:
+    QHostAddress m_host;
+    QUdpSocket m_socket;
+};
+
+
+//  NTR's stream: the command that starts it, and the pictures of both
+//  screens as they come, on a thread of its own.
+class NtrStream : public Stream{
+public:
+    NtrStream(QString host, int quality, bool top_first)
+        : m_host(std::move(host))
+        , m_quality(quality)
+        , m_top_first(top_first)
+    {}
+    ~NtrStream(){
+        NtrStream::stop();
+    }
+
+    virtual void start() override{
+        m_stop = false;
+        begin();
+        m_thread = std::thread([this]{ run(); });
+    }
+    virtual void stop() override{
+        m_stop = true;
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+    }
+    virtual std::string advice() const override{
+        return
+            "Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi? (A 3DS freezes when its Wi-Fi "
+            "drops while InputRedirection is on: hold POWER to turn it off.)";
+    }
+    virtual std::string first_advice() const override{
+        return
+            "Is NTR-HR started on the 3DS (BootNTR Selector), is the address right, and does the firewall of this "
+            "computer let UDP port 8001 in?";
+    }
+
+private:
+    //  Sends the command that starts the stream. The TCP connection stays
+    //  open, for the heartbeat.
+    bool open_control(QTcpSocket& control, int msec){
+        control.abort();
+        control.connectToHost(m_host, (quint16)NTR_PORT);
+        if (!control.waitForConnected(msec)){
+            set_error("NTR does not answer at " + m_host + ":" + QString::number(NTR_PORT) + " (" + control.errorString() + ")");
+            return false;
+        }
+        const QByteArray start = ntr_start_packet(m_top_first, 5, m_quality, 105);
+        (void)control.write(start);
+        (void)control.waitForBytesWritten(2000);
+        return true;
+    }
+
+    void run(){
+        QUdpSocket video;
+        if (!video.bind(QHostAddress::AnyIPv4, (quint16)STREAM_PORT)){
+            set_error("UDP port " + QString::number(STREAM_PORT) + " of this computer is taken (" + video.errorString() + "): close other 3DS viewers");
+            return;
+        }
+        //  (No answer: asked again below, as when the pictures stop.)
+        QTcpSocket control;
+        (void)open_control(control, 5000);
+        FrameAssembler assembler;
+        QElapsedTimer since_picture;
+        since_picture.start();
+        QElapsedTimer since_heartbeat;
+        since_heartbeat.start();
+        QElapsedTimer since_try;
+        since_try.start();
+        int tries = 0;
+        uint32_t sequence = 1;
+        std::vector<char> buffer(2048);
+        while (!m_stop){
+            if (video.hasPendingDatagrams() || video.waitForReadyRead(100)){
+                while (video.hasPendingDatagrams()){
+                    const qint64 size = video.readDatagram(buffer.data(), (qint64)buffer.size());
+                    bool top = false;
+                    QByteArray jpeg;
+                    if (size > 0 && assembler.add(buffer.data(), (size_t)size, top, jpeg)){
+                        const QImage raw = QImage::fromData(jpeg, "JPEG");
+                        if (!raw.isNull()){
+                            publish(top, upright(raw));
+                            (void)since_picture.restart();
+                            tries = 0;
+                        }
+                    }
+                }
+            }
+            //  When nothing comes, connect again (some versions of NTR start
+            //  only then, and one that was started again has to be asked).
+            if (ask_stream_again(since_picture.elapsed(), since_try.elapsed(), tries)){
+                tries++;
+                (void)open_control(control, 2000);
+                (void)since_try.restart();
+            }
+            //  The heartbeat, every two seconds; its answer is NTR's log.
+            if (since_heartbeat.elapsed() > 2000 && control.state() == QAbstractSocket::ConnectedState){
+                (void)since_heartbeat.restart();
+                (void)control.write(ntr_heartbeat_packet(sequence++));
+                (void)control.waitForBytesWritten(500);
+                (void)control.readAll();
+            }
+        }
+        control.abort();
+    }
+
+    const QString m_host;
+    const int m_quality;
+    const bool m_top_first;
+    std::atomic<bool> m_stop{false};
+    std::thread m_thread;
+};
+
+QString console_host(Logger& logger){
+    const QString host = QString::fromStdString(std::string(GlobalSettings::instance().N3DS_HOST)).trimmed();
+    if (host.isEmpty()){
+        throw UserSetupError(
+            logger,
+            "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it "
+            "asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection)."
+        );
+    }
+    if (QHostAddress(host).isNull()){
+        throw UserSetupError(logger, "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
+    }
+    return host;
+}
+
+
+//  ---- With the boards
+
+//  The other installations see that the port is in use.
+class PortClaim{
+public:
+    PortClaim(Logger& logger, const std::string& port)
+        : m_port(port)
+    {
+        std::string why;
+        if (!claim_board_port(port, why)){
+            throw UserSetupError(logger, why);
+        }
+    }
+    ~PortClaim(){
+        release_board_port(m_port);
+    }
+    PortClaim(const PortClaim&) = delete;
+    void operator=(const PortClaim&) = delete;
+
+private:
+    std::string m_port;
+};
+
+class BoardPad : public Pad{
+public:
+    BoardPad(Logger& logger, ControlBoard board, const std::string& port)
+        : m_board(board)
+        , m_claim(logger, port)
+        , m_serial(GlobalThreadPools::unlimited_normal(), port, control_board_baud_rate(board))
+    {
+        //  Some boards listen only while these two are on.
+        m_serial.set_control_state(true, true);
+    }
+    ~BoardPad(){
+        release();
+        //  The last bytes have to be out before the port is closed.
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));
+        m_serial.stop();
+    }
+    virtual void send(const PadState& state) override{
+        const BoardPacket packet = control_board_packet(m_board, state);
+        UnreliableStreamSender& sender = m_serial;
+        (void)sender.unreliable_send(packet.data(), packet.size());
+    }
+
+private:
+    const ControlBoard m_board;
+    PortClaim m_claim;
+    SerialConnection m_serial;
+};
+
+
+//  The screens in the window of the program that shows the capture board.
+class WindowStream : public Stream{
+public:
+    WindowStream(std::string title, WindowLayout layout)
+        : m_title(QString::fromStdString(title).trimmed())
+        , m_layout(layout)
+        , m_shared(std::make_shared<Shared>())
+    {}
+    ~WindowStream(){
+        WindowStream::stop();
+    }
+
+    virtual void start() override{
+        m_stop = false;
+        begin();
+        m_thread = std::thread([this]{ run(); });
+    }
+    virtual void stop() override{
+        m_stop = true;
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+        //  The source goes in the thread of the interface, which may be waiting
+        //  for this program at the moment: so this does not wait for it.
+        queue_on_main_thread([shared = m_shared]{
+            std::unique_ptr<VideoSource_Window> source;
+            {
+                std::lock_guard<std::mutex> lg(shared->lock);
+                shared->closed = true;
+                source = std::move(shared->source);
+            }
+        });
+    }
+    virtual std::string advice() const override{
+        return
+            "Is the window that shows the console (cc3dsfs) still open and not minimized, and does it show both "
+            "screens? The title of that window is in the options.";
+    }
+
+private:
+    struct Shared{
+        std::mutex lock;
+        std::unique_ptr<VideoSource_Window> source;
+        bool closed = false;
+        bool looking = false;
+        QString problem;
+    };
+
+    //  Looks for the window, in the thread of the interface (see the Finder of
+    //  AIPlaysAll_WindowVideo.cpp).
+    void look_for_window(){
+        {
+            std::lock_guard<std::mutex> lg(m_shared->lock);
+            if (m_shared->looking || m_shared->source){
+                return;
+            }
+            m_shared->looking = true;
+        }
+        queue_on_main_thread([shared = m_shared, wanted = m_title]{
+            const QStringList titles = titles_of_other_windows();
+            const int index = find_screens_window(titles, wanted);
+            std::unique_ptr<VideoSource_Window> source;
+            if (index >= 0){
+                source = std::make_unique<VideoSource_Window>(
+                    global_logger_tagged(), titles[index].toStdString(), Resolution(1280, 720), false
+                );
+            }
+            std::lock_guard<std::mutex> lg(shared->lock);
+            shared->looking = false;
+            shared->problem = index >= 0 ? QString() : "no window \"" + wanted + "\" is open, or more than one begins with that: type its whole title";
+            if (!shared->closed){
+                shared->source = std::move(source);
+            }
+        });
+    }
+
+    void run(){
+        WallClock last = WallClock::min();
+        QElapsedTimer since_look;
+        look_for_window();
+        since_look.start();
+        while (!m_stop){
+            std::this_thread::sleep_for(std::chrono::milliseconds(33));
+            VideoSnapshot snapshot;
+            {
+                std::lock_guard<std::mutex> lg(m_shared->lock);
+                if (m_shared->source){
+                    snapshot = m_shared->source->snapshot_latest_blocking();
+                }else if (!m_shared->problem.isEmpty()){
+                    set_error(m_shared->problem);
+                }
+            }
+            if (!snapshot){
+                if (since_look.elapsed() > 1000){
+                    look_for_window();
+                    (void)since_look.restart();
+                }
+                continue;
+            }
+            if (snapshot.timestamp == last){
+                continue;
+            }
+            last = snapshot.timestamp;
+            QImage top;
+            QImage bottom;
+            if (cut_window(to_QImage_ref(*snapshot.frame), m_layout, top, bottom)){
+                publish(top, bottom);
+            }
+        }
+    }
+
+private:
+    const QString m_title;
+    const WindowLayout m_layout;
+    std::shared_ptr<Shared> m_shared;
+    std::atomic<bool> m_stop{false};
+    std::thread m_thread;
+};
+
+}   //  namespace
+
+
+std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, const std::string& port){
+    if (port.empty()){
+        throw UserSetupError(
+            logger,
+            "Type the port of the control board in the options. Boards on this computer: " + boards_on_this_computer() + "."
+        );
+    }
+    return std::make_unique<BoardPad>(logger, board, find_typed_port(logger, port));
+}
+std::unique_ptr<Stream> make_window_stream(std::string title, WindowLayout layout){
+    return std::make_unique<WindowStream>(std::move(title), layout);
+}
+
+
+//  ---- The options
+
+LinkOption::~LinkOption(){
+    ROUTE.remove_listener(*this);
+}
+LinkOption::LinkOption(bool ds_only)
+    : BatchOption(LockMode::LOCK_WHILE_RUNNING)
+    , m_ds_only(ds_only)
+    , ROUTE(
+        "<b>How the console is connected:</b>",
+        {
+            {Route::WIFI,   "wifi",     "Over Wi-Fi: a 3DS with Luma3DS and NTR-HR"},
+            {Route::BOARD,  "board",    "With USB: a 3DS or DS with a control board and a capture board built in"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        ds_only ? Route::BOARD : Route::WIFI
+    )
+    , BOARD(
+        "<b>Control board:</b>",
+        {
+            {ControlBoard::CONTROLLER,      "3ds-controller",       "3DS Controller, firmware x.4 or newer"},
+            {ControlBoard::CONTROLLER_OLD,  "3ds-controller-old",   "3DS Controller, firmware up to x.3"},
+            {ControlBoard::QINGPI,          "qingpi",               "Qingpi"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        ControlBoard::CONTROLLER
+    )
+    , PORT(
+        false,
+        "<b>Port of the control board:</b>",
+        LockMode::LOCK_WHILE_RUNNING,
+        "",
+        "COM7"
+    )
+    , WINDOW(
+        false,
+        "<b>Window with the picture:</b><br>The title of the window that shows both screens, or how it begins.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "cc3dsfs",
+        "cc3dsfs"
+    )
+    , LAYOUT(
+        "<b>The screens in that window:</b><br>The one above the other, without a gap.",
+        {
+            {WindowLayout::SCREENS_3DS, "3ds",  "As on a 3DS: the top screen is wider"},
+            {WindowLayout::SCREENS_DS,  "ds",   "As on a DS: both are of the same size"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        ds_only ? WindowLayout::SCREENS_DS : WindowLayout::SCREENS_3DS
+    )
+{
+    PA_ADD_OPTION(ROUTE);
+    PA_ADD_OPTION(BOARD);
+    PA_ADD_OPTION(PORT);
+    PA_ADD_OPTION(WINDOW);
+    PA_ADD_OPTION(LAYOUT);
+    ROUTE.add_listener(*this);
+    LinkOption::on_config_value_changed(this);
+}
+
+LinkOption::Route LinkOption::route() const{
+    return m_ds_only ? Route::BOARD : (Route)ROUTE;
+}
+bool LinkOption::ds_game() const{
+    return route() == Route::BOARD && LAYOUT == WindowLayout::SCREENS_DS;
+}
+
+void LinkOption::on_config_value_changed(void*){
+    const ConfigOptionState board = route() == Route::BOARD ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN;
+    if (m_ds_only){
+        ROUTE.set_visibility(ConfigOptionState::HIDDEN);
+    }
+    BOARD.set_visibility(board);
+    PORT.set_visibility(board);
+    WINDOW.set_visibility(board);
+    LAYOUT.set_visibility(board);
+}
+
+std::unique_ptr<Pad> LinkOption::open_pad(Logger& logger, CancellableScope& scope) const{
+    if (route() == Route::WIFI){
+        return std::make_unique<WifiPad>(QHostAddress(console_host(logger)));
+    }
+    std::unique_ptr<Pad> pad = open_control_board(logger, BOARD, PORT);
+    //  A board can start again when its port is opened.
+    scope.wait_for(std::chrono::milliseconds(2000));
+    pad->release();
+    return pad;
+}
+std::unique_ptr<Stream> LinkOption::make_stream(Logger& logger, int quality, bool top_first) const{
+    if (route() == Route::WIFI){
+        return std::make_unique<NtrStream>(console_host(logger), quality, top_first);
+    }
+    return make_window_stream(WINDOW, LAYOUT);
+}
+
+
+//  ---- Tests
+
+namespace{
+
+class Test_ThreeDSLink_Boards : public UnitTest{
+public:
+    Test_ThreeDSLink_Boards()
+        : UnitTest("AIPlaysAll::ThreeDS - the bytes for the control boards")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](const BoardPacket& packet, const BoardPacket& expected, const std::string& what){
+            if (packet != expected){
+                failures += what + ":";
+                for (uint8_t byte : packet){
+                    failures += " " + std::to_string(byte);
+                }
+                failures += "\n";
+            }
+        };
+        const PadState none;
+        check(
+            control_board_packet(ControlBoard::CONTROLLER, none),
+            {0xa1, 0, 0, 0xa2, 127, 127, 0xb2, 0, 0, 0, 0}, "3DS Controller, nothing held"
+        );
+        check(
+            control_board_packet(ControlBoard::CONTROLLER_OLD, none),
+            {0xa1, 0, 0, 0xa2, 128, 128, 0xb2, 0, 0, 0, 0}, "older firmware, nothing held"
+        );
+        check(
+            control_board_packet(ControlBoard::QINGPI, none),
+            {0xab, 0, 0, 8, 128, 128, 128, 128, 0, 0, 0}, "Qingpi, nothing held"
+        );
+
+        PadState reset;
+        reset.buttons = {"L", "R", "START", "SELECT"};
+        check(
+            control_board_packet(ControlBoard::CONTROLLER, reset),
+            {0xa1, 0, 0x1b, 0xa2, 127, 127, 0xb2, 0, 0, 0, 0}, "3DS Controller, the soft reset"
+        );
+        check(
+            control_board_packet(ControlBoard::QINGPI, reset),
+            {0xab, 0x30, 0x03, 8, 128, 128, 128, 128, 0, 0, 0}, "Qingpi, the soft reset"
+        );
+
+        PadState all;
+        all.buttons = {"A", "Y", "UP", "ZL", "HOME"};
+        all.circle_x = 1;
+        all.circle_y = 1;
+        all.touch_x = 300;
+        all.touch_y = 200;
+        check(
+            control_board_packet(ControlBoard::CONTROLLER, all),
+            {0xa1, 0x98, 0x04, 0xa2, 0, 255, 0xb2, 1, 1, 44, 200}, "3DS Controller, many things at once"
+        );
+        check(
+            control_board_packet(ControlBoard::CONTROLLER_OLD, all),
+            {0xa1, 0x98, 0x04, 0xa2, 255, 127, 0xb2, 1, 1, 44, 200}, "older firmware, many things at once"
+        );
+        check(
+            control_board_packet(ControlBoard::QINGPI, all),
+            {0xab, 0x45, 0x10, 0, 255, 0, 128, 128, 44, 1, 200}, "Qingpi, many things at once"
+        );
+
+        PadState corner;
+        corner.touch_x = 0;
+        corner.touch_y = 0;
+        corner.buttons = {"DOWN", "LEFT"};
+        check(
+            control_board_packet(ControlBoard::QINGPI, corner),
+            {0xab, 0, 0, 5, 128, 128, 128, 128, 1, 0, 1}, "a touch in the corner is still a touch"
+        );
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+class Test_ThreeDSLink_Window : public UnitTest{
+public:
+    Test_ThreeDSLink_Window()
+        : UnitTest("AIPlaysAll::ThreeDS - the two screens in a window")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        auto is = [](const QImage& picture, int x, int y, QRgb color){
+            const QRgb pixel = picture.pixel(x, y);
+            return
+                std::abs(qRed(pixel) - qRed(color)) < 12 &&
+                std::abs(qGreen(pixel) - qGreen(color)) < 12 &&
+                std::abs(qBlue(pixel) - qBlue(color)) < 12;
+        };
+        const QRgb RED = qRgb(200, 20, 20);
+        const QRgb BLUE = qRgb(20, 20, 200);
+        const QRgb GREEN = qRgb(20, 200, 20);
+        const QRgb BLACK = qRgb(0, 0, 0);
+
+        //  A 3DS: 600 x 720 in the middle of 1280 x 720. On the lower screen, a
+        //  mark at (300, 220).
+        {
+            QImage canvas(1280, 720, QImage::Format_RGB32);
+            canvas.fill(Qt::black);
+            QPainter painter(&canvas);
+            painter.fillRect(340, 0, 600, 360, QColor(RED));
+            painter.fillRect(400, 360, 480, 360, QColor(BLUE));
+            painter.fillRect(400 + 440, 360 + 320, 20, 20, QColor(GREEN));
+            painter.end();
+            QImage top;
+            QImage bottom;
+            check(cut_window(canvas, WindowLayout::SCREENS_3DS, top, bottom), "a 3DS fits");
+            check(top.size() == QSize(400, 240) && bottom.size() == QSize(320, 240), "the sizes of the 3DS's screens");
+            check(is(top, 2, 2, RED) && is(top, 397, 237, RED), "all of the top screen");
+            check(is(bottom, 2, 2, BLUE) && is(bottom, 317, 237, BLUE) && is(bottom, 300, 220, GREEN), "all of the lower screen");
+        }
+        //  A DS: 480 x 720 in the middle.
+        {
+            QImage canvas(1280, 720, QImage::Format_RGB32);
+            canvas.fill(Qt::black);
+            QPainter painter(&canvas);
+            painter.fillRect(400, 0, 480, 360, QColor(RED));
+            painter.fillRect(400, 360, 480, 360, QColor(BLUE));
+            painter.end();
+            QImage top;
+            QImage bottom;
+            check(cut_window(canvas, WindowLayout::SCREENS_DS, top, bottom), "a DS fits");
+            check(top.size() == QSize(400, 240) && bottom.size() == QSize(320, 240), "a DS gets the sizes of a 3DS");
+            check(is(top, 20, 120, BLACK) && is(top, 380, 120, BLACK), "black on both sides of its top screen");
+            check(is(top, 43, 2, RED) && is(top, 356, 237, RED), "its top screen in the middle");
+            check(is(bottom, 2, 2, BLUE) && is(bottom, 317, 237, BLUE), "all of its lower screen");
+            check(!cut_window(QImage(100, 100, QImage::Format_RGB32), WindowLayout::SCREENS_DS, top, bottom), "too small");
+        }
+
+        const QStringList titles{"Mail", "cc3dsfs - 3DS XL A1", "cc3dsfs folder"};
+        check(find_screens_window(titles, "cc3dsfs - 3DS XL A1") == 1, "the window by its title");
+        check(find_screens_window(titles, "cc3dsfs - ") == 1, "... or by how it begins");
+        check(find_screens_window(titles, "cc3dsfs") == -1, "not one of two");
+        check(find_screens_window({"Mail", "CC3DSFS - New 3DS"}, "cc3dsfs") == 1, "large or small letters");
+        check(find_screens_window(titles, "") == -1 && find_screens_window({}, "cc3dsfs") == -1, "nothing to find");
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+}
+
+
+void add_tests_ThreeDSLink(UnitTestDatabase& database){
+    database.add<Test_ThreeDSLink_Boards>();
+    database.add<Test_ThreeDSLink_Window>();
+}
+
+
+}
+}
+}

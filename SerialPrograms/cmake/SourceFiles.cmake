@@ -1976,10 +1976,18 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlayCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonDS.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrre.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonWishmaker.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonWishmaker.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h
     Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
@@ -2062,6 +2070,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
     Source/AIPlaysAll/AIPlaysAll_3DS.h
+    Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSLink.h
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
