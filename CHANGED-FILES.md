@@ -1208,6 +1208,33 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A Raspberry Pi as the controller of a Switch 1 (27 December 2026)
+
+- A `.github/workflows/switch-pi.yml`
+- A `SwitchPi/` (`aiplaysall_switch_pi.py`, `install.sh`, `aiplaysall-switch-pi.service`, `requirements.txt`, `README.md`, and the tests)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchPi.cpp`, `AIPlaysAll_SwitchPi.h`, `AIPlaysAll_SwitchPiController.*`, `AIPlaysAll_SwitchPiSelector.*`, `AIPlaysAll_SwitchPiSetup.*`, `AIPlaysAll_SwitchPi_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The same buttons on several Switches (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp`, `AIPlaysAll_SameButtons.h`, `AIPlaysAll_MacroSeveral.cpp`, `AIPlaysAll_MacroSeveral.h`
+- M `SerialPrograms/Source/GameConsole/Panels/GameConsole_MultiConsoleViewer.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.cpp`, `ConsoleSystemSession.h` (`on_focus_out()`, `release_held_input()`)
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Trading boxes with a link code in Scarlet/Violet and Legends: Z-A (27 December 2026)
+
+- A `SerialPrograms/Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.*`, `NintendoSwitch_LinkTradeWords.*`, `NintendoSwitch_LinkTradePrograms.*`, `NintendoSwitch_LinkTrade_Tests.*`
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.*`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.*`, `PokemonSV_BoxTradeWithCode.*`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.*`, `PokemonLZA_BoxTradeWithCode.*`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.*`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.*`, `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## One working memory for the AI models (23 December 2026)
 
 - M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)

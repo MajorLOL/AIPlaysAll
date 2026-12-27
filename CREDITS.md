@@ -161,6 +161,7 @@ And projects that you install yourself, each only for the console or the way of 
 | **Project** | **What for** | **License** |
 | --- | --- | --- |
 | [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5) | A virtual controller on this computer, to play without a board | GPL 3.0 |
+| [NUXBT](https://github.com/hannahbee91/nuxbt) 3.3.8 by Hannah Brown, the maintained successor of [NXBT](https://github.com/Brikwerk/nxbt) by Reece Walsh | A Raspberry Pi as the controller of a Switch. The installer in [SwitchPi](SwitchPi/README.md) gets it from PyPI, on your own Pi | MIT |
 | [OGX-Mini](https://github.com/wiredopposite/OGX-Mini) by wiredopposite and [OGX-Mini-2026](https://github.com/MegaCadeDev/OGX-Mini-2026) by MegaCadeDev | The original Xbox and the PlayStation Classic; the Xbox 360 | MIT for the wired builds |
 | [BlueRetro](https://github.com/darthcloud/BlueRetro) by darthcloud | PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast | Apache 2.0 |
 | [chiaki-ng](https://github.com/streetpea/chiaki-ng) by streetpea | Remote Play of the PS4 and PS5 | AGPL 3.0 |
