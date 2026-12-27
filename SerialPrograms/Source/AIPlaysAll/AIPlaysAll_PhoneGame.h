@@ -4,7 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  A game on the Android phone (over this computer's USB, AIPlaysAll_PhoneUsb)
- *  that is played by its own program: Arknights, Azur Lane, Fate/Grand Order.
+ *  that is played by its own program: Arknights, Azur Lane, Fate/Grand Order
+ *  (Arknights: Endfield has a tile of its own too, with AI Plays alone).
  *  Pokemon GO has a host of its own (AIPlaysAll_PokemonGoPhone).
  *
  *    - Host: what such a program sees and does (a picture, the text on it, a
@@ -13,6 +14,7 @@
  *    - AgentPhone: the Host of the real phone. A cable that is out for a moment
  *      is waited for; a phone that stays away, or whose Android takes no
  *      touches from a computer, ends the program with what to do about it.
+ *      (The game in a window on this computer: AIPlaysAll_PhoneGameWindow.h.)
  *    - Screen: a picture and the lines of text that were read on it, and the
  *      search for words in them. The words may have a letter or two read wrong.
  *
@@ -90,6 +92,8 @@ struct Found{
 QString plain(const QString& text);
 //  How many letters of words of this length may be read otherwise.
 int mistakes_allowed(int length);
+//  Which of the names this text is: the one read best (an accent is no matter). Nothing: none of them, or two that are as near.
+std::optional<size_t> closest_name(const QString& text, const std::vector<QString>& names);
 
 class Screen{
 public:
@@ -129,9 +133,30 @@ private:
     std::vector<TextLine> m_lines;
 };
 
+//  One of a list of names that stands on the screen.
+struct NameOnScreen{
+    size_t index = 0;           //  which one of the list
+    QRect box;                  //  of its line, or of its two lines
+    QRect first;                //  of its first line
+    //  False: a line beside it was read badly, and with that it could be a longer name of the list.
+    bool sure = true;
+};
+//  All of them, from top to bottom. A name may run on over two lines ("Integrated" over "Device" is not a Device).
+std::vector<NameOnScreen> names_on_screen(const Screen& screen, const std::vector<QString>& names, const Area& area = Area());
+
 //  Reads a picture whole and in two halves that overlap: the text finder makes a picture smaller before it looks, and the small
 //  text of a whole phone screen is lost in that. What the halves say counts; a line that runs over both comes from the whole.
 std::vector<TextLine> read_in_parts(const QImage& picture, const std::function<std::vector<TextLine>(const QImage&)>& read);
+
+//  The text on a picture of a game, with the program's own text finder.
+std::vector<TextLine> read_text(const QImage& picture, Language language);
+
+//  Keeps a picture in ErrorDumps (which the zip for the testers takes along), with the game and what it is in its name.
+struct KeptPicture{
+    bool saved = false;
+    QString file;
+};
+KeptPicture save_picture(const QImage& picture, const QString& game, const QString& what);
 
 //  "118/135", also when the line was read as "118 / 135" or with an O for a 0.
 std::optional<std::pair<int, int>> read_fraction(const QString& text);
@@ -214,7 +239,6 @@ public:
     const MobileAgent& agent() const{ return *m_agent; }
 
 private:
-    std::vector<TextLine> read_part(const QImage& picture) const;
     //  After a call that did not come through: waits a moment, or ends the program when the phone is gone or refuses touches.
     void failed(const QString& what, const QString& error);
 

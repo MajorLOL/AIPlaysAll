@@ -1,0 +1,6 @@
+{
+    "<b>Workshop:</b><br>Make the materials of the list below in the Workshop of your Base. It stops when the materials, the LMD or the Morale of its operator run out.": "<b>Workshop：</b><br>下のリストの素材を、基地のWorkshopで作ります。素材、LMD、または配置したオペレーターのMoraleがなくなると終わります。",
+    "<b>What to make in the Workshop:</b><br>From top to bottom, each at most this many times a run.": "<b>Workshopで作るもの：</b><br>上から順に、1回の実行でそれぞれ最大この回数まで。",
+    "Material": "素材",
+    "Times": "回数"
+}

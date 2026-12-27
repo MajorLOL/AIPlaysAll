@@ -98,6 +98,8 @@ public:
     SimpleIntegerOption<uint16_t> PARTS_LIMIT;
     //  A newer build of AIPlaysAll is out (AIPlaysAll_UpdateDialog.cpp).
     BooleanCheckBoxOption UPDATES;
+    //  The live log of the program that runs (AIPlaysAll_DiscordLog.h).
+    BooleanCheckBoxOption LIVE_LOG;
 };
 
 class DiscordOption : public GroupOption{
@@ -221,6 +223,9 @@ enum class ProgramEnd{
     STOPPED,    //  Stop was pressed
     FAILED,     //  stopped by an error (not ERROR: a macro of Windows)
 };
+//  Every program, when it starts (ProgramSession::run_program(), from the
+//  program's thread): for the live log (AIPlaysAll_DiscordLog.h).
+void program_started(const std::string& title);
 //  Every program, when it ends (ProgramSession::run_program(), from the
 //  program's thread): a message "Program finished / stopped / stopped by an
 //  error" with how long it ran, its counters and, for a story program, where

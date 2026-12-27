@@ -8,7 +8,9 @@
  *  is the program itself, started again as a window with a known picture; it
  *  does what stands in a small file ("game", "bars", "moving", "large",
  *  "large moving", "minimize", "restore", "quit"), with the number of the step
- *  in front. That number is in its picture as a color.
+ *  in front. That number is in its picture as a color. What is clicked and
+ *  typed in it, it writes in a file: on Windows the test does that too, as the
+ *  programs do that play a game in a window (AIPlaysAll_PhoneGameWindow.h).
  *
  */
 
@@ -25,6 +27,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
 #include <QProcess>
@@ -41,6 +45,9 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoSourceOption.h"
+#include "AIPlaysAll_AntiCheat.h"
+#include "AIPlaysAll_PhoneGameWindow.h"
+#include "AIPlaysAll_WindowMouse.h"
 #include "AIPlaysAll_WindowPlace.h"
 #include "AIPlaysAll_WindowVideo.h"
 
@@ -76,6 +83,11 @@ QString read_text(const QString& path){
 bool write_text(const QString& path, const QString& text){
     QFile file(path);
     return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(text.toUtf8()) >= 0;
+}
+
+//  What the window that is looked at got from the mouse and the keyboard.
+QString input_file(const QString& command_file){
+    return command_file + ".input";
 }
 
 //  The step of the test as a color.
@@ -152,6 +164,19 @@ private:
         setFixedSize(m_game.width(), m_game.height() + (m_bars ? 80 : 0));
         move(screen_to_use().topLeft());
     }
+    virtual void mousePressEvent(QMouseEvent* event) override{
+        got(QString("down %1 %2").arg(qRound(event->position().x())).arg(qRound(event->position().y())));
+    }
+    virtual void mouseReleaseEvent(QMouseEvent* event) override{
+        got(QString("up %1 %2").arg(qRound(event->position().x())).arg(qRound(event->position().y())));
+    }
+    virtual void keyPressEvent(QKeyEvent* event) override{
+        got(event->key() == Qt::Key_Escape ? QString("escape") : QString("key %1").arg(event->key()));
+    }
+    void got(const QString& what){
+        m_got << what;
+        write_text(input_file(m_command_file), m_got.join("|"));
+    }
     virtual void paintEvent(QPaintEvent*) override{
         QPainter painter(this);
         painter.fillRect(rect(), Qt::black);
@@ -177,6 +202,7 @@ private:
     const QString m_command_file;
     QTimer m_timer;
     QString m_line;
+    QStringList m_got;
     int m_step = 0;
     int m_ticks = 0;
     bool m_moving = false;
@@ -421,6 +447,75 @@ private:
         return true;
     }
 
+#ifdef _WIN32
+    //  The mouse and the keyboard in the window, by the places on its picture.
+    bool click_in_it(VideoSource_Window& source){
+        VideoSource_Window::View view;
+        const VideoSnapshot snapshot = source.snapshot_with_view(view);
+        const std::optional<WindowPlace> place = window_place(view.window);
+        if (!snapshot || !place){
+            say("FAILED: it does not say which window the picture is of");
+            return false;
+        }
+        const QRect inside = PhoneGame::inside_of(*place);
+        say(QString("  the picture is %1x%2 at (%3, %4) of %5x%6; inside of the window: %7x%8 at (%9, %10)")
+            .arg(view.part.width).arg(view.part.height).arg(view.part.x).arg(view.part.y).arg(view.width).arg(view.height)
+            .arg(inside.width()).arg(inside.height()).arg(inside.x()).arg(inside.y()));
+        if (inside.size() != QSize(view.width, view.height)){
+            say("FAILED: the picture and Windows do not say the same size");
+            return false;
+        }
+
+        //  The window is this program itself: nothing of an anti-cheat, and everything can be looked at.
+        const AntiCheatAnswer answer = may_be_played(look_around(view.window, true));
+        say(QString(answer.play ? "ok: no anti-cheat was found around it" : "FAILED: ") + answer.why);
+        if (!answer.play){
+            return false;
+        }
+
+        const QPoint point = PhoneGame::place_on_screen(QPoint(480, 270), QSize(1920, 1080), view.part, inside);
+        bring_window_to_front(view.window);
+        if (window_refuses_input(view.window) || !wait(3000, [&]{ return window_is_in_front(view.window) && window_is_at(view.window, point); })){
+            say("not tried: the mouse (Windows does not put the window in front here)");
+            return true;
+        }
+        QFile::remove(input_file(m_command_file));
+        const QPoint before = mouse_place();
+        move_mouse_to(point);
+        wait(100, []{ return false; });
+        const QPoint there = mouse_place();
+        const auto still_there = [&]{ return window_is_in_front(view.window) && window_is_at(view.window, point); };
+        if (still_there()){
+            press_mouse(true);
+            wait(100, []{ return false; });
+            press_mouse(false);
+        }
+        if (still_there()){
+            press_escape(true);
+            wait(80, []{ return false; });
+            press_escape(false);
+        }
+        QString got;
+        wait(5000, [&]{
+            got = read_text(input_file(m_command_file));
+            return got.contains("escape");
+        });
+        move_mouse_to(before);
+        QFile::remove(input_file(m_command_file));
+
+        //  A quarter of the game from its corner, in the pixels of Qt.
+        const QStringList parts = got.split('|');
+        const QStringList down = parts.value(0).split(' ');
+        const QSize game = normal_game();
+        const bool ok = parts.size() == 3 && down.value(0) == "down" && parts[1].startsWith("up ") && parts[2] == "escape" &&
+            std::abs(down.value(1).toInt() - game.width() / 4) <= 2 && std::abs(down.value(2).toInt() - game.height() / 4) <= 2 &&
+            (there - point).manhattanLength() <= 2;
+        say(QString("%1: a click at a quarter of the picture, and Escape: the pointer went to (%2, %3) for (%4, %5), the window got: %6")
+            .arg(ok ? "ok" : "FAILED").arg(there.x()).arg(there.y()).arg(point.x()).arg(point.y()).arg(got));
+        return ok;
+    }
+#endif
+
     int look(){
         VideoSource_Window source(global_logger_tagged(), m_title.toStdString(), Resolution(1920, 1080));
         if (source.state() == VideoSource_Window::State::NOT_SUPPORTED){
@@ -454,6 +549,11 @@ private:
             return 1;
         }
         say(QString("ok: the picture of a window that stands still is %1 ms old").arg(age));
+#ifdef _WIN32
+        if (!click_in_it(source)){
+            return 1;
+        }
+#endif
 
         //  How fast it follows. (Measured, not judged: it depends on the computer.)
         command("moving");

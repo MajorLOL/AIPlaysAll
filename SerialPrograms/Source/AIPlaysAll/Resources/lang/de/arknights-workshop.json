@@ -1,0 +1,6 @@
+{
+    "<b>Workshop:</b><br>Make the materials of the list below in the Workshop of your Base. It stops when the materials, the LMD or the Morale of its operator run out.": "<b>Workshop:</b><br>Die Materialien der Liste unten im Workshop deiner Base herstellen. Es hört auf, wenn die Materialien, die LMD oder die Morale des Operators aufgebraucht sind.",
+    "<b>What to make in the Workshop:</b><br>From top to bottom, each at most this many times a run.": "<b>Was im Workshop hergestellt wird:</b><br>Von oben nach unten, jedes höchstens so oft pro Durchlauf.",
+    "Material": "Material",
+    "Times": "Anzahl"
+}

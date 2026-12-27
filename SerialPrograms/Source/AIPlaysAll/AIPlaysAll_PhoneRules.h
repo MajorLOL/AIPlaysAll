@@ -18,6 +18,13 @@
  *  lets a touch through, as before; a word read where it does not belong only
  *  refuses a touch, and Claude touches elsewhere or presses BACK.
  *
+ *  A game with a program of its own (AIPlaysAll_PhonePlay.h) can add limits of
+ *  its own (PhoneLimits): the currencies that are bought with money, by the names
+ *  the game gives them. Nobody can turn those off. They ask for more than the
+ *  rules above, because the confirm button of such a window can be a picture
+ *  without a word: on a window that would spend one, nothing is touched but what
+ *  says Cancel, and a swipe that begins there is not made either.
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_PhoneRules_H
@@ -25,11 +32,15 @@
 
 #include <string>
 #include <vector>
+#include <QPoint>
 #include "Common/Cpp/Options/GroupOption.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
+namespace PhoneGame{
+    class Screen;
+}
 namespace Android{
 
 
@@ -66,6 +77,41 @@ void phone_rule_button_box(double fx, double fy, double& x, double& y, double& w
 
 //  The lines of Claude's instructions about the rules.
 std::string phone_rule_instructions(const PhoneRules& rules);
+
+
+//  What is never done in one game, whatever the goal and the options say. The
+//  words are those on the screen of the game (English, any case).
+struct PhoneLimits{
+    //  What is never spent, for the AI and for the log: "Originite Prime, Orundum
+    //  and money".
+    std::string never_spent;
+    //  The currencies of it by name. A screen that names one together with a word
+    //  of spending ("Spend", "Exchange" ...) is closed; so is a button that agrees
+    //  to something (OK, Confirm) on any screen that names one.
+    std::vector<const char*> currencies;
+    //  Words of the pages where only paying or pulling is done, each in a line of
+    //  the screen: such a screen is closed.
+    std::vector<const char*> closed_pages;
+    //  The buttons that lead there.
+    std::vector<const char*> closed_buttons;
+    //  Words of the shops in the modes of the game that take what was earned in the
+    //  mode itself: there the AI may buy.
+    std::vector<const char*> own_shops;
+    //  Questions that are never agreed to for another reason, and which.
+    std::vector<const char*> closed_questions;
+    std::string questions_why;
+};
+
+//  What the limits and the rules forbid of a touch on "point" (in pixels of the
+//  picture) of this screen, or of a swipe that begins there. Empty: it may be made.
+std::string phone_touch_refusal(
+    const PhoneGame::Screen& screen, const QPoint& point, const PhoneLimits& limits, const PhoneRules& rules
+);
+//  The text under a finger there, for the log. Empty: there is none.
+std::string phone_text_at(const PhoneGame::Screen& screen, const QPoint& point);
+//  The lines of the AI's instructions about the limits.
+std::string phone_limits_instructions(const PhoneLimits& limits);
+
 
 //  The test of the words: empty if all is well, otherwise one line for each
 //  failure.

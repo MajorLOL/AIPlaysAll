@@ -36,6 +36,10 @@ namespace Arknights{
 
 extern const char* const PACKAGE;       //  the English version
 
+//  A place that hangs on the middle or on the right edge, in parts of the height.
+QPoint from_middle(const PhoneGame::Screen& screen, double x, double y);
+QPoint from_right(const PhoneGame::Screen& screen, double x, double y);
+
 
 enum class Place{
     UNKNOWN,
@@ -56,6 +60,9 @@ enum class Place{
 };
 const char* place_name(Place place);
 Place place_of(const PhoneGame::Screen& screen);
+
+//  The overview of the Base.
+bool base_is_open(const PhoneGame::Screen& screen);
 
 //  A question of the game is a light band over the whole width with its buttons under it: a cross on the left half and
 //  a tick on the right one, without words. The row of those buttons. Nothing: there is no such band.
@@ -87,6 +94,8 @@ enum class Event{
     HIRED,
     COLLECTED,
     POTION,
+    CRAFTED,        //  something was made in the Workshop
+    OPERATOR,       //  someone more is on the list of the operators
     STILL_BUSY,     //  a battle that goes on
 };
 
@@ -107,15 +116,39 @@ struct RecruitOptions{
     bool leave_senior = false;      //  Senior Operator too
     bool refresh = true;            //  new tags when none of them helps
 };
+struct WorkshopWish{
+    std::string item;               //  a name of workshop_formulas()
+    int times = 1;                  //  how often to make it, at most
+};
 struct RoundOptions{
     bool base = true;
     bool friends = true;
     bool credits = true;
     bool recruit = true;
     RecruitOptions recruitment;
+    //  Made in the Workshop, in this order. Empty: the Workshop is left alone.
+    std::vector<WorkshopWish> workshop;
     bool stage = false;
     StageOptions stages;
     bool missions = true;
+};
+
+
+struct OperatorList;        //  AIPlaysAll_ArknightsOperators.h
+struct StageScript;         //  AIPlaysAll_ArknightsScript.h
+
+struct FightOptions{
+    int times = 1;                      //  battles that are won
+    int most_lost = 1;                  //  stops after so many that are lost
+    double seconds_a_battle = 3600;
+    //  Before a touch that the script itself asks for: why it is not made. Empty: it may.
+    std::function<QString(const PhoneGame::Screen&, const QPoint&)> refuse;
+};
+struct FightResult{
+    int won = 0;
+    int lost = 0;
+    int unknown = 0;                    //  battles whose result was not seen: each counts as one that was asked for
+    int missed = 0;                     //  orders that did not work out
 };
 
 
@@ -137,6 +170,16 @@ public:
     void open_recruit();
     //  From that page. How many recruitments were started.
     int recruit(const RecruitOptions& options);
+    //  From the home screen: makes these in the Workshop of the Base. How many times something was made. (AIPlaysAll_ArknightsWorkshop.cpp)
+    int run_workshop(const std::vector<WorkshopWish>& wishes);
+    //  From the home screen: goes through the Operator page and writes down who is there. (AIPlaysAll_ArknightsOperators.cpp)
+    OperatorList read_operators();
+    //  From the map of its chapter or event: opens the page of this stage ("1-7"). (AIPlaysAll_ArknightsFight.cpp)
+    void open_stage(const QString& stage);
+    //  From the page of a stage: plays it by a script, without Auto Deploy. Ends when the Sanity is used up too.
+    FightResult fight(const StageScript& script, const FightOptions& options);
+    //  The orders of a script on the screen as it is. How many did not work out.
+    int run_script(const StageScript& script, const FightOptions& options);
     //  Each part from the home screen; what did not work out is in "missed".
     void daily_round(const RoundOptions& options, QStringList& missed);
 
@@ -148,6 +191,11 @@ private:
     //  Touches one of the home screen's words and waits until "seen".
     PhoneGame::Screen open(const QString& word, double seconds, const std::function<bool(const PhoneGame::Screen&)>& seen, const QString& what);
 
+    //  The overview of the Base, from the home screen.
+    PhoneGame::Screen open_base();
+    void open_workshop();
+    //  Makes this the material on the Workshop's page. False: it could not be found there.
+    bool choose_in_workshop(const WorkshopWish& wish);
     void collect_base();
     void visit_friends();
     void claim_credits();
