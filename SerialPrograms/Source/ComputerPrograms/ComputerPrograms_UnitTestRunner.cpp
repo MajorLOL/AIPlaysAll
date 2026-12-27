@@ -39,6 +39,7 @@
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_Switch2Wireless.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
@@ -64,6 +65,7 @@
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll/AIPlaysAll_ArknightsPlay.h"
+#include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
@@ -192,6 +194,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_ButtonWatch(ret);
+    AIPlaysAll::add_tests_WiredFallback(ret);
     AIPlaysAll::add_tests_Switch2Wireless(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
@@ -216,6 +219,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);
     AIPlaysAll::Arknights::add_tests_Arknights(ret);
+    AIPlaysAll::AzurLane::add_tests_AzurLane(ret);
     AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);

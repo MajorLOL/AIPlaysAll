@@ -394,6 +394,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLane.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLane.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLaneCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp`
@@ -949,6 +954,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A board that comes loose from the computer in the middle of a run (26 December 2026)
+
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (the stream while a program waits for its board)
+- M `Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.cpp` (Stop while a send waits)
+- M `Common/Cpp/SerialConnection/SerialConnectionWinAPI.h` (the handle is closed once)
+
 ## Two installations, two boards: each its own COM port (7 December 2026)
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`
@@ -1163,6 +1175,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A Switch that refuses a wired Pro Controller gets NS1: Wired Controller (27 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.cpp`, `NintendoSwitch_PABotBase2_OemController.h` (`usb_refused()`)
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_WiredController.cpp`, `NintendoSwitch_PABotBase2_WiredController.h` (`console_connected()`)
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSession.h` (`set_controller_of_program()`, `wait_until_connected()`), `ControllerSelectorWidget.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::use_wired_controller_if_refused()`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The console does not take the keyboard's controller (22 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`, `controller_type()`)
@@ -1261,6 +1281,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.cpp`, `PokemonFRLG_SummaryNumberReader.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## SID Finder for Brilliant Diamond and Shining Pearl (26 December 2026)
+
+- A `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_SidFinder.cpp`, `PokemonBDSP_SidFinder.h`
+- A `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_SidSearch.cpp`, `PokemonBDSP_SidSearch.h`, `PokemonBDSP_SidSearch_Tests.cpp`, `PokemonBDSP_SidSearch_Tests.h`
+- M `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Pokecon-BDSPRNG-MIT.txt`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-sid-finder.json`
 
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 

@@ -45,6 +45,9 @@ public:
     At at = At::HOME;
     int sanity = 30;
     int cost = 6;
+    int in_a_row = 1;               //  battles that one start plays (in the cost)
+    int row_with_auto = 0;          //  the same, only while Auto Deploy is on (not in the cost)
+    double digit_lost_until = 0;    //  the first digit of the Sanity is not read (171 is 71)
     int potions = 0;
     bool prime_only = false;
     bool auto_on = false;
@@ -157,9 +160,18 @@ public:
             break;
         case At::STAGE:
             ret.push_back(item("1-7", 0.7, 0.14));
-            ret.push_back(item(QString("%1/135").arg(sanity), 0.93, 0.056));
+            ret.push_back(item(QString("%1/135").arg(clock < digit_lost_until && sanity >= 100 ? sanity % 100 : sanity), 0.93, 0.056));
+            if (in_a_row > 1){
+                ret.push_back(item(QString::number(in_a_row), 0.832, 0.84));
+            }
             if (auto_there){
-                ret.push_back(item("Auto Deploy", 0.87, 0.84, [this]{ auto_on = !auto_on; }, auto_on ? LIGHT : DARK));
+                ret.push_back(item("Auto Deploy", 0.87, 0.84, [this]{
+                    auto_on = !auto_on;
+                    if (row_with_auto > 1){
+                        in_a_row = auto_on ? row_with_auto : 1;
+                        cost = auto_on ? cost * row_with_auto : cost / row_with_auto;
+                    }
+                }, auto_on ? LIGHT : DARK));
             }
             ret.push_back(item("Practice", 0.80, 0.934));
             ret.push_back(item("Start", 0.93, 0.934, [this]{
@@ -622,6 +634,60 @@ public:
             three.times = 3;
             check(player.repeat_stage(three) == 3 && game.auto_on && game.sanity == 12, "three battles");
         }
+        {   //  The first digit of the Sanity is not read: at one look, and at every look after the first battle.
+            PretendArknights game;
+            shown = &game;
+            game.at = At::STAGE;
+            game.sanity = 111;
+            game.cost = 36;
+            game.auto_on = true;
+            game.digit_lost_until = 1;
+            ArknightsPlayer player(game, options);
+            check(player.repeat_stage(StageOptions()) == 3 && game.sanity == 3 && !game.touches.contains("(nothing)"), "one wrong look does not end the battles");
+            check(game.notes.join(" ").contains("Battle 1: 111 Sanity left"), "and the second look is the one that counts");
+            game.sanity = 171;
+            StageOptions one;
+            one.times = 1;
+            check(player.repeat_stage(one) == 1 && game.sanity == 135, "one battle");
+            game.sanity = 171;
+            game.digit_lost_until = 0;
+            int looks = 0;
+            options.happened = [&](Event event){
+                counts[event]++;
+                if (event == Event::BATTLE_WON && ++looks == 1){
+                    game.digit_lost_until = game.clock + 10000;
+                }
+            };
+            ArknightsPlayer second(game, options);
+            check(second.repeat_stage(StageOptions()) == 4 && game.sanity == 27, "a digit that is never read does not end them");
+            check(game.prime_spent == 0 && game.potions_used == 0, "and nothing is spent");
+            options.happened = [&](Event event){ counts[event]++; };
+        }
+        {   //  The game plays three battles a start, and there is Sanity for one more.
+            PretendArknights game;
+            shown = &game;
+            game.at = At::STAGE;
+            game.auto_on = true;
+            game.in_a_row = 3;
+            game.cost = 18;
+            ArknightsPlayer player(game, options);
+            check(player.repeat_stage(StageOptions()) == 1 && game.sanity == 12 && game.notes.join(" ").contains("set to 3 battles a start"), "says why Sanity is left");
+            //  A potion may be used, but there is none: the game's own window ends it.
+            game.notes.clear();
+            StageOptions one;
+            one.potions = 1;
+            check(player.repeat_stage(one) == 0 && game.prime_spent == 0 && game.notes.join(" ").contains("set to 3 battles a start"), "and after the window to restore it too");
+        }
+        {   //  Three battles a start, which the page only says (and takes) once Auto Deploy is on.
+            PretendArknights game;
+            shown = &game;
+            game.at = At::STAGE;
+            game.row_with_auto = 3;
+            game.sanity = 45;
+            ArknightsPlayer player(game, options);
+            check(player.repeat_stage(StageOptions()) == 2 && game.sanity == 9 && game.lost_by_hand == 0, "two starts of three battles");
+            check(game.notes.join(" ").contains("used up (9 left, the stage takes 18)") && game.notes.join(" ").contains("set to 3 battles a start"), "with the Sanity of all of them");
+        }
         {   //  One potion may be used.
             PretendArknights game;
             shown = &game;
@@ -843,6 +909,10 @@ public:
         check(recruit_hours(screen({line("09 : 00 : 00", 600, 215)})) == 9 && recruit_hours(screen({line("O1", 590, 215), line("00", 780, 215)})) == 1, "the hours, in one line and in three");
         check(sanity_left(screen({line("7/210", 1480, 30)})) == 7 && !sanity_left(screen({line("3/8", 1480, 30)})), "the Sanity");
         check(sanity_cost(screen({line("-36", 1500, 690)})) == 36 && !sanity_cost(screen({line("Start", 1450, 680)})), "and what a stage takes");
+        check(battles_a_start(screen({line("6", 1325, 590), line("Auto Deploy", 1420, 590)})) == 6 && battles_a_start(screen({line("x 10", 1300, 590), line("Auto Deploy", 1420, 590)})) == 10, "how many battles a start plays");
+        check(battles_a_start(screen({line("EG-4", 1230, 575), line("6", 1325, 590), line("Auto Deploy", 1420, 590)})) == 6, "not the name of a stage on the map");
+        check(sanity_cost(screen({line("-1", 1350, 688), line("-6", 1500, 690)})) == 6, "not the price of Practice");
+        check(battles_a_start(screen({line("Story", 1240, 590), line("Auto Deploy", 1420, 590)})) == 1 && battles_a_start(screen({line("6", 1325, 590)})) == 1, "and one when it does not say");
 
         if (failures.empty()){
             return true;

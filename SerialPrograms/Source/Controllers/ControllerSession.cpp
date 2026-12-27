@@ -229,15 +229,19 @@ bool ControllerSession::still_connecting() const{
         return false;
     }
 }
+void ControllerSession::wait_until_connected(CancellableScope& scope, WallDuration timeout){
+    const WallClock start = current_time();
+    while (still_connecting() && current_time() - start < timeout){
+        scope.wait_for(std::chrono::milliseconds(50));
+    }
+}
 void ControllerSession::wait_for_connection(CancellableScope& scope, WallDuration timeout){
     if (!still_connecting()){
         return;
     }
     m_logger.log("Controller: the board is still connecting. The program waits for it...", COLOR_ORANGE);
     const WallClock start = current_time();
-    while (still_connecting() && current_time() - start < timeout){
-        scope.wait_for(std::chrono::milliseconds(50));
-    }
+    wait_until_connected(scope, timeout);
     const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - start).count();
     const bool ok = controller_type() != ControllerType::None;
     m_logger.log(
@@ -495,6 +499,12 @@ bool ControllerSession::set_device(const std::shared_ptr<ControllerDescriptor>& 
     return true;
 }
 bool ControllerSession::set_controller(ControllerType controller_type){
+    return change_controller(controller_type, false);
+}
+void ControllerSession::set_controller_of_program(ControllerType controller_type){
+    change_controller(controller_type, true);
+}
+bool ControllerSession::change_controller(ControllerType controller_type, bool even_if_locked){
 //    cout << "ControllerSession::set_controller()" << endl;
     std::shared_ptr<const ControllerDescriptor> device;
     {
@@ -505,12 +515,17 @@ bool ControllerSession::set_controller(ControllerType controller_type){
         std::unique_ptr<ControllerConnection> connection;
         {
             WriteSpinLock lg1(m_state_lock);
-            if (m_options_locked){
+            if (m_options_locked && !even_if_locked){
                 return false;
             }
             if (m_connection){
 //                cout << (int)m_connection->current_controller() << endl;
-                if (m_connection->current_controller() == controller_type){
+                //  AIPlaysAll: a board that was given "None" and starts anew when
+                //  its port opens is a Pro Controller again, without a controller
+                //  here: choosing that one did nothing.
+                if (m_connection->current_controller() == controller_type &&
+                    (m_controller || controller_type == ControllerType::None)
+                ){
                     return true;
                 }
                 m_connection->try_set_controller_type(controller_type, false);

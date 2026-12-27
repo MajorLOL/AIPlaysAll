@@ -61,7 +61,12 @@ public:
             throw ConnectionException(nullptr, serial_open_error_windows(name, error));
         }
 
-        set_baud_rate(baud_rate);
+        try{
+            set_baud_rate(baud_rate);
+        }catch (...){
+            CloseHandle(m_handle);
+            throw;
+        }
 
 #if 1
         COMMTIMEOUTS timeouts{};
@@ -119,13 +124,15 @@ public:
         m_listener.wait_and_ignore_exceptions();
     }
 
+    //  AIPlaysAll: these two leave the handle open when they fail (the device
+    //  is gone). They closed it, and stop() closed it once more: by then it
+    //  could be the handle of another file of the program.
     void set_baud_rate(uint32_t baud_rate){
         DCB serial_params{};
         serial_params.DCBlength = sizeof(serial_params);
 
         if (!GetCommState(m_handle, &serial_params)){
             DWORD error = GetLastError();
-            CloseHandle(m_handle);
             throw ConnectionException(nullptr, "GetCommState() failed. Error = " + std::to_string(error));
         }
 //        cout << "BaudRate = " << (int)serial_params.BaudRate << endl;
@@ -138,7 +145,6 @@ public:
         serial_params.Parity = 0;
         if (!SetCommState(m_handle, &serial_params)){
             DWORD error = GetLastError();
-            CloseHandle(m_handle);
             throw ConnectionException(nullptr, "SetCommState() failed. Error = " + std::to_string(error));
         }
     }
@@ -148,7 +154,6 @@ public:
         serial_params.DCBlength = sizeof(serial_params);
         if (!GetCommState(m_handle, &serial_params)){
             DWORD error = GetLastError();
-            CloseHandle(m_handle);
             throw ConnectionException(nullptr, "GetCommState() failed. Error = " + std::to_string(error));
         }
 

@@ -1687,6 +1687,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h
+    Source/AIPlaysAll/AIPlaysAll_AzurLane.cpp
+    Source/AIPlaysAll/AIPlaysAll_AzurLane.h
+    Source/AIPlaysAll/AIPlaysAll_AzurLaneCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.cpp
+    Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.h
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
     Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.cpp
@@ -1995,6 +2000,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
+    Source/AIPlaysAll/AIPlaysAll_WiredFallback.cpp
+    Source/AIPlaysAll/AIPlaysAll_WiredFallback.h
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp
@@ -2399,6 +2406,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StateRecovery.h
     Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp
     Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.h
+    Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_SidFinder.cpp
+    Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_SidFinder.h
     Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_LegendaryReset.cpp
     Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_LegendaryReset.h
     Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_ShinyHunt-Fishing.cpp
@@ -2439,6 +2448,10 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Rng/PokemonBDSP_RngDisplays.h
     Source/PokemonBDSP/Rng/PokemonBDSP_RngTools.cpp
     Source/PokemonBDSP/Rng/PokemonBDSP_RngTools.h
+    Source/PokemonBDSP/Rng/PokemonBDSP_SidSearch.cpp
+    Source/PokemonBDSP/Rng/PokemonBDSP_SidSearch.h
+    Source/PokemonBDSP/Rng/PokemonBDSP_SidSearch_Tests.cpp
+    Source/PokemonBDSP/Rng/PokemonBDSP_SidSearch_Tests.h
     Source/PokemonBDSP/Rng/PokemonBDSP_StateReidentifier.cpp
     Source/PokemonBDSP/Rng/PokemonBDSP_StateReidentifier.h
     Source/PokemonBDSP/Rng/PokemonBDSP_StateSolver.cpp

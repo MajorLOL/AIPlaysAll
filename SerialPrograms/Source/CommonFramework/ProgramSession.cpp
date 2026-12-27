@@ -562,10 +562,11 @@ void ProgramSession::run_program(){
             program_end_reason
         );
         //  AIPlaysAll: stop the stream after an error, when its option says so
-        //  and the program does not start again by itself
+        //  and the program does not start again by itself in a minute (a board
+        //  that it waits for can take hours)
         //  (AIPlaysAll_DirectStream.h, STOP_AFTER_ERROR).
         if (program_end == AIPlaysAll::Discord::ProgramEnd::FAILED){
-            AIPlaysAll::DirectStream::program_failed(restart.restart);
+            AIPlaysAll::DirectStream::program_failed(restart.restart && restart.board.empty());
         }
     }
 

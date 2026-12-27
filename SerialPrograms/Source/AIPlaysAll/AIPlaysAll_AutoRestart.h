@@ -15,12 +15,15 @@
  *
  *    - only a failure in the game (an OperationFailedException: a step,
  *      a walk, a battle that went wrong), never Stop, a finished run, a
- *      setup error (no board, a wrong start), a lost connection or an
- *      internal error;
+ *      setup error (no board, a wrong start) or an internal error;
+ *    - or a board that came loose from the computer in the middle of the run
+ *      (note_board_lost()): the page waits until it is back, as long as it
+ *      takes;
  *    - at most RESTARTS_PER_HOUR (3) in the last hour;
  *    - not again when the run that a restart began got no save further
  *      and stopped again from that same save: a restart does not get
- *      past it (the same failure would only repeat).
+ *      past it (the same failure would only repeat). A lost board is no
+ *      such failure.
  *
  *  The programs page takes the decision (take_restart()), waits
  *  RESTART_WAIT_MS with a line on its error card (closing the card
@@ -48,6 +51,7 @@ enum class RunEnd{
     FINISHED,
     STOPPED,        //  Stop (by a person, the chat's moderator, or the program itself)
     GAME_FAILURE,   //  An OperationFailedException: something in the game went wrong.
+    BOARD_LOST,     //  The board does not answer the computer any more (note_board_lost()).
     OTHER_ERROR,    //  Setup, connection, internal: a restart would not help.
 };
 
@@ -60,6 +64,7 @@ struct RestartInput{
     int64_t now = 0;                //  ms since 1970
     //  The last save of the run that stopped (empty: none since its start).
     std::string saved_at;
+    std::string board;              //  BOARD_LOST: which one ("COM4")
 };
 struct RestartDecision{
     bool restart = false;
@@ -67,6 +72,9 @@ struct RestartDecision{
     //  ("" when a restart was never wanted: Stop, finished, option off).
     std::string why;
     int64_t at = 0;                 //  when to press Start (ms since 1970)
+    //  ... but not before this board ("COM4") is connected again. Empty: there
+    //  is no board to wait for.
+    std::string board;
 };
 class RestartRules{
 public:
@@ -88,6 +96,10 @@ private:
 //  not, when the option is on but this run must not be started again, as
 //  "Start a new game" before its first save).
 void allow_restart(bool allowed, const std::string& why_not = std::string());
+//  The watch on the boards (AIPlaysAll_ButtonWatch.h), just before it stops
+//  the program with an error: this board is lost. The run then ends as
+//  BOARD_LOST instead of OTHER_ERROR.
+void note_board_lost(const std::string& board);
 //  ProgramSession, when a program ended (before its message to Discord):
 //  decides, and keeps the decision for the programs page and Discord.
 //  "program": its title. A program that did not call allow_restart() in

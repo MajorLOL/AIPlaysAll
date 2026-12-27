@@ -9,6 +9,7 @@
 #include "Common/Cpp/Containers/FixedLimitVector.tpp"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "ConsoleProgramSession.h"
 
@@ -105,6 +106,10 @@ void ConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
     //  the last 2 after waking an ESP32 from its bootloader.
     for (size_t c = 0; c < controllers; c++){
         m_system.controller(c).wait_for_connection(*m_scope, std::chrono::seconds(10));
+
+        //  AIPlaysAll: a Switch that does not allow a wired Pro Controller gets
+        //  the board as NS1: Wired Controller.
+        AIPlaysAll::use_wired_controller_if_refused(logger(), *m_scope, m_system.controller(c));
     }
 
     //  Attach all the controllers to the scope so they can be cancelled from the top.

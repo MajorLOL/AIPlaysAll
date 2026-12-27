@@ -38,10 +38,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <string>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "Tests/ImageUnitTest.h"
@@ -426,6 +429,70 @@ public:
 };
 
 
+//  The Stop button while the texts of a save close: the save is noted, and the
+//  stop goes on. (Until 26 December 2026 it was not: Stop cancels a program
+//  with ProgramCancelledException, and only OperationCancelledException was
+//  looked for.)
+class Test_SaveNotedAtStop : public UnitTest{
+public:
+    Test_SaveNotedAtStop()
+        : UnitTest("PokemonFRLG::AutoStory a stop right after the game saved still notes the save")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        //  What came out, and how often the save was noted.
+        const auto ends = [](std::exception_ptr reason, bool cancel, bool game_saved, bool note_fails){
+            CancellableHolder<CancellableScope> program;
+            bool saved = false;
+            int noted = 0;
+            std::string out = "nothing";
+            try{
+                story_save_or_note_at_stop(
+                    saved,
+                    [&]{
+                        saved = game_saved;
+                        if (cancel){
+                            program.cancel(reason);     //  As ProgramSession does for the Stop button.
+                            program.throw_if_cancelled();
+                        }else if (reason){
+                            std::rethrow_exception(reason);
+                        }
+                    },
+                    [&]{
+                        noted++;
+                        if (note_fails){
+                            throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, "The file.");
+                        }
+                    }
+                );
+            }catch (const Exception& e){
+                out = e.name();
+            }
+            return out + ", noted " + std::to_string(noted);
+        };
+        const std::exception_ptr stop = std::make_exception_ptr(ProgramCancelledException());
+        const std::exception_ptr failed = std::make_exception_ptr(
+            OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, "The start menu.")
+        );
+        std::string failures;
+        const auto check = [&](const char* what, const std::string& is, const std::string& expected){
+            if (is != expected){
+                failures += std::string(what) + ": " + is + " instead of " + expected + ". ";
+            }
+        };
+        check("Stop after the game saved", ends(stop, true, true, false), "ProgramCancelledException, noted 1");
+        check("Stop before it", ends(stop, true, false, false), "ProgramCancelledException, noted 0");
+        check("Stop, and the note fails", ends(stop, true, true, true), "ProgramCancelledException, noted 1");
+        check("A scope that ended", ends(nullptr, true, true, false), "OperationCancelledException, noted 1");
+        check("An error after the save", ends(failed, false, true, false), "OperationFailedException, noted 0");
+        check("No stop", ends(nullptr, false, true, false), "nothing, noted 0");
+        if (!failures.empty()){
+            return failures;
+        }
+        return true;
+    }
+};
+
+
 //  Weakening a legendary Pokemon with SONICBOOM (20 HP) or DRAGON RAGE (40):
 //  the share of its HP a hit takes, and when one more hit is still safe.
 //  ZAPDOS (level 50, base HP 90): 150 HP at the least, SONICBOOM 13.3%. From
@@ -683,6 +750,7 @@ private:
 
 
 void add_tests_AutoStoryReaders(UnitTestDatabase& database){
+    database.add<Test_SaveNotedAtStop>();
     database.add<Test_FixedDamageWeakening>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();

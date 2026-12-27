@@ -35,6 +35,8 @@ const Area MISSION_START{0.68, 0.42, 1, 0.88};
 //  Sanity at the top right, its cost under the Start button.
 const Area SANITY_LEFT{0.72, 0, 1, 0.14};
 const Area SANITY_COST{0.84, 0.93, 1, 1};
+//  How many battles one start plays, left of Auto Deploy.
+const Area IN_A_ROW{0.76, 0.79, 0.88, 0.89};
 //  OPERATION COMPLETE at the left, at the top or at the bottom.
 const Area RESULT{0, 0.05, 0.55, 1};
 const Area TOP_BAR{0, 0, 1, 0.13};
@@ -311,16 +313,32 @@ std::optional<int> sanity_left(const Screen& screen){
 
 std::optional<int> sanity_cost(const Screen& screen){
     static const QRegularExpression cost("^\\W*([0-9]{1,3})$");
+    //  (The one farthest to the right: on a wide phone the -1 under Practice is in the area too.)
+    std::optional<int> ret;
+    int right = -1;
     for (const TextLine& line : screen.lines_in(SANITY_COST)){
         const QRegularExpressionMatch m = cost.match(line.text.trimmed());
-        if (m.hasMatch()){
-            const int number = m.captured(1).toInt();
-            if (number > 0){
-                return number;
-            }
+        if (m.hasMatch() && m.captured(1).toInt() > 0 && line.box.center().x() > right){
+            right = line.box.center().x();
+            ret = m.captured(1).toInt();
         }
     }
-    return std::nullopt;
+    return ret;
+}
+
+int battles_a_start(const Screen& screen){
+    //  (Not every number: the map beside it has stages with names like EG-4.)
+    static const QRegularExpression times("^[\\sxX\\x{00D7}]{0,3}([0-9]{1,2})$");
+    if (!screen.has("Auto Deploy", AUTO_DEPLOY, Match::PART)){
+        return 1;
+    }
+    for (const TextLine& line : screen.lines_in(IN_A_ROW)){
+        const QRegularExpressionMatch m = times.match(line.text.trimmed());
+        if (m.hasMatch() && m.captured(1).toInt() > 1){
+            return m.captured(1).toInt();
+        }
+    }
+    return 1;
 }
 
 
@@ -478,6 +496,10 @@ int ArknightsPlayer::repeat_stage(const StageOptions& options){
     //  Auto Deploy was off on the last look at the squad, and how often it was turned on.
     bool auto_off = false;
     int turned_on = 0;
+    //  What the last start left of the Sanity: it only grows until the next one.
+    int at_least = 0;
+    //  Why there is Sanity left when it is not enough for a start.
+    QString left_over;
     //  A battle that was started and has no result yet, and one whose result is counted while its page is still there.
     bool fighting = false;
     bool counted = false;
@@ -492,6 +514,15 @@ int ArknightsPlayer::repeat_stage(const StageOptions& options){
     bool loading = false;
     int elsewhere = 0;
 
+    const auto why_left = [](const Screen& page) -> QString{
+        const std::optional<int> left = sanity_left(page);
+        const std::optional<int> cost = sanity_cost(page);
+        const int row = battles_a_start(page);
+        if (!left || !cost || row <= 1 || *left >= *cost || *left < *cost / row){
+            return QString();
+        }
+        return QString("The game is set to %1 battles a start. Set it to 1 on the stage's page to use the rest of the Sanity too.").arg(row);
+    };
     const auto begin = [&]{
         fighting = true;
         counted = false;
@@ -562,30 +593,54 @@ int ArknightsPlayer::repeat_stage(const StageOptions& options){
                 say(QString("Done: %1 battles.").arg(won), COLOR_BLUE);
                 return won;
             }
-            const std::optional<int> left = sanity_left(screen);
-            const std::optional<int> cost = sanity_cost(screen);
-            if (left && cost && *left < *cost && potions >= options.potions){
-                say(QString("The Sanity is used up (%1 left, the stage takes %2).").arg(*left).arg(*cost), COLOR_BLUE);
-                return won;
+            Screen page = screen;
+            std::optional<int> left = sanity_left(page);
+            std::optional<int> cost = sanity_cost(page);
+            //  A digit that is not read (71/210 for 171/210) would end it here. So the number is held to what the last start left
+            //  and to a second look. When it does not fit, Start is touched, and the game itself says whether there is enough.
+            if (left && cost && *left < *cost && *left >= at_least && potions >= options.potions){
+                m_host.wait(1500);
+                page = look();
+                if (place_of(page) != Place::STAGE){
+                    break;
+                }
+                const std::optional<int> left_again = sanity_left(page);
+                const std::optional<int> cost_again = sanity_cost(page);
+                const bool same = left_again == left && cost_again == cost;
+                left = left_again;
+                cost = cost_again;
+                if (same){
+                    say(QString("The Sanity is used up (%1 left, the stage takes %2).").arg(*left).arg(*cost), COLOR_BLUE);
+                    const QString why = why_left(page);
+                    if (!why.isEmpty()){
+                        say(why, COLOR_ORANGE);
+                    }
+                    return won;
+                }
             }
-            if (!screen.has("Auto Deploy", AUTO_DEPLOY, Match::PART) && !screen.says("Annihilation")){
-                m_host.keep_picture(screen.picture(), "no Auto Deploy");
+            left_over = why_left(page);
+            if (!page.has("Auto Deploy", AUTO_DEPLOY, Match::PART) && !page.says("Annihilation")){
+                m_host.keep_picture(page.picture(), "no Auto Deploy");
                 throw GameStopped{"This stage has no Auto Deploy. Clear it once with 3 stars and without a support unit, and press Start again."};
             }
             if (auto_off){
-                if (++turned_on > 2 || !press(screen, {"Auto Deploy"}, AUTO_DEPLOY, Match::PART, 1500)){
-                    m_host.keep_picture(screen.picture(), "Auto Deploy is off");
+                if (++turned_on > 2 || !press(page, {"Auto Deploy"}, AUTO_DEPLOY, Match::PART, 1500)){
+                    m_host.keep_picture(page.picture(), "Auto Deploy is off");
                     throw GameStopped{"Auto Deploy does not turn on for this stage. Clear it once with 3 stars and without a support unit, and press Start again."};
                 }
                 say("Auto Deploy is turned on.");
                 auto_off = false;
+                //  (Look again: with it a start can play several battles, and takes the Sanity of all of them.)
+                at_least = 0;
+                break;
             }
-            too_often(screen, "The stage does not start. Look at the phone, and press Start again.");
+            too_often(page, "The stage does not start. Look at the phone, and press Start again.");
             if (left && cost){
-                say(QString("Battle %1: %2 Sanity left, the stage takes %3.").arg(won + 1).arg(*left).arg(*cost));
+                say(QString("Battle %1: %2 Sanity left, the stage takes %3.").arg(won + 1).arg(std::max(*left, at_least)).arg(*cost));
             }else{
                 say(QString("Battle %1.").arg(won + 1));
             }
+            at_least = cost ? std::max(0, std::max(left.value_or(0), at_least) - *cost) : 0;
             press(look(), {"Start"}, START_BUTTON, Match::WHOLE, 3000);
             break;
         }
@@ -685,6 +740,9 @@ int ArknightsPlayer::repeat_stage(const StageOptions& options){
             m_host.back();
             m_host.wait(1500);
             say(options.potions > 0 ? "The Sanity is used up, and the potions that may be used too." : "The Sanity is used up.", COLOR_BLUE);
+            if (!left_over.isEmpty()){
+                say(left_over, COLOR_ORANGE);
+            }
             return won;
         case Place::LOADING:
         case Place::UNKNOWN:

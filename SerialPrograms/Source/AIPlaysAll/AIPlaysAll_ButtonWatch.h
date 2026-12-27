@@ -3,7 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  A board that answers, while the console does not take its buttons.
+ *  A board that answers, while the console does not take its buttons; and a
+ *  board that does not answer the computer any more.
  *
  *  The board says of each button when it was pressed for as long as it should.
  *  When the console does not listen (the cable between the two is out or in
@@ -21,9 +22,15 @@
  *    - it worked before: the program waits, as it always did, and goes on when
  *      the console listens again. The log says so after 15 seconds, and after
  *      a minute the program sends its message for an error that it can get
- *      past.
+ *      past;
+ *    - the board itself is silent: its cable to the computer came out, or it
+ *      restarted. That connection does not come back, also when the board
+ *      does, and the program waited for ever for its next button (26 December
+ *      2026, FireRed, 9 minutes). After 15 seconds it stops with an error. A
+ *      story program that starts again by itself after an error does so when
+ *      the board is back (AIPlaysAll_AutoRestart.h).
  *
- *  A board that does not answer the computer either has messages of its own
+ *  A board that does not answer at the start has messages of its own
  *  (ControllerSession.h, why_no_controller()).
  *
  */
@@ -59,6 +66,9 @@ struct ButtonWatchTimes{
     WallDuration stop_wireless = std::chrono::seconds(60);
     WallDuration log = std::chrono::seconds(15);
     WallDuration message = std::chrono::seconds(60);
+    //  How long the board itself is silent (after the 3 seconds that it takes
+    //  to call it that).
+    WallDuration lost = std::chrono::seconds(12);
 };
 
 //  The rules for one board, apart from the clock and the board.
@@ -70,6 +80,7 @@ public:
         LOG,        //  it worked before, and does not now
         MESSAGE,    //  ... for a long time
         AGAIN,      //  the console takes the buttons again (after LOG)
+        LOST,       //  the board does not answer the computer any more
     };
 
     //  "now": how far the board is when the program starts.
@@ -97,6 +108,7 @@ private:
     bool m_logged = false;
     bool m_sent = false;
     WallDuration m_waited = WallDuration::zero();
+    WallDuration m_silent = WallDuration::zero();
 };
 
 
@@ -144,6 +156,9 @@ bool console_takes_no_buttons();
 //  language of the interface when it has NO_BUTTONS_TEXT in it.
 std::string no_buttons_error(const std::string& board, bool wireless);
 extern const char* const NO_BUTTONS_TEXT;
+//  The same for a board that does not answer the computer any more.
+std::string board_lost_error(const std::string& board);
+extern const char* const BOARD_LOST_TEXT;
 
 //  The same for a console that greets the board, and then gives it no player
 //  number (require_player). The board says that it did every button, so

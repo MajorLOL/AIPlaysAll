@@ -1,0 +1,5 @@
+{
+ "Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.": "开发板（%1）重新连接到这台电脑后，会从上次存档自动重新开始。如果不希望这样，请关闭此消息。",
+ "The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.": "开发板与这台电脑之间的 USB 线松脱了，或者开发板重新启动了。请检查这根线：直接插在电脑上比插在集线器上更好。",
+ "Press Start when the light Board is green again.": "“开发板”指示灯重新变绿后，点击“开始”。"
+}

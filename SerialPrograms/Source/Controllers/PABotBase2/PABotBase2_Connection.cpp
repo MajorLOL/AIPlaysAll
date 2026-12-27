@@ -66,6 +66,15 @@ ControllerConnection::ButtonProgress Connection::button_progress() const{
     }
     const CommandQueueManager::Progress progress = m_device->command_queue().progress();
     ret.answers = current_time() - m_device->last_message() < std::chrono::seconds(3);
+    if (!ret.answers){
+        //  Not by its answers alone: a board that dropped a question has none
+        //  to give, but it does confirm (at once) everything that it gets.
+        try{
+            ret.silent = !m_device->connection().wait_for_pending(WallDuration::zero());
+        }catch (OperationCancelledException&){
+            //  It is being closed.
+        }
+    }
     ret.finished = progress.finished;
     ret.overdue = progress.overdue;
     return ret;

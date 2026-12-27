@@ -45,6 +45,14 @@ public:
         ControllerType controller_type
     );
 
+    //  AIPlaysAll: the console said, since this controller was made, that it
+    //  does not allow a Pro Controller or Joy-Con on a cable ("Pro Controller
+    //  Wired Communication" is off), and has not taken it after that. It says
+    //  so once, when the cable is plugged in (AIPlaysAll_WiredFallback.h).
+    bool usb_refused() const{
+        return m_usb_refused.load(std::memory_order_acquire);
+    }
+
     ControllerPlayerNumber get_player_number(Cancellable& cancellable);
     //  AIPlaysAll: the same as the status thread last read it (once a second),
     //  without asking the board: for the window, which must not wait for it.
@@ -121,6 +129,7 @@ protected:
 
     std::string m_color_html;   //  AIPlaysAll: under "m_error_lock".
     std::atomic<ControllerPlayerNumber> m_player_number;
+    std::atomic<bool> m_usb_refused{false};     //  AIPlaysAll: written under "m_error_lock".
 };
 
 

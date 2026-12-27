@@ -7,6 +7,7 @@
 
 #include <string.h>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <filesystem>
@@ -546,6 +547,10 @@ private:
     StoryRunState m_state;
     std::string m_checkpoint;           //  The save the game goes back to
     WallClock m_last_save;
+
+    //  The program was told to stop. A save it notes on the way out may still
+    //  be half written in the emulator.
+    std::atomic<bool> m_stopping{false};
 };
 
 
@@ -686,6 +691,10 @@ void StoryRunner::write_report(){
 void StoryRunner::on_moment(const StoryMoment& moment){
     try{
         if (moment.kind == StoryMoment::Kind::SAVED){
+            if (m_stopping.load(std::memory_order_acquire)){
+                m_logger.log("Story run: saved while it was stopped: not a checkpoint, the one before stays the last.");
+                return;
+            }
             on_saved(moment);
         }else{
             on_failed(moment);
@@ -945,6 +954,7 @@ int StoryRunner::run(){
                 }
                 if (!stop_why.empty()){
                     m_logger.log("Story run: " + stop_why + ".", COLOR_BLUE);
+                    m_stopping.store(true, std::memory_order_release);
                     session.stop_program();
                 }
             }

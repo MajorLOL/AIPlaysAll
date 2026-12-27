@@ -29,7 +29,8 @@ RestartDecision RestartRules::decide(const RestartInput& input){
         out.why = input.not_allowed;
         return out;
     }
-    if (input.end != RunEnd::GAME_FAILURE){
+    const bool board_lost = input.end == RunEnd::BOARD_LOST;
+    if (input.end != RunEnd::GAME_FAILURE && !board_lost){
         out.why = "It stopped for a reason a restart does not fix (the setup, the connection or the program itself).";
         return out;
     }
@@ -38,7 +39,7 @@ RestartDecision RestartRules::decide(const RestartInput& input){
         std::remove_if(m_restarts.begin(), m_restarts.end(), [&](int64_t t){ return t <= input.now - HOUR; }),
         m_restarts.end()
     );
-    if (no_further){
+    if (no_further && !board_lost){
         out.why = "The restart from this save stopped again before it saved: a restart does not get past it.";
         return out;
     }
@@ -48,8 +49,13 @@ RestartDecision RestartRules::decide(const RestartInput& input){
         return out;
     }
     m_restarts.push_back(input.now);
-    m_restarted = true;
+    //  (A lost board is no failure from this save: the next one is the first,
+    //  unless there was one before it.)
+    m_restarted = !board_lost || no_further;
     out.restart = true;
+    if (board_lost){
+        out.board = input.board;
+    }
     out.at = input.now + RESTART_WAIT_MS;
     out.why = "restart " + std::to_string(m_restarts.size()) + " of " + std::to_string(RESTARTS_PER_HOUR) + " in an hour";
     return out;
@@ -72,6 +78,8 @@ struct State{
     bool allowed = false;
     bool told = false;              //  allow_restart() was called in this run
     std::string not_allowed;
+    bool board_lost = false;        //  note_board_lost() was called in this run
+    std::string board;
     RestartDecision last;
     std::string last_program;
     bool pending = false;           //  decided, the page has not taken it yet
@@ -98,9 +106,15 @@ void allow_restart(bool allowed, const std::string& why_not){
     s.not_allowed = allowed ? std::string() : why_not;
 }
 
+void note_board_lost(const std::string& board){
+    State& s = state();
+    std::lock_guard<std::mutex> lg(s.lock);
+    s.board_lost = true;
+    s.board = board;
+}
+
 RestartDecision note_program_end(const std::string& program, RunEnd end){
     RestartInput input;
-    input.end = end;
     input.now = now_ms();
     //  The story of this run: its last save.
     const StoryProgress story = last_story_progress();
@@ -109,6 +123,10 @@ RestartDecision note_program_end(const std::string& program, RunEnd end){
     }
     State& s = state();
     std::lock_guard<std::mutex> lg(s.lock);
+    input.end = end == RunEnd::OTHER_ERROR && s.board_lost ? RunEnd::BOARD_LOST : end;
+    input.board = s.board;
+    s.board_lost = false;
+    s.board.clear();
     input.allowed = s.told && s.allowed;
     input.not_allowed = s.told ? s.not_allowed : std::string();
     s.told = false;
