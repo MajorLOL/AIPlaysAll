@@ -26,6 +26,7 @@
 
 #include <stdint.h>
 #include <string>
+#include "PokemonFRLG_AutoStoryMaps.h"
 #include "PokemonFRLG_AutoStoryScroll.h"
 
 namespace PokemonAutomation{
@@ -68,6 +69,13 @@ Place find_place(
     const std::string& map, int x, int y,
     int reach = DEFAULT_REACH
 );
+//  The same on the maps of another game (Emerald's: PokemonRSE_AutoStoryMapsData.h).
+Place find_place(
+    const AutoStoryMaps::MapSet& maps,
+    const AutoStoryScroll::Screen& screen,
+    const std::string& map, int x, int y,
+    int reach = DEFAULT_REACH
+);
 
 //  Where the game puts the player after a battle that was lost: in front of
 //  the nurse of the Pokemon Center where the team was healed last (pokefirered,
@@ -93,6 +101,10 @@ const char* nurse_name(Nurse nurse);
 //  row, -1 where the map data does not tell. False: no such map. (For the
 //  test.)
 bool view_from(int16_t (&cells)[CELLS_X * CELLS_Y], const std::string& map, int x, int y);
+bool view_from(
+    const AutoStoryMaps::MapSet& maps,
+    int16_t (&cells)[CELLS_X * CELLS_Y], const std::string& map, int x, int y
+);
 
 
 }

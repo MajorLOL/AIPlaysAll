@@ -14,27 +14,16 @@
 #define PokemonAutomation_PokemonFRLG_AutoStoryMapsData_H
 
 #include <stdint.h>
+#include "PokemonFRLG_AutoStoryMaps.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonFRLG{
 namespace AutoStoryMapsData{
 
-struct Map{
-    const char* name;
-    uint16_t width;
-    uint16_t height;
-    uint32_t first_tile;        //  in TILES, row by row
-    uint16_t first_neighbor;    //  in NEIGHBORS
-    uint16_t neighbors;
-};
-
-//  A map that joins on, with its top left corner at (x, y) of the map.
-struct Neighbor{
-    uint16_t map;               //  in MAPS
-    int16_t x;
-    int16_t y;
-};
+using AutoStoryMaps::Map;
+using AutoStoryMaps::Neighbor;
+using AutoStoryMaps::MapSet;
 
 //  The brightness (0 - 255) of a tile's quarters: top left, top right,
 //  bottom left, bottom right.
@@ -8792,6 +8781,8 @@ inline constexpr Map MAPS[] = {
     {"Viridian City School", 10, 9, 229925, 120, 0},
     {"Viridian Forest", 54, 69, 230015, 120, 0},
 };
+
+inline constexpr MapSet MAP_SET{MAPS, 425, NEIGHBORS, TILES, SHADES};
 
 }
 }

@@ -26,6 +26,13 @@ add_executable(frlg_storygen
     Source/DexAvailability.cpp
     Source/DexCollection.h
     Source/DexReport.cpp
+    Source/EmeraldScript.cpp
+    Source/EmeraldScript.h
+    Source/EmeraldWorld.cpp
+    Source/EmeraldWorld.h
+    Source/EmeraldWorld_Data.cpp
+    Source/EmeraldWorld_Script.cpp
+    Source/EmeraldWorld_Specials.cpp
     Source/Engine.cpp
     Source/Engine.h
     Source/Generate.cpp
@@ -36,6 +43,12 @@ add_executable(frlg_storygen
     Source/Spec.h
     Source/Spec_Base.cpp
     Source/Spec_Emerald.cpp
+    Source/Spec_EmeraldChapter2.cpp
+    Source/Spec_EmeraldChapter3.cpp
+    Source/Spec_EmeraldChapter4.cpp
+    Source/Spec_EmeraldChapter5.cpp
+    Source/Spec_EmeraldHelpers.cpp
+    Source/SpecEmeraldHelpers.h
     Source/SpecEmerald.h
     Source/Spec_Chapters00to02.cpp
     Source/Spec_Chapters03to05.cpp
@@ -53,6 +66,8 @@ add_executable(frlg_storygen
     Source/Story_Steps.cpp
     Source/Render.cpp
     Source/Render.h
+    Source/Replay.cpp
+    Source/Replay.h
     Source/MapShades.cpp
     Source/main.cpp
     Source/Sim.cpp
@@ -63,8 +78,17 @@ add_executable(frlg_storygen
     Source/Sim_LogVideo.cpp
     Source/Sim_MoveAudit.cpp
     Source/Sim_NuggetBridge.cpp
+    Source/Sim_Rse.cpp
+    Source/Sim_RseAI.cpp
+    Source/Sim_RseAI.h
+    Source/Sim_RseBattle.cpp
+    Source/Sim_RseBattle.h
     Source/Sim_Team.cpp
 )
+
+#  The program's own rules for the battles of the Emerald story
+#  (PokemonRSE_AutoStoryFight.h), which rse-sim plays by.
+target_include_directories(frlg_storygen PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../Source)
 
 if (MSVC)
     #  As the program: warnings are errors.

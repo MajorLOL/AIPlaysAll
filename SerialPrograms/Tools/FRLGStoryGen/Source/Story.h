@@ -147,6 +147,8 @@ private:
     Leg new_leg(const std::string& label);
     static void add_run(Leg& leg, int d, RunKind kind, int count = 1);
     bool can_run(const Leg& leg) const;
+    //  Only a small circle around the player is seen on this map.
+    bool is_dark(const std::string& map_id) const;
     bool is_wall(const MapData& m, int x, int y, int d) const;
     std::vector<bool> wall_ends(const Leg& leg) const;
     void close_leg(Leg& leg, Steps& out);
@@ -166,6 +168,7 @@ private:
     std::optional<Point> walk_up_conflict(const std::vector<RouteStep>& route) const;
     std::vector<RouteStep> avoid_walk_up_tiles(const Node& start, const Target& goals, std::vector<RouteStep> route);
     void check_scenes_on_the_way(const Node& start, const std::vector<RouteStep>& route, size_t count, const std::string& label);
+    void second_trainers(int first_dir, Steps& out);
     void walk_to(
         const Target& goals, const std::string& label, Steps& out,
         const std::string& end_mode = "STOP", int face = NO_DIR, const FaceMap* face_map = nullptr,

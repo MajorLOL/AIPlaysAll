@@ -8,7 +8,6 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <algorithm>
-#include <iterator>
 #include <vector>
 #include "PokemonFRLG_AutoStoryMapsData.h"
 #include "PokemonFRLG_AutoStoryPlace.h"
@@ -21,10 +20,8 @@ namespace AutoStoryPlace{
 
 namespace{
 
-using AutoStoryMapsData::MAPS;
-using AutoStoryMapsData::NEIGHBORS;
-using AutoStoryMapsData::SHADES;
-using AutoStoryMapsData::TILES;
+using AutoStoryMaps::MapSet;
+using AutoStoryMapsData::MAP_SET;
 
 //  The player's tile is column 7 of the 15 on the screen, row 5 of the 11.
 constexpr int LEFT_TILES = 7;
@@ -48,9 +45,9 @@ constexpr double MIN_GAP = 0.02;
 constexpr double MIN_GAP_RATIO = 1.4;
 
 
-int find_map(const std::string& name){
-    for (size_t i = 0; i < std::size(MAPS); i++){
-        if (name == MAPS[i].name){
+int find_map(const MapSet& maps, const std::string& name){
+    for (size_t i = 0; i < maps.map_count; i++){
+        if (name == maps.maps[i].name){
             return (int)i;
         }
     }
@@ -58,16 +55,17 @@ int find_map(const std::string& name){
 }
 
 //  A part of the world, "width" x "height" tiles with its top left at
-//  (left, top) of the map: which of SHADES each tile has, -1 not known.
+//  (left, top) of the map: which of the shades each tile has, -1 not known.
 struct Window{
+    const MapSet& maps;
     int left;
     int top;
     int width;
     int height;
     std::vector<int32_t> tiles;
 
-    Window(int map, int p_left, int p_top, int p_width, int p_height)
-        : left(p_left), top(p_top), width(p_width), height(p_height)
+    Window(const MapSet& p_maps, int map, int p_left, int p_top, int p_width, int p_height)
+        : maps(p_maps), left(p_left), top(p_top), width(p_width), height(p_height)
         , tiles((size_t)p_width * (size_t)p_height, -1)
     {
         //  The map and the ones that join on, the nearest first.
@@ -76,12 +74,12 @@ struct Window{
             int x;
             int y;
         };
-        std::vector<bool> seen(std::size(MAPS), false);
+        std::vector<bool> seen(maps.map_count, false);
         std::vector<Placed> placed{{map, 0, 0}};
         seen[(size_t)map] = true;
         for (size_t i = 0; i < placed.size(); i++){
             const Placed at = placed[i];
-            const AutoStoryMapsData::Map& m = MAPS[at.map];
+            const AutoStoryMaps::Map& m = maps.maps[at.map];
             const int x0 = std::max(left, at.x);
             const int x1 = std::min(left + width, at.x + (int)m.width);
             const int y0 = std::max(top, at.y);
@@ -90,12 +88,12 @@ struct Window{
                 for (int x = x0; x < x1; x++){
                     int32_t& tile = tiles[(size_t)((y - top) * width + x - left)];
                     if (tile < 0){
-                        tile = TILES[m.first_tile + (size_t)((y - at.y) * (int)m.width + x - at.x)];
+                        tile = maps.tiles[m.first_tile + (size_t)((y - at.y) * (int)m.width + x - at.x)];
                     }
                 }
             }
             for (size_t n = m.first_neighbor; n < (size_t)m.first_neighbor + m.neighbors; n++){
-                const AutoStoryMapsData::Neighbor& next = NEIGHBORS[n];
+                const AutoStoryMaps::Neighbor& next = maps.neighbors[n];
                 if (!seen[next.map]){
                     seen[next.map] = true;
                     placed.push_back({(int)next.map, at.x + next.x, at.y + next.y});
@@ -111,7 +109,7 @@ struct Window{
         const int tile_x = x - LEFT_TILES + cell_x / 2 - left;
         const int tile_y = y - UP_TILES + down / 2 - top;
         const int32_t tile = tiles[(size_t)(tile_y * width + tile_x)];
-        return tile < 0 ? -1 : SHADES[tile][(down % 2) * 2 + cell_x % 2];
+        return tile < 0 ? -1 : maps.shades[tile][(down % 2) * 2 + cell_x % 2];
     }
 };
 
@@ -171,8 +169,15 @@ Place find_place(
     const AutoStoryScroll::Screen& screen,
     const std::string& map, int x, int y, int reach
 ){
+    return find_place(MAP_SET, screen, map, x, y, reach);
+}
+Place find_place(
+    const MapSet& maps,
+    const AutoStoryScroll::Screen& screen,
+    const std::string& map, int x, int y, int reach
+){
     Place place;
-    const int index = find_map(map);
+    const int index = find_map(maps, map);
     if (index < 0){
         return place;
     }
@@ -191,7 +196,7 @@ Place find_place(
     }
 
     const Window window(
-        index, x - LEFT_TILES - reach, y - UP_TILES - reach,
+        maps, index, x - LEFT_TILES - reach, y - UP_TILES - reach,
         2 * (LEFT_TILES + reach) + 1, 2 * (UP_TILES + reach) + 1
     );
     for (int dy = -reach; dy <= reach; dy++){
@@ -254,12 +259,18 @@ const char* nurse_name(Nurse nurse){
 }
 
 bool view_from(int16_t (&cells)[CELLS_X * CELLS_Y], const std::string& map, int x, int y){
-    const int index = find_map(map);
+    return view_from(MAP_SET, cells, map, x, y);
+}
+bool view_from(
+    const MapSet& maps,
+    int16_t (&cells)[CELLS_X * CELLS_Y], const std::string& map, int x, int y
+){
+    const int index = find_map(maps, map);
     if (index < 0){
         return false;
     }
     const Window window(
-        index, x - LEFT_TILES, y - UP_TILES, 2 * LEFT_TILES + 1, 2 * UP_TILES + 1
+        maps, index, x - LEFT_TILES, y - UP_TILES, 2 * LEFT_TILES + 1, 2 * UP_TILES + 1
     );
     for (int cy = 0; cy < CELLS_Y; cy++){
         for (int cx = 0; cx < CELLS_X; cx++){

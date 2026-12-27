@@ -8,6 +8,7 @@
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h"
 #include "VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h"
+#include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.h"
 #include "PokemonRSE_Tests.h"
 
 namespace PokemonAutomation{
@@ -22,6 +23,8 @@ void add_tests(UnitTestDatabase& database){
     add_tests_StartMenuSlotDetector(database);
     //  AIPlaysAll: fishing, and the message of a dry battery.
     add_tests_drawn_screens(database);
+    //  AIPlaysAll: the battles of the Emerald story.
+    add_tests_auto_story_battle(database);
 }
 
 

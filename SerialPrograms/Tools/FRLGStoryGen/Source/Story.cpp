@@ -357,7 +357,7 @@ Leg Builder::new_leg(const std::string& label){
     leg.id = (int)legs.size();
     leg.name = label;
     leg.start = pos;
-    leg.dark = gd.dark_maps.count(pos.map) != 0;
+    leg.dark = is_dark(pos.map);
     leg.start_facing = pos.f;
     leg.points.emplace_back(pos.map, pos.x, pos.y);
     return leg;
@@ -380,6 +380,14 @@ void Builder::add_run(Leg& leg, int d, RunKind kind, int count){
     }
 }
 
+bool Builder::is_dark(const std::string& map_id) const{
+    if (gd.dark_maps.count(map_id)){
+        return true;
+    }
+    //  Emerald: DewfordTown_Gym_EventScript_SetFlashLevel, until BRAWLY is
+    //  defeated. Not one of the maps that need FLASH.
+    return emerald && map_id == "MAP_DEWFORD_TOWN_GYM" && state.flags.count("FLAG_DEFEATED_DEWFORD_GYM") == 0;
+}
 bool Builder::can_run(const Leg& leg) const{
     if (state.flags.count("FLAG_SYS_B_DASH") == 0){
         return false;
@@ -675,6 +683,9 @@ void Builder::walk_to(
             state.defeated.emplace(pb->map, pb->key);
             state.extra_blocked[pb->map].emplace(pos.x - DX[pb->dir], pos.y - DY[pb->dir]);
             engine.invalidate();
+            if (emerald){
+                second_trainers(pb->dir, out);
+            }
             if (goals.contains(pos.point())){
                 if (face_map != nullptr){
                     Leg leg = new_leg(label + "_Face");
@@ -694,6 +705,37 @@ void Builder::walk_to(
         check_scenes_on_the_way(start, route, route.size(), label);
         emit_route(route, route.size(), label, out, end_mode, face);
         return;
+    }
+}
+
+//  Two trainers may see the same tile (the grunts of Mt. Chimney's row 16):
+//  the second one comes as soon as the battle with the first is over
+//  (pokeemerald src/field_control_avatar.c, ProcessPlayerFieldInput() asks
+//  CheckForTrainersWantingBattle() before anything else), unless the first
+//  one stands in between.
+void Builder::second_trainers(int first_dir, Steps& out){
+    std::set<int> dirs{first_dir};
+    while (true){
+        const MapData& m = d.map(pos.map);
+        const auto* sight = engine.view(m).sight(pos.x, pos.y);
+        const SightEntry* next = nullptr;
+        if (sight != nullptr){
+            for (const SightEntry& s : *sight){
+                if (s.predictable && dirs.count(s.dir) == 0){
+                    next = &s;
+                    break;
+                }
+            }
+        }
+        if (next == nullptr){
+            return;
+        }
+        const SightEntry trainer = *next;
+        out.push_back(obj({{"type", "BATTLE"}, {"label", "Trainer " + trainer.key + " on " + m.name}, {"p0", 15000}}));
+        dirs.insert(trainer.dir);
+        state.defeated.emplace(m.id, trainer.key);
+        state.extra_blocked[m.id].emplace(pos.x - DX[trainer.dir], pos.y - DY[trainer.dir]);
+        engine.invalidate();
     }
 }
 
@@ -867,7 +909,7 @@ void Builder::emit_route(
                 add_run(leg, dir, RunKind::WALK);
                 leg.end = "WARP_STEP";
             }
-            leg.dest_dark = gd.dark_maps.count(node_map) != 0;
+            leg.dest_dark = is_dark(node_map);
             leg.warp_to = node_map;
             //  From outdoors into a building or a cave: where an ESCAPE
             //  ROPE goes from now on.
@@ -887,6 +929,18 @@ void Builder::emit_route(
             pos = Pos{node_map, node.x, node.y, edge.arrive_facing != NO_DIR ? edge.arrive_facing : dir};
             //  Leaving a map resets the trainers that walked up to us.
             leave_map(src.id);
+            if (emerald && k == EdgeKind::STEPWARP){
+                //  The Lavaridge Gym's holes and geysers: after the fade the
+                //  player still falls and the ground shakes (src/field_effect.c,
+                //  Task_FallWarpFieldEffect()) or jumps out of the hole
+                //  (Task_LavaridgeGymB1FWarpExit()), deaf to the buttons.
+                const int beh = engine.view(src).tile(edge.warp_x, edge.warp_y).behavior;
+                if (beh == engine.B("MB_LAVARIDGE_GYM_1F_WARP")){
+                    out.push_back(obj({{"type", "WAIT"}, {"label", "Fall through the hole"}, {"p0", 2500}}));
+                }else if (beh == engine.B("MB_LAVARIDGE_GYM_B1F_WARP")){
+                    out.push_back(obj({{"type", "WAIT"}, {"label", "Thrown up by the geyser"}, {"p0", 2500}}));
+                }
+            }
             next_leg();
             break;
         }

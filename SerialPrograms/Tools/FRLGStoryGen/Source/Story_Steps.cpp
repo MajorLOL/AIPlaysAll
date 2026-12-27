@@ -120,8 +120,9 @@ void Builder::run_step(const Json& step, Steps& out){
         run_step_frlg(step, out);
         if (step.get("save") != nullptr && !out.empty() && out.back().get("type")->as_string() == "SAVE"){
             //  p1 = 1: the party has a Pokemon (the start menu has POKeMON:
-            //  the C++ needs to know the rows of the start menu).
-            out.back()["p1"] = state.flags.count("FLAG_SYS_POKEMON_GET") ? 1 : 0;
+            //  the C++ needs to know the rows of the start menu). 2: the menu
+            //  has the POKeNAV as well.
+            out.back()["p1"] = !state.flags.count("FLAG_SYS_POKEMON_GET") ? 0 : state.flags.count("FLAG_SYS_POKENAV_GET") ? 2 : 1;
         }
         return;
     }
