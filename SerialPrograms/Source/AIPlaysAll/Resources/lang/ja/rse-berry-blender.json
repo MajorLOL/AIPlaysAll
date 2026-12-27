@@ -1,0 +1,9 @@
+{
+    "<b>Before you start:</b> stand in front of a Berry Blender with people around it, facing it, with a Pokéblock Case that has room, and the berries in the bag. Your capture card should give 60 pictures a second.<br>The program takes the berries from the bag, presses A when the arrow is on your marker and answers the questions. In the first turns, when the arrow is slow, it learns the delay of your picture and controller. A blended berry is gone. Nothing is saved, not by the program and not by the game: save yourself afterwards.<br><br>Experimental: tested against a drawn game, not on a console yet. Not for the Japanese games.": "<b>始める前に：</b>まわりに人がいるきのみブレンダーの前で、ブレンダーのほうを向いて立ってください。空きのあるポロックケースと、バッグの中のきのみが必要です。キャプチャーボードは毎秒60フレームで映るものにしてください。<br>プログラムがバッグからきのみを選び、針が自分のマークに来たときにAを押し、質問に答えます。針が遅い最初の数周で、映像とコントローラーの遅延を学習します。ブレンドしたきのみはなくなります。プログラムもゲームもセーブしないので、終わったら自分でセーブしてください。<br><br>実験的：描いたゲームでテストしただけで、本体ではまだ試していません。日本語版のゲームには対応していません。",
+    "Blend berries in the order you choose, with an A at the right moment. (experimental)": "選んだ順にきのみをブレンドし、ちょうどよいタイミングでAを押します。（実験的）",
+    "<b>Berries:</b><br>They are blended from top to bottom. A berry that is not in the bag is skipped.": "<b>きのみ：</b><br>上から順にブレンドします。バッグにないきのみは飛ばします。",
+    "Berry": "きのみ",
+    "Times": "回数",
+    "<b>Start Over:</b><br>At the end of the list, go on with the first berry until none of them is left.": "<b>繰り返す：</b><br>リストの最後まで来たら、きのみがなくなるまで最初から続けます。",
+    "<b>Delay (milliseconds):</b><br>From pressing A until it shows in the picture. The program learns this and writes it here for the next time.": "<b>遅延（ミリ秒）：</b><br>Aを押してから映像に出るまでの時間です。プログラムが学習し、次回のためにここに書き込みます。"
+}

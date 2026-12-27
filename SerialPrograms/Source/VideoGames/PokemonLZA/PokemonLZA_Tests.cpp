@@ -23,8 +23,12 @@
 #include "Inference/PokemonLZA_PartyBarDetector.h"
 #include "Inference/PokemonLZA_SelectionArrowDetector.h"
 #include "Programs/AutoStory/PokemonLZA_AutoStory_Tests.h"
+#include "Programs/Farming/PokemonLZA_RoyaleRun_Tests.h"
 #include "Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h"
+#include "Programs/MysteryGift/PokemonLZA_ProfileClaims_Tests.h"
+#include "Programs/NonShinyHunting/PokemonLZA_NewSpeciesSearch_Tests.h"
 #include "Programs/Pilot/PokemonLZA_Pilot_Tests.h"
+#include "Programs/PokemonLZA_Programs_Tests.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -54,7 +58,11 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AutoStoryLogic(database);
     add_tests_AutoStoryImage(database);
     add_tests_Pilot(database);
+    add_tests_RoyaleRun(database);
+    add_tests_NewSpeciesSearch(database);
     add_tests_MysteryGift(database);
+    add_tests_ProfileClaims(database);
+    add_tests_Programs(database);
 
 }
 

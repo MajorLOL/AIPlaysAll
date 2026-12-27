@@ -14,6 +14,8 @@
 
 #include "Programs/Farming/PokemonLGPE_DailyItemFarmer.h"
 
+#include "Programs/RNG/PokemonLGPE_HiddenItemRNG_Program.h"
+
 #include "Programs/ShinyHunting/PokemonLGPE_AlolanTrade.h"
 #include "Programs/ShinyHunting/PokemonLGPE_FossilRevival.h"
 #include "Programs/ShinyHunting/PokemonLGPE_GiftReset.h"
@@ -44,6 +46,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<DailyItemFarmer>());
+    ret.emplace_back(make_SingleSwitchProgram<HiddenItemRNG>());
 
     ret.emplace_back("---- Shiny Hunting ----");
     ret.emplace_back(make_SingleSwitchProgram<AlolanTrade>());

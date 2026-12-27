@@ -1,0 +1,24 @@
+/*  PokemonLZA - Programs Tests
+ *
+ *  From: https://github.com/MajorLOL/AIPlaysAll
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonLZA_Programs_Tests_H
+#define PokemonAutomation_PokemonLZA_Programs_Tests_H
+
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLZA{
+
+
+void add_tests_Programs(UnitTestDatabase& database);
+
+
+
+} // namespace PokemonLZA
+} // namespace NintendoSwitch
+} // namespace PokemonAutomation
+#endif

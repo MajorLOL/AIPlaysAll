@@ -32,9 +32,9 @@ ShinyHunt_HyperspaceHunter_Descriptor::ShinyHunt_HyperspaceHunter_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonLZA:ShinyHunt-HyperspaceHunter", STRING_POKEMON + " LZA",
         "Hyperspace Hunter",
-        "Programs/PokemonLZA/ShinyHunt-HyperspaceHunter.html",
+        "",
         "Shiny hunt in Hyperspace Wild Zone using fly spot reset or shuttle run methods.",
-        PanelQualityStanding::OFFICIAL,
+        PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions, FeedbackType::REQUIRED,
         AllowCommandsWhenRunning::DISABLE_COMMANDS
     )

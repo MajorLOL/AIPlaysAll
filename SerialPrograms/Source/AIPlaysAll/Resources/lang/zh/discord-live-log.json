@@ -1,0 +1,5 @@
+{
+    "<b>The live log of the program that runs:</b><br>The lines of the log, as the Watch page shows them: at most once a minute, and the rest when the program ends. Of a busy minute only the newest lines, with how many were left out. Keys, tokens and the name of your Windows account are taken out, but whoever sees the channel reads along. Never pings. Only to a Discord webhook with the tag Log (not to Notifs): give it a channel of its own.": "<b>正在运行的程序的实时日志：</b><br>与 Watch 页面显示的日志行相同：每分钟最多发送一次，其余的在程序结束时发送。如果一分钟内的行太多，只发送最新的几行，并注明省略了多少行。密钥、令牌和 Windows 账户名会被去掉，但能看到该频道的人都能读到日志。从不提及（ping）任何人。只发送到带有标签 Log 的 Discord Webhook（Notifs 不会收到）：请为它单独准备一个频道。",
+    "Log: the live log of the program that runs, once its option below is on. Notifs does not get it.": "Log：正在运行的程序的实时日志，需开启下方的选项。Notifs 不会收到。",
+    "The live log goes nowhere yet: no Discord webhook that is on has the tag Log. Add Log to the tags of a channel's webhook.": "实时日志还没有发送目标：已启用的 Discord Webhook 中没有一个带有标签 Log。请在某个频道的 Webhook 标签中添加 Log。"
+}

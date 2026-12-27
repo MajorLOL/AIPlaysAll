@@ -55,6 +55,8 @@
 #include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
+#include "AIPlaysAll/AIPlaysAll_Gen2Memory.h"
+#include "AIPlaysAll/AIPlaysAll_Gen2Shiny.h"
 #include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
 #include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
@@ -99,15 +101,31 @@
 #include "AIPlaysAll/AIPlaysAll_QuriousCrafting.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
+#include "AIPlaysAll/AIPlaysAll_PaperMario.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonSnap.h"
+#include "AIPlaysAll/AIPlaysAll_StillPicture.h"
+#include "AIPlaysAll/AIPlaysAll_VillagerHunter.h"
+#include "AIPlaysAll/AIPlaysAll_VillagerNames.h"
+#include "VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.h"
+#include "VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.h"
+#include "VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_3DSLink.h"
+#include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
+#include "AIPlaysAll/AIPlaysAll_AntiCheat.h"
+#include "AIPlaysAll/AIPlaysAll_PhonePlay.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
+#include "AIPlaysAll/AIPlaysAll_PhoneGameWindow.h"
+#include "AIPlaysAll/AIPlaysAll_ArknightsAI.h"
+#include "AIPlaysAll/AIPlaysAll_ArknightsBattle.h"
 #include "AIPlaysAll/AIPlaysAll_ArknightsPlay.h"
+#include "AIPlaysAll/AIPlaysAll_Endfield.h"
 #include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
+#include "AIPlaysAll/AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchPi.h"
@@ -257,6 +275,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ClaudePlays::add_tests_ClaudePlaysTrials(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
+    AIPlaysAll::Gen2Memory::add_tests_Gen2Memory(ret);
+    AIPlaysAll::add_tests_Gen2Shiny(ret);
     AIPlaysAll::add_tests_Gen3Wild(ret);
     AIPlaysAll::add_tests_HuntLog(ret);
     AIPlaysAll::add_tests_SaveBackup(ret);
@@ -299,20 +319,36 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);
     AIPlaysAll::add_tests_IslandFinder(ret);
+    AIPlaysAll::add_tests_VillagerNames(ret);
+    AIPlaysAll::add_tests_VillagerHunter(ret);
+    NintendoSwitch::PokemonPokopia::add_tests_PokopiaMewStamps(ret);
     AIPlaysAll::add_tests_QuriousCrafting(ret);
     AIPlaysAll::add_tests_MonsterHunter(ret);
     AIPlaysAll::add_tests_Forza(ret);
     AIPlaysAll::add_tests_InazumaEleven(ret);
+    AIPlaysAll::add_tests_StillPicture(ret);
+    AIPlaysAll::add_tests_PokemonSnap(ret);
+    AIPlaysAll::add_tests_PaperMario(ret);
+    NintendoSwitch::ZeldaTotK::add_tests_DragonParts(ret);
+    NintendoSwitch::PokemonLGPE::add_tests_HiddenItemRNG(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);
+    AIPlaysAll::ThreeDS::add_tests_ThreeDSPokemon(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
+    AIPlaysAll::add_tests_AntiCheat(ret);
+    AIPlaysAll::Android::add_tests_PhonePlay(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);
+    AIPlaysAll::PhoneGame::add_tests_PhoneGameWindow(ret);
     AIPlaysAll::Arknights::add_tests_Arknights(ret);
+    AIPlaysAll::Arknights::add_tests_ArknightsAI(ret);
+    AIPlaysAll::Arknights::add_tests_ArknightsBattle(ret);
+    AIPlaysAll::Endfield::add_tests_Endfield(ret);
     AIPlaysAll::AzurLane::add_tests_AzurLane(ret);
     AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
+    AIPlaysAll::DiscordLog::add_tests_DiscordLog(ret);
     AIPlaysAll::add_tests_SwitchPi(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::Twitch::add_tests_TwitchRaidVote(ret);

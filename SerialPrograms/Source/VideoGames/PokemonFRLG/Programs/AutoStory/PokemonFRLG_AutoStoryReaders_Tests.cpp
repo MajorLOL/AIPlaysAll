@@ -858,6 +858,35 @@ public:
 
 
 
+//  The party slot where the starter waits while another one trains in front, for
+//  the start of the program in the middle of a training. (The steps that train
+//  a Pokemon of the boxes name no slot: it was looked for in "slot -1", and the
+//  starter was put in front and back again. 27 December 2026.)
+class Test_TrainingSlots : public UnitTest{
+public:
+    Test_TrainingSlots()
+        : UnitTest("PokemonFRLG::AutoStory every training knows the party slot of the starter")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        size_t boxes = 0;
+        size_t members = 0;
+        std::string failures;
+        for (const std::string& line : test_training_slots(boxes, members)){
+            failures += line + "; ";
+        }
+        if (boxes < 60 || members < 20){
+            failures += "only " + std::to_string(boxes) + " trainings of the boxes and " +
+                std::to_string(members) + " of team members";
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
+
 //  A video that stood still while the player walked on: the longest time
 //  between two pictures, and how old the last one is.
 class Test_VideoGap : public UnitTest{
@@ -1124,6 +1153,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_FewestTurns>();
     database.add<Test_RefusedMoves>();
     database.add<Test_PlacesOnRuns>();
+    database.add<Test_TrainingSlots>();
     database.add<Test_VideoGap>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();

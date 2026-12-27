@@ -1,0 +1,6 @@
+{
+ "<b>Held Item (experimental):</b><br>Aim for one that holds an item. The program then picks the Advances itself: from the ones above on, the same Pokémon where the item is most likely. Its nature and IVs can be any.": "<b>持ち物（実験的）：</b><br>どうぐを持っているポケモンをねらいます。その場合、消費数はプログラムが選びます。上の消費数以降で、同じポケモンがどうぐを持っている見込みが最も高いところです。せいかくと個体値は問いません。",
+ "<b>Item Distance:</b><br>How many random numbers after the Pokémon the game chooses its item. It differs per place and per Pokémon, and was only counted in an emulator: 92 at Mt. Moon, 94 in the Safari Zone. On a Switch it may be twice as many. The program corrects it with what it catches: the log says what it found.": "<b>持ち物までの距離：</b><br>ポケモンが決まってから何個目の乱数で、ゲームが持ち物を決めるかです。場所やポケモンによって異なり、エミュレーターでしか数えられていません。オツキミやまでは92、サファリゾーンでは94です。Switchでは2倍かもしれません。捕まえた結果をもとにプログラムが直し、わかったことをログに書きます。",
+ "<b>Look This Far for the Item:</b><br>In advances after the target. Every 7,000 advances are a minute of waiting per reset.": "<b>持ち物を探す範囲：</b><br>ねらいの消費数から先の消費数です。7,000消費ごとに、リセット1回につき1分の待ち時間になります。",
+ "<b>Shiny Too, for Trainer ID / Secret ID:</b><br>Example: 12345/54321. Empty: it does not have to be shiny.": "<b>色違いも（表ID/裏ID）：</b><br>例：12345/54321。空欄なら、色違いでなくてもかまいません。"
+}

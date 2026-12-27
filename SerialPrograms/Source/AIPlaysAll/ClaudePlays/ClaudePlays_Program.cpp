@@ -68,8 +68,11 @@
 #include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonOrre.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonSnap.h"
+#include "AIPlaysAll/AIPlaysAll_PaperMario.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
+#include "AIPlaysAll/AIPlaysAll_Gen2Shiny.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
 namespace PokemonAutomation{
@@ -2051,6 +2054,12 @@ QRgb card_ground(GameId game){
         return qRgb(0x8c, 0x2b, 0x33);
     case GameId::MONSTER_HUNTER_XX:
         return qRgb(0x6b, 0x4a, 0x24);
+    case GameId::MONSTER_HUNTER_STORIES_2:
+        return qRgb(0x2c, 0x66, 0x7a);
+    case GameId::NEW_POKEMON_SNAP:
+        return qRgb(0x2c, 0x7d, 0x86);
+    case GameId::PAPER_MARIO_TTYD:
+        return qRgb(0x7c, 0x3a, 0x6e);
     case GameId::POKEMON_XD:
         return qRgb(0x4a, 0x3a, 0x86);
     case GameId::POKEMON_COLOSSEUM:
@@ -2183,6 +2192,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     if (m_game == GameId::INAZUMA_ELEVEN_VICTORY_ROAD){
         add_inazuma_eleven_programs(ret);
     }
+    //  Pokemon Gold, Silver and Crystal: shiny hunts in the built-in mGBA.
+    if (m_game == GameId::GOLD_SILVER_CRYSTAL){
+        add_gen2_shiny_programs(ret);
+    }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
         add_animal_crossing_programs(ret);
@@ -2205,6 +2218,14 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     }
     if (m_game == GameId::MONSTER_HUNTER_XX){
         add_monster_hunter_xx_programs(ret);
+    }
+    //  New Pokemon Snap: photos of a course, again and again.
+    if (m_game == GameId::NEW_POKEMON_SNAP){
+        add_pokemon_snap_programs(ret);
+    }
+    //  Paper Mario: The Thousand-Year Door: levels at one place.
+    if (m_game == GameId::PAPER_MARIO_TTYD){
+        add_paper_mario_programs(ret);
     }
     //  Dragon Quest Monsters 4: loading the save until the screen shows the
     //  right words, the Monster Marathons and training with Auto-Battle.

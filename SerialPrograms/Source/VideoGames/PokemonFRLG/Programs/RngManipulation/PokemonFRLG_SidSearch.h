@@ -74,6 +74,12 @@ struct SidSearchResult{
 //  one in that list.
 SidSearchResult search_sids(const ShinyForSidSearch& shiny, const std::set<uint16_t>& only = {});
 
+//  AIPlaysAll: the same for Ruby, Sapphire and Emerald, where a save gets its SID in another way.
+//  "possible": the SIDs that a save with this TID can have. Of "share" only the ratio counts.
+SidSearchResult search_sids(
+    const ShinyForSidSearch& shiny, const std::vector<PossibleSid>& possible, const std::set<uint16_t>& only
+);
+
 //  The stats of a Pokemon without EVs on one level.
 struct StatsOnLevel{
     uint8_t level;

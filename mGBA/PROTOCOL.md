@@ -55,3 +55,7 @@ loop waits on the client socket 1 ms at a time. A stall longer than 30 s with no
 grant (logged as a warning), and the emulator runs free until the next `GRANT`. The 30 s count from the
 last `GRANT`: a client that thinks for longer holds the emulator with `GRANT 0`, said again every few
 seconds (AIPlaysAll does that while an AI thinks, `KeySender::stand_still()`).
+
+AIPlaysAll grants no frame past the end of a press until it has sent the keys that come after it, for one
+second at most (`Pacer::resume()`). So a press lasts exactly as many frames as asked, also when the
+computer is so busy that the release is sent late: the game waits a moment and then catches up.

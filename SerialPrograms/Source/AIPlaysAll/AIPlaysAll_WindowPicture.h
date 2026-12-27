@@ -147,8 +147,11 @@ private:
 };
 
 
-//  "part" of "picture" on a canvas of this size: as large as it fits, in the
-//  middle, black around it. A part of (about) the shape of the canvas fills it.
+//  Where a part of this size goes on a canvas: as large as it fits, in the
+//  middle. A part of (about) the shape of the canvas fills it.
+PictureBox place_on_canvas(const PictureBox& part, int canvas_width, int canvas_height);
+
+//  "part" of "picture" on a canvas of this size, there, black around it.
 ImageRGB32 put_on_canvas(
     const RawPicture& picture, const PictureBox& part,
     size_t canvas_width, size_t canvas_height

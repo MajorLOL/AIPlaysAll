@@ -293,11 +293,13 @@ class AgentTest(unittest.TestCase):
 
     def test_the_other_games_are_listed_closed_and_started(self):
         os.environ["FAKE_PACKAGES"] = ("package:com.YoStarEN.Arknights|package:com.android.settings|package:com.nianticlabs.pokemongo|"
-                                       "package:com.aniplex.fategrandorder.en|package:com.YoStarEN.AzurLane|package:com.example.AzurLane")
+                                       "package:com.aniplex.fategrandorder.en|package:com.YoStarEN.AzurLane|package:com.example.AzurLane|"
+                                       "package:com.gryphline.endfield.gp|package:com.example.endfield")
         self.addCleanup(os.environ.pop, "FAKE_PACKAGES", None)
         status, body = self.json("POST", "/v1/app", {"action": "games"})
         self.assertEqual((status, body), (200, {"ok": True, "packages": [
-            GAME, "com.YoStarEN.Arknights", "com.YoStarEN.AzurLane", "com.aniplex.fategrandorder.en"]}))
+            GAME, "com.YoStarEN.Arknights", "com.YoStarEN.AzurLane", "com.aniplex.fategrandorder.en",
+            "com.gryphline.endfield.gp"]}))
         self.assertEqual(self.agent.calls(), ["shell pm list packages"])
         #  ("list" stays what it was: the Pokemon GO apps)
         self.assertEqual(self.json("POST", "/v1/app", {"action": "list"})[1]["packages"], [GAME])
@@ -602,6 +604,7 @@ class AgentTest(unittest.TestCase):
         for body in ({"action": "stop", "package": "com.android.settings"}, {"action": "stop", "package": "com.nianticlabs.pokemongo; reboot"},
                      {"action": "stop", "package": "com.nianticlabs.pokemongo$(id)"}, {"action": "stop", "package": "com.nianticlabs.pokemon"},
                      {"action": "start", "package": "com.YoStarEN.Arknights; reboot"}, {"action": "stop", "package": "com.YoStarEN.AzurLane2"},
+                     {"action": "start", "package": "com.gryphline.endfield.gp.x"},
                      {"action": "stop", "package": "com.aniplex.fategrandorder.en$(id)"}, {"action": "stop", "package": "com.bilibili.other"},
                      {"action": "stop", "package": ""}, {"action": "stop", "package": 5}, {"action": "stop"},
                      {"action": "start", "package": "-p"}, {"action": "start", "package": "x" * 100},

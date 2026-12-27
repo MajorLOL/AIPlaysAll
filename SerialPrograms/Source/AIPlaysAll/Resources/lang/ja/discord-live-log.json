@@ -1,0 +1,5 @@
+{
+    "<b>The live log of the program that runs:</b><br>The lines of the log, as the Watch page shows them: at most once a minute, and the rest when the program ends. Of a busy minute only the newest lines, with how many were left out. Keys, tokens and the name of your Windows account are taken out, but whoever sees the channel reads along. Never pings. Only to a Discord webhook with the tag Log (not to Notifs): give it a channel of its own.": "<b>実行中のプログラムのライブログ：</b><br>Watchページに表示されるログの行を、多くても1分に1回、残りはプログラムの終了時に送ります。行が多い1分間は、新しい行だけを、省いた行数とともに送ります。キー、トークン、Windowsアカウント名は取り除きますが、チャンネルを見られる人は誰でも読めます。メンション（ping）はしません。タグLogのあるDiscordのWebhookにだけ送ります（Notifsには送りません）。専用のチャンネルを用意してください。",
+    "Log: the live log of the program that runs, once its option below is on. Notifs does not get it.": "Log：下のオプションがオンのとき、実行中のプログラムのライブログ。Notifsには届きません。",
+    "The live log goes nowhere yet: no Discord webhook that is on has the tag Log. Add Log to the tags of a channel's webhook.": "ライブログはまだどこにも送られません。オンになっているDiscordのWebhookに、タグLogのあるものがありません。チャンネルのWebhookのタグにLogを追加してください。"
+}

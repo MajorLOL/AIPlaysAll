@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll: Pokemon Legends: Z-A 的新程序（此语言）。",
+ "Battle in the Battle Zones of the Z-A Royale, night after night, for ticket points and money. Start it on the overworld, once you can fly to a Battle Zone. It does not walk to promotion matches or missions: do those yourself.": "每晚在 ZA 登峰战的对战特区进行对战，赚取券点和金钱。能够飞往对战特区之后，在大地图上启动。它不会前往晋级战或任务：请自己完成。",
+ "<b>Nights:</b><br>Stop after this many nights. 0 = no limit.": "<b>夜晚数：</b><br>经过这么多个夜晚后停止。0 = 不限制。",
+ "<b>Battles:</b><br>Stop at the first quiet moment after this many battles. 0 = no limit.": "<b>对战数：</b><br>完成这么多场对战后，在第一个安静的时刻停止。0 = 不限制。",
+ "<b>Sleep Through the Day:</b><br>Fly to the Magenta Pokémon Center and sit on the bench there until the night, instead of waiting up to 16 minutes. You must be able to fly there.": "<b>跳过白天：</b><br>飞往品红宝可梦中心，坐在那里的长椅上直到夜晚，而不是等待最多 16 分钟。你必须能够飞到那里。",
+ "<b>Loads of the save:</b><br>When it cannot go on, load the latest save and try again, up to this many times without a battle in between. What was won after that save is lost.": "<b>读取存档的次数：</b><br>无法继续时，读取最近一次存档并重试；期间没有进行任何对战的情况下，最多重试这么多次。该存档之后获得的东西会丢失。",
+ "Refresh the wild Pokémon around a fly spot until one shows up that you have not caught yet, then stop in the HOME menu so that you can catch it. It locks on to each and looks for the Poké Ball on the name plate. It only sees what it can lock on to from the fly spot, and does not tell which species it is. The first Pokémon of your party needs a move that does damage.": "不断刷新快速移动点周围的野生宝可梦，直到出现你还没有捕捉过的宝可梦，然后停在 HOME 菜单，让你去捕捉。它会逐个锁定，并查看名牌上有没有精灵球标记。它只能看到从快速移动点可以锁定的宝可梦，也不会告诉你是哪个种类。队伍中的第一只宝可梦需要一个能造成伤害的招式。",
+ "<b>Place:</b><br>Stand at the fly spot of a Wild Zone, or at the portal inside a Hyperspace Wild Zone. The program flies there again and again.": "<b>地点：</b><br>站在野生特区的快速移动点，或异次元野生特区内的传送门处。程序会一次又一次地飞到那里。",
+ "<b>Resets:</b><br>Stop after this many flights without a find. 0 = no limit.": "<b>重置：</b><br>飞行这么多次仍未找到时停止。0 = 不限制。",
+ "<b>Least Calories:</b><br>Stop when this few Cal. are left, so that you can still catch something. Up to 9999 Cal.": "<b>最少卡路里：</b><br>只剩这么多 Cal. 时停止，让你还有时间捕捉。最多 9999 Cal.。",
+ "New Species": "新种类",
+ "Get the free Vivillon (until 26 February 2027, 01:59 UTC) in the save of each user of the Switch. <b>Save your game first: the program closes it.</b> Each user needs a save after Mable's Rewards in Main Mission 3 and a linked Nintendo Account. The Vivillon has the language of the save and always the Poke Ball pattern, and each save gets it once. To bring them together, open Pokémon HOME as each user and move the Vivillon yourself.": "在 Switch 每个用户的存档中领取免费的彩粉蝶（截至 2027 年 2 月 26 日 01:59 UTC）。<b>请先保存游戏：程序会关闭它。</b>每个用户都需要一个在主线任务 3 中领取过玛布尔奖励之后的存档，以及已关联的 Nintendo Account。彩粉蝶的语言与存档相同，花纹始终是精灵球花纹，每个存档只能领取一次。想把它们集中起来，请用每个用户打开 Pokémon HOME，自己移动彩粉蝶。",
+ "<b>Users:</b><br>The users of the Switch that get the Vivillon, one after another. User: the place on \"Who is using this software?\", counted from the left. Game Language: the language of that user's save.": "<b>用户：</b><br>依次领取彩粉蝶的 Switch 用户。User：在 Switch 询问由谁游玩的画面上，从左数的位置。Game Language：该用户存档的语言。",
+ "Game Language": "游戏语言"
+}

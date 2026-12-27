@@ -36,7 +36,7 @@ namespace PhoneGame{
 
 
 const QStringList& own_lists(){
-    static const QStringList names{"Arknights", "Azur Lane", "Fate/Grand Order"};
+    static const QStringList names{"Arknights", "Arknights: Endfield", "Azur Lane", "Fate/Grand Order"};
     return names;
 }
 
@@ -152,6 +152,61 @@ QString plain(const QString& text){
 
 int mistakes_allowed(int length){
     return length <= 4 ? 0 : length <= 8 ? 1 : length <= 14 ? 2 : 3;
+}
+
+namespace{
+
+//  A letter without its accent.
+QString without_accents(const QString& text){
+    QString ret;
+    for (const QChar c : text.normalized(QString::NormalizationForm_KD)){
+        if (c == QChar(0x0142) || c == QChar(0x0141)){
+            ret += c == QChar(0x0142) ? 'l' : 'L';
+        }else if (c.category() != QChar::Mark_NonSpacing){
+            ret += c;
+        }
+    }
+    return ret;
+}
+
+std::u16string plain_name(const QString& text){
+    return plain_text(without_accents(text)).text;
+}
+
+//  Is the second line the next one of the same text?
+bool runs_on(const QRect& first, const QRect& second){
+    const int height = std::min(first.height(), second.height());
+    const int gap = second.top() - first.bottom();
+    const int both = std::min(first.right(), second.right()) - std::max(first.left(), second.left());
+    return std::max(first.height(), second.height()) * 10 <= height * 17
+        && gap * 10 >= -4 * height && gap * 10 <= 8 * height
+        && both * 2 >= std::min(first.width(), second.width());
+}
+
+}
+
+std::optional<size_t> closest_name(const QString& text, const std::vector<QString>& names){
+    const std::u16string read = plain_name(text);
+    std::optional<size_t> best;
+    int fewest = std::numeric_limits<int>::max();
+    bool twice = false;
+    for (size_t i = 0; i < names.size(); i++){
+        const std::u16string name = plain_name(names[i]);
+        //  (A number that was read otherwise is another number.)
+        const bool numbers = std::any_of(names[i].begin(), names[i].end(), [](QChar c){ return c.isDigit(); });
+        const int allowed = numbers ? 0 : mistakes_allowed((int)name.size());
+        if (name.empty() || std::abs((int)name.size() - (int)read.size()) > allowed){
+            continue;
+        }
+        const int mistakes = compare(name, read, false).mistakes;
+        if (mistakes > allowed || mistakes > fewest){
+            continue;
+        }
+        twice = mistakes == fewest;
+        fewest = mistakes;
+        best = i;
+    }
+    return twice ? std::nullopt : best;
 }
 
 
@@ -286,6 +341,52 @@ QPoint Screen::at(double x, double y) const{
 }
 
 
+std::vector<NameOnScreen> names_on_screen(const Screen& screen, const std::vector<QString>& names, const Area& area){
+    const std::vector<TextLine> lines = screen.lines_in(area);
+    std::vector<bool> used(lines.size(), false);
+    std::vector<NameOnScreen> ret;
+    //  Two lines first: one of them can be a shorter name by itself.
+    for (size_t i = 0; i < lines.size(); i++){
+        for (size_t j = i + 1; j < lines.size() && !used[i]; j++){
+            if (used[j] || !runs_on(lines[i].box, lines[j].box)){
+                continue;
+            }
+            if (const std::optional<size_t> index = closest_name(lines[i].text + " " + lines[j].text, names)){
+                used[i] = true;
+                used[j] = true;
+                ret.push_back(NameOnScreen{*index, lines[i].box.united(lines[j].box), lines[i].box, true});
+            }
+        }
+    }
+    for (size_t i = 0; i < lines.size(); i++){
+        if (used[i]){
+            continue;
+        }
+        const std::optional<size_t> index = closest_name(lines[i].text, names);
+        if (!index){
+            continue;
+        }
+        NameOnScreen found{*index, lines[i].box, lines[i].box, true};
+        const std::u16string alone = plain_name(names[*index]);
+        for (size_t j = 0; j < lines.size() && found.sure; j++){
+            const bool above = !used[j] && j < i && runs_on(lines[j].box, lines[i].box);
+            const bool below = !used[j] && j > i && runs_on(lines[i].box, lines[j].box);
+            if (!above && !below){
+                continue;
+            }
+            const std::u16string both = plain_name(above ? lines[j].text + lines[i].text : lines[i].text + lines[j].text);
+            found.sure = std::none_of(names.begin(), names.end(), [&](const QString& name){
+                const std::u16string longer = plain_name(name);
+                return longer.size() > alone.size() && (above ? longer.ends_with(alone) : longer.starts_with(alone))
+                    && compare(longer, both, false).mistakes * 3 <= (int)longer.size();
+            });
+        }
+        ret.push_back(found);
+    }
+    std::stable_sort(ret.begin(), ret.end(), [](const NameOnScreen& a, const NameOnScreen& b){ return a.box.top() < b.box.top(); });
+    return ret;
+}
+
 std::vector<TextLine> read_in_parts(const QImage& picture, const std::function<std::vector<TextLine>(const QImage&)>& read){
     std::vector<TextLine> whole = read(picture);
     const bool wide = picture.width() >= picture.height();
@@ -344,6 +445,47 @@ std::vector<TextLine> read_in_parts(const QImage& picture, const std::function<s
     }
     ret.insert(ret.end(), std::make_move_iterator(rest.begin()), std::make_move_iterator(rest.end()));
     return ret;
+}
+
+namespace{
+
+std::vector<TextLine> read_part(const QImage& picture, Language language){
+    std::vector<TextLine> ret;
+    if (picture.isNull()){
+        return ret;
+    }
+    const ImageRGB32 image = QImage_to_ImageRGB32(picture.convertToFormat(QImage::Format_ARGB32));
+    ML::PaddleOCRPipeline& reader = OCR::ensure_paddle_ocr_instance(language);
+    const UsageScope usage(UsagePart::TEXT);
+    for (const ML::PaddleOCRTextResult& result : reader.detect_and_recognize(language, image)){
+        const ImagePixelBox box = result.box.pixel_box(image.width(), image.height());
+        TextLine line;
+        line.text = QString::fromStdString(result.text).trimmed();
+        line.confidence = result.confidence;
+        line.box = QRect(
+            QPoint((int)box.min_x, (int)box.min_y),
+            QPoint((int)std::max(box.min_x + 1, box.max_x) - 1, (int)std::max(box.min_y + 1, box.max_y) - 1)
+        );
+        if (!line.text.isEmpty()){
+            ret.push_back(std::move(line));
+        }
+    }
+    return ret;
+}
+
+}
+
+std::vector<TextLine> read_text(const QImage& picture, Language language){
+    return read_in_parts(picture, [language](const QImage& part){ return read_part(part, language); });
+}
+
+KeptPicture save_picture(const QImage& picture, const QString& game, const QString& what){
+    static const QRegularExpression other("[^A-Za-z0-9]+");
+    const QString folder = QString::fromStdString(ERROR_PATH());
+    QDir().mkpath(folder);
+    const QString name = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz") + "-" + QString(game).remove(other) + "-" + QString(what).remove(other) + ".png";
+    const QString file = QDir(folder).filePath(name);
+    return {picture.save(file), QDir::toNativeSeparators(file)};
 }
 
 std::optional<std::pair<int, int>> read_fraction(const QString& text){
@@ -513,32 +655,8 @@ QImage AgentPhone::picture(){
 }
 
 std::vector<TextLine> AgentPhone::read(const QImage& picture){
-    std::vector<TextLine> ret = read_in_parts(picture, [&](const QImage& part){ return read_part(part); });
+    std::vector<TextLine> ret = read_text(picture, m_options.language);
     m_scope.throw_if_cancelled();
-    return ret;
-}
-
-std::vector<TextLine> AgentPhone::read_part(const QImage& picture) const{
-    std::vector<TextLine> ret;
-    if (picture.isNull()){
-        return ret;
-    }
-    const ImageRGB32 image = QImage_to_ImageRGB32(picture.convertToFormat(QImage::Format_ARGB32));
-    ML::PaddleOCRPipeline& reader = OCR::ensure_paddle_ocr_instance(m_options.language);
-    const UsageScope usage(UsagePart::TEXT);
-    for (const ML::PaddleOCRTextResult& result : reader.detect_and_recognize(m_options.language, image)){
-        const ImagePixelBox box = result.box.pixel_box(image.width(), image.height());
-        TextLine line;
-        line.text = QString::fromStdString(result.text).trimmed();
-        line.confidence = result.confidence;
-        line.box = QRect(
-            QPoint((int)box.min_x, (int)box.min_y),
-            QPoint((int)std::max(box.min_x + 1, box.max_x) - 1, (int)std::max(box.min_y + 1, box.max_y) - 1)
-        );
-        if (!line.text.isEmpty()){
-            ret.push_back(std::move(line));
-        }
-    }
     return ret;
 }
 
@@ -615,15 +733,11 @@ void AgentPhone::keep_picture(const QImage& picture, const QString& what){
     if (picture.isNull()){
         return;
     }
-    static const QRegularExpression other("[^A-Za-z0-9]+");
-    const QString folder = QString::fromStdString(ERROR_PATH());
-    QDir().mkpath(folder);
-    const QString name = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz") + "-" + QString(m_options.game).remove(other) + "-" + QString(what).remove(other) + ".png";
-    const QString file = QDir(folder).filePath(name);
-    if (picture.save(file)){
-        log("A picture of what the phone showed: " + QDir::toNativeSeparators(file));
+    const KeptPicture kept = save_picture(picture, m_options.game, what);
+    if (kept.saved){
+        log("A picture of what the phone showed: " + kept.file);
     }else{
-        log("A picture of what the phone showed could not be saved: " + QDir::toNativeSeparators(file), COLOR_ORANGE);
+        log("A picture of what the phone showed could not be saved: " + kept.file, COLOR_ORANGE);
     }
 }
 

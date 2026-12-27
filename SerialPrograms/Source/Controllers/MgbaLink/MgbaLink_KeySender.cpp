@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <format>
+#include <thread>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
 #include "MgbaLink_KeySender.h"
@@ -22,14 +23,23 @@ constexpr std::chrono::milliseconds CANCEL_POLL_PERIOD(50);
 //  1.5 frames.
 constexpr std::chrono::milliseconds ONE_FRAME(17);
 
-//  "GRANT 0" holds the emulator where it is and says which frame that is.
-uint64_t hold_and_read_frame(Logger& logger, Connection& connection){
-    std::string reply = connection.command("GRANT 0");
+//  How long stand_still() waits for an emulator that lags behind, and how
+//  often it looks.
+constexpr std::chrono::milliseconds LAG_PATIENCE(1000);
+constexpr std::chrono::milliseconds LAG_POLL_PERIOD(2);
+
+//  Lets the emulator run up to "grant" and says which frame it is on.
+uint64_t grant_and_read_frame(Logger& logger, Connection& connection, uint64_t grant){
+    std::string reply = connection.command(std::format("GRANT {}", grant));
     std::optional<uint64_t> frame = parse_ok_frame_reply(reply);
     if (!frame){
         throw ConnectionException(&logger, std::format("MgbaLink: unexpected GRANT reply: {}", reply));
     }
     return *frame;
+}
+//  "GRANT 0" holds the emulator where it is and says which frame that is.
+uint64_t hold_and_read_frame(Logger& logger, Connection& connection){
+    return grant_and_read_frame(logger, connection, 0);
 }
 
 }  // namespace
@@ -84,7 +94,10 @@ bool KeySender::is_ready() const{
 
 void KeySender::start_granting(Attachment& attachment){
     m_pacer.reset();
-    m_pacer.emplace(m_logger, m_thread_pool, attachment.connection, attachment.clock, m_grant_period);
+    m_pacer.emplace(
+        m_logger, m_thread_pool, attachment.connection, attachment.clock, m_grant_period,
+        end_of_press(attachment)
+    );
 }
 
 void KeySender::hold(Attachment& attachment){
@@ -169,13 +182,51 @@ void KeySender::restart_schedule(Attachment& attachment){
     attachment.held_mask.reset();
 }
 
-void KeySender::push_now(Attachment& attachment, uint16_t mask, WallDuration duration){
-    std::optional<KeysCommand> command = attachment.schedule.push(current_time(), mask, duration);
-    if (duration > WallDuration::zero()){
-        attachment.held_mask = mask;
+std::optional<uint64_t> KeySender::end_of_press(const Attachment& attachment){
+    if (attachment.held_mask.value_or(0) == 0){
+        return std::nullopt;
     }
-    if (command){
-        send(attachment, *command);
+    return attachment.schedule.end_frame();
+}
+
+void KeySender::hold_when_there(const Attachment& attachment){
+    const std::shared_ptr<Connection> link = connection(attachment);
+    const WallClock now = current_time();
+    const uint64_t target = std::min(attachment.schedule.end_frame(), frame_at(attachment.clock, now));
+    while (
+        grant_and_read_frame(m_logger, *link, target) < target &&
+        current_time() < now + LAG_PATIENCE
+    ){
+        std::this_thread::sleep_for(LAG_POLL_PERIOD);
+    }
+    hold_and_read_frame(m_logger, *link);
+}
+
+void KeySender::push_now(Attachment& attachment, uint16_t mask, WallDuration duration, bool stands){
+    //  Nothing is granted while the keys are on their way: they land on the
+    //  frame they are for, however long this thread is kept waiting.
+    std::optional<uint64_t> not_run_yet;
+    if (m_pacer){
+        not_run_yet = m_pacer->pause();
+    }else if (stands){
+        not_run_yet = attachment.clock.anchor_frame() + KeySchedule::LEAD_FRAMES;
+    }
+    try{
+        std::optional<KeysCommand> command = attachment.schedule.push(current_time(), mask, duration, not_run_yet);
+        if (duration > WallDuration::zero()){
+            attachment.held_mask = mask;
+        }
+        if (command){
+            send(attachment, *command);
+        }
+    }catch (...){
+        if (m_pacer){
+            m_pacer->resume(std::nullopt);
+        }
+        throw;
+    }
+    if (m_pacer){
+        m_pacer->resume(end_of_press(attachment));
     }
 }
 
@@ -221,7 +272,7 @@ void KeySender::push(Cancellable* cancellable, uint16_t mask, WallDuration durat
         //  that is new grants already.)
         Attachment& held = attach(false);
         m_replace_pending = false;
-        push_now(held, mask, duration);
+        push_now(held, mask, duration, true);
         if (!m_pacer){
             start_granting(held);
         }
@@ -272,7 +323,7 @@ void KeySender::cancel(){
     try{
         if (m_standing_still){
             anchor_where_it_stands(*m_attachment);
-            push_now(*m_attachment, 0, ONE_FRAME);
+            push_now(*m_attachment, 0, ONE_FRAME, true);
             start_granting(*m_attachment);
             return;
         }
@@ -354,7 +405,7 @@ bool KeySender::stand_still(){
         Attachment& attachment = attach();
         m_pacer.reset();
         //  (Held at once: the pacer's own thread may take a moment to say it.)
-        hold_and_read_frame(m_logger, *connection(attachment));
+        hold_when_there(attachment);
         hold(attachment);
         return true;
     }catch (ConnectionException&){
@@ -369,7 +420,7 @@ void KeySender::run_on(){
     try{
         anchor_where_it_stands(*m_attachment);
         if (m_attachment->held_mask.value_or(0) != 0){
-            push_now(*m_attachment, 0, ONE_FRAME);
+            push_now(*m_attachment, 0, ONE_FRAME, true);
         }
         start_granting(*m_attachment);
     }catch (ConnectionException&){

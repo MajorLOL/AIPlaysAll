@@ -5,6 +5,7 @@
  */
 
 #include <algorithm>
+#include <set>
 #include "Common/Cpp/Strings/StringTools.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -16,6 +17,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Pokemon_LocationsDatabase.h"
 #include "Pokemon/Pokemon_EncountersDatabase.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_PartyHeldItemDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_WildEncounterReader.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
@@ -26,6 +28,7 @@
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
+#include "PokemonFRLG_WildItem.h"
 #include "PokemonFRLG_WildPid.h"
 #include "PokemonFRLG_WildRng.h"
 
@@ -69,6 +72,7 @@ std::unique_ptr<StatsTracker> WildRng_Descriptor::make_stats() const{
 }
 
 WildRng::~WildRng(){
+    HELD_ITEM.remove_listener(*this);
     GAME_LOCATION.remove_listener(*this);
     SEED.remove_listener(*this);
 }
@@ -160,6 +164,39 @@ WildRng::WildRng()
         LockMode::LOCK_WHILE_RUNNING,
         10000, 700, 1000000000 // default, min
     )
+    , HELD_ITEM(
+        "<b>Held Item (experimental):</b><br>"
+        "Aim for one that holds an item. The program then picks the Advances itself: from the ones above on, the same "
+        + STRING_POKEMON + " where the item is most likely. Its nature and IVs can be any.",
+        {
+            {HeldItem::any, "any", "Any"},
+            {HeldItem::common, "common", "The common item (50%)"},
+            {HeldItem::rare, "rare", "The rare item (5%)"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        HeldItem::any
+    )
+    , ITEM_DISTANCE(
+        "<b>Item Distance:</b><br>"
+        "How many random numbers after the " + STRING_POKEMON + " the game chooses its item. It differs per place and per "
+        + STRING_POKEMON + ", and was only counted in an emulator: 92 at Mt. Moon, 94 in the Safari Zone. On a Switch it "
+        "may be twice as many. The program corrects it with what it catches: the log says what it found.",
+        LockMode::LOCK_WHILE_RUNNING,
+        92, WildItemDistance::LOWEST, WildItemDistance::HIGHEST // default, min, max
+    )
+    , ITEM_SEARCH(
+        "<b>Look This Far for the Item:</b><br>"
+        "In advances after the target. Every 7,000 advances are a minute of waiting per reset.",
+        LockMode::LOCK_WHILE_RUNNING,
+        50000, 0, 100000000 // default, min, max
+    )
+    , ITEM_TID_SID(
+        false,
+        "<b>Shiny Too, for Trainer ID / Secret ID:</b><br>"
+        "Example: 12345/54321. Empty: it does not have to be shiny.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "", "12345/54321"
+    )
     , m_program_settings(
         "<font size=4><b>Program Settings</b></font>"
     )
@@ -242,6 +279,10 @@ WildRng::WildRng()
     PA_ADD_OPTION(RNG_METHOD);
     PA_ADD_OPTION(SEED);
     PA_ADD_OPTION(ADVANCES);
+    PA_ADD_OPTION(HELD_ITEM);
+    PA_ADD_OPTION(ITEM_DISTANCE);
+    PA_ADD_OPTION(ITEM_SEARCH);
+    PA_ADD_OPTION(ITEM_TID_SID);
     PA_ADD_OPTION(m_program_settings);
     PA_ADD_OPTION(AUTO_CATCH_SHINY);
     PA_ADD_OPTION(USE_TEACHY_TV);
@@ -257,6 +298,7 @@ WildRng::WildRng()
     WildRng::on_config_value_changed(this);
     GAME_LOCATION.add_listener(*this);
     SEED.add_listener(*this);
+    HELD_ITEM.add_listener(*this);
 }
 
 
@@ -268,6 +310,11 @@ void WildRng::on_config_value_changed(void* object){
     }
 
     AUTO_CATCH_SHINY.set_visibility(in_safari_zone() ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+
+    const ConfigOptionState item = HELD_ITEM == HeldItem::any ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED;
+    ITEM_DISTANCE.set_visibility(item);
+    ITEM_SEARCH.set_visibility(item);
+    ITEM_TID_SID.set_visibility(item);
 }
 
 bool WildRng::in_safari_zone() const{
@@ -277,6 +324,26 @@ bool WildRng::in_safari_zone() const{
         || loc_slug == "safari_zone_area_3_west"
         || loc_slug == "safari_zone_entrance";
 }
+
+namespace{
+
+//  AIPlaysAll: the party menu shows a small bag next to a Pokemon that holds an item. From and to the overworld.
+bool last_party_pokemon_holds_item(
+    ConsoleHandle& console, ProControllerContext& context, Language language, StartMenuContext menu_context
+){
+    open_party_menu_from_overworld(console, context, menu_context);
+    pbf_wait(context, 500ms);
+    context.wait_for_all_requests();
+    const PartySlot slot = detect_last_occupied_party_slot(console);
+    PartyHeldItemDetector detector(COLOR_RED, &console.overlay(), slot, language);
+    const bool holds_item = detector.detect(console.video().snapshot());
+    pbf_mash_button(context, BUTTON_B, 2000ms);
+    context.wait_for_all_requests();
+    return holds_item;
+}
+
+}
+
 
 void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     /*
@@ -395,8 +462,68 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     env.log("Target Seed: " + to_hex_string(TARGET_SEED));
     env.log("Target Advances: " + std::to_string(ADVANCES));
 
-    AdvRngWildSearcher searcher(TARGET_SEED, ADVANCES, ENCOUNTER_SLOTS, RNG_METHOD);
+    //  AIPlaysAll: the target can move to a later advance, to one on which the Pokemon holds the wanted item.
+    uint64_t target_advances = ADVANCES;
+    AdvRngWildSearcher searcher(TARGET_SEED, target_advances, ENCOUNTER_SLOTS, RNG_METHOD);
     AdvWildPokemonResult target_result = searcher.generate_pokemon(SUPER_ROD);
+
+    const bool WANT_ITEM = HELD_ITEM != HeldItem::any;
+    const WildItems target_items = wild_items(target_result.species);
+    WildItemWish item_wish;
+    WildItemDistance item_distance(ITEM_DISTANCE);
+    std::set<uint64_t> items_tried;
+    auto item_target_message = [](const WildItemTarget& target){
+        return "Target for the item: advance " + std::to_string(target.advances) + ". Estimated chance that it holds it: " +
+            std::to_string((int)(target.chance * 100 + 0.5)) + "%.";
+    };
+    if (WANT_ITEM){
+        item_wish.species = target_result.species;
+        item_wish.item = HELD_ITEM == HeldItem::common ? WildItemRoll::COMMON : WildItemRoll::RARE;
+        const std::string& item_name = HELD_ITEM == HeldItem::common ? target_items.common : target_items.rare;
+        if (item_name.empty()){
+            const std::string& other = HELD_ITEM == HeldItem::common ? target_items.rare : target_items.common;
+            throw UserSetupError(
+                env.console,
+                "Held Item: the " + STRING_POKEMON + " of this target (" + target_result.species + ") cannot hold " + (
+                    other.empty()
+                        ? "an item in the wild. Set Held Item to Any."
+                        : "that one. In the wild it can hold: " + other + " (" +
+                            (HELD_ITEM == HeldItem::common ? "the rare item)." : "the common item).")
+                )
+            );
+        }
+        const std::string ids = ITEM_TID_SID;
+        if (!StringTools::strip(ids).empty()){
+            uint16_t tid = 0;
+            uint16_t sid = 0;
+            if (!parse_tid_and_sid(ids, tid, sid)){
+                throw UserSetupError(
+                    env.console,
+                    "Write the Trainer ID and the Secret ID with a / between them, up to 65535 each. Example: 12345/54321"
+                );
+            }
+            item_wish.shiny = true;
+            item_wish.tid_xor_sid = tid ^ sid;
+        }
+        env.log("Wanted item: " + item_name + (item_wish.shiny ? ", on a shiny" : "") + ".");
+        const uint64_t last = ADVANCES + ITEM_SEARCH;
+        WildItemTarget found;
+        if (!find_wild_item_target(
+            found, TARGET_SEED, ADVANCES, last, RNG_METHOD, ENCOUNTER_SLOTS, SUPER_ROD, item_wish, item_distance, items_tried
+        )){
+            throw UserSetupError(
+                env.console,
+                "Held Item: this seed gives no " + target_result.species + " with that item from advance " +
+                std::to_string(ADVANCES) + " to " + std::to_string(last) +
+                ". Look further, or pick another Target Seed."
+            );
+        }
+        target_advances = found.advances;
+        env.log(item_target_message(found), COLOR_BLUE);
+        searcher.set_state_advances(target_advances);
+        target_result = searcher.generate_pokemon(SUPER_ROD);
+    }
+
     RNG_TARGET.set_target(target_result);
     log_target_pokemon(env.console, target_result);
     if (base_species_slug(target_result.species) != "unown"){
@@ -414,7 +541,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         }
     }
 
-    const RngCalibrations initial_calibrations = {
+    RngCalibrations initial_calibrations = {
         RNG_CALIBRATION.seed_calibration / FRLG_FRAME_DURATION,
         RNG_CALIBRATION.csf_calibration,
         RNG_CALIBRATION.advances_calibration
@@ -440,16 +567,85 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     // The same timing nearly always gives the same method.
     const uint8_t MAX_OTHER_METHOD_HITS = 2;
     uint8_t other_method_hits = 0;
+    //  AIPlaysAll: whether the Pokemon of the last reset held an item, if that was looked at.
+    bool holds_item = false;
+    std::string last_species;
 
     while (true){
         if (!last_hits.empty()){
+            if (WANT_ITEM && target_result.species == last_species){
+                //  This one tells how far the item is from the Pokemon. Not when it can be from more than one advance.
+                if (all_equal(last_hits)){
+                    item_distance.add(last_hits, target_items, holds_item);
+                    env.log(
+                        std::string("It holds ") + (holds_item ? "an item" : "nothing") + ". Item Distance: " +
+                        std::to_string(item_distance.distance()) + " (" +
+                        std::to_string((int)(item_distance.certainty() * 100 + 0.5)) + "% sure, " +
+                        std::to_string(item_distance.catches()) + " caught).",
+                        COLOR_BLUE
+                    );
+                }
+                const bool on_target = have_hit_target(TARGET_SEED, target_advances, calibration_history.results.back());
+                const bool wrong_item = on_target && !holds_item;
+                //  With one kind of item, this is what was asked for, whatever another target promises.
+                const bool right_item = on_target && holds_item && (target_items.common.empty() || target_items.rare.empty());
+                if (wrong_item){
+                    items_tried.insert(target_advances);
+                }
+                //  Another target when this one held nothing, or now has less than half the chance of the best one.
+                const double chance = wrong_item ? 0 : item_distance.chance(
+                    wild_item_start(AdvRngWildSearcher(TARGET_SEED, target_advances, ENCOUNTER_SLOTS, RNG_METHOD).state),
+                    item_wish.item
+                );
+                const uint64_t last = ADVANCES + ITEM_SEARCH;
+                WildItemTarget found;
+                const bool any = find_wild_item_target(
+                    found, TARGET_SEED, ADVANCES, last, RNG_METHOD, ENCOUNTER_SLOTS, SUPER_ROD,
+                    item_wish, item_distance, items_tried
+                );
+                if (wrong_item && !any){
+                    finish_message =
+                        "No target with a chance of the item is left up to advance " + std::to_string(last) +
+                        " for Item Distance " + std::to_string(item_distance.distance()) +
+                        ". Look further, or pick another Target Seed.";
+                    env.log(finish_message, COLOR_RED);
+                    break;
+                }
+                if (any && !right_item && chance < found.chance / 2){
+                    env.log(item_target_message(found), COLOR_BLUE);
+                    //  What was learned about the timing goes along to the new target.
+                    if (!calibration_history.results.empty()){
+                        initial_calibrations = get_calibrations(
+                            env.console, calibration_history, SEED_VALUES, SEED_POSITION, target_advances
+                        );
+                    }
+                    calibration_history = RngCalibrationHistory();
+                    uncertain_history = RngUncertainHistory();
+                    parity_check = RngParityCheck(LANGUAGE);
+                    other_method_hits = 0;
+                    last_hits.clear();
+                    target_advances = found.advances;
+                    target_result = AdvRngWildSearcher(
+                        TARGET_SEED, target_advances, ENCOUNTER_SLOTS, RNG_METHOD
+                    ).generate_pokemon(SUPER_ROD);
+                    RNG_TARGET.set_target(target_result);
+                    log_target_pokemon(env.console, target_result);
+                    continue;
+                }
+            }
             env.log("Checking for nonshiny target hit...");
-            if (have_hit_target(TARGET_SEED, ADVANCES, calibration_history.results.back())){
+            if (have_hit_target(TARGET_SEED, target_advances, calibration_history.results.back())){
                 stats.nonshiny++;
-                const std::vector<AdvRngMethod> methods = methods_on_target(TARGET_SEED, ADVANCES, last_hits);
+                const std::vector<AdvRngMethod> methods = methods_on_target(TARGET_SEED, target_advances, last_hits);
                 if (methods.empty() || std::find(methods.begin(), methods.end(), TARGET_METHOD) != methods.end()){
                     env.log("Target Hit!");
                     finish_message = nonshiny_hit_message();
+                    if (WANT_ITEM && holds_item){
+                        finish_message = "The target was hit, and it holds an item.";
+                        if (!target_items.common.empty() && !target_items.rare.empty()){
+                            finish_message += " The program does not see which one: " + target_items.common + " or " + target_items.rare + ".";
+                        }
+                    }
                     env.log(finish_message, COLOR_ORANGE);
                     break;
                 }
@@ -463,8 +659,8 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             }else{
                 env.log("Missed target.");
             }
-            if (parity_check.out_of_reach(calibration_history, ADVANCES)){
-                finish_message = out_of_reach_message(ADVANCES);
+            if (parity_check.out_of_reach(calibration_history, target_advances)){
+                finish_message = out_of_reach_message(target_advances);
                 env.log(finish_message, COLOR_RED);
                 break;
             }
@@ -495,7 +691,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         uint64_t advances_radius = get_advances_radius(env.console, calibration_history, INITIAL_ADVANCES_RADIUS);
 
         if (calibration_history.results.size() > 0){
-            calibrations = get_calibrations(env.console, calibration_history, SEED_VALUES, SEED_POSITION, ADVANCES);
+            calibrations = get_calibrations(env.console, calibration_history, SEED_VALUES, SEED_POSITION, target_advances);
         }else{
             calibrations = initial_calibrations;
         }
@@ -513,7 +709,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             apply_seed_bump(calibrations, uncertain_history);
         }
 
-        uint64_t ingame_advances = ADVANCES - CONTINUE_SCREEN_FRAMES;
+        uint64_t ingame_advances = target_advances - CONTINUE_SCREEN_FRAMES;
 
         RngTimings timings = prepare_timings(
             env.console, TARGET,
@@ -609,8 +805,13 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             break;
         }
 
-        go_to_summary(env.console, context, 0, safari_zone ? StartMenuContext::SAFARI_ZONE : StartMenuContext::STANDARD);
+        const StartMenuContext menu_context = safari_zone ? StartMenuContext::SAFARI_ZONE : StartMenuContext::STANDARD;
+        if (WANT_ITEM){
+            holds_item = last_party_pokemon_holds_item(env.console, context, LANGUAGE, menu_context);
+        }
+        go_to_summary(env.console, context, 0, menu_context);
         AdvObservedPokemon pokemon = read_summary(env.console, context, LANGUAGE, SPECIES_LIST);
+        last_species = pokemon.species;
         const RngStats* species_stats = frlg_rng_stats().get_nothrow(pokemon.species);
         if (species_stats == nullptr){
             env.log("Failed to load base stats for species: \"" + pokemon.species + "\"", COLOR_RED);
@@ -635,11 +836,11 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Any, safari_zone,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){
-                const std::vector<AdvRngState> all_hits = get_wild_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius, gender_threshold, SUPER_ROD);
+                const std::vector<AdvRngState> all_hits = get_wild_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, target_advances, advances_radius, gender_threshold, SUPER_ROD);
                 //  Several advances can give the target itself. That is a hit, whichever of them it was.
-                const std::vector<AdvRngState> hits = only_target_hits(all_hits, searcher, TARGET_SEED, ADVANCES, target_result, SUPER_ROD);
+                const std::vector<AdvRngState> hits = only_target_hits(all_hits, searcher, TARGET_SEED, target_advances, target_result, SUPER_ROD);
                 if (hits.size() < all_hits.size()){
-                    env.log("Only the target itself fits. More than one advance gives it: counted as a hit on " + std::to_string(ADVANCES) + ".");
+                    env.log("Only the target itself fits. More than one advance gives it: counted as a hit on " + std::to_string(target_advances) + ".");
                 }
                 return hits;
             },

@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: a game of the phone in a window on this computer.",
+ "@quality": "machine translation",
+ "<b>Experimental:</b> new, and not tried on a PC yet. Stay with it the first time, and tell us how it goes.<br><b>A program that plays for you is most likely against the rules of Arknights</b> and can get the account suspended: use a spare account, at your own risk.<br><b>What it needs:</b> Windows, with the English version of Arknights open and signed in: its PC version, or the one in Google Play Games on PC. Its standard home screen (no other theme), in a window of 1280x720 or larger. Arknights: Endfield is another game, and is not played.<br><b>It never spends</b> Originite Prime, Orundum or money.": "<b>实验性：</b>新功能，还没有在电脑上试过。第一次使用时请在旁边看着，并告诉我们结果。<br><b>代你游玩的程序很可能违反 Arknights 的规则</b>，账号可能会被封禁：请使用小号，风险自负。<br><b>需要：</b>Windows，以及已打开并登录的英文版 Arknights：它的 PC 版，或 PC 版 Google Play Games 中的版本。主界面须为标准主题（不用其他主题），窗口为 1280x720 或更大。Arknights: Endfield 是另一款游戏，不会游玩。<br><b>它绝不会花费</b> Originite Prime、Orundum 或金钱。",
+ "<b>Where the game runs:</b>": "<b>游戏在哪里运行：</b>",
+ "Android phone, over USB": "Android 手机，通过 USB",
+ "A window on this computer (Windows, experimental)": "此电脑上的窗口（Windows，实验性）",
+ "<b>The window of the game:</b><br>Its title. Empty: the window that has the name of the game.": "<b>游戏的窗口：</b><br>窗口的标题。留空：与游戏同名的窗口。",
+ "<b>Choose the window:</b><br>Open the game first.": "<b>选择窗口：</b><br>请先打开游戏。",
+ "Show the open windows": "显示已打开的窗口",
+ "<b>The mouse is taken while it plays:</b> the program clicks in the window of the game with the mouse of this computer, so that window has to stay visible and in front. Move the mouse yourself, or press Stop, and the program ends. When another window comes to the front, the program waits and clicks nothing.<br><b>Not with an anti-cheat:</b> before the first click the program looks at the names of the files in the folder of the game and of what runs on this computer. When a known anti-cheat is among them, or when it cannot look, it does not play. The rules of a game may forbid a program all the same.": "<b>游玩时会占用鼠标：</b>程序用此电脑的鼠标在游戏窗口中点击，所以该窗口必须保持可见并位于最前面。你自己移动鼠标或按下“停止”，程序就会结束。有其他窗口来到前面时，程序会等待，不点击任何东西。<br><b>有反作弊时不游玩：</b>第一次点击之前，程序会查看游戏文件夹中的文件名，以及此电脑上正在运行的程序的名称。如果其中有已知的反作弊，或者无法查看，程序就不会游玩。即便如此，游戏的规则仍可能禁止使用程序。",
+ "A game in a window of this computer is played on Windows only. Choose the Android phone.": "此电脑窗口中的游戏只能在 Windows 上游玩。请选择 Android 手机。"
+}

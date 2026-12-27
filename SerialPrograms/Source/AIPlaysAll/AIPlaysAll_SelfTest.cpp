@@ -160,6 +160,7 @@
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_PokemonDS.h"
+#include "AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll_Setup.h"
@@ -414,6 +415,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool ds_ok = false;
             bool ds_games_ok = false;
             bool rse_ok = false;
+            bool xy_ok = false;
             bool android_ok = false;
             bool forza_ok = false;
             bool xd_ok = false;
@@ -455,6 +457,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool ds_games = listed_game.name == "Nintendo DS games";
                 //  Shiny Jirachi plays Ruby and Sapphire on a GameCube.
                 const bool rse = listed_game.name.endsWith(" Ruby, Sapphire, and Emerald");
+                const bool xy = listed_game.name == ThreeDS::XY_LIST_NAME;
                 const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
                 //  A game of the PC with a program of its own: AI Plays, Drive on its own and Macro.
                 const bool forza = listed_game.name == "Forza Horizon";
@@ -503,6 +506,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     ds_games_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"3ds", "steam"};
                 }else if (rse){
                     rse_ok = listed_game.consoles == QStringList{"switch", "switch2", "retro"};
+                }else if (xy){
+                    xy_ok = listed_game.programs == (int)ThreeDS::xy_program_count() && only("3ds");
                 }else if (LATER.count(listed_game.name) != 0){
                     if (listed_game.programs == 2 && only(LATER.at(listed_game.name))){
                         later_ok++;
@@ -518,7 +523,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (game_is_for_console(listed_game, "mgba")){
                     //  The built-in emulator needs no console: under "Game Boy" for
                     //  who has none, and with the games of both Switches.
-                    if (listed_game.programs == 2 && listed_game.consoles == QStringList{"switch", "switch2", "mgba"}){
+                    //  AI Plays and Macro, and for Gold, Silver and Crystal the three shiny hunts.
+                    const bool gsc = listed_game.name.endsWith(" Gold, Silver, and Crystal");
+                    if (listed_game.programs == (gsc ? 5 : 2) && listed_game.consoles == QStringList{"switch", "switch2", "mgba"}){
                         game_boy_ok++;
                     }
                 }else{
@@ -531,7 +538,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !ds_ok || !ds_games_ok || !rse_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !xy_ok || !ds_ok || !ds_games_ok || !rse_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
             }
@@ -543,6 +550,18 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             if (phone_ok != (int)PhoneGame::own_lists().size()){
                 failed++;
                 logger.log("UI test: a game of the phone is not in a tile of its own under the phone", COLOR_RED);
+            }
+            //  A game with AI Plays only: a tile, or a choice of Other Games. Not both, and not neither.
+            for (ClaudePlays::GameId id : ClaudePlays::all_games()){
+                if (!ClaudePlays::has_only_claude_plays(id)){
+                    continue;
+                }
+                const QString title = QString::fromStdString(ClaudePlays::game_profile(id).title);
+                const bool tile = std::any_of(listed.begin(), listed.end(), [&](const HomeGame& game){ return game.name == title; });
+                if (tile == ClaudePlays::is_other_games_choice(id)){
+                    failed++;
+                    logger.log("UI test: " + title.toStdString() + (tile ? " has a tile and is in Other Games too" : " has no tile and is not in Other Games"), COLOR_RED);
+                }
             }
         }
         //  The Wii U: the symbols to pair, as typed, and a touch on Claude's

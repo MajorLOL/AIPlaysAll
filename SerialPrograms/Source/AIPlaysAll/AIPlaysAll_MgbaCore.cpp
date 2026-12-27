@@ -35,14 +35,18 @@ void MgbaCore::count_from(uint64_t){}
 void MgbaCore::set_keys(uint16_t){}
 uint16_t MgbaCore::keys() const{ return 0; }
 void MgbaCore::run_frame(){}
+void MgbaCore::skip_pictures(int){}
 void MgbaCore::copy_frame(uint32_t* pixels) const{
     for (size_t c = 0; c < GBA_WIDTH * GBA_HEIGHT; c++){
         pixels[c] = 0xff000000u;
     }
 }
 std::vector<uint8_t> MgbaCore::read(uint32_t, size_t bytes) const{ return std::vector<uint8_t>(bytes, 0); }
+std::vector<uint8_t> MgbaCore::read_bank(uint32_t, size_t bytes, int) const{ return std::vector<uint8_t>(bytes, 0); }
 std::string MgbaCore::save_state(const std::string&){ return NOT_BUILT; }
 std::string MgbaCore::load_state(const std::string&){ return NOT_BUILT; }
+std::vector<uint8_t> MgbaCore::save_state_bytes(){ return std::vector<uint8_t>(); }
+bool MgbaCore::load_state_bytes(const std::vector<uint8_t>&){ return false; }
 std::vector<uint8_t> MgbaCore::save_data() const{ return std::vector<uint8_t>(); }
 void MgbaCore::reset(){}
 
@@ -322,6 +326,13 @@ void MgbaCore::run_frame(){
         m_data->core->runFrame(m_data->core);
     }
 }
+void MgbaCore::skip_pictures(int frames){
+    if (m_data->loaded){
+        mCore* const core = m_data->core;
+        mCoreConfigSetIntValue(&core->config, "frameskip", frames);
+        core->reloadConfigOption(core, "frameskip", nullptr);
+    }
+}
 
 void MgbaCore::copy_frame(uint32_t* pixels) const{
     const std::vector<color_t>& video = m_data->video;
@@ -344,12 +355,15 @@ void MgbaCore::copy_frame(uint32_t* pixels) const{
 }
 
 std::vector<uint8_t> MgbaCore::read(uint32_t address, size_t bytes) const{
+    return read_bank(address, bytes, -1);
+}
+std::vector<uint8_t> MgbaCore::read_bank(uint32_t address, size_t bytes, int bank) const{
     std::vector<uint8_t> ret(bytes, 0);
     if (!m_data->loaded){
         return ret;
     }
-    int segment = -1;
-    if (address > 0xffff && m_data->core->platform(m_data->core) == mPLATFORM_GB){
+    int segment = bank;
+    if (segment < 0 && address > 0xffff && m_data->core->platform(m_data->core) == mPLATFORM_GB){
         //  A bank by its number (MgbaLink::banked_address()).
         segment = (int)(address >> 16) - 1;
         address &= 0xffff;
@@ -383,6 +397,21 @@ std::string MgbaCore::load_state(const std::string& file){
     const bool ok = mCoreLoadStateNamed(m_data->core, vf, SAVESTATE_ALL);
     vf->close(vf);
     return ok ? std::string() : "libmgba could not load the state " + file + ".";
+}
+std::vector<uint8_t> MgbaCore::save_state_bytes(){
+    std::vector<uint8_t> state;
+    if (m_data->loaded){
+        state.resize(m_data->core->stateSize(m_data->core));
+        if (!m_data->core->saveState(m_data->core, state.data())){
+            state.clear();
+        }
+    }
+    return state;
+}
+bool MgbaCore::load_state_bytes(const std::vector<uint8_t>& state){
+    return m_data->loaded &&
+        state.size() == m_data->core->stateSize(m_data->core) &&
+        m_data->core->loadState(m_data->core, state.data());
 }
 
 std::vector<uint8_t> MgbaCore::save_data() const{

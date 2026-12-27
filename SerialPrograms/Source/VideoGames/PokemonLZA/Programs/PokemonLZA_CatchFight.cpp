@@ -1,0 +1,163 @@
+/*  PokemonLZA - Catch Fight
+ *
+ *  From: https://github.com/MajorLOL/AIPlaysAll
+ *
+ */
+
+#include <algorithm>
+#include "Common/Cpp/Exceptions.h"
+#include "CommonTools/Async/InferenceRoutines.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
+#include "VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_RunFromBattleDetector.h"
+#include "VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.h"
+#include "VideoGames/PokemonLZA/Options/PokemonLZA_BattleAIOption.h"
+#include "PokemonLZA_CatchFight.h"
+#include "PokemonLZA_TrainerBattle.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLZA{
+
+using namespace std::chrono_literals;
+
+
+const char* to_string(FightEnd end){
+    switch (end){
+    case FightEnd::AFTER_BALL:  return "the fight ended after a ball";
+    case FightEnd::LOST:        return "the fight ended without a ball";
+    case FightEnd::NEVER_BEGAN: return "the fight did not begin";
+    case FightEnd::STUCK:       return "neither the battle nor the city came back";
+    case FightEnd::TIME_UP:     return "the fight took too long";
+    }
+    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Unknown end of a fight.");
+}
+
+
+FightEnd fight_and_catch(const CatchFightHooks& hooks, size_t misses_before_ball){
+    if (!hooks.wait_for_battle()){
+        return FightEnd::NEVER_BEGAN;
+    }
+    size_t misses = 0;
+    bool left_battle = false;
+    while (!hooks.time_is_up()){
+        switch (hooks.look()){
+        case FightScreen::BATTLE:
+            break;
+        case FightScreen::OVERWORLD:
+            //  Between two phases of Zygarde the battle can be gone for a moment.
+            if (left_battle){
+                return FightEnd::LOST;
+            }
+            left_battle = true;
+            hooks.wait_a_moment();
+            continue;
+        case FightScreen::NOTHING:
+            return FightEnd::STUCK;
+        }
+        left_battle = false;
+
+        if (hooks.attack()){
+            misses = 0;
+            continue;
+        }
+        misses++;
+        if (misses < misses_before_ball){
+            continue;
+        }
+        misses = 0;
+
+        hooks.throw_ball();
+        switch (hooks.look_after_ball()){
+        case FightScreen::BATTLE:
+            break;
+        case FightScreen::OVERWORLD:
+            return FightEnd::AFTER_BALL;
+        case FightScreen::NOTHING:
+            return FightEnd::STUCK;
+        }
+    }
+    return FightEnd::TIME_UP;
+}
+
+
+namespace{
+
+FightScreen mash_until_known(
+    ConsoleHandle& console, ProControllerContext& context,
+    Button button, Milliseconds limit
+){
+    //  The party can show in a battle too: the battle comes first.
+    RunFromBattleWatcher battle_menu(COLOR_GREEN, &console.overlay(), 10ms);
+    OverworldPartySelectionWatcher overworld(COLOR_WHITE, &console.overlay(), 300ms);
+    context.wait_for_all_requests();
+    const int ret = run_until<ProControllerContext>(
+        console, context,
+        [&](ProControllerContext& scope){
+            pbf_mash_button(scope, button, limit);
+        },
+        {battle_menu, overworld}
+    );
+    context.wait_for_all_requests();
+    switch (ret){
+    case 0:  return FightScreen::BATTLE;
+    case 1:  return FightScreen::OVERWORLD;
+    default: return FightScreen::NOTHING;
+    }
+}
+
+}  // namespace
+
+
+FightEnd fight_and_catch(
+    ProgramEnvironment& env, ConsoleHandle& console, ProControllerContext& context,
+    BattleAIOption& battle_ai, const BallThrowOptions& ball,
+    size_t misses_before_ball, Milliseconds time_limit
+){
+    TrainerBattleState battle_state(battle_ai);
+    WallClock deadline = WallClock::max();
+    const FightEnd end = fight_and_catch(CatchFightHooks{
+        .wait_for_battle = [&]{
+            RunFromBattleWatcher battle_menu(COLOR_GREEN, &console.overlay(), 10ms);
+            context.wait_for_all_requests();
+            const int ret = run_until<ProControllerContext>(
+                console, context,
+                [](ProControllerContext& scope){
+                    pbf_mash_button(scope, BUTTON_A, 90s);
+                },
+                {battle_menu}
+            );
+            context.wait_for_all_requests();
+            deadline = current_time() + time_limit;
+            return ret == 0;
+        },
+        .look = [&]{
+            return mash_until_known(console, context, BUTTON_B, 60s);
+        },
+        .attack = [&]{
+            return battle_state.attempt_one_attack(env, console, context);
+        },
+        .throw_ball = [&]{
+            console.log_info("Nothing to lock on to: throwing a ball.");
+            console.overlay().add_log("Throwing a Ball");
+            throw_ball(context, ball);
+        },
+        .look_after_ball = [&]{
+            return mash_until_known(console, context, BUTTON_A, 60s);
+        },
+        .wait_a_moment = [&]{
+            context.wait_for(5s);
+        },
+        .time_is_up = [&]{
+            return current_time() >= deadline;
+        },
+    }, misses_before_ball);
+    console.log_info(std::string("The catch: ") + to_string(end) + ".");
+    return end;
+}
+
+
+
+}
+}
+}

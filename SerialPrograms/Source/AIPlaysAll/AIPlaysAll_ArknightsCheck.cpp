@@ -12,6 +12,8 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "AIPlaysAll_ArknightsPlay.h"
 #include "AIPlaysAll_ArknightsRecruit.h"
+#include "AIPlaysAll_ArknightsOperators.h"
+#include "AIPlaysAll_ArknightsWorkshop.h"
 #include "AIPlaysAll_PhoneGamePretend.h"
 
 namespace PokemonAutomation{
@@ -928,6 +930,8 @@ public:
 void add_tests_Arknights(UnitTestDatabase& database){
     database.add<Test_ArknightsRecruit>();
     database.add<Test_ArknightsPlay>();
+    add_tests_ArknightsWorkshop(database);
+    add_tests_ArknightsOperators(database);
 }
 
 
