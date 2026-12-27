@@ -4,7 +4,9 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The tile of Arknights: a daily round, a stage again and again with the
- *  game's own Auto Deploy, and Recruit. How they play: AIPlaysAll_ArknightsPlay.h.
+ *  game's own Auto Deploy, Recruit, and a list of the player's operators (how
+ *  they play: AIPlaysAll_ArknightsPlay.h), and AI Plays for what is new each
+ *  time (AIPlaysAll_ArknightsAI.h).
  *
  *  Experimental: not tried on a phone yet.
  *

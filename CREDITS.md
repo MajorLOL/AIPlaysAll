@@ -58,7 +58,11 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
 - **ArknightsAutoHelper and arknights-macro**: where the buttons without words are in Arknights
 
-  From [ninthDevilHAUNSTER/ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), MIT, Copyright (c) 2019 ShaoBaoBaoEr (`ArknightsAutoHelper-MIT.txt`), and [aynh/arknights-macro](https://github.com/aynh/arknights-macro), MIT, Copyright (c) 2024 Ahmad Yasser (`arknights-macro-MIT.txt`). A few places on the screen in `AIPlaysAll_ArknightsPlay.cpp` follow theirs (the tick of a recruitment, the arrows of its hours, the first friend's base); the program itself is AIPlaysAll's own. Their pictures are not here.
+  From [ninthDevilHAUNSTER/ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), MIT, Copyright (c) 2019 ShaoBaoBaoEr (`ArknightsAutoHelper-MIT.txt`), and [aynh/arknights-macro](https://github.com/aynh/arknights-macro), MIT, Copyright (c) 2024 Ahmad Yasser (`arknights-macro-MIT.txt`). A few places on the screen in `AIPlaysAll_ArknightsPlay.cpp` follow theirs (the tick of a recruitment, the arrows of its hours, the first friend's base), and `AIPlaysAll_ArknightsWorkshop.cpp` finds the Workshop with ArknightsAutoHelper's layout of the Base; the program itself is AIPlaysAll's own. Their pictures are not here.
+
+- **Arknights-Tile-Pos**: where the tiles of a battle of Arknights are on the screen, and the maps of its stages
+
+  From [yuanyan3060/Arknights-Tile-Pos](https://github.com/yuanyan3060/Arknights-Tile-Pos), commit `dda195df`, MIT, Copyright (c) 2022 yuanyan3060 (`Arknights-Tile-Pos-MIT.txt`). `AIPlaysAll_ArknightsMap.cpp` works out a tile with the camera that it describes, and `Resources/arknights-maps.txt` was made from its `levels.json` (size, camera and the high tiles of 483 stages). Its four example pictures were used once, to check the places, and are not here.
 
 - **island-finder**: how the Island Finder for Animal Crossing: New Horizons reads the maps and gets to them
 

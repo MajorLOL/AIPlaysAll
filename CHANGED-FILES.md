@@ -53,7 +53,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 8 | 26 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 15 | 47 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 13 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLZA` | 150 | 61 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonLZA` | 186 | 74 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 29 | 18 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 16 | 98 | 0 |
@@ -565,6 +565,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-esp32s3.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-pico.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/widgets.qss`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/arknights-maps.txt`, `Resources/lang/*/arknights-ai.json`, `arknights-operators.json`, `arknights-script.json`, `arknights-workshop.json`, `discord-live-log.json`, `endfield.json`, `phone-game-window.json`, `docs/ARKNIGHTS-SCRIPTS.md` (27 December 2026)
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Arknights-Tile-Pos-MIT.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/TutorialFilms.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/make_films.sh`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/tutorial_audio.py`
@@ -1057,6 +1059,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/MysteryGift/`, `Inference/PokemonLZA_MysteryGiftScreens.*` (the free Vivillon, 27 December 2026)
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Options/PokemonLZA_RouteTable.*`, `Programs/PokemonLZA_RouteRunner.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_PartySelection.*`, `Programs/PokemonLZA_Programs_Tests.*`, `Programs/Farming/PokemonLZA_FlavorPowerMatching.*`, `Programs/NonShinyHunting/PokemonLZA_SameRatings.*`, `Programs/ShinyHunting/PokemonLZA_ShinyHunt_OwnRoute.*`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Options/PokemonLZA_DonutBerriesOption.*`, `Programs/Farming/PokemonLZA_DonutMaker.*`, `Programs/Farming/PokemonLZA_RestaurantFarmer.*`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.*`, `Programs/ShinyHunting/PokemonLZA_BeldumHunter.cpp`, `PokemonLZA_ShinyHunt_HyperspaceHunter.cpp`, `PokemonLZA_ShuttleRun.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleFarmer.*`, `PokemonLZA_RoyaleRun.*`, `PokemonLZA_RoyaleRun_Tests.*`, `Programs/NonShinyHunting/PokemonLZA_NewSpeciesFinder.*`, `PokemonLZA_NewSpeciesSearch.*`, `PokemonLZA_NewSpeciesSearch_Tests.*`, `Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.*`, `PokemonLZA_ProfileClaims.*`, `PokemonLZA_ProfileClaims_Tests.*`, `Inference/PokemonLZA_LockTargetPlate.*` (Royale, new species and the Vivillon for each user, 27 December 2026)
 
 ## The AutoStory of Sword and Shield (experimental, 24 December 2026)
 
@@ -1798,6 +1803,40 @@ AIPlaysAll's own:
 ## Shiny Jirachi, the Celebi of Colosseum, and a 3DS or DS with boards built in (27 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_PokemonAgetoCelebi.cpp`, `AIPlaysAll_PokemonAgetoCelebi.h`, `AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h`, `AIPlaysAll_PokemonWishmaker.cpp`, `AIPlaysAll_PokemonWishmaker.h`, `AIPlaysAll_PokemonWishmakerPrograms.cpp`, `AIPlaysAll_PokemonWishmakerPrograms.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AntiCheat.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AntiCheat.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsAI.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsAI.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattle.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattle.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattleCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattleTools.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsBattleTools.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsFight.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsMap.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsMap.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsOperators.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsOperators.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsOperatorsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsScript.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsScript.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshopCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DiscordLog.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DiscordLog.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DiscordLog_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Endfield.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Endfield.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGameWindow_Test.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhonePlay.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhonePlayCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WindowMouse.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WindowMouse.h`
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/Poke-Controller-Modified-Extension-MIT.txt`, `Resources/lang/*/jirachi-celebi-ds.json`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_WindowVideo.cpp`, `AIPlaysAll_WindowVideo.h`, `ClaudePlays/ClaudePlays_Games.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp` (a line each)

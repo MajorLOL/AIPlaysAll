@@ -33,9 +33,10 @@ BeldumHunter_Descriptor::BeldumHunter_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonLZA:ShinyHunt-Beldum",
         STRING_POKEMON + " LZA", "Shiny Hunt - Beldum",
-        "Programs/PokemonLZA/BeldumHunter.html",
-        "Repeatedly enter Lysandre Labs to shiny hunt Beldum.",
-        PanelQualityStanding::OFFICIAL,
+        "",
+        "Repeatedly enter Lysandre Labs to shiny hunt Beldum. Save in front of the opening to the labs, facing it. "
+        "It passes Noivern, Houndour and Houndoom on the way.",
+        PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::VIDEO_AUDIO,
         AllowCommandsWhenRunning::DISABLE_COMMANDS
@@ -184,11 +185,13 @@ void BeldumHunter::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     * This can also hunt Noivern, Houndour, and Houndoom.
     */
 
+    size_t errors_in_a_row = 0;
     while (true){
         env.update_stats();
         send_program_status_notification(env, NOTIFICATION_STATUS);
         try{
             bool shiny_found = run_iteration(env, context);
+            errors_in_a_row = 0;
             if (shiny_found){
                 stats.shinies++;
                 env.update_stats();
@@ -202,6 +205,11 @@ void BeldumHunter::program(SingleSwitchProgramEnvironment& env, ProControllerCon
             }
         }catch (OperationFailedExceptionWithScreenshot& e){
             stats.errors++;
+            //  AIPlaysAll: a save in the wrong place never gets into the labs.
+            errors_in_a_row++;
+            if (errors_in_a_row >= 5){
+                throw;
+            }
             e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
 
             pbf_press_button(context, BUTTON_HOME, 160ms, 3000ms);

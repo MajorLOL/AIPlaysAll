@@ -7,7 +7,7 @@
 #ifndef PokemonAutomation_PokemonLZA_RestaurantFarmer_H
 #define PokemonAutomation_PokemonLZA_RestaurantFarmer_H
 
-//#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/ButtonOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
@@ -51,6 +51,9 @@ private:
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     SimpleIntegerOption<uint32_t> PERIODIC_SAVE;
+
+    //  AIPlaysAll
+    BooleanCheckBoxOption FIRST_POKEMON_EACH_ROUND;
 
     BattleAIOption BATTLE_AI;
 

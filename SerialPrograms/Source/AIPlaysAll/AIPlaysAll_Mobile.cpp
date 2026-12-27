@@ -4992,14 +4992,14 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 usb_can_play = usb_can_play && usb_info.features.contains(QString::fromLatin1(feature));
             }
             check(usb_can_play, "info on USB says what Auto play needs (" + usb_info.features.join(", ") + ")");
-            //  The other games that have programs of their own (Arknights, Azur Lane, Fate/Grand Order): listed, closed and started like
-            //  Pokemon GO, and no other app.
+            //  The other games that have programs of their own (Arknights, Azur Lane, Endfield, Fate/Grand Order): listed, closed and
+            //  started like Pokemon GO, and no other app.
             {
-                qputenv("FAKE_PACKAGES", "package:com.YoStarEN.AzurLane|package:com.android.settings|package:com.nianticlabs.pokemongo|package:com.YoStarEN.Arknights");
+                qputenv("FAKE_PACKAGES", "package:com.YoStarEN.AzurLane|package:com.android.settings|package:com.nianticlabs.pokemongo|package:com.YoStarEN.Arknights|package:com.gryphline.endfield.gp");
                 QStringList games;
                 usb_error.clear();
                 check(usb_info.features.contains("app_games") && usb_phone.app_games(games, &usb_error), "the installed games are asked for: " + usb_error);
-                check(games == QStringList({"com.nianticlabs.pokemongo", "com.YoStarEN.Arknights", "com.YoStarEN.AzurLane"}),
+                check(games == QStringList({"com.nianticlabs.pokemongo", "com.YoStarEN.Arknights", "com.YoStarEN.AzurLane", "com.gryphline.endfield.gp"}),
                     "every game that has a program, and nothing else (" + games.join(", ") + ")");
                 QStringList go;
                 check(usb_phone.app_list(go, &usb_error) && go == QStringList{"com.nianticlabs.pokemongo"}, "and Pokemon GO's own list is only its own (" + go.join(", ") + ")");
@@ -5009,7 +5009,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 check(usb_phone.app_end("com.YoStarEN.Arknights", &usb_error) && usb_phone.app_stop("com.aniplex.fategrandorder.en", &usb_error),
                     "and closed: " + usb_error);
                 check(!usb_phone.app_stop("com.android.settings", &usb_error) && !usb_phone.app_start("com.YoStarEN.AzurLane; reboot", &usb_error)
-                        && !usb_phone.app_start("com.YoStarEN.AzurLane2", &usb_error),
+                        && !usb_phone.app_start("com.YoStarEN.AzurLane2", &usb_error) && !usb_phone.app_start("com.gryphline.endfield.gp.x", &usb_error),
                     "an app without a program and a name that could be a command are refused (" + usb_error + ")");
             }
             usb_error.clear();

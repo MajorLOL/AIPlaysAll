@@ -107,12 +107,19 @@
 #include "AIPlaysAll/AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
+#include "AIPlaysAll/AIPlaysAll_AntiCheat.h"
+#include "AIPlaysAll/AIPlaysAll_PhonePlay.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
+#include "AIPlaysAll/AIPlaysAll_PhoneGameWindow.h"
+#include "AIPlaysAll/AIPlaysAll_ArknightsAI.h"
+#include "AIPlaysAll/AIPlaysAll_ArknightsBattle.h"
 #include "AIPlaysAll/AIPlaysAll_ArknightsPlay.h"
+#include "AIPlaysAll/AIPlaysAll_Endfield.h"
 #include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
+#include "AIPlaysAll/AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchPi.h"
@@ -317,13 +324,20 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSPokemon(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
+    AIPlaysAll::add_tests_AntiCheat(ret);
+    AIPlaysAll::Android::add_tests_PhonePlay(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);
+    AIPlaysAll::PhoneGame::add_tests_PhoneGameWindow(ret);
     AIPlaysAll::Arknights::add_tests_Arknights(ret);
+    AIPlaysAll::Arknights::add_tests_ArknightsAI(ret);
+    AIPlaysAll::Arknights::add_tests_ArknightsBattle(ret);
+    AIPlaysAll::Endfield::add_tests_Endfield(ret);
     AIPlaysAll::AzurLane::add_tests_AzurLane(ret);
     AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
+    AIPlaysAll::DiscordLog::add_tests_DiscordLog(ret);
     AIPlaysAll::add_tests_SwitchPi(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::Twitch::add_tests_TwitchRaidVote(ret);

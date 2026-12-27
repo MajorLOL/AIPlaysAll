@@ -280,7 +280,8 @@ private:
         }
         m_skipped = false;
         const bool large = (int64_t)frame.width() * frame.height() > MANY_PIXELS;
-        m_next_picture = large ? now + LARGE_WINDOW_EVERY : WallClock::min();
+        const std::chrono::milliseconds every = std::max(m_source.m_every, large ? LARGE_WINDOW_EVERY : std::chrono::milliseconds(0));
+        m_next_picture = every.count() > 0 ? now + every : WallClock::min();
 
         if (frame.size() != m_size || now >= m_next_measure){
             m_next_measure = now + MEASURE_EVERY;
@@ -337,7 +338,7 @@ private:
             m_told_asked = false;
         }
         m_last = VideoSnapshot(std::move(picture), now);
-        m_source.publish(m_last);
+        m_source.publish(m_last, m_view);
     }
 
     ImageRGB32 make_picture(
@@ -349,7 +350,9 @@ private:
         PictureBox window{0, 0, raw.width, raw.height};
         //  Windows.Graphics.Capture gives the whole window, in this format; the
         //  older way of Windows (BGRX) only what the program draws in it.
-        if (m_place && !m_place->minimized && format == QVideoFrameFormat::Format_RGBX8888){
+        const bool whole = format == QVideoFrameFormat::Format_RGBX8888;
+        bool known = !whole;
+        if (m_place && !m_place->minimized && whole){
             const WindowBorders& borders = m_place->borders;
             const PictureBox inside{
                 borders.left, borders.top,
@@ -358,11 +361,16 @@ private:
             };
             if (!inside.empty()){
                 window = inside;
+                known = m_place->width > 0;
             }
         }
         part = m_source.m_black_bars && whole_windows.load(std::memory_order_relaxed) == 0
             ? m_bars.look(raw, window, now)
             : window;
+        m_view = View{
+            known ? m_handle : nullptr, window.width, window.height,
+            {part.x - window.x, part.y - window.y, part.width, part.height}
+        };
         return put_on_canvas(raw, part, m_source.m_resolution.width, m_source.m_resolution.height);
     }
 
@@ -409,7 +417,7 @@ private:
             return;
         }
         m_last.timestamp = now;
-        m_source.publish(m_last);
+        m_source.publish(m_last, m_view);
     }
 
 private:
@@ -437,6 +445,7 @@ private:
     PictureBox m_part;
     BlackBars m_bars;
     VideoSnapshot m_last;
+    View m_view;
 };
 
 
@@ -586,12 +595,15 @@ private:
 
 
 
-VideoSource_Window::VideoSource_Window(Logger& logger, std::string title, Resolution resolution, bool black_bars)
+VideoSource_Window::VideoSource_Window(
+    Logger& logger, std::string title, Resolution resolution, bool black_bars, std::chrono::milliseconds every
+)
     : VideoSource(logger, false)
     , m_logger(logger)
     , m_title(std::move(title))
     , m_resolution(resolution == Resolution(1280, 720) ? resolution : Resolution(1920, 1080))
     , m_black_bars(black_bars)
+    , m_every(every)
     , m_state(m_title.empty() ? State::NOT_CHOSEN : State::WAITING)
 {
     m_formats[{1920, 1080}][VideoFormat::OTHER] = {60};
@@ -637,10 +649,17 @@ VideoSnapshot VideoSource_Window::snapshot_recent_nonblocking(WallClock min_time
     return m_last;
 }
 
-void VideoSource_Window::publish(const VideoSnapshot& snapshot){
+VideoSnapshot VideoSource_Window::snapshot_with_view(View& view){
+    std::lock_guard<Mutex> lg(m_lock);
+    view = m_view;
+    return m_last;
+}
+
+void VideoSource_Window::publish(const VideoSnapshot& snapshot, const View& view){
     {
         std::lock_guard<Mutex> lg(m_lock);
         m_last = snapshot;
+        m_view = view;
     }
     m_state.store(State::SHOWN, std::memory_order_release);
 
@@ -662,6 +681,7 @@ void VideoSource_Window::no_picture(State state){
     {
         std::lock_guard<Mutex> lg(m_lock);
         m_last = VideoSnapshot();
+        m_view = View();
     }
     m_state.store(state, std::memory_order_release);
 }

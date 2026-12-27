@@ -65,6 +65,7 @@ private:
     DonutBerriesTable BERRIES;
     SimpleIntegerOption<uint16_t> MAX_KEEPERS;
     FlavorPowerTable FLAVOR_POWERS;
+    UnwantedFlavorPowerTable UNWANTED_POWERS;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_DONUT_FOUND;

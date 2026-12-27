@@ -1023,11 +1023,11 @@ const QRegularExpression& app_package(){
     static const QRegularExpression re("^com\\.nianticlabs\\.pokemongo[A-Za-z0-9._]{0,60}\\z");
     return re;
 }
-//  The other games that AIPlaysAll has programs for: Arknights and Azur Lane (the English ones, whose words the programs read) and
-//  Fate/Grand Order (each region is an app of its own). The same list is in Mobile/agent (OTHER_GAMES).
+//  The other games that AIPlaysAll has programs for: Arknights and Azur Lane (the English ones, whose words the programs read),
+//  Arknights: Endfield and Fate/Grand Order (each region is an app of its own). The same list is in Mobile/agent (OTHER_GAMES).
 bool app_allowed(const QString& package){
     static const QRegularExpression others(
-        "^com\\.(YoStarEN\\.(Arknights|AzurLane)"
+        "^com\\.(YoStarEN\\.(Arknights|AzurLane)|gryphline\\.endfield\\.gp"
         "|(aniplex\\.fategrandorder|bilibili\\.fatego|komoe\\.fgomycard|netmarble\\.fgok)[A-Za-z0-9._]{0,40})\\z"
     );
     return app_package().match(package).hasMatch() || others.match(package).hasMatch();

@@ -22,6 +22,20 @@ using namespace PhoneGame;
 const char* const PACKAGE = "com.YoStarEN.Arknights";
 
 
+QPoint from_middle(const Screen& screen, double x, double y){
+    return QPoint(
+        std::clamp((int)std::lround(screen.width() / 2. + x * screen.height()), 0, std::max(0, screen.width() - 1)),
+        std::clamp((int)std::lround(y * screen.height()), 0, std::max(0, screen.height() - 1))
+    );
+}
+QPoint from_right(const Screen& screen, double x, double y){
+    return QPoint(
+        std::clamp((int)std::lround(screen.width() - x * screen.height()), 0, std::max(0, screen.width() - 1)),
+        std::clamp((int)std::lround(y * screen.height()), 0, std::max(0, screen.height() - 1))
+    );
+}
+
+
 namespace{
 
 
@@ -45,21 +59,6 @@ const Area HOURS_AREA{0.22, 0.24, 0.72, 0.41};
 const Area PERMITS{0.15, 0.86, 0.60, 1};
 const Area UNIT_LIMIT{0.8, 0.6, 1, 0.9};
 const Area NOTIFICATIONS{0, 0.80, 1, 1};
-
-//  A place that hangs on the middle or on the right edge, in parts of the height.
-QPoint from_middle(const Screen& screen, double x, double y){
-    return QPoint(
-        std::clamp((int)std::lround(screen.width() / 2. + x * screen.height()), 0, std::max(0, screen.width() - 1)),
-        std::clamp((int)std::lround(y * screen.height()), 0, std::max(0, screen.height() - 1))
-    );
-}
-QPoint from_right(const Screen& screen, double x, double y){
-    return QPoint(
-        std::clamp((int)std::lround(screen.width() - x * screen.height()), 0, std::max(0, screen.width() - 1)),
-        std::clamp((int)std::lround(y * screen.height()), 0, std::max(0, screen.height() - 1))
-    );
-}
-
 
 //  ---- The windows
 
@@ -225,6 +224,11 @@ bool potions_are_open(const Screen& screen){
     //  1 Originite Prime to recover 135 Sanity? (... times remaining today)" in the same place, with the same tick.
     return screen.says("consume these potions")
         && !screen.says("Spend") && !screen.says("to recover") && !screen.says("times remaining");
+}
+
+bool base_is_open(const Screen& screen){
+    return screen.find_any({"NOTIFICATION", "Backlog", "Building Mode"}, Area{0, 0, 1, 0.35}, Match::PART).has_value()
+        || (screen.has("Overview", Area{0, 0, 0.5, 0.35}) && place_of(screen) == Place::UNKNOWN);
 }
 
 std::optional<int> question_buttons(const QImage& picture){
@@ -1003,14 +1007,14 @@ int ArknightsPlayer::recruit(const RecruitOptions& options){
 
 //  ---- The daily round
 
-void ArknightsPlayer::collect_base(){
-    const auto in_base = [](const Screen& screen){
-        return screen.find_any({"NOTIFICATION", "Backlog", "Building Mode"}, Area{0, 0, 1, 0.35}, Match::PART).has_value()
-            || (screen.has("Overview", Area{0, 0, 0.5, 0.35}) && place_of(screen) == Place::UNKNOWN);
-    };
-    Screen base = open("Base", 90, in_base, "The Base");
+Screen ArknightsPlayer::open_base(){
+    open("Base", 90, base_is_open, "The Base");
     m_host.wait(2000);
-    base = look();
+    return look();
+}
+
+void ArknightsPlayer::collect_base(){
+    const Screen base = open_base();
     if (!press(base, {"NOTIFICATION", "Backlog"}, Area{0.6, 0, 1, 0.35}, Match::PART, 2000)){
         //  The blue tab with the bell, which has its word painted on.
         m_host.tap(from_right(base, 0.07, 0.125));
@@ -1139,6 +1143,7 @@ void ArknightsPlayer::daily_round(const RoundOptions& options, QStringList& miss
         open_recruit();
         recruit(options.recruitment);
     });
+    one(!options.workshop.empty(), "Workshop", [&]{ run_workshop(options.workshop); });
     one(options.stage, "The most recent stage", [&]{
         open_recent_stage();
         try{

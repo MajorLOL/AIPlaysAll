@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: a game of the phone in a window on this computer.",
+ "@quality": "machine translation",
+ "<b>Experimental:</b> new, and not tried on a PC yet. Stay with it the first time, and tell us how it goes.<br><b>A program that plays for you is most likely against the rules of Arknights</b> and can get the account suspended: use a spare account, at your own risk.<br><b>What it needs:</b> Windows, with the English version of Arknights open and signed in: its PC version, or the one in Google Play Games on PC. Its standard home screen (no other theme), in a window of 1280x720 or larger. Arknights: Endfield is another game, and is not played.<br><b>It never spends</b> Originite Prime, Orundum or money.": "<b>実験的：</b>新しい機能で、まだPCでは試していません。初めて使うときはそばで見て、結果を教えてください。<br><b>代わりに遊ぶプログラムは、Arknightsの規約に反する可能性が非常に高く</b>、アカウントが停止されることがあります。サブアカウントを使い、自己責任で実行してください。<br><b>必要なもの：</b>Windowsと、開いてログイン済みの英語版Arknights。PC版、またはPC版Google Play Gamesのものです。ホーム画面は標準のもの（ほかのテーマではないもの）で、ウィンドウは1280x720以上にしてください。Arknights: Endfieldは別のゲームなので、プレイしません。<br>Originite Prime、Orundum、お金は<b>決して使いません</b>。",
+ "<b>Where the game runs:</b>": "<b>ゲームを動かす場所：</b>",
+ "Android phone, over USB": "Androidスマートフォン（USB接続）",
+ "A window on this computer (Windows, experimental)": "このPCのウィンドウ（Windows、実験的）",
+ "<b>The window of the game:</b><br>Its title. Empty: the window that has the name of the game.": "<b>ゲームのウィンドウ：</b><br>ウィンドウのタイトルです。空欄の場合は、ゲームと同じ名前のウィンドウを使います。",
+ "<b>Choose the window:</b><br>Open the game first.": "<b>ウィンドウの選択：</b><br>先にゲームを開いてください。",
+ "Show the open windows": "開いているウィンドウを表示",
+ "<b>The mouse is taken while it plays:</b> the program clicks in the window of the game with the mouse of this computer, so that window has to stay visible and in front. Move the mouse yourself, or press Stop, and the program ends. When another window comes to the front, the program waits and clicks nothing.<br><b>Not with an anti-cheat:</b> before the first click the program looks at the names of the files in the folder of the game and of what runs on this computer. When a known anti-cheat is among them, or when it cannot look, it does not play. The rules of a game may forbid a program all the same.": "<b>プレイ中はマウスを使います：</b>プログラムはこのPCのマウスでゲームのウィンドウをクリックするので、そのウィンドウは見える状態で一番手前に置いてください。自分でマウスを動かすか「停止」を押すと、プログラムは終了します。別のウィンドウが手前に来ると、プログラムは何もクリックせずに待ちます。<br><b>アンチチートがあるときはプレイしません：</b>最初のクリックの前に、ゲームのフォルダーにあるファイルの名前と、このPCで動いているものの名前を確認します。既知のアンチチートがある場合や、確認できない場合はプレイしません。それでもゲームの規約でプログラムが禁止されていることがあります。",
+ "A game in a window of this computer is played on Windows only. Choose the Android phone.": "このPCのウィンドウにあるゲームは、Windowsでのみプレイできます。Androidスマートフォンを選んでください。"
+}

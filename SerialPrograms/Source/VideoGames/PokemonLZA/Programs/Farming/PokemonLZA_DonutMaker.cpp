@@ -27,6 +27,7 @@
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_FastTravelNavigation.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_DonutBerrySession.h"
 #include "PokemonLZA_DonutMaker.h"
+#include "PokemonLZA_FlavorPowerMatching.h"
 
 // After pressing + to send the berries to Ansha:
 // - A white button dialog window, pressing A to clear
@@ -60,18 +61,21 @@ public:
     Stats()
         : matched(m_stats["Donuts Matched"])
         , kept(m_stats["Donuts Kept"])
+        , unwanted(m_stats["Unwanted Powers"])
         , resets(m_stats["Resets"])
         , errors(m_stats["Errors"])
     {
         // TODO: Add more stats here
         m_display_order.emplace_back("Donuts Matched");
         m_display_order.emplace_back("Donuts Kept");
+        m_display_order.emplace_back("Unwanted Powers", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Resets");
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
 
     std::atomic<uint64_t>& matched;
     std::atomic<uint64_t>& kept;
+    std::atomic<uint64_t>& unwanted;
     std::atomic<uint64_t>& resets;
     std::atomic<uint64_t>& errors;
 };
@@ -115,73 +119,9 @@ DonutMaker::DonutMaker()
     PA_ADD_OPTION(BERRIES);
     PA_ADD_OPTION(MAX_KEEPERS);
     PA_ADD_OPTION(FLAVOR_POWERS);
+    PA_ADD_OPTION(UNWANTED_POWERS);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
-}
-
-// Split flavor power notation into its individual tokens
-std::vector<std::string> get_flavor_power_tokens(const std::string& power_string){
-    std::vector<std::string> tokens;
-    size_t start = 0;
-    size_t end = power_string.find('-');
-    while (end != std::string::npos){
-        tokens.push_back(power_string.substr(start, end - start));
-        start = end + 1;
-        end = power_string.find('-', start);
-    }
-    tokens.push_back(power_string.substr(start));
-    return tokens;
-}
-
-// Check if all flavor tokens are in the donut flavor tokens
-// Apply some extra logic for "any" token and the special level tokens
-bool flavor_tokens_are_subset(const std::vector<std::string>& subset, const std::vector<std::string>& superset){
-    for (const std::string& token : subset){
-        if (token == "any"){
-            continue;
-        }
-        else if (token == "12"){
-            if (std::find(superset.begin(), superset.end(), "1") == superset.end() && std::find(superset.begin(), superset.end(), "2") == superset.end()){
-                return false;
-            }
-        }
-        else if (token == "23"){
-            if (std::find(superset.begin(), superset.end(), "2") == superset.end() && std::find(superset.begin(), superset.end(), "3") == superset.end()){
-                return false;
-            }
-        }
-        else if (std::find(superset.begin(), superset.end(), token) == superset.end()){
-            return false;
-        }
-    }
-    return true;
-}
-
-// Check if a donut matches an individual table entry. Each table entry has three target powers.
-bool donut_matches_powers(
-    SingleSwitchProgramEnvironment& env,
-    std::vector<std::string>& donut_powers,
-    const std::vector<std::string>& target_powers
-){
-    for (const std::string& target_power : target_powers){
-        // `target_power` can be a specific power like "item-power-berries-3" or a slug to match
-        // any possible power (or no power): "any-power-any".
-        std::vector<std::string> target_tokens = get_flavor_power_tokens(target_power);
-        bool matched = false;
-        for (const std::string& donut_power : donut_powers){
-            env.log_debug("Comparing target power " + target_power + " with donut power " + donut_power);
-            std::vector<std::string> donut_tokens = get_flavor_power_tokens(donut_power);
-            if (flavor_tokens_are_subset(target_tokens, donut_tokens)){
-                env.log_info("Power matched!");
-                matched = true;
-                break;
-            }
-        }
-        if (!matched){
-            return false;
-        }
-    }
-    return true;
 }
 
 // Read flavor power and check if they match user requirement.
@@ -209,22 +149,37 @@ bool DonutMaker::match_powers(
     env.log_info("Checking donut powers against table.");
     VideoSnapshot screen = env.console.video().snapshot();
     std::vector<std::string> donut_results;
+    bool all_read = true;
     for (int i = 0; i < 3; i++){
         FlavorPowerDetector read_power(env.logger(), COLOR_GREEN, LANGUAGE, i);
         const std::string power = read_power.detect_power(screen);
         if (power.empty()){
-            env.log_to_ui(std::format("{}: Empty", i+1));
+            const bool is_empty = FlavorPowerIconDetector(env.logger(), i).detect(screen) < 0;
+            all_read &= is_empty;
+            env.log_to_ui(std::format("{}: {}", i+1, is_empty ? "Empty" : "Not read"));
             continue;
         }
         env.log_to_ui(std::format("{}: {}", i+1, power));
         donut_results.push_back(power);
     }
 
+    const std::vector<std::string> unwanted_powers = UNWANTED_POWERS.snapshot();
+    if (!unwanted_powers.empty() && !all_read){
+        env.log_warning("Discarding donut: one of its powers was not read, and it can be an unwanted one.");
+        return false;
+    }
+    if (const std::string unwanted = find_unwanted_power(donut_results, unwanted_powers); !unwanted.empty()){
+        env.log_info("Discarding donut: it has the unwanted power " + unwanted + ".");
+        stats.unwanted++;
+        env.update_stats();
+        return false;
+    }
+
     bool match_found = false;
     bool should_keep = false;
     // Each power table row:
     for (size_t i = 0; i < powers_table.size(); i++){
-        if (donut_matches_powers(env, donut_results, powers_table[i])){
+        if (donut_has_powers(donut_results, powers_table[i])){
             match_found = true;
             if (kept_counts[i] < FLAVOR_POWERS.snapshot()[i].limit){
                 kept_counts[i]++;
