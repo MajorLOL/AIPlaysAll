@@ -215,7 +215,9 @@ jobs:
       #  file as it is on main by then. What the build and its tests take from
       #  other repositories has to be what the Windows and Linux builds of
       #  that commit took: the pins in this file as it was at that commit.
-      #  Every other build has the pins below.
+      #  Every other build has the pins below. (Pictures that came later are
+      #  not there at those commits: the steps "Add ..." below then go on, for
+      #  that build has no test for them.)
       - name: What this commit was built with
         id: pins
         if: needs.version.outputs.commit != ''
@@ -495,6 +497,7 @@ jobs:
 
       - name: Add dayfine's FRLG test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
         shell: bash
         run: |
           for dir in dayfine-CommandLineTests/PokemonFRLG/*/; do
@@ -524,6 +527,7 @@ jobs:
 
       - name: Add dayfine's Legends Z-A test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
         shell: bash
         run: |
           for game in NintendoSwitch PokemonLZA; do
@@ -551,6 +555,7 @@ jobs:
 
       - name: Add GamePilot's test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
         shell: bash
         run: |
           screens="CommandLineTests/PokemonSwSh/AutoStoryScreens"
