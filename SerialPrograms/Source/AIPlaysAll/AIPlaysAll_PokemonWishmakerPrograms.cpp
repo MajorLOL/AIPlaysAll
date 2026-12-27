@@ -34,6 +34,7 @@
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonTools/Images/ImageFilter.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "ComputerPrograms/ComputerProgram.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
@@ -65,6 +66,24 @@ bool white(const ImageViewRGB32& frame, double x, double y, double width, double
     return stats.average.sum() > 600 && stats.stddev.sum() < 40;
 }
 
+//  A GameCube on an adapter from its analog cable gives a soft picture, in which
+//  a letter of one pixel wide is gray. So everything that is not nearly white
+//  counts as a letter. Its shadow, (208, 208, 200), does not.
+constexpr uint32_t LETTER_MAX = 155;
+
+//  How much of a piece of a window is letters.
+double letters(const ImageViewRGB32& frame, double x, double y, double width, double height){
+    const ImageViewRGB32 image = PokemonRSE::game_part(frame, PokemonRSE::gba_box(x, y, width, height));
+    size_t count = 0;
+    for (size_t row = 0; row < image.height(); row++){
+        for (size_t column = 0; column < image.width(); column++){
+            const uint32_t pixel = image.pixel(column, row);
+            count += std::max({(pixel >> 16) & 0xff, (pixel >> 8) & 0xff, pixel & 0xff}) <= LETTER_MAX ? 1 : 0;
+        }
+    }
+    return (double)count / (double)std::max<size_t>(1, image.width() * image.height());
+}
+
 }
 
 //  save_menu_util.c: the window from tile (0, 0) to (13, 11), with a line of
@@ -72,13 +91,13 @@ bool white(const ImageViewRGB32& frame, double x, double y, double width, double
 //  PLAY TIME and the time.
 bool wishmaker_save_window(const ImageViewRGB32& frame){
     return white(frame, 54, 43, 36, 10) && white(frame, 62, 75, 9, 10)
-        && PokemonRSE::dark_part(frame, PokemonRSE::gba_box(8, 74, 50, 12)) > 0.05;
+        && letters(frame, 8, 74, 50, 12) > 0.10;
 }
 //  start_menu.c: YES and NO in the window from tile (20, 8) to (26, 13). White
 //  right of the words.
 bool wishmaker_question(const ImageViewRGB32& frame){
     return white(frame, 189, 75, 16, 9) && white(frame, 184, 91, 20, 10)
-        && PokemonRSE::dark_part(frame, PokemonRSE::gba_box(168, 74, 18, 12)) > 0.05;
+        && letters(frame, 168, 74, 18, 12) > 0.10;
 }
 
 int64_t wishmaker_read_minutes(const std::string& text){
@@ -115,7 +134,11 @@ int64_t wishmaker_read_minutes(const std::string& text){
     return std::stoi(digits.substr(0, digits.size() - 2)) * 60 + minutes;
 }
 int64_t wishmaker_read_window(const ImageViewRGB32& frame){
-    return wishmaker_read_minutes(PokemonRSE::read_dark_text(frame, PokemonRSE::gba_box(65, 73, 40, 14), true));
+    const ImageRGB32 text = to_blackwhite_rgb32_range(
+        PokemonRSE::game_part(frame, PokemonRSE::gba_box(65, 73, 40, 14)),
+        true, combine_rgb(0, 0, 0), combine_rgb(LETTER_MAX, LETTER_MAX, LETTER_MAX)
+    );
+    return wishmaker_read_minutes(OCR::ocr_read(Language::English, text, OCR::PageSegMode::SINGLE_LINE));
 }
 
 
@@ -907,9 +930,14 @@ private:
             if (!clock.add(when, minutes)){
                 env.log(
                     "The window says " + std::to_string(minutes / 60) + ":" + (minutes % 60 < 10 ? "0" : "") + std::to_string(minutes % 60)
-                    + ", which cannot be right: this look does not count.",
+                    + ", which does not fit with the look before it: this one does not count.",
                     COLOR_ORANGE
                 );
+                if (clock.looks() == 1){
+                    //  Nothing says that the first look was the right one.
+                    clock = PlayClock();
+                    (void)clock.add(when, minutes);
+                }
                 continue;
             }
             stats.looks++;

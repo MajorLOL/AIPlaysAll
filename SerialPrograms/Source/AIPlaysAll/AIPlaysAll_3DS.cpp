@@ -446,7 +446,8 @@ private:
 const std::string EXPERIMENTAL =
     "<b>Experimental:</b> new, and not tried on a 3DS yet: tell us how it goes. ";
 
-const std::string NEEDS =
+//  On its own in the options, like BOARD_NEEDS: that way it can be translated.
+const char* const WIFI_NEEDS =
     "<b>What it needs, over Wi-Fi:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
     "at a few frames a second). For the buttons, turn on InputRedirection in the Rosalina menu (L, DOWN and "
     "SELECT, then Misc. settings). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
@@ -454,7 +455,7 @@ const std::string NEEDS =
     "\"Open the setup\"). The 3DS and the computer on the same home network, and the firewall of this "
     "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
     "can take the stream. Games of the DS and the GBA cannot be played this way: Luma3DS and NTR-HR do not run next to "
-    "them.<br>" + std::string(BOARD_NEEDS);
+    "them.";
 
 //  A screen as a small picture, to compare it with another.
 ScreenThumb thumb_of(const QImage& picture){
@@ -492,7 +493,7 @@ class ConnectProgram : public ComputerProgramInstance{
 public:
     ConnectProgram()
         : SETUP_TEXT(
-            EXPERIMENTAL + NEEDS + "<br>"
+            EXPERIMENTAL + "<br>"
             "<b>What it does:</b> waits for a picture of both screens and saves it. "
             "Then it presses HOME, looks whether another screen opens, and presses HOME "
             "again to go back. Have a game open for that: on the HOME menu without one, HOME shows nothing. In a game of the DS "
@@ -516,6 +517,8 @@ public:
         )
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(OVER_WIFI);
+        PA_ADD_STATIC(OVER_BOARD);
         PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(QUALITY);
         PA_ADD_OPTION(TEST_BUTTONS);
@@ -640,6 +643,8 @@ private:
     }
 
     StaticTextOption SETUP_TEXT;
+    StaticTextOption OVER_WIFI{WIFI_NEEDS};
+    StaticTextOption OVER_BOARD{BOARD_NEEDS};
     LinkOption LINK;
     SimpleIntegerOption<uint32_t> QUALITY;
     BooleanCheckBoxOption TEST_BUTTONS;
@@ -679,7 +684,7 @@ public:
             "pressed, buttons and sticks held, a button mashed, the lower screen touched.<br>"
             "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
             "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
-            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the 3DS\" once first."
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>Run \"Connect the 3DS\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("3ds")), LockMode::LOCK_WHILE_RUNNING, 0
@@ -750,6 +755,8 @@ public:
         , VIDEO_DELAY_MS(VIDEO_DELAY_MS_LABEL, LockMode::LOCK_WHILE_RUNNING, 0, 0, 1000)
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(OVER_WIFI);
+        PA_ADD_STATIC(OVER_BOARD);
         PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(KNOWN_GAME);
         add_option(WHO.PLAYER, "PLAYER");
@@ -885,6 +892,8 @@ public:
 
 private:
     StaticTextOption SETUP_TEXT;
+    StaticTextOption OVER_WIFI{WIFI_NEEDS};
+    StaticTextOption OVER_BOARD{BOARD_NEEDS};
     LinkOption LINK;
     IntegerEnumDropdownOption KNOWN_GAME;
     WhoPlays WHO;
@@ -952,7 +961,7 @@ class UsumShinyReset : public ComputerProgramInstance{
 public:
     UsumShinyReset()
         : SETUP_TEXT(
-            EXPERIMENTAL + NEEDS + " Run \"Connect the 3DS\" (in the list Nintendo 3DS) once first.<br>"
+            EXPERIMENTAL + "Run \"Connect the 3DS\" (in the list Nintendo 3DS) once first.<br>"
             "<b>Before you start:</b> save in front of the Pokémon, so that pressing A a few times starts its "
             "battle. The program resets the game (L + R + START + SELECT), presses A through the title and to "
             "the Pokémon, and times how long the battle takes until its menu shows on the lower screen. A shiny "
@@ -1017,6 +1026,8 @@ public:
         })
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(OVER_WIFI);
+        PA_ADD_STATIC(OVER_BOARD);
         PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(TITLE_MS);
         PA_ADD_OPTION(CONTINUE_PRESSES);
@@ -1291,6 +1302,8 @@ private:
     }
 
     StaticTextOption SETUP_TEXT;
+    StaticTextOption OVER_WIFI{WIFI_NEEDS};
+    StaticTextOption OVER_BOARD{BOARD_NEEDS};
     LinkOption LINK;
     SimpleIntegerOption<uint32_t> TITLE_MS;
     SimpleIntegerOption<uint32_t> CONTINUE_PRESSES;
