@@ -30,6 +30,7 @@
 #include "Common/Qt/QtThreadPool_Tests.h"
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
 #include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
@@ -181,6 +182,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Kernels::add_tests(ret);
     Pokemon::add_tests_AutoStory(ret);
     add_tests_ScreenEvents(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Rounds(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);

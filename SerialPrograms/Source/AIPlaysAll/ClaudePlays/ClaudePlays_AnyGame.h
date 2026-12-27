@@ -18,7 +18,8 @@
  *      of the picture changed through the action, and whether it still
  *      moves. That tells whether a press did anything, for a few tokens.
  *      An action that leaves the same screen as it was again and again is
- *      told too (ClaudePlays_Tries.h).
+ *      told too (ClaudePlays_Tries.h), and so are the same actions round
+ *      and round (ClaudePlays_Rounds.h).
  *
  *  -   Where the game's other programs have a routine to save the game, and
  *      the user allows saving, it is a tool too.
@@ -254,6 +255,7 @@ int picture_tokens(int width, int height);
 struct ScreenThumb;
 struct ScreenSight;
 class Tries;
+class Rounds;
 
 class AnyGame : public Game{
 public:
@@ -263,6 +265,7 @@ public:
     virtual std::string instructions() const override;
     virtual std::string screen() override;
     virtual PlayResult run(const PlayCall& call) override;
+    virtual void player_played() override;
     virtual std::string tried() const override;
     //  An action that is not one of these tools was done on the console (a
     //  touch): whether it changed anything shows in the next picture.
@@ -274,6 +277,8 @@ private:
     AnyGameOptions m_options;
     //  What was tried and changed nothing.
     std::shared_ptr<Tries> m_tries;
+    //  The same actions round and round.
+    std::shared_ptr<Rounds> m_rounds;
     //  Where the game is in the capture (content_box()).
     PictureBox m_box;
 

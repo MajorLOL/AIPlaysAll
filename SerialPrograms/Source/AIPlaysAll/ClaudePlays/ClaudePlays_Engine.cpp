@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <deque>
 #include <utility>
+#include <vector>
 #include <QByteArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -228,6 +229,22 @@ PlayResult Notes::write(const std::string& given_text, const std::string& given_
     return result;
 }
 
+PlayResult Game::evidence(){
+    for (const PlayTool& tool : tools()){
+        if (tool.name == "look"){
+            PlayCall look;
+            look.name = tool.name;
+            look.input = "{}";
+            PlayResult result = run(look);
+            result.is_error = false;
+            return result;
+        }
+    }
+    PlayResult result;
+    result.text = "Screen: " + screen();
+    return result;
+}
+
 std::vector<PlayTool> external_tools(const Game& game){
     std::vector<PlayTool> tools = game.tools();
     for (PlayTool& tool : session_tools()){
@@ -256,8 +273,13 @@ PlaySession::Setup make_setup(const Game& game, Model model){
 
 namespace{
 
-//  The last actions that go along into a conversation that starts over.
+//  The last actions that go along into a conversation that starts over, and how
+//  much of what came of them.
 const size_t JOURNAL_LINES = 6;
+const size_t JOURNAL_CHARACTERS = 240;
+//  Of the last one, which the AI has not seen yet: all that a tool returns (a
+//  whole conversation in the game).
+const size_t JOURNAL_LAST_CHARACTERS = 4000;
 //  Claude ending its turn without a tool call this often in a row ends the
 //  session.
 const int MAX_NUDGES = 3;
@@ -296,10 +318,17 @@ bool wait_for_controller(Host& host, Takeover& takeover, double max_seconds){
 //  Runs a call of Claude's on the console, unless the player has taken the
 //  controller (ClaudePlays_Takeover.h): then it waits for it to be given
 //  back, at most "max_wait_seconds" (< 0: no limit), and tells Claude.
-//  "ran": the call was run (it counts as an action).
-PlayResult run_call(Host& host, Game& game, const PlayCall& call, double max_wait_seconds, bool& ran){
+//  "ran": the call was run (it counts as an action). "takeovers_seen": how many
+//  times the player had taken it at the end of the last call.
+PlayResult run_call(
+    Host& host, Game& game, const PlayCall& call, double max_wait_seconds, bool& ran, uint64_t& takeovers_seen
+){
     Takeover* takeover = host.takeover();
     ran = false;
+    if (takeover != nullptr && takeover->takeovers() != takeovers_seen){
+        takeovers_seen = takeover->takeovers();
+        game.player_played();
+    }
     if (takeover != nullptr && takeover->user_has_control()){
         const std::string refused = takeover->refused_text();
         PlayResult result;
@@ -349,9 +378,84 @@ QJsonObject input_of(const PlayCall& call){
     return QJsonDocument::fromJson(QByteArray(call.input.data(), (qsizetype)call.input.size())).object();
 }
 
+//  Whether an AI that says that the goal is reached is asked to check it
+//  first: once, and again only when it did something since.
+class DoneChecks{
+public:
+    explicit DoneChecks(const Game& game){
+        for (const PlayTool& tool : game.tools()){
+            if (tool.only_looks || tool.name == "wait"){
+                m_looks.push_back(tool.name);
+            }
+        }
+    }
+    //  A call was run.
+    void ran(const PlayCall& call){
+        if (std::find(m_looks.begin(), m_looks.end(), call.name) == m_looks.end()){
+            m_played = true;
+            m_says_reached = false;
+        }
+    }
+    //  The AI calls done: what it said before no longer counts.
+    void says_done(){
+        m_says_reached = false;
+    }
+    bool asks(Host& host, bool reached, const std::string& summary){
+        if (!reached || !host.asks_to_check() || m_asked >= DONE_CHECKS || (m_asked > 0 && !m_played)){
+            return false;
+        }
+        //  (The player has the controller: nothing can be looked at now.)
+        const Takeover* const takeover = host.takeover();
+        if (takeover != nullptr && takeover->user_has_control()){
+            return false;
+        }
+        m_asked++;
+        m_played = false;
+        m_says_reached = true;
+        m_summary = summary;
+        return true;
+    }
+    //  The session ends in the middle of a check ("why"), and the AI did no
+    //  more than look since it said that the goal is reached: that stands.
+    void settle(Ending& ending, std::string& why) const{
+        if (m_says_reached && !ending.reached){
+            ending.reached = true;
+            ending.failed = false;
+            why = "The AI says the goal is reached. " + m_summary + " (It was checking that when the session ended: " +
+                one_line(why, 300) + ")";
+        }
+    }
+    //  "goal" empty: the user gave it to the AI, and the program does not know
+    //  it.
+    static PlayResult question(Game& game, const std::string& goal){
+        PlayResult result = game.evidence();
+        const std::string seen = std::move(result.text);
+        result.text = "The program: the session is not over yet. Check it first. " +
+            (goal.empty() ? std::string("Think of the goal the user gave you, word for word.")
+                : "The goal, word for word: \"" + goal + "\".") +
+            " What the program sees now: " + seen + "\n" +
+            (result.image.empty() ? "" : "The picture shows the screen as it is. ") +
+            "Is every part of the goal done, and did you see the game show it? Then call done again. If a part of it "
+            "is still open, go on with it. If it cannot be done from here, call done with reached false and say what "
+            "is missing.";
+        return result;
+    }
+
+private:
+    //  The tools that do nothing to the game.
+    std::vector<std::string> m_looks;
+    int m_asked = 0;
+    //  Something was done since it was asked the last time.
+    bool m_played = false;
+    //  It said so, was asked, and has only looked since.
+    bool m_says_reached = false;
+    std::string m_summary;
+};
+
 //  What a conversation begins with.
 std::string first_message(
-    const Kept& kept, const std::string& goal, const std::string& screen, const std::string& tried
+    const Kept& kept, const std::string& goal, const std::string& screen, const std::string& tried,
+    const std::string& advice
 ){
     std::string text = "Goal: " + goal + "\n\n";
     if (kept.actions > 0){
@@ -372,6 +476,9 @@ std::string first_message(
         text += "\n";
     }
     text += "Screen now: " + screen;
+    if (!advice.empty()){
+        text += "\nThe program: " + advice;
+    }
     return text;
 }
 
@@ -404,7 +511,7 @@ Ending play(
 
     //  The bytes of the pictures in the conversation that goes on.
     uint64_t picture_bytes = 0;
-    claude.start(first_message(kept, goal, game.screen(), game.tried()));
+    claude.start(first_message(kept, goal, game.screen(), game.tried(), game.advice()));
 
     std::string summary;
     int nudges = 0;
@@ -422,6 +529,8 @@ Ending play(
     bool last_turn = false;
     //  The request that it came from: calls of that same answer still arrive.
     uint64_t last_request = 0;
+    uint64_t takeovers_seen = host.takeover() == nullptr ? 0 : host.takeover()->takeovers();
+    DoneChecks checks(game);
     const auto actions_used_up = [&]{
         return "Stopped after " + std::to_string(kept.actions) + " actions, the most this session may take.";
     };
@@ -502,6 +611,8 @@ Ending play(
         if (call.name == "done"){
             const QJsonObject input = input_of(call);
             const bool reached = input.value("reached").toBool(false);
+            const std::string said = one_line(input.value("summary").toString().toStdString(), 600);
+            checks.says_done();
             //  The host may want Claude to go on (a detour of the chat that
             //  gives up with most of its time left).
             std::string go_on = host.before_done(reached, kept.actions);
@@ -521,9 +632,18 @@ Ending play(
                 claude.finish(call, std::move(result));
                 continue;
             }
+            //  (With nothing left to go on with, its word is taken.)
+            if (!last_turn && !cost_used_up && checks.asks(host, reached, said)){
+                host.log("AI Plays: the AI says that the goal is reached: asked to check it.", COLOR_BLUE);
+                PlayResult result = DoneChecks::question(game, goal);
+                host.log("AI Plays:   " + one_line(result.text, 500) + (result.image.empty() ? "" : " [with a picture]"));
+                picture_bytes += result.image.size();
+                claude.finish(call, std::move(result));
+                continue;
+            }
             ending.reached = reached;
             summary = std::string(ending.reached ? "The AI says the goal is reached. " : "The AI says the goal is not reached. ") +
-                one_line(input.value("summary").toString().toStdString(), 600);
+                said;
             break;
         }
         if (call.name == "note"){
@@ -548,11 +668,12 @@ Ending play(
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
         bool ran = false;
-        PlayResult result = run_call(host, game, call, -1, ran);
+        PlayResult result = run_call(host, game, call, -1, ran, takeovers_seen);
         const double acting = since(started);
         if (ran){
             ending.timing.acted(acting);
             kept.actions++;
+            checks.ran(call);
         }
         counted();
         host.log(
@@ -576,7 +697,8 @@ Ending play(
         const bool starts_over = grown && (result.image.empty() || far_grown);
 
         kept.journal.push_back(
-            call_words(call) + " -> " + one_line(result.text, 240) +
+            call_words(call) + " -> " +
+            one_line(result.text, starts_over ? JOURNAL_LAST_CHARACTERS : JOURNAL_CHARACTERS) +
             (starts_over && !result.image.empty() ? " (Its picture did not come along: look again.)" : "")
         );
         while (kept.journal.size() > JOURNAL_LINES){
@@ -611,7 +733,9 @@ Ending play(
             );
             picture_bytes = 0;
             told_to_note = false;
-            claude.start(first_message(kept, goal, game.screen(), game.tried()));
+            claude.start(first_message(kept, goal, game.screen(), game.tried(), game.advice()));
+            //  The next time it is an action of long ago.
+            kept.journal.back() = one_line(kept.journal.back(), JOURNAL_CHARACTERS + 160);
             continue;
         }
         if (!told_to_note && (
@@ -625,6 +749,7 @@ Ending play(
         claude.finish(call, std::move(result));
     }
 
+    checks.settle(ending, summary);
     ending.usage = counted();
     ending.actions = kept.actions;
     if (!ending.failed){
@@ -655,6 +780,9 @@ Ending serve_external(
     //  then until the next call.
     Clock::time_point answered;
     bool waiting_for_turn = false;
+    uint64_t takeovers_seen = host.takeover() == nullptr ? 0 : host.takeover()->takeovers();
+    DoneChecks checks(game);
+    ending.unknown = true;
 
     std::string summary;
     while (summary.empty()){
@@ -695,6 +823,8 @@ Ending serve_external(
         if (call.name == "done"){
             const QJsonObject input = input_of(call);
             const bool reached = input.value("reached").toBool(false);
+            const std::string said = one_line(input.value("summary").toString().toStdString(), 600);
+            checks.says_done();
             std::string go_on = host.before_done(reached, actions);
             if (!go_on.empty()){
                 host.log("AI Plays: done is not taken yet: " + one_line(go_on, 300), COLOR_ORANGE);
@@ -707,9 +837,20 @@ Ending serve_external(
                 last = answered;
                 continue;
             }
+            if (checks.asks(host, reached, said)){
+                host.log("AI Plays: the AI says that the goal is reached: asked to check it.", COLOR_BLUE);
+                PlayResult result = DoneChecks::question(game, "");
+                host.log("AI Plays:   " + one_line(result.text, 500) + (result.image.empty() ? "" : " [with a picture]"));
+                mcp.finish(call, std::move(result));
+                waiting_for_turn = true;
+                answered = Clock::now();
+                last = answered;
+                continue;
+            }
             ending.reached = reached;
+            ending.unknown = false;
             summary = std::string(ending.reached ? "The AI says the goal is reached. " : "The AI says the goal is not reached. ") +
-                one_line(input.value("summary").toString().toStdString(), 600);
+                said;
             PlayResult result;
             result.text = "The session is over: the program stops listening. Start it again for another goal.";
             mcp.finish(call, std::move(result));
@@ -720,11 +861,12 @@ Ending serve_external(
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
         bool ran = false;
-        PlayResult result = run_call(host, game, call, EXTERNAL_WAIT_SECONDS, ran);
+        PlayResult result = run_call(host, game, call, EXTERNAL_WAIT_SECONDS, ran, takeovers_seen);
         const double acting = std::chrono::duration<double>(Clock::now() - started).count();
         if (ran){
             ending.timing.acted(acting);
             actions++;
+            checks.ran(call);
         }
         host.count(actions, PlayUsage());
         host.log(
@@ -754,6 +896,8 @@ Ending serve_external(
         waiting_for_turn = true;
     }
 
+    checks.settle(ending, summary);
+    ending.unknown = ending.unknown && !ending.reached;
     ending.actions = actions;
     summary += " " + std::to_string(actions) + (actions == 1 ? " action." : " actions.");
     const std::string timed = timing_line(ending.timing, "the AI program");
