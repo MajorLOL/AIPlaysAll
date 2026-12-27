@@ -31,6 +31,7 @@ using PokemonFRLG::RunKind;
 using PokemonFRLG::StoryLeg;
 using PokemonFRLG::StoryRun;
 using PokemonFRLG::WalkTracker;
+namespace AutoStoryMaps = PokemonFRLG::AutoStoryMaps;
 namespace AutoStoryPlace = PokemonFRLG::AutoStoryPlace;
 
 
@@ -129,13 +130,18 @@ bool call_shown(const ImageViewRGB32& frame){
     return edge.r >= 0.2 * edge.g;
 }
 
+//  The brightness of the maps of the story's game.
+const AutoStoryMaps::MapSet& maps_of(const Story& story){
+    return story.maps == nullptr ? AutoStoryMapsData::MAP_SET : *story.maps;
+}
+
 //  How well the picture fits the map with the player on "tile", 1 at most.
 //  "words": a text box covers the bottom, which is left out.
 double fit_on_tile(const Story& story, AutoStoryScroll::Screen screen, const StoryTile& tile, bool words){
     constexpr int CELL = AutoStoryPlace::CELL_PIXELS;
     const char* map = story.script.map_names[tile.map];
     int16_t cells[AutoStoryPlace::CELLS_X * AutoStoryPlace::CELLS_Y];
-    if (words && AutoStoryPlace::view_from(AutoStoryMapsData::MAP_SET, cells, map, tile.x, tile.y)){
+    if (words && AutoStoryPlace::view_from(maps_of(story), cells, map, tile.x, tile.y)){
         for (int y = 112; y < AutoStoryScroll::SCREEN_HEIGHT; y++){
             for (int x = 0; x < AutoStoryScroll::SCREEN_WIDTH; x++){
                 const int cell = cells[y / CELL * AutoStoryPlace::CELLS_X + x / CELL];
@@ -143,7 +149,7 @@ double fit_on_tile(const Story& story, AutoStoryScroll::Screen screen, const Sto
             }
         }
     }
-    return AutoStoryPlace::find_place(AutoStoryMapsData::MAP_SET, screen, map, tile.x, tile.y, 0).best;
+    return AutoStoryPlace::find_place(maps_of(story), screen, map, tile.x, tile.y, 0).best;
 }
 
 
@@ -210,7 +216,7 @@ bool dark_picture(const Story& story, const AutoStoryScroll::Screen& screen, con
     }
     int16_t cells[AutoStoryPlace::CELLS_X * AutoStoryPlace::CELLS_Y];
     if (!AutoStoryPlace::view_from(
-        AutoStoryMapsData::MAP_SET, cells, story.script.map_names[tile.map], tile.x, tile.y
+        maps_of(story), cells, story.script.map_names[tile.map], tile.x, tile.y
     )){
         return false;
     }
@@ -264,7 +270,7 @@ private:
 double ring_contrast(const Story& story, const StoryTile& tile, DpadPosition d){
     int16_t from[AutoStoryPlace::CELLS_X * AutoStoryPlace::CELLS_Y];
     if (!AutoStoryPlace::view_from(
-        AutoStoryMapsData::MAP_SET, from, story.script.map_names[tile.map], tile.x, tile.y
+        maps_of(story), from, story.script.map_names[tile.map], tile.x, tile.y
     )){
         return 0;
     }
@@ -378,7 +384,7 @@ void Walker::arrive(const StoryTile& expected, bool dark){
     while (true){
         still_picture(story, screen, 1500ms);
         place = AutoStoryPlace::find_place(
-            AutoStoryMapsData::MAP_SET, screen, story.script.map_names[expected.map], expected.x, expected.y, 5
+            maps_of(story), screen, story.script.map_names[expected.map], expected.x, expected.y, 5
         );
         if (place.clear){
             const StoryTile seen{expected.map, expected.x + place.x, expected.y + place.y};
@@ -526,7 +532,7 @@ void Walker::look(const StoryTile& from, DpadPosition d, int wanted, const Move&
         return;
     }
     AutoStoryPlace::Place place = AutoStoryPlace::find_place(
-        AutoStoryMapsData::MAP_SET, screen, story.script.map_names[from.map], counted.x, counted.y
+        maps_of(story), screen, story.script.map_names[from.map], counted.x, counted.y
     );
     StoryTile around = counted;
     if (!place.clear && !made.counted){
@@ -536,7 +542,7 @@ void Walker::look(const StoryTile& from, DpadPosition d, int wanted, const Move&
         for (int tiles = 0; tiles <= wanted; tiles += 2 * AutoStoryPlace::DEFAULT_REACH){
             const StoryTile tile = moved(from, d, tiles);
             const AutoStoryPlace::Place other = AutoStoryPlace::find_place(
-                AutoStoryMapsData::MAP_SET, screen, story.script.map_names[from.map], tile.x, tile.y
+                maps_of(story), screen, story.script.map_names[from.map], tile.x, tile.y
             );
             if (other.clear && other.best > best){
                 place = other;
@@ -587,10 +593,10 @@ Walker::Event Walker::what_happened(bool changed, bool warp_possible){
             story.wait(100ms);
             continue;
         }
-        if (battle_shown(*frame.frame)){
+        if (battle_shown(*frame.frame, story.game)){
             return Event::BATTLE;
         }
-        if (words_shown(*frame.frame)){
+        if (words_shown(*frame.frame, story.game)){
             return Event::WORDS;
         }
         AutoStoryScroll::Screen now = sample_game(*frame.frame);
@@ -612,7 +618,7 @@ Walker::Event Walker::what_happened(bool changed, bool warp_possible){
                 return black && warp_possible ? Event::WARP : Event::NOTHING;
             }else if (changed && !black && story.at.known() && current_time() - map_since >= 300ms &&
                 AutoStoryPlace::find_place(
-                    AutoStoryMapsData::MAP_SET, previous, story.script.map_names[story.at.map], story.at.x, story.at.y
+                    maps_of(story), previous, story.script.map_names[story.at.map], story.at.x, story.at.y
                 ).clear
             ){
                 //  The same map is back, without a fade: a poisoned Pokemon.
@@ -637,7 +643,7 @@ bool Walker::scene_began(const Goal& goal, Event event) const{
         return true;
     }
     const bool words = event == Event::WORDS;
-    if (words && call_shown(*frame.frame)){
+    if (words && story.game == StoryGame::EMERALD && call_shown(*frame.frame)){
         return false;
     }
     const AutoStoryScroll::Screen screen = sample_game(*frame.frame);
@@ -1080,10 +1086,10 @@ bool read_words(Story& story, const char* where){
             story.wait(100ms);
             continue;
         }
-        if (battle_shown(*frame.frame)){
+        if (battle_shown(*frame.frame, story.game)){
             return false;
         }
-        if (words_shown(*frame.frame)){
+        if (words_shown(*frame.frame, story.game)){
             story.press(BUTTON_B, 100ms, 250ms);
             last_words = current_time();
             has_previous = false;

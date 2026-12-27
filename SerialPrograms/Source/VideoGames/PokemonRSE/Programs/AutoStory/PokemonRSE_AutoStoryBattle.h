@@ -17,6 +17,8 @@
  *      src/battle_interface.c      the health boxes
  *      src/battle_script_commands.c    YES/NO, the window with the stats
  *      src/pokemon_summary_screen.c    the list of moves
+ *  Ruby and Sapphire have the same battles and words, but draw some of it
+ *  elsewhere and in another way (pret/pokeruby): StoryGame says which game it is.
  *
  *  Experimental: tested against a made-up battle with the game's screens, not
  *  yet on a real Switch.
@@ -47,6 +49,13 @@ using ProControllerContext = ControllerContext<ProController>;
 namespace PokemonRSE{
 
 
+//  Whose screens are read. What is not told a game reads Emerald's.
+enum class StoryGame{
+    EMERALD,
+    RUBY_SAPPHIRE,      //  the two are the same
+};
+
+
 ////////////////////////////////////////////////////////////////////////////////
 //  The player
 
@@ -62,6 +71,7 @@ struct StoryBattleSettings{
     //  has the name that its health box shows, and forgets no move for a new
     //  one. Here its species as the last battle reported it, "": not known.
     std::string lead;
+    StoryGame game = StoryGame::EMERALD;
 };
 
 //  What is known of the lead's moves. Kept between battles.
@@ -165,22 +175,32 @@ struct Picture{
     //  The text waits for a button.
     bool arrow = false;
 };
-Picture read_picture(const ImageViewRGB32& frame);
+Picture read_picture(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
 
-//  The filled part of an HP bar, 0 to 1. -1: the health box is not there.
+//  The filled part of an HP bar, 0 to 1. -1: the health box is not there. (The
+//  boxes and their bars are the same in all three games.)
 double read_foe_hp(const ImageViewRGB32& frame);
 double read_own_hp(const ImageViewRGB32& frame);
 //  The level in a health box by the shape of its digits, without text
 //  recognition. 0: not there or not clear.
-int read_foe_level(const ImageViewRGB32& frame);
-int read_own_level(const ImageViewRGB32& frame);
+int read_foe_level(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
+int read_own_level(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
 
 //  The color of the PP of the move at the cursor of the FIGHT menu, in the
-//  game's own steps (GetCurrentPPToMaxPPState).
+//  game's own steps (GetCurrentPPToMaxPPState). Emerald only: Ruby and Sapphire
+//  have one color for all.
 enum class PpColor{ UNKNOWN, PLENTY, HALF, QUARTER, EMPTY };
 PpColor read_pp_color(const ImageViewRGB32& frame);
 //  The number of PP left that fits the color best, for "left" as counted.
 int pp_from_color(PpColor color, int max_pp, int left);
+//  Ruby and Sapphire: the PP of the move at the cursor by the shape of the
+//  digits ("8/35"). False: not there or not clear.
+bool read_pp_numbers(const ImageViewRGB32& frame, int& left, int& max_pp);
+
+//  Ruby and Sapphire: the line of the start menu that has the red outline, from
+//  0 (-1: none), and how many lines it has, five to eight (0: not there).
+int read_start_menu_row(const ImageViewRGB32& frame);
+int read_start_menu_lines(const ImageViewRGB32& frame);
 
 //  Letters as black on white in the full resolution, and as one byte per GBA
 //  pixel (to see if they changed).
@@ -194,10 +214,10 @@ enum class Letters{
     MOVE_1, MOVE_2, MOVE_3, MOVE_4,         //  the FIGHT menu
     LIST_1, LIST_2, LIST_3, LIST_4, LIST_5, //  the list of moves, the new one last
 };
-ImageRGB32 letters_picture(const ImageViewRGB32& frame, Letters what);
-std::vector<uint8_t> letters_look(const ImageViewRGB32& frame, Letters what);
+ImageRGB32 letters_picture(const ImageViewRGB32& frame, Letters what, StoryGame game = StoryGame::EMERALD);
+std::vector<uint8_t> letters_look(const ImageViewRGB32& frame, Letters what, StoryGame game = StoryGame::EMERALD);
 //  Read them (OCR), lower case.
-std::string read_letters(const ImageViewRGB32& frame, Letters what);
+std::string read_letters(const ImageViewRGB32& frame, Letters what, StoryGame game = StoryGame::EMERALD);
 
 }
 

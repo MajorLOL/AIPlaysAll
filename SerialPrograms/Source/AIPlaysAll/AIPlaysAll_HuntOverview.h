@@ -18,6 +18,7 @@
 #define PokemonAutomation_AIPlaysAll_HuntOverview_H
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include "Common/Cpp/Options/StaticTextOption.h"
@@ -36,10 +37,11 @@ struct CaughtSpecies{
 };
 
 //  The text of the page, as HTML in the language of the interface. "seen" and
-//  "caught" go by slug.
+//  "caught" go by slug. Without "caught" nothing is said of catches: no program
+//  of the game keeps them.
 std::string hunt_overview_html(
     const std::map<std::string, SpeciesLog>& seen,
-    const std::map<std::string, CaughtSpecies>& caught,
+    const std::optional<std::map<std::string, CaughtSpecies>>& caught,
     const std::set<std::string>& wishes
 );
 
@@ -48,7 +50,7 @@ class HuntOverviewPanel : public OptionsPanelInstance, private ConfigOption::Lis
 public:
     ~HuntOverviewPanel();
     //  "game": as in HuntLog ("PokemonFRLG").
-    HuntOverviewPanel(std::string game, std::map<std::string, CaughtSpecies> caught);
+    HuntOverviewPanel(std::string game, std::optional<std::map<std::string, CaughtSpecies>> caught = std::nullopt);
 
     //  Nothing on this page has a default, and the wish list is not a setting.
     virtual void restore_defaults() override{}
@@ -59,7 +61,7 @@ private:
     void show();
 
     const std::string m_game;
-    const std::map<std::string, CaughtSpecies> m_caught;
+    const std::optional<std::map<std::string, CaughtSpecies>> m_caught;
 
     StaticTextOption HOW_TO;
     SpeciesTable WISHES;

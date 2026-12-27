@@ -48,16 +48,43 @@ size_t red_pixels(const ImageViewRGB32& frame, const ImageFloatBox& box){
 }
 
 
+//  Ruby and Sapphire: the start menu has the player's frame around it and a
+//  red outline for a cursor, and some of the frames are red too. So it is read
+//  by the outline itself. The line of BAG or SAVE (start_menu.c, BuildStartMenu...()):
+int ruby_menu_row(StartMenuState state, StartMenuSlot slot){
+    const int bag = (state == StartMenuState::PRE_POKEMON ? 0 : 1) +
+        (state == StartMenuState::PRE_POKENAV || state == StartMenuState::FULL ? 1 : 0);
+    if (slot == StartMenuSlot::BAG){
+        return bag;
+    }
+    if (slot != StartMenuSlot::SAVE || state == StartMenuState::SAFARI){
+        throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Not a line of the start menu that is known here.");
+    }
+    return bag + (state == StartMenuState::FULL ? 3 : 2);
+}
+bool wait_for_ruby_menu(Story& story){
+    const WallClock deadline = current_time() + 3000ms;
+    while (current_time() < deadline){
+        VideoSnapshot frame = story.snapshot();
+        if (frame && start_menu_shown(*frame.frame, story.game) && StoryBattleScreen::read_start_menu_row(*frame.frame) >= 0){
+            return true;
+        }
+        story.wait(50ms);
+    }
+    return false;
+}
+
 //  Open the start menu and put the cursor on "slot". False: not seen (all
 //  menus are closed again).
 bool open_start_menu(Story& story, StartMenuState state, StartMenuSlot slot, const char* name){
+    const bool ruby = story.game == StoryGame::RUBY_SAPPHIRE;
     StartMenuWatcher start_menu(COLOR_RED, state);
     story.press(BUTTON_PLUS, 100ms, 300ms);
-    if (wait_until(story.console, story.context, 3000ms, {start_menu}) < 0){
+    if (ruby ? !wait_for_ruby_menu(story) : wait_until(story.console, story.context, 3000ms, {start_menu}) < 0){
         VideoSnapshot frame = story.snapshot();
-        if (frame && words_shown(*frame.frame)){
+        if (frame && words_shown(*frame.frame, story.game)){
             //  Someone calls on the PokeNav.
-            for (int i = 0; i < 30 && frame && words_shown(*frame.frame); i++){
+            for (int i = 0; i < 30 && frame && words_shown(*frame.frame, story.game); i++){
                 story.press(BUTTON_B, 100ms, 400ms);
                 frame = story.snapshot();
             }
@@ -69,7 +96,10 @@ bool open_start_menu(Story& story, StartMenuState state, StartMenuSlot slot, con
     for (int k = 0; k < 10; k++){
         VideoSnapshot frame = story.snapshot();
         StartMenuSlotDetector detector(COLOR_RED, slot, state);
-        if (frame && detector.detect(*frame.frame)){
+        if (frame && (ruby
+            ? StoryBattleScreen::read_start_menu_row(*frame.frame) == ruby_menu_row(state, slot)
+            : detector.detect(*frame.frame)
+        )){
             return true;
         }
         story.dpad(DPAD_DOWN, 80ms, 300ms);
@@ -220,11 +250,11 @@ bool boot_up_machine(Story& story){
             story.wait(200ms);
             continue;
         }
-        if (question_shown(*frame.frame)){
+        if (question_shown(*frame.frame, story.game)){
             answer_question(story, true);
             asked = true;
             last_words = current_time();
-        }else if (words_shown(*frame.frame)){
+        }else if (words_shown(*frame.frame, story.game)){
             story.press(BUTTON_A, 100ms, 500ms);
             last_words = current_time();
         }else if (current_time() - last_words >= (asked ? 2500ms : 5000ms)){
@@ -341,13 +371,13 @@ void save_from_menu(Story& story, StartMenuState state, bool& written){
                 story.wait(200ms);
                 continue;
             }
-            if (question_shown(*frame.frame)){
+            if (question_shown(*frame.frame, story.game)){
                 answer_question(story, true);
                 yes++;
                 quiet_since = current_time();
                 continue;
             }
-            if (words_shown(*frame.frame)){
+            if (words_shown(*frame.frame, story.game)){
                 const std::string text = read_text_box(*frame.frame, false);
                 if (has(text, "saved the")){
                     saved = true;
@@ -551,7 +581,7 @@ void new_game(Story& story){
             continue;
         }
         const ImageViewRGB32 image = *frame.frame;
-        if (words_shown(image)){
+        if (words_shown(image, story.game)){
             quiet_since = current_time();
             AdvanceDialogDetector arrow(COLOR_RED);
             if (arrow.detect(image)){

@@ -18,6 +18,7 @@
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_AutoStoryBattle_Tests.h"
+#include "PokemonRSE_AutoStoryRuntime.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -44,6 +45,10 @@ const uint32_t WINDOW_FRAME = combine_rgb(115, 107, 132);
 const uint32_t HEALTH_BOX = combine_rgb(255, 255, 222);
 const uint32_t HEALTH_BOX_LETTER = combine_rgb(66, 66, 66);
 const uint32_t HEALTH_BOX_FRAME = combine_rgb(33, 57, 0);
+
+//  Windows with a frame that has a color on all of its 8 pixels, as half of the
+//  20 frames have.
+thread_local bool wide_frames = false;
 
 class BattleScreen{
 public:
@@ -77,11 +82,12 @@ public:
             x += 6;
         }
     }
-    //  A window of tiles with the frame of the option FRAME TYPE 1.
+    //  A window of tiles with the frame of the option FRAME TYPE 1, or a wide one.
     void window(size_t x0, size_t y0, size_t x1, size_t y1){
         rect(x0 * 8, y0 * 8, (x1 - x0 + 1) * 8, (y1 - y0 + 1) * 8, combine_rgb(41, 49, 49));
         rect(x0 * 8 + 2, y0 * 8 + 2, (x1 - x0 + 1) * 8 - 4, (y1 - y0 + 1) * 8 - 4, WINDOW_FRAME);
-        rect(x0 * 8 + 6, y0 * 8 + 6, (x1 - x0 + 1) * 8 - 12, (y1 - y0 + 1) * 8 - 12, WHITE);
+        const size_t edge = wide_frames ? 8 : 6;
+        rect(x0 * 8 + edge, y0 * 8 + edge, (x1 - x0 + 1) * 8 - 2 * edge, (y1 - y0 + 1) * 8 - 2 * edge, WHITE);
     }
     //  "bob": the arrow goes down by up to two pixels and up again.
     void text_box(const std::string& first, const std::string& second, bool arrow, size_t bob = 0){
@@ -157,6 +163,72 @@ public:
         rect(138, 76 + bounce, 86, 30, HEALTH_BOX);
         text(142, 75 + bounce, "OWN", HEALTH_BOX_LETTER, combine_rgb(222, 214, 181));
         hp_bar(174, 91 + bounce, 24, combine_rgb(230, 202, 32));
+    }
+
+    //  ------------------------------------------------- Ruby and Sapphire
+    //  The red outline of the menus (src/menu_cursor.c of pret/pokeruby).
+    void outline(size_t x, size_t y, size_t width){
+        const uint32_t color = combine_rgb(255, 99, 90);
+        rect(x, y, width, 1, color);
+        rect(x, y + 15, width, 1, color);
+        rect(x - 1, y + 1, 1, 14, color);
+        rect(x + width, y + 1, 1, 14, color);
+    }
+    struct Stroke{
+        uint8_t x, y, width, height;
+    };
+    void strokes(size_t x, size_t y, const std::vector<Stroke>& list, uint32_t color){
+        for (const Stroke& stroke : list){
+            rect(x + stroke.x, y + stroke.y, stroke.width, stroke.height, color);
+        }
+    }
+    //  A digit of the health boxes: 4 pixels wide, 7 high.
+    void ruby_digit(size_t x, size_t y, int digit){
+        static const std::vector<Stroke> DIGITS[10] = {
+            {{2, 0, 1, 1}, {1, 1, 1, 5}, {3, 1, 1, 5}, {2, 6, 1, 1}},
+            {{2, 0, 1, 7}, {1, 1, 1, 1}, {1, 6, 3, 1}},
+            {{1, 0, 2, 1}, {0, 1, 1, 1}, {3, 1, 1, 2}, {2, 3, 1, 1}, {1, 4, 1, 1}, {0, 5, 1, 1}, {0, 6, 4, 1}},
+            {{1, 0, 2, 1}, {0, 1, 1, 1}, {3, 1, 1, 2}, {1, 3, 2, 1}, {3, 4, 1, 2}, {0, 5, 1, 1}, {1, 6, 2, 1}},
+            {{1, 0, 2, 1}, {0, 1, 1, 5}, {2, 1, 1, 6}, {1, 5, 3, 1}},
+            {{0, 0, 4, 1}, {0, 1, 1, 3}, {1, 3, 2, 1}, {3, 4, 1, 2}, {0, 5, 1, 1}, {1, 6, 2, 1}},
+            {{1, 0, 2, 1}, {0, 1, 1, 5}, {3, 1, 1, 1}, {1, 3, 2, 1}, {3, 4, 1, 2}, {1, 6, 2, 1}},
+            {{0, 0, 4, 1}, {3, 1, 1, 2}, {2, 3, 1, 2}, {1, 5, 1, 2}},
+            {{1, 0, 2, 1}, {0, 1, 1, 2}, {3, 1, 1, 2}, {1, 3, 2, 1}, {0, 4, 1, 2}, {3, 4, 1, 2}, {1, 6, 2, 1}},
+            {{1, 0, 2, 1}, {0, 1, 1, 2}, {3, 1, 1, 5}, {1, 3, 2, 1}, {0, 5, 1, 1}, {1, 6, 2, 1}},
+        };
+        strokes(x, y, DIGITS[digit], HEALTH_BOX_LETTER);
+    }
+    //  ":" and the digits from the left, 100 without the ":". "x": of the ":".
+    void ruby_level(size_t x, size_t y, int level){
+        if (level < 100){
+            rect(x, y, 2, 2, HEALTH_BOX_LETTER);
+            rect(x, y + 4, 2, 2, HEALTH_BOX_LETTER);
+        }
+        x += level < 100 ? 4 : 0;
+        x -= level < 100 ? 0 : 1;
+        for (char c : std::to_string(level)){
+            ruby_digit(x, y, c - '0');
+            x += 5;
+        }
+    }
+    //  The PP: 5 pixels wide, 11 high. A number below 10 has nothing before it.
+    void ruby_number(size_t x, size_t y, int number){
+        static const std::vector<Stroke> DIGITS[10] = {
+            {{2, 0, 2, 1}, {1, 1, 1, 9}, {4, 1, 1, 9}, {2, 10, 2, 1}},
+            {{1, 0, 2, 1}, {2, 1, 1, 10}, {1, 10, 3, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 3}, {4, 1, 1, 4}, {3, 5, 1, 2}, {2, 7, 1, 1}, {1, 8, 1, 1}, {0, 9, 1, 1}, {0, 10, 5, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 2}, {4, 1, 1, 4}, {2, 5, 2, 1}, {4, 6, 1, 4}, {0, 9, 1, 1}, {1, 10, 3, 1}},
+            {{2, 0, 2, 1}, {1, 1, 1, 2}, {3, 1, 1, 10}, {0, 3, 1, 6}, {0, 8, 5, 1}},
+            {{0, 0, 5, 1}, {0, 1, 1, 4}, {1, 4, 3, 1}, {4, 5, 1, 5}, {0, 9, 1, 1}, {1, 10, 3, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 9}, {4, 1, 1, 1}, {1, 4, 3, 1}, {4, 5, 1, 5}, {1, 10, 3, 1}},
+            {{0, 0, 5, 1}, {4, 1, 1, 4}, {3, 5, 1, 2}, {2, 7, 1, 4}},
+            {{1, 0, 3, 1}, {0, 1, 1, 4}, {4, 1, 1, 4}, {1, 5, 3, 1}, {0, 6, 1, 4}, {4, 6, 1, 4}, {1, 10, 3, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 4}, {4, 1, 1, 9}, {1, 5, 3, 1}, {0, 9, 1, 1}, {1, 10, 3, 1}},
+        };
+        if (number >= 10){
+            strokes(x, y, DIGITS[number / 10 % 10], LETTER);
+        }
+        strokes(x + 6, y, DIGITS[number % 10], LETTER);
     }
 
     ImageRGB32 screen(size_t height) const{
@@ -283,6 +355,115 @@ BattleScreen white_box(int cursor, bool arrow){
 }
 
 
+//  ----------------------------------------------------------- Ruby and Sapphire
+//  src/battle_bg.c, src/battle_controller_player.c, src/pokemon_summary_screen.c,
+//  src/menu.c and src/start_menu.c of pret/pokeruby.
+BattleScreen ruby_action_menu(int cursor){
+    BattleScreen ret(FIELD);
+    ret.health_boxes(2);
+    ret.text_box("What will", "OWN do", false);
+    ret.window(17, 14, 29, 19);
+    ret.text(144, 121, "FIGHT", LETTER, LETTER_SHADOW);
+    ret.text(190, 121, "BAG", LETTER, LETTER_SHADOW);
+    ret.text(144, 137, "POKEMON", LETTER, LETTER_SHADOW);
+    ret.text(190, 137, "RUN", LETTER, LETTER_SHADOW);
+    ret.outline(cursor & 1 ? 190 : 144, cursor & 2 ? 136 : 120, 42);
+    return ret;
+}
+BattleScreen ruby_fight_menu(int cursor, int left, int max){
+    BattleScreen ret = battle();
+    ret.window(0, 14, 21, 19);
+    ret.window(22, 14, 29, 19);
+    ret.text(8, 121, "MUD-SLAP", LETTER, LETTER_SHADOW);
+    ret.text(88, 121, "TACKLE", LETTER, LETTER_SHADOW);
+    ret.text(8, 137, "WATER GUN", LETTER, LETTER_SHADOW);
+    ret.text(88, 137, "BIDE", LETTER, LETTER_SHADOW);
+    ret.text(184, 121, "PP", LETTER, LETTER_SHADOW);
+    ret.ruby_number(202, 122, left);
+    ret.rect(216, 122, 1, 11, LETTER);
+    ret.ruby_number(220, 122, max);
+    ret.text(184, 137, "NORMAL", LETTER, LETTER_SHADOW);
+    ret.outline(cursor & 1 ? 88 : 8, cursor & 2 ? 136 : 120, 72);
+    return ret;
+}
+BattleScreen ruby_yes_no(int cursor){
+    BattleScreen ret = battle();
+    ret.text_box("Delete a move to make", "room for MUD SHOT", false);
+    ret.window(24, 8, 29, 13);
+    ret.text(200, 73, "Yes", LETTER, LETTER_SHADOW);
+    ret.text(200, 89, "No", LETTER, LETTER_SHADOW);
+    ret.outline(200, cursor == 0 ? 72 : 88, 32);
+    return ret;
+}
+BattleScreen ruby_stats(){
+    BattleScreen ret = battle();
+    ret.text_box("OWN grew to", "LV. 12", false);
+    ret.window(11, 0, 29, 7);
+    static const char* NAMES[] = {"MAX. HP", "ATTACK", "DEFENSE", "SP. ATK", "SP. DEF", "SPEED"};
+    for (size_t c = 0; c < 6; c++){
+        ret.text(96 + 72 * (c / 3), 8 + 16 * (c % 3), NAMES[c], LETTER, LETTER_SHADOW);
+        ret.text(142 + 72 * (c / 3), 8 + 16 * (c % 3), "+ 2", LETTER, LETTER_SHADOW);
+    }
+    return ret;
+}
+BattleScreen ruby_move_list(int cursor){
+    const uint32_t blue = combine_rgb(82, 82, 198);
+    BattleScreen ret(blue);
+    ret.rect(0, 0, 240, 16, combine_rgb(156, 173, 82));
+    ret.rect(0, 16, 240, 6, combine_rgb(107, 90, 82));
+    ret.rect(0, 16, 80, 91, combine_rgb(189, 173, 239));
+    ret.rect(8, 32, 64, 64, combine_rgb(222, 222, 206));
+    ret.rect(80, 22, 160, 138, blue);
+    ret.rect(86, 32, 148, 64, combine_rgb(247, 255, 247));
+    ret.rect(120, 32, 72, 64, combine_rgb(173, 222, 222));
+    ret.rect(86, 120, 148, 32, combine_rgb(247, 255, 247));
+    for (size_t c = 0; c < 5; c++){
+        ret.text(
+            120, 33 + 16 * c, "MOVE NAME",
+            c < 4 ? WHITE : combine_rgb(255, 189, 181), c < 4 ? combine_rgb(115, 123, 132) : combine_rgb(214, 115, 107)
+        );
+    }
+    if (cursor >= 0){
+        const size_t y = 32 + 16 * (size_t)cursor;
+        const uint32_t frame = combine_rgb(255, 82, 49);
+        ret.rect(86, y, 148, 2, frame);
+        ret.rect(86, y + 14, 148, 2, frame);
+        ret.rect(86, y, 2, 16, frame);
+        ret.rect(232, y, 2, 16, frame);
+    }
+    return ret;
+}
+//  The field. "cursor" -2: no question.
+BattleScreen ruby_white_box(int cursor, bool arrow){
+    BattleScreen ret(combine_rgb(115, 198, 165));
+    ret.rect(3, 115, 234, 42, combine_rgb(156, 206, 255));
+    ret.rect(7, 117, 226, 38, WHITE);
+    ret.text(16, 121, "Would you like to save", LETTER, LETTER_SHADOW);
+    ret.text(16, 137, "the game", LETTER, LETTER_SHADOW);
+    if (arrow){
+        ret.rect(80, 142, 7, 2, ARROW_RED);
+        ret.rect(82, 144, 3, 2, ARROW_RED);
+    }
+    if (cursor >= 0){
+        ret.window(20, 8, 26, 13);
+        ret.text(168, 73, "YES", LETTER, LETTER_SHADOW);
+        ret.text(168, 89, "NO", LETTER, LETTER_SHADOW);
+        ret.outline(168, cursor == 0 ? 72 : 88, 40);
+    }
+    return ret;
+}
+BattleScreen ruby_start_menu(size_t lines, int cursor){
+    static const char* NAMES[] = {"OPTION", "SAVE", "PLAYER", "BAG", "MONSTER", "GEAR", "BOOK"};
+    BattleScreen ret(combine_rgb(115, 198, 165));
+    ret.window(22, 0, 29, 2 * lines + 3);
+    for (size_t c = 0; c < lines; c++){
+        ret.text(184, 16 + 16 * c, c + 1 == lines ? "EXIT" : NAMES[(lines - 2 - c) % 7], LETTER, LETTER_SHADOW);
+    }
+    ret.outline(184, 16 + 16 * (size_t)cursor, 48);
+    return ret;
+}
+
+
 class Test_StoryBattleScreens : public UnitTest{
 public:
     Test_StoryBattleScreens()
@@ -317,9 +498,19 @@ public:
         check("a text that goes on by itself", text, Screen::TEXT, -1, false);
         text.text_box("", "", false);
         check("an empty text box", text, Screen::TEXT, -1, false);
+        //  The frame that the player chose, up to the inside of the window.
+        wide_frames = true;
+        for (int c = 0; c < 4; c++){
+            check("the menu in a wide frame on " + std::to_string(c), action_menu(c), Screen::ACTION_MENU, c, false);
+            check("the FIGHT menu in a wide frame on " + std::to_string(c), fight_menu(c, LETTER), Screen::FIGHT_MENU, c, false);
+            check("YES/NO in a wide frame on " + std::to_string(c / 2), yes_no(c / 2), Screen::YES_NO, c / 2, false);
+        }
+        check("the stats in a wide frame", stats(), Screen::STATS, -1, false);
+        wide_frames = false;
         for (int c = 0; c < 4; c++){
             check("the menu on " + std::to_string(c), action_menu(c), Screen::ACTION_MENU, c, false);
             check("the FIGHT menu on " + std::to_string(c), fight_menu(c, LETTER), Screen::FIGHT_MENU, c, false);
+            check("the FIGHT menu without PP on " + std::to_string(c), fight_menu(c, combine_rgb(230, 24, 0)), Screen::FIGHT_MENU, c, false);
         }
         for (int c = 0; c < 2; c++){
             check("YES/NO on " + std::to_string(c), yes_no(c), Screen::YES_NO, c, false);
@@ -469,6 +660,138 @@ public:
         memory.healed();
         if (low_on_damage_pp(memory) || memory.pp_left(0) != 25){
             return std::string("The PP were not back after the heal.");
+        }
+        return true;
+    }
+};
+
+
+class Test_StoryBattleRuby : public UnitTest{
+public:
+    Test_StoryBattleRuby()
+        : UnitTest("PokemonRSE::StoryBattleScreen - drawn screens of Ruby and Sapphire")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const StoryGame GAME = StoryGame::RUBY_SAPPHIRE;
+        std::string error;
+        auto fail = [&](const std::string& what){
+            if (error.empty()){
+                error = what;
+            }
+        };
+        auto check = [&](const std::string& what, const BattleScreen& game, Screen expected, int cursor, bool arrow){
+            for (size_t height : {480u, 720u, 1080u}){
+                const ImageRGB32 screen = game.screen(height);
+                const std::string at = " at " + std::to_string(height) + "p";
+                const Picture seen = read_picture(screen, GAME);
+                if (seen.screen != expected || seen.cursor != cursor || seen.arrow != arrow){
+                    fail(
+                        what + at + " was read as " + screen_name(seen.screen) + ", cursor " +
+                        std::to_string(seen.cursor) + (seen.arrow ? ", with" : ", without") + " the arrow."
+                    );
+                }
+                //  What the walks look for.
+                const bool field = expected == Screen::WHITE_TEXT || expected == Screen::WHITE_YES_NO;
+                const bool in_battle =
+                    expected == Screen::TEXT || expected == Screen::ACTION_MENU || expected == Screen::YES_NO || expected == Screen::STATS;
+                if (words_shown(screen, GAME) != field || question_shown(screen, GAME) != (expected == Screen::WHITE_YES_NO) ||
+                    battle_shown(screen, GAME) != in_battle || start_menu_shown(screen, GAME)
+                ){
+                    fail(what + at + " counts as something else on the walks.");
+                }
+            }
+        };
+
+        BattleScreen text = battle();
+        text.text_box("Wild FOE", "appeared", true);
+        check("a text that waits", text, Screen::TEXT, -1, true);
+        text.text_box("OWN used", "TACKLE", false);
+        check("a text that goes on by itself", text, Screen::TEXT, -1, false);
+        for (int c = 0; c < 4; c++){
+            check("the menu on " + std::to_string(c), ruby_action_menu(c), Screen::ACTION_MENU, c, false);
+            check("the FIGHT menu on " + std::to_string(c), ruby_fight_menu(c, 8, 35), Screen::FIGHT_MENU, c, false);
+        }
+        for (int c = 0; c < 2; c++){
+            check("YES/NO on " + std::to_string(c), ruby_yes_no(c), Screen::YES_NO, c, false);
+            check("YES/NO in the field on " + std::to_string(c), ruby_white_box(c, false), Screen::WHITE_YES_NO, c, false);
+        }
+        check("the stats", ruby_stats(), Screen::STATS, -1, false);
+        for (int c = -1; c < 5; c++){
+            check("the list on " + std::to_string(c), ruby_move_list(c), Screen::MOVE_LIST, c, false);
+        }
+        check("the white box", ruby_white_box(-2, true), Screen::WHITE_TEXT, -1, true);
+        check("a battle without its text box", battle(), Screen::OTHER, -1, false);
+        for (uint32_t color : {combine_rgb(0, 0, 0), combine_rgb(255, 255, 255), FIELD}){
+            BattleScreen evolution(color);
+            evolution.rect(0, 0, 240, 112, color);
+            evolution.text_box("What", "OWN is evolving", false);
+            check("an evolution", evolution, Screen::TEXT, -1, false);
+        }
+        for (int grey : {8, 70, 110, 150, 190, 230, 255}){
+            BattleScreen fade(combine_rgb((uint8_t)grey, (uint8_t)grey, (uint8_t)grey));
+            fade.rect(0, 0, 240, 160, combine_rgb((uint8_t)grey, (uint8_t)grey, (uint8_t)grey));
+            check("a grey picture", fade, grey == 8 ? Screen::BLACK : Screen::OTHER, -1, false);
+        }
+
+        for (size_t height : {720u, 1080u}){
+            const std::string at = " at " + std::to_string(height) + "p";
+            //  The outline of the cursor is no letter: the names do not change with it.
+            for (Letters what : {Letters::MOVE_1, Letters::MOVE_2, Letters::MOVE_3, Letters::MOVE_4}){
+                const std::vector<uint8_t> look = letters_look(ruby_fight_menu(0, 8, 35).screen(height), what, GAME);
+                for (int c = 1; c < 4; c++){
+                    if (look != letters_look(ruby_fight_menu(c, 8, 35).screen(height), what, GAME)){
+                        fail("The outline counts as a letter" + at + ".");
+                    }
+                }
+            }
+            for (int level = 1; level <= 100; level++){
+                const size_t bounce = (size_t)level % 3;
+                BattleScreen game(FIELD);
+                game.health_boxes(bounce);
+                game.ruby_level(85, 22, level);
+                game.ruby_level(207, 80 + bounce, 101 - level);
+                const ImageRGB32 screen = game.screen(height);
+                if (read_foe_level(screen, GAME) != level || read_own_level(screen, GAME) != 101 - level){
+                    fail(
+                        "The levels " + std::to_string(level) + " and " + std::to_string(101 - level) + " were read as " +
+                        std::to_string(read_foe_level(screen, GAME)) + " and " + std::to_string(read_own_level(screen, GAME)) + at + "."
+                    );
+                }
+            }
+            if (read_foe_level(battle().screen(height), GAME) != 0 || read_own_level(battle().screen(height), GAME) != 0){
+                fail("A level was read where there is none" + at + ".");
+            }
+            for (int max : {5, 10, 15, 20, 25, 30, 35, 40}){
+                for (int left = 0; left <= max; left++){
+                    int seen = -1;
+                    int seen_max = -1;
+                    if (!read_pp_numbers(ruby_fight_menu(left % 4, left, max).screen(height), seen, seen_max) || seen != left || seen_max != max){
+                        fail(
+                            std::to_string(left) + " of " + std::to_string(max) + " PP were read as " +
+                            std::to_string(seen) + " of " + std::to_string(seen_max) + at + "."
+                        );
+                    }
+                }
+            }
+            for (size_t lines = 5; lines <= 8; lines++){
+                for (size_t row = 0; row < lines; row++){
+                    const ImageRGB32 screen = ruby_start_menu(lines, (int)row).screen(height);
+                    if (!start_menu_shown(screen, GAME) || read_start_menu_row(screen) != (int)row || read_start_menu_lines(screen) != (int)lines){
+                        fail(
+                            "Line " + std::to_string(row) + " of a start menu with " + std::to_string(lines) + " was read as " +
+                            std::to_string(read_start_menu_row(screen)) + " of " + std::to_string(read_start_menu_lines(screen)) + at + "."
+                        );
+                    }
+                }
+            }
+            const ImageRGB32 none = battle().screen(height);
+            if (read_start_menu_row(none) >= 0 || read_start_menu_lines(none) != 0){
+                fail("A start menu was read where there is none" + at + ".");
+            }
+        }
+
+        if (!error.empty()){
+            return error;
         }
         return true;
     }
@@ -646,6 +969,7 @@ public:
 void add_tests_auto_story_battle(UnitTestDatabase& database){
     database.add<Test_StoryBattleScreens>();
     database.add<Test_StoryBattleBars>();
+    database.add<Test_StoryBattleRuby>();
     database.add<Test_StoryBattleText>();
 }
 

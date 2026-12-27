@@ -58,12 +58,12 @@ SceneResult play_scene(Story& story, const std::string& what, const SceneOptions
             continue;
         }
         const ImageViewRGB32 image = *frame.frame;
-        if (options.stop_at_menu && start_menu_shown(image)){
+        if (options.stop_at_menu && start_menu_shown(image, story.game)){
             //  Not the player's own one: that is only open in player_is_free().
             ret.ended = true;
             return ret;
         }
-        if (battle_shown(image)){
+        if (battle_shown(image, story.game)){
             ret.battle = true;
             if (options.stop_at_battle){
                 ret.ended = true;
@@ -74,7 +74,7 @@ SceneResult play_scene(Story& story, const std::string& what, const SceneOptions
             has_previous = false;
             continue;
         }
-        if (question_shown(image)){
+        if (question_shown(image, story.game)){
             const std::string answer = list.empty()
                 ? "NO"
                 : list[std::min<size_t>(ret.answered, list.size() - 1)];
@@ -86,7 +86,7 @@ SceneResult play_scene(Story& story, const std::string& what, const SceneOptions
             has_previous = false;
             continue;
         }
-        if (words_shown(image)){
+        if (words_shown(image, story.game)){
             //  B reads on (and closes the last box) without talking to
             //  anyone again.
             ret.words = true;
@@ -155,7 +155,7 @@ bool talk(Story& story, const char* label, const char* answer, bool battle_next,
         while (current_time() < deadline){
             story.press(BUTTON_A, 80ms, 220ms);
             VideoSnapshot frame = story.snapshot();
-            if (!frame || !words_shown(*frame.frame)){
+            if (!frame || !words_shown(*frame.frame, story.game)){
                 continue;
             }
             //  (Someone else may come by first, without a question.)
@@ -171,7 +171,7 @@ bool talk(Story& story, const char* label, const char* answer, bool battle_next,
         //  player, is not the one to talk to.
         story.wait(200ms);
         VideoSnapshot before = story.snapshot();
-        if (before && words_shown(*before.frame) && !read_words(story, label)){
+        if (before && words_shown(*before.frame, story.game) && !read_words(story, label)){
             if (battle_next){
                 return false;
             }
@@ -212,12 +212,12 @@ void wait_and_fight(Story& story, const char* label, Milliseconds longest){
     while (current_time() < deadline){
         VideoSnapshot frame = story.snapshot();
         if (frame){
-            if (battle_shown(*frame.frame)){
+            if (battle_shown(*frame.frame, story.game)){
                 story.fight(label, true);
                 return;
             }
             //  The trainer's words before the battle.
-            if (words_shown(*frame.frame)){
+            if (words_shown(*frame.frame, story.game)){
                 words = true;
                 story.press(BUTTON_B, 100ms, 300ms);
                 continue;
@@ -287,7 +287,7 @@ void pick_starter(Story& story){
         }
         if (yes.detect(*frame.frame)){
             asked = true;
-        }else if (asked || battle_shown(*frame.frame)){
+        }else if (asked || battle_shown(*frame.frame, story.game)){
             return;
         }
     }

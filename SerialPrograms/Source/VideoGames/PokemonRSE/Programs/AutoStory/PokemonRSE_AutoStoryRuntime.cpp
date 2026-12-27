@@ -20,7 +20,6 @@
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
-#include "PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_AutoStoryRuntime.h"
 
 namespace PokemonAutomation{
@@ -209,8 +208,18 @@ bool frame_green(const ImageViewRGB32& frame, const ImageFloatBox& box){
     const FloatPixel c = image_stats(game_part(frame, box)).average;
     return c.g >= 120 && c.g - c.r >= 45 && c.g - c.b >= 15;
 }
+//  The blue ones of Ruby and Sapphire, (123, 189, 230) and (156, 205, 255).
+bool frame_blue(const ImageViewRGB32& frame, const ImageFloatBox& box){
+    const FloatPixel c = image_stats(game_part(frame, box)).average;
+    return c.b >= 160 && c.b - c.r >= 55 && c.b - c.g >= 15 && c.g - c.r >= 20;
 }
-bool battle_shown(const ImageViewRGB32& frame){
+}
+bool battle_shown(const ImageViewRGB32& frame, StoryGame game){
+    if (game == StoryGame::RUBY_SAPPHIRE){
+        using StoryBattleScreen::Screen;
+        const Screen screen = StoryBattleScreen::read_picture(frame, game).screen;
+        return screen == Screen::TEXT || screen == Screen::ACTION_MENU || screen == Screen::YES_NO || screen == Screen::STATS;
+    }
     //  Its text box: the top edge and the right edge.
     if (battle_teal(frame, {0.049224, 0.738530, 0.901359, 0.008023}) &&
         battle_teal(frame, {0.943471, 0.746553, 0.007111, 0.212602})
@@ -221,23 +230,33 @@ bool battle_shown(const ImageViewRGB32& frame){
     BattleMenuDetector menu(COLOR_RED);
     return battle_teal(frame, {0.046557, 0.741204, 0.422679, 0.008023}) && menu.detect(frame);
 }
-bool words_shown(const ImageViewRGB32& frame){
+bool words_shown(const ImageViewRGB32& frame, StoryGame game){
     DialogDetector box(COLOR_RED);
+    if (game == StoryGame::RUBY_SAPPHIRE){
+        return frame_blue(frame, gba_box(31, 115.4, 168, 1.2)) && box.detect(frame);
+    }
     if (frame_green(frame, gba_box(31, 115.4, 168, 1.2)) && box.detect(frame)){
         return true;
     }
     PokenavDialogDetector call(COLOR_RED);
     return frame_green(frame, {0.04, 0.717, 0.926425, 0.002033}) && call.detect(frame);
 }
-bool question_shown(const ImageViewRGB32& frame){
+bool question_shown(const ImageViewRGB32& frame, StoryGame game){
     SelectionDialogDetector yes_no(COLOR_RED);
-    return words_shown(frame) && yes_no.detect(frame);
+    return words_shown(frame, game) && yes_no.detect(frame);
 }
-bool start_menu_shown(const ImageViewRGB32& frame){
+bool start_menu_shown(const ImageViewRGB32& frame, StoryGame game){
     //  start_menu.c: a window of 7 tiles wide from tile (22, 1), a line of 16
     //  pixels each, five at least. White above, right of and under the first
     //  line, whose letters are dark.
     const double dark = dark_part(frame, gba_box(184, 18, 42, 12));
+    if (game == StoryGame::RUBY_SAPPHIRE){
+        //  From tile (22, 0) to (29, ...) with the player's frame in the outer
+        //  tiles. The red outline of the cursor goes through the right part.
+        return dark >= 0.08 && dark <= 0.6 &&
+            part_in_range(frame, gba_box(185, 9, 46, 5), 215, 255) >= 0.95 &&
+            part_in_range(frame, gba_box(228, 9, 3, 74), 215, 255) >= 0.85;
+    }
     return dark >= 0.08 && dark <= 0.6 &&
         part_in_range(frame, gba_box(177, 9, 53, 5), 215, 255) >= 0.95 &&
         part_in_range(frame, gba_box(228, 9, 3, 74), 215, 255) >= 0.95;
@@ -252,10 +271,10 @@ bool words_wait(Story& story){
         VideoSnapshot frame = story.snapshot();
         if (frame){
             const ImageViewRGB32 image = *frame.frame;
-            if (!words_shown(image) || question_shown(image)){
+            if (!words_shown(image, story.game) || question_shown(image, story.game)){
                 return false;
             }
-            std::vector<uint8_t> letters = StoryBattleScreen::letters_look(image, Letters::WHITE_BOX_TEXT);
+            std::vector<uint8_t> letters = StoryBattleScreen::letters_look(image, Letters::WHITE_BOX_TEXT, story.game);
             size_t changed = letters.size();
             if (letters.size() == before.size()){
                 changed = 0;
@@ -276,7 +295,7 @@ bool words_wait(Story& story){
 }
 bool player_is_free(Story& story){
     if (VideoSnapshot frame = story.snapshot()){
-        if (start_menu_shown(*frame.frame)){
+        if (start_menu_shown(*frame.frame, story.game)){
             return false;
         }
     }
@@ -284,7 +303,7 @@ bool player_is_free(Story& story){
     const WallClock deadline = current_time() + 700ms;
     while (true){
         VideoSnapshot frame = story.snapshot();
-        if (frame && start_menu_shown(*frame.frame)){
+        if (frame && start_menu_shown(*frame.frame, story.game)){
             break;
         }
         if (current_time() >= deadline){
@@ -295,7 +314,7 @@ bool player_is_free(Story& story){
     for (int attempt = 0; attempt < 5; attempt++){
         story.press(BUTTON_B, 100ms, 250ms);
         VideoSnapshot frame = story.snapshot();
-        if (frame && !start_menu_shown(*frame.frame)){
+        if (frame && !start_menu_shown(*frame.frame, story.game)){
             break;
         }
     }
@@ -315,7 +334,7 @@ void answer_question(Story& story, bool yes){
         const WallClock deadline = current_time() + 800ms;
         while (current_time() < deadline){
             VideoSnapshot frame = story.snapshot();
-            if (frame && !question_shown(*frame.frame)){
+            if (frame && !question_shown(*frame.frame, story.game)){
                 return;
             }
             story.wait(50ms);

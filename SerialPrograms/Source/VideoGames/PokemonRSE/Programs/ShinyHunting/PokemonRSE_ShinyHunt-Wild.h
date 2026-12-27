@@ -8,17 +8,18 @@
  *  also in the Safari Zone, and it meets the roaming Latios or Latias when
  *  it is on the route), or by fishing with the rod that is registered (also
  *  on a Feebas tile of Route 119). Every battle that is not shiny is run
- *  from; a shiny stops the program with a message and a clip.
+ *  from; a shiny stops the program with a message and a clip. With the game
+ *  language set it also counts the species, and can pass by the shinies that
+ *  are not on a list (PokemonRSE_WildHunt.h).
  *
  *  The idea of pokebot-gen3's "Spin", "Fishing", "Feebas" and "Roamer" modes
  *  (no code of it: it is GPL), built from Pokemon Automation's own RSE steps
  *  (handle_encounter(), flee_battle()) and watchers.
  *
- *  The program does not know which Pokémon it met: for Feebas, find a tile
- *  where it bites first (Feebas is on 6 of the route's water tiles).
+ *  For Feebas, find a tile where it bites first: it is on 6 of the route's
+ *  water tiles. The program does not look for one.
  *
- *  Experimental: not tried on a console yet. The list of Ruby, Sapphire and
- *  Emerald is only shown in developer mode (PanelLists.cpp), as upstream's.
+ *  Experimental: not tried on a console yet.
  *
  */
 
@@ -31,6 +32,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
+#include "PokemonRSE_WildHunt.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -71,6 +73,7 @@ private:
 
     StaticTextOption HOW_TO;
     EnumDropdownOption<Method> METHOD;
+    SpeciesTallyOption SPECIES_TALLY;
     AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 

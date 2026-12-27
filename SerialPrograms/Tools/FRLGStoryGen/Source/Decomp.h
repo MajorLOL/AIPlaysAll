@@ -34,8 +34,9 @@ namespace FRLGStoryGen{
 //  16-bit metatile attributes (bits 0-7 behavior), its behaviors as an enum,
 //  the wild encounters of a tile from the behavior's tile flags
 //  (src/metatile_behavior.c), 512 metatiles in a primary tileset and no map
-//  previews.
-enum class Game{ FRLG, EMERALD };
+//  previews. pret/pokeruby (Ruby and Sapphire) is the same as Emerald but for
+//  where it keeps some of that (Game::RUBY).
+enum class Game{ FRLG, EMERALD, RUBY };
 
 
 //  The four directions in the order of the Python generator (DIR_LIST).
@@ -153,7 +154,10 @@ public:
 
     const std::string& root() const{ return m_root; }
     Game game() const{ return m_game; }
-    bool emerald() const{ return m_game == Game::EMERALD; }
+    //  The maps and rules of Generation III's Hoenn: Emerald, or Ruby/Sapphire.
+    bool emerald() const{ return m_game == Game::EMERALD || m_game == Game::RUBY; }
+    //  pret/pokeruby: Ruby and Sapphire.
+    bool ruby() const{ return m_game == Game::RUBY; }
     //  Emerald: the tile flags of a behavior (rse_data.Decomp).
     bool surfable(int behavior) const;
     int encounter_type(int behavior) const;
@@ -195,6 +199,11 @@ private:
 std::string join_path(const std::string& a, const std::string& b);
 bool file_exists(const std::string& path);
 std::vector<std::string> list_dir(const std::string& path);     //  sorted names
+
+//  pret/pokeruby keeps its tilesets in assembly (data/tilesets/*.inc): the
+//  folder of each gTileset_X, from its line in headers.inc that starts with
+//  "part" ("gTilesetTiles_", "gMetatileAttributes_").
+std::map<std::string, std::string> ruby_tileset_folders(const std::string& root, const std::string& part);
 
 
 

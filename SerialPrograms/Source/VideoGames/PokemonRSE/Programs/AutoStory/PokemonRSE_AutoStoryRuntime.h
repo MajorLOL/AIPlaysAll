@@ -20,9 +20,11 @@
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMaps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "PokemonRSE_AutoStory.h"
+#include "PokemonRSE_AutoStoryBattle.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -61,6 +63,11 @@ struct Story{
     std::function<void(const std::string& where, bool train)> fight;
     //  A battle of someone else in a scene (WALLY catches RALTS).
     std::function<void(const std::string& where)> watch_battle;
+
+    //  Whose screens are read, and the brightness of that game's maps
+    //  (nullptr: PokemonRSE_AutoStoryMapsData.h, Emerald's).
+    StoryGame game = StoryGame::EMERALD;
+    const PokemonFRLG::AutoStoryMaps::MapSet* maps = nullptr;
 
     DpadPosition facing = DPAD_NONE;
     //  Where the player stands, as far as the program knows: from the video
@@ -141,19 +148,20 @@ std::string read_dark_text(const ImageViewRGB32& frame, const ImageFloatBox& box
 double dark_part(const ImageViewRGB32& frame, const ImageFloatBox& box);
 
 //  A battle: its teal text box, or FIGHT / BAG / POKeMON / RUN.
-bool battle_shown(const ImageViewRGB32& frame);
+bool battle_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
 //  A text box of the overworld: someone's words, a sign, or a call on the
-//  PokeNav (its window has a green edge).
-bool words_shown(const ImageViewRGB32& frame);
+//  PokeNav (its window has a green edge). Its lines are green in Emerald, blue
+//  in Ruby and Sapphire, where nobody calls.
+bool words_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
 //  Such a text box with YES / NO beside it.
-bool question_shown(const ImageViewRGB32& frame);
+bool question_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
 //  Wait until the words are complete, before a B that reads on where a
 //  question to answer YES can follow: YES / NO opens a few frames after the
 //  last letter, and a B that comes just then answers NO. True: they wait for
 //  a button. False: it is a question, or the text box is gone.
 bool words_wait(Story& story);
 //  The start menu is open.
-bool start_menu_shown(const ImageViewRGB32& frame);
+bool start_menu_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
 //  START opens the menu (it is closed again): the player can walk, no script
 //  is running. In a scene START does nothing. (A menu that is open already is
 //  one of a script: the POKeNAV's tutorial draws the same one.)
