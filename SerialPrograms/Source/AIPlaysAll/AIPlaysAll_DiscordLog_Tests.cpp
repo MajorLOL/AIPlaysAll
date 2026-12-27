@@ -104,9 +104,10 @@ public:
         }
         //  Nothing private, also where a long line is cut, and nothing that ends the block.
         {
+            //  (The key is put together here: GitHub reports one that is written out.)
             const std::string hook = "https://discord.com/api/webhooks/123456789/abcdefghijklmnop";
             const std::string sent = text_of(make_messages("X", {
-                "to " + hook, std::string(275, 'y') + " AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q", "C:\\Users\\Someone\\file.png", "password: hunter22", "```@everyone```",
+                "to " + hook, std::string(275, 'y') + " AIza" + std::string(35, 'x'), "C:\\Users\\Someone\\file.png", "password: hunter22", "```@everyone```",
             }, 0));
             for (const char* secret : {"123456789", "abcdef", "Someone", "hunter22", "AIza", "```@"}){
                 if (sent.find(secret) != std::string::npos){
