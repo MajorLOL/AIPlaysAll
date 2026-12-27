@@ -424,7 +424,8 @@ AutoStory::AutoStory()
     )
     , WILD_BATTLES(
         "<b>Wild battles on the way:</b><br>What to do when a wild Pokemon appears while walking "
-        "(training spots always fight).",
+        "(training spots always fight). With \"Fight\" the program still runs where the team needs its HP: "
+        "when it is worn out, in Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
         {
             {WildBattles::FIGHT, "fight", "Fight (gains experience)"},
             {WildBattles::FLEE,  "flee",  "Run away"},
@@ -862,6 +863,30 @@ void check_short_team(SingleSwitchProgramEnvironment& env, StoryRuntime& rt){
               "fights as always."
             : "\"Short story\": the starter and LAPRAS fight, the others are only carried along.",
         COLOR_BLUE
+    );
+}
+
+//  At the start of a step: on the way to a battle that needs the lead's HP,
+//  the wild battles are run from, up to the next Pokemon Center
+//  (PokemonFRLG_AutoStorySpareHp.h).
+void spare_hp_on_way(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt,
+    const StoryScript& script, const StorySegment& segment, size_t step
+){
+    const bool lost_ahead = rt.lost_battle.ahead((size_t)(&segment - script.segments), step);
+    const bool hard_way = story_hard_way(script, segment, step, rt.starter);
+    if ((!lost_ahead && !hard_way) || rt.battle.wild_run){
+        return;
+    }
+    rt.battle.wild_run = true;
+    rt.sparing_hp = true;
+    env.log(
+        lost_ahead
+            ? "A battle was lost from this save. Up to that battle, or the next Pokemon Center: running from "
+              "wild battles, to get there with more HP."
+            : "The trainers on this way need all the HP there is, and there is no Pokemon Center in between. "
+              "Up to the next one: running from wild battles.",
+        COLOR_ORANGE
     );
 }
 
@@ -1601,6 +1626,7 @@ void AutoStory::run_segment(
         set_wanted(rt, script, segment, i);
         rt.has_dex = segment.has_dex;
         rt.step_index = i;
+        spare_hp_on_way(env, rt, script, segment, i);
         rt.steps_since_save += story_only_looks(step.type) ? 0 : 1;
         rt.next_is_save = next != nullptr && next->type == StepType::SAVE;
         story_log_memory(rt);
@@ -1939,10 +1965,11 @@ void AutoStory::run_segment(
                 AIPlaysAll::Twitch::channel_highlight(
                     AIPlaysAll::shiny_species_text(rt.battle.legendary_species) + " caught!", 45
                 );
-                if (!rt.battle.wild_run){
+                if (!rt.battle.wild_run || rt.sparing_hp){
                     //  The team is worn out from it (some fainted): no
                     //  fights on the way back.
                     rt.flee_until_heal = true;
+                    rt.sparing_hp = false;
                     rt.battle.wild_run = true;
                     env.log("Until the next Pokemon Center: running from wild battles.");
                 }
@@ -5416,6 +5443,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             const bool whited_out = rt.whited_out;
             rt.whited_out = false;
             if (whited_out){
+                //  The next tries do not go the same way: no wild battles
+                //  before this one.
+                rt.lost_battle.lost(current_segment, rt.step_index);
                 AIPlaysAll::Commentary::comment_on(
                     AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
                 );

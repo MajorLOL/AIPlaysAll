@@ -350,6 +350,42 @@ int read_move_name(Logger& logger, const ImageViewRGB32& image, const std::vecto
     return best;
 }
 
+//  A slot of the FIGHT menu without a move: the game draws a "-" there, 5 by 1
+//  of its pixels in a box of 61 by 11. (A letter is 5 or more high.) The text
+//  reading makes nothing of it, and wrote "no matches" in red at every turn of
+//  a Pokemon with fewer than four moves: a tester took it for the reason of the
+//  lost battles, and it stood in the report as the first error of the run
+//  (26 December 2026).
+bool move_slot_empty(const ImageViewRGB32& box){
+    const size_t width = box.width(), height = box.height();
+    auto brightness = [&](size_t x, size_t y) -> uint32_t{
+        const uint32_t p = box.pixel(x, y);
+        return ((p >> 16) & 0xff) + ((p >> 8) & 0xff) + (p & 0xff);
+    };
+    uint32_t brightest = 0;
+    for (size_t y = 0; y < height; y++){
+        for (size_t x = 0; x < width; x++){
+            brightest = std::max(brightest, brightness(x, y));
+        }
+    }
+    size_t left = width, right = 0, top = height, bottom = 0;
+    for (size_t y = 0; y < height; y++){
+        for (size_t x = 0; x < width; x++){
+            if (brightness(x, y) * 10 >= brightest * 6){
+                continue;
+            }
+            left = std::min(left, x);
+            right = std::max(right, x);
+            top = std::min(top, y);
+            bottom = std::max(bottom, y);
+        }
+    }
+    if (left > right || top > bottom){
+        return false;       //  Nothing drawn (yet).
+    }
+    return (right - left + 1) * 100 <= width * 15 && (bottom - top + 1) * 100 <= height * 30;
+}
+
 //  Whether at least one move name of the FIGHT menu can be read: the move
 //  list is really open. (Its arrow detector also fires on some overworld
 //  scenes, Route 9: the D-pad presses that pick a move would walk then.)
@@ -357,7 +393,7 @@ bool move_names_readable(ConsoleHandle& console){
     VideoSnapshot screen = console.video().snapshot();
     for (int i = 0; i < 4; i++){
         ImageViewRGB32 box = game_box(screen, MOVE_NAME_BOXES[i]);
-        if (read_move_name(console.logger(), box, DARK_TEXT_FILTERS()) >= 0){
+        if (!move_slot_empty(box) && read_move_name(console.logger(), box, DARK_TEXT_FILTERS()) >= 0){
             return true;
         }
     }
@@ -425,7 +461,7 @@ void read_fight_menu(ConsoleHandle& console, StoryBattleMemory& memory){
             move = memory.move_name_read[i];
             reused++;
         }else{
-            move = read_move_name(console.logger(), box, DARK_TEXT_FILTERS());
+            move = move_slot_empty(box) ? -1 : read_move_name(console.logger(), box, DARK_TEXT_FILTERS());
             memory.move_name_look[i] = std::move(look);
             memory.move_name_read[i] = move;
         }
@@ -1928,6 +1964,9 @@ std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, si
     const int move = read_move_name(logger, game_box(frame, MOVE_NAME_BOXES[slot]), DARK_TEXT_FILTERS());
     return move < 0 ? std::string() : std::string(AutoStoryDex::moves()[(size_t)move].name);
 }
+bool fight_menu_slot_empty(const ImageViewRGB32& frame, size_t slot){
+    return slot < 4 && move_slot_empty(game_box(frame, MOVE_NAME_BOXES[slot]));
+}
 
 
 
@@ -2326,7 +2365,7 @@ StoryBattleResult run_story_battle(
     //  there, and every reset to it failed the walk out of the gym.)
     bool foe_beaten = false;
     auto note_win = [&](const std::string& text){
-        if (story_says(text, "defeated") || story_says(text, "for winning")){
+        if (story_says(text, "defeated") || story_says_prize(text)){
             if (!foe_beaten){
                 console.log("The trainer is beaten: " + text);
             }
@@ -3712,9 +3751,8 @@ StoryBattleResult run_story_battle(
                     memory.level_ups++;
                     memory.member_moves_known = false;
                 }
-                //  "X gained 123 EXP. Points!" ("experiencia", "experience"
-                //  in Spanish and French): the foe fainted; in a wild battle
-                //  the end is near.
+                //  "X gained 123 EXP. Points!" ("puntos de EXP." in Spanish):
+                //  the foe fainted; in a wild battle the end is near.
                 //  (Not EXPLOSION: the foe's move, and the battle goes on.)
                 if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
                     exp_read = true;
@@ -3724,7 +3762,7 @@ StoryBattleResult run_story_battle(
                 //  battle. (Not where a scene follows: the Champion. A gym
                 //  leader's words after the battle cost the two presses of +
                 //  for nothing, 3 seconds, then the loop goes on as before.)
-                if (!wild && battle_confirmed && !settings.scene_after && story_says(text, "for winning")){
+                if (!wild && battle_confirmed && !settings.scene_after && story_says_prize(text)){
                     exp_read = true;
                 }
                 if (story_says(text, "trying to learn")){

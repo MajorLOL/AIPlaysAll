@@ -554,6 +554,8 @@ int read_caught_mark(const ImageViewRGB32& frame);
 //  2 bottom left, 3 bottom right), as the battle loop reads it; empty if
 //  none is read. (The tester pictures pin it: GROWL read as FLAIL, #259.)
 std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, size_t slot);
+//  Whether that slot holds no move: the game draws a "-" there.
+bool fight_menu_slot_empty(const ImageViewRGB32& frame, size_t slot);
 
 
 }

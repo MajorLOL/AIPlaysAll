@@ -403,6 +403,51 @@ private:
 };
 
 
+//  The four slots of the move menu: none is empty on the picture. Then the two
+//  at the bottom painted over, one with the game's "-" and one with nothing:
+//  only the first is a slot without a move. In every color of DISTORTIONS.
+class Test_EmptyMoveSlot : public ImageUnitTest{
+public:
+    explicit Test_EmptyMoveSlot(const std::string& image)
+        : ImageUnitTest("PokemonFRLG::AutoStoryEmptyMoveSlot - " + image, {image})
+    {
+        m_memory += 2 * MAX_TEST_IMAGE_RGB32_BYTES;     //  the copies
+    }
+private:
+    UnitTestResult run_on_images(
+        Logger&, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        ImageRGB32 painted = images[0].copy();
+        paint(painted, 15, 139, 78, 151, WHITE);
+        paint(painted, 87, 139, 150, 151, WHITE);
+        paint(painted, 17, 145, 22, 146, DARK);
+        std::string failures;
+        auto look = [&](const ImageViewRGB32& frame, const char* what, const bool (&expected)[4]){
+            for (size_t slot = 0; slot < 4; slot++){
+                if (fight_menu_slot_empty(frame, slot) != expected[slot]){
+                    failures += std::string("[") + what + "] slot " + std::to_string(slot + 1) +
+                        (expected[slot] ? ": the \"-\" was not seen. " : ": taken for empty. ");
+                }
+            }
+        };
+        const bool NONE[4] = {false, false, false, false};
+        const bool THIRD[4] = {false, false, true, false};
+        look(images[0], "as it is", NONE);
+        look(painted, "painted", THIRD);
+        for (const Distortion& distortion : DISTORTIONS){
+            scope.throw_if_cancelled();
+            look(distort(images[0], distortion), distortion.name, NONE);
+            look(distort(painted, distortion), distortion.name, THIRD);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
 //  The battle loop of AutoStory looks for the bag while it throws balls at a
 //  Pokemon (a bag opened by an A meant for something else gets a B). On a
 //  battle screen it must not see one: a B there would be a press for
@@ -769,6 +814,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
         database.add<Test_FoeHp>(path);
         database.add<Test_PlayerHp>(path, 1.0);
         database.add<Test_Distorted>(path, 1, 1.0, 1.0);
+        database.add<Test_EmptyMoveSlot>(path);
     }
     //  Bars of a Pokemon that took damage, on the full ones of the move menu:
     //  the filled part is "columns filled / 48".
