@@ -13,11 +13,13 @@
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State_Tests.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_BattleMenu.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_EnterLobby.h"
+#include "VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.h"
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h"
@@ -52,6 +54,8 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_BoxNavigation(database);
     NintendoSwitch::PokemonSwSh::add_tests_BoxShinyFinder(database);
     NintendoSwitch::PokemonSwSh::add_tests_DialogMenuDetector(database);
+    NintendoSwitch::PokemonSwSh::add_tests_MenuRowReader(database);
+    NintendoSwitch::PokemonSwSh::add_tests_WattTraderItems(database);
     NintendoSwitch::PokemonSwSh::add_tests_DiggingDuo(database);
 }
 

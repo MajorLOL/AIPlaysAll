@@ -3930,6 +3930,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_QuantityReader.cpp
@@ -4075,6 +4077,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.cpp
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.h
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_RegiSelector.h
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.cpp
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Field.cpp
