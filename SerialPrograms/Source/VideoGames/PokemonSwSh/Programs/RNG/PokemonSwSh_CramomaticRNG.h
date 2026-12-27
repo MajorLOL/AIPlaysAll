@@ -38,6 +38,9 @@ struct CramomaticTarget{
     size_t needed_advances;
 };
 
+//  Whether "ball" (its slug, as it was read) can be the ball that was predicted.
+bool is_ball_of_type(CramomaticBallType type, const std::string& ball);
+
 class CramomaticRNG : public SingleSwitchProgramInstance{
 public:
     using Descriptor = CramomaticRNG_Descriptor;
@@ -50,6 +53,7 @@ private:
     OCR::LanguageOCROption LANGUAGE;
     SimpleIntegerOption<uint32_t> NUM_APRICORN_ONE;
     SimpleIntegerOption<uint32_t> NUM_APRICORN_TWO;
+    BooleanCheckBoxOption COUNT_NPCS;
     SimpleIntegerOption<uint8_t> NUM_NPCS;
     CramomaticTable BALL_TABLE;
 
@@ -68,7 +72,8 @@ private:
     BooleanCheckBoxOption LOG_VALUES;
 
     void navigate_to_party(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
-    CramomaticTarget calculate_target(SingleSwitchProgramEnvironment& env, Xoroshiro128PlusState state, std::vector<CramomaticSelection> wanted_balls);
+    std::optional<uint8_t> count_npcs_from_party(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Xoroshiro128Plus& rng);
+    CramomaticTarget calculate_target(SingleSwitchProgramEnvironment& env, Xoroshiro128PlusState state, uint8_t num_npcs, std::vector<CramomaticSelection> wanted_balls);
     void leave_to_overworld_and_interact(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     void choose_apricorn(SingleSwitchProgramEnvironment& env, ProControllerContext& context, bool sport);
     std::pair<bool, std::string> receive_ball(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
