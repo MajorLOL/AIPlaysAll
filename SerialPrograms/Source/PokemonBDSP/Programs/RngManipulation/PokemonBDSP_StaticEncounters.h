@@ -36,6 +36,9 @@ enum class StaticInteraction{
     //  The player's eye can't be seen afterward, so the press is timed from the blinks before the step.
     //  A dialogue box comes up, which takes one A press before the one that starts the battle.
     StepUp,
+    //  Turn to the Pokemon and press A to talk to it, from the spots in PokemonBDSP_StaticSpots.
+    //  The player faced the camera until then, so its eye can't be seen afterward either.
+    TurnAndTalk,
 };
 
 //  What Static RNG needs to know about where one target is met.

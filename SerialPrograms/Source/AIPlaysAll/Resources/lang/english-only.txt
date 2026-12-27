@@ -33,6 +33,10 @@ pokemon automation
 qqqq zzzz
 screen
 #
+# The ball that a program starts with: the name of a choice, not a text.
+master-ball
+poke-ball
+#
 # An example of a key, not a text.
 sk-ant-...
 #

@@ -96,6 +96,15 @@ std::vector<std::string> split_fields(const std::string& text, char separator){
     return ret;
 }
 
+//  AIPlaysAll: SCENE_RECORDS and INTERACT_RECORDS are theAstroGoth's own recordings, which are not in
+//  CommandLineTests yet. Their tests are skipped until they are.
+bool is_record_missing(const std::string& name){
+    return !std::filesystem::exists(
+        std::filesystem::path(UNIT_TEST_RESOURCE_PATH() + "PokemonBDSP/BlinkRecovery/" + name + "/summary.txt")
+    );
+}
+const char* const MISSING_RECORD = "This recording is not in CommandLineTests yet.";
+
 //  Returns an error message, or "" if the record loaded.
 std::string load_blink_record(const std::string& name, BlinkRecord& record){
     const std::string folder = UNIT_TEST_RESOURCE_PATH() + "PokemonBDSP/BlinkRecovery/" + name + "/";
@@ -640,6 +649,9 @@ public:
     {}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        if (is_record_missing(m_record)){
+            return UnitTestResult(UnitTestResult::SKIPPED, MISSING_RECORD);
+        }
         BlinkRecord record;
         std::string error = load_blink_record(m_record, record);
         if (!error.empty()){
@@ -672,6 +684,9 @@ public:
     {}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        if (is_record_missing(m_record)){
+            return UnitTestResult(UnitTestResult::SKIPPED, MISSING_RECORD);
+        }
         BlinkRecord record;
         std::string error = load_blink_record(m_record, record);
         if (!error.empty()){
@@ -727,6 +742,9 @@ public:
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         const uint64_t START_ADVANCES = 85;
 
+        if (is_record_missing(m_record)){
+            return UnitTestResult(UnitTestResult::SKIPPED, MISSING_RECORD);
+        }
         BlinkRecord record;
         std::string error = load_blink_record(m_record, record);
         if (!error.empty()){
@@ -787,6 +805,9 @@ public:
     {}
 
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        if (is_record_missing(m_record)){
+            return UnitTestResult(UnitTestResult::SKIPPED, MISSING_RECORD);
+        }
         BlinkRecord record;
         std::string error = load_blink_record(m_record, record);
         if (!error.empty()){

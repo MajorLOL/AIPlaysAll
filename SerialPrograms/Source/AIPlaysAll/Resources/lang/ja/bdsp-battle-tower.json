@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Battle Tower（ブリリアントダイヤモンド・シャイニングパール）は、バトルタワーのシングルバトルでBPをかせぎます。",
+ "Win BP in the Battle Tower: single battles against the game's own Trainers, with your team. Experimental: not tried on a Switch yet.": "バトルタワーでBPをかせぎます。自分のチームで、ゲーム内のトレーナーとシングルバトルをします。実験的：Switchではまだ試していません。",
+ "<b>How it works:</b><br>1. Put the three Pokémon that you want to use first in your party: healthy, at level 50 or higher, and not Legendary.<br>2. In the Battle Tower, stand in front of the attendant behind the middle counter (single battles) and face her. Then start this program.<br>It prefers super effective moves, and otherwise follows your order of moves below. The game only shows what is super effective against Pokémon that your Pokédex knows. The program never switches by choice, so a strong team matters most.<br><b>What is a guess:</b> what the attendants ask, and who won a battle, which follows from the HP bars. If the program gets stuck at the counter, play on to your first battle yourself and start it there.": "<b>使い方：</b><br>1. 使いたい3匹のポケモンを手持ちの先頭に並べてください。元気で、レベル50以上で、伝説のポケモンではないことが必要です。<br>2. バトルタワーで、中央のカウンター（シングルバトル）の受付の前に立ち、受付のほうを向いてください。それからこのプログラムを開始してください。<br>効果ばつぐんのわざを優先し、それ以外は下の「わざの順番」に従います。ゲームが効果ばつぐんかどうかを表示するのは、ポケモン図鑑に登録されているポケモンが相手のときだけです。プログラムが自分からポケモンを入れ替えることはないので、強いチームが何より大切です。<br><b>推測の部分：</b>受付が何を聞いてくるか、そしてどちらがバトルに勝ったか（HPバーから判断します）。カウンターで止まってしまう場合は、最初のバトルまで自分で進めて、そこで開始してください。",
+ "<b>Game Language:</b><br>To read what the game says about each move, such as \"Super effective\". With \"None\" the program only follows your order of moves.": "<b>ゲームの言語：</b><br>「効果ばつぐん」など、ゲームが各わざについて表示する文字を読み取るためのものです。「None」にすると、わざの順番だけに従います。",
+ "<b>Start:</b><br>Where you are in the game when you start the program.": "<b>開始場所：</b><br>プログラムを開始するときに、ゲームのどこにいるかです。",
+ "<b>Already Won in This Set:</b><br>Only for a start in a battle: how many of the seven battles you have already won.": "<b>このセットですでに勝った数：</b><br>バトル中に開始する場合だけ使います。7回のバトルのうち、すでに勝った回数です。",
+ "<b>Order of Moves, First Pokémon:</b><br>Which move to use first when several are equally good. 1 is the top one. Put moves that do no damage last.": "<b>わざの順番、1匹目のポケモン：</b><br>同じくらい良いわざが複数あるときに、どれを先に使うかです。1が一番上のわざです。ダメージを与えないわざは最後にしてください。",
+ "<b>Order of Moves, Second Pokémon:</b>": "<b>わざの順番、2匹目のポケモン：</b>",
+ "<b>Order of Moves, Third Pokémon:</b>": "<b>わざの順番、3匹目のポケモン：</b>",
+ "<b>Sets:</b><br>Stop after this many sets of seven won battles. 0 = no limit.": "<b>セット数：</b><br>7連勝を1セットとして、この数のセットが終わったら停止します。0 = 制限なし。",
+ "<b>Stop When the Streak Ends:</b><br>Stop after a lost battle. Otherwise the program starts over at the counter.": "<b>連勝が途切れたら停止：</b><br>バトルに負けたら停止します。オフの場合は、カウンターから最初からやり直します。"
+}

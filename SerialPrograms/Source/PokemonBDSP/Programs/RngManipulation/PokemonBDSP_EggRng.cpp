@@ -89,7 +89,8 @@ EggRng_Descriptor::EggRng_Descriptor()
         "PokemonBDSP:EggRng",
         STRING_POKEMON + " BDSP", "Egg RNG",
         "",
-        "Egg RNG manipulation at the Solaceon Town Day Care.",
+        "Egg RNG manipulation at the Solaceon Town Day Care.<br>"
+        "Experimental: not tried on a Switch by AIPlaysAll yet.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,

@@ -5,37 +5,20 @@
  */
 
 #include <stdint.h>
-#include <algorithm>
-#include <chrono>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
 #include "Common/Cpp/Time.h"
-#include "CommonFramework/ImageTypes/ImageRGB32.h"
-#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceSession.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
-#include "PokemonBDSP/Inference/Rng/PokemonBDSP_BlinkExtraction.h"
-#include "PokemonBDSP/Inference/Rng/PokemonBDSP_EyeBlinkDetector.h"
-#include "PokemonBDSP/Inference/Rng/PokemonBDSP_EyeCapture.h"
 #include "PokemonBDSP/Rng/PokemonBDSP_SidSearch.h"
-#include "PokemonBDSP/Rng/PokemonBDSP_StateSolver.h"
+#include "PokemonBDSP_MunchlaxWatch.h"
 #include "PokemonBDSP_IntroSeedFinder.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonBDSP{
     using namespace Pokemon;
-
-
-const double TOLERANCE_SECONDS = 0.10;
-
-//  Where Munchlax's eye sits in the intro.
-const BdspEyeTemplate MUNCHLAX_EYE{
-    "Munchlax",
-    {0.3880, 0.6398, 0.0104, 0.0296},
-    {0.3828, 0.6306, 0.0208, 0.0481},
-};
 
 
 IntroSeedFinder_Descriptor::IntroSeedFinder_Descriptor()
@@ -63,48 +46,11 @@ IntroSeedFinder::IntroSeedFinder()
 }
 
 
-//  some gaps are too near a bucket boundary to be read (roughly a third at the default tolerance)
-static size_t count_usable(const std::vector<double>& intervals, double tolerance){
-    size_t usable = 0;
-    for (double gap : intervals){
-        uint32_t bucket = 0;
-        double margin = 0;
-        if (bdsp_pokemon_blink_bucket_with_margin(gap, bucket, margin) && margin >= tolerance){
-            usable++;
-        }
-    }
-    return usable;
-}
-
-static std::vector<double> intervals_of(const std::vector<Blink>& blinks){
-    std::vector<double> intervals;
-    if (blinks.size() < 2){
-        return intervals;
-    }
-    intervals.reserve(blinks.size() - 1);
-    for (size_t c = 1; c < blinks.size(); c++){
-        intervals.emplace_back(blinks[c].seconds - blinks[c - 1].seconds);
-    }
-    return intervals;
-}
-
-
 void IntroSeedFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     STATE_DISPLAY.reset();
     COLLECTION_DISPLAY.reset();
 
-    double fps = env.console.video().fps_source();
-    if (0 < fps && fps < 25){
-        env.log("Capture is at " + tostr_default(fps) + " fps, which may be too slow to time the blinks.",
-            COLOR_ORANGE);
-    }
-
-    BdspEyeTemplate munchlax = MUNCHLAX_EYE;
-
-    env.log("Recording Munchlax's open eye.");
-    EyeCaptureResult captured = record_eye_templates(
-        env.logger(), env.console.video(), static_cast<CancellableScope&>(context), {munchlax}
-    );
+    EyeCaptureResult captured = record_munchlax_eye(env, context);
     if (!captured.success){
         throw UserSetupError(env.logger(),
             "Could not record Munchlax's eye: " + captured.failure_reason
@@ -112,7 +58,7 @@ void IntroSeedFinder::program(SingleSwitchProgramEnvironment& env, ProController
         );
     }
     EyeBlinkWatcher watcher(
-        munchlax.label, captured.eyes[0], munchlax.search_box, env.console.overlay(), COLOR_CYAN
+        MUNCHLAX_EYE.label, captured.eyes[0], MUNCHLAX_EYE.search_box, env.console.overlay(), COLOR_CYAN
     );
     std::vector<PeriodicInferenceCallback> callbacks;
     callbacks.emplace_back(watcher, 16ms);
@@ -121,94 +67,12 @@ void IntroSeedFinder::program(SingleSwitchProgramEnvironment& env, ProController
     CancellableHolder<CancellableScope> subcontext(static_cast<CancellableScope&>(context));
     InferenceSession session(subcontext, env.console, callbacks);
 
-    size_t expected = recommended_pokemon_blink_count(TOLERANCE_SECONDS);
-    env.log("Watching Munchlax blink.");
-
-    //  how many blinks are needed comes down to luck
-    WallClock deadline = current_time() + 1500s;
-    //  Move the camera now and then, so the Switch does not dim.
-    WallClock next_nudge = current_time() + 180s;
-
-    bool have_candidate = false;
-    Xorshift128State candidate;
-    size_t candidate_blinks = 0;
-    double threshold = -1;    //  set once, as soon as enough blinks have been seen
-
-    PokemonBlinkSolveResult confirmed;
-    size_t confirmed_blinks = 0;
-    size_t blink_count = 0;
-    while (true){
-        if (current_time() >= deadline){
-            throw UserSetupError(env.logger(),
-                "No seed confirmed after 1500 seconds. Check the overlay box is on Munchlax's eye."
-            );
-        }
-
-        subcontext.wait_until(std::min(deadline, current_time() + 1s));
-
-        if (current_time() >= next_nudge){
-            pbf_move_right_joystick(context, {1.0, 0.0}, 80ms, 0ms);
-            context.wait_for_all_requests();
-            next_nudge = current_time() + 180s;
-        }
-
-        std::vector<BlinkMatchSample> samples = watcher.samples();
-        if (samples.empty()){
-            continue;
-        }
-        if (threshold <= 0){
-            threshold = blink_threshold(samples);
-            if (threshold <= 0){
-                COLLECTION_DISPLAY.set_note("Determining blink threshold...");
-                continue;
-            }
-            env.log("Blink threshold: " + tostr_fixed(threshold, 3) + ".");
-        }
-        std::vector<Blink> blinks = extract_blinks(samples, threshold);
-        //  No need to go further until another blink is recorded
-        if (blinks.size() == blink_count){
-            continue;
-        }
-        blink_count = blinks.size();
-
-        std::vector<double> intervals = intervals_of(blinks);
-        size_t usable = count_usable(intervals, TOLERANCE_SECONDS);
-
-        COLLECTION_DISPLAY.set_progress(blinks.size(), expected);
-        env.log(std::to_string(blinks.size()) + " blinks, " + std::to_string(usable) + " usable.");
-
-        //  Each usable gap pins four bits, so 128 bits needs 32 of them.
-        if (usable < 32){
-            continue;
-        }
-        //  A candidate is confirmed by 6 more blinks.
-        if (have_candidate && blinks.size() < candidate_blinks + 6){
-            continue;
-        }
-
-        PokemonBlinkSolveRequest request;
-        request.intervals = intervals;
-        request.tolerance_seconds = TOLERANCE_SECONDS;
-        PokemonBlinkSolveResult result = solve_state_from_pokemon_blinks(request, nullptr);
-        if (!result.success){
-            continue;
-        }
-
-        if (have_candidate && result.state == candidate){
-            confirmed = result;
-            confirmed_blinks = blinks.size();
-            break;
-        }
-        if (have_candidate){
-            //  Two different answers means at least one came from a bad reading
-            env.log("The provisional state changed. Confirming again.", COLOR_ORANGE);
-        }else{
-            env.log("Provisional state " + result.state.to_string() + ". Confirming.");
-        }
-        have_candidate = true;
-        candidate = result.state;
-        candidate_blinks = blinks.size();
+    MunchlaxSolution solution = watch_munchlax_for_state(env, context, subcontext, watcher, COLLECTION_DISPLAY);
+    if (!solution.result.success){
+        throw UserSetupError(env.logger(), solution.result.failure_reason);
     }
+    const PokemonBlinkSolveResult& confirmed = solution.result;
+    const size_t confirmed_blinks = solution.blinks;
 
     uint64_t seed0 = 0;
     uint64_t seed1 = 0;

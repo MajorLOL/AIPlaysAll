@@ -41,7 +41,8 @@ WildRng_Descriptor::WildRng_Descriptor()
         "PokemonBDSP:WildRng",
         STRING_POKEMON + " BDSP", "Wild RNG",
         "",
-        "Wild encounter RNG manipulation using the player's blinks and Honey.",
+        "Wild encounter RNG manipulation using the player's blinks and Honey.<br>"
+        "Experimental: not tried on a Switch by AIPlaysAll yet.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,

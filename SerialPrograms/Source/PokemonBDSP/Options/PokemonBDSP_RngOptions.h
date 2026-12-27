@@ -51,7 +51,7 @@ public:
 class RngStopConditionsOption : public BdspRngFilterTable{
 public:
     RngStopConditionsOption();
-    RngStopConditionsOption(const std::string& description, bool allow_hidden_ability);
+    RngStopConditionsOption(const std::string& description, bool p_allow_hidden_ability);
 };
 
 

@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll：Egg Autonomous（ブリリアントダイヤモンド・シャイニングパール）のオプションAbility。このとくせいのポケモンだけを残します。",
+ "<b>Ability:</b><br>A hatched Pokémon that the table above keeps or stops for must also have this ability, or it is released. Shinies are always kept, whatever their ability is. Needs the Game Language.<br>The program looks at the summary for this, but only if everything else fits. Experimental: not tried on a Switch yet.": "<b>とくせい（Ability）：</b><br>ふ化したポケモンのうち、上の表で残す、または停止するポケモンは、このとくせいも持っている必要があります。持っていなければ逃がします。色違いは、とくせいに関係なく必ず残します。ゲームの言語（Game Language）の設定が必要です。<br>プログラムは確認のために「つよさをみる」の画面を開きますが、ほかの条件がすべて合っている場合だけです。実験的：Switchではまだ試していません。"
+}

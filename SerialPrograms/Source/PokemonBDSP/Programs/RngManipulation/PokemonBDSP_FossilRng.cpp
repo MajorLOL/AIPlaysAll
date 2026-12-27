@@ -44,7 +44,8 @@ FossilRng_Descriptor::FossilRng_Descriptor()
         "PokemonBDSP:FossilRng",
         STRING_POKEMON + " BDSP", "Fossil RNG",
         "",
-        "Fossil RNG manipulation at the Oreburgh Mining Museum.",
+        "Fossil RNG manipulation at the Oreburgh Mining Museum.<br>"
+        "Experimental: not tried on a Switch by AIPlaysAll yet.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,

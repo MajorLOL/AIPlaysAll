@@ -53,7 +53,8 @@ StarterRng_Descriptor::StarterRng_Descriptor()
         "PokemonBDSP:StarterRng",
         STRING_POKEMON + " BDSP", "Starter RNG",
         "",
-        "Starter RNG manipulation using blinks.",
+        "Starter RNG manipulation using blinks.<br>"
+        "Experimental: not tried on a Switch by AIPlaysAll yet.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,

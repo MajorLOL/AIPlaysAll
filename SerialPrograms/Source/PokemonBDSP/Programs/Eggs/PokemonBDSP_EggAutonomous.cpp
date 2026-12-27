@@ -4,14 +4,19 @@
  *
  */
 
+#include <set>
 #include "Common/Compiler.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonBDSP/PokemonBDSP_Settings.h"
+#include "PokemonBDSP/Inference/PokemonBDSP_SummaryReader.h"
 #include "PokemonBDSP/Programs/PokemonBDSP_GameEntry.h"
 #include "PokemonBDSP/Programs/PokemonBDSP_GameNavigation.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
@@ -40,6 +45,29 @@ EggAutonomous_Descriptor::EggAutonomous_Descriptor()
 {}
 std::unique_ptr<StatsTracker> EggAutonomous_Descriptor::make_stats() const{
     return std::unique_ptr<StatsTracker>(new EggAutonomousStats());
+}
+
+
+//  AIPlaysAll: the abilities that SummaryReader::read_ability() can return, after "Any".
+const char* const ANY_ABILITY = "any";
+
+static std::shared_ptr<const StringSelectDatabase> ability_database(){
+    static const std::shared_ptr<const StringSelectDatabase> database = []{
+        const std::string path = RESOURCE_PATH() + "Pokemon/AbilityOCR.json";
+        const JsonValue json = load_json_file(path);
+        const JsonObject& abilities = json.to_object_throw(path).get_object_throw("eng", path);
+        std::set<std::string> names;
+        for (const auto& item : abilities){
+            names.insert(item.first);
+        }
+        auto ret = std::make_shared<StringSelectDatabase>();
+        ret->add_entry(StringSelectEntry(ANY_ABILITY, "Any"));
+        for (const std::string& name : names){
+            ret->add_entry(StringSelectEntry(name, name));
+        }
+        return ret;
+    }();
+    return database;
 }
 
 
@@ -100,6 +128,16 @@ EggAutonomous::EggAutonomous()
             .nature = true,
         }
     )
+    , ABILITY(
+        "<b>Ability:</b><br>A hatched " + STRING_POKEMON + " that the table above keeps or stops for must also have "
+        "this ability, or it is released. Shinies are always kept, whatever their ability is. "
+        "Needs the Game Language.<br>"
+        "The program looks at the summary for this, but only if everything else fits. "
+        "Experimental: not tried on a Switch yet.",
+        ability_database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        ANY_ABILITY
+    )
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATION_NONSHINY_KEEP(
         "Non-Shiny Keep",
@@ -137,6 +175,7 @@ EggAutonomous::EggAutonomous()
     PA_ADD_OPTION(NUM_EGGS_IN_COLUMN);
     PA_ADD_OPTION(AUTO_SAVING);
     PA_ADD_OPTION(FILTERS0);
+    PA_ADD_OPTION(ABILITY);
     PA_ADD_OPTION(NOTIFICATIONS);
     PA_ADD_STATIC(m_advanced_options);
     PA_ADD_OPTION(SCROLL_TO_READ_DELAY0);
@@ -181,6 +220,13 @@ void EggAutonomous::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     EggAutonomousStats& stats = env.current_stats<EggAutonomousStats>();
     env.update_stats();
 
+    std::string ability = ABILITY.slug();
+    if (ability == ANY_ABILITY){
+        ability.clear();
+    }else if (!summary_ability_languages()[LANGUAGE]){
+        throw UserSetupError(env.logger(), "Choose your Game Language. The option Ability needs it.");
+    }
+
     //  Connect the controller.
     require_player(env.console, context, BUTTON_L);
 
@@ -197,6 +243,7 @@ void EggAutonomous::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         SHORTCUT,
         TRAVEL_TIME_PER_FETCH0,
         FILTERS0,
+        ability,
         MAX_KEEPERS,
         static_cast<uint8_t>(NUM_EGGS_IN_COLUMN.current_value())
     );

@@ -11,10 +11,13 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
+#include "CommonTools/Images/SolidColorTest.h"
 #include "CommonTools/OCR/OCR_NumberReader.h"
 #include "CommonTools/OCR/OCR_Routines.h"
+#include "Pokemon/Inference/Pokemon_AbilityReader.h"
 #include "Pokemon/Inference/Pokemon_NatureReader.h"
 #include "PokemonBDSP/Inference/BoxSystem/PokemonBDSP_BoxNatureDetector.h"
 #include "Tests/ImageUnitTest.h"
@@ -45,6 +48,16 @@ const LanguageSet& summary_nature_languages(){
 }
 
 
+static const AbilityReader& ABILITY_READER(){
+    static const AbilityReader reader;
+    return reader;
+}
+
+const LanguageSet& summary_ability_languages(){
+    return ABILITY_READER().languages();
+}
+
+
 SummaryReader::SummaryReader(Color color)
     : m_color(color)
     , m_box_nature (0.055, 0.190, 0.410, 0.062)
@@ -56,6 +69,10 @@ SummaryReader::SummaryReader(Color color)
     , m_box_spdef  (0.112, 0.436, 0.048, 0.052)
     , m_box_speed  (0.242, 0.543, 0.048, 0.052)
     , m_box_shiny  (0.0990, 0.6157, 0.0521, 0.0528)
+    , m_box_level  (0.8260, 0.0935, 0.0800, 0.0350)
+    , m_box_ability(0.2510, 0.6700, 0.2350, 0.0470)
+    , m_box_ability_label(0.0300, 0.6700, 0.0550, 0.0450)
+    , m_box_ability_field(0.4500, 0.6700, 0.0360, 0.0450)
 {}
 
 void SummaryReader::make_memo_overlays(VideoOverlaySet& items) const{
@@ -71,6 +88,7 @@ void SummaryReader::make_skills_overlays(VideoOverlaySet& items) const{
     items.add(m_color, m_box_spatk, "spatk");
     items.add(m_color, m_box_spdef, "spdef");
     items.add(m_color, m_box_speed, "spe");
+    items.add(m_color, m_box_ability, "ability");
 }
 
 
@@ -135,15 +153,19 @@ int16_t SummaryReader::read_stat(
 
 //  The total HP from the digits read for "current/total".
 //  The number reader turns the slash into a 7, so "147/147" comes through as "1477147".
+//  AIPlaysAll: in this fork it comes out as a 1 instead: "1471147".
 //  Sometimes the slash is dropped, and it comes through as "147147".
 //  Returns -1 if the digits fit more than one total.
+static bool is_slash(char digit){
+    return digit == '7' || digit == '1';
+}
 static int hp_total_from_digits(const std::string& digits){
     //  At full HP both sides match.
     size_t size = digits.size();
     int found = -1;
     if (size % 2 == 0 && digits.substr(0, size / 2) == digits.substr(size / 2)){
         found = std::stoi(digits.substr(size / 2));
-    }else if (size % 2 == 1 && size >= 3 && digits[size / 2] == '7'
+    }else if (size % 2 == 1 && size >= 3 && is_slash(digits[size / 2])
         && digits.substr(0, size / 2) == digits.substr(size / 2 + 1)
     ){
         //  "12712" could also be 12/712 with the slash dropped, but almost nothing has that much HP.
@@ -154,7 +176,7 @@ static int hp_total_from_digits(const std::string& digits){
     //  and at most one digit shorter.
     for (size_t slash = 0; slash <= 1; slash++){
         for (size_t cut = 1; cut + slash < size; cut++){
-            if (slash == 1 && digits[cut] != '7'){
+            if (slash == 1 && !is_slash(digits[cut])){
                 continue;
             }
             std::string current = digits.substr(0, cut);
@@ -217,11 +239,11 @@ StatReads SummaryReader::read_stats(Logger& logger, const ImageViewRGB32& frame)
 }
 
 
-bool SummaryReader::read_shiny(Logger& logger, const ImageViewRGB32& frame, bool& shiny) const{
+double SummaryReader::read_shiny_share(Logger& logger, const ImageViewRGB32& frame) const{
     ImageViewRGB32 box = extract_box_reference(frame, m_box_shiny);
     size_t total = box.width() * box.height();
     if (total == 0){
-        return false;
+        return -1;
     }
 
     size_t red_pixels = 0;
@@ -247,12 +269,63 @@ bool SummaryReader::read_shiny(Logger& logger, const ImageViewRGB32& frame, bool
     //  The sparkle sits on a white row, and moves right if there is no origin mark next to it.
     //  An origin mark can take up to about 25% of the box.
     //  If there is less white, this is not the first summary page, or it is still drawing.
-    if (red_share + white_share < 0.70){
+    return red_share + white_share < 0.70 ? -1 : red_share;
+}
+bool SummaryReader::read_shiny(Logger& logger, const ImageViewRGB32& frame, bool& shiny) const{
+    double share = read_shiny_share(logger, frame);
+    if (share < 0){
         return false;
     }
     //  The sparkle covers about 10% of the box.
-    shiny = red_share > 0.05;
+    shiny = share > 0.05;
     return true;
+}
+
+
+bool SummaryReader::is_skills_page(const ImageViewRGB32& frame) const{
+    //  Only this page has a blue row with a light field in it, for the ability.
+    ImageStats label = image_stats(extract_box_reference(frame, m_box_ability_label));
+    if (!is_solid(label, {0.190871, 0.280083, 0.529046}, 0.15, 30)){
+        return false;
+    }
+    ImageStats field = image_stats(extract_box_reference(frame, m_box_ability_field));
+    return is_white(field, 500, 30);
+}
+
+std::string SummaryReader::read_ability(
+    Logger& logger, Language language, const ImageViewRGB32& frame
+) const{
+    if (!summary_ability_languages()[language] || !is_skills_page(frame)){
+        return "";
+    }
+    ImageViewRGB32 field = extract_box_reference(frame, m_box_ability);
+    OCR::StringMatchResult result = ABILITY_READER().read_substring(
+        logger, language, field, OCR::BLACK_TEXT_FILTERS()
+    );
+    result.clear_beyond_log10p(AbilityReader::MAX_LOG10P);
+    if (result.results.size() != 1){
+        return "";
+    }
+    return result.results.begin()->second.token;
+}
+
+
+int16_t SummaryReader::read_level(Logger& logger, const ImageViewRGB32& frame) const{
+    //  "Lv. 1", or "N. 1" and the like in other languages: only the digits matter.
+    std::string text = OCR::ocr_read(Language::English, extract_box_reference(frame, m_box_level));
+    size_t end = text.find_last_of("0123456789");
+    if (end == std::string::npos){
+        logger.log("No level in \"" + text + "\".");
+        return -1;
+    }
+    size_t start = end;
+    while (start > 0 && text[start - 1] >= '0' && text[start - 1] <= '9'){
+        start--;
+    }
+    std::string digits = text.substr(start, end - start + 1);
+    int level = digits.size() > 3 ? -1 : std::stoi(digits);
+    logger.log("Level read as " + std::to_string(level) + ".");
+    return level < 1 || level > 100 ? (int16_t)-1 : (int16_t)level;
 }
 
 
@@ -402,6 +475,35 @@ public:
 };
 
 
+//  The ability on Pokemon Skills. It is not in the golden files, so it is given here.
+class Test_SummaryReaderAbility : public ImageUnitTest{
+public:
+    Test_SummaryReaderAbility(const std::string& image, std::string expected_ability, int expected_level)
+        : ImageUnitTest("PokemonBDSP::SummaryReader - ability - " + image, {image})
+        , m_expected_ability(std::move(expected_ability))
+        , m_expected_level(expected_level)
+    {
+        //  Plus the PaddleOCR (ONNX) recognition session and its working set.
+        m_memory += PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
+    }
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        SummaryReader reader;
+        std::string ability = reader.read_ability(logger, Language::English, images[0]);
+        TEST_RESULT_COMPONENT_EQUAL_STR(ability, m_expected_ability, "ability");
+        int level = reader.read_level(logger, images[0]);
+        TEST_RESULT_COMPONENT_EQUAL_STR(level, m_expected_level, "level");
+        return true;
+    }
+
+private:
+    std::string m_expected_ability;
+    int m_expected_level;
+};
+
+
 void add_tests_SummaryReader(UnitTestDatabase& database){
     database.add<Test_SummaryReaderPage1>("PokemonBDSP/SummaryReader/Page1/torterra_eng.png");
     database.add<Test_SummaryReaderPage1>("PokemonBDSP/SummaryReader/Page1/infernape_eng.png");
@@ -430,6 +532,15 @@ void add_tests_SummaryReader(UnitTestDatabase& database){
     database.add<Test_SummaryReaderPage3>("PokemonBDSP/SummaryReader/Page3/starly_eng.png");
     database.add<Test_SummaryReaderPage3>("PokemonBDSP/SummaryReader/Page3/gallade_eng.png");
     database.add<Test_SummaryReaderPage3>("PokemonBDSP/SummaryReader/Page3/azelf_eng.png");
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/torterra_eng.png", "Shell Armor", 67);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/infernape_eng.png", "Iron Fist", 65);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/empoleon_eng.png", "Torrent", 65);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/kirlia_eng.png", "Synchronize", 22);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/murkrow_eng.png", "Super Luck", 1);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/magby_eng.png", "Flame Body", 1);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/starly_eng.png", "Keen Eye", 2);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/gallade_eng.png", "Steadfast", 100);
+    database.add<Test_SummaryReaderAbility>("PokemonBDSP/SummaryReader/Page3/azelf_eng.png", "Levitate", 50);
 }
 
 

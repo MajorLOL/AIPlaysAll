@@ -59,13 +59,13 @@ RngStopConditionsOption::RngStopConditionsOption()
         false
     )
 {}
-RngStopConditionsOption::RngStopConditionsOption(const std::string& description, bool allow_hidden_ability)
+RngStopConditionsOption::RngStopConditionsOption(const std::string& description, bool p_allow_hidden_ability)
     : BdspRngFilterTable(
         "<b>Stop Conditions:</b><br>" + description,
         StatsHuntMiscFeatureFlags{
             /*action*/ false, /*shiny*/ true, /*gender*/ true, /*nature*/ true
         },
-        allow_hidden_ability
+        p_allow_hidden_ability
     )
 {}
 

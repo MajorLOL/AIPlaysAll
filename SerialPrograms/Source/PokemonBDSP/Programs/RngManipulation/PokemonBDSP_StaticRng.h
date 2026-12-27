@@ -29,6 +29,8 @@
 #include "PokemonBDSP/Rng/PokemonBDSP_TargetAdvancer.h"
 #include "PokemonBDSP_StaticEncounters.h"
 #include "PokemonBDSP_StaticNavigation.h"
+#include "PokemonBDSP_StaticSpotOption.h"
+#include "PokemonBDSP_StaticSpots.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -49,6 +51,11 @@ public:
 //  Inside, the Pokemon blinks as well, and its eye can't be watched,
 //  so the state is placed again from the player's blinks alone (see PokemonBDSP_PokemonStateReidentifier).
 //  A far target is brought closer by scrolling the Pokedex inside, as in the other programs.
+//
+//  The Pokemon in PokemonBDSP_StaticSpots go the same way, with their own walk and talk.
+//  Two kinds of them differ:
+//  one that shows no model before the battle needs the state only once, where the player talks to it,
+//  and one that runs off to roam can't be checked.
 class StaticRng : public SingleSwitchProgramInstance, public ConfigOption::Listener{
 public:
     using Descriptor = StaticRng_Descriptor;
@@ -83,6 +90,14 @@ private:
     bool step_up_to_pokemon(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Attempt& attempt);
     //  With the Pokemon's dialogue box up, press A on time to start the battle.
     bool start_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Attempt& attempt);
+    //  For a Pokemon that shows no model: find the state, reach a target and talk, all on the spot.
+    bool aim_on_the_spot(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Attempt& attempt);
+    //  Whether a wanted Pokemon comes late enough after the walk in, and not too far away.
+    bool target_after_walk(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Attempt& attempt);
+    //  Next to the Pokemon, watch the player's eye, with the box the user drew if it was not measured.
+    bool watch_eye_inside(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+    //  The Pokemon ran off to roam. Tell the user, since nothing about it can be read.
+    BdspAttemptOutcome finish_roamer(SingleSwitchProgramEnvironment& env, Attempt& attempt);
     //  Check for a shiny, catch the Pokemon otherwise, and see which advance made it.
     BdspAttemptOutcome check_outcome(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Attempt& attempt);
 
@@ -119,6 +134,7 @@ private:
     bool keep_going_after_hit() const;
     TargetAdvancerConfig outside_advancer_config() const;
     TargetAdvancerConfig inside_advancer_config() const;
+    TargetAdvancerConfig on_the_spot_advancer_config() const;
     BlinkRecoveryConfig inside_blink_config() const;
     PokemonBlinkModel inside_model() const;
     //  Advances from the press to the Pokemon being made, with the correction.
@@ -128,11 +144,17 @@ private:
     AdvancesCorrection m_correction;
     //  Where the target is met: the walk to it and the fixed eye boxes.
     const StaticEncounter* m_encounter = nullptr;
+    //  Set for the Pokemon in PokemonBDSP_StaticSpots, with their encounter and how the user set the walk.
+    const StaticSpot* m_spot = nullptr;
+    StaticSpotWalk m_spot_walk;
+    StaticEncounter m_spot_encounter;
+    bool m_inside_box_drawn = false;    //  in this run
 
 private:
     RngLanguageOption LANGUAGE;
 
     Pokemon::PokemonNameSelectOption POKEMON;
+    StaticSpotOption SPOT;
     RngSynchronizeOption LEAD_SYNCHRONIZE;
     RngSynchronizeNatureOption SYNCHRONIZE_NATURE;
     RngStopConditionsOption FILTERS;

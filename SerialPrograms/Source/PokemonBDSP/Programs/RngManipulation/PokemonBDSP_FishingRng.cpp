@@ -44,7 +44,8 @@ FishingRng_Descriptor::FishingRng_Descriptor()
         "PokemonBDSP:FishingRng",
         STRING_POKEMON + " BDSP", "Fishing RNG",
         "",
-        "Fishing RNG manipulation using the player's blinks.",
+        "Fishing RNG manipulation using the player's blinks.<br>"
+        "Experimental: not tried on a Switch by AIPlaysAll yet.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,

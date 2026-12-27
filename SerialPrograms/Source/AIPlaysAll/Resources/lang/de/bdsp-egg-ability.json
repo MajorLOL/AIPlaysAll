@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: die Option Ability von Egg Autonomous (Strahlender Diamant und Leuchtende Perle): nur Pokémon mit dieser Fähigkeit behalten.",
+ "<b>Ability:</b><br>A hatched Pokémon that the table above keeps or stops for must also have this ability, or it is released. Shinies are always kept, whatever their ability is. Needs the Game Language.<br>The program looks at the summary for this, but only if everything else fits. Experimental: not tried on a Switch yet.": "<b>Fähigkeit (Ability):</b><br>Ein geschlüpftes Pokémon, das die Tabelle oben behält oder bei dem sie stoppt, muss auch diese Fähigkeit haben, sonst wird es freigelassen. Shinys werden immer behalten, egal welche Fähigkeit sie haben. Die Spielsprache (Game Language) ist dafür nötig.<br>Das Programm schaut dafür in den Bericht, aber nur, wenn alles andere passt. Experimentell: noch nicht auf einer Switch ausprobiert."
+}
