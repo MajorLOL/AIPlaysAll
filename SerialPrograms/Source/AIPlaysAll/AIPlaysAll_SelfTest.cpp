@@ -3063,6 +3063,16 @@ int check_assistant(const QString& out, Logger& logger){
             wrong++;
             logger.log("Assistant test: failed: what Claude is told about FireRed and LeafGreen itself", COLOR_RED);
         }
+        //  The routines for HMs, Fly, elevators and boulders: there, and told of.
+        for (const char* routine : {"use_hm", "teach_hm", "fly_to", "elevator", "push_boulder"}){
+            if (names.count(routine) == 0 ||
+                instructions.find(routine) == std::string::npos ||
+                external.find(routine) == std::string::npos
+            ){
+                wrong++;
+                logger.log(std::string("Assistant test: failed: the routine \"") + routine + "\" of AI Plays", COLOR_RED);
+            }
+        }
     }
     //  The AI as the AutoStory's rescuer: the part, its step, the failure and
     //  the time are in its goal, and it does not save.
