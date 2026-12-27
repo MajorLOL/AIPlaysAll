@@ -554,6 +554,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-pico.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/widgets.qss`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/arknights-maps.txt`, `Resources/lang/*/arknights-ai.json`, `arknights-operators.json`, `arknights-script.json`, `arknights-workshop.json`, `discord-live-log.json`, `endfield.json`, `phone-game-window.json`, `docs/ARKNIGHTS-SCRIPTS.md` (27 December 2026)
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Arknights-Tile-Pos-MIT.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/TutorialFilms.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/make_films.sh`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/tutorial_audio.py`
@@ -1720,9 +1721,8 @@ AIPlaysAll's own:
 ## Fate/Grand Order on the Android phone (25 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/FateGrandOrder/` (`FateGrandOrder.cpp`, `FateGrandOrder.h`, `FateGrandOrder_Bot.cpp`, `FateGrandOrder_Bot.h`, `FateGrandOrder_Command.cpp`, `FateGrandOrder_Command.h`, `FateGrandOrder_PictureList.cpp`, `FateGrandOrder_Places.h`, `FateGrandOrder_Tests.cpp`, `FateGrandOrder_Tests.h`, `FateGrandOrder_Vision.cpp`, `FateGrandOrder_Vision.h`)
-- A `SerialPrograms/Source/AIPlaysAll/Licenses/FGA-MIT.txt`
-- A `SerialPrograms/Source/AIPlaysAll/Licenses/Arknights-Tile-Pos-MIT.txt`
-- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/fate-grand-order.json`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/FGA-MIT.txt`, `FGA-Modified-MIT.txt` (27 December 2026)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/fate-grand-order.json`, `fate-grand-order-more.json` (27 December 2026)
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_PhoneGame.cpp`

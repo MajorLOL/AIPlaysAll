@@ -242,6 +242,117 @@ std::pair<double, double> Sight::brightness(const Area& area) const{
     return {mean[0], deviation[0]};
 }
 
+QRect Sight::pixels(const Area& area) const{
+    return QRect(m_layout.pixel(Place{area.x, area.y}), m_layout.pixel(Place{area.x + area.width - 1, area.y + area.height - 1}))
+        .intersected(m_picture.rect());
+}
+double Sight::colored(const Area& area, const std::function<bool(int red, int green, int blue)>& color) const{
+    const QRect where = pixels(area);
+    if (where.isEmpty()){
+        return 0;
+    }
+    int with = 0;
+    for (int y = where.top(); y <= where.bottom(); y++){
+        for (int x = where.left(); x <= where.right(); x++){
+            const QRgb pixel = m_picture.pixel(x, y);
+            with += color(qRed(pixel), qGreen(pixel), qBlue(pixel)) ? 1 : 0;
+        }
+    }
+    return with / ((double)where.width() * where.height());
+}
+
+
+PhantasmLine phantasm_line(const QImage& line){
+    PhantasmLine ret;
+    const QImage rgb = line.convertToFormat(QImage::Format_RGB32);
+    const int width = rgb.width();
+    if (width < 100 || rgb.height() < 20){
+        return ret;
+    }
+    //  FGA's units: the picture is Places::support_phantasm().
+    const double unit = rgb.height() / 104.;
+    const auto units = [&](double count){ return (int)std::lround(count * unit); };
+    const auto white = [&](int x, int y){
+        const QRgb pixel = rgb.pixel(x, y);
+        return qRed(pixel) > 170 && qGreen(pixel) > 170 && qBlue(pixel) > 170;
+    };
+    const auto yellow = [&](int x, int y){
+        const QRgb pixel = rgb.pixel(x, y);
+        return qRed(pixel) > 170 && qGreen(pixel) > 160 && qBlue(pixel) < 140 && std::abs(qRed(pixel) - qGreen(pixel)) < 50;
+    };
+    const auto orange = [&](int x, int y){
+        const QRgb pixel = rgb.pixel(x, y);
+        return qRed(pixel) > 200 && qGreen(pixel) > 60 && qGreen(pixel) < 150 && qBlue(pixel) < 110;
+    };
+
+    //  Above it is the name of the Servant, and below it, sometimes, the bright edge of what it stands on.
+    const int top = units(22);
+    int bottom = top;
+    for (; bottom < rgb.height(); bottom++){
+        int bright = 0;
+        for (int x = 0; x < width; x++){
+            bright += white(x, bottom) ? 1 : 0;
+        }
+        if (bright * 2 >= width){
+            break;
+        }
+    }
+    const auto in_column = [&](int x, const auto& color){
+        int count = 0;
+        for (int y = top; y < bottom; y++){
+            count += color(x, y) ? 1 : 0;
+        }
+        return count;
+    };
+    const auto text = [&](int x){ return in_column(x, white) + in_column(x, yellow); };
+
+    int end = width - 1;
+    while (end >= 0 && text(end) + in_column(end, orange) == 0){
+        end--;
+    }
+    int arrow = 0;
+    int arrow_from = end;
+    for (int x = end; x >= std::max(0, end - units(56)); x--){
+        const int count = in_column(x, orange);
+        arrow += count;
+        arrow_from = count > 0 ? x : arrow_from;
+    }
+    if (arrow > 80 * unit * unit){
+        end = arrow_from - units(6);
+        while (end >= 0 && text(end) == 0){
+            end--;
+        }
+    }
+    if (end < units(60) || bottom - top < units(30)){
+        return ret;
+    }
+
+    const int from = std::max(0, end - units(118));
+    int whites = 0;
+    int yellows = 0;
+    for (int x = from; x <= end; x++){
+        whites += in_column(x, white);
+        yellows += in_column(x, yellow);
+    }
+    ret.yellow = yellows > whites;
+    //  As good as square: the text finder looks at it once then, and not at its halves too.
+    const QImage part = rgb.copy(from, top, std::min(width, end + 1 + units(3)) - from, bottom - top);
+    const double larger = LEVEL_PIXELS / unit;
+    const QImage large = part.scaled(
+        std::max(1, (int)std::lround(part.width() * larger)), std::max(1, (int)std::lround(part.height() * larger)),
+        Qt::IgnoreAspectRatio, Qt::SmoothTransformation
+    );
+    ret.level = QImage(large.width() + 40, large.width() + 40, QImage::Format_RGB32);
+    ret.level.fill(rgb.pixel(from, top));
+    const int down = std::max(0, (ret.level.height() - large.height()) / 2);
+    for (int y = 0; y < large.height() && down + y < ret.level.height(); y++){
+        for (int x = 0; x < large.width(); x++){
+            ret.level.setPixel(20 + x, down + y, large.pixel(x, y));
+        }
+    }
+    return ret;
+}
+
 
 //  ---- The small pictures
 
@@ -250,7 +361,7 @@ const char* picture_name(Pic pic){
         "battle", "servant_exist", "target_danger", "target_servant", "battle_menu", "skill_use", "command_spell", "cancel",
         "buster", "art", "quick", "weak", "resist", "stun", "immobilized", "stun_buster", "stun_arts", "stun_quick",
         "support_screen", "support_extra", "support_region_tool", "support_not_found", "support_refresh",
-        "support_scrollbar_top", "support_scrollbar_moved", "support_scrollbar_bottom", "support_blank_ce", "grand_ce_label", "friend", "guest", "follow", "limitbroken",
+        "support_scrollbar_top", "support_scrollbar_moved", "support_scrollbar_bottom", "support_blank_ce", "grand_ce_label", "friend", "guest", "follow", "limitbroken", "skill_ten",
         "menu", "stamina", "start_quest", "selected_party", "storyskip", "retry", "close", "inven_full", "withdraw", "repeat",
         "result", "bond", "bond10", "ce_details", "master_exp", "master_lvl_up", "mat_rewards", "questreward", "rank_up",
         "friend_summon", "fp_continue", "lottery", "lottery_transition", "StopGifts",

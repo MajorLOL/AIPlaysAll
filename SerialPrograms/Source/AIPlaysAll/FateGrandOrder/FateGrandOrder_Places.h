@@ -5,7 +5,9 @@
  *
  *  The places of the game's buttons and marks, as Fate/Grand Automata has them
  *  (FGA, MIT, see CREDITS.md; scripts/.../locations), in its units: see Layout.
- *  When an update of the game moves something, look there first.
+ *  When an update of the game moves something, look there first. What says
+ *  "FGA-Modified" is from another version of FGA (MIT, see CREDITS.md too), and
+ *  what says "measured" was measured on example pictures of the two.
  *
  */
 
@@ -78,6 +80,9 @@ public:
         const Place at = skill(slot * 3 + 2);
         return Area{at.x + 35, at.y + 67, 120, 120};
     }
+    //  The mark of a Servant is the right end of the bar with its HP: this is the bar beside it, below its digits
+    //  (measured, on 16:9 as well as on wide phones).
+    Area health_bar(const Area& servant) const{ return Area{servant.x - 270, servant.y + 16, 264, 8}; }
     //  A part of the Servant that is another one with another Servant.
     Area servant_look(int slot) const{ return Area{skill(slot * 3 + 1).x + 20, 865, 40, 80}; }
     Area target_mark(int enemy) const{      //  0 to 2
@@ -130,6 +135,10 @@ public:
     Area command_spell() const{ return m_layout.right(wide() ? Area{-590, 180, 190, 120} : Area{-520, 210, 190, 120}); }
     Area command_spell_cancel() const{ return m_layout.middle(Area{-202, 764, 95, 174}); }
     Place command_spell_np() const{ return m_layout.middle(Place{0, 700}); }
+    //  The window with what a Command Spell can do, and the question after it, above its buttons. Large enough for
+    //  wherever the words are: no example picture has them.
+    Area command_spell_text() const{ return m_layout.middle(Area{-1000, 250, 2000, 930}); }
+    Area command_spell_question() const{ return m_layout.middle(Area{-700, 300, 1400, 450}); }
     Place order_change_field(int which) const{ return m_layout.middle(Place{-1000 + 400 * which, 700}); }
     Place order_change_bench(int which) const{ return m_layout.middle(Place{200 + 400 * which, 700}); }
     Place order_change_ok() const{ return m_layout.middle(Place{0, 1260}); }
@@ -161,9 +170,12 @@ public:
     Area support_mark() const{ return Area{header(), 0, 200, 400}; }
     //  Not to be seen while a window is over the list.
     Area support_extra() const{ return Area{1200 + header(), 200, 130, 130}; }
-    Place support_class(SupportClass which) const{
+    //  "eleven": the game can have one more at the left, with the supports that it recommends. They are smaller and
+    //  closer together then (measured on a picture of FGA-Modified).
+    Place support_class(SupportClass which, bool eleven = false) const{
         static const int X[] = {0, 184, 320, 454, 568, 724, 858, 994, 1130, 1264, 1402};
-        return Place{X[(size_t)which] + header(), 256};
+        static const int CLOSER[] = {0, 300, 421, 543, 664, 786, 907, 1029, 1150, 1272, 1394};
+        return Place{(eleven ? CLOSER : X)[(size_t)which] + header(), 256};
     }
     Area support_refresh_mark() const{ return Area{1770 + header(), 195, 175, 165}; }
     Place support_refresh() const{ return Place{1865 + header(), 260}; }
@@ -177,6 +189,23 @@ public:
     Area support_pictures() const{ return Area{-24 + list(), 332, 378, 1091}; }
     Area support_friend() const{ return Area{2140 + list(), 332, 120, 1091}; }
     Area support_limit_break(int essence_y) const{ return Area{270 + list(), essence_y, 40, 90}; }
+    //  The skills of a support, at the right of its name: the list shows the three skills, or the five append skills
+    //  after a tap on the button Skill Display. The levels stand below them, and the icon at the left has a yellow edge
+    //  for the one and a light blue edge for the other (FGA-Modified).
+    Place support_skill_display() const{ return Place{1695 + header(), 260}; }
+    Area support_skill_label(int setup_y) const{
+        const Area one = support(setup_y);
+        return Area{one.x + 1590, one.y + 255, 60, 50};
+    }
+    Area support_skill_level(int setup_y, int which, bool append) const{
+        const Area one = support(setup_y);
+        return Area{one.x + 1610 + (append ? 75 : 90) * which, one.y + 325, 60, 50};
+    }
+    //  The line with the Noble Phantasm, which has "Lv.5" at its end (FGA-Modified). For phantasm_line().
+    Area support_phantasm(int setup_y) const{
+        const Area one = support(setup_y);
+        return Area{one.x + 648, one.y + 260, 888, 104};
+    }
     Area support_bar_top() const{ return wide() ? m_layout.right(Area{-255, 325, 140, 55}) : m_layout.middle(Area{1195, 325, 100, 55}); }
     Area support_bar_bottom() const{ return wide() ? m_layout.right(Area{-255, 1390, 140, 55}) : m_layout.middle(Area{1195, 1390, 100, 55}); }
     //  Not further: the finger leaves the screen while it moves, and the list glides on after that.
@@ -196,8 +225,11 @@ public:
 
     Area menu() const{ return m_layout.right(wide() ? Area{-600, 1200, 600, 240} : Area{-460, 1200, 460, 240}); }
     Place first_quest() const{ return m_layout.right(wide() ? Place{-460, 440} : Place{-270, 440}); }
+    //  Its name (measured).
+    Area first_quest_name() const{ return m_layout.right(wide() ? Area{-1200, 236, 700, 76} : Area{-1030, 236, 700, 76}); }
     Place start_quest() const{ return m_layout.bottom(m_layout.right(wide() ? Place{-350, -160} : Place{-160, -90})); }
     Area repeat() const{ return m_layout.middle(Area{120, 1000, 800, 300}); }
+    Place repeat_no() const{ return m_layout.middle(Place{-396, 1166}); }           //  its button Close (measured)
     Area retry() const{ return m_layout.middle(Area{20, 1000, 700, 300}); }
     Area inventory_full() const{ return m_layout.middle(Area{-280, 860, 560, 190}); }
     Area pod_question() const{ return m_layout.middle(Area{190, 1096, 420, 62}); }

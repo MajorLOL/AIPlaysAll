@@ -9,6 +9,7 @@
 #include <cmath>
 #include <utility>
 #include <opencv2/imgproc.hpp>
+#include <QRegularExpression>
 #include "FateGrandOrder_Bot.h"
 
 namespace PokemonAutomation{
@@ -18,7 +19,10 @@ namespace FateGrandOrder{
 namespace{
 
 //  How alike a mark has to be where FGA asks for more or for less than usual.
+//  The list of supports: 0.92 and more on example pictures, 0.867 on the one with eleven classes, and 0.80 at most elsewhere.
+//  Below the first number the page of the party has to be ruled out, which has the same button Back.
 constexpr double SUPPORT_SCREEN = 0.85;
+constexpr double SUPPORT_SCREEN_MAYBE = 0.82;
 constexpr double SUPPORT_SETUP = 0.75;
 constexpr double LIMIT_BREAK = 0.70;
 constexpr double SERVANT_MARK = 0.70;
@@ -31,6 +35,12 @@ constexpr double SELECTED_PARTY = 0.90;     //  a small dot
 double presents_full(const Pictures& pictures){ return pictures.server() == Server::KR ? 0.92 : ALIKE; }
 //  The icon of a skill that can be used shines now and then: such a one is 0.64 and more, and one that cannot 0.24 at most.
 constexpr double SKILL_READY = 0.55;
+//  The 10 below a skill of a support: 0.72 and more on example pictures, and 0.53 at most for other levels.
+constexpr double LEVEL_TEN = 0.68;
+//  How much of the label of the skills has the color of its icon: 6% and more there, and none for the other color.
+constexpr double SKILL_LABEL = 0.03;
+//  The class buttons of the list of supports when there is one more of them.
+constexpr double SMALLER_CLASSES = 0.87;
 
 //  How much darker something is behind a window.
 constexpr double DIMMED = 0.7;
@@ -38,6 +48,7 @@ constexpr double DIMMED = 0.7;
 //  Seconds.
 constexpr double GIVE_UP = 300;             //  so long without a screen that is known, or on the same one
 constexpr double REFRESH_EVERY = 10;        //  the game's own limit for the list of supports
+constexpr double START_WITHIN = 60;         //  a floor of a tower, after the tap on Start Quest
 
 const char* fruit_name(Fruit fruit){
     switch (fruit){
@@ -155,6 +166,68 @@ View best_view(const QImage& picture, const Pictures& pictures){
 
 std::string times(int count, const char* one, const char* more){
     return std::to_string(count) + " " + (count == 1 ? one : more);
+}
+std::string percent(double part){
+    return std::to_string((int)std::lround(part * 100)) + "%";
+}
+
+//  How much of its HP the Servant has, 0 to 1. A bar is bright from its left end to where the HP end, and as good as
+//  black after that. Nothing: it is not seen.
+std::optional<double> health(const Sight& sight, const Places& places, const Pictures& pictures, int slot){
+    const std::optional<Seen> servant = sight.find(pictures.get(Pic::SERVANT), places.servant_mark(slot), SERVANT_MARK);
+    if (!servant){
+        return std::nullopt;
+    }
+    const cv::Mat bar = sight.cut(places.health_bar(servant->area));
+    if (bar.cols < 100){
+        return std::nullopt;
+    }
+    int lit = 0;
+    for (int x = 0; x < bar.cols; x++){
+        lit += cv::mean(bar.col(x))[0] >= 48 ? 1 : 0;
+    }
+    if (lit == 0){
+        return std::nullopt;        //  somebody who stands there has some
+    }
+    return lit / (double)bar.cols;
+}
+
+//  What the list of supports shows below their names.
+enum class Skills{
+    NORMAL,
+    APPEND,
+    UNKNOWN,
+};
+Skills skills_shown(const Sight& sight, const Places& places, int setup_y){
+    const Area label = places.support_skill_label(setup_y);
+    const bool normal = sight.colored(label, [](int red, int green, int blue){ return red > 150 && green > 120 && blue < 110; }) >= SKILL_LABEL;
+    const bool append = sight.colored(label, [](int red, int green, int blue){ return red < 110 && green > 140 && blue > 170; }) >= SKILL_LABEL;
+    return normal == append ? Skills::UNKNOWN : normal ? Skills::NORMAL : Skills::APPEND;
+}
+bool level_ten(const Sight& sight, const Places& places, const Pictures& pictures, int setup_y, int which, bool append){
+    return sight.has(pictures.get(Pic::SKILL_TEN), places.support_skill_level(setup_y, which, append), LEVEL_TEN);
+}
+
+//  The level of the Noble Phantasm of a support, 1 to 5. Nothing: it could not be read.
+std::optional<int> level_of_phantasm(const Sight& sight, const Places& places, int setup_y, const Reader& read){
+    const PhantasmLine line = phantasm_line(sight.picture_of(places.support_phantasm(setup_y)));
+    if (line.yellow){
+        return 5;
+    }
+    if (line.level.isNull() || !read){
+        return std::nullopt;
+    }
+    for (const PhoneGame::TextLine& text : read(line.level)){
+        if (const std::optional<int> level = phantasm_level(text.text.toStdString())){
+            return level;
+        }
+    }
+    return std::nullopt;
+}
+
+//  Does a line speak of HP, or of NP? In capitals and at the start of a word, as every version of the game writes them.
+bool speaks_of(const QString& text, const char* what){
+    return text.contains(QRegularExpression(QString("(?<![A-Za-z])") + what + "(?![a-z])"));
 }
 
 }
@@ -285,6 +358,14 @@ void Player::wait(double seconds){
 void Player::log(const std::string& text, Color color){
     m_host.log(QString::fromStdString(text), color);
 }
+std::vector<PhoneGame::TextLine> Player::read(const Area& area){
+    const QRect where = m_sight.pixels(area);
+    std::vector<PhoneGame::TextLine> lines = m_host.read(m_sight.picture_of(area));
+    for (PhoneGame::TextLine& line : lines){
+        line.box.translate(where.topLeft());
+    }
+    return lines;
+}
 void Player::end(bool good, const std::string& why){
     throw End{Ending{good, why}};
 }
@@ -311,7 +392,16 @@ QuestBot::QuestBot(PhoneGame::Host& host, const Pictures& pictures, QuestSetting
     : Player(host, pictures, std::move(counter))
     , m_settings(std::move(settings))
     , m_fruits_left(m_settings.fruits)
-{}
+{
+    if (m_settings.support.filter != SupportClass::AS_IT_IS){
+        m_classes = {m_settings.support.filter};
+        for (SupportClass next : m_settings.support.next_filters){
+            if (next != SupportClass::AS_IT_IS && std::find(m_classes.begin(), m_classes.end(), next) == m_classes.end()){
+                m_classes.push_back(next);
+            }
+        }
+    }
+}
 
 Ending QuestBot::run(){
     try{
@@ -365,8 +455,14 @@ const char* QuestBot::known_screen(){
         end(true, "The inventory is full: sell or use something first.");
     }
     if (see(Pic::CLOSE, m_places.pods_gone())){
-        //  Ordeal Call: the entries of today are used up. The end of a battle that was given up has such a button as well.
-        m_last_run = m_last_run || !m_withdrawn;
+        if (m_settings.play != Play::SAME){
+            if (m_wave < 0 && !m_withdrawn){
+                message_before_quest();
+            }
+        }else{
+            //  Ordeal Call: the entries of today are used up. The end of a battle that was given up has such a button as well.
+            m_last_run = m_last_run || !m_withdrawn;
+        }
         tap(m_places.pods_gone_close());
         return "a window with Close";
     }
@@ -375,7 +471,7 @@ const char* QuestBot::known_screen(){
         return "the end of an Interlude";
     }
     if (see(Pic::START_QUEST, m_places.pod_question())){
-        tap(m_places.pod_question().middle());
+        answer_start_question();
         return "the question to start the quest";
     }
     if (see(Pic::MENU, m_places.menu())){
@@ -402,11 +498,17 @@ const char* QuestBot::known_screen(){
         tap(m_places.result_next());
         return "the reward of the quest";
     }
-    if (see(Pic::SUPPORT_SCREEN, m_places.support_mark(), SUPPORT_SCREEN)){
+    if (support_screen()){
+        no_battle();
         support();
         return "the list of supports";
     }
     if (const std::optional<Seen> button = find(Pic::REPEAT, m_places.repeat())){
+        if (m_settings.play != Play::SAME || m_settings.parties > 1){
+            //  The next one is on the list. The same one again would come with the same party.
+            tap(m_places.repeat_no());
+            return "the question to repeat the quest";
+        }
         m_going_on = true;
         m_story_possible = false;
         new_run();
@@ -419,6 +521,7 @@ const char* QuestBot::known_screen(){
         return "the lost battle";
     }
     if (m_story_possible && see(Pic::STORY_SKIP, m_places.skip_mark(), STORY_SKIP)){
+        m_story_seen = true;
         if (!m_settings.skip_story){
             //  Somebody reads it, for as long as that takes.
             if (!m_story_said){
@@ -462,6 +565,7 @@ const char* QuestBot::known_screen(){
             return "the cards";
         }
         if (party_screen()){
+            no_battle();
             start_quest();
             return "the party";
         }
@@ -537,13 +641,50 @@ void QuestBot::moved(const Before& before){
     }
 }
 
+//  In a quest that is only a story nothing is asked for before it begins, and nothing is agreed to that is not known.
+void QuestBot::no_battle(){
+    if (m_settings.play == Play::STORIES){
+        end(true, "The quest at the top of the list has a battle: the program stops before it begins.");
+    }
+}
+
+void QuestBot::message_before_quest(){
+    m_host.keep_picture(m_sight.picture(), "FateGrandOrder-message");
+    end(false, "The quest does not begin: the game shows a message. Look at the phone.");
+}
+
+void QuestBot::answer_start_question(){
+    if (m_settings.play != Play::SAME){
+        m_host.keep_picture(m_sight.picture(), "FateGrandOrder-question");
+        end(false, "The game asks something before the quest begins, and the program does not answer that here: it could cost something. Look at the phone.");
+    }
+    tap(m_places.pod_question().middle());
+}
+
+void QuestBot::stop_when_asked(){
+    if (m_settings.stop_asked && m_settings.stop_asked()){
+        end(true, "Stopped after the run, as you asked.");
+    }
+}
+
 void QuestBot::new_run(){
     //  Only after a battle: the quest is sometimes tapped more than once.
     if (m_wave >= 0){
         m_runs++;
         m_lost_in_a_row = 0;
+        m_quest_done = true;
         count(Event::RUN);
         log("Run " + std::to_string(m_runs) + " is done (" + times(m_turn + 1, "turn", "turns") + " in the last wave).", COLOR_BLUE);
+    }else if (m_settings.play != Play::SAME && m_story_seen){
+        m_runs++;
+        m_quest_done = true;
+        count(Event::RUN);
+        log("Run " + std::to_string(m_runs) + " is done: a quest without a battle.", COLOR_BLUE);
+    }
+    m_story_seen = false;
+    m_start_at.reset();
+    if (m_settings.parties > 1){
+        m_party_chosen = false;
     }
     m_wave = -1;
     m_turn = -1;
@@ -556,6 +697,7 @@ void QuestBot::new_run(){
     if (m_settings.runs > 0 && m_runs >= m_settings.runs){
         end(true, "All runs are done.");
     }
+    stop_when_asked();
 }
 
 void QuestBot::pick_quest(){
@@ -565,21 +707,82 @@ void QuestBot::pick_quest(){
         end(true, "The entries of today are used up.");
     }
     m_withdrawn = false;
+    if (m_settings.play != Play::SAME){
+        if (m_quest_done && same_quest()){
+            end(true, "The quest at the top of the list is still the one that was just done: there is no new one.");
+        }
+        const cv::Mat name = steady_quest_name();
+        if (name.empty()){
+            return;
+        }
+        m_quest_done = false;
+        m_quest_name = name;
+        m_story_possible = true;
+    }
     tap(m_places.first_quest());
     after_quest();
+}
+
+//  A 2 in place of a 3 is a few pixels of the name, and enough: other names on example pictures differ in 46 and more.
+static bool one_name(const cv::Mat& a, const cv::Mat& b){
+    if (a.empty() || a.size() != b.size()){
+        return false;
+    }
+    cv::Mat differ;
+    cv::absdiff(a, b, differ);
+    return cv::countNonZero(differ > 60) <= 6;
+}
+
+cv::Mat QuestBot::steady_quest_name(){
+    //  While the list fades in, or behind a window, the same name has other pixels.
+    cv::Mat last;
+    for (const double until = m_host.now() + 15;;){
+        if (!see(Pic::MENU, m_places.menu())){
+            return cv::Mat();
+        }
+        const double light = m_sight.brightness(m_places.menu()).first;
+        m_menu_light = std::max(m_menu_light, light);
+        const cv::Mat name = light >= 0.93 * m_menu_light ? m_sight.cut(m_places.first_quest_name()) : cv::Mat();
+        if (one_name(name, last)){
+            return name;
+        }
+        if (m_host.now() >= until){
+            return cv::Mat();
+        }
+        last = name;
+        wait(1);
+        look();
+    }
+}
+
+bool QuestBot::same_quest(){
+    //  The new one can take a while to come: the game shows first what was cleared.
+    for (const double until = m_host.now() + 10;;){
+        if (!one_name(steady_quest_name(), m_quest_name)){
+            return false;
+        }
+        if (m_host.now() >= until){
+            return true;
+        }
+        wait(1);
+        look();
+    }
 }
 
 void QuestBot::after_quest(){
     wait(2.5);
     look();
     if (see(Pic::CLOSE, m_places.pods_gone())){
+        if (m_settings.play != Play::SAME){
+            message_before_quest();
+        }
         end(true, "The entries of today are used up.");
     }
     if (see(Pic::INVENTORY_FULL, m_places.inventory_full())){
         end(true, "The inventory is full: sell or use something first.");
     }
     if (see(Pic::START_QUEST, m_places.pod_question())){
-        tap(m_places.pod_question().middle());
+        answer_start_question();
         wait(2.5);
         look();
     }
@@ -589,6 +792,11 @@ void QuestBot::after_quest(){
 }
 
 void QuestBot::restore_ap(){
+    stop_when_asked();
+    if (m_settings.play == Play::STORIES){
+        //  Whether the quest has a battle shows only after the AP: the fruit could be eaten for nothing.
+        end(true, "The AP are used up. For quests without a battle the program takes no fruit.");
+    }
     const cv::Mat title = m_sight.cut(m_places.ap_title());
     while (!m_fruits_left.empty() && m_fruits < m_settings.most_fruits){
         const Fruit fruit = m_fruits_left.front();
@@ -643,13 +851,26 @@ void QuestBot::restore_ap(){
     }
     tap(m_places.ap_close());
     log("The AP are used up. The program waits for more, and looks again every minute.");
-    wait(60);
+    for (int seconds = 0; seconds < 60; seconds++){
+        stop_when_asked();
+        wait(1);
+    }
     progress();
 }
 
 void QuestBot::result(){
     m_in_battle = false;
     m_story_possible = true;
+    if (m_settings.stop_at_bond){
+        if (see(Pic::BOND, m_places.bond())){
+            m_runs++;
+            count(Event::RUN);
+            end(true, "The bond level of a Servant went up.");
+        }
+        //  One tap at a time: the window with the higher level could be gone otherwise before it is seen.
+        tap(m_places.result_next(), 1200);
+        return;
+    }
     for (int c = 0; c < 8; c++){
         tap(m_places.result_next(), 100);
     }
@@ -659,6 +880,7 @@ void QuestBot::withdraw(){
     //  A lost battle is not a run, and it is one lost battle however long this takes.
     m_wave = -1;
     m_in_battle = false;
+    m_story_seen = false;
     if (!m_loss_seen){
         m_loss_seen = true;
         m_lost_in_a_row++;
@@ -746,6 +968,10 @@ void QuestBot::support(){
                 wait(0.7);
                 continue;
             }
+            if (next_class()){
+                swipes = 0;
+                continue;
+            }
             if (refreshes < wish.refreshes){
                 refresh_supports();
                 refreshes++;
@@ -756,6 +982,9 @@ void QuestBot::support(){
                 end(false, "The support that was wished for is not in the list.");
             }
             log("The support that was wished for is not in the list: the first one is taken.", COLOR_ORANGE);
+            if (m_class > 0){
+                show_class(0);
+            }
             tap(m_places.support_top());
             first_support();
             break;
@@ -777,7 +1006,40 @@ void QuestBot::support(){
 }
 
 bool QuestBot::support_screen() const{
-    return see(Pic::SUPPORT_SCREEN, m_places.support_mark(), SUPPORT_SCREEN);
+    return see(Pic::SUPPORT_SCREEN, m_places.support_mark(), SUPPORT_SCREEN) ||
+        (see(Pic::SUPPORT_SCREEN, m_places.support_mark(), SUPPORT_SCREEN_MAYBE) && !party_screen());
+}
+
+bool QuestBot::classes_there(){
+    if (see(Pic::SUPPORT_EXTRA, m_places.support_extra())){
+        m_eleven = false;
+        return true;
+    }
+    const cv::Mat& usual = m_pictures.get(Pic::SUPPORT_EXTRA);
+    cv::Mat smaller;
+    cv::resize(usual, smaller, cv::Size(), SMALLER_CLASSES, SMALLER_CLASSES, cv::INTER_AREA);
+    if (m_sight.has(smaller, m_places.support_extra())){
+        m_eleven = true;
+        return true;
+    }
+    return false;
+}
+void QuestBot::show_class(size_t which){
+    m_class = which;
+    if (which < m_classes.size() && support_screen()){
+        tap(m_places.support_class(m_classes[which], m_eleven));
+        wait(0.5);
+    }
+}
+bool QuestBot::next_class(){
+    if (m_class + 1 >= m_classes.size()){
+        return false;
+    }
+    log("Nobody fits in this class of the supports: the next one.");
+    show_class(m_class + 1);
+    tap(m_places.support_top());
+    wait(0.5);
+    return true;
 }
 
 void QuestBot::wait_for_supports(){
@@ -790,7 +1052,7 @@ void QuestBot::wait_for_supports(){
         if (!support_screen() && (battle_screen() || party_screen())){
             return;
         }
-        if (see(Pic::SUPPORT_EXTRA, m_places.support_extra())){
+        if (classes_there()){
             if (
                 see(Pic::SUPPORT_SETUP, m_places.support_setup(), SUPPORT_SETUP) || see(Pic::GUEST, m_places.support_friend()) ||
                 see(Pic::SUPPORT_NOT_FOUND, m_places.support_none())
@@ -801,10 +1063,7 @@ void QuestBot::wait_for_supports(){
         wait(0.5);
     }
     m_refreshed_at = m_host.now();
-    if (m_settings.support.filter != SupportClass::AS_IT_IS && support_screen()){
-        tap(m_places.support_class(m_settings.support.filter));
-        wait(0.5);
-    }
+    show_class(0);
 }
 
 void QuestBot::refresh_supports(){
@@ -857,6 +1116,12 @@ void QuestBot::first_support(){
         if (!support_screen()){
             return;             //  the game was slow with the support that was tapped before
         }
+        while (see(Pic::SUPPORT_NOT_FOUND, m_places.support_none()) && next_class()){
+            look();
+        }
+        if (!support_screen()){
+            return;
+        }
         tap(m_places.support_first());
         if (support_taken(10)){
             return;
@@ -878,13 +1143,22 @@ QuestBot::Find QuestBot::wished_support(){
             return Find::REFRESH;       //  the friends are at the top: further down are none
         }
     }
+    std::vector<int> setups;
     for (const Seen& button : m_sight.find_all(m_pictures.get(Pic::SUPPORT_SETUP), m_places.support_setup(), SUPPORT_SETUP)){
         if (fits(button.area.y)){
-            tap(m_places.support(button.area.y).middle());
-            if (support_taken(30)){
-                return Find::TAKEN;
-            }
-            break;
+            setups.push_back(button.area.y);
+        }
+    }
+    if (m_settings.support.levels() && !setups.empty()){
+        setups = with_levels(std::move(setups));
+        if (!support_screen()){
+            return Find::GONE;
+        }
+    }
+    if (!setups.empty()){
+        tap(m_places.support(setups.front()).middle());
+        if (support_taken(30)){
+            return Find::TAKEN;
         }
     }
     if (see(Pic::SUPPORT_BAR_TOP, m_places.support_bar_top())){
@@ -934,12 +1208,81 @@ bool QuestBot::fits(int setup_y) const{
     });
 }
 
+std::vector<int> QuestBot::with_levels(std::vector<int> setups){
+    const SupportWish& wish = m_settings.support;
+    const auto keep = [&](const std::vector<int>& skills, bool append){
+        std::erase_if(setups, [&](int setup_y){
+            return !std::all_of(skills.begin(), skills.end(), [&](int skill){
+                return level_ten(m_sight, m_places, m_pictures, setup_y, skill, append);
+            });
+        });
+    };
+    if (!wish.skills.empty()){
+        if (!show_skills(false)){
+            return {};
+        }
+        keep(wish.skills, false);
+    }
+    if (wish.phantasm_level > 1){
+        std::erase_if(setups, [&](int setup_y){
+            const std::optional<int> level = level_of_phantasm(m_sight, m_places, setup_y, [&](const QImage& part){ return m_host.read(part); });
+            log(level ? "The Noble Phantasm of a support is at level " + std::to_string(*level) + "." : std::string("The level of a support's Noble Phantasm could not be read."));
+            return level.value_or(0) < wish.phantasm_level;
+        });
+    }
+    if (!wish.appends.empty() && !setups.empty()){
+        const bool shown = show_skills(true);
+        if (shown){
+            keep(wish.appends, true);
+        }
+        if (!show_skills(false) || !shown){
+            return {};
+        }
+    }
+    return setups;
+}
+
+bool QuestBot::show_skills(bool append){
+    const Skills wanted = append ? Skills::APPEND : Skills::NORMAL;
+    //  The button goes from the skills to the append skills, to both together, and back.
+    for (int taps = 0;; taps++){
+        Skills shown = Skills::UNKNOWN;
+        for (int looks = 0; looks < 4 && shown != wanted; looks++){
+            wait(looks == 0 ? 0 : 0.3);
+            look();
+            shown = Skills::UNKNOWN;
+            for (const Seen& button : m_sight.find_all(m_pictures.get(Pic::SUPPORT_SETUP), m_places.support_setup(), SUPPORT_SETUP)){
+                shown = shown == Skills::UNKNOWN ? skills_shown(m_sight, m_places, button.area.y) : shown;
+            }
+            if (taps == 0 && shown != Skills::UNKNOWN){
+                break;
+            }
+        }
+        if (shown == wanted){
+            return true;
+        }
+        if (taps == 3 || !support_screen()){
+            log(append ? "The append skills of the supports were not seen." : "The skills of the supports were not seen.", COLOR_ORANGE);
+            return false;
+        }
+        tap(m_places.support_skill_display(), 500);
+    }
+}
+
 
 //  ---- The party
 
 void QuestBot::start_quest(){
     look();
     choose_party();
+    if (m_settings.play == Play::NEXT){
+        //  What the game says about a Servant that is tired is not known, so it is not answered.
+        m_start_at = m_start_at.value_or(m_host.now());
+        if (m_host.now() - *m_start_at >= START_WITHIN){
+            m_host.keep_picture(m_sight.picture(), "FateGrandOrder-party");
+            end(false, "The battle does not begin with this party. In a tower that can be a Servant who is tired from a floor before. Look at the phone.");
+        }
+    }
     for (int tries = 0; tries < 3; tries++){
         look();
         const Area all{0, 0, m_sight.layout().width(), m_sight.layout().height()};
@@ -955,7 +1298,8 @@ void QuestBot::start_quest(){
 }
 
 void QuestBot::choose_party(){
-    const int wanted = m_settings.party - 1;
+    //  The parties take turns: a battle that was lost does not count.
+    const int wanted = m_settings.party - 1 + (m_settings.party > 0 ? m_runs % std::max(1, m_settings.parties) : 0);
     if (m_party_chosen || wanted < 0 || wanted > 14){
         return;
     }
@@ -1008,6 +1352,11 @@ void QuestBot::turn(){
     if (!battle_screen()){
         return;
     }
+    if (m_settings.play == Play::STORIES){
+        m_host.keep_picture(m_sight.picture(), "FateGrandOrder-battle");
+        end(false, "A battle began, and this is for quests without one: it is open on the phone.");
+    }
+    m_start_at.reset();
     if (m_wave < 0 && !m_from_start){
         log("Started in a battle: this is taken for its first turn.");
     }
@@ -1019,9 +1368,13 @@ void QuestBot::turn(){
         m_card_tries = 0;
         m_windows = 0;
         m_turn++;
+        if (m_wave + 1 == m_settings.pause_wave && m_turn + 1 == m_settings.pause_turn){
+            end(true, "Wave " + std::to_string(m_wave + 1) + ", turn " + std::to_string(m_turn + 1) + ": the program stops here, as you asked, and the battle is open on the phone.");
+        }
         count(Event::TURN);
         see_danger();
         see_servants();
+        heal();
     }
     const std::vector<Action>& actions = m_settings.command.at((size_t)m_wave, (size_t)m_turn);
     for (const Action& action : actions){
@@ -1154,6 +1507,85 @@ bool QuestBot::wait_for_battle(double seconds){
         m_skill_question = false;
     }
     return wait_for(Pic::BATTLE, m_places.battle_mark(), seconds);
+}
+
+void QuestBot::heal(){
+    if (m_heals >= m_settings.heals){
+        return;
+    }
+    int weakest = -1;
+    double least = m_settings.heal_below / 100.;
+    for (int slot = 0; slot < 3; slot++){
+        const std::optional<double> has = health(m_sight, m_places, m_pictures, slot);
+        if (has && *has < least){
+            weakest = slot;
+            least = *has;
+        }
+    }
+    if (weakest < 0){
+        return;
+    }
+    const std::string who = "Servant " + std::to_string(weakest + 1) + " has about " + percent(least) + " of its HP";
+    const std::optional<Seen> spells = find(Pic::COMMAND_SPELL, m_places.command_spell());
+    if (!spells){
+        log(who + ", and there is no Command Spell left.", COLOR_ORANGE);
+        m_heals = m_settings.heals;
+        return;
+    }
+    log(who + ": a Command Spell restores them.", COLOR_BLUE);
+    tap(Place{spells->area.x, 150});
+    wait(1);
+    look();
+
+    //  No example picture has this window: only what is written there tells which line is for the HP. Whatever is not
+    //  as expected ends the program, before anything is used.
+    const auto stop = [&](const std::string& why){
+        m_host.keep_picture(m_sight.picture(), "FateGrandOrder-command-spells");
+        end(false, "The window of the Command Spells is not as the program expects it (" + why + "), so none was used. The battle is open on the phone.");
+    };
+    const auto lines_of = [&](const std::vector<PhoneGame::TextLine>& lines, const char* what, const char* other){
+        std::vector<QPoint> ret;
+        for (const PhoneGame::TextLine& line : lines){
+            if (speaks_of(line.text, what) && !speaks_of(line.text, other)){
+                ret.push_back(line.box.center());
+            }
+        }
+        return ret;
+    };
+    const std::vector<PhoneGame::TextLine> lines = read(m_places.command_spell_text());
+    const std::vector<QPoint> hp = lines_of(lines, "HP", "NP");
+    if (hp.empty()){
+        stop("no line speaks of HP");
+    }
+    const double unit = m_sight.layout().game().height() / (double)m_sight.layout().height();
+    const auto apart = [&](const QPoint& a, const QPoint& b){ return std::abs(a.y() - b.y()) / unit; };
+    for (const QPoint& other : hp){
+        if (apart(hp[0], other) > 200){
+            stop("more than one line speaks of HP");
+        }
+    }
+    for (const QPoint& other : lines_of(lines, "NP", "HP")){
+        if (apart(hp[0], other) < 60){
+            stop("the lines with HP and NP are too close together");
+        }
+    }
+    m_host.tap(hp[0], 80);
+    if (!wait_for(Pic::CANCEL, m_places.command_spell_cancel(), 3)){
+        stop("nothing is asked after the tap on HP");
+    }
+    const std::vector<PhoneGame::TextLine> question = read(m_places.command_spell_question());
+    if (lines_of(question, "HP", "NP").empty() || !lines_of(question, "NP", "HP").empty()){
+        stop("the question does not speak of HP");
+    }
+    m_heals++;
+    tap(m_places.skill_ok());
+    wait(1);
+    static const Target WHO[] = {Target::FIRST, Target::SECOND, Target::THIRD};
+    tap(m_places.target(place_of(WHO[weakest])));
+    tap(m_places.beside());
+    wait_for_battle(15);
+    look();
+    see_servants();
 }
 
 void QuestBot::act(const Action& action){
@@ -1353,7 +1785,7 @@ void QuestBot::attack(const std::vector<int>& phantasms, int cards_first){
         }
         wait(0.7);
     }
-    const std::vector<int> order = m_settings.priority.order(hand, (size_t)m_wave);
+    const std::vector<int> order = m_settings.priority.order(hand, (size_t)m_wave, (size_t)m_turn);
 
     std::string phantasm_text;
     for (int phantasm : phantasms){
@@ -1592,7 +2024,7 @@ void LotteryBot::round(){
 
 //  ---- What is on the screen
 
-std::vector<std::string> describe(const QImage& picture, const Pictures& pictures){
+std::vector<std::string> describe(const QImage& picture, const Pictures& pictures, const Reader& read){
     const View view = best_view(picture, pictures);
     const Sight& sight = view.sight;
     const Places& places = view.places;
@@ -1634,6 +2066,41 @@ std::vector<std::string> describe(const QImage& picture, const Pictures& picture
             servants += sight.has(pictures.get(Pic::SERVANT), places.servant_mark(slot), SERVANT_MARK) ? 1 : 0;
         }
         lines.push_back("Servants on the field: " + std::to_string(servants) + ".");
+        std::string parts;
+        for (int slot = 0; slot < 3; slot++){
+            const std::optional<double> has = health(sight, places, pictures, slot);
+            parts += (slot == 0 ? "" : ", ") + (has ? percent(*has) : std::string("not seen"));
+        }
+        lines.push_back("Their HP, about: " + parts + ".");
+    }
+    if (sight.has(pictures.get(Pic::SUPPORT_SCREEN), places.support_mark(), SUPPORT_SCREEN)){
+        int number = 0;
+        for (const Seen& button : sight.find_all(pictures.get(Pic::SUPPORT_SETUP), places.support_setup(), SUPPORT_SETUP)){
+            const int y = button.area.y;
+            const Area one = places.support(y);
+            if (one.y + one.height > layout.height()){
+                continue;
+            }
+            const Skills shown = skills_shown(sight, places, y);
+            const bool append = shown == Skills::APPEND;
+            std::string text = "Support " + std::to_string(++number) + ": ";
+            if (shown == Skills::UNKNOWN){
+                text += "its skills are not seen";
+            }else{
+                std::string tens;
+                for (int skill = 0; skill < (append ? 5 : 3); skill++){
+                    if (level_ten(sight, places, pictures, y, skill, append)){
+                        tens += (tens.empty() ? "" : ", ") + std::to_string(skill + 1);
+                    }
+                }
+                text += std::string(append ? "append " : "") + "skills at level 10: " + (tens.empty() ? "none" : tens);
+            }
+            if (read){
+                const std::optional<int> level = level_of_phantasm(sight, places, y, read);
+                text += ", Noble Phantasm: " + (level ? "level " + std::to_string(*level) : std::string("its level is not read"));
+            }
+            lines.push_back(text + ".");
+        }
     }
     std::string cards;
     int known = 0;

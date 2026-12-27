@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: the settings that came later to Farm a Quest of Fate/Grand Order, in this language.",
+ "<b>Which quest:</b><br>Always the one at the top of the list: the same one again and again, or the next one each time, such as the floors of a tower or quests that are only a story. The last two stop when no new quest comes and when the game asks something first. No fruit is eaten for quests without a battle.": "<b>Welke quest:</b><br>Altijd die bovenaan de lijst: steeds dezelfde, of telkens de volgende, zoals de verdiepingen van een toren of quests die alleen een verhaal zijn. De laatste twee stoppen als er geen nieuwe quest komt en als het spel eerst iets vraagt. Voor quests zonder gevecht wordt geen vrucht gegeten.",
+ "<b>Stop after current run:</b>": "<b>Stoppen na de huidige run:</b>",
+ "Stop after Current Run": "Stoppen na de huidige run",
+ "Program will stop after current run...": "Het programma stopt na de huidige run...",
+ "<b>Command Spells for HP:</b><br>How many Command Spells a run of this program may use at most to restore the HP of a Servant. 0: none. After a lost battle none are used.": "<b>Command Spells voor HP:</b><br>Hoeveel Command Spells een run van dit programma hoogstens mag gebruiken om de HP van een Servant te herstellen. 0: geen. Na een verloren gevecht worden er geen gebruikt.",
+ "<b>Restore the HP below:</b><br>At the start of a turn, for the Servant with the least HP, when that is less than this part of them (percent).": "<b>Herstel de HP onder:</b><br>Aan het begin van een beurt, voor de Servant met de minste HP, als dat minder is dan dit deel ervan (procent).",
+ "<b>Stop in the battle, at wave:</b><br>The program stops at the start of a turn and leaves the battle open, so that you can go on yourself. 0: never.": "<b>Stoppen in het gevecht, bij golf:</b><br>Het programma stopt aan het begin van een beurt en laat het gevecht open, zodat je zelf verder kunt spelen. 0: nooit.",
+ "<b>And at this turn of the wave:</b>": "<b>En bij deze beurt van de golf:</b>",
+ "<b>Parties that take turns:</b><br>1: always the same one. With 3, and party 4 above: 4, 5, 6 and then 4 again. For a tower where Servants get tired.": "<b>Party's om de beurt:</b><br>1: altijd dezelfde. Met 3, en party 4 hierboven: 4, 5, 6 en dan weer 4. Voor een toren waar Servants moe worden.",
+ "<b>Second class:</b><br>When nobody fits in the class above. The list is updated after the last class.": "<b>Tweede klasse:</b><br>Als niemand past in de klasse hierboven. De lijst wordt ververst na de laatste klasse.",
+ "<b>Third class:</b>": "<b>Derde klasse:</b>",
+ "<b>Noble Phantasm level:</b><br>The support has at least this one (1 to 5). 1: any.": "<b>Niveau van de Noble Phantasm:</b><br>De support heeft minstens dit niveau (1 tot 5). 1: maakt niet uit.",
+ "<b>Skills at level 10:</b><br>The numbers of the skills that the support must have at level 10. 1, 3: the first and the third. Empty: any level.": "<b>Skills op niveau 10:</b><br>De nummers van de skills die bij de support op niveau 10 moeten zijn. 1, 3: de eerste en de derde. Leeg: elk niveau.",
+ "<b>Append skills at level 10:</b><br>The same for the append skills (1 to 5). The program looks at them with the game's button Skill Display.": "<b>Append skills op niveau 10:</b><br>Hetzelfde voor de append skills (1 tot 5). Het programma bekijkt ze met de knop Skill Display van het spel.",
+ "Stop when the bond level of a Servant goes up": "Stoppen als het bandniveau van een Servant omhooggaat"
+}
