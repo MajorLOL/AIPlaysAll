@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll：Synchro Machine Farmer（朱／紫）使用同步器收集 BP 或掉落物。",
+ "Farm BP or materials with the Synchro Machine of The Indigo Disk.": "使用“蓝之圆盘”的同步器刷取 BP 或掉落物。",
+ "Stand right in front of Synclaire in the Central Plaza of the Terarium, facing her and not riding, and save the game. She has to have given you the Synchro Machine.<br>Put a small Pokémon that does not float first in your party, for example Foongus.": "在生态巨蛋的中心广场，不要骑乘，站在同步米正前方并面向她，然后存档。你必须已经从她那里拿到同步器。<br>把一只不会飘浮的小型宝可梦（例如哎呀球菇）放在队伍的第一位。",
+ "Stand in the Terarium among the wild Pokémon whose materials you want, not riding, on flat ground without water nearby, and save the game. The deepest part of Chargestone Cavern works well.<br>Put a strong Pokémon that walks first in your party, for example Garchomp, and take medicine along for the healing.<br><b>Wild shiny Pokémon are knocked out too.</b>": "在生态巨蛋里，不要骑乘，站在你想要其掉落物的野生宝可梦之间，选择附近没有水的平地，然后存档。电气石岩窟的最深处很合适。<br>把一只在地面行走的强力宝可梦（例如烈咬陆鲨）放在队伍的第一位，并带上用来回复的药品。<br><b>野生的异色宝可梦也会被击倒。</b>",
+ "<b>What to farm:</b>": "<b>刷取内容：</b>",
+ "<b>Time Limit (minutes):</b><br>Stop after this many minutes. 0 runs until you stop it.": "<b>时间限制（分钟）：</b><br>经过这么多分钟后停止。设为 0 则一直运行，直到你停止它。",
+ "<b>BP Limit:</b><br>Stop once this much BP was collected. 0 disables this option.": "<b>BP 上限：</b><br>收集到这么多 BP 后停止。设为 0 则禁用此选项。",
+ "<b>Synchronizations per Talk:</b><br>Talk to Synclaire after this many. She gives 10 to 50 BP after 10.": "<b>每次对话前的同步次数：</b><br>同步这么多次后与同步米对话。10 次后她会给 10 到 50 BP。",
+ "<b>Movement:</b><br>How your Pokémon walks around the place where you stand.": "<b>移动方式：</b><br>宝可梦在你所站位置周围的移动方式。",
+ "<b>Minutes per Synchronization:</b><br>Then your Pokémon comes back and starts again from where you stand.": "<b>每次同步的分钟数：</b><br>之后宝可梦会回来，再从你所站的位置重新开始。",
+ "<b>Save and reset the game every this many minutes:</b><br>Players report that the Synchro Machine stops working after some hours of this. 0 disables this option.<br>After an error the program saves and restarts the game too, whatever you set here.": "<b>每隔这么多分钟存档并重置游戏：</b><br>有玩家反映，这样持续几个小时后同步器会失灵。设为 0 则禁用此选项。<br>发生错误后，无论此处如何设置，程序也会存档并重启游戏。"
+}

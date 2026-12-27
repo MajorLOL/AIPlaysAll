@@ -3459,6 +3459,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldSensors.h
     Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_StationaryOverworldWatcher.cpp
     Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_StationaryOverworldWatcher.h
+    Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_SynchroMachineDetector.cpp
+    Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_SynchroMachineDetector.h
     Source/VideoGames/PokemonSV/Inference/Picnics/PokemonSV_PicnicDetector.cpp
     Source/VideoGames/PokemonSV/Inference/Picnics/PokemonSV_PicnicDetector.h
     Source/VideoGames/PokemonSV/Inference/Picnics/PokemonSV_SandwichHandDetector.cpp
@@ -3708,6 +3710,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_MaterialFarmer.h
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_MaterialFarmerTools.cpp
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_MaterialFarmerTools.h
+    Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_SynchroMachineFarmer.cpp
+    Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_SynchroMachineFarmer.h
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_TournamentFarmer.cpp
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_TournamentFarmer.h
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_TournamentFarmer2.cpp
