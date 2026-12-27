@@ -611,6 +611,8 @@ void PhoneBot::reset_for_game(){
     m_map.gift_last = 0.0;                              //  (the gifts round straight away)
     m_map.gift_fails = 0;
     m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
+    m_map.bag_cleaned.reset();                          //  (this bag was not cleaned up yet: without it a full one closed the app at once, up to 20 minutes after the other app's)
+    m_map.bag_gave = false;
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_map.misses.clear();

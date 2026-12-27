@@ -890,6 +890,8 @@ public:
     double after = 0;
     int pink_at = 0;
     bool menu_full = false;                     //  what the main menu says of the bag
+    bool menu_read = true;                      //  the main menu can be read
+    bool grunt = false;                         //  a Grunt of Team GO Rocket comes up when the stop closes
     int gives = 0;                              //  what a clean-up throws away
     State state;
 
@@ -923,7 +925,10 @@ public:
     }
     void touch(int, int) override{}
     void drag(int, int, int, int) override{ swipes++; }
-    void go_back() override{ map = true; }
+    void go_back() override{
+        map = !grunt;
+        grunt = false;
+    }
     bool setting(const QString& key, bool fallback) override{ return key == "sight_filters" || fallback; }
     QString count(const QString& key) override{
         spun += key == "stops" ? 1 : 0;
@@ -931,7 +936,9 @@ public:
     }
     void check_menu_full() override{
         looks++;
-        state.bag_is_full = menu_full;
+        if (map && menu_read){                  //  (else 'menu check: main menu not recognised')
+            state.bag_is_full = menu_full;
+        }
     }
     void check_all_full() override{ Bag::check_all_full(*this, state); }
     int clean_bag() override{
@@ -1005,6 +1012,27 @@ int check_stops(QStringList& report){
         play_stop(game);
         check("the bag is full: it is cleaned up at once, and the stops go on", game, game.spun == 0 && game.state.spin_fails == 0 && game.cleaned == 1
               && game.state.spin && !game.state.bag_is_full && game.state.stops_rest_until == 0);
+    }
+    {
+        //  6 December, 22:00: 'GRUNT: IF YOU GET IN OUR WAY ...' was on the screen after it, with 1627 of 1625 items in the bag
+        Stop game;
+        game.pink_at = 1;
+        game.menu_full = true;
+        game.grunt = true;
+        game.gives = 3;
+        play_stop(game);
+        check("the bag is full at a stop with Team GO Rocket: first away from the Grunt, then the main menu", game, game.looks == 1 && game.cleaned == 1
+              && game.state.spin_fails == 0 && game.map);
+    }
+    for (const bool part : {false, true}){
+        Stop game;
+        game.after = part ? 0.3 : 0;
+        game.pink_at = 1;
+        game.menu_read = false;
+        game.gives = 3;
+        play_stop(game);
+        check(part ? "the main menu is not read, and a part of the ring turned purple: spun" : "the main menu is not read: the pink message is believed", game,
+              game.spun == (part ? 1 : 0) && game.cleaned == (part ? 0 : 1) && game.state.spin_fails == 0);
     }
     //  The storage and the bag are full, and the bag was cleaned up ten minutes ago (27 December, 11:34: only 8 items could go then).
     for (const bool gave : {true, false}){

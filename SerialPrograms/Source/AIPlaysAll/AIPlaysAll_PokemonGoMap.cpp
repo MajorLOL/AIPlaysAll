@@ -871,6 +871,8 @@ double do_pokestop(Host& host, State& state, const cv::Mat& img){
                     //  on 9 December), and on the 26th an app was closed for it.  The other one is 'Try again later', the answer to a second swipe over a
                     //  stop that was just spun.  The main menu says whether the bag is full.
                     host.sleep(2.0);
+                    host.bag_to_map();                  //  (a Grunt can come up when his stop closes, 6 December, 22:00: he would get the tap for the menu)
+                    state.bag_is_full = !half_spun(shot);           //  (what the message says, for when the main menu is not read)
                     host.check_menu_full();
                     if (!state.bag_is_full && half_spun(shot)){
                         spun(t_swipe);

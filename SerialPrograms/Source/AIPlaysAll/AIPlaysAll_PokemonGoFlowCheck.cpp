@@ -874,6 +874,7 @@ int check_reward_bot(QStringList& report){
     const QString first = "com.nianticlabs.pokemongo";
     const QString menu = QString::fromUtf8("menu check: Pokémon storage FULL, bag ok");
     game.map = true;
+    game.t = 100000;
     RewardPhone phone(game);
     Bot::PhoneBot bot(phone, Bot::Switches{{"daily_cycle", true}, {"battle", true}}, {});
     QStringList news;
@@ -889,9 +890,12 @@ int check_reward_bot(QStringList& report){
     check(bot.battles_wait() && battles().fought == 0 && game.collects == 1 && game.told.last().contains("waits for room"), "the reward is tried again in the same run");
     bot.log(menu);
     check(news == QStringList{"full"}, "the person is told of a storage that is full from the start: " + news.join("; "));
-    //  The other app is an account of its own.
+    //  The other app is an account of its own, with a bag of its own: that one was not cleaned up yet.
+    bot.map_state().bag_cleaned = bot.wall();
+    check(!Map::may_clean_bag(bot, bot.map_state()), "the bag is cleaned up twice within 20 minutes with nothing that may go");
     phone.set_package(first + ".ares");
     bot.reset_for_game();
+    check(Map::may_clean_bag(bot, bot.map_state()), "the bag of the other app waits for the clean-up of this one");
     bot.log(menu);
     bot.map_state().storage_full = true;
     check(bot.battles_wait() && game.collects == 2, "the other app is not looked at by itself");
