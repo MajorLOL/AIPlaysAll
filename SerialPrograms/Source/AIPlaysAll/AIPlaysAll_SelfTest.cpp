@@ -159,6 +159,7 @@
 #include "AIPlaysAll_WiiU.h"
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
+#include "AIPlaysAll_PokemonDS.h"
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll_Setup.h"
@@ -410,6 +411,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool vita_ok = false;
             bool n3ds_ok = false;
             bool usum_ok = false;
+            bool ds_ok = false;
+            bool rse_ok = false;
             bool android_ok = false;
             bool forza_ok = false;
             bool xd_ok = false;
@@ -445,6 +448,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool vita = listed_game.name == Vita::VITA_LIST_NAME;
                 const bool n3ds = listed_game.name == ThreeDS::LIST_NAME;
                 const bool usum = listed_game.name == ThreeDS::USUM_LIST_NAME;
+                const bool ds = listed_game.name == PokemonDS::LIST_NAME;
+                //  Shiny Jirachi plays Ruby and Sapphire on a GameCube.
+                const bool rse = listed_game.name.endsWith(" Ruby, Sapphire, and Emerald");
                 const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
                 //  A game of the PC with a program of its own: AI Plays, Drive on its own and Macro.
                 const bool forza = listed_game.name == "Forza Horizon";
@@ -478,7 +484,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (xd){
                     xd_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"switch2", "retro"};
                 }else if (colosseum){
-                    colosseum_ok = listed_game.programs == 3 && only("retro");
+                    colosseum_ok = listed_game.programs == 5 && only("retro");
                 }else if (android){
                     android_ok = listed_game.programs == (int)Android::android_program_count() && only("mobile");
                 }else if (PhoneGame::own_lists().contains(listed_game.name)){
@@ -487,6 +493,10 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     }
                 }else if (usum){
                     usum_ok = listed_game.programs == (int)ThreeDS::usum_program_count() && only("3ds");
+                }else if (ds){
+                    ds_ok = listed_game.programs == (int)PokemonDS::program_count() && only("3ds");
+                }else if (rse){
+                    rse_ok = listed_game.consoles == QStringList{"switch", "switch2", "retro"};
                 }else if (LATER.count(listed_game.name) != 0){
                     if (listed_game.programs == 2 && only(LATER.at(listed_game.name))){
                         later_ok++;
@@ -509,7 +519,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !ds_ok || !rse_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
             }

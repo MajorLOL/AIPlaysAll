@@ -25,6 +25,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <QStringList>
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
 #include "CommonFramework/VideoPipeline/VideoSource.h"
@@ -85,8 +86,10 @@ public:
         SHOWN,
     };
 
-    //  "resolution": 1280x720, or else 1920x1080 is made.
-    VideoSource_Window(Logger& logger, std::string title, Resolution resolution);
+    //  "resolution": 1280x720, or else 1920x1080 is made. "black_bars": black
+    //  bars around a 16:9 game are cut off; not for a window of another shape
+    //  (both screens of a 3DS), of which a part can be black for a while.
+    VideoSource_Window(Logger& logger, std::string title, Resolution resolution, bool black_bars = true);
     virtual ~VideoSource_Window();
 
     virtual Resolution current_resolution() const override{
@@ -124,6 +127,7 @@ private:
     Logger& m_logger;
     const std::string m_title;
     const Resolution m_resolution;
+    const bool m_black_bars;
     VideoFormatSet m_formats;
 
     std::atomic<State> m_state;
@@ -151,6 +155,11 @@ extern const char* const WINDOW_TEST_WINDOW_OPTION;
 //  Is this one of the two?
 bool is_window_test(int argc, char* argv[]);
 int run_window_test(QApplication& application, int argc, char* argv[]);
+
+
+//  The titles of the windows of other programs that are open now. In the thread
+//  of the interface only.
+QStringList titles_of_other_windows();
 
 
 void add_tests_WindowVideo(UnitTestDatabase& database);

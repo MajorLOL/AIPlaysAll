@@ -21,6 +21,9 @@
  *  stream and tests the buttons with HOME, and AI Plays, with the tools of
  *  ClaudePlays_AnyGame.h and a touch on the lower screen.
  *
+ *  A 3DS or a DS with a control board and a capture board built in works with
+ *  the same programs: AIPlaysAll_3DSLink.h has both routes.
+ *
  *  Experimental: not tried on a 3DS yet.
  *
  */

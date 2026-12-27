@@ -636,6 +636,10 @@ std::vector<std::string> consoles_of_list(const std::string& list_name){
     if (list_name == game_profile(GameId::POKEMON_XD).title){
         return {"switch2", "retro"};
     }
+    //  Shiny Jirachi plays Ruby and Sapphire on a GameCube.
+    if (list_name == game_profile(GameId::RUBY_SAPPHIRE_EMERALD).title){
+        return {"switch", "switch2", "retro"};
+    }
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
         //  (A game of another console with programs of its own, Forza Horizon,

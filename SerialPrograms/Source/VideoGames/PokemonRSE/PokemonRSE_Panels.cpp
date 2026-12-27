@@ -8,6 +8,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonRSE_Panels.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
 
 #include "PokemonRSE_Settings.h"
@@ -57,6 +58,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<AudioStarterReset>());
     ret.emplace_back(make_SingleSwitchProgram<LegendaryReset>());
     ret.emplace_back(make_SingleSwitchProgram<GiftReset>());
+    //  AIPlaysAll: the Jirachi of the GameCube's bonus disc (experimental).
+    AIPlaysAll::add_wishmaker_programs(ret);
 
     ret.emplace_back("---- Shiny Hunting (Emerald only) ----");
     ret.emplace_back(make_SingleSwitchProgram<LegendaryRunAwayEmerald>());
