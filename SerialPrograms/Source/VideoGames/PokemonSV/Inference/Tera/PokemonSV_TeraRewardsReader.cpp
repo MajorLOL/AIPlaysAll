@@ -293,11 +293,11 @@ TeraRewardNameReader::TeraRewardNameReader(Language language, Color color)
     : m_language(language)
     , m_color(color)
 {
-    //  The rows are those of the icons in SparklyItemDetector. Where the names end
-    //  was not checked on a real picture. So these boxes are wider than the names
-    //  need, and the text is searched inside of them.
+    //  The rows are those of the icons in SparklyItemDetector. Measured on pictures
+    //  of three real raids: the names start at 0.114, the number ends at 0.426 and
+    //  the scroll bar is at 0.451.
     for (size_t c = 0; c < ROWS; c++){
-        m_boxes[c] = ImageFloatBox{0.118, 0.262 + c*0.0804286, 0.450, 0.080};
+        m_boxes[c] = ImageFloatBox{0.110, 0.262 + c*0.0804286, 0.337, 0.080};
     }
 }
 const LanguageSet& TeraRewardNameReader::languages(){

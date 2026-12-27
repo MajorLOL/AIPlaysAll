@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/ProgramFinishedException.h"
@@ -465,15 +466,31 @@ void stop_if_wanted_rewards(
         return;
     }
 
+    auto is_same = [](const std::vector<TeraReward>& a, const std::vector<TeraReward>& b){
+        return std::equal(
+            a.begin(), a.end(), b.begin(), b.end(),
+            [](const TeraReward& x, const TeraReward& y){ return x.slug == y.slug; }
+        );
+    };
+
     std::string reason = rewards->add_rows(rows);
-    if (reason.empty() && rows.size() == TeraRewardNameReader::ROWS){
-        //  All the rows are in use, so there can be more below them. This was not
-        //  checked with a real game. If the list doesn't move, the same rows are
-        //  read again, and they are not counted twice.
+    for (size_t page = 0; page < 2 && reason.empty() && rows.size() == TeraRewardNameReader::ROWS; page++){
+        //  All the rows are in use, so there can be more below them. The list starts
+        //  at the top and only moves when a button is pressed. How far it moves for
+        //  one press was not checked with a real game: once for every row is enough
+        //  if that is one row. Rows that are read again are not counted twice.
         stream.log("There may be more rewards. Moving down...");
-        pbf_press_dpad(context, DPAD_DOWN, 2000ms, 800ms);
+        for (size_t c = 0; c < TeraRewardNameReader::ROWS; c++){
+            pbf_press_dpad(context, DPAD_DOWN, 120ms, 120ms);
+        }
+        pbf_wait(context, 400ms);
         context.wait_for_all_requests();
-        reason = rewards->add_rows(read());
+        std::vector<TeraReward> next = read();
+        if (next.empty() || is_same(next, rows)){
+            break;
+        }
+        rows = std::move(next);
+        reason = rewards->add_rows(rows);
     }
 
     if (!reason.empty()){
