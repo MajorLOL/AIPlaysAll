@@ -105,9 +105,13 @@ struct StatePush{
     milliseconds now_after_anchor{};
     uint16_t mask = 0;
     milliseconds duration{};
+    std::optional<uint64_t> not_run_yet = std::nullopt;
 };
-StatePush hold_at(milliseconds now_after_anchor, uint16_t mask, milliseconds duration){
-    return StatePush{now_after_anchor, mask, duration};
+StatePush hold_at(
+    milliseconds now_after_anchor, uint16_t mask, milliseconds duration,
+    std::optional<uint64_t> not_run_yet = std::nullopt
+){
+    return StatePush{now_after_anchor, mask, duration, not_run_yet};
 }
 struct KeyScheduleInput{
     std::vector<StatePush> pushes;
@@ -132,7 +136,9 @@ public:
         KeySchedule schedule(FrameClock(CLOCK_T0, CLOCK_F0));
         std::string commands;
         for (const StatePush& push : m_case.input.pushes){
-            std::optional<KeysCommand> command = schedule.push(CLOCK_T0 + push.now_after_anchor, push.mask, push.duration);
+            std::optional<KeysCommand> command = schedule.push(
+                CLOCK_T0 + push.now_after_anchor, push.mask, push.duration, push.not_run_yet
+            );
             if (command){
                 commands += commands.empty() ? "" : ", ";
                 commands += std::format("KEYS {} {}", command->frame, command->mask);
@@ -255,6 +261,17 @@ void add_key_schedule_tests(UnitTestDatabase& database){
             .name = "after idle the next state starts the lead after now",
             .input = {{hold_at(T0, A, MS50), hold_at(milliseconds(1000), B, MS50)}},
             .expectation = {"KEYS 1002 1, KEYS 1062 2", 1065},
+        },
+        {
+            //  The clock is at frame 1018 by then.
+            .name = "a late release is on time for an emulator that waited",
+            .input = {{hold_at(T0, A, milliseconds(80)), hold_at(milliseconds(300), 0, milliseconds(80), 1007)}},
+            .expectation = {"KEYS 1002 1, KEYS 1007 0", 1012},
+        },
+        {
+            .name = "a late release for an emulator that went on",
+            .input = {{hold_at(T0, A, milliseconds(80)), hold_at(milliseconds(300), 0, milliseconds(80), 1015)}},
+            .expectation = {"KEYS 1002 1, KEYS 1015 0", 1020},
         },
         {
             .name = "zero duration is dropped",

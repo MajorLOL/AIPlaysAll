@@ -14,6 +14,12 @@
  *  then. A cancel then drops what is not sent yet and releases the keys at
  *  the first frame no sent command can override.
  *
+ *  AIPlaysAll: a press lasts exactly as many frames as asked, also on a
+ *  computer that is so busy that the thread that sends the release wakes up too
+ *  late. The pacer grants no frame past the end of a press until the next state
+ *  is sent (Pacer::resume()): the game waits a moment, and catches up with the
+ *  clock afterwards.
+ *
  *  LOAD and RESET move mGBA to another frame, under the clock's anchor. The
  *  sender stops granting, drops what is not sent yet, sends the command
  *  (the bridge clears its queued KEYS and holds at the new frame), reads
@@ -131,7 +137,8 @@ public:
 
     //  AIPlaysAll: holds mGBA on the frame it is on until the next push(),
     //  cancel() or run_on(), however long that takes. (Call it once
-    //  wait_for_all() is through: a state that still lasts is cut short.) A
+    //  wait_for_all() is through: a state that still lasts is cut short.) An
+    //  emulator that lags behind first gets to where the states sent end. A
     //  jump() leaves it held, on its new frame. False: there is no connection,
     //  so nothing stands still.
     bool stand_still();
@@ -182,7 +189,15 @@ private:
     void anchor_where_it_stands(Attachment& attachment);
     std::shared_ptr<Connection> connection(const Attachment& attachment);
     void restart_schedule(Attachment& attachment);
-    void push_now(Attachment& attachment, uint16_t mask, WallDuration duration);
+    //  The frame that a press ends on: the emulator waits there for what is
+    //  sent next. None: no key is held.
+    static std::optional<uint64_t> end_of_press(const Attachment& attachment);
+    //  Holds mGBA on the frame it is on, once it is where app time is, or at the
+    //  end of the schedule if that is earlier. No pacer may be running.
+    void hold_when_there(const Attachment& attachment);
+    //  "stands": mGBA is held on the frame that the clock begins with
+    //  (anchor_where_it_stands()).
+    void push_now(Attachment& attachment, uint16_t mask, WallDuration duration, bool stands = false);
     void send(Attachment& attachment, const KeysCommand& command);
     //  Waits until app time reaches "frame" (in "lg"). False if a cancel
     //  came first.

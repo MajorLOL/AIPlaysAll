@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <format>
@@ -144,8 +145,19 @@ private:
         if (line == "HELLO 1"){
             return "OK 1 BPRE bridge-0.1 paced\n";
         }
-        if (line.starts_with("GRANT ")){
+        if (std::optional<uint64_t> grant = number_after(line, "GRANT ")){
+            if (m_stuck != 0){
+                m_stuck--;
+            }else if (*grant != KeySender::RUN_ON_GRANT){
+                m_frame = std::max(m_frame, *grant);
+            }
             return std::format("OK {}\n", m_frame);
+        }
+        //  (Not of the protocol: the emulator does not get to run for so many
+        //  GRANTs, on a computer that is too busy.)
+        if (std::optional<uint64_t> grants = number_after(line, "STUCK ")){
+            m_stuck = *grants;
+            return "OK\n";
         }
         if (line.starts_with("LOAD ")){
             std::optional<uint64_t> loaded = number_after(line, "LOAD ");
@@ -176,6 +188,7 @@ private:
     std::optional<std::string> m_listen_error;
     std::vector<std::string> m_commands;
     uint64_t m_frame = BRIDGE_FRAME;
+    uint64_t m_stuck = 0;
 };
 
 //  The registry: which connection a lookup finds after publications start
@@ -412,8 +425,105 @@ public:
 };
 
 
+//  A pacer that waits for the keys after a press grants nothing past its end.
+class Test_PacerWaits : public UnitTest{
+public:
+    Test_PacerWaits()
+        : UnitTest("Controllers::MgbaLink - pacer - it waits at the end of a press")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        constexpr uint64_t UNTIL = BRIDGE_FRAME + 5;
+        std::string wrong;
+        std::optional<std::vector<std::string>> commands = with_fake_link(
+            logger,
+            [&](ThreadPool& thread_pool, LinkRegistry&, const std::string&, std::shared_ptr<Connection> connection){
+                Pacer pacer(
+                    logger, thread_pool, connection, FrameClock(current_time(), BRIDGE_FRAME),
+                    Pacer::DEFAULT_PERIOD, UNTIL
+                );
+                std::this_thread::sleep_for(milliseconds(300));
+                const uint64_t waits_at = pacer.pause().value_or(0);
+                if (waits_at > UNTIL){
+                    wrong += std::format("it granted {}; ", waits_at);
+                }
+                std::this_thread::sleep_for(milliseconds(100));
+                if (pacer.pause().value_or(0) != waits_at){
+                    wrong += "it grants while it is paused; ";
+                }
+                connection->command("GRANT 0");
+                pacer.resume(std::nullopt);
+                //  (300 ms is 18 frames: it goes on at once.)
+                const WallClock deadline = current_time() + std::chrono::seconds(10);
+                uint64_t granted = 0;
+                while (granted <= UNTIL && current_time() < deadline){
+                    std::this_thread::sleep_for(milliseconds(5));
+                    granted = pacer.pause().value_or(0);
+                    pacer.resume(std::nullopt);
+                }
+                if (granted <= UNTIL){
+                    wrong += "it does not go on; ";
+                }
+            }
+        );
+        if (!commands){
+            return UnitTestResult(UnitTestResult::SKIPPED, "No free port for the fake bridge.");
+        }
+        for (const std::string& line : *commands){
+            if (line == "GRANT 0"){
+                break;
+            }
+            if (number_after(line, "GRANT ").value_or(0) > UNTIL){
+                wrong += "the bridge saw " + line + "; ";
+            }
+        }
+        return wrong.empty() ? UnitTestResult(true) : UnitTestResult(wrong + join_lines(*commands));
+    }
+};
+
+
+//  Keys that never come do not keep the emulator waiting for ever.
+class Test_PacerGoesOn : public UnitTest{
+public:
+    Test_PacerGoesOn()
+        : UnitTest("Controllers::MgbaLink - pacer - it does not wait for ever at the end of a press")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        constexpr uint64_t UNTIL = BRIDGE_FRAME + 5;
+        const WallClock start = current_time();
+        WallDuration waited{};
+        std::optional<uint64_t> frame;
+        std::optional<std::vector<std::string>> commands = with_fake_link(
+            logger,
+            [&](ThreadPool& thread_pool, LinkRegistry&, const std::string&, std::shared_ptr<Connection> connection){
+                Pacer pacer(
+                    logger, thread_pool, connection, FrameClock(start, BRIDGE_FRAME),
+                    Pacer::DEFAULT_PERIOD, UNTIL
+                );
+                while (frame.value_or(0) <= UNTIL && current_time() < start + std::chrono::seconds(20)){
+                    std::this_thread::sleep_for(milliseconds(20));
+                    frame = parse_ok_frame_reply(connection->command("GRANT 0"));
+                }
+                waited = current_time() - start;
+            }
+        );
+        if (!commands){
+            return UnitTestResult(UnitTestResult::SKIPPED, "No free port for the fake bridge.");
+        }
+        if (frame.value_or(0) <= UNTIL){
+            return std::format("it still waits on frame {}", frame.value_or(0));
+        }
+        if (waited < Pacer::KEYS_PATIENCE){
+            return std::format("it waited {} ms", std::chrono::duration_cast<milliseconds>(waited).count());
+        }
+        return true;
+    }
+};
+
+
 void add_pacer_tests(UnitTestDatabase& database){
     database.add<Test_PacerHolds>();
+    database.add<Test_PacerWaits>();
+    database.add<Test_PacerGoesOn>();
     const PacerCase PACER_CASES[] = {
         {
             //  About 18 frames in 300 ms, one GRANT per new frame. The pacer
@@ -438,6 +548,8 @@ enum class SenderStep{
     PUSH,
     WAIT_FOR_ALL,
     CANCEL,
+    //  This thread does not get to run for "duration".
+    LATE,
 };
 struct SenderAction{
     SenderStep step = SenderStep::PUSH;
@@ -474,6 +586,9 @@ SenderAction wait_for_all(){
 SenderAction cancel(){
     return SenderAction{SenderStep::CANCEL, 0, milliseconds(0)};
 }
+SenderAction late(int ms){
+    return SenderAction{SenderStep::LATE, 0, milliseconds(ms)};
+}
 
 void run_actions(KeySender& sender, const std::vector<SenderAction>& actions){
     for (const SenderAction& action : actions){
@@ -486,6 +601,9 @@ void run_actions(KeySender& sender, const std::vector<SenderAction>& actions){
             break;
         case SenderStep::CANCEL:
             sender.cancel();
+            break;
+        case SenderStep::LATE:
+            std::this_thread::sleep_for(action.duration);
             break;
         }
     }
@@ -622,6 +740,17 @@ void add_sender_tests(UnitTestDatabase& database){
             .expectation = {
                 .commands = {"GRANT 0", "KEYS +0 1", "KEYS +5 0", "KEYS +10 64", "KEYS +14 0", "GRANT run-on"},
                 .max_run_time = milliseconds(2000),
+            },
+        },
+        {
+            //  The emulator waits at the end of a press for what comes next: A
+            //  and B take exactly their 6 frames, a whole 200 ms late.
+            .name = "a late release does not make a press longer",
+            .input = {.actions = {push(GBA_KEY_A, 100), late(300), push(GBA_KEY_B, 100), late(300), wait_for_all()}},
+            .expectation = {
+                .commands = {"GRANT 0", "KEYS +0 1", "KEYS +6 2", "KEYS +12 0", "GRANT run-on"},
+                .max_run_time = milliseconds(10000),
+                .late_frames = 0,
             },
         },
     };
@@ -956,6 +1085,8 @@ public:
                         break;
                     case StandStep::RUN_ON:
                         sender.run_on();
+                        //  (The pacer's own thread may take a moment to grant.)
+                        std::this_thread::sleep_for(action.duration);
                         break;
                     }
                 }
@@ -1003,7 +1134,45 @@ private:
     StandCase m_case;
 };
 
+//  An emulator that lags behind app time still gets to the end of what was sent
+//  before it stands still.
+class Test_StandStillLagging : public UnitTest{
+public:
+    Test_StandStillLagging()
+        : UnitTest("Controllers::MgbaLink - key sender stands still - an emulator that lags behind gets there first")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string wrong;
+        std::optional<std::vector<std::string>> commands = with_fake_link(
+            logger,
+            [&](ThreadPool& thread_pool, LinkRegistry& registry, const std::string& address, std::shared_ptr<Connection> connection){
+                KeySender sender(logger, thread_pool, registry, address);
+                sender.push(nullptr, GBA_KEY_A, milliseconds(80));
+                connection->command("STUCK 14");
+                sender.wait_for_all(nullptr);
+                if (!sender.stand_still()){
+                    wrong += "it does not stand still; ";
+                }
+                const uint64_t frame = parse_ok_frame_reply(connection->command("GRANT 0")).value_or(0);
+                //  "<frame> 1\n<frame> 0\n": the release lasts one frame.
+                const std::string log = sender.input_log_text();
+                const uint64_t release = number_after(
+                    std::string_view(log).substr(0, log.rfind(' ')).substr(log.find('\n') + 1), ""
+                ).value_or(0);
+                if (release == 0 || frame < release + 1){
+                    wrong += std::format("it stands on frame {}, A is released on {}; ", frame, release);
+                }
+            }
+        );
+        if (!commands){
+            return UnitTestResult(UnitTestResult::SKIPPED, "No free port for the fake bridge.");
+        }
+        return wrong.empty() ? UnitTestResult(true) : UnitTestResult(wrong + join_lines(*commands));
+    }
+};
+
 void add_stand_still_tests(UnitTestDatabase& database){
+    database.add<Test_StandStillLagging>();
     const StandCase CASES[] = {
         {
             //  Nothing is granted meanwhile, and the next keys are there before
