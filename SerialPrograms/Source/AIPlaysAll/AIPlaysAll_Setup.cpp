@@ -14478,7 +14478,7 @@ const NetSpec& net_spec(const QString& route, const QString& console){
         {
             {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll"},
             {"Start vanilla-pipe on the adapter (often wlan1) and leave it open:", "sudo vanilla-pipe -local wlan1"},
-            {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/aiplaysall-wiiu-bridge --region EUR"},
+            {"In a second terminal, start the bridge (USA or JPN for a console from there). Anyone on your network can then use the GamePad, so only on a network you trust:", "./bridge-build/aiplaysall-wiiu-bridge --region EUR --bind 0.0.0.0 --no-token"},
             {"Type the address of the Pi here and test the connection. Then run Connect the GamePad and press SYNC on the Wii U.", nullptr},
         },
         "Keep the Pi within a few meters of the Wii U, on a 5 GHz adapter from Vanilla's list. A press is quick; the picture over Wi-Fi is the slow part.",
