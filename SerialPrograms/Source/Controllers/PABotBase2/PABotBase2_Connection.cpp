@@ -80,6 +80,37 @@ ControllerConnection::ButtonProgress Connection::button_progress() const{
     return ret;
 }
 
+//  AIPlaysAll: see the header.
+bool Connection::let_go() noexcept{
+    if (!is_ready() || current_controller() == ControllerType::None){
+        return false;
+    }
+    if (std::find(m_controller_list.begin(), m_controller_list.end(), ControllerType::None) == m_controller_list.end()){
+        return false;
+    }
+    try_set_controller_type(ControllerType::None, false);
+    if (current_controller() != ControllerType::None){
+        return false;
+    }
+    //  The connection is closed after this: not before the board has it.
+    try{
+        m_device->connection().wait_for_pending(std::chrono::milliseconds(200));
+    }catch (...){}
+    return true;
+}
+bool Connection::take_back(ControllerType controller_type){
+    if (controller_type == ControllerType::None ||
+        std::find(m_controller_list.begin(), m_controller_list.end(), controller_type) == m_controller_list.end()
+    ){
+        return false;
+    }
+    if (m_device->refresh_controller_type() != ControllerType::None){
+        return false;
+    }
+    run_preconnect_configure(controller_type);
+    return m_device->try_set_controller_type(controller_type, false);
+}
+
 void Connection::auto_select_controller_from_boot(){
 //    cout << "auto_select_controller_from_boot()" << endl;
     ControllerType controller_type = ControllerType::NintendoSwitch_WiredProController;

@@ -69,6 +69,7 @@
 #include "AIPlaysAll/AIPlaysAll_Home.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "AIPlaysAll/AIPlaysAll_LetGo.h"
 #include "AIPlaysAll/AIPlaysAll_Logo.h"
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "AIPlaysAll/AIPlaysAll_Setup.h"
@@ -802,8 +803,32 @@ void MainWindow::close_panel() noexcept{
         m_current_panel->save_settings();
     }catch (...){}
 
+    //  AIPlaysAll: after Stop the board lets go of the console, so that your own
+    //  controller can connect (AIPlaysAll_LetGo.h). Here, where its connection
+    //  is closed: until then the panel still plays the console.
+    try{
+        let_go_of_consoles();
+    }catch (...){}
+
     m_current_panel.reset();
     m_current_panel_descriptor.reset();
+}
+
+void MainWindow::let_go_of_consoles(){
+    //  Only after Stop, and after "Play with the keyboard" when nothing ran.
+    //  A program that ended by itself or with an error may start again by itself.
+    const ProgramSession* program = dynamic_cast<const ProgramSession*>(m_current_panel.get());
+    const bool stopped = m_ran_since_open
+        ? program != nullptr && program->was_stopped()
+        : m_keyboard_played;
+    if (!stopped || !GlobalSettings::instance().LET_GO_AFTER_STOP){
+        return;
+    }
+    for (const PanelSession::ConsoleController& entry : m_current_panel->console_controllers()){
+        if (entry.session != nullptr){
+            AIPlaysAll::let_go_of_console(global_logger_tagged(), *entry.session);
+        }
+    }
 }
 
 bool MainWindow::report_new_panel_intent(const PanelDescriptor& descriptor){
@@ -891,6 +916,7 @@ void MainWindow::load_panel(
         m_opened_options = &current == &GlobalSettings_Descriptor::instance() || m_current_panel->config_options() == nullptr
             ? std::string() : m_current_panel->config_options()->to_json().dump();
         m_ran_since_open = false;
+        m_keyboard_played = false;
         update_resume();
         update_controllers();
         connect_player2();
@@ -1552,6 +1578,7 @@ void MainWindow::make_app_view(bool test){
         }
         if (VideoOverlaySession* overlay = m_current_panel->console_overlay(0)){
             if (on){
+                m_keyboard_played = true;
                 overlay->report_focus_in();
             }else{
                 overlay->report_focus_out();
