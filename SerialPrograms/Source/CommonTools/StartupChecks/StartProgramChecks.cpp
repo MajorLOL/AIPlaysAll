@@ -17,6 +17,7 @@
 #include "Controllers/Controller.h"
 #include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll/AIPlaysAll_ControllerRoute.h"
 #include "AudioInputCheck.h"
 #include "StartProgramChecks.h"
 
@@ -145,6 +146,15 @@ void check_performance_class_wired_or_wireless(AbstractController& controller){
     case ControllerPerformanceClass::SerialPABotBase_Wireless:
         return;
     default:
+        //  AIPlaysAll: the other controller that is neither.
+        if (AIPlaysAll::controller_route(controller) == "raspberry-pi"){
+            throw UserSetupError(
+                controller.logger(),
+                "Incompatible Controller:\n\n"
+                "This program needs precise timing, and nobody has measured yet whether a Raspberry Pi (NXBT) is precise enough. "
+                "Use a board for this program, like an ESP32 or a Pico W."
+            );
+        }
         throw UserSetupError(
             controller.logger(),
             "Incompatible Controller:\n\n"

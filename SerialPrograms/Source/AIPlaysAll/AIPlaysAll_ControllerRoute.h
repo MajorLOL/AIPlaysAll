@@ -27,8 +27,8 @@ namespace AIPlaysAll{
 
 
 //  "wired" or "wireless" for a board (Serial: PABotBase2), "sys-botbase",
-//  "mGBA" or "virtual" without one. Empty: none, or one not known here. One
-//  word: it is part of the name a measurement is kept under.
+//  "mGBA", "virtual" or "raspberry-pi" without one. Empty: none, or one not
+//  known here. One word: it is part of the name a measurement is kept under.
 std::string controller_route(AbstractController& controller);
 
 

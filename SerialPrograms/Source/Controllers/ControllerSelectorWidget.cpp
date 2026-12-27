@@ -94,6 +94,8 @@ ControllerSelectorWidget::ControllerSelectorWidget(
         }
         //  AIPlaysAll: a controller of this computer without a board (experimental).
         m_interface_list.emplace_back(ControllerInterface::VirtualPad);
+        //  AIPlaysAll: a Raspberry Pi as the controller of a Switch (experimental).
+        m_interface_list.emplace_back(ControllerInterface::RaspberryPi);
     }
 
 

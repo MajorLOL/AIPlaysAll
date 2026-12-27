@@ -18,6 +18,7 @@ const EnumStringMap<ControllerInterface> CONTROLLER_INTERFACE_STRINGS{
 //    {ControllerInterface::UsbSysbotBase,        "USB: sys-botbase"},
     {ControllerInterface::MgbaLink,             "TCP: mGBA Link"},
     {ControllerInterface::VirtualPad,           "PC: Virtual Controller"},
+    {ControllerInterface::RaspberryPi,          "TCP: Raspberry Pi (NXBT)"},
 };
 
 const EnumStringMap<ControllerType> CONTROLLER_TYPE_STRINGS{

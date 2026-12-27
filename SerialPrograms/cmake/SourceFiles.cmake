@@ -2125,6 +2125,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PreciseWait.h
     Source/AIPlaysAll/AIPlaysAll_StatePlayer.cpp
     Source/AIPlaysAll/AIPlaysAll_StatePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiController.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiController.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSelector.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSelector.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSetup.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSetup.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Viiper.cpp
     Source/AIPlaysAll/AIPlaysAll_Viiper.h
     Source/AIPlaysAll/AIPlaysAll_VirtualPad.cpp
