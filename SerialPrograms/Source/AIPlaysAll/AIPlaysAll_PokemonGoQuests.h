@@ -28,6 +28,11 @@
  *    START ENCOUNTER under 'A Pokémon has appeared!'.  A picture without those colours (those of the stories) is looked at as before.
  *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).  That
  *    row is read in its darkest colours as well: in grey a name with a dot beside it is missed, and in the top of the page alone all of them are.
+ *  - from the list of rewards of one pass back to the next pass (27 December 2026): after CLAIM ALL one X was not enough (3 of 3 times the second pass
+ *    was not reached).  Every picture is looked at first: the X is tapped where it is seen, until the names of the passes are read again.
+ *  - CLAIM REWARD of the research at the bottom edge of the screen, or with the round X over its words (27 December 2026): the page is scrolled until the
+ *    orange bar stands free, and its words are read as one line by themselves.  A Pokémon that does not fit in the full storage is tried again after two
+ *    hours; the GO PASS is looked at all the same.
  *  - claim_rest(): nothing in the GO PASS while the button stays gold: the rest of the research (further down TODAY, EVENTS, SPECIAL).
  *  - the eggs: the row INCUBATORS slides up after INCUBATE (white letters on green too: 'no free incubator' 54 of 54 times, without a look at the row), and
  *    the infinite incubator is found by its colours, because its sign is not read (free_incubators).
@@ -68,7 +73,10 @@ inline constexpr double GOLD_SHARE = 0.45;              //  how much of the squa
 inline constexpr int PAGES = 3;                         //  the first pages of the GO PASS that are looked at
 inline constexpr int PAGE_LOOKS = 6;                    //  a page is scrolled this many times to find VIEW REWARDS
 inline constexpr int CLOSES = 3;                        //  the X is tapped this many times at the most
+inline constexpr int PASS_LOOKS = 8;                    //  from the list of rewards back to the names of the passes: this many looks at the most
 inline constexpr int RESEARCH_CLAIMS = 3;               //  CLAIM REWARD of the research (TODAY) is tapped at most this often in one visit
+inline constexpr double BAR_TO = 0.55;                  //  the top of an orange bar whose words cannot be read where it is comes up to here (of the height)
+inline constexpr int BAR_MS = 1200;                     //  ... slowly: a page rolls on after a fast swipe
 inline constexpr double BAG_FULL_X = 0.5;               //  the round X under 'Your Item Bag is full!' (gamebot.BAG_FULL_CLOSE)
 inline constexpr double BAG_FULL_Y = 0.912;
 inline constexpr double REST = 3 * 60 * 60;             //  s: after a look at all of it (claim_rest()) that found nothing, the next one waits this long
@@ -85,6 +93,8 @@ inline constexpr double BESIDE_X = 0.14;                //  VIEW REWARDS is tapp
 //  gamebot.quest_state: when the quests were looked at last (the wall clock, time.time()).
 struct State{
     double t = 0.0;
+    bool box_full = false;                              //  the ball of the map was gold at quests_due(): the Pokémon storage is full
+    std::optional<double> no_room;                      //  a reward of the research did not fit in the full storage then: it waits for room, or FULL
 };
 
 
@@ -93,7 +103,7 @@ struct State{
 //  Is the quest button gold (orange) instead of white?
 bool quest_gold(const cv::Mat& img);
 //  Is it time to claim the quests: they are switched on, 15 minutes have passed and the button is gold?
-bool quests_due(Map::Host& host, const State& state, const cv::Mat& img);
+bool quests_due(Map::Host& host, State& state, const cv::Mat& img);
 
 //  ---- what can be claimed is orange
 

@@ -169,7 +169,8 @@ POINTS = [
         "does": "Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, "
                 "VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by "
                 "their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the "
-                "normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass "
+                "normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the Pokémon "
+                "storage is full, a reward that does not fit in it is tried again after two hours. When the GO Pass "
                 "has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a "
                 "reward there is not claimed but named in the log, because the next page of a research can ask for a choice "
                 "that is yours.",
