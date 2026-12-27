@@ -142,9 +142,10 @@ void inside_zero_gate_to_platform(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     bool flying_unlocked,
-    NavigatePlatformSettings& settings
+    NavigatePlatformSettings& settings,
+    bool must_heal
 ){
-    inside_zero_gate_to_station(info, stream, context, 2, settings.HEAL_AT_STATION);
+    inside_zero_gate_to_station(info, stream, context, 2, settings.HEAL_AT_STATION || must_heal);
 
     context.wait_for(std::chrono::seconds(settings.STATION_ARRIVE_PAUSE_SECONDS));
 

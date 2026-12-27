@@ -22,6 +22,9 @@ const EnumDropdownDatabase<SortingRuleType>& SortingRuleType_Database(){
         {SortingRuleType::Ball_Slug,    "ball_slug",    "Ball Type"},
         {SortingRuleType::Gender,    "gender",    "Gender (Male, Female, Genderless)"},
         {SortingRuleType::Nature, "nature", "Nature"},
+        //  AIPlaysAll: for Scarlet and Violet. Every program lists the rules that it offers.
+        {SortingRuleType::Tera_Type, "tera_type", "Tera Type"},
+        {SortingRuleType::Best_IVs, "best_ivs", "Number of \"Best\" IVs"},
         {SortingRuleType::Ability, "ability", "Ability"},
         {SortingRuleType::Origin_Mark, "origin_mark", "Origin Mark"},
         {SortingRuleType::Language_of_Origin, "language_of_origin", "Language of Origin"},

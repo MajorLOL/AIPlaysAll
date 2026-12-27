@@ -28,7 +28,17 @@ public:
 public:
     SimpleIntegerOption<uint64_t> MAX_NUM_SANDWICHES;
     EnumDropdownOption<EggSandwichType> EGG_SANDWICH_TYPE;
+
+    //  AIPlaysAll: 0 = automatic. Use "basket_wait_seconds()".
+    SimpleIntegerOption<uint16_t> BASKET_WAIT;
+
+    size_t basket_wait_seconds() const;
 };
+
+
+//  AIPlaysAll: how many seconds to wait between two visits to the egg basket.
+//  "option" is what the user entered: 0 is automatic, which depends on the sandwich.
+size_t egg_basket_wait_seconds(uint16_t option, EggSandwichType sandwich);
 
 
 

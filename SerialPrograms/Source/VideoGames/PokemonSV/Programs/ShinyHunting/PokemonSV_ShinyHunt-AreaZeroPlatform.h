@@ -79,6 +79,9 @@ private:
     //  Returns true on success.
     bool run_traversal(ProControllerContext& context);
 
+    //  AIPlaysAll: From inside the Zero Gate to the platform.
+    void go_to_platform(ProControllerContext& context);
+
 
 private:
     OCR::LanguageOCROption LANGUAGE;
@@ -108,6 +111,7 @@ private:
     PlatformResetSettings PLATFORM_RESET;
     NavigatePlatformSettings NAVIGATE_TO_PLATFORM;
     FloatingPointOption AUTO_HEAL_PERCENT;
+    BooleanCheckBoxOption CONTINUE_AFTER_FAINT;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;
@@ -129,6 +133,7 @@ private:
     bool m_pending_platform_reset;
     bool m_pending_sandwich;
     bool m_reset_on_next_sandwich;
+    bool m_pending_heal;        //  AIPlaysAll: Your Pokemon fainted. Heal at the station.
 
 //    enum class SavedLocation{
 //        NONE,

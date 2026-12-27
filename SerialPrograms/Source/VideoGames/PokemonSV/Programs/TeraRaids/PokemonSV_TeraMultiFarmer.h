@@ -19,10 +19,12 @@
 #include "NintendoSwitch/NintendoSwitch_MultiSwitchProgram.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_BallSelectOption.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_TeraAIOption.h"
+#include "VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_AutoHostOptions.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_PlayerList.h"
 #include "PokemonSV_AutoHostTools.h"
 #include "PokemonSV_JoinTracker.h"
+#include "PokemonSV_TeraHostRoll.h"
 #include "PokemonSV_TeraRoutines.h"
 
 namespace PokemonAutomation{
@@ -91,6 +93,10 @@ private:
     void reset_host(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context);
     void reset_joiner(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context);
 
+    //  AIPlaysAll: put a raid that passes the filter in the host's den and save
+    //  in front of it. Ends in the overworld.
+    void roll_raid_host(ProgramEnvironment& env, ConsoleHandle& console, ProControllerContext& context);
+
     bool run_raid_host(ProgramEnvironment& env, ConsoleHandle& console, ProControllerContext& context);
     void run_raid_joiner(ProgramEnvironment& env, ConsoleHandle& console, ProControllerContext& context);
     void join_lobby(
@@ -126,6 +132,10 @@ private:
     };
     EnumDropdownOption<Mode> HOSTING_MODE;
 
+    //  AIPlaysAll: a new raid every time instead of the same raid again.
+    BooleanCheckBoxOption ROLL_NEW_RAID;
+    TeraRollFilter ROLL_FILTER;
+
     GeneralHostingOptions HOSTING_OPTIONS;
 
     //  Per-console Options
@@ -151,6 +161,7 @@ private:
     WallClock m_last_time_fix;
 //    std::atomic<bool> m_raid_error;
     std::atomic<bool> m_reset_required[4];
+    TeraHostRoll m_host_roll;   //  AIPlaysAll: only for "ROLL_NEW_RAID".
 };
 
 

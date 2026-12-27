@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll：BBQ Farmer（朱／紫）：失败任务的处理、顺序以及出错后继续。",
+ "<b>Quests that Fail:</b><br>What to do with a quest that still fails after the number of retries above. Rerolling costs 10 BP, or 50 BP for a bonus quest. If there is not enough BP, the quest is skipped.": "<b>失败的任务：</b><br>任务在重试了上面设定的次数后仍然失败时怎么办。更换任务（reroll）需要 10 BP，奖励任务需要 50 BP。如果 BP 不够，就跳过该任务。",
+ "<b>Quest Order (experimental):</b><br>With the most BP per minute, the program does bonus quests first and then the best quest of the list, again and again. The minutes per quest are estimates from the program's own routes. Nobody measured them yet.": "<b>任务顺序（实验性）：</b><br>选择每分钟 BP 最多的优先时，程序会先做奖励任务，然后反复做列表中效率最高的任务。每个任务所需的分钟数是根据程序自身路线估算的，还没有人实际测量过。",
+ "<b>Go on after an Error (experimental):</b><br>Save at the start. After an error, restart the game from the last save and skip the quest that failed. The program still stops after 3 errors in a row. You lose what happened since the last save, so save more often with the option above.": "<b>出错后继续（实验性）：</b><br>开始时存档。出错后从最近的存档重新启动游戏，并跳过失败的任务。连续出错 3 次后程序仍会停止。上次存档之后的进度会丢失，所以请用上面的选项更频繁地存档。",
+ "Quests Skipped": "跳过的任务",
+ "Quests Rerolled": "更换的任务"
+}

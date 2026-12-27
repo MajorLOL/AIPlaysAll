@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll：查看蛋篮子的间隔，以及达到目标后的处理（朱／紫）。",
+ "<b>Seconds between Basket Checks:</b><br>How long to wait before looking in the egg basket again: 30 to 600 seconds. A shorter wait gives fewer eggs per visit.<br>0 = automatic: 180 seconds with the Great Peanut Butter Sandwich, 120 seconds with the others.": "<b>查看篮子的间隔（秒）：</b><br>再次查看蛋篮子之前等待多久：30 到 600 秒。等待时间越短，每次得到的蛋越少。<br>0 = 自动：超级花生酱三明治（Great Peanut Butter Sandwich）为 180 秒，其他三明治为 120 秒。",
+ "<b>When the Goal is Reached:</b><br>What to do when \"Max Keepers\" is reached or a filter says to stop the program.<br>If you hatch the rest first, the filters below still decide what is kept and what is released. The program stops when the box has no more eggs.": "<b>达到目标时：</b><br>达到“最多保留数量”，或者过滤器要求停止程序时的处理方式。<br>如果先孵化剩下的蛋，保留什么、放生什么仍由下方的过滤器决定。盒子里没有蛋之后，程序就会停止。"
+}

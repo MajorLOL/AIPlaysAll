@@ -22,7 +22,7 @@ public:
         std::shared_ptr<const StringSelectDatabase> database, const std::string& default_slug
     )
         : EditableTableRow(parent_table)
-        , cell(std::move(database), LockMode::LOCK_WHILE_RUNNING, default_slug)
+        , cell(std::move(database), parent_table.lock_mode(), default_slug)
     {
         PA_ADD_OPTION(cell);
     }
@@ -31,7 +31,7 @@ public:
         std::shared_ptr<const StringSelectDatabase> database, size_t default_index
     )
         : EditableTableRow(parent_table)
-        , cell(std::move(database), LockMode::LOCK_WHILE_RUNNING, default_index)
+        , cell(std::move(database), parent_table.lock_mode(), default_index)
     {
         PA_ADD_OPTION(cell);
     }
@@ -53,9 +53,10 @@ class StringSelectTableOption : public EditableTableOption{
 public:
     StringSelectTableOption(
         std::string label,
-        std::string header, std::shared_ptr<const StringSelectDatabase> database, std::string default_slug
+        std::string header, std::shared_ptr<const StringSelectDatabase> database, std::string default_slug,
+        LockMode lock_while_running = LockMode::LOCK_WHILE_RUNNING
     )
-        : EditableTableOption(std::move(label), LockMode::LOCK_WHILE_RUNNING)
+        : EditableTableOption(std::move(label), lock_while_running)
         , m_header(std::move(header))
         , m_database(std::move(database))
         , m_default_slug(std::move(default_slug))

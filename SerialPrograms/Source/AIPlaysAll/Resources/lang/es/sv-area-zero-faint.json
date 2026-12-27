@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: la búsqueda de shiny en el Área Cero (Escarlata y Púrpura) sigue si tu Pokémon se debilita.",
+ "<b>Go On if Your Pokémon Faints (experimental):</b><br>If it faints while running away from a battle, run away with the next Pokémon of your party and heal at the station before going on. Take at least 2 Pokémon that can fight. If this is off, the program stops.": "<b>Seguir si tu Pokémon se debilita (experimental):</b><br>Si se debilita al huir de un combate, huye con el siguiente Pokémon de tu equipo y se cura en la estación antes de seguir. Lleva al menos 2 Pokémon que puedan combatir. Si está desactivado, el programa se detiene.",
+ "Fainted": "Debilitado"
+}

@@ -3490,6 +3490,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxEggDetector.h
     Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxGenderDetector.cpp
     Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxGenderDetector.h
+    Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxInfoReader.cpp
+    Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxInfoReader.h
     Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxNatureDetector.cpp
     Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxNatureDetector.h
     Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxShinyDetector.cpp
@@ -3522,6 +3524,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_MapMenuDetector.h
     Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_MapPokeCenterIconDetector.cpp
     Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_MapPokeCenterIconDetector.h
+    Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_OutbreakReader.cpp
+    Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_OutbreakReader.h
     Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_AreaZeroSkyDetector.cpp
     Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_AreaZeroSkyDetector.h
     Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_DirectionDetector.cpp
@@ -3640,6 +3644,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Options/PokemonSV_TeraCatchOnWinOption.h
     Source/VideoGames/PokemonSV/Options/PokemonSV_TeraMoveTable.cpp
     Source/VideoGames/PokemonSV/Options/PokemonSV_TeraMoveTable.h
+    Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRewardTable.cpp
+    Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRewardTable.h
     Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp
     Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.h
     Source/VideoGames/PokemonSV/Options/PokemonSV_TournamentPrizeSelectOption.cpp
@@ -3759,8 +3765,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxRelease.h
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxRoutines.cpp
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxRoutines.h
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxSorter.cpp
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxSorter.h
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxSortPlan.cpp
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxSortPlan.h
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_CandyRoutines.cpp
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_CandyRoutines.h
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_MassAttachItems.cpp
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_MassAttachItems.h
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_MassEvolve.cpp
+    Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_MassEvolve.h
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_MassRelease.cpp
     Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_MassRelease.h
     Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp
@@ -3779,6 +3793,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BBQTests.h
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryCatchPhoto.cpp
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryCatchPhoto.h
+    Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryQuestPlan.cpp
+    Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryQuestPlan.h
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryQuests.cpp
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryQuests.h
     Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_ClaimMysteryGift.cpp
@@ -3811,6 +3827,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/FastCodeEntry/PokemonSV_FastCodeEntry.h
     Source/VideoGames/PokemonSV/Programs/FastCodeEntry/PokemonSV_VideoFastCodeEntry.cpp
     Source/VideoGames/PokemonSV/Programs/FastCodeEntry/PokemonSV_VideoFastCodeEntry.h
+    Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.cpp
+    Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.h
     Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_ThreeSegmentDudunsparceFinder.cpp
     Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_ThreeSegmentDudunsparceFinder.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AttackCheck.cpp
@@ -3819,6 +3837,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AutonomousBallThrower.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_ClothingBuyer.cpp
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_ClothingBuyer.h
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_MarkWalker.cpp
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_MarkWalker.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_MassPurchase.cpp
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_MassPurchase.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_SizeChecker.cpp
@@ -3827,6 +3847,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsReset.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsResetEventBattle.cpp
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsResetEventBattle.h
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsResetStarter.cpp
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsResetStarter.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StrengthSap.cpp
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StrengthSap.h
     Source/VideoGames/PokemonSV/Programs/Glitches/PokemonSV_CloneItems-1.0.1.cpp
@@ -3871,20 +3893,28 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_AreaZeroPlatform.h
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_LetsGoTools.cpp
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_LetsGoTools.h
+    Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_OutbreakFinder.cpp
+    Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_OutbreakFinder.h
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_ShinyHunt-AreaZeroPlatform.cpp
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_ShinyHunt-AreaZeroPlatform.h
+    Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_ShinyHunt-MassOutbreak.cpp
+    Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_ShinyHunt-MassOutbreak.h
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_ShinyHunt-Scatterbug.cpp
     Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_ShinyHunt-Scatterbug.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHost.cpp
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHost.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostLobbyWaiter.cpp
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostLobbyWaiter.h
+    Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostMultiGame.cpp
+    Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostMultiGame.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostTools.cpp
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostTools.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_JoinTracker.cpp
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_JoinTracker.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraBattler.cpp
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraBattler.h
+    Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraHostRoll.cpp
+    Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraHostRoll.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraMultiFarmer.cpp
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraMultiFarmer.h
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraRoller.cpp

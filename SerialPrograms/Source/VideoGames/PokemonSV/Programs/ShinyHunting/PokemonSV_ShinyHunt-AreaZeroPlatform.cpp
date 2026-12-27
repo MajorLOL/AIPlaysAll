@@ -55,6 +55,7 @@ struct ShinyHuntAreaZeroPlatform_Descriptor::Stats : public LetsGoEncounterBotSt
     Stats()
         : m_sandwiches(m_stats["Sandwiches"])
         , m_autoheals(m_stats["Auto Heals"])
+        , m_fainted(m_stats["Fainted"])
         , m_platform_resets(m_stats["Platform Resets"])
         , m_game_resets(m_stats["Game Resets"])
         , m_errors(m_stats["Errors"])
@@ -64,9 +65,11 @@ struct ShinyHuntAreaZeroPlatform_Descriptor::Stats : public LetsGoEncounterBotSt
         m_display_order.insert(m_display_order.begin() + 4, {"Platform Resets", HIDDEN_IF_ZERO});
         m_display_order.insert(m_display_order.begin() + 5, {"Game Resets", ALWAYS_HIDDEN});
         m_display_order.insert(m_display_order.begin() + 6, {"Errors", HIDDEN_IF_ZERO});
+        m_display_order.insert(m_display_order.begin() + 4, {"Fainted", HIDDEN_IF_ZERO});
     }
     std::atomic<uint64_t>& m_sandwiches;
     std::atomic<uint64_t>& m_autoheals;
+    std::atomic<uint64_t>& m_fainted;
     std::atomic<uint64_t>& m_platform_resets;
     std::atomic<uint64_t>& m_game_resets;
     std::atomic<uint64_t>& m_errors;
@@ -135,6 +138,13 @@ ShinyHuntAreaZeroPlatform::ShinyHuntAreaZeroPlatform()
         LockMode::UNLOCK_WHILE_RUNNING,
         75, 0, 100
     )
+    , CONTINUE_AFTER_FAINT(
+        "<b>Go On if Your " + STRING_POKEMON + " Faints (experimental):</b><br>"
+        "If it faints while running away from a battle, run away with the next " + STRING_POKEMON + " of your party and heal at the station before going on. "
+        "Take at least 2 " + STRING_POKEMON + " that can fight. If this is off, the program stops.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
         &NOTIFICATION_STATUS_UPDATE,
@@ -158,6 +168,7 @@ ShinyHuntAreaZeroPlatform::ShinyHuntAreaZeroPlatform()
     PA_ADD_OPTION(ENCOUNTER_BOT_OPTIONS);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(AUTO_HEAL_PERCENT);
+    PA_ADD_OPTION(CONTINUE_AFTER_FAINT);
     PA_ADD_OPTION(PLATFORM_RESET);
     PA_ADD_OPTION(NAVIGATE_TO_PLATFORM);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -304,6 +315,18 @@ bool ShinyHuntAreaZeroPlatform::run_traversal(ProControllerContext& context){
 }
 
 
+//  AIPlaysAll: After a faint, Auto-Heal is no way out: the game wants you to
+//  revive that Pokemon first. The bed of the station heals the whole party.
+void ShinyHuntAreaZeroPlatform::go_to_platform(ProControllerContext& context){
+    inside_zero_gate_to_platform(
+        m_env->program_info(), m_env->console, context,
+        FLYING_UNLOCKED, NAVIGATE_TO_PLATFORM,
+        m_pending_heal
+    );
+    m_pending_heal = false;
+}
+
+
 struct ResetException{};
 
 
@@ -335,6 +358,7 @@ void ShinyHuntAreaZeroPlatform::set_flags(SingleSwitchProgramEnvironment& env){
             : std::to_string(seconds_on_sandwich)) + " seconds\n" +
         "    Pending Save: " + (m_pending_save ? "Yes" : "No") + "\n" +
         "    Pending Platform Reset: " + (m_pending_platform_reset ? "Yes" : "No") + "\n" +
+        "    Pending Heal: " + (m_pending_heal ? "Yes" : "No") + "\n" +
         "    Pending Sandwich: " + (m_pending_sandwich ? "Yes" : "No") + "\n" +
         "    Reset after Sandwich: " + (m_reset_on_next_sandwich ? "Yes" : "No") + "\n"
     );
@@ -395,7 +419,7 @@ void ShinyHuntAreaZeroPlatform::run_state(
 
         leave_picnic(info, stream, context);
         return_to_inside_zero_gate_from_picnic(info, stream, context);
-        inside_zero_gate_to_platform(info, stream, context, FLYING_UNLOCKED, NAVIGATE_TO_PLATFORM);
+        go_to_platform(context);
         m_current_location = Location::AREA_ZERO;
 
         m_pending_sandwich = false;
@@ -409,7 +433,7 @@ void ShinyHuntAreaZeroPlatform::run_state(
     if (m_pending_platform_reset){
         stream.log("Executing: Platform Reset");
         return_to_inside_zero_gate(info, stream, context);
-        inside_zero_gate_to_platform(info, stream, context, FLYING_UNLOCKED, NAVIGATE_TO_PLATFORM);
+        go_to_platform(context);
         m_current_location = Location::AREA_ZERO;
 
         stats.m_platform_resets++;
@@ -427,7 +451,7 @@ void ShinyHuntAreaZeroPlatform::run_state(
     case Location::TRAVELING_TO_PLATFORM:
         stream.log("Executing: Platform Reset (state-based)...");
         return_to_inside_zero_gate(info, stream, context);
-        inside_zero_gate_to_platform(info, stream, context, FLYING_UNLOCKED, NAVIGATE_TO_PLATFORM);
+        go_to_platform(context);
         m_current_location = Location::AREA_ZERO;
         m_pending_platform_reset = false;
         m_encounter_tracker->reset_rate_tracker_start_time();
@@ -513,6 +537,7 @@ void ShinyHuntAreaZeroPlatform::program(SingleSwitchProgramEnvironment& env, Pro
     m_pending_platform_reset = false;
     m_pending_sandwich = false;
     m_reset_on_next_sandwich = false;
+    m_pending_heal = false;
 
     switch (MODE){
     case Mode::START_ON_PLATFORM:
@@ -563,6 +588,7 @@ void ShinyHuntAreaZeroPlatform::program(SingleSwitchProgramEnvironment& env, Pro
             encounter_tracker.encounter_rate_tracker().report_encounter();
 
             bool caught, should_save;
+            bool own_fainted = false;
             process_battle(
                 caught, should_save,
                 env,
@@ -571,8 +597,17 @@ void ShinyHuntAreaZeroPlatform::program(SingleSwitchProgramEnvironment& env, Pro
                 battle_tracker,
                 encounter_tracker.encounter_frequencies(),
                 stats.m_shinies,
-                LANGUAGE
+                LANGUAGE,
+                CONTINUE_AFTER_FAINT ? &own_fainted : nullptr
             );
+
+            if (own_fainted){
+                env.log("Your " + STRING_POKEMON + " fainted. Going back through the station to heal.", COLOR_ORANGE);
+                stats.m_fainted++;
+                env.update_stats();
+                m_pending_platform_reset = true;
+                m_pending_heal = true;
+            }
 
             m_pending_save |= should_save;
             if (caught){

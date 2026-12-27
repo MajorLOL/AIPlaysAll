@@ -24,6 +24,15 @@ namespace PokemonSV{
 // "Press A" is displayed to enter the game) is shown.
 bool reset_game_to_gamemenu(ConsoleHandle& console, ProControllerContext& context);
 
+//  AIPlaysAll: the rest of reset_game_from_home(), for a program that starts the
+//  game itself because it chooses which one and with which user. Call it right
+//  after start_game_from_home(). Returns false if it did not enter the game.
+bool enter_started_game(
+    const ProgramInfo& info,
+    ConsoleHandle& console, ProControllerContext& context,
+    Milliseconds post_wait_time = Milliseconds(1000)
+);
+
 // From the game menu screen (where "Press A" is displayed to enter the game),
 // mash A to enter the game and wait until the black screen is gone.
 bool gamemenu_to_ingame(VideoStream& stream, ProControllerContext& context);

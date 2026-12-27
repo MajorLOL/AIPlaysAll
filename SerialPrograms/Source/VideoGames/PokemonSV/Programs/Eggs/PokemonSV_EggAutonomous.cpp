@@ -6,6 +6,9 @@
 
 #include <cmath>
 #include "Common/Cpp/ColoredText.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/StaticGlobals.h"
 #include "CommonFramework/Exceptions/ProgramFinishedException.h"
 #include "CommonFramework/Exceptions/FatalProgramException.h"
@@ -91,6 +94,32 @@ std::unique_ptr<StatsTracker> EggAutonomous_Descriptor::make_stats() const{
 
 
 
+EggBabyPlan plan_for_baby(
+    StatsHuntAction action,
+    size_t kept_before, size_t max_keepers,
+    EggAfterGoal after_goal
+){
+    const bool hatch_rest = after_goal == EggAfterGoal::HatchRest;
+    EggBabyPlan plan;
+    switch (action){
+    case StatsHuntAction::StopProgram:
+        //  It has to go to the keep box if the program goes on, because the
+        //  babies that are still in the egg box at the end are released.
+        plan.move_to_keep_box = hatch_rest;
+        plan.goal_reached = true;
+        break;
+    case StatsHuntAction::Keep:
+        plan.move_to_keep_box = true;
+        plan.goal_reached = kept_before + 1 >= max_keepers;
+        break;
+    case StatsHuntAction::Discard:
+        break;
+    }
+    plan.stop_now = plan.goal_reached && !hatch_rest;
+    return plan;
+}
+
+
 EggAutonomous::EggAutonomous()
     : STOP_AFTER_CURRENT("Egg Box is Empty")
     , GO_HOME_WHEN_DONE(false)
@@ -114,6 +143,16 @@ EggAutonomous::EggAutonomous()
         "The program will put them into a box neighboring the current box.",
         LockMode::UNLOCK_WHILE_RUNNING,
         10, 1, 30
+    )
+    , AFTER_GOAL(
+        "<b>When the Goal is Reached:</b><br>What to do when \"Max Keepers\" is reached or a filter says to stop the program.<br>"
+        "If you hatch the rest first, the filters below still decide what is kept and what is released. The program stops when the box has no more eggs.",
+        {
+            {EggAfterGoal::StopAtOnce,  "stop",         "Stop at once."},
+            {EggAfterGoal::HatchRest,   "hatch-rest",   "Hatch the rest of the eggs in the box, then stop."},
+        },
+        LockMode::UNLOCK_WHILE_RUNNING,
+        EggAfterGoal::StopAtOnce
     )
     , AUTO_SAVING(
         "<b>Auto-Saving:</b><br>Automatically save the game to recover from crashes and allow eggs to be unhatched.<br>" +
@@ -201,6 +240,7 @@ EggAutonomous::EggAutonomous()
     PA_ADD_OPTION(EGG_SANDWICH);
     PA_ADD_OPTION(LOCATION);
     PA_ADD_OPTION(MAX_KEEPERS);
+    PA_ADD_OPTION(AFTER_GOAL);
     PA_ADD_OPTION(AUTO_SAVING);
     PA_ADD_OPTION(KEEP_BOX_LOCATION);
     PA_ADD_OPTION(FILTERS0);
@@ -243,6 +283,7 @@ void EggAutonomous::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         const size_t max_num_sandwiches = EGG_SANDWICH.MAX_NUM_SANDWICHES;
         m_num_sandwich_spent = 0;
         m_num_kept = 0;
+        m_goal_reached = false;
         size_t consecutive_failures = 0;
         while (true){
             m_saved_after_fetched_eggs = false;
@@ -322,6 +363,12 @@ void EggAutonomous::program(SingleSwitchProgramEnvironment& env, ProControllerCo
                 env.log("Game reset back to egg fetching routine.");
             }
 
+            if (m_goal_reached){
+                env.log("The goal is reached, and the rest of the eggs are hatched. Stopping program...", COLOR_PURPLE);
+                env.console.overlay().add_log("Rest of the eggs done", COLOR_WHITE);
+                throw ProgramFinishedException();
+            }
+
             if (m_num_sandwich_spent >= max_num_sandwiches){
                 env.console.overlay().add_log("Max sandwich count: " + std::to_string(max_num_sandwiches), COLOR_PURPLE);
                 env.log("Max num sandwiches reached: " + std::to_string(max_num_sandwiches), COLOR_PURPLE);
@@ -373,7 +420,7 @@ int EggAutonomous::fetch_eggs_full_routine(SingleSwitchProgramEnvironment& env, 
 
     const size_t max_eggs = HAS_CLONE_RIDE_POKEMON ? 24 : 30;
     size_t num_eggs_collected = 0;
-    const size_t basket_wait_seconds = (EGG_SANDWICH.EGG_SANDWICH_TYPE == EggSandwichType::GREAT_PEANUT_BUTTER ? 180 : 120);
+    const size_t basket_wait_seconds = EGG_SANDWICH.basket_wait_seconds();
     collect_eggs_after_sandwich(env.program_info(), env.console, context, basket_wait_seconds, max_eggs,
         num_eggs_collected, basket_check_callback);
 
@@ -649,6 +696,12 @@ void EggAutonomous::process_one_baby(SingleSwitchProgramEnvironment& env, ProCon
         m_in_critical_to_save_stage = false;
     };
 
+    const EggBabyPlan plan = plan_for_baby(action, m_num_kept, MAX_KEEPERS, AFTER_GOAL);
+    if (action == StatsHuntAction::StopProgram && plan.move_to_keep_box){
+        env.log("Program stop requested. Keep this one, and hatch the rest of the eggs first.");
+        action = StatsHuntAction::Keep;
+    }
+
     switch (action){
     case StatsHuntAction::StopProgram:
             env.log("Program stop requested...");
@@ -672,7 +725,17 @@ void EggAutonomous::process_one_baby(SingleSwitchProgramEnvironment& env, ProCon
                 throw ProgramFinishedException();
             }
 
-            if (m_num_kept >= MAX_KEEPERS){
+            if (plan.goal_reached && !plan.stop_now){
+                //  The goal can be reached more than once in the same box.
+                if (!m_goal_reached){
+                    env.log("The goal is reached. The program stops after the rest of the eggs in the box.", COLOR_PURPLE);
+                    env.console.overlay().add_log("Goal reached. Hatch the rest.", COLOR_PURPLE);
+                }
+                m_goal_reached = true;
+                break;
+            }
+
+            if (plan.stop_now){
                 env.log("Max keepers reached. Stopping program...");
                 env.console.overlay().add_log("Max Keepers reached", COLOR_WHITE);
                 save_before_stop();
@@ -876,6 +939,165 @@ bool EggAutonomous::handle_recoverable_error(
     }
 
     return false;
+}
+
+
+
+//  AIPlaysAll: the parts that don't need a game.
+namespace{
+
+class Test_EggBabyPlan : public UnitTest{
+public:
+    Test_EggBabyPlan(
+        std::string name, StatsHuntAction action, size_t kept_before,
+        EggAfterGoal after_goal, EggBabyPlan expected
+    )
+        : UnitTest("PokemonSV::EggAutonomous - " + name)
+        , m_action(action)
+        , m_kept_before(kept_before)
+        , m_after_goal(after_goal)
+        , m_expected(expected)
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        EggBabyPlan plan = plan_for_baby(m_action, m_kept_before, 3, m_after_goal);
+        if (plan != m_expected){
+            return "keep box = " + std::to_string(plan.move_to_keep_box)
+                + ", goal reached = " + std::to_string(plan.goal_reached)
+                + ", stop now = " + std::to_string(plan.stop_now);
+        }
+        return true;
+    }
+
+private:
+    StatsHuntAction m_action;
+    size_t m_kept_before;
+    EggAfterGoal m_after_goal;
+    EggBabyPlan m_expected;
+};
+
+//  A box of 30 eggs. Nothing that has to be kept may stay in the egg box, since
+//  that box is released at the end, and nothing else may leave it.
+class Test_EggWholeBox : public UnitTest{
+public:
+    Test_EggWholeBox()
+        : UnitTest("PokemonSV::EggAutonomous - whole box")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (EggAfterGoal after_goal : {EggAfterGoal::StopAtOnce, EggAfterGoal::HatchRest}){
+            size_t kept = 0;
+            size_t hatched = 0;
+            size_t released = 0;
+            bool goal_reached = false;
+            for (size_t c = 0; c < 30; c++){
+                StatsHuntAction action =
+                    c % 10 == 4 ? StatsHuntAction::StopProgram :
+                    c % 5 == 2 ? StatsHuntAction::Keep : StatsHuntAction::Discard;
+                EggBabyPlan plan = plan_for_baby(action, kept, 3, after_goal);
+                hatched++;
+                goal_reached |= plan.goal_reached;
+                kept += plan.move_to_keep_box;
+                if (plan.stop_now){
+                    break;
+                }
+                if (!plan.move_to_keep_box){
+                    released++;
+                    if (action != StatsHuntAction::Discard){
+                        return "Baby " + std::to_string(c) + " would be released.";
+                    }
+                }
+            }
+            const bool rest = after_goal == EggAfterGoal::HatchRest;
+            if (!goal_reached || hatched != (rest ? 30u : 5u) || kept != (rest ? 9u : 1u) || released != (rest ? 21u : 3u)){
+                return "hatched = " + std::to_string(hatched) + ", kept = " + std::to_string(kept) + ", released = " + std::to_string(released);
+            }
+        }
+        return true;
+    }
+};
+
+class Test_EggBasketWait : public UnitTest{
+public:
+    Test_EggBasketWait(uint16_t option, EggSandwichType sandwich, size_t expected)
+        : UnitTest("PokemonSV::egg_basket_wait_seconds - " + std::to_string(option) + ", " + std::to_string((int)sandwich))
+        , m_option(option)
+        , m_sandwich(sandwich)
+        , m_expected(expected)
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        size_t actual = egg_basket_wait_seconds(m_option, m_sandwich);
+        if (actual != m_expected){
+            return std::to_string(actual) + " instead of " + std::to_string(m_expected);
+        }
+        return true;
+    }
+
+private:
+    uint16_t m_option;
+    EggSandwichType m_sandwich;
+    size_t m_expected;
+};
+
+//  Settings from before these options still work, and nothing changes for them.
+class Test_EggSettings : public UnitTest{
+public:
+    Test_EggSettings()
+        : UnitTest("PokemonSV::EggAutonomous - old settings")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        EggPowerSandwichOption option;
+        JsonValue json = option.to_json();
+        JsonObject* object = json.to_object();
+        if (object == nullptr || object->get_value("BASKET_WAIT") == nullptr){
+            return "The wait is not saved.";
+        }
+        JsonObject old;
+        old["MAX_NUM_SANDWICHES"] = 7;
+        old["EGG_SANDWICH_TYPE"] = "two-sweet-herbs";
+        option.load_json(std::move(old));
+        if (option.MAX_NUM_SANDWICHES != 7 || option.basket_wait_seconds() != 120){
+            return "Old settings: " + std::to_string(option.basket_wait_seconds()) + " seconds";
+        }
+        option.BASKET_WAIT.set(45);
+        EggPowerSandwichOption copy;
+        copy.load_json(option.to_json());
+        if (copy.basket_wait_seconds() != 45){
+            return "The wait was not loaded.";
+        }
+        return true;
+    }
+};
+
+}
+
+void add_tests_EggAutonomous(UnitTestDatabase& database){
+    const EggAfterGoal STOP = EggAfterGoal::StopAtOnce;
+    const EggAfterGoal REST = EggAfterGoal::HatchRest;
+
+    //  The goal of these is 3 keepers.
+    database.add<Test_EggBabyPlan>("stop at once, discard", StatsHuntAction::Discard, (size_t)0, STOP, EggBabyPlan{false, false, false});
+    database.add<Test_EggBabyPlan>("stop at once, keep", StatsHuntAction::Keep, (size_t)1, STOP, EggBabyPlan{true, false, false});
+    database.add<Test_EggBabyPlan>("stop at once, last keeper", StatsHuntAction::Keep, (size_t)2, STOP, EggBabyPlan{true, true, true});
+    database.add<Test_EggBabyPlan>("stop at once, stop program", StatsHuntAction::StopProgram, (size_t)0, STOP, EggBabyPlan{false, true, true});
+    database.add<Test_EggBabyPlan>("hatch rest, discard", StatsHuntAction::Discard, (size_t)0, REST, EggBabyPlan{false, false, false});
+    database.add<Test_EggBabyPlan>("hatch rest, discard after the goal", StatsHuntAction::Discard, (size_t)3, REST, EggBabyPlan{false, false, false});
+    database.add<Test_EggBabyPlan>("hatch rest, keep", StatsHuntAction::Keep, (size_t)1, REST, EggBabyPlan{true, false, false});
+    database.add<Test_EggBabyPlan>("hatch rest, last keeper", StatsHuntAction::Keep, (size_t)2, REST, EggBabyPlan{true, true, false});
+    database.add<Test_EggBabyPlan>("hatch rest, keep after the goal", StatsHuntAction::Keep, (size_t)3, REST, EggBabyPlan{true, true, false});
+    database.add<Test_EggBabyPlan>("hatch rest, stop program", StatsHuntAction::StopProgram, (size_t)0, REST, EggBabyPlan{true, true, false});
+    database.add<Test_EggBabyPlan>("hatch rest, stop program after the goal", StatsHuntAction::StopProgram, (size_t)5, REST, EggBabyPlan{true, true, false});
+    database.add<Test_EggWholeBox>();
+
+    database.add<Test_EggBasketWait>((uint16_t)0, EggSandwichType::GREAT_PEANUT_BUTTER, (size_t)180);
+    database.add<Test_EggBasketWait>((uint16_t)0, EggSandwichType::TWO_SWEET_HERBS, (size_t)120);
+    database.add<Test_EggBasketWait>((uint16_t)0, EggSandwichType::SALTY_SWEET_HERBS, (size_t)120);
+    database.add<Test_EggBasketWait>((uint16_t)1, EggSandwichType::GREAT_PEANUT_BUTTER, (size_t)30);
+    database.add<Test_EggBasketWait>((uint16_t)30, EggSandwichType::TWO_SWEET_HERBS, (size_t)30);
+    database.add<Test_EggBasketWait>((uint16_t)600, EggSandwichType::GREAT_PEANUT_BUTTER, (size_t)600);
+    database.add<Test_EggSettings>();
 }
 
 

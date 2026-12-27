@@ -1,0 +1,19 @@
+{
+ "@what": "AIPlaysAll：Mass Outbreak Finder 和 Shiny Hunt - Mass Outbreak（朱／紫）寻找大量出现，并在其中使用自主对战。",
+ "Skip days until there is a mass outbreak of the Pokémon that you want. (experimental)": "跳过日期，直到出现你想要的宝可梦的大量出现。（实验性）",
+ "Stand outdoors in Paldea where no wild Pokémon can reach you, for example in a city, and not riding. The maps of Kitakami and the Blueberry Academy are not supported.<br>Turn off \"Synchronize Clock via Internet\" in the settings of the Switch.<br><b>This saves the game now and then.</b>": "在帕底亚的户外，不要骑乘，站在野生宝可梦无法靠近你的地方，例如城镇里。不支持北上乡和蓝莓学园的地图。<br>请在 Switch 的设置中关闭“通过互联网校准时间（Synchronize Clock via Internet）”。<br><b>程序会不时存档。</b>",
+ "<b>Pokémon to Find:</b><br>Not every Pokémon of this list has mass outbreaks. All forms of a Pokémon count. One that is not in your Pokédex yet has a question mark on the map instead of its icon, so it cannot be found by its name.": "<b>要寻找的宝可梦：</b><br>此列表中并非每只宝可梦都有大量出现。所有形态都算在内。尚未登记到宝可梦图鉴的宝可梦在地图上显示问号而不是图标，因此无法按名字找到。",
+ "<b>Also Find Unknown Pokémon:</b><br>Look for mass outbreaks with a question mark too. The map does not tell which Pokémon that is. This takes about twice as long, and was not tested with a real game yet.": "<b>也寻找未知的宝可梦：</b><br>也寻找带问号的大量出现。地图不会显示那是哪只宝可梦。所需时间约为两倍，并且尚未在真实游戏中测试。",
+ "<b>When Found:</b>": "<b>找到时：</b>",
+ "<b>Save the Game When Found:</b><br>Only if the program stops there. The mass outbreak stays until midnight of the Switch's clock.": "<b>找到时存档：</b><br>仅当程序在此停止时。大量出现会持续到 Switch 时钟的午夜。",
+ "<b>Maximum Number of Days:</b><br>Stop after skipping this many days. 0 disables this option.": "<b>最大天数：</b><br>跳过这么多天后停止。设为 0 则禁用此选项。",
+ "Mass Outbreak Found": "找到大量出现",
+ "Date Skips": "更改日期次数",
+ "Outbreaks": "大量出现",
+ "Unknown": "未知",
+ "Shiny hunt a mass outbreak with Let's Go. (experimental)": "在大量出现中使用自主对战（Let's Go）刷异色。（实验性）",
+ "Stand in the middle of a mass outbreak, on flat ground without water or cliffs nearby, and not riding. Mass Outbreak Finder finds one for you. This does not work for one in the water, such as of Finizen.<br>Put a strong Pokémon first in your party that is good against the type of the outbreak. It knocks out everything with Let's Go, but it refuses to fight a shiny Pokémon. Then the program throws a ball to start the battle, and stops there.<br>The sound of the game must be on, because the program hears what was knocked out. Take medicine along for the healing.<br>A sandwich with Sparkling Power improves the odds. The program does not make one.": "站在大量出现的中央，不要骑乘，选择附近没有水或悬崖的平地。Mass Outbreak Finder 可以帮你找到大量出现。不支持水中的大量出现，例如波普海豚。<br>把一只克制该大量出现属性的强力宝可梦放在队伍的第一位。它会用自主对战击倒所有宝可梦，但会拒绝与异色宝可梦对战。这时程序会投出精灵球开始对战，并在那里停止。<br>必须打开游戏的声音，因为程序通过声音判断击倒。请带上用来回复的药品。<br>带有 Sparkling Power 的三明治可以提高概率。程序不会制作三明治。",
+ "<b>Walk This Long:</b><br>The program walks this long away from where you stand and back again, in another direction each time. If it finds nothing there any more, it looks up to twice as far.": "<b>行走时间：</b><br>程序从你所站的位置走开这么长时间再走回来，每次朝不同的方向。如果那里再也找不到目标，就会走到最多两倍远的地方寻找。",
+ "<b>Maximum Number of Knockouts:</b><br>Stop after knocking out this many. A mass outbreak is over after 100 to 120, but the program also counts other Pokémon. 0 disables this option.": "<b>击倒数上限：</b><br>击倒这么多只后停止。大量出现在击倒 100 到 120 只后结束，但程序也会计入其他宝可梦。设为 0 则禁用此选项。",
+ "<b>Minutes without a Knockout:</b><br>Stop if nothing was knocked out for this long. 0 disables this option.": "<b>没有击倒的分钟数：</b><br>如果这么长时间没有击倒任何宝可梦，则停止。设为 0 则禁用此选项。"
+}

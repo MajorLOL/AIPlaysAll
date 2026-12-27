@@ -16,9 +16,12 @@
 #include "Programs/General/PokemonSV_ClothingBuyer.h"
 #include "Programs/General/PokemonSV_AutonomousBallThrower.h"
 #include "Programs/General/PokemonSV_SizeChecker.h"
+#include "Programs/General/PokemonSV_MarkWalker.h"
 
 #include "Programs/Boxes/PokemonSV_MassRelease.h"
 #include "Programs/Boxes/PokemonSV_MassAttachItems.h"
+#include "Programs/Boxes/PokemonSV_BoxSorter.h"
+#include "Programs/Boxes/PokemonSV_MassEvolve.h"
 
 #include "Programs/Trading/PokemonSV_SelfBoxTrade.h"
 #include "Programs/Sandwiches/PokemonSV_SandwichMaker.h"
@@ -41,6 +44,7 @@
 #include "Programs/Eggs/PokemonSV_EggAutonomous.h"
 
 #include "Programs/TeraRaids/PokemonSV_AutoHost.h"
+#include "Programs/TeraRaids/PokemonSV_AutoHostMultiGame.h"
 #include "Programs/TeraRaids/PokemonSV_TeraRoller.h"
 #include "Programs/TeraRaids/PokemonSV_TeraSelfFarmer.h"
 #include "Programs/TeraRaids/PokemonSV_TeraMultiFarmer.h"
@@ -51,9 +55,12 @@
 
 #include "Programs/General/PokemonSV_StatsReset.h"
 #include "Programs/General/PokemonSV_StatsResetEventBattle.h"
+#include "Programs/General/PokemonSV_StatsResetStarter.h"
 
 #include "Programs/ShinyHunting/PokemonSV_ShinyHunt-AreaZeroPlatform.h"
 #include "Programs/ShinyHunting/PokemonSV_ShinyHunt-Scatterbug.h"
+#include "Programs/ShinyHunting/PokemonSV_OutbreakFinder.h"
+#include "Programs/ShinyHunting/PokemonSV_ShinyHunt-MassOutbreak.h"
 
 #include "Programs/AutoStory/PokemonSV_AutoStory.h"
 #include "Programs/Farming/PokemonSV_ClaimMysteryGift.h"
@@ -100,6 +107,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ClothingBuyer>());
     ret.emplace_back(make_SingleSwitchProgram<AutonomousBallThrower>());
     ret.emplace_back(make_SingleSwitchProgram<SizeChecker>());
+    ret.emplace_back(make_SingleSwitchProgram<MarkWalker>());
 
 //    ret.emplace_back("---- Trading ----");
     ret.emplace_back(make_MultiSwitchProgram<SelfBoxTrade>());
@@ -108,8 +116,11 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<SandwichMaker>());
 
     ret.emplace_back("---- Boxes ----");
+    ret.emplace_back(make_SingleSwitchProgram<BoxSorter>());
     ret.emplace_back(make_SingleSwitchProgram<MassRelease>());
     ret.emplace_back(make_SingleSwitchProgram<MassAttachItems>());
+    ret.emplace_back(make_SingleSwitchProgram<MassEvolve>());
+    ret.emplace_back(make_SingleSwitchProgram<ThreeSegmentDudunsparceFinder>());
 
     //  AIPlaysAll: only with a modded Switch (sys-botbase); not needed otherwise.
     ret.emplace_back("---- Modded Switch only ----");
@@ -136,6 +147,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
 
     ret.emplace_back("---- Tera Raids ----");
     ret.emplace_back(make_SingleSwitchProgram<AutoHost>());
+    ret.emplace_back(make_SingleSwitchProgram<AutoHostMultiGame>());
     ret.emplace_back(make_SingleSwitchProgram<TeraRoller>());
     ret.emplace_back(make_SingleSwitchProgram<TeraSelfFarmer>());
     ret.emplace_back(make_MultiSwitchProgram<TeraMultiFarmer>());
@@ -148,10 +160,13 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Stats Hunting ----");
     ret.emplace_back(make_SingleSwitchProgram<StatsReset>());
     ret.emplace_back(make_SingleSwitchProgram<StatsResetEventBattle>());
+    ret.emplace_back(make_SingleSwitchProgram<StatsResetStarter>());
 
     ret.emplace_back("---- Shiny Hunting ----");
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntAreaZeroPlatform>());
     ret.emplace_back(make_SingleSwitchProgram< ShinyHuntScatterbug>());
+    ret.emplace_back(make_SingleSwitchProgram<OutbreakFinder>());
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHuntMassOutbreak>());
 
     ret.emplace_back("---- Story Automation ----");
     ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
@@ -178,7 +193,6 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         ret.emplace_back("---- Developer Tools ----");
         ret.emplace_back(make_SingleSwitchProgram<SoundListener>());
-        ret.emplace_back(make_SingleSwitchProgram<ThreeSegmentDudunsparceFinder>());
     }
 
 #ifdef PA_OFFICIAL

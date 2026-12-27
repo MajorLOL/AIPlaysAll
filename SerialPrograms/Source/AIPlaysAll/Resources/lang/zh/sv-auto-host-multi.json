@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll：Auto-Host Multi-Game（朱／紫）轮流用多个游戏和用户开团。",
+ "Auto-host the Tera raids of several games and users in turn. (experimental)<br>Every save must stand in front of its den, saved there, with autosave off. Every user needs their own Nintendo Switch Online membership to host online.": "轮流用多个游戏和用户自动开太晶团体战。（实验性）<br>每个存档都必须站在团体战前并在那里存档，而且要关闭“自动记录”（Autosave）。要在线开团，每个用户都需要自己的 Nintendo Switch Online 会员。",
+ "<b>Games:</b><br>The program plays this list from top to bottom, again and again.<br>Game 1 is the first game on the HOME screen when the program starts, Game 2 the second. User 1 is the first user on the \"Select a user\" screen.": "<b>游戏：</b><br>程序会从上到下反复执行这个列表。<br>“Game 1”是程序开始时 HOME 菜单上的第一个游戏，“Game 2”是第二个。“User 1”是选择用户画面上的第一个用户。",
+ "Raids": "团体战",
+ "Description": "说明",
+ "<b>Failures before the Next Game:</b><br>Go on with the next line of the list if a raid fails this many times in a row.": "<b>换到下一个游戏前的失败次数：</b><br>团体战连续失败这么多次后，继续执行列表的下一行。"
+}

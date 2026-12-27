@@ -37,7 +37,8 @@ bool operator==(const CollectedPokemonInfo& lhs, const CollectedPokemonInfo& rhs
            lhs.tera_type == rhs.tera_type &&
            lhs.origin_mark == rhs.origin_mark &&
            lhs.language_of_origin == rhs.language_of_origin &&
-           lhs.level == rhs.level;
+           lhs.level == rhs.level &&
+           lhs.best_ivs == rhs.best_ivs;
 }
 
 
@@ -123,6 +124,11 @@ bool operator<(const std::optional<CollectedPokemonInfo>& lhs, const std::option
                 return (lhs->ability < rhs->ability) != preference.reverse;
             }
             break;
+        case SortingRuleType::Best_IVs:
+            if (lhs->best_ivs != rhs->best_ivs){
+                return (lhs->best_ivs > rhs->best_ivs) != preference.reverse;
+            }
+            break;
         case SortingRuleType::Language_of_Origin:
             if (lhs->language_of_origin != rhs->language_of_origin){
                 return (lhs->language_of_origin < rhs->language_of_origin) != preference.reverse;
@@ -161,6 +167,9 @@ std::ostream& operator<<(std::ostream& os, const std::optional<CollectedPokemonI
         os << "teraType:" << POKEMON_TERA_TYPE_SLUGS().get_string(pokemon->tera_type) << " ";
         os << "originMark:" << ORIGIN_MARK_SLUGS().get_string(pokemon->origin_mark) << " ";
         os << "languageOfOrigin:" << pokemon->language_of_origin << " ";
+        if (pokemon->best_ivs.has_value()){
+            os << "bestIVs:" << (unsigned)*pokemon->best_ivs << " ";
+        }
         os << ")";
     }else{
         os << "(empty)";
@@ -227,6 +236,9 @@ void save_boxes_data_to_json(
             pokemon["tera_type"] = POKEMON_TERA_TYPE_SLUGS().get_string(current_pokemon->tera_type);
             pokemon["origin_mark"] = ORIGIN_MARK_SLUGS().get_string(current_pokemon->origin_mark);
             pokemon["language_of_origin"] = current_pokemon->language_of_origin;
+            if (current_pokemon->best_ivs.has_value()){
+                pokemon["best_ivs"] = *current_pokemon->best_ivs;
+            }
         }
         pokemon_data.push_back(std::move(pokemon));
     }

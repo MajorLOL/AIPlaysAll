@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll：タマゴのかごを見る間隔と、目標に達した後の動作（スカーレット・バイオレット）。",
+ "<b>Seconds between Basket Checks:</b><br>How long to wait before looking in the egg basket again: 30 to 600 seconds. A shorter wait gives fewer eggs per visit.<br>0 = automatic: 180 seconds with the Great Peanut Butter Sandwich, 120 seconds with the others.": "<b>かごを見る間隔（秒）：</b><br>タマゴのかごをもう一度見るまでの待ち時間です（30～600秒）。短くすると、1回で取れるタマゴは少なくなります。<br>0 = 自動：スーパーピーナッツバターサンド（Great Peanut Butter Sandwich）では180秒、ほかでは120秒です。",
+ "<b>When the Goal is Reached:</b><br>What to do when \"Max Keepers\" is reached or a filter says to stop the program.<br>If you hatch the rest first, the filters below still decide what is kept and what is released. The program stops when the box has no more eggs.": "<b>目標に達したとき：</b><br>「残すポケモンの最大数」に達したとき、またはフィルターがプログラムの停止を指示したときの動作です。<br>残りのタマゴを先にふ化させる場合も、何を残して何を逃がすかは、下のフィルターで決まります。ボックスのタマゴがなくなると、プログラムは停止します。"
+}
