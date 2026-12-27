@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: Digging Duo（ソード・シールド）：穴掘り兄弟、または掘り出しオヤジに何度も掘ってもらう。",
+ "Let one of the Digging Duo dig for items again and again, or let Digging Pa dig for Watts.": "穴掘り兄弟の1人に何度もどうぐを掘ってもらうか、掘り出しオヤジにワットを掘ってもらいます。",
+ "<b>What you need:</b><br>Stand right in front of the person who digs, so that A talks to him. Set Text Speed to Fast.<br><b>The Digging Duo</b> stand next to the Nursery at Bridge Field in the Wild Area. A dig costs 500 Watts. The brother closest to the Nursery is skilled: he finds rare things more often. The other one has stamina: he digs longer and finds more. They dig up Evolution Stones, fossils, Bottle Caps, Wishing Pieces and more.<br><b>Digging Pa</b> stands in the Training Lowlands on the Isle of Armor, by the Warm-Up Tunnel. He takes 7 Armorite Ore and digs up Watts, at least 800 each time that he digs.<br>The game saves by itself each time that the Digging Duo dig: the Watts are really spent, and so is the ore.<br>Dynite Ore can't be dug up. For Watts you get it from the trader at Snowslide Slope: use <i>Daily Highlight RNG</i>.<br>Not tested on a console yet.": "<b>必要なもの：</b><br>掘ってくれる人の真正面に立ち、Aボタンで話しかけられるようにしてください。文字の速さは「はやい（Fast）」にしてください。<br><b>穴掘り兄弟</b>は、ワイルドエリアのハシノマはらっぱで、預かり屋のとなりにいます。1回500ワットかかります。預かり屋に近いほうは腕がよく、珍しいものをよく見つけます。もう1人はスタミナがあり、長く掘ってたくさん見つけます。進化の石、カセキ、ぎんのおうかん、ねがいのかたまりなどが出ます。<br><b>掘り出しオヤジ</b>は、ヨロイ島の鍛錬平原で、準備運動の穴のそばにいます。ヨロイこうせきを7個渡すとワットを掘り出します。1回掘るごとに800ワット以上です。<br>穴掘り兄弟が掘るたびに、ゲームは自動でレポートを書きます。ワットは本当に減り、こうせきも本当に減ります。<br>マックスこうせきは掘り出せません。せっちゅうけいこくの商人からワットで手に入ります。<i>Daily Highlight RNG</i>を使ってください。<br>ゲーム機ではまだ試していません。",
+ "<b>Who Digs:</b>": "<b>掘ってもらう人：</b>",
+ "One of the Digging Duo (500 Watts)": "穴掘り兄弟の1人（500ワット）",
+ "Digging Pa (7 Armorite Ore)": "掘り出しオヤジ（ヨロイこうせき7個）",
+ "<b>Number of Times:</b><br>Pay this many times. 0 goes on until you can't pay any more.": "<b>回数：</b><br>この回数だけ支払います。0にすると、払えなくなるまで続けます。",
+ "<b>Spend at Most:</b><br>Watts for the Digging Duo, Armorite Ore for Digging Pa. 0 is no limit.": "<b>使う量の上限：</b><br>穴掘り兄弟ではワット、掘り出しオヤジではヨロイこうせきの量です。0は上限なしです。"
+}

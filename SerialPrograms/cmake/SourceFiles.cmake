@@ -3928,6 +3928,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEmptySlotDetector.cpp
@@ -3936,10 +3938,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxGenderDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_FishingDetector.cpp
@@ -3950,6 +3956,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_QuantityReader.cpp
@@ -4095,6 +4103,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.cpp
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.h
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_RegiSelector.h
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.cpp
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Field.cpp
@@ -4207,10 +4217,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_AutonomousBallThrower.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxReorderNationalDex.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxReorderNationalDex.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_ClothingBuyer.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_ClothingBuyer.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DexRecFinder.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DexRecFinder.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassRelease.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassRelease.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_SurpriseTrade.cpp
@@ -4252,6 +4268,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.h
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.cpp
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterDetection.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterDetection.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.cpp
