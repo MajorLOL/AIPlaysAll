@@ -15,6 +15,7 @@
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/ButtonOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
@@ -138,6 +139,25 @@ const EnumDropdownDatabase<Use>& use_database(){
 }
 
 
+//  The classes of the supports, as the second and the third choice.
+const EnumDropdownDatabase<SupportClass>& next_class_database(){
+    static const EnumDropdownDatabase<SupportClass> database({
+        {SupportClass::AS_IT_IS,    "none",         "None"},
+        {SupportClass::ALL,         "all",          "All"},
+        {SupportClass::SABER,       "saber",        "Saber"},
+        {SupportClass::ARCHER,      "archer",       "Archer"},
+        {SupportClass::LANCER,      "lancer",       "Lancer"},
+        {SupportClass::RIDER,       "rider",        "Rider"},
+        {SupportClass::CASTER,      "caster",       "Caster"},
+        {SupportClass::ASSASSIN,    "assassin",     "Assassin"},
+        {SupportClass::BERSERKER,   "berserker",    "Berserker"},
+        {SupportClass::EXTRA,       "extra",        "Extra"},
+        {SupportClass::MIX,         "mix",          "Mix"},
+    });
+    return database;
+}
+
+
 class FarmQuest_Descriptor : public ComputerProgramDescriptor{
 public:
     FarmQuest_Descriptor()
@@ -160,6 +180,18 @@ public:
         : PHONE(PHONE_TEXT)
         , START("<b>Where to start:</b> on the list of quests, with the quest at the top, or anywhere in a run of it. In a battle, start in its first turn: "
             "the skill command begins there.")
+        , PLAY(
+            "<b>Which quest:</b><br>Always the one at the top of the list: the same one again and again, or the next one each time, such as the floors of a "
+            "tower or quests that are only a story. The last two stop when no new quest comes and when the game asks something first. No fruit is eaten for quests without a battle.",
+            {
+                {Play::SAME,    "same",     "The same quest again and again"},
+                {Play::NEXT,    "next",     "The next quest each time: the floors of a tower, story quests"},
+                {Play::STORIES, "stories",  "The next quest each time, only those without a battle"},
+            },
+            LockMode::LOCK_WHILE_RUNNING,
+            Play::SAME
+        )
+        , STOP_AFTER_RUN("Run")
         , RUNS(
             "<b>Runs:</b><br>How often the quest is played. 0: until the AP and the fruits below are used up.",
             LockMode::LOCK_WHILE_RUNNING,
@@ -194,14 +226,43 @@ public:
         , AIM("Attack a dangerous enemy or an enemy Servant first", LockMode::LOCK_WHILE_RUNNING, true)
         , PRIORITY(
             "<b>Card priority:</b><br>The best card first: B, A and Q for Buster, Arts and Quick, with W before it when it is effective "
-            "and R when it is resisted. One line for each wave; the last line goes on for the waves after it.",
+            "and R when it is resisted. One line for each wave; the last line goes on for the waves after it. For another order in each turn "
+            "of a wave, write all nine cards again behind a semicolon in the same line: first turn ; second turn. The last one goes on for "
+            "the turns after it.",
             LockMode::LOCK_WHILE_RUNNING,
             "WB, WA, WQ, B, A, Q, RB, RA, RQ", "WB, WA, WQ, B, A, Q, RB, RA, RQ"
+        )
+        , HEALS(
+            "<b>Command Spells for HP:</b><br>How many Command Spells a run of this program may use at most to restore the HP of a Servant. 0: none. "
+            "After a lost battle none are used.",
+            LockMode::LOCK_WHILE_RUNNING,
+            0, 0, 3
+        )
+        , HEAL_BELOW(
+            "<b>Restore the HP below:</b><br>At the start of a turn, for the Servant with the least HP, when that is less than this part of them (percent).",
+            LockMode::LOCK_WHILE_RUNNING,
+            30, 5, 95
+        )
+        , PAUSE_WAVE(
+            "<b>Stop in the battle, at wave:</b><br>The program stops at the start of a turn and leaves the battle open, so that you can go on yourself. 0: never.",
+            LockMode::LOCK_WHILE_RUNNING,
+            0, 0, 99
+        )
+        , PAUSE_TURN(
+            "<b>And at this turn of the wave:</b>",
+            LockMode::LOCK_WHILE_RUNNING,
+            1, 1, 99
         )
         , PARTY(
             "<b>Party:</b><br>The number of the party (1 to 15). 0: the party that is chosen in the game.",
             LockMode::LOCK_WHILE_RUNNING,
             0, 0, 15
+        )
+        , PARTIES(
+            "<b>Parties that take turns:</b><br>1: always the same one. With 3, and party 4 above: 4, 5, 6 and then 4 again. For a tower where Servants "
+            "get tired.",
+            LockMode::LOCK_WHILE_RUNNING,
+            1, 1, 15
         )
         , WITHDRAW("After a lost battle: withdraw and go on (it stops after three in a row). Off: stop", LockMode::LOCK_WHILE_RUNNING, false)
         , SUPPORT_TEXT(
@@ -227,6 +288,11 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             SupportClass::AS_IT_IS
         )
+        , SUPPORT_CLASS_2(
+            "<b>Second class:</b><br>When nobody fits in the class above. The list is updated after the last class.",
+            next_class_database(), LockMode::LOCK_WHILE_RUNNING, SupportClass::AS_IT_IS
+        )
+        , SUPPORT_CLASS_3("<b>Third class:</b>", next_class_database(), LockMode::LOCK_WHILE_RUNNING, SupportClass::AS_IT_IS)
         , SERVANT("<b>Servant:</b>", support_database(true), LockMode::LOCK_WHILE_RUNNING, 0)
         , OWN_SERVANT(
             false,
@@ -242,6 +308,23 @@ public:
             "", "ce_1, ce_2"
         )
         , LIMIT_BROKEN("Only a Craft Essence at its highest limit break", LockMode::LOCK_WHILE_RUNNING, false)
+        , PHANTASM_LEVEL(
+            "<b>Noble Phantasm level:</b><br>The support has at least this one (1 to 5). 1: any.",
+            LockMode::LOCK_WHILE_RUNNING,
+            1, 1, 5
+        )
+        , SKILL_LEVELS(
+            false,
+            "<b>Skills at level 10:</b><br>The numbers of the skills that the support must have at level 10. 1, 3: the first and the third. Empty: any level.",
+            LockMode::LOCK_WHILE_RUNNING,
+            "", "1, 2, 3"
+        )
+        , APPEND_LEVELS(
+            false,
+            "<b>Append skills at level 10:</b><br>The same for the append skills (1 to 5). The program looks at them with the game's button Skill Display.",
+            LockMode::LOCK_WHILE_RUNNING,
+            "", "2"
+        )
         , FRIENDS_ONLY("Only friends", LockMode::LOCK_WHILE_RUNNING, false)
         , REFRESHES(
             "<b>Updates of the list:</b><br>How often the list is updated when nobody fits.",
@@ -262,6 +345,7 @@ public:
         , WAIT_FOR_AP("After the fruits: wait until there are AP again. Off: stop", LockMode::LOCK_WHILE_RUNNING, false)
         , MORE_TEXT("<h3>Also</h3>")
         , SKIP_STORY("Skip the story", LockMode::LOCK_WHILE_RUNNING, true)
+        , STOP_AT_BOND("Stop when the bond level of a Servant goes up", LockMode::LOCK_WHILE_RUNNING, false)
         , STOP_AT_ESSENCE("Stop when a Servant's bond gives a Craft Essence", LockMode::LOCK_WHILE_RUNNING, false)
         , STOP_AT_REWARD("Stop at the reward for the first clear of a quest", LockMode::LOCK_WHILE_RUNNING, false)
     {
@@ -269,6 +353,8 @@ public:
         PA_ADD_OPTION(START);
         PA_ADD_OPTION(PHONE_VIEW);
         PA_ADD_OPTION(SERVER);
+        PA_ADD_OPTION(PLAY);
+        PA_ADD_OPTION(STOP_AFTER_RUN);
         PA_ADD_OPTION(RUNS);
         PA_ADD_OPTION(BATTLE_TEXT);
         PA_ADD_OPTION(COMMAND);
@@ -277,15 +363,25 @@ public:
         PA_ADD_OPTION(SKILL_TARGET);
         PA_ADD_OPTION(AIM);
         PA_ADD_OPTION(PRIORITY);
+        PA_ADD_OPTION(HEALS);
+        PA_ADD_OPTION(HEAL_BELOW);
+        PA_ADD_OPTION(PAUSE_WAVE);
+        PA_ADD_OPTION(PAUSE_TURN);
         PA_ADD_OPTION(PARTY);
+        PA_ADD_OPTION(PARTIES);
         PA_ADD_OPTION(WITHDRAW);
         PA_ADD_OPTION(SUPPORT_TEXT);
         PA_ADD_OPTION(SUPPORT_CLASS);
+        PA_ADD_OPTION(SUPPORT_CLASS_2);
+        PA_ADD_OPTION(SUPPORT_CLASS_3);
         PA_ADD_OPTION(SERVANT);
         PA_ADD_OPTION(OWN_SERVANT);
         PA_ADD_OPTION(ESSENCE);
         PA_ADD_OPTION(OWN_ESSENCE);
         PA_ADD_OPTION(LIMIT_BROKEN);
+        PA_ADD_OPTION(PHANTASM_LEVEL);
+        PA_ADD_OPTION(SKILL_LEVELS);
+        PA_ADD_OPTION(APPEND_LEVELS);
         PA_ADD_OPTION(FRIENDS_ONLY);
         PA_ADD_OPTION(REFRESHES);
         PA_ADD_OPTION(FIRST_AFTER_ALL);
@@ -298,6 +394,7 @@ public:
         PA_ADD_OPTION(WAIT_FOR_AP);
         PA_ADD_OPTION(MORE_TEXT);
         PA_ADD_OPTION(SKIP_STORY);
+        PA_ADD_OPTION(STOP_AT_BOND);
         PA_ADD_OPTION(STOP_AT_ESSENCE);
         PA_ADD_OPTION(STOP_AT_REWARD);
     }
@@ -307,16 +404,19 @@ public:
         if (!wrong.empty()){
             return wrong;
         }
-        SkillCommand command;
-        CardPriority priority;
-        std::string error;
-        if (!SkillCommand::parse(COMMAND, command, error)){
-            return "Skill command: " + error;
+        QuestSettings unused;
+        std::string error = texts(unused);
+        if (error.empty() && PARTIES > 1){
+            if (PARTY == 0){
+                error = "Parties that take turns: give the number of the first party above it.";
+            }else if (PARTY + PARTIES > 16){
+                error = "Parties that take turns: there is no party after number 15.";
+            }
         }
-        if (!CardPriority::parse(PRIORITY, priority, error)){
-            return "Card priority: " + error;
+        if (error.empty() && SUPPORT_CLASS == SupportClass::AS_IT_IS && (SUPPORT_CLASS_2 != SupportClass::AS_IT_IS || SUPPORT_CLASS_3 != SupportClass::AS_IT_IS)){
+            error = "Second class: choose the first class too. The program has to know which one the list shows.";
         }
-        return "";
+        return error;
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
@@ -324,6 +424,8 @@ public:
         const Pictures pictures(SERVER, [&](const std::string& path){ return folder(path); });
         QuestSettings settings = quest_settings(env.logger(), pictures, folder);
         PhoneGame::AgentPhone phone(env, scope, phone_options());
+        DeferredStopButtonOption::ResetOnExit reset_on_exit(STOP_AFTER_RUN);
+        settings.stop_asked = [&]{ return STOP_AFTER_RUN.should_stop(); };
         QuestBot bot(phone, pictures, std::move(settings), [&](Event event){
             Stats& stats = env.current_stats<Stats>();
             switch (event){
@@ -339,20 +441,45 @@ public:
     }
 
 private:
+    //  What is written as text. Gives what is wrong with it, or nothing.
+    std::string texts(QuestSettings& settings) const{
+        std::string error;
+        if (!SkillCommand::parse(COMMAND, settings.command, error)){
+            return "Skill command: " + error;
+        }
+        if (!CardPriority::parse(PRIORITY, settings.priority, error)){
+            return "Card priority: " + error;
+        }
+        if (!parse_numbers(SKILL_LEVELS, 3, settings.support.skills, error)){
+            return "Skills at level 10: " + error;
+        }
+        if (!parse_numbers(APPEND_LEVELS, 5, settings.support.appends, error)){
+            return "Append skills at level 10: " + error;
+        }
+        return "";
+    }
+
     QuestSettings quest_settings(Logger& logger, const Pictures& pictures, const PictureFolder& folder) const{
         QuestSettings ret;
-        std::string error;
-        if (!SkillCommand::parse(COMMAND, ret.command, error) || !CardPriority::parse(PRIORITY, ret.priority, error)){
+        const std::string error = texts(ret);
+        if (!error.empty()){
             throw UserSetupError(logger, error);
         }
+        ret.play = PLAY;
         ret.phantasms = PHANTASMS;
         ret.skills = SKILLS;
         ret.skill_target = SKILL_TARGET;
         ret.aim = AIM;
+        ret.heals = HEALS;
+        ret.heal_below = HEAL_BELOW;
+        ret.pause_wave = PAUSE_WAVE;
+        ret.pause_turn = PAUSE_TURN;
         ret.party = PARTY;
+        ret.parties = PARTIES;
         ret.withdraw = WITHDRAW;
         ret.runs = RUNS;
         ret.skip_story = SKIP_STORY;
+        ret.stop_at_bond = STOP_AT_BOND;
         ret.stop_at_essence = STOP_AT_ESSENCE;
         ret.stop_at_reward = STOP_AT_REWARD;
 
@@ -371,7 +498,9 @@ private:
 
         SupportWish& support = ret.support;
         support.filter = SUPPORT_CLASS;
+        support.next_filters = {SUPPORT_CLASS_2, SUPPORT_CLASS_3};
         support.limit_broken = LIMIT_BROKEN;
+        support.phantasm_level = PHANTASM_LEVEL;
         support.friends_only = FRIENDS_ONLY;
         support.refreshes = REFRESHES;
         support.first_after_all = FIRST_AFTER_ALL;
@@ -417,6 +546,8 @@ private:
     StaticTextOption START;
     PhoneViewOption PHONE_VIEW;
     ServerOption SERVER;
+    EnumDropdownOption<Play> PLAY;
+    DeferredStopButtonOption STOP_AFTER_RUN;
     SimpleIntegerOption<uint32_t> RUNS;
 
     StaticTextOption BATTLE_TEXT;
@@ -426,16 +557,26 @@ private:
     EnumDropdownOption<Target> SKILL_TARGET;
     BooleanCheckBoxOption AIM;
     TextEditOption PRIORITY;
+    SimpleIntegerOption<uint32_t> HEALS;
+    SimpleIntegerOption<uint32_t> HEAL_BELOW;
+    SimpleIntegerOption<uint32_t> PAUSE_WAVE;
+    SimpleIntegerOption<uint32_t> PAUSE_TURN;
     SimpleIntegerOption<uint32_t> PARTY;
+    SimpleIntegerOption<uint32_t> PARTIES;
     BooleanCheckBoxOption WITHDRAW;
 
     StaticTextOption SUPPORT_TEXT;
     EnumDropdownOption<SupportClass> SUPPORT_CLASS;
+    EnumDropdownOption<SupportClass> SUPPORT_CLASS_2;
+    EnumDropdownOption<SupportClass> SUPPORT_CLASS_3;
     IntegerEnumDropdownOption SERVANT;
     StringOption OWN_SERVANT;
     IntegerEnumDropdownOption ESSENCE;
     StringOption OWN_ESSENCE;
     BooleanCheckBoxOption LIMIT_BROKEN;
+    SimpleIntegerOption<uint32_t> PHANTASM_LEVEL;
+    StringOption SKILL_LEVELS;
+    StringOption APPEND_LEVELS;
     BooleanCheckBoxOption FRIENDS_ONLY;
     SimpleIntegerOption<uint32_t> REFRESHES;
     BooleanCheckBoxOption FIRST_AFTER_ALL;
@@ -450,6 +591,7 @@ private:
 
     StaticTextOption MORE_TEXT;
     BooleanCheckBoxOption SKIP_STORY;
+    BooleanCheckBoxOption STOP_AT_BOND;
     BooleanCheckBoxOption STOP_AT_ESSENCE;
     BooleanCheckBoxOption STOP_AT_REWARD;
 };
@@ -600,7 +742,7 @@ public:
         const Pictures pictures(SERVER, [&](const std::string& path){ return folder(path); });
         PhoneGame::AgentPhone phone(env, scope, phone_options());
         const QImage picture = phone.picture();
-        for (const std::string& line : describe(picture, pictures)){
+        for (const std::string& line : describe(picture, pictures, [&](const QImage& part){ return phone.read(part); })){
             env.log(line, COLOR_BLUE);
         }
         phone.keep_picture(picture, "FateGrandOrder-what-it-sees");
@@ -675,6 +817,9 @@ std::vector<PanelEntry> FateGrandOrderList::make_panels() const{
 
 size_t program_count(){
     return 4;
+}
+std::unique_ptr<ComputerProgramInstance> make_farm_quest(){
+    return std::make_unique<FarmQuest>();
 }
 
 

@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: the settings that came later to Farm a Quest of Fate/Grand Order, in this language.",
+ "<b>Which quest:</b><br>Always the one at the top of the list: the same one again and again, or the next one each time, such as the floors of a tower or quests that are only a story. The last two stop when no new quest comes and when the game asks something first. No fruit is eaten for quests without a battle.": "<b>Welche Quest:</b><br>Immer die oberste der Liste: immer wieder dieselbe oder jedes Mal die nächste, etwa die Stockwerke eines Turms oder Quests, die nur eine Geschichte sind. Die letzten beiden halten an, wenn keine neue Quest kommt und wenn das Spiel vorher etwas fragt. Für Quests ohne Kampf wird keine Frucht gegessen.",
+ "<b>Stop after current run:</b>": "<b>Nach dem aktuellen Durchgang anhalten:</b>",
+ "Stop after Current Run": "Nach dem aktuellen Durchgang anhalten",
+ "Program will stop after current run...": "Das Programm hält nach dem aktuellen Durchgang an...",
+ "<b>Command Spells for HP:</b><br>How many Command Spells a run of this program may use at most to restore the HP of a Servant. 0: none. After a lost battle none are used.": "<b>Command Spells für HP:</b><br>Wie viele Command Spells ein Lauf dieses Programms höchstens benutzen darf, um die HP eines Servants wiederherzustellen. 0: keine. Nach einem verlorenen Kampf werden keine benutzt.",
+ "<b>Restore the HP below:</b><br>At the start of a turn, for the Servant with the least HP, when that is less than this part of them (percent).": "<b>HP wiederherstellen unter:</b><br>Am Anfang einer Runde, für den Servant mit den wenigsten HP, wenn es weniger ist als dieser Teil davon (Prozent).",
+ "<b>Stop in the battle, at wave:</b><br>The program stops at the start of a turn and leaves the battle open, so that you can go on yourself. 0: never.": "<b>Im Kampf anhalten, bei Welle:</b><br>Das Programm hält am Anfang einer Runde an und lässt den Kampf offen, damit du selbst weiterspielen kannst. 0: nie.",
+ "<b>And at this turn of the wave:</b>": "<b>Und bei dieser Runde der Welle:</b>",
+ "<b>Parties that take turns:</b><br>1: always the same one. With 3, and party 4 above: 4, 5, 6 and then 4 again. For a tower where Servants get tired.": "<b>Partys, die sich abwechseln:</b><br>1: immer dieselbe. Mit 3 und Party 4 oben: 4, 5, 6 und dann wieder 4. Für einen Turm, in dem Servants müde werden.",
+ "<b>Second class:</b><br>When nobody fits in the class above. The list is updated after the last class.": "<b>Zweite Klasse:</b><br>Wenn in der Klasse oben niemand passt. Die Liste wird nach der letzten Klasse aktualisiert.",
+ "<b>Third class:</b>": "<b>Dritte Klasse:</b>",
+ "<b>Noble Phantasm level:</b><br>The support has at least this one (1 to 5). 1: any.": "<b>Stufe des Noble Phantasm:</b><br>Der Support hat mindestens diese Stufe (1 bis 5). 1: egal.",
+ "<b>Skills at level 10:</b><br>The numbers of the skills that the support must have at level 10. 1, 3: the first and the third. Empty: any level.": "<b>Skills auf Stufe 10:</b><br>Die Nummern der Skills, die der Support auf Stufe 10 haben muss. 1, 3: der erste und der dritte. Leer: jede Stufe.",
+ "<b>Append skills at level 10:</b><br>The same for the append skills (1 to 5). The program looks at them with the game's button Skill Display.": "<b>Append Skills auf Stufe 10:</b><br>Dasselbe für die Append Skills (1 bis 5). Das Programm sieht sie sich mit dem Knopf Skill Display des Spiels an.",
+ "Stop when the bond level of a Servant goes up": "Anhalten, wenn die Bindungsstufe eines Servants steigt"
+}

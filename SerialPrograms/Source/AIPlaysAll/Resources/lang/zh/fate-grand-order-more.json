@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: the settings that came later to Farm a Quest of Fate/Grand Order, in this language.",
+ "<b>Which quest:</b><br>Always the one at the top of the list: the same one again and again, or the next one each time, such as the floors of a tower or quests that are only a story. The last two stop when no new quest comes and when the game asks something first. No fruit is eaten for quests without a battle.": "<b>进行哪个关卡：</b><br>总是列表最上面的那个：反复进行同一个，或者每次进行下一个，例如高塔的各层，或只有剧情的关卡。后两种在没有新关卡出现时，以及游戏先询问什么时停止。没有战斗的关卡不会使用果实。",
+ "<b>Stop after current run:</b>": "<b>当前周回结束后停止：</b>",
+ "Stop after Current Run": "当前周回结束后停止",
+ "Program will stop after current run...": "程序将在当前周回结束后停止…",
+ "<b>Command Spells for HP:</b><br>How many Command Spells a run of this program may use at most to restore the HP of a Servant. 0: none. After a lost battle none are used.": "<b>用于 HP 的令咒：</b><br>本程序运行一次最多可以用多少划令咒来恢复从者的 HP。0：不使用。战败后不会使用。",
+ "<b>Restore the HP below:</b><br>At the start of a turn, for the Servant with the least HP, when that is less than this part of them (percent).": "<b>HP 低于多少时恢复：</b><br>回合开始时，若 HP 最少的从者的 HP 低于这个比例（百分比），就为其恢复。",
+ "<b>Stop in the battle, at wave:</b><br>The program stops at the start of a turn and leaves the battle open, so that you can go on yourself. 0: never.": "<b>在战斗中停止的面数：</b><br>程序在回合开始时停止，并保留战斗，你可以自己继续。0：从不。",
+ "<b>And at this turn of the wave:</b>": "<b>以及该面的第几回合：</b>",
+ "<b>Parties that take turns:</b><br>1: always the same one. With 3, and party 4 above: 4, 5, 6 and then 4 again. For a tower where Servants get tired.": "<b>轮流使用的队伍：</b><br>1：总是同一个。设为 3 且上面的队伍为 4 时：4、5、6，然后又是 4。适用于从者会疲劳的高塔。",
+ "<b>Second class:</b><br>When nobody fits in the class above. The list is updated after the last class.": "<b>第二职阶：</b><br>上面的职阶中没有合适的助战时。列表在最后一个职阶之后刷新。",
+ "<b>Third class:</b>": "<b>第三职阶：</b>",
+ "<b>Noble Phantasm level:</b><br>The support has at least this one (1 to 5). 1: any.": "<b>宝具等级：</b><br>助战的宝具至少为这个等级（1 到 5）。1：不限。",
+ "<b>Skills at level 10:</b><br>The numbers of the skills that the support must have at level 10. 1, 3: the first and the third. Empty: any level.": "<b>10 级的技能：</b><br>助战必须达到 10 级的技能编号。1, 3：第一个和第三个。留空：不限等级。",
+ "<b>Append skills at level 10:</b><br>The same for the append skills (1 to 5). The program looks at them with the game's button Skill Display.": "<b>10 级的追加技能：</b><br>追加技能（1 到 5）也一样。程序用游戏的切换技能显示按钮查看它们。",
+ "Stop when the bond level of a Servant goes up": "从者的羁绊等级提升时停止"
+}
