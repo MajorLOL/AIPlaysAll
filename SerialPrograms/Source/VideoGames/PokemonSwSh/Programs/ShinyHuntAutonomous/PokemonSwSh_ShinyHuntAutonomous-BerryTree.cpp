@@ -58,7 +58,7 @@ ShinyHuntAutonomousBerryTree::ShinyHuntAutonomousBerryTree()
         "<b>Forward</b> is how this program always did it: the date runs through the years 2000 to 2060, and a "
         + STRING_POKEMON + " that you catch gets such a date.<br>"
         "<b>Forward and back</b> puts the date back each time, so the clock and the date of a catch stay right. It "
-        "takes less than a second longer per encounter. Set the clock to today before you start. Not tested on a "
+        "takes about a second longer per encounter. Set the clock to today before you start. Not tested on a "
         "console yet.",
         {
             {DateSkip::FORWARD, "forward",  "Forward"},
@@ -107,9 +107,31 @@ const size_t MAX_NEUTRAL_TIMEOUTS = 3;
 //  AIPlaysAll: a day forward counts as a new day for the game, and a day back does nothing (with
 //  the Y-Comm glitch it sees every change of the date at once). The Dex Rec Finder does the same.
 //  With a date format that starts with the year or the day it is a month instead of a day.
+void date_forward_and_back(ConsoleHandle& console, ProControllerContext& context){
+    if (!is_switch1(console.state().console_type())){
+        neutral_date_skip(console, context);
+        return;
+    }
+    //  On a Switch 1 neutral_date_skip() leaves the menu without pressing OK the second time. Here the date
+    //  has to be right again, so press OK both times.
+    for (DpadPosition direction : {SSF_SCROLL_UP, SSF_SCROLL_DOWN}){
+        ssf_press_button_ptv(context, BUTTON_A, 160ms, 80ms);
+        //  The cursor can still be on OK from the last time.
+        for (size_t c = 0; c < 7; c++){
+            ssf_issue_scroll_ptv(context, SSF_SCROLL_LEFT);
+        }
+        ssf_issue_scroll_ptv(context, SSF_SCROLL_RIGHT);
+        ssf_issue_scroll_ptv(context, direction);
+        //  OK is 5 further. It stays there.
+        for (size_t c = 0; c < 6; c++){
+            ssf_issue_scroll_ptv(context, SSF_SCROLL_RIGHT);
+        }
+        ssf_press_button_ptv(context, BUTTON_A, 160ms, 80ms);
+    }
+}
 void home_neutral_date_skip_enter_game(ConsoleHandle& console, ProControllerContext& context){
     home_to_date_time(console, context, true);
-    neutral_date_skip(console, context);
+    date_forward_and_back(console, context);
     settings_to_enter_game(context, true);
     resume_game_from_home(console, context, true);
 }

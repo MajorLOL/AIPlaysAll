@@ -1,6 +1,6 @@
 {
  "@what": "AIPlaysAll：Berry Tree（剑／盾）：日期前进再退回，保持正确。",
- "<b>Date Skip:</b><br>The tree gives something again on a new day, so the program moves the date before every encounter.<br><b>Forward</b> is how this program always did it: the date runs through the years 2000 to 2060, and a Pokémon that you catch gets such a date.<br><b>Forward and back</b> puts the date back each time, so the clock and the date of a catch stay right. It takes less than a second longer per encounter. Set the clock to today before you start. Not tested on a console yet.": "<b>日期的调整方式：</b><br>树在新的一天会再次掉落东西，所以程序在每次遭遇前调整日期。<br><b>往前</b>是这个程序一直以来的做法：日期会走过2000年到2060年，你捕捉的宝可梦会带上这样的日期。<br><b>往前再退回</b>每次都把日期调回来，因此时钟和捕捉日期保持正确。每次遭遇多花不到一秒。开始前请把时钟设为今天。还没有在主机上测试过。",
+ "<b>Date Skip:</b><br>The tree gives something again on a new day, so the program moves the date before every encounter.<br><b>Forward</b> is how this program always did it: the date runs through the years 2000 to 2060, and a Pokémon that you catch gets such a date.<br><b>Forward and back</b> puts the date back each time, so the clock and the date of a catch stay right. It takes about a second longer per encounter. Set the clock to today before you start. Not tested on a console yet.": "<b>日期的调整方式：</b><br>树在新的一天会再次掉落东西，所以程序在每次遭遇前调整日期。<br><b>往前</b>是这个程序一直以来的做法：日期会走过2000年到2060年，你捕捉的宝可梦会带上这样的日期。<br><b>往前再退回</b>每次都把日期调回来，因此时钟和捕捉日期保持正确。每次遭遇大约多花一秒。开始前请把时钟设为今天。还没有在主机上测试过。",
  "Forward": "往前",
  "Forward and back": "往前再退回"
 }
