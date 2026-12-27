@@ -672,7 +672,7 @@ void story_check_lead(StoryRuntime& rt, const std::set<std::string>& training, i
     if (front.empty() || line.count(front) != 0){
         return;
     }
-    if (training.count(front) != 0){
+    if (starter_slot > 1 && training.count(front) != 0){
         std::string species;
         if (story_read_slot(rt, starter_slot, &species) >= 0 && line.count(species) != 0){
             //  (Swapped back and to the front again by the step, it took three
@@ -3570,7 +3570,7 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
 
     StoryStep trained = step;
     trained.p0 = goal;
-    trained.p2 = 6;
+    trained.p2 = story_training_slot(step);
     trained.text = "";
     //  800 battles: a Tyranitar from a Pupitar of level 30 is some 400 of
     //  them (about 450 experience points a battle at 75%, 90 seconds each).
