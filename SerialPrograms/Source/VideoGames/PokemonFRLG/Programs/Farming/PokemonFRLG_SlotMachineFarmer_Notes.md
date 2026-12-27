@@ -12,7 +12,7 @@ Written with Claude Code; tested on a Switch 2 (LeafGreen, English) with an ESP3
   losing streaks are expected, not a timing problem.
 - About 40% of spins are 7-7-7 jackpots (308 coins each for a 3-coin bet), so it comes out well ahead on
   average: about +125 coins per spin.
-- From almost no coins to the 9,999 cap takes about 12 minutes.
+- From almost no coins to the 9,999 cap takes about 10 minutes.
 - The log reports any presses that land off target; occasional ones during the first ~20 spins are the
   timing calibration.
 
@@ -43,6 +43,13 @@ approximate.
 ## Results (Switch 2)
 - 80 -> 9,999 coins in about 12 minutes (79 spins, 33 jackpots). After warm-up, reel 2 stopped on target 56/59.
 - Reel reader checked against 186 saved real-capture frames: 186/186 correct.
+
+## RNG Mode (experimental, off by default)
+- The game draws the hidden outcome of a spin from its random numbers when the spin starts. After 20-40 normal spins
+  `SlotRngTracker` (`PokemonFRLG_SlotMachineRng.*`) searches all 2^32 states for the ones that fit what was seen, on all
+  but one CPU thread, and then starts each spin on a frame that can be a jackpot.
+- RidoKilos wrote it and calls it experimental. AIPlaysAll has not seen it finish in its simulated machine yet: the
+  search took more than ten minutes of processor time there.
 
 ## Limits
 - LeafGreen only (FireRed's reel graphics differ; signatures would need capturing).

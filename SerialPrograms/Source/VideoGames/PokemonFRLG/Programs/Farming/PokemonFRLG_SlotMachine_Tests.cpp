@@ -4,6 +4,7 @@
  *
  *  The Slot Machine Farmer's control loop and reel reader, played against a simulated machine: the reels are drawn
  *  from the reader's own signatures, the clock is virtual, and the video and the controller each have a delay.
+ *  The machine takes its chances from any random numbers, or (for the RNG mode) from the game's own generator.
  *
  */
 
@@ -85,8 +86,11 @@ void draw_reels(ImageRGB32& image, const std::array<int, 3>& states, std::minstd
 //  The machine: one step per game frame.
 class Machine{
 public:
-    explicit Machine(uint32_t seed)
+    //  game_rng: draw as the game does, from its generator, which goes on by two steps per frame.
+    explicit Machine(uint32_t seed, bool game_rng = false)
         : m_rng(seed)
+        , m_game_rng(game_rng)
+        , m_state(seed)
     {}
 
     std::array<int, 3> states() const{
@@ -99,9 +103,18 @@ public:
     int64_t paid() const{ return m_paid; }
     uint64_t spins() const{ return m_spins; }
 
-    void step(bool a_pressed, bool down_pressed){
+    void step(bool a_pressed, bool down_pressed, bool start_pressed){
+        if (m_game_rng){
+            draw();
+            draw();
+        }
         if (m_pause > 0){
             m_pause--;
+            return;
+        }
+        if (m_to_pay > 0){
+            //  The coins are counted out one by one, or all at once with START. No bet before they are.
+            m_to_pay = start_pressed ? 0 : m_to_pay - 1;
             return;
         }
         if (m_reel < 0){
@@ -130,19 +143,40 @@ public:
     }
 
 private:
+    //  The next random number, 0 to 65535.
+    uint32_t draw(){
+        if (!m_game_rng){
+            return (uint32_t)(m_rng() >> 8) & 0xffff;
+        }
+        m_state = m_state * 1103515245u + 24691u;
+        return m_state >> 16;
+    }
+    //  After the outcome the game sometimes draws a few times more: a streak of 5 or 60 spins that changes nothing here.
+    void draw_streak(int bias){
+        if (m_streak == 0 && (draw() & 0x3fff) < 82){
+            m_streak = (draw() & 1) ? 5 : 60;
+        }
+        if (m_streak != 0){
+            if (bias == NONE && (draw() & 0x3fff) < 11469){
+                m_streak = (draw() & 1) ? 5 : 60;
+            }
+            m_streak--;
+        }
+    }
     void start(){
         m_bet = 0;
         m_reel = 0;
         m_dest = {-1, -1, -1};
         m_spins++;
+        const int value = (int)(draw() >> 2);
         if (m_bias < ROCKET){
             //  Of 16384 (the first machine).
             const int chances[] = {8097, 11947, 13872, 14835, 15316, 15356};
-            const int value = (int)(m_rng() % 16384);
             m_bias = NONE;
             while (m_bias < SEVEN && value >= chances[m_bias]){
                 m_bias++;
             }
+            draw_streak(m_bias);
         }
     }
     void finish(){
@@ -153,7 +187,9 @@ private:
         if (coins > 0){
             m_bias = NONE;
         }
-        m_pause = coins >= 100 ? 360 : coins > 0 ? 120 : 30;
+        //  The fanfare, during which no button does anything.
+        m_pause = coins >= 100 ? 250 : coins > 0 ? 150 : 30;
+        m_to_pay = 8 * coins;
     }
 
     std::array<int, 9> icons(int pos0, int pos1, int pos2) const{
@@ -230,11 +266,15 @@ private:
                 choices.push_back(i);
             }
         }
-        const int skip = choices.empty() ? (int)(m_rng() % 5) : choices[m_rng() % choices.size()];
+        const uint32_t number = draw();
+        const int skip = choices.empty() ? (int)(number % 5) : choices[number % choices.size()];
         return wrap(next - skip);
     }
 
     std::minstd_rand m_rng;
+    const bool m_game_rng;
+    uint32_t m_state;
+    int m_streak = 0;
     std::array<int, 3> m_pos{};
     std::array<int, 3> m_sub{};
     std::array<int, 3> m_dest{-1, -1, -1};
@@ -242,6 +282,7 @@ private:
     int m_bet = 0;
     int m_bias = NONE;
     int m_pause = 0;
+    int m_to_pay = 0;
     int64_t m_paid = 0;
     uint64_t m_spins = 0;
 };
@@ -249,12 +290,12 @@ private:
 
 class SimulatedIO : public SlotIO{
 public:
-    static constexpr double GAME_FPS = 60.0;
+    static constexpr double GAME_FPS = 60.0059;
     static constexpr double VIDEO_FPS = 59.94;
 
-    SimulatedIO(Logger& logger, double video_delay, double input_delay)
+    SimulatedIO(Logger& logger, double video_delay, double input_delay, bool game_rng = false)
         : m_logger(logger)
-        , m_machine(12345)
+        , m_machine(12345, game_rng)
         , m_noise(1)
         , m_video_delay(video_delay)
         , m_input_delay(input_delay)
@@ -280,7 +321,7 @@ public:
 
     virtual void press(SlotButton button, int hold_ms) override{
         const double start = m_now + m_input_delay;
-        m_presses.push_back({button == SlotButton::DOWN, start, start + hold_ms / 1000.});
+        m_presses.push_back({button, start, start + hold_ms / 1000.});
         m_now += hold_ms / 1000.;
     }
     virtual void press_at(SlotButton button, double t, int hold_ms) override{
@@ -300,7 +341,7 @@ public:
 
 private:
     struct Press{
-        bool down;
+        SlotButton button;
         double start;
         double end;
     };
@@ -311,15 +352,19 @@ private:
             const double t = (double)m_game_frame / GAME_FPS;
             bool a = false;
             bool down = false;
+            bool start = false;
             for (const Press& item : m_presses){
                 if (item.start <= t && t < item.end){
-                    (item.down ? down : a) = true;
+                    down |= item.button == SlotButton::DOWN;
+                    a |= item.button == SlotButton::A || item.button == SlotButton::A_PLUS;
+                    start |= item.button == SlotButton::A_PLUS;
                 }
             }
             std::erase_if(m_presses, [&](const Press& item){ return item.end <= t; });
-            m_machine.step(a && !m_last_a, down && !m_last_down);
+            m_machine.step(a && !m_last_a, down && !m_last_down, start && !m_last_start);
             m_last_a = a;
             m_last_down = down;
+            m_last_start = start;
         }
     }
 
@@ -336,6 +381,7 @@ private:
     int64_t m_game_frame = 0;
     bool m_last_a = false;
     bool m_last_down = false;
+    bool m_last_start = false;
     int m_offset = 0;
 };
 
@@ -422,6 +468,27 @@ private:
 };
 
 
+//  A press offset is kept within one turn of the reels.
+class Test_SlotPressOffset : public UnitTest{
+public:
+    Test_SlotPressOffset()
+        : UnitTest("PokemonFRLG::SlotMachineLogic - normalize_offset_ms()")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const double turn = NUM_STATES * 1000. / 60;     //  1050 ms
+        for (const double offset : {-899., -500., -100., 0., 149.}){
+            for (int turns = -3; turns <= 3; turns++){
+                const double got = SlotMachineLogic::normalize_offset_ms(offset + turns * turn, 60);
+                if (std::abs(got - offset) > 0.001){
+                    return std::to_string(offset + turns * turn) + " ms became " + std::to_string(got) + " ms.";
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 //  Starting Coins 0 (unknown): the session still stops at the coin target.
 class Test_SlotCoinTarget : public UnitTest{
 public:
@@ -453,6 +520,8 @@ void add_tests_SlotMachine(UnitTestDatabase& database){
     database.add<Test_SlotReelReader>();
     database.add<Test_SlotSession>("150 spins, the default offset right", 0.070, 0.030, -100);
     database.add<Test_SlotSession>("150 spins, a slow capture card", 0.150, 0.040, -100);
+    database.add<Test_SlotSession>("150 spins, an offset a turn of the reels too high", 0.070, 0.030, 950);
+    database.add<Test_SlotPressOffset>();
     database.add<Test_SlotCoinTarget>();
 }
 
