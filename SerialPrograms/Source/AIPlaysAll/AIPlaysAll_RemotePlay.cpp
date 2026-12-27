@@ -1325,7 +1325,15 @@ public:
         if (m_type_set.load() || !ready()){
             return;
         }
-        if (m_session->controller_type() != ControllerType::NintendoSwitch_WiredProController){
+        const std::vector<ControllerType> types = m_session->available_controllers();
+        if (types.empty()){
+            return;
+        }
+        //  A board that cannot be that one stays what it is: that of "Wireless
+        //  Switch 2 Board" is always the Pro Controller of a Switch 2.
+        if (m_session->controller_type() != ControllerType::NintendoSwitch_WiredProController &&
+            std::find(types.begin(), types.end(), ControllerType::NintendoSwitch_WiredProController) != types.end()
+        ){
             m_session->set_controller(ControllerType::NintendoSwitch_WiredProController);
         }
         m_type_set.store(true);
@@ -2168,7 +2176,9 @@ public:
     //  port to one program at a time.
     void check_own_board(){
         const bool wanted = seat_open(0) || peer_connected(0) || !local_pad(0).empty();
-        if (!wanted || g_program_target.load() || now_ms() < g_own_pause_until.load()){
+        //  Not while a program runs either: player 2's presses are refused
+        //  then, and the program may put another firmware on this board.
+        if (!wanted || g_program_target.load() || g_busy.load() || now_ms() < g_own_pause_until.load()){
             drop_own_board();
             return;
         }

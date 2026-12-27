@@ -34,6 +34,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
 | ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game to the Wild Area ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
+| ⬜ | **Arknights** on the same phone (English version): the daily round, and a stage again and again |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
 | 🧪 | **AI Plays** (an AI plays toward a goal: Claude, GPT with a key or on your ChatGPT plan, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
@@ -85,6 +86,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Streaming](docs/STREAMING.md) | Twitch and Discord |
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
+| [Repairs for new screens](docs/RECOGNITION.md) | How a changed screen of Pokémon GO is repaired without a new build, and how to make such a repair |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [The AI in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The AI Assistant and AI Plays, and what the AI may and may not do |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |

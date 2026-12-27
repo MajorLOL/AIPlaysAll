@@ -46,6 +46,7 @@
 #include "AIPlaysAll/AIPlaysAll_Vita.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
+#include "AIPlaysAll/AIPlaysAll_Arknights.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneView.h"
 #include "PanelLists.h"
 
@@ -100,6 +101,12 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Animal Crossing: New Horizons, the same (Wish on stars and
     //  Craft in bulk, AIPlaysAll_AnimalCrossing.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
+    //  AIPlaysAll: the two GameCube games in Orre, the same (Colosseum Rounds,
+    //  and Shiny Eevee of Pokemon XD, AIPlaysAll_PokemonOrre.h). Pokemon XD is
+    //  shown for the Switch 2 (its GameCube app) and for the retro consoles,
+    //  Pokemon Colosseum for the retro consoles.
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::POKEMON_XD));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::POKEMON_COLOSSEUM));
     //  AIPlaysAll: Breath of the Wild, the same (Snowball bowling,
     //  AIPlaysAll_ZeldaBotW.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ZELDA_BOTW));
@@ -157,6 +164,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  it for that console only (see AIPlaysAll_Home.h, consoles_of_game()).
     lists.emplace_back(std::make_unique<AIPlaysAll::PokemonGo::PokemonGoList>());
     lists.emplace_back(std::make_unique<AIPlaysAll::Android::AndroidList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::Arknights::ArknightsList>());
 
     //  AIPlaysAll: the Wii U, whose GamePad is a Raspberry Pi (WiiU/vanilla-bridge):
     //  pairing and AI Plays. Shown for that console only (consoles_of_game()).

@@ -2626,7 +2626,6 @@
  "Nothing found yet.": "尚未找到。",
  "AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.": "AIPlaysAll 始终推荐最快的方式：电脑与主机之间的环节最少，并在主机支持时使用有线连接。",
  "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT).": "新方案，研究中：用 Raspberry Pi 充当有线手柄（NS PC Control）或 Bluetooth 手柄（NXBT）。",
- "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE.": "新方案，研究中：在 ESP32-S3 上使用 AIPlaysAll 自己的固件（espp），通过 Bluetooth LE 模拟 Switch 2 手柄。",
  "Quicker, being looked at: scrcpy straight from the computer, with the phone's picture in 35 to 70 ms and a gamepad over UHID.": "更快的方案，研究中：直接从电脑运行 scrcpy，手机画面延迟为 35 至 70 ms，并通过 UHID 提供手柄。",
  "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower.": "使用 PS3 模式的 OGX-Mini-2026，仅在需要 PS 键时使用：多一个 USB 环节，因此稍慢。",
  "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.": "ESP32-S3 接入装有 OGX-Mini 的 Pico：唯一的方式，有两个 USB 环节。",

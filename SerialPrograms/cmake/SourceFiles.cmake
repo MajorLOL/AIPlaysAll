@@ -63,6 +63,10 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Concurrency/Thread.cpp
     ../Common/Cpp/Concurrency/Thread.h
     ../Common/Cpp/Concurrency/ThreadPool.h
+    ../Common/Cpp/Concurrency/VirtualClock.cpp
+    ../Common/Cpp/Concurrency/VirtualClock.h
+    ../Common/Cpp/Concurrency/VirtualClock_Tests.cpp
+    ../Common/Cpp/Concurrency/VirtualClock_Tests.h
     ../Common/Cpp/Concurrency/Watchdog.cpp
     ../Common/Cpp/Concurrency/Watchdog.h
     ../Common/Cpp/Containers/AlignedMalloc.cpp
@@ -1652,16 +1656,27 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h
     Source/AIPlaysAll/AIPlaysAll_About.cpp
     Source/AIPlaysAll/AIPlaysAll_About.h
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.cpp
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.h
     Source/AIPlaysAll/AIPlaysAll_Android.cpp
     Source/AIPlaysAll/AIPlaysAll_Android.h
+    Source/AIPlaysAll/AIPlaysAll_Arknights.cpp
+    Source/AIPlaysAll/AIPlaysAll_Arknights.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
     Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.cpp
     Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.h
+    Source/AIPlaysAll/AIPlaysAll_BoardFirmware.cpp
+    Source/AIPlaysAll/AIPlaysAll_BoardFirmware.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
@@ -1743,6 +1758,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MegaMan.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
+    Source/AIPlaysAll/AIPlaysAll_Recognition.cpp
+    Source/AIPlaysAll/AIPlaysAll_Recognition.h
+    Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.cpp
+    Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.h
+    Source/AIPlaysAll/AIPlaysAll_RecognitionTry.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.cpp
@@ -1784,6 +1804,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StarForce.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
+    Source/AIPlaysAll/AIPlaysAll_StoryRun.cpp
+    Source/AIPlaysAll/AIPlaysAll_StoryRun.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
@@ -1810,6 +1832,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.cpp
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneGame.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp
@@ -1863,6 +1890,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuestsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
@@ -1921,6 +1951,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlayCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrre.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
     Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp
@@ -1943,6 +1979,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
+    Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp
+    Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h
+    Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.h
     Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp
@@ -2689,6 +2728,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp

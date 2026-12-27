@@ -56,6 +56,9 @@ public:
     //  those of the whole picture).  Nothing when the program is not there; throws std::runtime_error when it does
     //  not answer in 40 s.
     Nav::Lines lines(const cv::Mat& img, int y0 = 0, std::optional<int> y1 = {}, double scale = 1.0) const;
+    //  The same, for who has to know that a picture was read and has no words: throws std::runtime_error when the program is not there or
+    //  did not start, too.
+    Nav::Lines lines_or_throw(const cv::Mat& img, int y0 = 0, std::optional<int> y1 = {}, double scale = 1.0) const;
     //  The text of a picture that holds nothing else (black letters on white): one line, or a few under each other
     //  (lines > 1) as one.  "" when nothing is read or the program is not there.
     QString line(const cv::Mat& img, int lines = 1) const;
@@ -75,6 +78,7 @@ private:
     //  The program with a grey picture on its standard input; what it wrote.  The same picture read the same way a moment
     //  ago (several checks of one step read the same part of one screenshot) is not read again.  false: it did not start.
     bool run(const QStringList& arguments, const cv::Mat& grey, int timeout_msec, QByteArray& output) const;
+    std::optional<Nav::Lines> read_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) const;
 
     QString m_program;
     std::shared_ptr<Cache> m_cache;

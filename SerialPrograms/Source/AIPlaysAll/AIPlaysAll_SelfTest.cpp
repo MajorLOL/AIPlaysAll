@@ -157,6 +157,7 @@
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_Android.h"
+#include "AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_SelfTest.h"
 #include "AIPlaysAll_TestLog.h"
@@ -408,9 +409,12 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool usum_ok = false;
             bool android_ok = false;
             bool forza_ok = false;
+            bool xd_ok = false;
+            bool colosseum_ok = false;
             int retro_ok = 0;
             bool retro_wrong = false;
             bool switch_ok = true;
+            int phone_ok = 0;
             const char* const OTHERS[] = {"mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds"};
             //  The lists of the Xbox 360, Remote Play, the iPhone and the PlayStation Classic, and their consoles.
             const std::map<QString, const char*> LATER{
@@ -441,6 +445,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
                 //  A game of the PC with a program of its own: AI Plays, Drive on its own and Macro.
                 const bool forza = listed_game.name == "Forza Horizon";
+                //  The two GameCube games in Orre: Pokemon XD is on the Switch 2 too, in its GameCube app.
+                const bool xd = listed_game.name.endsWith(" XD: Gale of Darkness");
+                const bool colosseum = listed_game.name.endsWith(" Colosseum");
                 const auto only = [&](const char* console){
                     bool fine = game_is_for_console(listed_game, console) &&
                         !game_is_for_console(listed_game, "switch") && !game_is_for_console(listed_game, "switch2");
@@ -465,8 +472,16 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     n3ds_ok = listed_game.programs == (int)ThreeDS::program_count() && only("3ds");
                 }else if (forza){
                     forza_ok = listed_game.programs == 3 && only("steam");
+                }else if (xd){
+                    xd_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"switch2", "retro"};
+                }else if (colosseum){
+                    colosseum_ok = listed_game.programs == 3 && only("retro");
                 }else if (android){
                     android_ok = listed_game.programs == (int)Android::android_program_count() && only("mobile");
+                }else if (PhoneGame::own_lists().contains(listed_game.name)){
+                    if (listed_game.programs >= 1 && only("mobile")){
+                        phone_ok++;
+                    }
                 }else if (usum){
                     usum_ok = listed_game.programs == (int)ThreeDS::usum_program_count() && only("3ds");
                 }else if (LATER.count(listed_game.name) != 0){
@@ -491,9 +506,13 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
+            }
+            if (phone_ok != (int)PhoneGame::own_lists().size()){
+                failed++;
+                logger.log("UI test: a game of the phone is not in a tile of its own under the phone", COLOR_RED);
             }
         }
         //  The Wii U: the symbols to pair, as typed, and a touch on Claude's
@@ -1229,6 +1248,191 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
             }
 
+            //  An action that changes nothing, again and again (ClaudePlays/
+            //  ClaudePlays_Tries.h): the third result says so, and a
+            //  conversation that starts over knows what was tried.
+            {
+                struct StuckConsole : public MadeUpConsole{
+                    //  The stream does not stand still.
+                    bool fresh = true;
+                    //  A wait takes as long as it says.
+                    bool waits = false;
+                    //  The screen is another one from so many pictures on.
+                    int changes_at = 0;
+                    virtual void hold(const ClaudePlays::PadInput& input, std::chrono::milliseconds) override{
+                        did.push_back(input.buttons.empty() ? "stick" : input.buttons[0]);
+                    }
+                    virtual void wait(std::chrono::milliseconds duration) override{
+                        if (waits){
+                            std::this_thread::sleep_for(duration);
+                        }
+                    }
+                    virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
+                        if (changes_at > 0 && --changes_at == 0){
+                            presses++;
+                        }
+                        return MadeUpConsole::screen(use);
+                    }
+                    virtual bool picture_is_new() const override{
+                        return fresh;
+                    }
+                };
+                ClaudePlays::GameFacts facts;
+                facts.name = "a game made up for the test";
+                StuckConsole stuck;
+                ClaudePlays::AnyGame game(stuck, facts, ClaudePlays::AnyGameOptions());
+                Assistant::PlayCall press;
+                press.name = "press";
+                Assistant::PlayCall look;
+                look.name = "look";
+                look.input = "{}";
+                std::vector<std::string> texts;
+                for (const char* input : {
+                    "{\"buttons\": [\"A\"]}", "{\"buttons\": [\"A\"], \"read\": \"bottom\"}", "{\"buttons\":[\"A\"],\"look\":\"full\"}",
+                }){
+                    press.input = input;
+                    texts.push_back(game.run(press).text);
+                    texts.push_back(game.run(look).text);
+                }
+                const std::string SAME = "Pressed A. Screen: the same as before the action; still now.";
+                const std::string LOOKED = "Screen: still now. [A picture of the screen.]";
+                const std::string TOLD = "\nThe program: 3 actions left this screen as it was, as far as it can tell: ";
+                bool told_well =
+                    texts[0] == SAME && texts[2].rfind(SAME + "\nText in its bottom part", 0) == 0 &&
+                    texts[4].rfind(
+                        SAME + " [A picture of the screen.]" + TOLD + "press {\"buttons\":[\"A\"]} (3 times). ", 0
+                    ) == 0 &&
+                    texts[1] == LOOKED && texts[5] == LOOKED;
+                //  Not of a screen that came by itself since.
+                told_well = told_well && game.tried() == "press {\"buttons\":[\"A\"]} (3 times)";
+                stuck.presses++;
+                told_well = told_well && game.tried().empty();
+
+                //  Nothing is said of a stream that stands still, and a wait
+                //  is not an action.
+                StuckConsole still;
+                still.fresh = false;
+                ClaudePlays::AnyGame unsure(still, facts, ClaudePlays::AnyGameOptions());
+                press.input = "{\"buttons\": [\"A\"]}";
+                for (int time = 0; time < 3; time++){
+                    const std::string text = unsure.run(press).text;
+                    told_well = told_well && text == SAME && unsure.tried().empty();
+                }
+                still.fresh = true;
+                told_well = told_well && unsure.tried().empty();
+                Assistant::PlayCall pause;
+                pause.name = "wait";
+                pause.input = "{\"ms\": 1000}";
+                for (int time = 0; time < 5; time++){
+                    const std::string text = unsure.run(pause).text;
+                    told_well = told_well && text.find("The program:") == std::string::npos && unsure.tried().empty();
+                }
+
+                //  A touch counts at the next picture, once what it did can be
+                //  on it, also where the picture comes a second late.
+                StuckConsole phone;
+                ClaudePlays::AnyGameOptions late;
+                late.timing.video_delay_ms = 1000;
+                ClaudePlays::AnyGame touched(phone, facts, late);
+                Assistant::PlayCall touch;
+                touch.name = "touch";
+                touch.input = "{\"x\": 10, \"y\": 20}";
+                texts.push_back(touched.run(look).text);
+                for (int time = 0; time < 3; time++){
+                    touched.done(touch);
+                    let_run(500);
+                    texts.push_back(touched.run(look).text);
+                    let_run(1000);
+                    texts.push_back(touched.run(look).text);
+                }
+                for (size_t index = 6; index < 12; index++){
+                    told_well = told_well && texts[index] == LOOKED;
+                }
+                told_well = told_well &&
+                    texts[12].rfind(LOOKED + TOLD + "touch {\"x\":10,\"y\":20} (3 times). ", 0) == 0;
+                //  Not in the result of a look that saw the screen change.
+                for (bool changes : {false, true}){
+                    //  (A look in the same answer waits for what the touch did.)
+                    StuckConsole screen;
+                    screen.waits = true;
+                    ClaudePlays::AnyGame game_of_touches(screen, facts, ClaudePlays::AnyGameOptions());
+                    game_of_touches.run(look);
+                    for (int time = 0; time < 3; time++){
+                        game_of_touches.done(touch);
+                        screen.changes_at = changes && time == 2 ? 2 : 0;
+                        texts.push_back(game_of_touches.run(look).text);
+                    }
+                    const bool told = texts.back().find(TOLD + "touch {\"x\":10,\"y\":20} (3 times). ") != std::string::npos;
+                    told_well = told_well && told != changes;
+                }
+
+                //  Nor when a press shows something for a moment, a little late:
+                //  the look behind it sees that, and then it is gone.
+                StuckConsole notice;
+                ClaudePlays::AnyGame noticed(notice, facts, ClaudePlays::AnyGameOptions());
+                for (int time = 0; time < 3; time++){
+                    texts.push_back(noticed.run(press).text);
+                    told_well = told_well && texts.back() == SAME;
+                    notice.changes_at = 2;
+                    noticed.run(look);
+                    notice.presses--;
+                }
+
+                const QJsonObject buttons{{"buttons", QJsonArray{"A"}}};
+                backend.claude_calls("press", buttons);
+                backend.claude_calls("press", buttons);
+                backend.claude_calls("done", QJsonObject{{"reached", false}, {"summary", "Nothing moves."}});
+                StuckConsole again;
+                TestHost again_host;
+                ClaudePlays::Ending again_ending;
+                AsyncTask again_task = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+                    try{
+                        ClaudePlays::AnyGame again_game(again, facts, ClaudePlays::AnyGameOptions());
+                        Assistant::PlaySession session(ClaudePlays::make_setup(again_game, ClaudePlays::Model::HAIKU));
+                        //  The conversation starts over after every action.
+                        ClaudePlays::Limits limits;
+                        limits.restart_at_tokens = 1;
+                        again_ending = ClaudePlays::play(again_host, again_game, session, "A test of the interface.", limits);
+                    }catch (...){
+                        //  Stopped by the scope: what was done so far tells.
+                    }
+                });
+                for (int waited = 0; waited < 30000 && !again_task.is_finished(); waited += 20){
+                    let_run(20);
+                }
+                if (!again_task.is_finished()){
+                    again_host.cancel.cancel(nullptr);
+                }
+                again_task.wait_and_ignore_exceptions();
+                let_run(100);
+                std::string first;
+                const QJsonArray messages = QJsonDocument::fromJson(backend.last_request()).object().value("messages").toArray();
+                if (messages.size() == 1){
+                    const QJsonValue content = messages[0].toObject().value("content");
+                    first = (content.isArray() ? content.toArray()[0].toObject().value("text") : content).toString().toStdString();
+                }
+                const bool remembered =
+                    again_ending.actions == 2 && !again_ending.failed &&
+                    first.find(
+                        "Tried on the screen as it is now, which was the same again afterwards: "
+                        "press {\"buttons\":[\"A\"]} (2 times)."
+                    ) != std::string::npos;
+                if (told_well && remembered){
+                    logger.log(
+                        "Assistant test: an action that changes nothing three times is told, and a conversation that starts "
+                        "over knows of it.",
+                        COLOR_BLUE
+                    );
+                }else{
+                    failed++;
+                    logger.log("Assistant test: failed: an action that changes nothing again and again", COLOR_RED);
+                    for (const std::string& line : texts){
+                        logger.log("Assistant test:   a result: " + line, COLOR_RED);
+                    }
+                    logger.log("Assistant test:   the new conversation: " + first, COLOR_RED);
+                }
+            }
+
             //  Several calls in one answer where the session ends: at the last
             //  action and at the cost, a "done" behind another call counts, and
             //  nothing more is run. A last turn that does not come does not make
@@ -1318,7 +1522,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 );
             }
 
-            //  The same game, played by Claude Code: through the program's
+            //  The same game, played by another AI program: through the program's
             //  server, on a real socket of this computer, with a client that
             //  is made up here and speaks as one does. The program's thread
             //  serves, this thread is the client and the interface at once.
@@ -1448,19 +1652,32 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     gate(
                         instructions.contains("gave you the goal in this conversation") &&
                         !instructions.contains("starts the conversation over"),
-                        "Claude Code is told the goal is its own and that nothing starts over"
+                        "the AI program is told the goal is its own and that nothing starts over"
+                    );
+                    //  Codex shows its model only so much of it at first.
+                    gate(
+                        instructions.left(512).contains("Look before you act") && instructions.left(512).contains("call done"),
+                        "how to begin and to end is in the first 512 characters"
                     );
                     gate(rpc(R"({"jsonrpc":"2.0","method":"notifications/initialized"})").status == 202, "the client's notification is accepted");
 
                     const Response list = rpc(R"({"jsonrpc":"2.0","id":2,"method":"tools/list"})");
                     std::set<std::string> listed;
+                    std::set<std::string> looking;
                     for (const QJsonValue& tool : object_of(list).value("result").toObject().value("tools").toArray()){
                         listed.insert(tool.toObject().value("name").toString().toStdString());
+                        if (tool.toObject().value("annotations").toObject().value("readOnlyHint").toBool()){
+                            looking.insert(tool.toObject().value("name").toString().toStdString());
+                        }
                     }
+                    gate(
+                        looking == std::set<std::string>{"look", "read_text"},
+                        "the tools that press nothing say so, and no other"
+                    );
                     gate(
                         listed.count("look") == 1 && listed.count("press") == 1 && listed.count("hold") == 1 &&
                         listed.count("done") == 1 && listed.count("note") == 0,
-                        "the tools are the game's and done, without note (Claude Code keeps its own)"
+                        "the tools are the game's and done, without note (the AI program keeps its own)"
                     );
 
                     const Response looked = rpc(R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"look","arguments":{}}})");
@@ -1516,18 +1733,22 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 {
                     struct SlowBackend : public Assistant::McpBackend{
                         std::function<void(Assistant::PlayResult result)> waits;
+                        uint64_t number = 0;
+                        std::vector<uint64_t> given_up;
                         virtual std::string server_name() const override{ return "slow"; }
                         virtual std::string server_version() const override{ return "1"; }
                         virtual std::string instructions() const override{ return ""; }
                         virtual std::vector<Assistant::PlayTool> tools() const override{
                             return {Assistant::PlayTool{"walk", "Walks for a long time.", ""}};
                         }
-                        virtual void call(
+                        virtual uint64_t call(
                             const std::string&, const std::string&,
                             std::function<void(Assistant::PlayResult result)> done
                         ) override{
                             waits = std::move(done);
+                            return ++number;
                         }
+                        virtual void give_up(uint64_t call) override{ given_up.push_back(call); }
                     };
                     SlowBackend slow;
                     Assistant::McpServer server(slow, gate_token);
@@ -1574,16 +1795,308 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                         let_run(10);
                     }
                     gate(asks.state() == QAbstractSocket::UnconnectedState, "after its answer it is closed when it stays silent");
+                    gate(slow.given_up.empty(), "a call that was answered is not given up");
+
+                    //  A client that takes a stream hears meanwhile that its call
+                    //  still runs (Claude Code gives up after a minute of nothing).
+                    server.set_idle_limit(60000);
+                    server.set_progress_every(150);
+                    const auto begin = [&](QTcpSocket& socket, const std::string& call){
+                        socket.connectToHost(QString("127.0.0.1"), (quint16)server.port());
+                        for (int waited = 0; waited < 3000 && socket.state() != QAbstractSocket::ConnectedState; waited += 10){
+                            let_run(10);
+                        }
+                        const std::string request =
+                            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(server.port()) +
+                            "\r\nAuthorization: Bearer " + gate_token +
+                            "\r\nAccept: application/json, text/event-stream\r\nContent-Length: " +
+                            std::to_string(call.size()) + "\r\n\r\n" + call;
+                        socket.write(request.data(), (qint64)request.size());
+                    };
+                    {
+                        QTcpSocket listens;
+                        begin(
+                            listens,
+                            R"({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"walk","_meta":{"progressToken":"p"}}})"
+                        );
+                        QByteArray heard;
+                        for (int waited = 0; waited < 8000 && heard.count("notifications/progress") < 2; waited += 10){
+                            let_run(10);
+                            heard += listens.readAll();
+                        }
+                        gate(
+                            heard.startsWith("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n") &&
+                            heard.contains("\"progress\":1") && heard.contains("\"progress\":2") &&
+                            heard.contains("\"progressToken\":\"p\"") && !heard.contains("\"result\""),
+                            "a client that waits hears that its call still runs: " + heard.left(300).toStdString()
+                        );
+                        Assistant::PlayResult walked;
+                        walked.text = "Walked on.";
+                        slow.waits(std::move(walked));
+                        for (int waited = 0; waited < 3000 && listens.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                            let_run(10);
+                            heard += listens.readAll();
+                        }
+                        heard += listens.readAll();
+                        const qsizetype last = heard.lastIndexOf("data: ");
+                        const QJsonObject answered = QJsonDocument::fromJson(heard.mid(last + 6).trimmed()).object();
+                        gate(
+                            listens.state() == QAbstractSocket::UnconnectedState && answered.value("id").toInt() == 8 &&
+                            answered.value("result").toObject().value("content").toArray()[0].toObject()
+                                .value("text").toString() == "Walked on.",
+                            "the answer is the last event, and the stream ends"
+                        );
+                        gate(slow.given_up.empty(), "a stream that ended with its answer is not given up");
+                    }
+                    //  One that goes away gives its call up.
+                    {
+                        QTcpSocket leaves;
+                        begin(leaves, body);
+                        for (int waited = 0; waited < 3000 && slow.number < 3; waited += 10){
+                            let_run(10);
+                        }
+                        QByteArray heard;
+                        for (int waited = 0; waited < 3000 && !heard.contains(": still running"); waited += 10){
+                            let_run(10);
+                            heard += leaves.readAll();
+                        }
+                        gate(heard.contains(": still running\n\n"), "a client that did not ask for progress gets a comment");
+                        leaves.abort();
+                        for (int waited = 0; waited < 3000 && slow.given_up.empty(); waited += 10){
+                            let_run(10);
+                        }
+                        gate(slow.given_up == std::vector<uint64_t>{3}, "a call whose client went away is given up");
+                        slow.waits(Assistant::PlayResult());
+                        let_run(50);
+                    }
+                    //  One that cancels hears no more of the call by its name for it.
+                    {
+                        QTcpSocket cancels;
+                        begin(
+                            cancels,
+                            R"({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"walk","_meta":{"progressToken":"c"}}})"
+                        );
+                        QByteArray heard;
+                        for (int waited = 0; waited < 8000 && !heard.contains("notifications/progress"); waited += 10){
+                            let_run(10);
+                            heard += cancels.readAll();
+                        }
+                        QTcpSocket says;
+                        begin(says, R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":9}})");
+                        for (int waited = 0; waited < 3000 && slow.given_up.size() < 2; waited += 10){
+                            let_run(10);
+                        }
+                        let_run(20);
+                        cancels.readAll();
+                        heard.clear();
+                        for (int waited = 0; waited < 3000 && heard.count(": still running") < 2; waited += 10){
+                            let_run(10);
+                            heard += cancels.readAll();
+                        }
+                        gate(
+                            slow.given_up == std::vector<uint64_t>{3, 4} && heard.contains(": still running") &&
+                            !heard.contains("notifications/progress"),
+                            "a call that the client cancelled is given up, and its progress is not told any more"
+                        );
+                        slow.waits(Assistant::PlayResult());
+                        let_run(50);
+                    }
+                    //  One that breaks off at the moment its answer comes: the server
+                    //  finds out while it sends. What the client left unread makes
+                    //  its end a hard one.
+                    {
+                        QTcpSocket breaks;
+                        breaks.setReadBufferSize(1);
+                        begin(
+                            breaks,
+                            R"({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"walk","_meta":{"progressToken":"b"}}})"
+                        );
+                        for (int waited = 0; waited < 3000 && breaks.bytesAvailable() == 0; waited += 10){
+                            let_run(10);
+                        }
+                        let_run(400);
+                        breaks.abort();
+                        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                        slow.waits(Assistant::PlayResult());
+                        let_run(50);
+                        QTcpSocket after;
+                        begin(after, R"({"jsonrpc":"2.0","id":11,"method":"ping"})");
+                        QByteArray heard;
+                        for (int waited = 0; waited < 3000 && !heard.contains("\"result\""); waited += 10){
+                            let_run(10);
+                            heard += after.readAll();
+                        }
+                        gate(heard.contains("\"result\""), "a client that breaks off as its answer comes does the server no harm");
+                    }
+                    //  A long row of requests in one go, without the token: each is
+                    //  refused, and none waits inside the one before it.
+                    {
+                        const int MANY = 3000;
+                        QTcpSocket row;
+                        row.connectToHost(QString("127.0.0.1"), (quint16)server.port());
+                        for (int waited = 0; waited < 3000 && row.state() != QAbstractSocket::ConnectedState; waited += 10){
+                            let_run(10);
+                        }
+                        const QByteArray one = "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + QByteArray::number(server.port()) + "\r\n\r\n";
+                        row.write(one.repeated(MANY));
+                        QByteArray heard;
+                        for (int waited = 0; waited < 8000 && heard.count("HTTP/1.1 401 ") < MANY; waited += 10){
+                            let_run(10);
+                            heard += row.readAll();
+                        }
+                        gate(heard.count("HTTP/1.1 401 ") == MANY, "a long row of requests is answered one by one");
+                    }
+                }
+
+                //  A client that gives up on a call and tries again: what had not
+                //  begun is not done any more, so nothing is pressed twice. And the
+                //  minutes without a call count from the end of the last one.
+                {
+                    struct SlowGame : public ClaudePlays::Game{
+                        Mutex lock;
+                        std::vector<std::string> did;
+                        std::atomic<bool> go{false};
+                        virtual std::vector<Assistant::PlayTool> tools() const override{
+                            return {Assistant::PlayTool{"walk", "Walks.", R"({"type":"object","properties":{}})"}};
+                        }
+                        virtual std::string instructions() const override{ return ""; }
+                        virtual std::string screen() override{ return ""; }
+                        virtual Assistant::PlayResult run(const Assistant::PlayCall& call) override{
+                            {
+                                LockGuard<Mutex> lg(lock);
+                                did.push_back(call.input);
+                            }
+                            while (!go){
+                                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                            }
+                            Assistant::PlayResult result;
+                            result.text = "Walked.";
+                            return result;
+                        }
+                        size_t count(){
+                            LockGuard<Mutex> lg(lock);
+                            return did.size();
+                        }
+                    };
+                    SlowGame slow_game;
+                    TestHost slow_host;
+                    ClaudePlays::Ending slow_ending;
+                    Assistant::McpSession::Setup slow_setup;
+                    slow_setup.version = "self-test";
+                    slow_setup.tools = ClaudePlays::external_tools(slow_game);
+                    slow_setup.token = gate_token;
+                    Assistant::McpSession slow_session(std::move(slow_setup));
+                    std::atomic<int> slow_port(0);
+                    AsyncTask slow_task = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+                        try{
+                            if (!slow_session.start(slow_host.scope()).empty()){
+                                return;
+                            }
+                            slow_port = slow_session.port();
+                            slow_ending = ClaudePlays::serve_external(
+                                slow_host, slow_game, slow_session, ClaudePlays::Limits(), std::chrono::seconds(4)
+                            );
+                        }catch (...){
+                            //  Stopped by the scope: what was done so far tells.
+                        }
+                    });
+                    for (int waited = 0; waited < 10000 && slow_port == 0 && !slow_task.is_finished(); waited += 20){
+                        let_run(20);
+                    }
+                    const auto ask = [&](QTcpSocket& socket, int id, int step){
+                        socket.connectToHost(QString("127.0.0.1"), (quint16)slow_port.load());
+                        for (int waited = 0; waited < 3000 && socket.state() != QAbstractSocket::ConnectedState; waited += 10){
+                            let_run(10);
+                        }
+                        const std::string call =
+                            R"({"jsonrpc":"2.0","id":)" + std::to_string(id) +
+                            R"(,"method":"tools/call","params":{"name":"walk","arguments":{"step":)" + std::to_string(step) + "}}}";
+                        const std::string request =
+                            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(slow_port.load()) +
+                            "\r\nAuthorization: Bearer " + gate_token + "\r\nContent-Length: " +
+                            std::to_string(call.size()) + "\r\n\r\n" + call;
+                        socket.write(request.data(), (qint64)request.size());
+                    };
+                    const auto answer_of = [&](QTcpSocket& socket){
+                        QByteArray heard;
+                        for (int waited = 0; waited < 5000 && !heard.contains("Walked."); waited += 10){
+                            let_run(10);
+                            heard += socket.readAll();
+                        }
+                        return heard.contains("Walked.");
+                    };
+                    if (slow_port > 0){
+                        QTcpSocket runs;
+                        ask(runs, 1, 1);
+                        for (int waited = 0; waited < 5000 && slow_game.count() == 0; waited += 10){
+                            let_run(10);
+                        }
+                        QTcpSocket gone;
+                        ask(gone, 2, 2);
+                        for (int waited = 0; waited < 5000 && slow_session.calls() < 2; waited += 10){
+                            let_run(10);
+                        }
+                        gone.abort();
+                        for (int waited = 0; waited < 5000 && slow_session.given_up() < 1; waited += 10){
+                            let_run(10);
+                        }
+                        QTcpSocket again;
+                        ask(again, 3, 3);
+                        for (int waited = 0; waited < 5000 && slow_session.calls() < 3; waited += 10){
+                            let_run(10);
+                        }
+                        slow_game.go = true;
+                        gate(answer_of(runs), "a call that took long is answered");
+                        gate(answer_of(again), "the call after it too");
+                        {
+                            LockGuard<Mutex> lg(slow_game.lock);
+                            gate(
+                                slow_game.did == std::vector<std::string>{R"({"step":1})", R"({"step":3})"},
+                                "a call that was given up before it began is not done"
+                            );
+                        }
+                        //  A call longer than the four seconds without a call that it
+                        //  may take is no silence.
+                        slow_game.go = false;
+                        QTcpSocket longest;
+                        ask(longest, 4, 4);
+                        let_run(4500);
+                        slow_game.go = true;
+                        gate(answer_of(longest), "a call longer than the time without calls is answered");
+                        //  The program looks four times a second whether that time is over.
+                        let_run(400);
+                        QTcpSocket next;
+                        ask(next, 5, 5);
+                        gate(answer_of(next), "and the session goes on after it");
+                    }
+                    slow_game.go = true;
+                    for (int waited = 0; waited < 12000 && !slow_task.is_finished(); waited += 20){
+                        let_run(20);
+                    }
+                    if (!slow_task.is_finished()){
+                        slow_host.cancel.cancel(nullptr);
+                    }
+                    slow_task.wait_and_ignore_exceptions();
+                    let_run(100);
+                    bool told = false;
+                    for (const std::string& line : slow_host.lines){
+                        told = told || line.find("stopped waiting for the answer") != std::string::npos;
+                    }
+                    gate(told, "the log says that the AI program stopped waiting for a call");
+                    gate(
+                        slow_ending.actions == 4 && slow_ending.summary.rfind("No call came for 1 minute", 0) == 0,
+                        "the session ends when no call comes: " + slow_ending.summary
+                    );
                 }
                 gate(
                     gate_ending.reached && gate_ending.actions == 3 && gate_host.actions == 3 &&
                     gate_ending.summary.rfind("The AI says the goal is reached. Played through the server.", 0) == 0,
-                    "the session ended as Claude Code said: " + gate_ending.summary
+                    "the session ended as the AI program said: " + gate_ending.summary
                 );
                 gate(
                     gate_ending.timing.actions == 3 && gate_ending.timing.turns == 3 &&
                     gate_ending.summary.find("Reaction time: the AI program ") != std::string::npos,
-                    "Claude Code's turns and the console's actions are timed (" + std::to_string(gate_ending.timing.turns) +
+                    "the AI program's turns and the console's actions are timed (" + std::to_string(gate_ending.timing.turns) +
                     " turns, " + std::to_string(gate_ending.timing.actions) + " actions)"
                 );
                 bool connected_log = false;
@@ -1597,7 +2110,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
                 if (gate_wrong.empty()){
                     logger.log(
-                        "Assistant test: Claude Code played a session of any game through the program's server, on a "
+                        "Assistant test: another AI program played a session of any game through the program's server, on a "
                         "real socket (refusals of a stranger, a stranger's host and a web page's origin, the "
                         "handshake, a look as a JPEG, a press, a hold, done).",
                         COLOR_BLUE
@@ -1605,7 +2118,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else{
                     failed++;
                     for (const std::string& what : gate_wrong){
-                        logger.log("Assistant test: the server of Claude Code did not do as it should: " + what, COLOR_RED);
+                        logger.log("Assistant test: the server for another AI program did not do as it should: " + what, COLOR_RED);
                     }
                 }
             }
@@ -2382,6 +2895,10 @@ int check_assistant(const QString& out, Logger& logger){
                 logger.log("Assistant test: failed: the tool \"" + tool.name + "\" of AI Plays", COLOR_RED);
             }
             saves = saves || tool.name == "save_game";
+            if (tool.only_looks != (tool.name == "look")){
+                wrong++;
+                logger.log("Assistant test: failed: \"" + tool.name + "\" of AI Plays: whether it only looks", COLOR_RED);
+            }
         }
         const std::string instructions = NintendoSwitch::PokemonFRLG::claude_plays_instructions(allow_save);
         if (tools.size() < 8 || saves != allow_save ||
@@ -2390,17 +2907,19 @@ int check_assistant(const QString& out, Logger& logger){
             wrong++;
             logger.log("Assistant test: failed: saving in AI Plays, allowed or not", COLOR_RED);
         }
-        //  Played by Claude Code: its goal is its own, and nothing is started
-        //  over; the rest (saving) is as it is.
+        //  Played by another AI program: its goal is its own, and nothing is
+        //  started over; the rest (saving) is as it is. How to begin and to end
+        //  is in what Codex shows its model at once.
         const std::string external = NintendoSwitch::PokemonFRLG::claude_plays_instructions(allow_save, true);
         if (external.find("gave you the goal in this conversation") == std::string::npos ||
             external.find("starts the conversation over") != std::string::npos ||
             instructions.find("starts the conversation over") == std::string::npos ||
             instructions.find("gave you the goal in this conversation") != std::string::npos ||
+            external.substr(0, 512).find("call done when the goal is reached or cannot be.") == std::string::npos ||
             (external.find("Do not save the game") != std::string::npos) == allow_save
         ){
             wrong++;
-            logger.log("Assistant test: failed: what Claude Code is told in AI Plays of FireRed and LeafGreen", COLOR_RED);
+            logger.log("Assistant test: failed: what another AI program is told in AI Plays of FireRed and LeafGreen", COLOR_RED);
         }
         //  What Claude knows of the game itself (16 December 2026).
         if (instructions.find("How FireRed and LeafGreen work") == std::string::npos ||
@@ -2545,7 +3064,7 @@ int check_assistant(const QString& out, Logger& logger){
                 wrong++;
                 logger.log("Assistant test: failed: what Claude gets for " + profile.identifier, COLOR_RED);
             }
-            //  Played by Claude Code: its goal is its own and nothing is
+            //  Played by another AI program: its goal is its own and nothing is
             //  started over, in every list.
             ClaudePlays::AnyGameOptions external_options = options;
             external_options.external = true;
@@ -2555,10 +3074,11 @@ int check_assistant(const QString& out, Logger& logger){
                 external_instructions.find("starts the conversation over") != std::string::npos ||
                 instructions.find("starts the conversation over") == std::string::npos ||
                 instructions.find("gave you the goal in this conversation") != std::string::npos ||
+                external_instructions.substr(0, 512).find("call done when the goal is reached or cannot be.") == std::string::npos ||
                 (external_instructions.find("Do not save the game") != std::string::npos) == allowed
             ){
                 wrong++;
-                logger.log("Assistant test: failed: what Claude Code is told in AI Plays for " + profile.identifier, COLOR_RED);
+                logger.log("Assistant test: failed: what another AI program is told in AI Plays for " + profile.identifier, COLOR_RED);
             }
             //  A game with readers: Claude is told what "The program sees" is
             //  worth (and only then).
@@ -4522,6 +5042,7 @@ int check_updates(Logger& logger){
             QPushButton* install = about->findChild<QPushButton*>("ppAboutInstallButton");
             check(install != nullptr && !install->isHidden(), "a newer build: the button to install it");
             check(about->findChild<QCheckBox*>("ppAboutUpdateAtStart") != nullptr, "the choice to check at the start");
+            check(about->findChild<QCheckBox*>("ppAboutRepairs") != nullptr, "the choice to fetch repairs for the screens of a game");
             QRadioButton* stable_choice = about->findChild<QRadioButton*>("ppAboutChannelStable");
             QRadioButton* beta_choice = about->findChild<QRadioButton*>("ppAboutChannelBeta");
             QRadioButton* dev_choice = about->findChild<QRadioButton*>("ppAboutChannelDev");

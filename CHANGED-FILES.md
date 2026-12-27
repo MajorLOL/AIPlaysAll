@@ -25,7 +25,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 105 | 27 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 111 | 28 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
@@ -374,6 +374,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h`
 - A `SerialPrograms/Source/AIPlaysAll/CAPTURE-CARDS.md`
 - A `SerialPrograms/Source/AIPlaysAll/FIXES.md`
 - A `SerialPrograms/Source/AIPlaysAll/ISSUES.md`
@@ -381,6 +383,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/OTHERS.md`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Arknights.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Arknights.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp`
@@ -432,6 +441,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp`
@@ -558,6 +572,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachTextReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TrainerCardDetector.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BallReader.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BallReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattleFlashWatcher.cpp`
@@ -683,6 +698,12 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.cpp`
@@ -814,6 +835,20 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`
 
+## The FRLG AutoStory on its own in the built-in mGBA (26 December 2026)
+
+- A `Common/Cpp/Concurrency/VirtualClock.cpp`, `VirtualClock.h`, `VirtualClock_Tests.cpp`, `VirtualClock_Tests.h`
+- M `Common/Cpp/Time.cpp`, `Time.h`
+- M `Common/Cpp/Concurrency/ConditionVariable.h`, `Backends/ThreadPool_Default.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StoryRun.cpp`, `AIPlaysAll_StoryRun.h` (`--play-story`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp`, `AIPlaysAll_StoryProgress.h` (`story_moment()`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h`, `AIPlaysAll_InstancePaths.cpp`, `AIPlaysAll_InstancePaths.h`
+- M `SerialPrograms/Source/Controllers/MgbaLink/MgbaLink_Connection.cpp`, `MgbaLink_Connection.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## FRLG: a shiny is known by its colors too (25 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp`, `PokemonFRLG_ShinyColorReader.h`
@@ -941,6 +976,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/CMakeLists.txt` (a comment)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+
+## Repairs for new screens of Pokémon GO without a new build (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Recognition.cpp`, `AIPlaysAll_Recognition.h`, `AIPlaysAll_RecognitionFetch.cpp`, `AIPlaysAll_RecognitionFetch.h`, `AIPlaysAll_RecognitionTry.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp`, `AIPlaysAll_PokemonGoRepairs.h`, `AIPlaysAll_PokemonGoRepairsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/recognition/pokemon-go.json`, `Resources/lang/*/recognition-repairs.json`, `Mobile/tests/fixtures/recognition_cases.json`
+- A `.github/workflows/aiplaysall-recognition.yml`, `.github/scripts/check_recognition.py`, `.github/scripts/publish_recognition.sh`, `docs/RECOGNITION.md`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--recognition-try`)
 
 ## A tile for Dragon Quest Monsters 4 (25 December 2026)
 
@@ -1082,6 +1125,27 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## A wireless board for the Switch 2 (26 December 2026)
+
+- A `.github/workflows/switch2-wireless.yml`
+- A `Switch2Wireless/README.md`
+- A `Switch2Wireless/CMakeLists.txt`
+- A `Switch2Wireless/get_espp.sh`
+- A `Switch2Wireless/partitions.csv`
+- A `Switch2Wireless/sdkconfig.defaults`
+- A `Switch2Wireless/main/BoardCore.h`
+- A `Switch2Wireless/main/CMakeLists.txt`
+- A `Switch2Wireless/main/main.cpp`
+- A `Switch2Wireless/bin/switch2-wireless-esp32s3.bin`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## One working memory for the AI models (23 December 2026)
 
 - M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)
@@ -1162,6 +1226,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
+
+## A tile for Pokémon XD and one for Pokémon Colosseum (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrre.h`, `AIPlaysAll_PokemonOrreScreen.cpp`, `AIPlaysAll_PokemonOrreScreen.h`, `AIPlaysAll_PokemonXdEevee.cpp`, `AIPlaysAll_PokemonXdEevee.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pokemon-xd-colosseum.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## A Trainer ID that is not sure gives no SIDs (24 December 2026)
 

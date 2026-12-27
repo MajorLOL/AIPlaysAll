@@ -7,14 +7,11 @@
 
 #include <algorithm>
 #include <iterator>
-#include <optional>
 #include <utility>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QJsonObject>
 #include <QJsonParseError>
-#include <QJsonValue>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTimer>
@@ -33,6 +30,8 @@ const qint64 MAX_BODY_BYTES = 4 * 1024 * 1024;
 //  A connection that sends nothing for this long is closed, unless an answer
 //  is still on its way (a call that plays can take longer than this).
 const int IDLE_MS = 5 * 60 * 1000;
+//  How often a client that waits for a call hears that it still runs.
+const int PROGRESS_MS = 10 * 1000;
 
 const int PARSE_ERROR = -32700;
 const int INVALID_REQUEST = -32600;
@@ -102,12 +101,7 @@ const char* status_text(int status){
 }
 
 
-//  What one message of a client comes to: the answer (none for a message that
-//  needs none) and the HTTP status.
-struct Outcome{
-    std::optional<QJsonObject> response;
-    int status = 200;
-};
+using Outcome = McpOutcome;
 using OutcomeCallback = std::function<void(Outcome outcome)>;
 
 Outcome answer(const QJsonObject& object){
@@ -125,6 +119,11 @@ QJsonObject tool_json(const PlayTool& tool){
         schema["type"] = "object";
     }
     object["inputSchema"] = schema;
+    if (tool.only_looks){
+        QJsonObject annotations;
+        annotations["readOnlyHint"] = true;
+        object["annotations"] = annotations;
+    }
     return object;
 }
 
@@ -152,11 +151,40 @@ QJsonObject result_json(const PlayResult& result){
     return object;
 }
 
+}   //  namespace
+
+
+
+const std::vector<std::string>& mcp_protocol_versions(){
+    static const std::vector<std::string> versions = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"};
+    return versions;
+}
+
+std::string mcp_image_mime(const std::string& picture){
+    if (picture.size() >= 8 && picture.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0){
+        return "image/png";
+    }
+    if (picture.size() >= 3 &&
+        (unsigned char)picture[0] == 0xff && (unsigned char)picture[1] == 0xd8 && (unsigned char)picture[2] == 0xff
+    ){
+        return "image/jpeg";
+    }
+    return std::string();
+}
+
+
+
+McpProtocol::McpProtocol(McpBackend& backend)
+    : m_backend(backend)
+    , m_running(std::make_shared<std::map<uint64_t, QJsonValue>>())
+{}
+
 //  One message. "version" is the header MCP-Protocol-Version of the request.
-void process_message(
-    McpBackend& backend, const QJsonValue& message, const std::string& version,
-    const OutcomeCallback& done
+void McpProtocol::process_message(
+    const QJsonValue& message, const std::string& version,
+    const OutcomeCallback& done, std::vector<McpRunningCall>& calls
 ){
+    McpBackend& backend = m_backend;
     if (!message.isObject()){
         Outcome outcome = answer(rpc_error(QJsonValue(), INVALID_REQUEST, "A JSON-RPC message is an object."));
         outcome.status = 400;
@@ -182,6 +210,20 @@ void process_message(
     const QString method = method_value.toString();
     if (!has_id){
         //  A notification (initialized, cancelled...): nothing to answer.
+        if (method == "notifications/cancelled"){
+            const QJsonValue wanted = object.value("params").toObject().value("requestId");
+            std::vector<uint64_t> found;
+            for (const auto& entry : *m_running){
+                if (entry.second == wanted){
+                    found.push_back(entry.first);
+                }
+            }
+            //  Two clients may use the same id: then nobody knows which it is.
+            if (found.size() == 1){
+                m_running->erase(found[0]);
+                backend.give_up(found[0]);
+            }
+        }
         done(Outcome());
         return;
     }
@@ -262,45 +304,46 @@ void process_message(
             return;
         }
         const QByteArray compact = QJsonDocument(arguments.toObject()).toJson(QJsonDocument::Compact);
-        backend.call(tool_name, std::string(compact.constData(), (size_t)compact.size()), [id, done](PlayResult result){
-            done(answer(rpc_result(id, result_json(result))));
-        });
+        //  The answer can come before call() returns.
+        const std::shared_ptr<std::map<uint64_t, QJsonValue>> running = m_running;
+        const std::shared_ptr<std::optional<uint64_t>> number = std::make_shared<std::optional<uint64_t>>();
+        const std::shared_ptr<bool> over = std::make_shared<bool>(false);
+        const uint64_t begun = backend.call(
+            tool_name, std::string(compact.constData(), (size_t)compact.size()),
+            [id, done, running, number, over](PlayResult result){
+                *over = true;
+                if (*number){
+                    running->erase(**number);
+                }
+                done(answer(rpc_result(id, result_json(result))));
+            }
+        );
+        if (!*over){
+            *number = begun;
+            running->emplace(begun, id);
+            const QJsonValue token = params.value("_meta").toObject().value("progressToken");
+            calls.push_back(McpRunningCall{
+                begun, token.isString() || token.isDouble() ? token : QJsonValue(QJsonValue::Null)
+            });
+        }
         return;
     }
     done(answer(rpc_error(id, METHOD_NOT_FOUND, "Method not found: " + method)));
 }
 
-}   //  namespace
-
-
-
-const std::vector<std::string>& mcp_protocol_versions(){
-    static const std::vector<std::string> versions = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"};
-    return versions;
+void McpProtocol::forget(uint64_t number){
+    m_running->erase(number);
 }
 
-std::string mcp_image_mime(const std::string& picture){
-    if (picture.size() >= 8 && picture.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0){
-        return "image/png";
-    }
-    if (picture.size() >= 3 &&
-        (unsigned char)picture[0] == 0xff && (unsigned char)picture[1] == 0xd8 && (unsigned char)picture[2] == 0xff
-    ){
-        return "image/jpeg";
-    }
-    return std::string();
+bool McpProtocol::awaited(uint64_t number) const{
+    return m_running->count(number) != 0;
 }
 
-
-
-McpProtocol::McpProtocol(McpBackend& backend)
-    : m_backend(backend)
-{}
-
-void McpProtocol::handle(
+std::vector<McpRunningCall> McpProtocol::handle(
     const QByteArray& body, const std::string& protocol_version,
     std::function<void(McpReply reply)> reply
 ){
+    std::vector<McpRunningCall> calls;
     QJsonParseError parse_error;
     const QJsonDocument document = QJsonDocument::fromJson(body, &parse_error);
     if (parse_error.error != QJsonParseError::NoError || !(document.isObject() || document.isArray())){
@@ -308,11 +351,11 @@ void McpProtocol::handle(
         bad.status = 400;
         bad.body = to_body(rpc_error(QJsonValue(), PARSE_ERROR, "The body is not JSON."));
         reply(std::move(bad));
-        return;
+        return calls;
     }
 
     if (document.isObject()){
-        process_message(m_backend, document.object(), protocol_version, [reply](Outcome outcome){
+        process_message(document.object(), protocol_version, [reply](Outcome outcome){
             McpReply out;
             if (!outcome.response){
                 out.status = 202;
@@ -321,8 +364,8 @@ void McpProtocol::handle(
                 out.body = to_body(*outcome.response);
             }
             reply(std::move(out));
-        });
-        return;
+        }, calls);
+        return calls;
     }
 
     //  A batch (the revisions before 2025-06-18 allow it): the answers go
@@ -333,7 +376,7 @@ void McpProtocol::handle(
         bad.status = 400;
         bad.body = to_body(rpc_error(QJsonValue(), INVALID_REQUEST, "An empty batch."));
         reply(std::move(bad));
-        return;
+        return calls;
     }
     struct Batch{
         size_t waiting = 0;
@@ -358,7 +401,7 @@ void McpProtocol::handle(
         reply(std::move(out));
     };
     for (const QJsonValue& message : messages){
-        process_message(m_backend, message, protocol_version, [batch, finish](Outcome outcome){
+        process_message(message, protocol_version, [batch, finish](Outcome outcome){
             if (outcome.response){
                 batch->answers.append(*outcome.response);
                 if (outcome.status != 200){
@@ -367,8 +410,9 @@ void McpProtocol::handle(
             }
             batch->waiting--;
             finish();
-        });
+        }, calls);
     }
+    return calls;
 }
 
 
@@ -523,6 +567,39 @@ QByteArray mcp_http_response(int status, const QByteArray& body, bool keep_alive
     return out;
 }
 
+QByteArray mcp_stream_head(){
+    return
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: text/event-stream\r\n"
+        "Cache-Control: no-store\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
+        "Connection: close\r\n"
+        "\r\n";
+}
+
+QByteArray mcp_progress_events(const std::vector<McpRunningCall>& calls, int times){
+    QByteArray out;
+    for (const McpRunningCall& call : calls){
+        if (call.progress_token.isNull()){
+            continue;
+        }
+        QJsonObject params;
+        params["progressToken"] = call.progress_token;
+        params["progress"] = times;
+        QJsonObject notification;
+        notification["jsonrpc"] = "2.0";
+        notification["method"] = "notifications/progress";
+        notification["params"] = params;
+        out += mcp_stream_event(to_body(notification));
+    }
+    return out.isEmpty() ? QByteArray(": still running\n\n") : out;
+}
+
+QByteArray mcp_stream_event(const QByteArray& body){
+    //  JSON on one line: to_body() writes no line ends.
+    return "event: message\ndata: " + body + "\n\n";
+}
+
 
 
 struct McpServer::Connection{
@@ -531,8 +608,19 @@ struct McpServer::Connection{
     QTimer* idle = nullptr;
     //  A request is being answered: the next one waits for it.
     bool busy = false;
+    //  process() is at work on it.
+    bool processing = false;
+    //  Its last answer is on the way out: nothing more is taken from it.
+    bool closing = false;
     bool alive = true;
     bool sent_continue = false;
+    //  The calls of tools whose answer goes out here.
+    std::vector<McpRunningCall> calls;
+    //  Runs while a call does, for a client that takes a stream.
+    QTimer* progress = nullptr;
+    //  How often the client heard that the call still runs. Not 0: the answer
+    //  has become a stream.
+    int progress_said = 0;
 };
 
 McpServer::McpServer(McpBackend& backend, std::string token)
@@ -540,6 +628,7 @@ McpServer::McpServer(McpBackend& backend, std::string token)
     , m_protocol(backend)
     , m_token(std::move(token))
     , m_idle_ms(IDLE_MS)
+    , m_progress_ms(PROGRESS_MS)
 {}
 
 McpServer::~McpServer(){
@@ -612,8 +701,29 @@ void McpServer::accept(){
         connection->idle = new QTimer(socket);
         connection->idle->setSingleShot(true);
         connection->idle->setInterval(m_idle_ms);
+        connection->progress = new QTimer(socket);
+        connection->progress->setInterval(m_progress_ms);
         m_connections.push_back(connection);
 
+        QObject::connect(connection->progress, &QTimer::timeout, socket, [this, connection]{
+            if (!connection->alive || !connection->busy || connection->socket == nullptr){
+                connection->progress->stop();
+                return;
+            }
+            if (connection->progress_said == 0){
+                connection->socket->write(mcp_stream_head());
+            }
+            connection->progress_said++;
+            //  Of a call that is over (in a batch) or cancelled, nothing is told any more.
+            std::vector<McpRunningCall> awaited;
+            for (const McpRunningCall& call : connection->calls){
+                if (m_protocol.awaited(call.number)){
+                    awaited.push_back(call);
+                }
+            }
+            connection->socket->write(mcp_progress_events(awaited, connection->progress_said));
+            connection->socket->flush();
+        });
         QObject::connect(connection->idle, &QTimer::timeout, socket, [this, connection]{
             if (connection->busy){
                 connection->idle->start();
@@ -625,7 +735,11 @@ void McpServer::accept(){
             if (!connection->alive || connection->socket == nullptr){
                 return;
             }
-            connection->buffer += connection->socket->readAll();
+            const QByteArray bytes = connection->socket->readAll();
+            if (connection->closing){
+                return;
+            }
+            connection->buffer += bytes;
             connection->idle->start();
             process(connection);
         });
@@ -649,21 +763,52 @@ void McpServer::drop(const std::shared_ptr<Connection>& connection){
         socket->close();
         socket->deleteLater();
     }
+    //  Nobody is there for the answers of its calls any more.
+    const std::vector<McpRunningCall> calls = std::move(connection->calls);
+    connection->calls.clear();
+    for (const McpRunningCall& call : calls){
+        m_protocol.forget(call.number);
+        m_backend.give_up(call.number);
+    }
 }
 
 void McpServer::process(const std::shared_ptr<Connection>& connection){
+    //  An answer that is there at once comes back to the loop below, which goes
+    //  on with the next request: a row of requests is no row of calls in calls.
+    if (connection->processing){
+        return;
+    }
+    struct Processing{
+        Connection& connection;
+        explicit Processing(Connection& at_work) : connection(at_work) { connection.processing = true; }
+        ~Processing(){ connection.processing = false; }
+    } processing(*connection);
+
     //  What a request ends in: the answer, and whether the connection goes on.
     auto send = [this, connection](int status, const QByteArray& body, bool keep_alive){
         if (!connection->alive || connection->socket == nullptr){
             return;
         }
-        connection->socket->write(mcp_http_response(status, body, keep_alive));
-        connection->socket->flush();
+        QTcpSocket* socket = connection->socket;
+        connection->progress->stop();
+        if (connection->progress_said != 0){
+            //  The end of the stream is the end of the connection.
+            socket->write(mcp_stream_event(body));
+            keep_alive = false;
+        }else{
+            socket->write(mcp_http_response(status, body, keep_alive));
+        }
         connection->busy = false;
+        connection->closing = !keep_alive;
+        connection->calls.clear();
         connection->idle->start();
+        socket->flush();
+        if (!connection->alive){
+            //  The client was gone already: flush() found out, and drop() has been here.
+            return;
+        }
         if (!keep_alive){
             //  Closed once what was written is out.
-            QTcpSocket* socket = connection->socket;
             QObject::connect(socket, &QTcpSocket::bytesWritten, socket, [this, connection]{
                 if (connection->socket != nullptr && connection->socket->bytesToWrite() == 0){
                     drop(connection);
@@ -677,7 +822,7 @@ void McpServer::process(const std::shared_ptr<Connection>& connection){
         process(connection);
     };
 
-    while (connection->alive && !connection->busy && !connection->buffer.isEmpty()){
+    while (connection->alive && !connection->busy && !connection->closing && !connection->buffer.isEmpty()){
         McpHttpRequest request;
         bool expect_continue = false;
         const McpHttpParse parsed = parse_mcp_http_request(connection->buffer, request, expect_continue);
@@ -718,9 +863,15 @@ void McpServer::process(const std::shared_ptr<Connection>& connection){
 
         connection->busy = true;
         const std::string version = request.header("mcp-protocol-version").toStdString();
-        m_protocol.handle(request.body, version, [send, keep_alive](McpReply reply){
+        const std::vector<McpRunningCall> calls = m_protocol.handle(request.body, version, [send, keep_alive](McpReply reply){
             send(reply.status, reply.body, keep_alive);
         });
+        if (!calls.empty() && connection->alive && connection->busy){
+            connection->calls = calls;
+            if (request.header("accept").toLower().contains("text/event-stream")){
+                connection->progress->start();
+            }
+        }
     }
 }
 

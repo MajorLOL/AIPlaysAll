@@ -60,6 +60,7 @@
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrre.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
@@ -82,7 +83,7 @@ namespace{
 std::string description_of(const GameProfile& profile){
     return
         "An AI plays " + profile.title + " toward a goal you write down, through the AI Assistant or an AI program of your own (such as"
-        " Claude Code): it looks at the screen, has the text on it read, and "
+        " Claude Code or Codex): it looks at the screen, has the text on it read, and "
         "works the controller.";
 }
 
@@ -268,6 +269,19 @@ private:
 };
 
 
+//  The picture of the capture card for PlayConsole::screen(). "is_new": the
+//  card does not stand still (PlayConsole::picture_is_new()).
+bool show_picture(VideoFeed& video, const std::function<void(const ImageViewRGB32&)>& use, bool& is_new){
+    const VideoSnapshot snapshot = video.snapshot();
+    is_new = snapshot && is_recent(snapshot.timestamp);
+    if (!snapshot){
+        return false;
+    }
+    use(*snapshot.frame);
+    return true;
+}
+
+
 //  The console with a Pro Controller.
 class ProConsole : public PlayConsole{
 public:
@@ -320,7 +334,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -403,6 +420,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<ProControllerContext> m_context;
+    bool m_new_picture = true;
     const GameId m_game;
     const Language m_language;
 };
@@ -712,7 +730,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -737,6 +758,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<ProControllerContext> m_context;
+    bool m_new_picture = true;
     const Language m_language;
     const PadLayout& m_layout;
     const ButtonOf m_button_of;
@@ -777,7 +799,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -802,6 +827,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<JoyconContext> m_context;
+    bool m_new_picture = true;
     const Language m_language;
 };
 
@@ -879,7 +905,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -904,6 +933,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<StandardHid::KeyboardContext> m_context;
+    bool m_new_picture = true;
     const Language m_language;
 };
 
@@ -964,6 +994,7 @@ std::string setup_text(const GameProfile& profile){
     const bool ps3 = profile.pad == PadKind::PS3_CONTROLLER;
     const bool xbox = profile.pad == PadKind::XBOX_CONTROLLER;
     const bool retro = profile.console == "retro";
+    const std::string retro_console = profile.id == GameId::POKEMON_COLOSSEUM ? "GameCube" : profile.category;
     const std::string& console = profile.console;
     return
         "<b>Experimental:</b> this program is new. It has not been tested on a console, and not with a real "
@@ -982,7 +1013,7 @@ std::string setup_text(const GameProfile& profile){
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
-        "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
+        "\"Another AI program\", and let one of your own play, such as Claude Code or Codex, with this program's tools (see "
         "that option).<br>"
         "<b>Setup:</b> " +
         (other
@@ -1046,11 +1077,11 @@ std::string setup_text(const GameProfile& profile){
                 "Classic mode, which is plugged into a controller port of the console. Not tried on a "
                 "PlayStation Classic yet: first check in its menu that the d-pad moves and that CROSS picks")
             : retro
-            ? std::string("a ") + profile.category + " with a game on the screen, and a BlueRetro adapter (an "
+            ? "a " + retro_console + " with a game on the screen, and a BlueRetro adapter (an "
                 "ESP32 with the BlueRetro firmware) in its first controller port. A wireless board (a Pico W, "
                 "a Pico 2 W or an ESP32) with NS1: Wireless Pro Controller as the type pairs with the adapter "
                 "as a Switch Pro Controller, and the adapter plays the console's own pad. Not tried on a " +
-                profile.category + " yet: first check that the d-pad moves in a menu and that the buttons are "
+                retro_console + " yet: first check that the d-pad moves in a menu and that the buttons are "
                 "where the program says"
             : profile.built_in_mgba
             ? std::string(
@@ -1059,7 +1090,11 @@ std::string setup_text(const GameProfile& profile){
                 "game (.gb or .gbc); as the controller, TCP: mGBA Link with its default address. Not tried with a "
                 "whole game yet: first check that the d-pad moves")
             : std::string("the game on the screen, with the controller its other programs use") +
-              (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "")) +
+              (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "") +
+              (profile.id == GameId::POKEMON_XD
+                  ? ". This is for the GameCube app of the Switch 2: for the game on a GameCube, take AI Plays under "
+                    "GameCube games, which knows where its buttons are"
+                  : "")) +
         ". Text is read in the language set under \"Language of the text\" (English unless you change it).";
 }
 
@@ -1350,7 +1385,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         COLOR_BLUE
     );
 
-    //  Claude Code plays: it has its own goal, and the program has no key to
+    //  Another AI program plays: it has its own goal, and the program has no key to
     //  ask for.
     const bool external = WHO.claude_code();
     const std::string goal = trimmed(GOAL);
@@ -1703,6 +1738,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x8c, 0x2b, 0x33);
     case GameId::MONSTER_HUNTER_XX:
         return qRgb(0x6b, 0x4a, 0x24);
+    case GameId::POKEMON_XD:
+        return qRgb(0x4a, 0x3a, 0x86);
+    case GameId::POKEMON_COLOSSEUM:
+        return qRgb(0xa8, 0x5a, 0x24);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
@@ -1817,6 +1856,14 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
         add_animal_crossing_programs(ret);
+    }
+    //  The two GameCube games in Orre: rounds of a colosseum, and the shiny
+    //  Eevee of Pokemon XD.
+    if (m_game == GameId::POKEMON_XD){
+        add_pokemon_xd_programs(ret);
+    }
+    if (m_game == GameId::POKEMON_COLOSSEUM){
+        add_pokemon_colosseum_programs(ret);
     }
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){

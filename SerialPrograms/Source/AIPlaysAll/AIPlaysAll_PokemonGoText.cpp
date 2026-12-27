@@ -320,18 +320,31 @@ bool Reader::run(const QStringList& arguments, const cv::Mat& grey, int timeout_
 }
 
 Nav::Lines Reader::lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) const{
+    return read_lines(img, y0, y1, scale).value_or(Nav::Lines());
+}
+
+Nav::Lines Reader::lines_or_throw(const cv::Mat& img, int y0, std::optional<int> y1, double scale) const{
+    std::optional<Nav::Lines> out = read_lines(img, y0, y1, scale);
+    if (!out.has_value()){
+        throw std::runtime_error("the text of the screen could not be read: tesseract did not start");
+    }
+    return std::move(*out);
+}
+
+//  Nothing: the program is not there or did not start.
+std::optional<Nav::Lines> Reader::read_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) const{
     if (!available()){
-        return {};
+        return std::nullopt;
     }
     //  (img[y0:y1] of Python: the rows that are there)
     const int from = std::clamp(y0, 0, img.rows);
     const int to = std::clamp(y1.has_value() ? *y1 : img.rows, from, img.rows);
     if (to <= from || img.cols <= 0){
-        return {};
+        return Nav::Lines();
     }
     QByteArray output;
     if (!run({"stdin", "stdout", "--psm", "11", "tsv"}, grey_of(img.rowRange(from, to), scale), 40000, output)){
-        return {};
+        return std::nullopt;
     }
     return lines_from_tsv(QString::fromUtf8(output), scale, y0);
 }

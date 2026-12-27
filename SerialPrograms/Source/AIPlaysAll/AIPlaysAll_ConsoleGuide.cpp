@@ -10,6 +10,7 @@
  *
  */
 
+#include <algorithm>
 #include <vector>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -793,7 +794,7 @@ const Quickest QUICKEST[] = {
         "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
     {"switch2",
         "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller could be the quickest: a Switch 2 asks its own controller for its buttons every 4 ms by cable. AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller. Both are steadier than the wireless types; which reacts soonest was not measured yet.",
-        "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
+        "New, not tried on a console yet: an ESP32-S3 as a wireless pad of the Switch 2 itself, with the program Wireless Switch 2 Board in the list Nintendo Switch. Whether that reacts as soon as the cable was not measured yet."},
     {"mobile",
         "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.",
         "New, being looked at: a gamepad over UHID, for games with buttons."},
@@ -1166,7 +1167,9 @@ QString timing_html(const std::string& code, const ThemeColors& theme){
 
 //  The lists of games of this console: what runs in each, and the games the
 //  program knows more of (their frames a second and their presses).
-QString games_html(const std::string& code, const ThemeColors& theme){
+//  "guide_code" is the page's own console, "switch2" for the Switch 2; "code" is
+//  "switch" for both.
+QString games_html(const std::string& code, const std::string& guide_code, const ThemeColors& theme){
     using namespace ClaudePlays;
     struct Row{
         QString game;
@@ -1196,7 +1199,12 @@ QString games_html(const std::string& code, const ThemeColors& theme){
     };
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
-        if (profile.console != code || id == GameId::OTHER_GAMES){
+        //  (Pokemon XD is on more than one console.)
+        const std::vector<std::string> consoles = consoles_of_list(profile.title);
+        const bool here = consoles.size() > 1
+            ? std::find(consoles.begin(), consoles.end(), guide_code) != consoles.end()
+            : profile.console == code;
+        if (!here || id == GameId::OTHER_GAMES){
             continue;
         }
         Row row;
@@ -1292,7 +1300,7 @@ QString guide_html(const Guide& guide){
         html += list(guide.games, false);
     }
     if (!play.empty()){
-        html += games_html(play, theme);
+        html += games_html(play, guide.code, theme);
     }
 
     html += heading("Good to know", theme);

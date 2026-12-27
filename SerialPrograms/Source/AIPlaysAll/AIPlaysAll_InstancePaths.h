@@ -32,6 +32,12 @@ bool set_current_instance(const std::string& id);
 //  Whether the folders were asked for.
 bool instance_paths_fixed();
 
+//  All data of this process (settings, log, screenshots) goes in "folder"
+//  instead of in the folder of an installation: a run beside the user's own
+//  (AIPlaysAll_StoryRun.h). What was downloaded is still shared. False: the
+//  folders were asked for already.
+bool set_data_folder(const std::string& folder);
+
 
 //  ---------------------------------------------------------------------
 //  Where the data is (all with a "/" at the end)

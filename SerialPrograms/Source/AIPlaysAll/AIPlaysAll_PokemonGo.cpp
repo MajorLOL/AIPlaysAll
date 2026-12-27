@@ -45,6 +45,7 @@
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoText.h"
@@ -928,7 +929,7 @@ private:
     }
 
     //  The options of the phone for AIPlaysAll: the folder of the bot and the models in it.
-    PokemonGo::Phone::Options phone_options(const QString& tesseract, const QString& folder){
+    PokemonGo::Phone::Options phone_options(ProgramEnvironment& env, const QString& tesseract, const QString& folder){
         PokemonGo::Phone::Options options;
         options.video = (bool)LIVE_LOOK;
         options.give_up = (bool)BATTLE_GIVE_UP;
@@ -943,6 +944,11 @@ private:
         if (options.models.isEmpty() && QDir(folder + "/models").exists()){
             options.models = folder + "/models";
         }
+        //  New screens of the game, without a new build: fetched now and while the run goes on.
+        options.repairs = std::make_shared<PokemonGo::Repair::Kit>(folder, [&env](const QString& line, bool warning){
+            env.log(line.toStdString(), warning ? COLOR_ORANGE : Color());
+        });
+        options.repairs->start();
         return options;
     }
 
@@ -958,7 +964,7 @@ private:
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
         fetch_models(env, scope, folder);
-        const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
+        const PokemonGo::Phone::Options options = phone_options(env, tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
@@ -1165,7 +1171,7 @@ private:
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
         fetch_models(env, scope, folder);
-        const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
+        const PokemonGo::Phone::Options options = phone_options(env, tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
@@ -1252,7 +1258,7 @@ private:
         const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
         QDir().mkpath(folder);
         fetch_models(env, scope, folder);
-        const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
+        const PokemonGo::Phone::Options options = phone_options(env, tesseract, folder);
         if (options.models.isEmpty()){
             throw UserSetupError(
                 env.logger(),
@@ -1400,7 +1406,7 @@ private:
         }
 
         fetch_models(env, scope, folder);
-        const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
+        const PokemonGo::Phone::Options options = phone_options(env, tesseract, folder);
         if (options.models.isEmpty()){
             env.log("No models of the screen classifier (" + folder.toStdString() + "/models): a Pokémon to catch as a reward is not recognised.", COLOR_ORANGE);
         }

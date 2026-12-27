@@ -47,6 +47,7 @@
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneRules.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Android.h"
 
 namespace PokemonAutomation{
@@ -90,9 +91,13 @@ PhoneAddress phone_of(Logger& logger){
     }
     return phone;
 }
+//  (This computer makes a token for the phone on its own USB when the setup kept none.)
+QString token_of(const PhoneAddress& phone){
+    return PhoneUsb::is_usb(phone.host) ? PhoneUsb::agent_token() : mobile_token();
+}
 MobileAgent agent_of(Logger& logger){
     const PhoneAddress phone = phone_of(logger);
-    return MobileAgent(phone.host, phone.port, mobile_token());
+    return MobileAgent(phone.host, phone.port, token_of(phone));
 }
 
 void check_agent(Logger& logger, const MobileAgent& agent, MobileInfo& info){
@@ -319,6 +324,9 @@ public:
     virtual std::string screen() override{
         return m_any.screen();
     }
+    virtual std::string tried() const override{
+        return m_any.tried();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch" && call.name != "swipe"){
             return m_any.run(call);
@@ -380,6 +388,7 @@ public:
                 }
             }
             m_console.touch(px, py, ms);
+            m_any.done(call);
             result.text = "Touched (" + std::to_string(input.value("x").toInt()) + ", " +
                 std::to_string(input.value("y").toInt()) + ") for " + std::to_string(ms) + " ms. Look to see what it did.";
             return result;
@@ -393,6 +402,7 @@ public:
         }
         const int ms = std::clamp(input.contains("ms") ? input.value("ms").toInt() : 300, 50, 3000);
         m_console.swipe(x1, y1, x2, y2, ms);
+        m_any.done(call);
         result.text = "Swiped in " + std::to_string(ms) + " ms. Look to see what it did.";
         return result;
     }
@@ -592,9 +602,9 @@ public:
             "pictures of the phone's screen and the text the program reads from it, and touches and swipes the "
             "screen, or presses BACK. Each step waits for the AI to think, so this is for games that wait (puzzles, "
             "cards, menus, turn by turn), not for quick action.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
-            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
             "game on the phone yourself."
         )
         , WHO()
@@ -742,7 +752,7 @@ public:
         const Model model = MODEL;
 
         const PhoneAddress phone = phone_of(env.logger());
-        const MobileAgent agent(phone.host, phone.port, mobile_token());
+        const MobileAgent agent(phone.host, phone.port, token_of(phone));
         MobileInfo info;
         check_agent(env.logger(), agent, info);
         env.log(
@@ -755,7 +765,7 @@ public:
         //  of a second or more. Without a picture in ten seconds: screenshots.
         std::unique_ptr<MobileVideo> video;
         if (LIVE && info.width > 0 && info.height > 0){
-            video = std::make_unique<MobileVideo>(phone.host, phone.port, mobile_token(), 10, 720, true, true);
+            video = std::make_unique<MobileVideo>(phone.host, phone.port, token_of(phone), 10, 720, true, true);
             video->start();
             QImage first;
             if (video->wait_newer(first, 0, 10000)){
