@@ -9,9 +9,11 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string.h>
 #include <thread>
 #include <QApplication>
@@ -29,10 +31,13 @@
 #include <QPushButton>
 #include <QString>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
 #include <QUrl>
 #include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -53,8 +58,21 @@ namespace{
 
 //  How many files are fetched at the same time.
 const size_t PARALLEL_DOWNLOADS = 6;
-//  How often a file is tried before it counts as failed.
-const int ATTEMPTS = 3;
+//  How often a file may come in and not be right (or break off half way) before
+//  it counts as failed: each time costs a whole download. A file that was
+//  refused is tried much more often, see FetchLine.
+const size_t WRONG_FILES = 3;
+//  Less than this is not a file that broke off, but what a server says when it
+//  refuses one.
+const uint64_t REFUSAL_BYTES = 64 * 1024;
+//  After a refusal, before the next request: a server that is too busy (or no
+//  internet at all) is not asked as fast as the program can.
+const std::chrono::milliseconds AFTER_REFUSAL(100);
+//  When every try was refused for this long, the rest does not come in either
+//  (no internet, for example).
+const std::chrono::seconds GIVE_UP(60);
+//  The same for the one file that a running program waits for: Stop waits too.
+const std::chrono::seconds GIVE_UP_IN_A_PROGRAM(30);
 
 QString qpath(const std::string& path){
     return QString::fromStdString(path);
@@ -105,90 +123,278 @@ struct Progress{
     }
 };
 
-//  Fetches one file into place, checked. Throws OperationFailedException.
-void fetch_one(
-    PackagesScope& scope, Logger& logger,
-    const std::string& commit, const std::string& base, const PackageFile& file,
-    Progress& progress
+//  The files that still have to come in: which one is next, and when it is no
+//  use any more.
+//
+//  raw.githubusercontent.com is too busy now and then: for ten minutes and
+//  longer it refuses half of the requests or more ("Backend.max_conn reached"),
+//  whichever file they are for, and the same request may be fine a moment later.
+//  All eight builds that failed from 25 to 27 December 2026 failed on that:
+//  with three tries for each file, 102 to 244 of the 734 did not come in, or
+//  the test ran out of its ten minutes. So a file that was refused goes to the
+//  end of the line, and is tried again as long as anything comes in.
+//
+//  Times are given to it, and it is not thread safe.
+class FetchLine{
+public:
+    using Time = std::chrono::steady_clock::time_point;
+    static constexpr size_t NONE = (size_t)0 - 1;
+
+    //  Before a file that was refused is tried again: first this long, then
+    //  twice as long, and so on up to the longest.
+    static constexpr std::chrono::milliseconds FIRST_PAUSE{500};
+    static constexpr std::chrono::milliseconds LONGEST_PAUSE{2000};
+    //  A server that says nothing is a refusal after 30 seconds. More than this
+    //  between two refusals: the computer slept.
+    static constexpr std::chrono::seconds SLEPT{45};
+
+    FetchLine(size_t files, Time now, std::chrono::seconds give_up_after)
+        : m_files(files, File{now})
+        , m_give_up_after(give_up_after)
+    {}
+
+    //  Every file is in, or was given up.
+    bool done() const{
+        return std::all_of(m_files.begin(), m_files.end(), [](const File& file){ return file.state == State::DONE; });
+    }
+    size_t refusals() const{
+        return m_refusals;
+    }
+    //  Why a file was given up; empty: it was not.
+    const std::string& failure(size_t index) const{
+        return m_files[index].failure;
+    }
+
+    //  The file to try now: the one that is waiting the longest. NONE: they are
+    //  all in, being tried, or refused just now.
+    size_t next(Time now){
+        size_t ret = NONE;
+        for (size_t c = 0; c < m_files.size(); c++){
+            const File& file = m_files[c];
+            if (file.state == State::WAITS && file.from <= now && (ret == NONE || file.from < m_files[ret].from)){
+                ret = c;
+            }
+        }
+        if (ret != NONE){
+            m_files[ret].state = State::TRIED;
+        }
+        return ret;
+    }
+
+    //  What became of the file from next():
+    void data_came_in(){
+        m_refused.reset();
+    }
+    void is_in(size_t index){
+        m_files[index].state = State::DONE;
+        data_came_in();
+    }
+    void was_refused(size_t index, Time now, const std::string& why){
+        m_refusals++;
+        m_files[index].why = why;
+        if (!m_refused || now - m_refused->last > SLEPT){
+            m_refused = Refused{now, now};
+        }
+        m_refused->last = now;
+        if (now - m_refused->since < m_give_up_after){
+            wait(m_files[index], now);
+            return;
+        }
+        for (File& file : m_files){
+            if (file.state == State::WAITS){
+                give_up(file, why);
+            }
+        }
+        give_up(m_files[index], why);
+    }
+    void was_wrong(size_t index, Time now, const std::string& why){
+        File& file = m_files[index];
+        file.why = why;
+        file.wrong++;
+        if (file.wrong < WRONG_FILES){
+            file.pause = LONGEST_PAUSE;     //  (a virus scanner may have it, for example)
+            wait(file, now);
+        }else{
+            give_up(file, why);
+        }
+    }
+
+private:
+    enum class State{
+        WAITS,
+        TRIED,
+        DONE,
+    };
+    struct File{
+        Time from;      //  not tried before this
+        State state = State::WAITS;
+        std::chrono::milliseconds pause{0};
+        size_t wrong = 0;
+        std::string why;        //  of its last try
+        std::string failure;
+    };
+    //  Refusals in a row, with no data in between.
+    struct Refused{
+        Time since;
+        Time last;
+    };
+
+    static void wait(File& file, Time now){
+        file.pause = std::min(std::max(file.pause * 2, FIRST_PAUSE), LONGEST_PAUSE);
+        file.from = now + file.pause;
+        file.state = State::WAITS;
+    }
+    //  Its own reason, if it was tried.
+    static void give_up(File& file, const std::string& why){
+        file.state = State::DONE;
+        file.failure = !file.why.empty() ? file.why : !why.empty() ? why : "it could not be fetched.";
+    }
+
+    std::vector<File> m_files;
+    const std::chrono::seconds m_give_up_after;
+    std::optional<Refused> m_refused;
+    size_t m_refusals = 0;
+};
+
+//  A file that is refused is no news: fetch_all() says how many there were.
+class NoLogger final : public Logger{
+public:
+    using Logger::log;
+    virtual void log(const std::string&, Color, LogLevel) override{}
+};
+
+//  What became of one try for a file.
+enum class Fetched{
+    IN_PLACE,
+    REFUSED,    //  nothing of it came in
+    WRONG,      //  it did, but it is not right, or it broke off
+    STOPPED,
+};
+
+//  Tries once to fetch a file into place, checked.
+Fetched fetch_one(
+    PackagesScope& scope,
+    const std::string& url, const std::string& base, const PackageFile& file,
+    Progress& progress, const std::function<void()>& data_came_in, std::string& why
 ){
     const std::string target = base + file.path;
     const std::string part = target + ".part";
     QDir().mkpath(QFileInfo(qpath(target)).absolutePath());
-    const std::string url = package_file_url(commit, file.path);
 
-    std::string last_error;
-    for (int attempt = 1; attempt <= ATTEMPTS; attempt++){
-        uint64_t counted = 0;
-        try{
-            FileDownloader::download_file_to_disk(
-                scope, logger, url, part, file.size,
-                [&](uint64_t done, uint64_t){
-                    if (done > counted){
-                        progress.bytes_done.fetch_add(done - counted);
-                        counted = done;
+    NoLogger logger;
+    uint64_t counted = 0;
+    bool whole = false;
+    try{
+        FileDownloader::download_file_to_disk(
+            scope, logger, url, part, file.size,
+            [&](uint64_t done, uint64_t){
+                if (done > counted){
+                    progress.bytes_done.fetch_add(done - counted);
+                    counted = done;
+                    if (counted >= REFUSAL_BYTES){
+                        data_came_in();
                     }
                 }
+            }
+        );
+        whole = true;
+        const std::string hash = lower(hash_file(&scope, part));
+        if (hash != file.sha256){
+            throw OperationFailedException(
+                ErrorReportMode::NO_ERROR_REPORT,
+                "its SHA-256 is " + hash + ", not " + file.sha256 + "."
             );
-            const std::string hash = lower(hash_file(&scope, part));
-            if (hash != file.sha256){
-                throw OperationFailedException(
-                    ErrorReportMode::NO_ERROR_REPORT,
-                    "its SHA-256 is " + hash + ", not " + file.sha256 + "."
-                );
-            }
-            QFile::remove(qpath(target));
-            if (!QFile::rename(qpath(part), qpath(target))){
-                throw OperationFailedException(
-                    ErrorReportMode::NO_ERROR_REPORT,
-                    "it could not be written to " + target + "."
-                );
-            }
-            //  It counts as its listed size, whatever the progress said.
-            if (counted < file.size){
-                progress.bytes_done.fetch_add(file.size - counted);
-            }else if (counted > file.size){
-                progress.bytes_done.fetch_sub(counted - file.size);
-            }
-            progress.files_done.fetch_add(1);
-            return;
-        }catch (OperationFailedException& e){
-            last_error = e.message();
-        }catch (const std::exception& e){
-            last_error = e.what();
         }
-        progress.bytes_done.fetch_sub(counted);
-        QFile::remove(qpath(part));
-        if (scope.cancelled()){
-            last_error = "stopped.";
-            break;
+        QFile::remove(qpath(target));
+        if (!QFile::rename(qpath(part), qpath(target))){
+            throw OperationFailedException(
+                ErrorReportMode::NO_ERROR_REPORT,
+                "it could not be written to " + target + "."
+            );
         }
-        if (attempt < ATTEMPTS){
-            std::this_thread::sleep_for(std::chrono::seconds(attempt == 1 ? 2 : 6));
+        //  It counts as its listed size, whatever the progress said.
+        if (counted < file.size){
+            progress.bytes_done.fetch_add(file.size - counted);
+        }else if (counted > file.size){
+            progress.bytes_done.fetch_sub(counted - file.size);
         }
+        progress.files_done.fetch_add(1);
+        return Fetched::IN_PLACE;
+    }catch (Exception& e){
+        //  (Also OperationCancelledException, when it is stopped: that is not a
+        //  std::exception, and ended the whole program from this thread.)
+        why = e.message();
+    }catch (const std::exception& e){
+        why = e.what();
     }
-    throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, last_error);
+    progress.bytes_done.fetch_sub(counted);
+    QFile::remove(qpath(part));
+    if (scope.cancelled()){
+        return Fetched::STOPPED;
+    }
+    return whole || counted >= REFUSAL_BYTES ? Fetched::WRONG : Fetched::REFUSED;
 }
 
 //  Fetches the files, PARALLEL_DOWNLOADS at a time, in their order. Blocks
-//  until all are done or failed (or the scope is cancelled).
-void fetch_all(
+//  until all are done or failed (or the scope is cancelled). Returns how often
+//  a file was refused.
+size_t fetch_all(
     PackagesScope& scope, Logger& logger,
     const std::string& commit, const std::string& base, const std::vector<PackageFile>& files,
-    Progress& progress
+    Progress& progress, std::chrono::seconds give_up_after = GIVE_UP
 ){
-    std::atomic<size_t> next{0};
+    using Clock = std::chrono::steady_clock;
+    std::mutex lock;
+    FetchLine line(files.size(), Clock::now(), give_up_after);
+    Clock::time_point said = Clock::now();
     auto work = [&]{
-        while (true){
-            const size_t index = next.fetch_add(1);
-            if (index >= files.size() || scope.cancelled()){
+        while (!scope.cancelled()){
+            size_t index;
+            {
+                std::lock_guard<std::mutex> lg(lock);
+                if (line.done()){
+                    return;
+                }
+                index = line.next(Clock::now());
+            }
+            if (index == FetchLine::NONE){
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                continue;
+            }
+            std::string why;
+            const Fetched fetched = fetch_one(
+                scope, package_file_url(commit, files[index].path), base, files[index], progress,
+                [&]{
+                    std::lock_guard<std::mutex> lg(lock);
+                    line.data_came_in();
+                },
+                why
+            );
+            if (fetched == Fetched::STOPPED){
                 return;
             }
-            try{
-                fetch_one(scope, logger, commit, base, files[index], progress);
-            }catch (OperationFailedException& e){
-                std::lock_guard<std::mutex> lg(progress.lock);
-                progress.failed.push_back(files[index].path + ": " + e.message());
+            {
+                std::lock_guard<std::mutex> lg(lock);
+                const Clock::time_point now = Clock::now();
+                if (fetched == Fetched::IN_PLACE){
+                    line.is_in(index);
+                    continue;
+                }
+                if (fetched == Fetched::WRONG){
+                    line.was_wrong(index, now, why);
+                    continue;
+                }
+                line.was_refused(index, now, why);
+                if (now - said >= std::chrono::seconds(10)){
+                    said = now;
+                    logger.log(
+                        "Pokemon Automation's files: a file was refused " + std::to_string(line.refusals()) +
+                        " times so far. They are tried again. The last one: " + files[index].path + ": " + why,
+                        COLOR_ORANGE
+                    );
+                }
             }
+            std::this_thread::sleep_for(AFTER_REFUSAL);
         }
     };
     std::vector<std::thread> threads;
@@ -198,6 +404,13 @@ void fetch_all(
     for (std::thread& thread : threads){
         thread.join();
     }
+    std::lock_guard<std::mutex> lg(progress.lock);
+    for (size_t c = 0; c < files.size(); c++){
+        if (!line.failure(c).empty()){
+            progress.failed.push_back(files[c].path + ": " + line.failure(c));
+        }
+    }
+    return line.refusals();
 }
 
 
@@ -257,7 +470,7 @@ void run_in_background(Logger& logger, Background& state){
         COLOR_BLUE
     );
     const auto start = std::chrono::steady_clock::now();
-    fetch_all(*state.scope, logger, manifest.commit, base, missing, state.progress);
+    const size_t refusals = fetch_all(*state.scope, logger, manifest.commit, base, missing, state.progress);
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count();
 
     const std::vector<std::string> failed = state.progress.failures();
@@ -266,7 +479,8 @@ void run_in_background(Logger& logger, Background& state){
     }else if (failed.empty()){
         logger.log(
             "Pokemon Automation's files: all " + std::to_string(missing.size()) + " downloaded and checked, in " +
-            std::to_string(seconds) + " s.",
+            std::to_string(seconds) + " s" +
+            (refusals == 0 ? "." : " (refused " + std::to_string(refusals) + " times, and tried again)."),
             COLOR_BLUE
         );
     }
@@ -387,6 +601,8 @@ void stop_packages_download(){
     if (state.thread.joinable()){
         state.thread.join();
     }
+    //  Not left for the very end of the program: what a scope needs may be gone by then.
+    state.scope.reset();
 }
 
 bool wait_for_packages(bool offer_close){
@@ -513,8 +729,19 @@ bool package_file_listed(const std::string& path){
 }
 
 std::string fetch_package_file_now(const std::string& path){
+    struct Failure{
+        std::string path;
+        std::string why;
+        std::chrono::steady_clock::time_point time;
+    };
     static std::mutex one_at_a_time;
+    static Failure last_failure;
+    const auto asked = std::chrono::steady_clock::now();
     std::lock_guard<std::mutex> lg(one_at_a_time);
+    //  Another thread asked for it too, and it did not come in.
+    if (last_failure.path == path && last_failure.time > asked){
+        return last_failure.why;
+    }
 
     const std::string base = packages_base_folder();
     const PackagesManifest manifest = read_packages_manifest(base);
@@ -537,10 +764,11 @@ std::string fetch_package_file_now(const std::string& path){
         PackagesScope scope;
         Progress progress;
         progress.prepare({file});
-        fetch_all(scope, logger, manifest.commit, base, {file}, progress);
+        fetch_all(scope, logger, manifest.commit, base, {file}, progress, GIVE_UP_IN_A_PROGRAM);
         const std::vector<std::string> failed = progress.failures();
         if (!failed.empty()){
             logger.log("Download failed: " + failed.front(), COLOR_RED);
+            last_failure = Failure{path, failed.front(), std::chrono::steady_clock::now()};
             return failed.front();
         }
         logger.log("Downloaded " + file.path + ".", COLOR_BLUE);
@@ -582,9 +810,11 @@ int run_packages_test(QApplication& application, int argc, char** argv){
         ));
         const auto start = std::chrono::steady_clock::now();
         PackagesScope scope;
-        fetch_all(scope, logger, manifest.commit, base, missing, progress);
+        const size_t refusals = fetch_all(scope, logger, manifest.commit, base, missing, progress);
         const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count();
-        say(QString("Downloaded %1 files in %2 s.").arg(QString::number(progress.files_done.load()), QString::number(seconds)));
+        say(QString("Downloaded %1 files in %2 s (refused %3 times, and tried again).").arg(
+            QString::number(progress.files_done.load()), QString::number(seconds), QString::number(refusals)
+        ));
         for (const std::string& line : progress.failures()){
             say("FAILED: " + qpath(line));
             code = 1;
@@ -630,6 +860,198 @@ int run_packages_test(QApplication& application, int argc, char** argv){
         }
     }
     return code;
+}
+
+
+
+//
+//  Tests
+//
+
+namespace{
+
+
+using std::chrono::milliseconds;
+using std::chrono::seconds;
+
+//  A download of 734 files from a made-up server, on a clock of its own.
+class Test_PackagesDownload : public UnitTest{
+public:
+    Test_PackagesDownload()
+        : UnitTest("AIPlaysAll::Packages - a server that refuses files")
+    {}
+
+    struct Answer{
+        Fetched fetched;
+        milliseconds after;
+    };
+    struct Result{
+        size_t in = 0;
+        size_t tries = 0;
+        size_t most_tries = 0;      //  for one file
+        milliseconds took{0};
+        std::string given_up;       //  the numbers of the files
+    };
+
+    static Result download(const std::function<Answer(size_t file, milliseconds now)>& server){
+        const size_t FILES = 734;
+        struct Try{
+            size_t file;
+            FetchLine::Time end;
+            Fetched fetched;
+            bool pause;         //  after a refusal
+        };
+        const FetchLine::Time start{};
+        FetchLine::Time now = start;
+        FetchLine line(FILES, now, GIVE_UP);
+        std::vector<Try> tries;
+        std::vector<size_t> tried(FILES);
+        Result ret;
+        while (!line.done() && now - start < std::chrono::hours(24)){
+            while (tries.size() < PARALLEL_DOWNLOADS){
+                const size_t file = line.next(now);
+                if (file == FetchLine::NONE){
+                    break;
+                }
+                const Answer answer = server(file, std::chrono::duration_cast<milliseconds>(now - start));
+                tries.push_back(Try{file, now + answer.after, answer.fetched, false});
+                ret.tries++;
+                ret.most_tries = std::max(ret.most_tries, ++tried[file]);
+            }
+            now += milliseconds(10);
+            for (size_t c = 0; c < tries.size();){
+                Try& current = tries[c];
+                if (now < current.end){
+                    c++;
+                    continue;
+                }
+                if (!current.pause){
+                    switch (current.fetched){
+                    case Fetched::IN_PLACE:
+                        line.is_in(current.file);
+                        ret.in++;
+                        break;
+                    case Fetched::WRONG:
+                        line.was_wrong(current.file, now, "wrong");
+                        break;
+                    case Fetched::REFUSED:
+                    case Fetched::STOPPED:
+                        line.was_refused(current.file, now, "refused");
+                        current.pause = true;
+                        current.end = now + AFTER_REFUSAL;
+                        c++;
+                        continue;
+                    }
+                }
+                tries.erase(tries.begin() + c);
+            }
+        }
+        ret.took = std::chrono::duration_cast<milliseconds>(now - start);
+        for (size_t c = 0; c < FILES; c++){
+            if (!line.failure(c).empty()){
+                ret.given_up += (ret.given_up.empty() ? "" : " ") + std::to_string(c);
+            }
+        }
+        return ret;
+    }
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string errors;
+        const auto check = [&](const Result& result, bool ok, const std::string& what){
+            const std::string numbers =
+                std::to_string(result.in) + " files in " + std::to_string(result.took.count()) + " ms, " +
+                std::to_string(result.tries) + " tries (at most " + std::to_string(result.most_tries) + " for one file)";
+            logger.log(what + ": " + numbers);
+            if (!ok){
+                errors += what + ": " + numbers + ".\n";
+            }
+        };
+
+        const Result fine = download([](size_t, milliseconds){ return Answer{Fetched::IN_PLACE, milliseconds(160)}; });
+        check(fine, fine.in == 734 && fine.tries == 734 && fine.took < seconds(25), "A server that has time");
+
+        //  What GitHub did from 25 to 27 December 2026, and worse.
+        for (uint32_t percent : {52u, 69u, 80u}){
+            uint32_t random = 20261227;
+            const Result busy = download([&](size_t, milliseconds){
+                random = random * 1664525 + 1013904223;
+                return (random >> 16) % 100 < percent ? Answer{Fetched::REFUSED, milliseconds(260)} : Answer{Fetched::IN_PLACE, milliseconds(260)};
+            });
+            check(busy, busy.in == 734 && busy.took < seconds(300), "A server that refuses " + std::to_string(percent) + "%");
+        }
+
+        const Result offline = download([](size_t, milliseconds){ return Answer{Fetched::REFUSED, milliseconds(5)}; });
+        check(offline, offline.in == 0 && offline.took >= seconds(60) && offline.took < seconds(65) && offline.tries < 4000, "No internet");
+        const Result silent = download([](size_t, milliseconds){ return Answer{Fetched::REFUSED, seconds(30)}; });
+        check(silent, silent.in == 0 && silent.took < seconds(125), "A server that does not answer");
+
+        const Result one = download([](size_t file, milliseconds){ return Answer{file == 7 ? Fetched::REFUSED : Fetched::IN_PLACE, milliseconds(160)}; });
+        check(one, one.in == 733 && one.given_up == "7" && one.took < fine.took + seconds(70), "One file that is not there");
+        const Result wrong = download([](size_t file, milliseconds){ return Answer{file == 7 ? Fetched::WRONG : Fetched::IN_PLACE, milliseconds(160)}; });
+        check(wrong, wrong.in == 733 && wrong.given_up == "7" && wrong.most_tries == WRONG_FILES && wrong.took < seconds(25), "One file that is not right");
+
+        //  The internet is gone for 40 seconds, and comes back.
+        const Result back = download([](size_t, milliseconds now){
+            const bool gone = now >= seconds(5) && now < seconds(45);
+            return Answer{gone ? Fetched::REFUSED : Fetched::IN_PLACE, milliseconds(160)};
+        });
+        check(back, back.in == 734 && back.took < seconds(75), "No internet for a while");
+        //  Files are refused when the computer goes to sleep. It sleeps for ten minutes, and has internet again ten seconds later.
+        const Result slept = download([](size_t, milliseconds now){
+            const bool sleeps = now >= seconds(5) && now < seconds(6);
+            const bool gone = now >= seconds(4) && now < seconds(615);
+            return Answer{gone ? Fetched::REFUSED : Fetched::IN_PLACE, sleeps ? milliseconds(600000) : milliseconds(160)};
+        });
+        check(slept, slept.in == 734 && slept.took < seconds(645), "The computer slept");
+
+        if (!errors.empty()){
+            return errors;
+        }
+        return true;
+    }
+};
+
+//  One try for a file, at an address where nothing listens.
+class Test_PackagesStop : public UnitTest{
+public:
+    Test_PackagesStop()
+        : UnitTest("AIPlaysAll::Packages - Stop while it downloads")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const QTemporaryDir folder;
+        PackageFile file;
+        file.path = "Resources/Test.png";
+        file.size = 1000;
+        Progress progress;
+        progress.prepare({file});
+        PackagesScope scope;
+        std::string why;
+        const auto fetch = [&]{
+            return fetch_one(scope, "http://127.0.0.1:9/Test.png", folder.path().toStdString() + "/", file, progress, []{}, why);
+        };
+        if (fetch() != Fetched::REFUSED || why.empty()){
+            return "A server that is not there is not a refusal, or it does not say why.";
+        }
+        scope.cancel();
+        if (fetch() != Fetched::STOPPED){
+            return "Stop does not end it.";
+        }
+        if (progress.files_done.load() != 0 || progress.bytes_done.load() != 0){
+            return "It counts what did not come in.";
+        }
+        if (!QDir(folder.path() + "/Resources").isEmpty()){
+            return "It leaves a file behind.";
+        }
+        return true;
+    }
+};
+
+
+}
+
+void add_tests_Packages(UnitTestDatabase& database){
+    database.add<Test_PackagesDownload>();
+    database.add<Test_PackagesStop>();
 }
 
 
