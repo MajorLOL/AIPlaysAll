@@ -316,6 +316,11 @@ bool cooled(Host& host, State& state, int x, int y, bool weak){
 
 void reset_encounter(Host& host, State& state){
     Encounter& enc = state.enc;
+    if (enc.caught && enc.t_throw != 0.0 && enc.t_result != 0.0){       //  how long did the catch take, start to finish?
+        const double now = host.wall();
+        host.log(QString("catch timeline: last ball -> result screen seen %1 s, -> back on the map %2 s (%3 s in total)")
+            .arg(fixed(enc.t_result - enc.t_throw, 1), fixed(now - enc.t_result, 1), fixed(now - enc.t_throw, 1)));
+    }
     if (enc.throws > 0 && !enc.caught){
         const QString counted = host.count("fled");
         host.log(QString("Pokémon fled or gone after %1 ball(s) %2").arg(enc.throws).arg(counted));
@@ -417,11 +422,6 @@ void gifts(Host& host, State& state){
 }
 
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
-    if (state.enc.caught && state.enc.t_throw != 0.0 && state.enc.t_result != 0.0){     //  how long did the catch take, start to finish?
-        const double now = host.wall();
-        host.log(QString("catch timeline: last ball -> result screen seen %1 s, -> back on the map %2 s (%3 s in total)")
-            .arg(fixed(state.enc.t_result - state.enc.t_throw, 1), fixed(now - state.enc.t_result, 1), fixed(now - state.enc.t_throw, 1)));
-    }
     reset_encounter(host, state);
     std::optional<Fired> fired = state.rotation.fired;      //  fast looking: a swipe was started right after this picture was taken
     state.rotation.fired.reset();

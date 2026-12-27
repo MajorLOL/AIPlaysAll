@@ -18,10 +18,13 @@
 #include <cmath>
 #include <stdexcept>
 #include <opencv2/imgproc.hpp>
+#include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTemporaryDir>
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoText.h"
 
@@ -408,6 +411,33 @@ int run_start_checks(const QString& golden, QStringList& report){
             report << QString("FAILED: the settings %1 (done today: %2) make the choice (%3, '%4', '%5', %6) in the port, in gamebot.py it is %7")
                 .arg(describe(one.value("settings")), one.value("done").toBool() ? "yes" : "no", choice.wanted ? "wanted" : "not wanted",
                      choice.app, choice.league).arg(choice.count).arg(describe(value));
+        }
+    }
+
+    //  The pictures of the starts before.
+    {
+        QTemporaryDir folder;
+        const QString name = "g_start_unknown.png";
+        const auto save = [&](const QByteArray& text, const QString& made){
+            QFile saved(folder.path() + "/" + name);
+            return saved.open(QIODevice::WriteOnly | QIODevice::Truncate) && saved.write(text) == text.size() && saved.flush()
+                && saved.setFileTime(QDateTime::fromString(made, "yyyyMMdd-HHmmss"), QFileDevice::FileModificationTime);
+        };
+        QFile other(folder.path() + "/g_start_unknown-notes.png");
+        bool written = other.open(QIODevice::WriteOnly);
+        other.close();
+        keep_older(folder.path(), name, 2);             //  (nothing there yet)
+        for (int day = 23; day <= 27; day++){
+            keep_older(folder.path(), name, 2);
+            written = written && save("the 2" + QByteArray::number(day - 20) + "th", QString("202612%1-013214").arg(day));
+        }
+        const QStringList want = {"g_start_unknown-20261225-013214.png", "g_start_unknown-20261226-013214.png", "g_start_unknown-notes.png", name};
+        const QStringList got = QDir(folder.path()).entryList(QDir::Files, QDir::Name);
+        QFile newest(folder.path() + "/" + want[1]);
+        if (!written || got.size() != want.size() || !std::is_permutation(got.begin(), got.end(), want.begin())
+            || !newest.open(QIODevice::ReadOnly) || newest.readAll() != "the 26th"){
+            wrong++;
+            report << "FAILED: the pictures of the starts before are not kept with their time: " + got.join(", ");
         }
     }
 

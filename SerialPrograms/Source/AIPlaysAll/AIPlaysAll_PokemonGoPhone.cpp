@@ -956,6 +956,9 @@ void AgentHost::save_picture(const QString& name, const cv::Mat& img){
     const QString folder = m_options.folder + "/pictures";
     try{
         QDir().mkpath(folder);
+        if (name == "g_start_unknown.png"){
+            Start::keep_older(folder, name, 4);
+        }
         cv::imwrite((folder + "/" + name).toStdString(), img);
     }catch (const cv::Exception&){
         log("battle: the picture " + name + " could not be saved");

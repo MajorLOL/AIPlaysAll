@@ -11,8 +11,8 @@
  *    bottom right of the avatar: sent_arrow());
  *  - is_friend_list(), is_gift_screen(), find_pill_button(), send_button(), has_sticker_button(), any_text(): the readers of the screens (the green
  *    pill buttons OPEN and SEND are found by their colour and shape; ADD STICKER is read, because the SEND label below it is not);
- *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, whether opening or sending is over for today)
- *    and the place in the list where the next round starts, one file for each Pokémon GO app on the phone;
+ *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, with whom it went wrong, whether opening or
+ *    sending is over for today) and the place in the list where the next round starts, one file for each Pokémon GO app on the phone;
  *  - visit_friend(): tap the friend, open the gift that waits (and skip the overview of what it holds, if it is still there), scroll the profile in
  *    small slow steps until the SEND GIFT or TRADE label is in view (never starting the scroll on the row FRIENDSHIP LEVEL: profile_swipe_y(); a
  *    friendship level that opened anyway is closed: is_friendship_screen()), look at the colour of the gift icon above it (pink: a gift can be sent,
@@ -20,8 +20,8 @@
  *  - gifts_round(): from the map through the avatar and the FRIENDS tab to the friend list, scroll it page by page, visit every friend that is
  *    wanted once and go back to the map; a list that is longer than one round goes on in the next one (new here: until 23 December 2026 every round
  *    started at the top, and in a list of 214 friends none of the rounds of two weeks got past the letter P);
- *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.  It says
- *    whether the last round came off: one that did not is played again later in the daily run (AIPlaysAll_PokemonGoMap.cpp).
+ *  - rounds() (new here): when the bag got full in a round, that round ends there, the bag is cleaned up and another round opens and sends the rest.  It
+ *    says whether the last round came off: one that did not is played again later in the daily run (AIPlaysAll_PokemonGoMap.cpp).
  *
  *  Like the rest it knows nothing of the phone: it is given a Host, which adds to that of the map what the gifts need (a touch that lasts, the file of
  *  the memory of the day, the day and the package of the game).  run_gifts_checks() holds all of it, in every build, to
@@ -87,6 +87,8 @@ inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far bel
 inline constexpr int FRIENDSHIP_ROW_GAP = 200;          //  a scroll of the profile starts this far from that row
 inline constexpr int FRIENDSHIP_SWIPE_MIN_Y = 700;      //  (not higher: the name and the buttons at the top of the profile)
 inline constexpr int FRIENDSHIP_TRADE_X = 750;          //  TRADE left of this: the page of the friendship level (605), not the label of the profile (883)
+inline constexpr int FRIENDSHIP_LEVEL_X = 1000;         //  LEVEL right of this: the second word of FRIENDSHIP LEVEL on the profile (1193), not 'Level 40' (227)
+inline constexpr int OVERVIEW_TAPS = 2;                 //  after OPEN: this many taps at the most to skip the overview of what the gift held
 
 
 //  ---- the friends
@@ -111,6 +113,7 @@ struct State{
     QString day;                                        //  'yyyy-MM-dd'
     QStringList sent;
     QStringList opened;
+    QStringList failed;                                 //  (new here) the friends whose gift did not open, or who closed the list: not visited any more today
     bool open_blocked = false;                          //  the limit of gifts: no opening any more today
     bool bag_full_round = false;                        //  gamebot.gift_round['bag_full']: a full bag, no more opening in this round (not kept)
     bool send_blocked = false;                          //  no gifts left to send today
@@ -160,6 +163,8 @@ bool has_sticker_button(Loop::Host& host, const cv::Mat& img);
 std::optional<Button> send_button(Loop::Host& host, const cv::Mat& img);
 //  Is it the friend list (the strip at the top says FRIENDS and SOCIAL, ME or PARTY)?
 bool is_friend_list(Loop::Host& host, const cv::Mat& img);
+//  The same from the lines of the whole screen: two of its tabs are read at the top (ME, FRIENDS, SOCIAL; one of them is missed now and then).
+bool shows_friend_list(const Nav::Lines& lines);
 //  Do two pictures of the friend list show the same part of it?  The names and texts are compared, without the avatars (the glow around a friend who is
 //  online) and the buttons at the bottom.  On a picture of the list of 24 December 2026 less than 0.2% differs for the same list (as JPEG, in the size of
 //  the video, one pixel off), 5% for a list that moved 5 pixels, and 1.1% when only one of the friends is another one.
@@ -188,6 +193,9 @@ bool back_to_list(Host& host);
 bool is_friendship_screen(const Nav::Lines& lines);
 //  The profile of `name` as it opens, not scrolled yet: the name at the top left, 'Level 40' at the bottom left.
 bool is_profile_top(const Nav::Lines& lines, const QString& name);
+//  The profile of `name`, as it opens or scrolled down: also known by FRIENDSHIP LEVEL and SEND GIFT, when the name or 'Level 40' was not read.  (As it
+//  opens the X button is in front of FRIENDSHIP, and only the LEVEL of it can be read.)
+bool is_profile(const Nav::Lines& lines, const QString& name);
 //  Where a scroll of the profile starts: y, unless the row FRIENDSHIP LEVEL is there (a drag that starts on it can open it); then above the row,
 //  or below it when the row is too high for that.
 int profile_swipe_y(const Nav::Lines& lines, int y);
@@ -195,6 +203,11 @@ int profile_swipe_y(const Nav::Lines& lines, int y);
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
 //  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.  Returns false when the
 //  list showed a gift, and the profile of the friend opened without one.
+//  26 and 27 December 2026: one friend lost the list on both days.  On the first day his gift 'was still open' after OPEN; on both days BACK closed what
+//  was taken for a gift, SEND GIFT was looked for on the friend list, a line there that says 'sent you a Gift!' was taken for the label of a gift that is
+//  sent already, and the next BACK closed the list.  (There is no picture of what was taken for the gift; probably the profile, with a lot of pink on it:
+//  it is one BACK away from the list as well.)  So a pink screen without the button of a gift is no gift when the text is that of the profile, the
+//  search stops when the list is there, and a friend with whom this happens is left alone for the rest of the day.
 bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
 //  Where the next round starts, in scrolls from the top of the list.  This one was to start at `start` and stopped at `scrolled`, which was the end of the
 //  list or not (`ended`).  The bag got full at `full_at`: the next round starts there, for the gifts that are left.  Not when it was full there the last
@@ -206,11 +219,16 @@ int next_start(int start, int scrolled, bool ended, const std::optional<int>& fu
 //  look right after a visit was one of them: one screen after it whose names could not be read was enough, or one swipe that did nothing.  In the run of
 //  that day the second round of the gifts ended after two visits, probably at names that could not be read: there is no picture of it.  Three other rounds
 //  of the logs ended halfway down the list for certain.)  A list that is lost for good is gone on with in the next round, where it was lost.
-Round gifts_round(Host& host);
-//  A round, and when the bag got full in it: the clean-up, and another round for the gifts that are left.  Not when nothing could go (`clean_bag`
-//  returns how many items went).  Returns whether the last round came off.  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the
-//  daily run has one round for each app: in 10 rounds of the logs the rest of the gifts waited for another day.)
-bool rounds(const std::function<Round()>& round, const std::function<int()>& clean_bag);
+//  `stop_when_full`: the round ends where the bag gets full (it is cleaned up now, and the next round goes on there); otherwise it goes on sending,
+//  and ends there as well when no gifts are sent.
+Round gifts_round(Host& host, bool stop_when_full = false);
+//  A round, and when the bag got full in it: the clean-up, and another round from there.  Returns whether the last round came off.
+//  `round` is told whether the bag is cleaned up when it gets full: not when that is off (`cleaning`), when nothing could go the last time (`clean_bag`
+//  returns how many items went) or after CLEANED_ROUNDS times.  The round after that opens nothing more, but still sends down to the end of the list.
+//  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the daily run has one round for each app: in 10 rounds of the logs the rest
+//  of the gifts waited for another day.  Until 27 December the round with the full bag read on to the end of the list first, 72 to 154 s, and the one after
+//  the clean-up read that same part again.)
+bool rounds(const std::function<Round(bool stop_when_full)>& round, const std::function<int()>& clean_bag, bool cleaning = true);
 
 //  Plays the stories of tests/fixtures/gifts_golden.json.qz (what the Python code did) on the port and says in `report` what went another way.
 //  Returns how many stories went another way.

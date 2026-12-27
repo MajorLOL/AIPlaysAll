@@ -89,12 +89,14 @@ POINTS = [
                 "finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) "
                 "CONTINUE, never a friend request; until the map is there. Any other card that is still there at the "
                 "second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE "
-                "(never its green button, that opens the store), and a card with a round X its X. The page of a "
+                "(never its green button, that opens the store), the Pokémon of a reward ('A mysterious Pokémon has appeared!') "
+                "LATER, and a card with a round X its X. The page of a "
                 "Pokémon that just hatched and the card of a new friendship level have no button: BACK closes them. When "
                 "BACK came too late and the game asks if you want to exit it, the answer is CANCEL.",
         "log": ["daily run: starting ", "restarting Pokémon GO", "news popup at start-up", "startup safety notice",
                 "Weekly Challenge screen at start-up", "Weekly Challenge finished at start-up", "CONTINUE at start-up",
-                "a card of the game is in the way - tapping ", "the page of the hatched Pokémon at start-up",
+                "a card of the game is in the way - tapping ", "the Pokémon of a reward at start-up - tapping LATER",
+                "the page of the hatched Pokémon at start-up",
                 "a new friendship level at start-up", "'Do you want to exit Pokémon GO?' at start-up",
                 "did not reach the map within 100 s"],
         "pictures": ["g_start_unknown"],
@@ -169,7 +171,8 @@ POINTS = [
         "does": "Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, "
                 "VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by "
                 "their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the "
-                "normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass "
+                "normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the Pokémon "
+                "storage is full, a reward that does not fit in it is tried again after two hours. When the GO Pass "
                 "has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a "
                 "reward there is not claimed but named in the log, because the next page of a research can ask for a choice "
                 "that is yours.",
@@ -225,14 +228,16 @@ POINTS = [
                 "are passed by. When the list closes on the way, it is opened again, once in a round; the next "
                 "round goes on where it was lost. "
                 "What was opened and sent today is remembered, so a new start does not visit the same friends again. "
+                "A friend whose gift does not open, or after whom the list is gone, is left alone until the next day. "
                 "A round of the daily run that did not come off (the friend list did not open or was lost, no "
                 "friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found", "gifts: not one friend was read on the list", "gifts: the list showed a gift from ",
                 "gifts: a part of the friend list gave no new name", "gifts: the friend list is gone after ",
-                "gifts: this round did not come off"],
-        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
-                     "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
+                "gifts: this round did not come off", "gifts: it went wrong with "],
+        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_gift_overview",
+                     "g_gift_not_opened", "g_gift_closed", "g_gift_pink",
+                     "g_send_nobutton", "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
                      "g_gifts_not_found"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
