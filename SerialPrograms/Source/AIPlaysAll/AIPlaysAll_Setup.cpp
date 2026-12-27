@@ -136,8 +136,11 @@
 #include "AIPlaysAll_BugReport.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_SwitchPi.h"
+#include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_OldSettings.h"
 #include "Assistant/Assistant_Settings.h"
@@ -2871,6 +2874,11 @@ public:
             const double link_y = sub_y + sub_height(sub) + 40;
             draw_text(painter, T("No board, but a modded Switch?"), 144, link_y, ui_font(26, 600), white(0.85 * a));
             draw_button(canvas, painter, "sysbot", T("Connect it over Wi-Fi with sys-botbase..."), 140, link_y + 40, ButtonKind::LINK, a);
+            //  Nor does one with a Raspberry Pi beside it, which plays a Pro
+            //  Controller over Bluetooth (NetPage "switchpi"). For the first
+            //  Switch too: that is what its library is made for.
+            draw_text(painter, T("No board, but a Raspberry Pi?"), 144, link_y + 124, ui_font(26, 600), white(0.85 * a));
+            draw_button(canvas, painter, SWITCH_PI_CODE, T("Use it as the controller (experimental)..."), 140, link_y + 164, ButtonKind::LINK, a);
         }
         if (m_virtual_pad){
             //  What this computer plays (a stream, or a game on it) can have a
@@ -2909,6 +2917,9 @@ public:
             m_menu.close();
             canvas.result().board = "sysbot";
             canvas.go_net("sysbot");
+        }else if (id == SWITCH_PI_CODE && m_sysbot){
+            m_menu.close();
+            canvas.go_net(SWITCH_PI_CODE);
         }else if (id == VIRTUAL_PAD_CODE && m_virtual_pad){
             m_menu.close();
             canvas.go_net(VIRTUAL_PAD_CODE);
@@ -4614,8 +4625,10 @@ private:
                     const double width = draw_chip(painter, text, right, row.center().y(), kind, a, 19, 34, pad);
                     right -= width + 12;
                 }
-                if (right - row.left() - 160 >= 60){
-                    draw_elided(painter, port.description, row.left() + 150, row.center().y(), right - row.left() - 160, ui_font(22, 500), white(0.58 * a));
+                //  ("COM4" is short, but not "/dev/cu.usbmodem5A4B0123451".)
+                const double after = std::max(150.0, 20 + QFontMetricsF(ui_font(28, 700)).horizontalAdvance(port.name) + 16);
+                if (right - row.left() - after - 10 >= 60){
+                    draw_elided(painter, port.description, row.left() + after, row.center().y(), right - row.left() - after - 10, ui_font(22, 500), white(0.58 * a));
                 }
                 y += 66;
             }
@@ -4688,6 +4701,13 @@ private:
 
     static bool windows_host(){
 #ifdef Q_OS_WIN
+        return true;
+#else
+        return false;
+#endif
+    }
+    static bool mac_host(){
+#ifdef Q_OS_MACOS
         return true;
 #else
         return false;
@@ -4828,6 +4848,14 @@ private:
             draw_button(canvas, painter, "get_tool", T("How to get esptool"), x + width - button_width(T("How to get esptool"), ButtonKind::LINK), y + 8, ButtonKind::LINK, a);
         }
         draw_button(canvas, painter, "flash", T("Flash now"), x, by, ButtonKind::PRIMARY, a, blocker == Block::NONE);
+        if (mac_host() && blocker == Block::NO_TOOL){
+            //  The package for Windows has esptool in it, the one for a Mac not.
+            const QFont font = ui_font(22, 500);
+            const QStringList lines = wrap_text(font, T("On a Mac: install Homebrew (brew.sh), type brew install esptool in Terminal, and open this page again."), width);
+            for (int c = 0; c < lines.size(); c++){
+                draw_text(painter, lines[c], x + 4, by + 78 + c * 30, font, white(0.6 * a));
+            }
+        }
     }
 
     QString failure_text() const{
@@ -5905,55 +5933,6 @@ QString g_test_lost_board;
 qint64 g_test_ahead_ms = 0;
 qint64 restart_clock(){
     return QDateTime::currentMSecsSinceEpoch() + g_test_ahead_ms;
-}
-
-//  The colour bars that many capture cards show when no HDMI signal comes in
-//  (the USB3 Video dongles: white, yellow, cyan, green, magenta, red, blue,
-//  black; the 7 bars of SMPTE without the black). Frames come, so the page
-//  said "Live"; but the console sends nothing (off, cable, or a dock without
-//  enough power). Each bar is sampled in its middle, over the upper half.
-bool looks_like_color_bars(const QImage& image){
-    if (image.isNull() || image.width() < 64 || image.height() < 32){
-        return false;
-    }
-    //  Per channel: 1 = high, 0 = low; -1 = a channel in between or a bar that is not one colour.
-    const auto pattern = [&](double x0, double x1) -> int{
-        int found = -2;
-        for (double fy : {0.15, 0.30, 0.45}){
-            for (double fx : {0.25, 0.50, 0.75}){
-                const int x = std::clamp((int)(image.width() * (x0 + (x1 - x0) * fx)), 0, image.width() - 1);
-                const int y = std::clamp((int)(image.height() * fy), 0, image.height() - 1);
-                const QRgb rgb = image.pixel(x, y);
-                int bits = 0;
-                for (int channel : {qRed(rgb), qGreen(rgb), qBlue(rgb)}){
-                    bits <<= 1;
-                    if (channel >= 150){
-                        bits |= 1;
-                    }else if (channel > 90){
-                        return -1;
-                    }
-                }
-                if (found == -2){
-                    found = bits;
-                }else if (found != bits){
-                    return -1;
-                }
-            }
-        }
-        return found;
-    };
-    //  RGB as bits: white 7, yellow 6, cyan 3, green 2, magenta 5, red 4, blue 1, black 0.
-    const auto matches = [&](const std::vector<int>& bars){
-        const int n = (int)bars.size();
-        int same = 0;
-        for (int i = 0; i < n; i++){
-            if (pattern((double)i / n, (double)(i + 1) / n) == bars[i]){
-                same++;
-            }
-        }
-        return same >= n - 1;
-    };
-    return matches({7, 6, 3, 2, 5, 4, 1, 0}) || matches({7, 6, 3, 2, 5, 4, 1});
 }
 
 class LiveInput{
@@ -14465,8 +14444,9 @@ private:
 //  The consoles over the network: the Wii U, the Vita and the 3DS. No board:
 //  a page with the steps on the console, its address (the Vita: its token as
 //  well) and a test of the connection (AIPlaysAll_NetConsoles.h). The other
-//  ways without a board have the same page: a modded Switch, and a virtual
-//  controller on this computer (AIPlaysAll_VirtualPadSetup.h).
+//  ways without a board have the same page: a modded Switch, a Raspberry Pi as
+//  the controller (AIPlaysAll_SwitchPiSetup.h), and a virtual controller on
+//  this computer (AIPlaysAll_VirtualPadSetup.h).
 //  ---------------------------------------------------------------------
 
 struct NetStep{
@@ -14562,6 +14542,27 @@ const NetSpec& net_spec(const QString& route, const QString& console){
             {"Atmosphere's documentation", "https://github.com/Atmosphere-NX/Atmosphere"},
         },
     };
+    //  A Raspberry Pi as the wireless controller of the Switch (SwitchPi/ of
+    //  the repository). Picked on the page of the boards of the Switch.
+    static const NetSpec SWITCH_PI{
+        "Play with a Raspberry Pi",
+        "The Raspberry Pi becomes a wireless Pro Controller of the Switch, with its own Bluetooth. No board, and the Switch needs no modification. Experimental: not tried with a Raspberry Pi and a Switch yet.",
+        "Address of the Raspberry Pi", "192.168.1.90",
+        "On the Raspberry Pi and the Switch",
+        {
+            {"On a Raspberry Pi with Bluetooth (a 3 or newer, or a Zero 2 W) and Raspberry Pi OS 12 or newer, download AIPlaysAll:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll"},
+            {"Install SwitchPi. At its end it shows the address and the token to type here:", "sudo sh AIPlaysAll/SwitchPi/install.sh"},
+            {"Put the Pi close to the Switch. On the Switch, open Controllers and then Change Grip/Order: the first time they pair there. Later the Pi calls the Switch by itself.", nullptr},
+            {"A program without a controller takes the Pi by itself. In another one, pick TCP: Raspberry Pi (NXBT) in the first dropdown. The picture still comes through the capture card.", nullptr},
+        },
+        "The wired ESP32-S3 stays the quickest. An ESP32 or a Pico W costs less than a Raspberry Pi and keeps better time: use the Pi when you have one already, and not for precise timing such as RNG.",
+        true,
+        nullptr,
+        {
+            {"More about SwitchPi", "https://github.com/MajorLOL/AIPlaysAll/blob/main/SwitchPi/README.md"},
+            {"About NUXBT, which it uses", "https://github.com/hannahbee91/nuxbt"},
+        },
+    };
     //  A controller without hardware on this computer (AIPlaysAll_VirtualPad.h).
     //  Picked on the page of the boards of a console that this computer plays.
     auto virtual_pad = [](const char* how_to_play){
@@ -14591,13 +14592,16 @@ const NetSpec& net_spec(const QString& route, const QString& console){
     if (route == VIRTUAL_PAD_CODE){
         return console == "psremote" ? PAD_PS_REMOTE : console == "xboxremote" ? PAD_XBOX_REMOTE : PAD_STEAM;
     }
+    if (route == SWITCH_PI_CODE){
+        return SWITCH_PI;
+    }
     return route == "sysbot" ? SYSBOT : route == "vita" ? VITA : route == "3ds" ? N3DS : WIIU;
 }
 
 class NetPage : public Page{
 public:
     //  "route": what was picked on the page of the boards ("sysbot" for a modded
-    //  Switch, "virtualpad"); empty: the console that was picked.
+    //  Switch, "switchpi", "virtualpad"); empty: the console that was picked.
     NetPage(Canvas& canvas, const QString& route)
         : m_canvas(&canvas)
         , m_picked(canvas.console_code())
@@ -14612,12 +14616,14 @@ public:
         const SetupResult& result = canvas.result();
         //  What was typed before (the page is opened again) wins over what was kept.
         const QString kept = m_console == "vita" ? request.vita_host : m_console == "3ds" ? request.n3ds_host
-            : m_console == "sysbot" ? request.sysbot_host : request.wiiu_host;
+            : m_console == "sysbot" ? request.sysbot_host : m_console == SWITCH_PI_CODE ? request.switch_pi_host : request.wiiu_host;
         m_host = make_field(result.net_console == m_console ? result.net_host : kept, QString::fromLatin1(m_spec.placeholder));
         if (m_spec.token){
-            m_token = make_field(QString(), request.vita_token_kept
+            m_token = make_field(QString(), token_kept()
                 ? T("Kept already: leave it empty to keep it")
-                : T("The 64 characters of token.txt on the Vita"));
+                : m_console == SWITCH_PI_CODE
+                    ? T("The installation on the Pi shows it at its end.")
+                    : T("The 64 characters of token.txt on the Vita"));
             m_token->setEchoMode(QLineEdit::Password);
         }
         canvas.set_focus_id(m_host->text().isEmpty() ? QString("continue") : QString("net-test"));
@@ -14793,7 +14799,7 @@ public:
     }
     virtual QString state() const override{
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
-        const QString token = m_token == nullptr ? "no" : !m_token->text().isEmpty() ? "set" : m_canvas->request().vita_token_kept ? "kept" : "none";
+        const QString token = m_token == nullptr ? "no" : !m_token->text().isEmpty() ? "set" : token_kept() ? "kept" : "none";
         //  "lowest": where the lowest panel ends; the buttons begin at 950.
         return QString("console=%1;host=%2;token=%3;steps=%4;lowest=%5;test=%6;message=%7")
             .arg(m_console, host(), token, QString::number(m_spec.steps.size()), QString::number((int)std::ceil(m_lowest)), QString(test), m_message);
@@ -14801,7 +14807,11 @@ public:
 
 private:
     bool instead_of_board() const{
-        return m_console == "sysbot" || m_console == VIRTUAL_PAD_CODE;
+        return m_console == "sysbot" || m_console == SWITCH_PI_CODE || m_console == VIRTUAL_PAD_CODE;
+    }
+    bool token_kept() const{
+        const SetupRequest& request = m_canvas->request();
+        return m_console == SWITCH_PI_CODE ? request.switch_pi_token_kept : request.vita_token_kept;
     }
     //  What was typed; without an address, the console that it is for.
     QString host() const{
@@ -14914,9 +14924,9 @@ private:
             canvas.end_installation();
             return;
         }
-        //  (sys-botbase takes the place of the board only: the picture of the
-        //  Switch still comes from a capture card.)
-        const QString route = m_console == "sysbot" ? m_console : QString();
+        //  (sys-botbase and a Raspberry Pi take the place of the board only: the
+        //  picture of the Switch still comes from a capture card.)
+        const QString route = instead_of_board() ? m_console : QString();
         canvas.end_board([&canvas, route]{ canvas.go_net(route); });
     }
 
@@ -15912,7 +15922,9 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
         mark_instance_window(this);
     }
     setWindowTitle(m_request.overview ? "AIPlaysAll - Installations" : "AIPlaysAll");
-    m_app_folder = QCoreApplication::applicationDirPath();
+    //  Not the folder of the program file: inside AIPlaysAll.app (macOS) and an
+    //  AppImage there is no Firmware folder, that is next to it.
+    m_app_folder = QDir::cleanPath(this_program_folder());
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
@@ -20170,9 +20182,9 @@ int run_setup_test(QApplication& application, const QString& folder){
     save(canvas, folder, "setup-13-s3-no-port");
     checker.check(canvas.has_hit("driver_cp210x") && canvas.has_hit("driver_ch340") && canvas.has_hit("devmgr"), "no port: the drivers and the Device Manager are offered");
     canvas.click("driver_cp210x");
-    checker.check(canvas.last_url().contains("CP210x"), "the CP210x driver link");
+    checker.check(canvas.last_url() == driver_url("CP210x"), "the CP210x driver link");
     canvas.click("driver_ch340");
-    checker.check(canvas.last_url().contains("ch340"), "the CH340 driver link");
+    checker.check(canvas.last_url() == driver_url("CH340"), "the CH340 driver link");
     canvas.click("devmgr");
     checker.check(canvas.device_manager_opened(), "the Device Manager button");
     {
@@ -20200,8 +20212,13 @@ int run_setup_test(QApplication& application, const QString& folder){
             {"USB\\VID_1A86&PID_7523\\2", 28, ""}, {"USB\\VID_10C4&PID_EA70&MI_00\\3", 28, ""}
         }) == "CH340:CH340 CP210x:CP210x", "two kinds of boards: each driver once");
         for (const char* driver : {"CP210x", "CH340", "CH343"}){
-            checker.check(driver_url(driver).startsWith("https://"), QString("the driver %1 has a link").arg(driver));
+            for (bool mac : {false, true}){
+                checker.check(driver_url(driver, mac).startsWith("https://"), QString("the driver %1 has a link").arg(driver));
+            }
+            checker.check(driver_url(driver, false) != driver_url(driver, true), QString("the driver %1 has one for a Mac").arg(driver));
         }
+        checker.check(driver_url("CP210x", false).contains("CP210x") && driver_url("CH340", false).contains("ch340") && driver_url("CH343", false).contains("CH343SER"),
+            "each driver its own link");
     }
     {
         //  The step says so, with the button of that driver only.
@@ -20221,7 +20238,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         plug_in({{"USB\\VID_1A86&PID_55D4\\5", 28, ""}});
         checker.check(canvas.has_hit("driver_ch343") && !canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_cp210x"), "a CH9102 without a driver: the CH343 driver");
         canvas.click("driver_ch343");
-        checker.check(canvas.last_url().contains("CH343SER"), "the CH343 driver link");
+        checker.check(canvas.last_url() == driver_url("CH343"), "the CH343 driver link");
         plug_in({});
         checker.check(canvas.has_hit("driver_cp210x") && canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_ch343"), "nothing found: both drivers again");
     }
@@ -21603,7 +21620,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             s2_canvas.click("continue");
             s2_canvas.wait(2.8);
             checker.check(
-                s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot") && !s2_canvas.has_hit(VIRTUAL_PAD_CODE),
+                s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot") && !s2_canvas.has_hit(SWITCH_PI_CODE) && !s2_canvas.has_hit(VIRTUAL_PAD_CODE),
                 "the Switch 2 has no way without a board (no custom firmware)"
             );
 
@@ -21683,6 +21700,97 @@ int run_setup_test(QApplication& application, const QString& folder){
         sb_canvas.wait(2.8);
         checker.check(kept.size() == 1 && kept[0] == "sysbot|192.168.7.30:6000|", "the address is kept (" + kept.join(",") + ")");
         checker.check(sb_canvas.result().board == "sysbot" && sb_canvas.result().board_done && sb_canvas.result().console_code == "switch", "the answer: the Switch, with sys-botbase");
+    }
+
+    //  ---- a Raspberry Pi as the controller of the Switch (the same page, with
+    //  a token)
+    {
+        QStringList kept;
+        SetupRequest pi_request;
+        pi_request.ask_console = true;
+        pi_request.ask_board = true;
+        pi_request.console_code = "switch";
+        pi_request.games = test_games_with_consoles();
+        pi_request.net_check = [](const QString& console_code, const QString& host, const QString& token, QString& message){
+            if (token != "abcd-efgh-jkmn-pqrs-tuvw"){
+                //  The longest answer, to see that it fits.
+                const SwitchPi::ProblemText text = SwitchPi::problem_text({SwitchPi::Problem::NOT_THE_PI, ""}, SwitchPi::Address{"192.168.107.131", 51220});
+                message = text.what + "\n" + text.advice;
+                return false;
+            }
+            message = console_code + " " + host + " " + token;
+            return true;
+        };
+        pi_request.net_keep = [&kept](const QString& console_code, const QString& host, const QString& token, QString& error){
+            (void)error;
+            kept << console_code + "|" + host + "|" + token;
+            return true;
+        };
+        Canvas pi_canvas(pi_request, true);
+        pi_canvas.resize(1280, 720);
+        QEventLoop pi_loop;
+        pi_canvas.start(&pi_loop);
+        pi_canvas.show();
+        pi_canvas.wait(2.5);
+        pi_canvas.click("continue");
+        pi_canvas.wait(2.8);
+        checker.check(pi_canvas.page_name() == "board" && pi_canvas.has_hit(SWITCH_PI_CODE), "the Switch's boards offer a Raspberry Pi");
+        const QString before = current_language_code();
+        for (const char* code : {"en", "nl"}){
+            preview_language(code);
+            pi_canvas.wait(0.2);
+            save(pi_canvas, folder, QString("setup-67-board-switchpi-") + code);
+        }
+        preview_language(before);
+        pi_canvas.wait(0.2);
+        pi_canvas.click(SWITCH_PI_CODE);
+        pi_canvas.wait(2.8);
+        checker.check(pi_canvas.page_name() == "net" && pi_canvas.page_state().startsWith("console=switchpi;host=;token=none"), "which is the page of the Raspberry Pi (" + pi_canvas.page_state().left(80) + ")");
+        pi_canvas.click("net-link:0");
+        checker.check(pi_canvas.last_url().endsWith("/SwitchPi/README.md"), "with a link to what it is");
+        auto test_pi = [&](const char* token, const char* result){
+            const bool typed = pi_canvas.set_field("host", "192.168.7.31") && pi_canvas.set_field("token", token);
+            //  (The button works from the first picture with an address.)
+            pi_canvas.wait(0.2);
+            pi_canvas.click("net-test");
+            for (int c = 0; c < 80 && pi_canvas.page_state().contains("test=running"); c++){
+                QThread::msleep(50);
+                pi_canvas.wait(0.1);
+            }
+            pi_canvas.wait(0.3);
+            return typed && pi_canvas.page_state().contains("token=set") && pi_canvas.page_state().contains(result);
+        };
+        //  With a wrong token and with the right one, in every language: it ends
+        //  above its buttons.
+        for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
+            preview_language(code);
+            const bool keep_picture = QString(code) == "en" || QString(code) == "nl";
+            for (const bool right : {false, true}){
+                const bool tested = right ? test_pi("abcd-efgh-jkmn-pqrs-tuvw", "test=ok") : test_pi("abcd", "test=failed");
+                (void)pi_canvas.picture();
+                const int lowest = pi_canvas.page_state().section(";lowest=", 1).section(';', 0, 0).toInt();
+                checker.check(
+                    tested && current_language_code() == code && lowest > 0 && lowest <= 944,
+                    QString("the page of the Raspberry Pi in \"") + code + "\", with the " + (right ? "right" : "wrong") + " token (" + QString::number(lowest) + ")"
+                );
+                if (keep_picture){
+                    save(pi_canvas, folder, QString("setup-67-net-switchpi-") + code + (right ? "" : "-failed"));
+                }
+            }
+        }
+        preview_language(before);
+        checker.check(test_pi("abcd-efgh-jkmn-pqrs-tuvw", "test=ok"), "the address and the token are typed, and tested");
+        save_preview(pi_canvas, folder, "preview-net-switchpi");
+        pi_canvas.click("back");
+        pi_canvas.wait(2.8);
+        checker.check(pi_canvas.page_name() == "board", "Back leads to the boards");
+        pi_canvas.click(SWITCH_PI_CODE);
+        pi_canvas.wait(2.8);
+        checker.check(pi_canvas.set_field("token", "abcd-efgh-jkmn-pqrs-tuvw"), "the token is typed again");
+        pi_canvas.click("continue");
+        pi_canvas.wait(2.8);
+        checker.check(kept.size() == 1 && kept[0] == "switchpi|192.168.7.31|abcd-efgh-jkmn-pqrs-tuvw", "both are kept (" + kept.join(",") + ")");
+        checker.check(pi_canvas.result().board == SWITCH_PI_CODE && pi_canvas.result().board_done && pi_canvas.result().console_code == "switch", "the answer: the Switch, with a Raspberry Pi");
     }
 
     //  ---- a virtual controller on this computer, in place of a board (the

@@ -229,8 +229,9 @@ struct MissingDriver{
 };
 //  The boards among the devices that have no driver, each driver once.
 std::vector<MissingDriver> missing_drivers(const std::vector<UsbDevice>& devices);
-//  Where such a driver is downloaded.
+//  Where such a driver is downloaded, for this computer.
 QString driver_url(const QString& driver);
+QString driver_url(const QString& driver, bool mac);
 //  The USB devices that are plugged in now and have a chip of a board that
 //  needs a driver. Windows only, elsewhere none. It asks the system: not for
 //  the thread of the interface.

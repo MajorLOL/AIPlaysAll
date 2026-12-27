@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: das Board an einem Mac einrichten.",
+ "@quality": "machine translation",
+ "On a Mac: install Homebrew (brew.sh), type brew install esptool in Terminal, and open this page again.": "Auf einem Mac: Installiere Homebrew (brew.sh), gib im Terminal brew install esptool ein und öffne diese Seite erneut."
+}

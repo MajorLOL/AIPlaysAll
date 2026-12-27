@@ -8,6 +8,7 @@
 #define PokemonAutomation_GameConsole_MultiConsoleViewer_H
 
 #include "GameConsole/MultiConsolePanel.h"
+#include "AIPlaysAll/AIPlaysAll_SameButtons.h"
 
 namespace PokemonAutomation{
 namespace GameConsole{
@@ -32,6 +33,16 @@ public:
 class MultiConsoleViewer : public MultiConsolePanelInstance{
 public:
     using Descriptor = MultiConsoleViewer_Descriptor;
+
+    //  AIPlaysAll: one keyboard for all of them, when that is switched on.
+    explicit MultiConsoleViewer(MultiConsoleSystemSession& system)
+        : SAME_BUTTONS(system)
+    {
+        PA_ADD_OPTION(SAME_BUTTONS);
+    }
+
+private:
+    AIPlaysAll::SameButtonsOption SAME_BUTTONS;
 };
 
 

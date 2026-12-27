@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: the settings that came later to Farm a Quest of Fate/Grand Order, in this language.",
+ "<b>Which quest:</b><br>Always the one at the top of the list: the same one again and again, or the next one each time, such as the floors of a tower or quests that are only a story. The last two stop when no new quest comes and when the game asks something first. No fruit is eaten for quests without a battle.": "<b>プレイするクエスト：</b><br>いつも一覧の一番上のクエストです。同じクエストをくり返すか、毎回次のクエスト（塔の各階や、ストーリーだけのクエストなど）へ進みます。後の2つは、新しいクエストが出てこないときと、ゲームが先に何かをたずねたときに停止します。戦闘のないクエストでは果実を使いません。",
+ "<b>Stop after current run:</b>": "<b>今の周回が終わったら停止：</b>",
+ "Stop after Current Run": "今の周回が終わったら停止",
+ "Program will stop after current run...": "今の周回が終わったらプログラムを停止します...",
+ "<b>Command Spells for HP:</b><br>How many Command Spells a run of this program may use at most to restore the HP of a Servant. 0: none. After a lost battle none are used.": "<b>HPに使う令呪：</b><br>このプログラムの1回の実行で、サーヴァントのHPの回復に使ってよい令呪の最大数。0：使わない。バトルに負けた後は使いません。",
+ "<b>Restore the HP below:</b><br>At the start of a turn, for the Servant with the least HP, when that is less than this part of them (percent).": "<b>HPを回復する割合：</b><br>ターンの開始時に、HPが一番少ないサーヴァントのHPがこの割合（パーセント）より少なければ回復します。",
+ "<b>Stop in the battle, at wave:</b><br>The program stops at the start of a turn and leaves the battle open, so that you can go on yourself. 0: never.": "<b>バトルの途中で停止するWave：</b><br>プログラムはターンの開始時に停止し、バトルをそのまま残すので、続きを自分でプレイできます。0：停止しない。",
+ "<b>And at this turn of the wave:</b>": "<b>そのWaveの何ターン目で停止するか：</b>",
+ "<b>Parties that take turns:</b><br>1: always the same one. With 3, and party 4 above: 4, 5, 6 and then 4 again. For a tower where Servants get tired.": "<b>交代で使うパーティの数：</b><br>1：いつも同じパーティ。3にして上のパーティを4にすると、4、5、6の順に使い、また4に戻ります。サーヴァントが疲労する塔のための設定です。",
+ "<b>Second class:</b><br>When nobody fits in the class above. The list is updated after the last class.": "<b>2番目のクラス：</b><br>上のクラスに合うサポートがいないとき。一覧は最後のクラスの後で更新されます。",
+ "<b>Third class:</b>": "<b>3番目のクラス：</b>",
+ "<b>Noble Phantasm level:</b><br>The support has at least this one (1 to 5). 1: any.": "<b>宝具レベル：</b><br>サポートの宝具レベルがこれ以上（1～5）。1：指定なし。",
+ "<b>Skills at level 10:</b><br>The numbers of the skills that the support must have at level 10. 1, 3: the first and the third. Empty: any level.": "<b>レベル10のスキル：</b><br>サポートがレベル10で持っていなければならないスキルの番号。1, 3：1番目と3番目。空欄：指定なし。",
+ "<b>Append skills at level 10:</b><br>The same for the append skills (1 to 5). The program looks at them with the game's button Skill Display.": "<b>レベル10のアペンドスキル：</b><br>アペンドスキル（1～5）についても同じです。プログラムはゲームの「スキル表示切替」ボタンで確認します。",
+ "Stop when the bond level of a Servant goes up": "サーヴァントの絆レベルが上がったら停止する"
+}

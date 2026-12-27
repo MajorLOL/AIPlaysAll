@@ -489,6 +489,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackup.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Scrub.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Scrub.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
@@ -708,6 +710,10 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EvTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainerTeam.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainerTeam.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.cpp`
@@ -719,6 +725,12 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerSession.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerSession.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngCalibration.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.cpp`
@@ -763,6 +775,18 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntSpecies.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntSpecies.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntWalk.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntWalk.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RockSmashSpots.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RockSmashSpots.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SafariSpots.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SafariSpots.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-RockSmash.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-RockSmash.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SafariZone.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SafariZone.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.cpp`
@@ -775,6 +799,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SummaryReport.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SummaryReport.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.cpp`
@@ -854,6 +880,10 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.cpp`
@@ -867,6 +897,29 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntRoute.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntRoute.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntSession.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntSession.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_HuntRouteCheck.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-RockSmash.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-RockSmash.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.cpp`
@@ -1234,6 +1287,34 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## Wake or Restart the Switch, and the setup of the board on a Mac (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp`, `AIPlaysAll_WakeOrRestart.h`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Messages on the video (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp`, `AIPlaysAll_VideoMessages.h`, `AIPlaysAll_VideoMessages_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the setting), `ProgramSession.cpp` (the error that a program stops with)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayOption.cpp`, `VideoOverlayOption.h` (`log_turned_off`), `VideoOverlaySession.cpp`, `VideoOverlaySession.h` (rows, the color of a line without one)
+- M `SerialPrograms/Source/GameConsole/ConsoleHandle.cpp`, `SerialPrograms/Source/GameConsole/UI/CommandRowWidget.cpp` (the levels in the menu *Overlays*)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Typewriter: Japanese kana and a Japanese keyboard (27 December 2026)
+
+- M `SerialPrograms/Source/ControllerInput/Keyboard/KeyboardHidButtons.h`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter.cpp`, `NintendoSwitch_Typewriter.h`, `NintendoSwitch_Typewriter_Tests.cpp`, `NintendoSwitch_Typewriter_Tests.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.cpp`, `NintendoSwitch_TypewriterJapanese.h`, `NintendoSwitch_TypewriterJapanese_Tests.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Pokémon HOME: what is missing from the living dex (27 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex.cpp`, `PokemonHome_BoxSorterLivingDex.h`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/PokemonHome_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp`, `PokemonHome_LivingDexReport.h`, `PokemonHome_LivingDexReportFiles.cpp`, `PokemonHome_LivingDexReport_Tests.cpp`, `PokemonHome_LivingDexReport_Tests.h`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A wireless board for the Switch 2 (26 December 2026)
 
 - A `.github/workflows/switch2-wireless.yml`
@@ -1254,6 +1335,33 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A Raspberry Pi as the controller of a Switch 1 (27 December 2026)
+
+- A `.github/workflows/switch-pi.yml`
+- A `SwitchPi/` (`aiplaysall_switch_pi.py`, `install.sh`, `aiplaysall-switch-pi.service`, `requirements.txt`, `README.md`, and the tests)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchPi.cpp`, `AIPlaysAll_SwitchPi.h`, `AIPlaysAll_SwitchPiController.*`, `AIPlaysAll_SwitchPiSelector.*`, `AIPlaysAll_SwitchPiSetup.*`, `AIPlaysAll_SwitchPi_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The same buttons on several Switches (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp`, `AIPlaysAll_SameButtons.h`, `AIPlaysAll_MacroSeveral.cpp`, `AIPlaysAll_MacroSeveral.h`
+- M `SerialPrograms/Source/GameConsole/Panels/GameConsole_MultiConsoleViewer.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.cpp`, `ConsoleSystemSession.h` (`on_focus_out()`, `release_held_input()`)
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Trading boxes with a link code in Scarlet/Violet and Legends: Z-A (27 December 2026)
+
+- A `SerialPrograms/Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.*`, `NintendoSwitch_LinkTradeWords.*`, `NintendoSwitch_LinkTradePrograms.*`, `NintendoSwitch_LinkTrade_Tests.*`
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.*`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.*`, `PokemonSV_BoxTradeWithCode.*`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.*`, `PokemonLZA_BoxTradeWithCode.*`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.*`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.*`, `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## One working memory for the AI models (23 December 2026)
 
@@ -1624,8 +1732,8 @@ AIPlaysAll's own:
 ## Fate/Grand Order on the Android phone (25 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/FateGrandOrder/` (`FateGrandOrder.cpp`, `FateGrandOrder.h`, `FateGrandOrder_Bot.cpp`, `FateGrandOrder_Bot.h`, `FateGrandOrder_Command.cpp`, `FateGrandOrder_Command.h`, `FateGrandOrder_PictureList.cpp`, `FateGrandOrder_Places.h`, `FateGrandOrder_Tests.cpp`, `FateGrandOrder_Tests.h`, `FateGrandOrder_Vision.cpp`, `FateGrandOrder_Vision.h`)
-- A `SerialPrograms/Source/AIPlaysAll/Licenses/FGA-MIT.txt`
-- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/fate-grand-order.json`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/FGA-MIT.txt`, `FGA-Modified-MIT.txt` (27 December 2026)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/fate-grand-order.json`, `fate-grand-order-more.json` (27 December 2026)
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_PhoneGame.cpp`

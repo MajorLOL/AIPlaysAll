@@ -91,6 +91,7 @@ GiftReset::GiftReset()
     PA_ADD_OPTION(TARGET);
     PA_ADD_STATIC(PARTY_SETUP);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(SUMMARY);
     PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -506,6 +507,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
             AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "GiftReset");
+            SUMMARY.send(env, context, NOTIFICATION_SHINY);
             break;
         }else{
             env.log("Pokemon is not shiny.");

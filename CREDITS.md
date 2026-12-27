@@ -76,6 +76,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA), commit `dab8df3b`, MIT, Copyright (c) 2017 Jerry Ho 何建霖 (`FGA-MIT.txt`). Written anew in C++ from its Kotlin (the module `scripts`: the places on the screen, the order of the steps, the skill command and the card priority) in `AIPlaysAll/FateGrandOrder`. The pictures of the buttons and of the supports are not here: a program downloads them from that commit the first time, each with a check that it is the right file. They show parts of the game and belong to its owners; FGA's license is for FGA's own work. The list of their names and SHA-256, which also gives the names of the Servants and Craft Essences to choose from, is in `FateGrandOrder_PictureList.cpp`.
 
+- **FGA-Modified**: where the list of supports of Fate/Grand Order shows the levels of the append skills and of the Noble Phantasm
+
+  From [puruuun/FGA-Modified](https://github.com/puruuun/FGA-Modified), commit `4333ddb9`, a version of FGA, MIT, Copyright (c) 2017 Jerry Ho 何建霖, Copyright (c) 2026 puruuun (`FGA-Modified-MIT.txt`). Taken over in `FateGrandOrder_Places.h` and `FateGrandOrder_Bot.cpp`: the places of `SupportSkillLayout.kt` and `SupportNpLayout.kt`, and how `SupportSkillDisplay.kt` goes through the button Skill Display. None of its pictures is here or downloaded: its example pictures were used once, to check what the program recognises.
+
 - **Poke-Controller Modified Extension**: what the control boards for the buttons of a 3DS or DS take
 
   From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
@@ -173,6 +177,7 @@ And projects that you install yourself, each only for the console or the way of 
 | **Project** | **What for** | **License** |
 | --- | --- | --- |
 | [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5) | A virtual controller on this computer, to play without a board | GPL 3.0 |
+| [NUXBT](https://github.com/hannahbee91/nuxbt) 3.3.8 by Hannah Brown, the maintained successor of [NXBT](https://github.com/Brikwerk/nxbt) by Reece Walsh | A Raspberry Pi as the controller of a Switch. The installer in [SwitchPi](SwitchPi/README.md) gets it from PyPI, on your own Pi | MIT |
 | [OGX-Mini](https://github.com/wiredopposite/OGX-Mini) by wiredopposite and [OGX-Mini-2026](https://github.com/MegaCadeDev/OGX-Mini-2026) by MegaCadeDev | The original Xbox and the PlayStation Classic; the Xbox 360 | MIT for the wired builds |
 | [BlueRetro](https://github.com/darthcloud/BlueRetro) by darthcloud | PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast | Apache 2.0 |
 | [chiaki-ng](https://github.com/streetpea/chiaki-ng) by streetpea | Remote Play of the PS4 and PS5 | AGPL 3.0 |

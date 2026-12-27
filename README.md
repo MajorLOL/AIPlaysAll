@@ -96,6 +96,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [A calculated shiny](docs/SWSH-SHINY-RNG.md) | Sword and Shield: a shiny worked out instead of waited for, on a Switch without changes |
 | [The emulator](mGBA/README.md) | The built-in mGBA, mGBA on its own, and AI Comparison (which AI plays FireRed best) |
 | [A wireless Switch 2 board](Switch2Wireless/README.md) and [waking a Switch 2](SwitchWake/README.md) | The two small firmwares of AIPlaysAll's own |
+| [A Raspberry Pi as the controller of a Switch](SwitchPi/README.md) | For who has a Pi and no board (experimental) |
 | [Repairs for new screens](docs/RECOGNITION.md) | How a changed screen of Pokémon GO is repaired without a new build, and how to make such a repair |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [The AI in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The AI Assistant and AI Plays, and what the AI may and may not do |

@@ -1,0 +1,5 @@
+{
+ "<b>Copies to keep of each game:</b><br>The oldest go first.": "<b>每个游戏保留的副本数：</b><br>最旧的先删除。",
+ "<b>Copy the save every so many hours:</b><br>Only of a game in the built-in mGBA, and only when the save changed; the list of your runs is copied with it. The copies are in the folder SaveBackups. 0: no copies.": "<b>每隔这么多小时复制一次存档：</b><br>只针对内置 mGBA 里的游戏，并且只在存档有变化时复制；运行记录也会一起复制。副本在 SaveBackups 文件夹里。0：不复制。",
+ "Copies of the Save (built-in mGBA)": "存档副本（内置 mGBA）"
+}

@@ -1495,6 +1495,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Inference/NintendoSwitch_DateChangeDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.h
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.cpp
@@ -1560,6 +1562,14 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.h
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.cpp
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp
@@ -1588,6 +1598,9 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter.h
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.h
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.cpp
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.h
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese_Tests.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterTextMapping.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterTextMapping.h
     Source/PanelLists.cpp
@@ -1779,6 +1792,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSeveral.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSeveral.h
     Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroShare.h
     Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp
@@ -1810,6 +1825,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RunHealth.h
     Source/AIPlaysAll/AIPlaysAll_RunStats.cpp
     Source/AIPlaysAll/AIPlaysAll_RunStats.h
+    Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp
+    Source/AIPlaysAll/AIPlaysAll_SaveBackup.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp
@@ -2048,6 +2065,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Language.h
     Source/AIPlaysAll/AIPlaysAll_LetGo.cpp
     Source/AIPlaysAll/AIPlaysAll_LetGo.h
+    Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp
+    Source/AIPlaysAll/AIPlaysAll_SameButtons.h
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.cpp
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.h
     Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp
@@ -2095,6 +2114,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h
     Source/AIPlaysAll/AIPlaysAll_Usage.cpp
     Source/AIPlaysAll/AIPlaysAll_Usage.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
@@ -2103,6 +2125,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
     Source/AIPlaysAll/AIPlaysAll_Watch.h
     Source/AIPlaysAll/AIPlaysAll_Forza.cpp
@@ -2136,6 +2160,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PreciseWait.h
     Source/AIPlaysAll/AIPlaysAll_StatePlayer.cpp
     Source/AIPlaysAll/AIPlaysAll_StatePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiController.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiController.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSelector.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSelector.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSetup.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSetup.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Viiper.cpp
     Source/AIPlaysAll/AIPlaysAll_Viiper.h
     Source/AIPlaysAll/AIPlaysAll_VirtualPad.cpp
@@ -2864,6 +2897,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_ItemDuplication.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainerTeam.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainerTeam.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.cpp
@@ -2875,6 +2912,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerSession.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerSession.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_VsSeekerTrainer_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.cpp
@@ -2961,6 +3004,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntSpecies.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntSpecies.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntWalk.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_HuntWalk.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryRunAway.cpp
@@ -2969,16 +3016,26 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RockSmashSpots.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RockSmashSpots.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SafariSpots.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SafariSpots.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-RockSmash.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-RockSmash.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SafariZone.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SafariZone.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SummaryReport.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SummaryReport.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.h
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.cpp
@@ -3058,6 +3115,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReportFiles.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.h
     Source/VideoGames/PokemonHome/Programs/TestPrograms/PokemonHome_ReadSummaryScreen.cpp
@@ -3519,6 +3581,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_OverworldWatcher.h
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.cpp
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_BoxTradeWithCode.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_BoxTradeWithCode.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.cpp
@@ -3569,12 +3635,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_SummaryDetector.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.h
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h
+    Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.cpp
+    Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.h
     Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp
@@ -3604,18 +3674,41 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryWalk.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryWalk.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.cpp
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntRoute.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntRoute.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntSession.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntSession.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_HuntRouteCheck.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryReset.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Deoxys.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Deoxys.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-RockSmash.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-RockSmash.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.cpp
@@ -4051,6 +4144,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraSelfFarmer.h
     Source/VideoGames/PokemonSV/Programs/TestPrograms/PokemonSV_SoundListener.cpp
     Source/VideoGames/PokemonSV/Programs/TestPrograms/PokemonSV_SoundListener.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_BoxTradeWithCode.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_BoxTradeWithCode.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.cpp

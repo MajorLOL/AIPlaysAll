@@ -21,12 +21,18 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QDir>
+#include <QStringList>
 #include <QTemporaryDir>
 #include <QTransform>
+#include <opencv2/imgproc.hpp>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "ComputerPrograms/ComputerProgram.h"
+#include "FateGrandOrder.h"
 #include "FateGrandOrder_Bot.h"
 #include "FateGrandOrder_Tests.h"
 
@@ -105,13 +111,31 @@ public:
             }
         }
     }
-    void fill(const Area& area, int value){
+    //  The same as letters of a color, with a dark edge.
+    void letters(const cv::Mat& mark, Place place, QRgb color){
+        for (int y = 0; y < mark.rows; y += 2){
+            for (int x = 0; x < mark.cols; x += 2){
+                paint(Area{place.x + x * 2, place.y + y * 2, 4, 4}, mark.at<uchar>(y, x) > 0 ? color : qRgb(20, 30, 70));
+            }
+        }
+    }
+    void fill(const Area& area, int value){ paint(area, qRgb(value, value, value)); }
+    void paint(const Area& area, QRgb color){
         const QPoint from = m_layout.pixel(Place{area.x, area.y});
         const QPoint to = m_layout.pixel(Place{area.x + area.width, area.y + area.height});
         for (int y = from.y(); y < to.y(); y++){
             QRgb* line = (QRgb*)m_picture.scanLine(y);
-            std::fill(line + from.x(), line + to.x(), qRgb(value, value, value));
+            std::fill(line + from.x(), line + to.x(), color);
         }
+    }
+    //  The HP of a Servant, 0 to 1, beside its mark.
+    void health(const Places& places, int slot, double part){
+        const Area area = places.servant_mark(slot);
+        const Area mark{(area.x + (area.width - 28) / 2) / 2 * 2, (area.y + (area.height - 24) / 2) / 2 * 2, 28, 24};
+        Area bar = places.health_bar(mark);
+        fill(bar, 8);
+        bar.width = (int)std::lround(bar.width * part);
+        fill(bar, 120);
     }
     //  Everything that was drawn until now is behind a window.
     void dim(){
@@ -137,6 +161,47 @@ private:
     const Layout& m_layout;
     QImage m_picture;
 };
+
+
+//  Something that is written: a pattern that belongs to the words.
+cv::Mat written(const std::string& words){
+    return made_up("written: " + words, 40, 8);
+}
+//  A short word, as letters: there is ink or there is none.
+cv::Mat sign(const std::string& word){
+    cv::Mat ret = made_up("sign: " + word, 24, 8);
+    cv::threshold(ret, ret, 135, 255, cv::THRESH_BINARY);
+    return ret;
+}
+//  What of it is on a picture that has so many pixels for each of FGA's units: what the text finder would give.
+std::vector<PhoneGame::TextLine> read_written(
+    const QImage& picture, const std::vector<std::string>& words, double unit, cv::Mat (*pattern)(const std::string&) = written
+){
+    std::vector<PhoneGame::TextLine> ret;
+    const cv::Mat gray = gray_of(picture);
+    const cv::Size size((int)std::lround(gray.cols / unit / 2), (int)std::lround(gray.rows / unit / 2));
+    for (const std::string& one : words){
+        const cv::Mat mark = pattern(one);
+        if (gray.empty() || size.width < mark.cols || size.height < mark.rows){
+            continue;
+        }
+        cv::Mat half;
+        cv::resize(gray, half, size, 0, 0, cv::INTER_AREA);
+        cv::Mat scores;
+        cv::matchTemplate(half, mark, scores, cv::TM_CCOEFF_NORMED);
+        double score = 0;
+        cv::Point at;
+        cv::minMaxLoc(scores, nullptr, &score, nullptr, &at);
+        if (score >= 0.8){
+            const QRect box(
+                (int)std::lround(at.x * 2 * unit), (int)std::lround(at.y * 2 * unit),
+                (int)std::lround(mark.cols * 2 * unit), (int)std::lround(mark.rows * 2 * unit)
+            );
+            ret.push_back(PhoneGame::TextLine{QString::fromStdString(one), 0.95, box});
+        }
+    }
+    return ret;
+}
 
 
 //  ---- The game that is made up
@@ -185,12 +250,33 @@ struct GameSetup{
     double lost_fruit = 0;              //  so many seconds after OK the connection is lost
     double story = 0;                   //  a story that is over by itself
     bool order_change = false;          //  the third skill of the Master
+    std::array<double, 3> health{1, 1, 1};      //  of the Servants, at the start of the battle
+    //  The window of the Command Spells: what is written there and where, and the question after a tap on it.
+    std::vector<std::pair<std::string, int>> spell_lines{{"Restore a Servant's HP", 480}, {"Fill a Servant's NP", 700}};
+    std::string spell_question = "Use a Command Spell to restore HP?";
+    std::map<SupportClass, std::vector<std::string>> classes;   //  other supports after a tap on a class
+    bool eleven = false;                //  the classes of the supports are smaller, with one more of them
+    int view = 0;                       //  of the skills of the supports: the skills, the append skills or both
+    bool one_view = false;              //  the button for that does nothing
+    bool bond_up = false;               //  the bond level of a Servant goes up
+    int losses = 0;                     //  so many battles are lost
+    //  The quests of a tower, one after the other: "Floor 1". "story: Floor 2" has no battle.
+    std::vector<std::string> floors;
+    double slow_floor = 0;              //  the old one is still there for so long
+    double fade = 0;                    //  the list of quests is dark for so long at first
+    double half_name = 0;               //  and the name of the first quest is not whole for so long
+    bool alone = false;                 //  without a list of supports
+    std::set<int> tired;                //  parties (1 to 15) that the tower does not let go
+    bool question = false;              //  the game asks something before the quest starts
+    bool message = false;               //  or says something, with a button Close
+    double cancel_at = 0;               //  the program is stopped after so many seconds
 };
 
 class MadeUpGame : public PhoneGame::Host{
 public:
     enum class Screen{ QUESTS, AP, AP_ASKED, SUPPORTS, REFRESHED, PARTY, STORY, BATTLE, WINDOW, QUESTION, MASTER, ORDER, SPELLS, SPELL, MOVES,
-        CARDS, LOST, GIVE_UP, GIVEN_UP, CLOSED, RESULT, EXP, DROPS, REWARD, ESSENCE, FRIEND, AGAIN, FULL, NO_ENTRIES, RETRY, CHOSEN, CHOSEN_RETRY, NOTHING };
+        CARDS, LOST, GIVE_UP, GIVEN_UP, CLOSED, RESULT, BOND_UP, EXP, DROPS, REWARD, ESSENCE, FRIEND, AGAIN, FULL, NO_ENTRIES, RETRY, CHOSEN, CHOSEN_RETRY,
+        ASKED, MESSAGE, TIRED, NOTHING };
 
     explicit MadeUpGame(GameSetup setup, Screen start = Screen::QUESTS)
         : m_setup(std::move(setup))
@@ -202,6 +288,9 @@ public:
         , m_black(empty_screen(Layout(m_setup.width, m_setup.height, m_setup.strip + 60, 40), m_setup.width, m_setup.height))
         , m_screen(start)
         , m_ap(m_setup.ap_battles)
+        , m_view(m_setup.view)
+        , m_health(m_setup.health)
+        , m_losses(m_setup.losses)
     {
         if (m_setup.used >= 0){
             m_used.insert(m_setup.used);
@@ -226,13 +315,25 @@ public:
 
     virtual double now() override{ return clock; }
     virtual void wait(int msec) override{
+        const double from = clock;
         clock += msec / 1000.;
+        if (m_setup.cancel_at > 0 && clock >= m_setup.cancel_at){
+            clock = std::max(from, m_setup.cancel_at);      //  the wait ends there
+            throw OperationCancelledException();
+        }
         if (clock > 20000){
             throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "The bot goes on forever: " + all());
         }
     }
     virtual void log(const QString& text, Color) override{ logged += text.toStdString() + "\n"; }
-    virtual std::vector<PhoneGame::TextLine> read(const QImage&) override{ return {}; }
+    virtual std::vector<PhoneGame::TextLine> read(const QImage& picture) override{
+        clock += 1;
+        std::vector<PhoneGame::TextLine> ret = read_written(picture, m_written, m_layout.game().height() / (double)m_layout.height());
+        for (PhoneGame::TextLine& line : read_written(picture, m_levels, LEVEL_PIXELS, sign)){
+            ret.push_back(std::move(line));
+        }
+        return ret;
+    }
     virtual void swipe(int x1, int y1, int x2, int y2, int msec) override{
         clock += msec / 1000.;
         if (m_screen == Screen::SUPPORTS && y1 > y2 && x1 == std::clamp(x1, x2 - 100, x2 + 100)){
@@ -250,9 +351,37 @@ public:
         animate();
         Drawing drawing(m_layout, m_screen == Screen::WINDOW ? m_dark : m_ground);
         const auto mark = [&](Pic pic, const Area& area){ drawing.mark(m_pictures.get(pic), area); };
+        m_written.clear();
+        m_levels.clear();
+        const auto write = [&](const std::string& words, const Area& area){
+            m_written.push_back(words);
+            drawing.mark(written(words), area);
+        };
+        const auto servants = [&]{
+            for (int slot = 0; slot < m_setup.servants; slot++){
+                mark(Pic::SERVANT, m_places.servant_mark(slot));
+                drawing.health(m_places, slot, m_health[(size_t)slot]);
+            }
+        };
         switch (m_screen){
         case Screen::QUESTS:
             mark(Pic::MENU, m_places.menu());
+            if (!m_setup.floors.empty()){
+                //  The names of the floors are the same but for the number at the end.
+                const Area name = m_places.first_quest_name();
+                drawing.mark(written("Floor"), name);
+                const bool whole = clock >= m_quests_at + m_setup.half_name;
+                drawing.at(made_up(whole ? m_setup.floors[shown_floor()] : "half", 4, 5), Place{(name.x + name.width / 2 + 100) / 2 * 2, name.y + 28});
+            }
+            if (clock < m_quests_at + m_setup.fade){
+                drawing.dim();
+            }
+            break;
+        case Screen::ASKED:
+            mark(Pic::START_QUEST, m_places.pod_question());
+            break;
+        case Screen::MESSAGE:
+            mark(Pic::CLOSE, m_places.pods_gone());
             break;
         case Screen::AP:
         case Screen::AP_ASKED:
@@ -275,7 +404,16 @@ public:
         case Screen::CHOSEN:
         case Screen::CHOSEN_RETRY:
             mark(Pic::SUPPORT_SCREEN, m_places.support_mark());
-            mark(Pic::SUPPORT_EXTRA, m_places.support_extra());
+            if (m_setup.eleven){
+                cv::Mat smaller;
+                cv::resize(m_pictures.get(Pic::SUPPORT_EXTRA), smaller, cv::Size(), 0.87, 0.87, cv::INTER_AREA);
+                drawing.mark(smaller, m_places.support_extra());
+            }else{
+                mark(Pic::SUPPORT_EXTRA, m_places.support_extra());
+            }
+            if (list().empty()){
+                mark(Pic::SUPPORT_NOT_FOUND, m_places.support_none());
+            }
             mark(m_page == 0 ? Pic::SUPPORT_BAR_TOP : Pic::SUPPORT_BAR_MOVED, m_places.support_bar_top());
             if (m_page > 0 && m_page + 1 == pages()){
                 mark(Pic::SUPPORT_BAR_BOTTOM, m_places.support_bar_bottom());
@@ -283,7 +421,7 @@ public:
             if (clock - m_list_at >= 10){
                 mark(Pic::SUPPORT_REFRESH, m_places.support_refresh_mark());
             }
-            for (int row = 0; row < 3 && (size_t)(m_page * 3 + row) < m_setup.supports.size(); row++){
+            for (int row = 0; row < 3 && (size_t)(m_page * 3 + row) < list().size(); row++){
                 const Area one = support(row);
                 if (m_setup.friends.count((size_t)(m_page * 3 + row))){
                     mark(Pic::FRIEND, one.within(m_places.support_friend()));
@@ -291,12 +429,34 @@ public:
                 drawing.at(m_pictures.get(Pic::SUPPORT_SETUP), Place{m_places.support_setup().x + 40, one.y + 70});
                 //  "Merlin/Kaleidoscope*": who, with which Craft Essence, at its highest limit break. "Merlin/": without
                 //  one. "Merlin//Black Grail": a Grand Servant, whose Craft Essences are beside the picture.
-                std::string name = m_setup.supports[(size_t)(m_page * 3 + row)];
+                std::string name = list()[(size_t)(m_page * 3 + row)];
+                //  "...@5:13:2": the level of the Noble Phantasm, the skills at level 10 and the append skills at level 10.
+                const QStringList levels = QString::fromStdString(name).section('@', 1).split(':');
+                name = name.substr(0, name.find('@'));
+                if (levels.size() == 3){
+                    const int setup_y = one.y + 70;
+                    const Area line = m_places.support_phantasm(setup_y);
+                    const QRgb color = levels[0] == "5" ? qRgb(240, 240, 30) : qRgb(235, 235, 235);
+                    drawing.letters(sign("Garden of Avalon"), Place{line.x + 240, line.y + 52}, color);
+                    m_levels.push_back("Lv." + levels[0].toStdString());
+                    drawing.letters(sign(m_levels.back()), Place{line.x + 352, line.y + 52}, color);
+                    const Area label = m_places.support_skill_label(setup_y);
+                    if (m_view != 1){
+                        drawing.paint(Area{label.x + 4, label.y + 4, 20, 20}, qRgb(230, 200, 60));
+                    }
+                    if (m_view != 0){
+                        drawing.paint(Area{label.x + 32, label.y + 4, 20, 20}, qRgb(60, 200, 230));
+                    }
+                    for (int skill = 0; skill < (m_view == 0 ? 3 : 5) && m_view != 2; skill++){
+                        const bool ten = levels[m_view + 1].contains(QString::number(skill + 1));
+                        drawing.mark(ten ? m_pictures.get(Pic::SKILL_TEN) : made_up("level 9", 4, 4), m_places.support_skill_level(setup_y, skill, m_view == 1));
+                    }
+                }
                 const bool broken = name.back() == '*';
                 name = broken ? name.substr(0, name.size() - 1) : name;
                 const size_t slash = name.find('/');
-                const Area list = m_places.support_pictures();
-                drawing.at(m_pictures.servant(name.substr(0, slash))[0], Place{list.x + 40, one.y + 100});
+                const Area pictures = m_places.support_pictures();
+                drawing.at(m_pictures.servant(name.substr(0, slash))[0], Place{pictures.x + 40, one.y + 100});
                 if (slash != std::string::npos && name.size() > slash + 1 && name[slash + 1] == '/'){
                     const int setup = one.y + 70;
                     drawing.mark(m_pictures.get(Pic::GRAND_CE), m_places.support_grand_mark(setup));
@@ -306,10 +466,10 @@ public:
                         drawing.mark(m_pictures.get(Pic::LIMIT_BROKEN), m_places.support_grand_limit_break(second.y + 36));
                     }
                 }else if (slash + 1 == name.size()){
-                    drawing.at(m_pictures.get(Pic::SUPPORT_NO_CE), Place{list.x + 40, one.y + 260});
+                    drawing.at(m_pictures.get(Pic::SUPPORT_NO_CE), Place{pictures.x + 40, one.y + 260});
                 }else if (slash != std::string::npos){
                     const int y = one.y + 260;
-                    drawing.at(m_pictures.essence(name.substr(slash + 1))[0], Place{list.x + 40, y});
+                    drawing.at(m_pictures.essence(name.substr(slash + 1))[0], Place{pictures.x + 40, y});
                     if (broken){
                         drawing.mark(m_pictures.get(Pic::LIMIT_BROKEN), m_places.support_limit_break(y));
                     }
@@ -321,7 +481,12 @@ public:
             }
             break;
         case Screen::PARTY:
+        case Screen::TIRED:
             drawing.mark(m_pictures.get(Pic::SELECTED_PARTY), Area{m_places.party(m_party).x - 20, 80, 40, 40});
+            if (m_screen == Screen::TIRED){
+                drawing.dim();
+                drawing.mark(made_up("a Servant is tired", 100, 40), m_layout.middle(Area{-600, 400, 1200, 500}));
+            }
             break;
         case Screen::STORY:
             mark(Pic::STORY_SKIP, m_places.skip_mark());
@@ -339,6 +504,7 @@ public:
             for (int slot = 0; slot < 3; slot++){
                 if (slot < m_setup.servants){
                     mark(Pic::SERVANT, m_places.servant_mark(slot));
+                    drawing.health(m_places, slot, m_health[(size_t)slot]);
                     const int who = m_who[(size_t)slot];
                     drawing.mark(made_up("servant " + std::to_string(who), 10, 20), m_places.servant_look(slot));
                     for (int skill = slot * 3; skill < slot * 3 + 3 && m_screen != Screen::WINDOW; skill++){
@@ -361,23 +527,26 @@ public:
             }
             break;
         case Screen::ORDER:
+            break;
         case Screen::SPELLS:
+            for (const auto& [words, y] : m_setup.spell_lines){
+                write(words, m_layout.middle(Area{-300, y - 40, 600, 80}));
+            }
             break;
         case Screen::SPELL:
             mark(Pic::CANCEL, m_places.command_spell_cancel());
+            if (m_skill == "heal"){
+                write(m_setup.spell_question, m_layout.middle(Area{-300, 500, 600, 80}));
+            }
             break;
         case Screen::MOVES:
             if (m_setup.dark_moves && ((int)clock / 5) % 2 == 0){
                 return m_black;         //  the moves are dark now and then
             }
-            for (int slot = 0; slot < m_setup.servants; slot++){
-                mark(Pic::SERVANT, m_places.servant_mark(slot));
-            }
+            servants();
             break;
         case Screen::CARDS:
-            for (int slot = 0; slot < m_setup.servants; slot++){
-                mark(Pic::SERVANT, m_places.servant_mark(slot));
-            }
+            servants();
             for (int card = 0; card < 5; card++){
                 static const Pic TYPES[5] = {Pic::ARTS, Pic::QUICK, Pic::BUSTER, Pic::ARTS, Pic::BUSTER};
                 mark(TYPES[card], m_places.card_type(card));
@@ -398,6 +567,7 @@ public:
             }
             break;
         case Screen::RESULT:    mark(Pic::RESULT, m_places.result()); break;
+        case Screen::BOND_UP:   mark(Pic::BOND, m_places.bond()); break;
         case Screen::EXP:       mark(Pic::MASTER_EXP, m_places.master_exp()); break;
         case Screen::DROPS:     mark(Pic::DROPS, m_places.drops()); break;
         case Screen::REWARD:    mark(Pic::QUEST_REWARD, m_places.quest_reward()); break;
@@ -431,6 +601,12 @@ public:
                 return;             //  it waits for the server
             }
             if (on(m_places.first_quest())){
+                if (!m_setup.floors.empty()){
+                    done.push_back("[" + m_setup.floors[shown_floor()] + "]");
+                    if (shown_floor() != m_floor){
+                        done.push_back("OLD-FLOOR");
+                    }
+                }
                 if (m_setup.outage > 0){
                     m_outage_until = clock + m_setup.outage;
                     m_lost_at = clock + 40;
@@ -485,19 +661,28 @@ public:
             }
             return;
         case Screen::SUPPORTS:
+            for (const auto& [which, name] : {std::pair{SupportClass::CASTER, "casters"}, {SupportClass::EXTRA, "extras"}, {SupportClass::MIX, "mix"}}){
+                if (on(m_places.support_class(which, m_setup.eleven), 40)){
+                    done.push_back(name);
+                    m_class = which;
+                    m_page = 0;
+                    return;
+                }
+            }
             if (on(m_places.support_top())){
                 m_page = 0;
             }else if (on(m_places.support_refresh())){
                 done.push_back(clock - m_list_at >= 10 ? "refresh" : "TOO-SOON");
                 m_screen = Screen::REFRESHED;
-            }else if (on(m_places.support_class(SupportClass::CASTER), 40)){
-                done.push_back("casters");
+            }else if (on(m_places.support_skill_display(), 50)){
+                m_view = m_setup.one_view ? m_view : (m_view + 1) % 3;
+                done.push_back("view" + std::to_string(m_view));
             }else{
                 for (int place = 0; place < 3; place++){
                     const Area one = support(place);
                     const size_t who = (size_t)(m_page * 3 + place);
-                    if (on(one.middle(), 160) && who < m_setup.supports.size()){
-                        done.push_back("support:" + m_setup.supports[who]);
+                    if (on(one.middle(), 160) && who < list().size()){
+                        done.push_back("support:" + list()[who]);
                         m_chosen_at = clock;
                         m_screen = Screen::CHOSEN;
                         animate();
@@ -526,6 +711,11 @@ public:
                 }
             }
             if (on(m_places.start_quest()) && --m_setup.lost_starts < 0){
+                if (m_setup.tired.count(m_party + 1)){
+                    done.push_back("tired" + std::to_string(m_party + 1));
+                    m_screen = Screen::TIRED;
+                    return;
+                }
                 done.push_back("party" + std::to_string(m_party + 1));
                 m_screen = Screen::STORY;
                 m_story_at = clock;
@@ -536,7 +726,17 @@ public:
                 m_skip = true;
             }else if (m_skip && on(m_places.skip_yes())){
                 done.push_back("skip");
-                battle();
+                after_story();
+            }
+            return;
+        case Screen::ASKED:
+            if (on(m_places.pod_question().middle(), 100)){
+                done.push_back("QUARTZ");
+            }
+            return;
+        case Screen::MESSAGE:
+            if (on(m_places.pods_gone_close())){
+                m_screen = Screen::QUESTS;
             }
             return;
         case Screen::BATTLE:
@@ -598,14 +798,16 @@ public:
             }
             return;
         case Screen::SPELLS:
-            if (on(m_places.command_spell_np())){
-                m_screen = Screen::SPELL;
+            for (const auto& [words, line_y] : m_setup.spell_lines){
+                if (on(m_layout.middle(Place{0, line_y}), 60)){
+                    m_skill = words.find("NP") != std::string::npos ? "o" : "heal";
+                    m_screen = Screen::SPELL;
+                }
             }
             return;
         case Screen::SPELL:
             if (on(m_places.skill_ok())){
                 m_setup.spells--;
-                m_skill = "o";
                 m_screen = Screen::WINDOW;
             }
             return;
@@ -620,6 +822,9 @@ public:
             for (const auto& [target, name] : {std::pair{Target::FIRST, "1"}, {Target::SECOND, "2"}, {Target::THIRD, "3"}, {Target::LEFT, "7"}, {Target::RIGHT, "8"}}){
                 if (on(m_places.target(target), 40)){
                     done.push_back(m_skill + name);
+                    if (m_skill == "heal" && target <= Target::THIRD){
+                        m_health[(size_t)target] = 1;
+                    }
                     then(Screen::BATTLE, 2);
                     return;
                 }
@@ -675,9 +880,14 @@ public:
             }
             return;
         case Screen::RESULT:
+        case Screen::BOND_UP:
         case Screen::EXP:
             if (on(m_places.result_next())){
-                then(m_screen == Screen::RESULT ? Screen::EXP : Screen::DROPS, 1);
+                if (m_screen == Screen::RESULT && m_setup.bond_up){
+                    m_screen = Screen::BOND_UP;     //  at once, and the next tap takes it away
+                    return;
+                }
+                then(m_screen == Screen::EXP ? Screen::DROPS : Screen::EXP, 1);
             }
             return;
         case Screen::DROPS:
@@ -688,7 +898,11 @@ public:
         case Screen::REWARD:
             if (on(m_places.result_next())){
                 done.push_back("reward");
-                m_screen = Screen::FRIEND;
+                if (m_story_only){
+                    quests();
+                }else{
+                    m_screen = Screen::FRIEND;
+                }
             }
             return;
         case Screen::ESSENCE:
@@ -699,6 +913,7 @@ public:
             return;
         case Screen::FRIEND:
             if (on(m_places.friend_request_no())){
+                quests();
                 m_screen = m_setup.entries_after && m_setup.entries <= 0 ? Screen::NO_ENTRIES : m_setup.repeat ? Screen::AGAIN : Screen::QUESTS;
             }
             return;
@@ -725,12 +940,17 @@ public:
         case Screen::AGAIN:
             if (on(m_places.repeat().middle(), 100)){
                 begin(true);
+            }else if (on(m_places.repeat_no())){
+                done.push_back("close");
+                m_quests_at = clock;
+                m_screen = Screen::QUESTS;
             }
             return;
         case Screen::GIVEN_UP:
         case Screen::MOVES:
         case Screen::FULL:
         case Screen::CHOSEN:
+        case Screen::TIRED:
         case Screen::NOTHING:
             return;
         }
@@ -738,7 +958,31 @@ public:
 
 private:
     Area support(int row) const{ return m_places.support(400 + 330 * row); }
-    int pages() const{ return ((int)m_setup.supports.size() + 2) / 3; }
+    //  The supports of the class that is shown.
+    const std::vector<std::string>& list() const{
+        const auto iter = m_setup.classes.find(m_class);
+        return iter == m_setup.classes.end() ? m_setup.supports : iter->second;
+    }
+    int pages() const{ return std::max(1, ((int)list().size() + 2) / 3); }
+    //  The quest is done: the list has the next one, after a while.
+    void quests(){
+        m_before = m_floor;
+        m_floor = std::min(m_floor + 1, m_setup.floors.empty() ? 0 : m_setup.floors.size() - 1);
+        m_quests_at = clock;
+        m_screen = Screen::QUESTS;
+    }
+    size_t shown_floor() const{ return clock < m_quests_at + m_setup.slow_floor ? m_before : m_floor; }
+    void after_story(){
+        m_skip = false;
+        if (m_story_only){
+            m_screen = m_setup.reward ? Screen::REWARD : Screen::QUESTS;
+            if (!m_setup.reward){
+                quests();
+            }
+        }else{
+            battle();
+        }
+    }
     int master() const{ return m_places.battle_menu().middle().x; }
 
     //  Something moves, and then comes a screen.
@@ -761,7 +1005,7 @@ private:
             m_screen = Screen::RETRY;
         }
         if (m_screen == Screen::STORY && m_setup.story > 0 && clock >= m_story_at + m_setup.story){
-            battle();
+            after_story();
         }
         if (m_screen == Screen::CHOSEN){
             if (m_setup.lost_support > 0 && !m_lost_support){
@@ -792,8 +1036,18 @@ private:
         }else if (m_setup.lost_connection){
             m_setup.lost_connection = false;
             m_screen = Screen::RETRY;
+        }else if (m_setup.question || m_setup.message){
+            m_screen = m_setup.question ? Screen::ASKED : Screen::MESSAGE;
         }else{
-            supports();
+            m_story_only = !m_setup.floors.empty() && m_setup.floors[m_floor].find("story: ") == 0;
+            if (m_story_only){
+                m_screen = Screen::STORY;
+                m_story_at = clock;
+            }else if (m_setup.alone){
+                m_screen = Screen::PARTY;
+            }else{
+                supports();
+            }
         }
     }
     void supports(){
@@ -815,6 +1069,7 @@ private:
         m_turn = 0;
         m_who = {0, 1, 2};
         m_used.clear();
+        m_health = m_setup.health;
         then(Screen::BATTLE, m_setup.loading);
         done.push_back("battle");
     }
@@ -846,7 +1101,7 @@ private:
             return;
         }
         done.push_back(m_chosen[0] + "+" + m_chosen[1] + "+" + m_chosen[2]);
-        if (m_setup.lose){
+        if (m_setup.lose || m_losses-- > 0){
             then(Screen::LOST, 5);
             return;
         }
@@ -877,6 +1132,16 @@ private:
     double m_chosen_at = 0;
     bool m_lost_support = false;
     int m_ap;
+    int m_view;
+    std::array<double, 3> m_health;
+    int m_losses;
+    SupportClass m_class = SupportClass::AS_IT_IS;
+    std::vector<std::string> m_written;     //  on the last picture
+    std::vector<std::string> m_levels;      //  and of the Noble Phantasms
+    size_t m_floor = 0;
+    size_t m_before = 0;
+    double m_quests_at = -1000;
+    bool m_story_only = false;
     bool m_again = false;
     bool m_down = false;
     Fruit m_fruit = Fruit::BRONZE;
@@ -919,6 +1184,40 @@ SkillCommand command_of(const std::string& text){
     }
     return ret;
 }
+
+//  A quest that is played with some setting, and what happens in the game.
+struct QuestCase{
+    const char* what;
+    std::function<void(GameSetup&)> setup;
+    std::function<void(QuestSettings&)> settings;
+    std::string should;
+    bool good;
+    const char* why;
+    MadeUpGame::Screen start = MadeUpGame::Screen::QUESTS;
+};
+void play_cases(Checks& check, const std::vector<QuestCase>& cases, const QSize& phone = QSize(1280, 720)){
+    for (const QuestCase& one : cases){
+        GameSetup setup;
+        setup.width = phone.width();
+        setup.height = phone.height();
+        setup.ap_battles = 9;
+        setup.turns = {1};
+        one.setup(setup);
+        MadeUpGame game(setup, one.start);
+        QuestSettings settings;
+        one.settings(settings);
+        const Ending ending = QuestBot(game, game.pictures(), settings, nullptr).run();
+        const std::string what = std::string(one.what) + " (" + std::to_string(phone.width()) + " x " + std::to_string(phone.height()) + ")";
+        check(game.all() == one.should, what + "\n    is:     " + game.all() + "\n    should: " + one.should);
+        check(ending.good == one.good && ending.why.find(one.why) == 0, what + ", the end: " + ending.why);
+        check(ending.good || !game.kept.empty() || ending.why.find("The support that was wished for") == 0, what + ": no picture was kept");
+        for (const char* never : {"QUARTZ", "REVIVED", "COMMAND-SPELL", "TOO-SOON", "NP-BY-ACCIDENT", "OLD-FLOOR"}){
+            check(!game.did(never), what + ": " + never);
+        }
+    }
+}
+using G = GameSetup;
+using Q = QuestSettings;
 
 
 //  ---- The tests
@@ -967,17 +1266,60 @@ public:
             Card{CardType::UNKNOWN, Affinity::NORMAL, true}, Card{CardType::BUSTER, Affinity::WEAK, false},
             Card{CardType::UNKNOWN, Affinity::NORMAL, false},
         };
-        check(CardPriority().order(hand, 0) == std::vector<int>{3, 1, 0, 4, 2}, "effective first, a stunned card last");
+        check(CardPriority().order(hand, 0, 0) == std::vector<int>{3, 1, 0, 4, 2}, "effective first, a stunned card last");
         CardPriority priority;
         std::string error;
         check(CardPriority::parse("RQ, wa, wb, wq, a, b, q, rb, ra\n\nWB,WA,WQ,A,B,Q,RA,RB,RQ", priority, error), "two waves: " + error);
         check(
-            priority.order(hand, 0)[0] == 0 && priority.order(hand, 1)[0] == 3 && priority.order(hand, 7) == priority.order(hand, 1),
+            priority.order(hand, 0, 0)[0] == 0 && priority.order(hand, 1, 0)[0] == 3 && priority.order(hand, 7, 0) == priority.order(hand, 1, 0),
             "each wave has its own order, and the last one goes on"
         );
-        check(CardPriority::parse(" \n", priority, error) && priority.order(hand, 0)[0] == 3, "no text is the usual order");
-        for (const char* wrong : {"WB", "WB, WA, WQ, B, A, Q, RB, RA, XQ", "WB, WA, WQ, B, A, Q, RB, RA, B", "WB, WA, WQ, B, A, Q, RB, RA, R"}){
-            check(!CardPriority::parse(wrong, priority, error) && !error.empty(), std::string("this is no card priority: ") + wrong);
+        for (size_t turn : {1, 2, 9}){
+            check(
+                priority.order(hand, 0, turn) == priority.order(hand, 0, 0) && priority.order(hand, 1, turn) == priority.order(hand, 1, 0),
+                "a line without a semicolon is for every turn, as it was before there were any"
+            );
+        }
+        const std::string QUICK = "RQ, WA, WB, WQ, A, B, Q, RB, RA";
+        const std::string USUAL = "WB, WA, WQ, B, A, Q, RB, RA, RQ";
+        const std::string ARTS = "A, WA, WB, WQ, B, Q, RB, RA, RQ";
+        check(CardPriority::parse(QUICK + " ;" + USUAL + ";" + ARTS + "\n" + ARTS + ";\t" + QUICK, priority, error), "a part for each turn: " + error);
+        check(
+            priority.order(hand, 0, 0)[0] == 0 && priority.order(hand, 0, 1)[0] == 3 && priority.order(hand, 0, 2)[0] == 1 && priority.order(hand, 0, 8)[0] == 1,
+            "three turns of the first wave, and the last one goes on"
+        );
+        check(
+            priority.order(hand, 1, 0)[0] == 1 && priority.order(hand, 1, 1)[0] == 0 && priority.order(hand, 5, 0)[0] == 1 && priority.order(hand, 5, 5)[0] == 0,
+            "the last wave goes on with its turns"
+        );
+        check(CardPriority::parse(" \n", priority, error) && priority.order(hand, 0, 0)[0] == 3, "no text is the usual order");
+        for (const auto& [wrong, where] : {
+            std::pair<std::string, const char*>{"WB", "wave 1: "},
+            {"WB, WA, WQ, B, A, Q, RB, RA, XQ", "wave 1: \"XQ\""},
+            {"WB, WA, WQ, B, A, Q, RB, RA, B", "wave 1: \"B\""},
+            {"WB, WA, WQ, B, A, Q, RB, RA, R", "wave 1: \"R\""},
+            {USUAL + "\n" + USUAL + "; WB, WA", "wave 2, turn 2: "},
+            {USUAL + "; WB, WA, WQ, B, A, Q, RB, RA, X", "wave 1, turn 2: \"X\""},
+            {USUAL + ";", "wave 1, turn 2: no cards"},
+            {";" + USUAL, "wave 1, turn 1: no cards"},
+            {";", "wave 1, turn 1: no cards"},
+            {USUAL + ", " + USUAL, "wave 1: "},
+        }){
+            check(!CardPriority::parse(wrong, priority, error) && error.find(where) == 0, "this is no card priority: " + wrong + " (" + error + ")");
+        }
+
+        std::vector<int> numbers;
+        check(parse_numbers("3, 1 3", 3, numbers, error) && numbers == std::vector<int>{2, 0}, "the skills 3 and 1");
+        check(parse_numbers("25", 5, numbers, error) && numbers == std::vector<int>{1, 4}, "the append skills 2 and 5");
+        check(parse_numbers(" ", 3, numbers, error) && numbers.empty(), "no skill");
+        for (const char* wrong : {"4", "0", "10", "a", "1;2", "-1"}){
+            check(!parse_numbers(wrong, 3, numbers, error) && !error.empty(), std::string("this is no skill: ") + wrong);
+        }
+        for (const auto& [text, level] : {
+            std::pair<const char*, int>{"Excalibur Lv.5", 5}, {"Gate of Skye Lv. 1", 1}, {"Lv.2", 2}, {"XLv3", 3}, {"LV: 4", 4}, {"Revolver Lv.S", 5}, {"lv.l", 1},
+            {"Lv.90", 0}, {"Lv.6", 0}, {"Lv.0", 0}, {"Lv.", 0}, {"Lv", 0}, {"Olympia 5", 0}, {"v5", 0}, {"", 0},
+        }){
+            check(phantasm_level(text).value_or(0) == level, std::string("the level in \"") + text + "\"");
         }
         return check.result();
     }
@@ -1067,6 +1409,62 @@ public:
         }
         const std::vector<Seen> rows = Sight(list.picture(), layout).find_all(english.get(Pic::SUPPORT_SETUP), Places(layout, Server::EN).support_setup());
         check(rows.size() == 3 && rows[0].area.y == 200 && rows[1].area.y == 530 && rows[2].area.y == 860, "all rows of a list, from top to bottom");
+
+        //  The end of a line with a Noble Phantasm, on phones of three sizes: without what stands before and behind it.
+        for (double unit : {0.5, 0.75, 1.}){
+            for (int variant = 0; variant < 8; variant++){
+                const bool yellow = (variant & 1) != 0;
+                const bool arrow = (variant & 2) != 0;
+                const bool high = (variant & 4) != 0;       //  then the line stands higher, and what it stands on ends below it
+                QImage line((int)std::lround(888 * unit), (int)std::lround(104 * unit), QImage::Format_RGB32);
+                line.fill(qRgb(80, 115, 170));
+                const auto fill = [&](int x, int y, int width, int height, QRgb color){
+                    for (int v = std::max(0, (int)std::lround(y * unit)); v < (int)std::lround((y + height) * unit); v++){
+                        for (int h = (int)std::lround(x * unit); h < (int)std::lround((x + width) * unit); h++){
+                            line.setPixel(h, v, color);
+                        }
+                    }
+                };
+                const auto letters = [&](const std::string& word, int x, int y, QRgb color){
+                    const cv::Mat mark = sign(word);
+                    for (int v = 0; v < mark.rows; v += 2){
+                        for (int h = 0; h < mark.cols; h += 2){
+                            fill(x + h * 2, y + v * 2, 4, 4, mark.at<uchar>(v, h) > 0 ? color : qRgb(20, 30, 70));
+                        }
+                    }
+                };
+                const int top = high ? 24 : 52;
+                const QRgb color = yellow ? qRgb(240, 240, 30) : qRgb(235, 235, 235);
+                letters("Merlin", 230, -14, qRgb(235, 235, 235));       //  what is left of the name of the Servant
+                fill(172, top - 4, 40, 48, qRgb(230, 90, 30));          //  the card of the Noble Phantasm
+                letters("Garden of", 232, top, color);
+                letters("Avalon", 336, top, color);
+                letters("Lv.3", 448, top, color);
+                if (arrow){
+                    fill(552, top, 40, 32, qRgb(240, 240, 235));
+                    fill(556, top + 4, 32, 24, qRgb(240, 120, 40));
+                }
+                if (high){
+                    fill(0, 88, 888, 16, qRgb(225, 235, 245));
+                }
+                const PhantasmLine seen = phantasm_line(line);
+                const std::string what = "the level of a Noble Phantasm, " + std::to_string(variant) + " at " + std::to_string(unit) + ": ";
+                check(seen.yellow == yellow, what + "yellow");
+                check(read_written(seen.level, {"Lv.3"}, LEVEL_PIXELS, sign).size() == 1, what + "it is there");
+                check(read_written(seen.level, {"Avalon", "Garden of", "Lv.4"}, LEVEL_PIXELS, sign).empty(), what + "and nothing else");
+                int oranges = 0;
+                for (int y = 0; y < seen.level.height(); y++){
+                    for (int x = 0; x < seen.level.width(); x++){
+                        const QRgb pixel = seen.level.pixel(x, y);
+                        oranges += qRed(pixel) > 200 && qGreen(pixel) < 150 ? 1 : 0;
+                    }
+                }
+                check(oranges == 0, what + "without the arrow");
+            }
+        }
+        QImage no_line(444, 52, QImage::Format_RGB32);
+        no_line.fill(qRgb(80, 115, 170));
+        check(!phantasm_line(no_line).yellow && phantasm_line(no_line).level.isNull() && phantasm_line(QImage()).level.isNull(), "no Noble Phantasm");
 
         QImage dark(1000, 500, QImage::Format_RGB32);
         dark.fill(qRgb(0, 0, 0));
@@ -1435,8 +1833,6 @@ public:
         for (int c = 0; c < 10; c++){
             ten_scrolls += "scroll ";
         }
-        using G = GameSetup;
-        using Q = QuestSettings;
         for (const Option& one : {
             Option{
                 "only friends", with([](G& g){ g.supports = {"Merlin", "Waver", "Merlin"}; g.friends = {1, 2}; }),
@@ -1611,6 +2007,489 @@ public:
                 );
                 check(ending.good, "the end beside a black strip: " + ending.why);
             }
+        }
+        return check.result();
+    }
+};
+
+
+//  The settings that came later than the first ones: the cards of each turn, the end after a run or in a battle, and Command Spells.
+class Test_Battle : public UnitTest{
+public:
+    Test_Battle()
+        : UnitTest("AIPlaysAll::FateGrandOrder - the cards of each turn, a stop when it is asked for, and Command Spells for the HP")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const std::string START = "support:Merlin party3 skip battle ";
+        const auto priority = [](const std::string& text){
+            CardPriority ret;
+            std::string error;
+            if (!CardPriority::parse(text, ret, error)){
+                throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, error);
+            }
+            return ret;
+        };
+        using Start = MadeUpGame::Screen;
+        play_cases(check, {
+            //  The cards are A, Q, B that is resisted, A that is effective and B.
+            QuestCase{
+                "an order for each turn", [](G& g){ g.turns = {3, 2}; },
+                [&](Q& q){ q.runs = 1; q.priority = priority("WB, WA, WQ, B, A, Q, RB, RA, RQ; Q, B, A, WB, WA, WQ, RB, RA, RQ\nRB, A, Q, B, WB, WA, WQ, RA, RQ"); },
+                START + "4+5+1 2+5+1 2+5+1 3+1+2 3+1+2", true, "All runs are done."
+            },
+            QuestCase{
+                "a stop at the second wave", [](G& g){ g.turns = {2, 2}; },
+                [](Q& q){ q.pause_wave = 2; q.command = command_of("a,b,#,c"); },
+                START + "a 4+5+1 b 4+5+1", true, "Wave 2, turn 1: the program stops here, as you asked, and the battle is open on the phone. (0 runs"
+            },
+            QuestCase{
+                "a stop at the second turn", [](G& g){ g.turns = {2, 2}; },
+                [](Q& q){ q.pause_wave = 1; q.pause_turn = 2; q.command = command_of("a,b,#,c"); },
+                START + "a 4+5+1", true, "Wave 1, turn 2: "
+            },
+            QuestCase{
+                "a stop at a turn that does not come", [](G& g){ g.turns = {1, 1}; },
+                [](Q& q){ q.pause_wave = 1; q.pause_turn = 2; q.runs = 1; },
+                START + "4+5+1 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "a stop at the first turn, started in a battle", [](G&){}, [](Q& q){ q.pause_wave = 1; q.command = command_of("a"); },
+                "", true, "Wave 1, turn 1: ", Start::BATTLE
+            },
+            QuestCase{
+                "a higher bond", [](G& g){ g.bond_up = true; }, [](Q& q){ q.stop_at_bond = true; },
+                START + "4+5+1", true, "The bond level of a Servant went up. (1 run"
+            },
+            QuestCase{
+                "past a higher bond", [](G& g){ g.bond_up = true; }, [](Q& q){ q.runs = 1; },
+                START + "4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "a bond that does not go up", [](G&){}, [](Q& q){ q.stop_at_bond = true; q.runs = 2; },
+                START + "4+5+1 support:Merlin battle 4+5+1", true, "All runs are done."
+            },
+        });
+
+        //  The button "Stop after this run", at any moment.
+        for (const auto& [seconds, should, why] : {
+            std::tuple<double, std::string, const char*>{0, "", "Stopped after the run, as you asked. (0 runs"},
+            {5, START + "4+5+1", "Stopped after the run, as you asked. (1 run"},
+            {30, START + "4+5+1", "Stopped after the run, as you asked. (1 run"},
+        }){
+            for (bool repeat : {true, false}){
+                GameSetup setup;
+                setup.ap_battles = 9;
+                setup.turns = {1};
+                setup.repeat = repeat;
+                MadeUpGame game(setup);
+                QuestSettings settings;
+                settings.stop_asked = [&, after = seconds]{ return game.clock >= after; };
+                const Ending ending = QuestBot(game, game.pictures(), settings, nullptr).run();
+                check(ending.good && ending.why.find(why) == 0 && game.all() == should, "stop after " + std::to_string(seconds) + " seconds: " + ending.why + " " + game.all());
+            }
+        }
+        for (double seconds : {1., 20.}){
+            GameSetup setup;
+            setup.ap_battles = 0;
+            setup.fruits = {{Fruit::GOLDEN, 9}};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.wait_for_ap = true;
+            settings.fruits = {Fruit::GOLDEN};
+            settings.most_fruits = seconds < 2 ? 9 : 0;
+            settings.stop_asked = [&]{ return game.clock >= seconds; };
+            const Ending ending = QuestBot(game, game.pictures(), settings, nullptr).run();
+            check(ending.good && game.clock < seconds + 6 && !game.did("golden"), "stop before the AP are restored: " + ending.why + " " + game.all() + " after " + std::to_string(game.clock));
+        }
+
+        //  Command Spells for the HP, on phones of three shapes.
+        for (const QSize& phone : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            play_cases(check, {
+                QuestCase{
+                    "the HP of the second Servant", [](G& g){ g.spells = 3; g.health = {1, 0.2, 0.6}; g.turns = {1, 1}; },
+                    [](Q& q){ q.heals = 3; q.command = command_of("a,#,b"); q.runs = 1; },
+                    START + "heal2 a 4+5+1 b 4+5+1", true, "All runs are done."
+                },
+            }, phone);
+        }
+        const auto low = [](G& g){ g.spells = 3; g.health = {0.25, 0.1, 1}; g.turns = {1, 1, 1}; };
+        play_cases(check, {
+            QuestCase{
+                "the weakest one first", low, [](Q& q){ q.heals = 3; q.runs = 1; },
+                START + "heal2 4+5+1 heal1 4+5+1 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "not more than so many", low, [](Q& q){ q.heals = 1; q.runs = 1; },
+                START + "heal2 4+5+1 4+5+1 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "not more than so many in all runs together", [](G& g){ g.spells = 3; g.health = {0.1, 1, 1}; }, [](Q& q){ q.heals = 2; q.runs = 3; },
+                START + "heal1 4+5+1 support:Merlin battle heal1 4+5+1 support:Merlin battle 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "none when they are not asked for", low, [](Q& q){ q.runs = 1; },
+                START + "4+5+1 4+5+1 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "HP that are high enough", low, [](Q& q){ q.heals = 3; q.heal_below = 8; q.runs = 1; },
+                START + "4+5+1 4+5+1 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "no Command Spell left", [&](G& g){ low(g); g.spells = 1; }, [](Q& q){ q.heals = 3; q.runs = 1; },
+                START + "heal2 4+5+1 4+5+1 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "with two Servants", [](G& g){ g.spells = 1; g.health = {1, 0.1, 1}; g.servants = 2; }, [](Q& q){ q.heals = 1; q.runs = 1; },
+                START + "heal8 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "the lines in another order", [&](G& g){ low(g); g.spell_lines = {{"NP", 700}, {"HP", 950}}; }, [](Q& q){ q.heals = 1; q.runs = 1; },
+                START + "heal2 4+5+1 4+5+1 4+5+1", true, "All runs are done."
+            },
+            //  A window that is not what it should be: nothing is used, and the battle is left as it is.
+            QuestCase{
+                "a window without HP", [&](G& g){ low(g); g.spell_lines = {{"Fill a Servant's NP", 700}}; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (no line speaks of HP)"
+            },
+            QuestCase{
+                "a window without words", [&](G& g){ low(g); g.spell_lines = {}; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (no line speaks of HP)"
+            },
+            QuestCase{
+                "a line with both", [&](G& g){ low(g); g.spell_lines = {{"HP and NP of all", 480}}; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (no line speaks of HP)"
+            },
+            QuestCase{
+                "two lines with HP", [&](G& g){ low(g); g.spell_lines = {{"HP", 400}, {"HP of all", 900}}; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (more than one line speaks of HP)"
+            },
+            QuestCase{
+                "HP beside NP", [&](G& g){ low(g); g.spell_lines = {{"HP", 650}, {"NP", 700}}; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (the lines with HP and NP are too close together)"
+            },
+            QuestCase{
+                "a question about NP", [&](G& g){ low(g); g.spell_question = "Fill the NP?"; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (the question does not speak of HP)"
+            },
+            QuestCase{
+                "a question that cannot be read", [&](G& g){ low(g); g.spell_question = "???"; }, [](Q& q){ q.heals = 1; },
+                START.substr(0, START.size() - 1), false, "The window of the Command Spells is not as the program expects it (the question does not speak of HP)"
+            },
+            //  A lost battle: the window that offers to go on for Command Spells or Saint Quartz is only left.
+            QuestCase{
+                "a lost battle, with Command Spells", [](G& g){ g.spells = 3; g.losses = 1; g.repeat = false; }, [](Q& q){ q.heals = 3; q.withdraw = true; q.runs = 1; },
+                START + "4+5+1 withdrawn " + START + "4+5+1", true, "All runs are done."
+            },
+        });
+
+        //  Stop, at any moment of a run with all of it: the program ends at once, and never in another way.
+        for (int second = 1; second < 60; second += 2){
+            GameSetup setup;
+            low(setup);
+            setup.supports = {"Waver@1:123:2", "Merlin@5:123:1", "Merlin@5:123:12", "Merlin@5:123:12"};
+            setup.friends = {3};
+            setup.cancel_at = second;
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.heals = 3;
+            settings.support.filter = SupportClass::CASTER;
+            settings.support.next_filters = {SupportClass::EXTRA};
+            settings.support.phantasm_level = 5;
+            settings.support.skills = {0, 1, 2};
+            settings.support.appends = {1};
+            settings.support.friends_only = true;
+            bool stopped = false;
+            std::string end = "it went on";
+            try{
+                end = QuestBot(game, game.pictures(), settings, nullptr).run().why;
+            }catch (const OperationCancelledException&){
+                stopped = true;
+            }
+            check(stopped && game.clock < second + 2, "stopped after " + std::to_string(second) + " seconds: " + end + " at " + std::to_string(game.clock));
+        }
+        return check.result();
+    }
+};
+
+
+class Test_Supports : public UnitTest{
+public:
+    Test_Supports()
+        : UnitTest("AIPlaysAll::FateGrandOrder - the classes and the levels of the supports")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const std::string BATTLE = " party3 skip battle 4+5+1";
+        //  A list is looked through to its end: ten swipes.
+        const auto to_the_end = [](const std::string& each_page){
+            std::string ret = each_page;
+            for (int c = 0; c < 10; c++){
+                ret += (ret.empty() ? "scroll" : " scroll") + (each_page.empty() ? std::string() : " " + each_page);
+            }
+            return ret;
+        };
+        const auto merlin = [](Q& q){ q.support.servants = english_pictures().servant("Merlin"); q.runs = 1; };
+        const auto best = [&](Q& q){
+            merlin(q);
+            q.support.phantasm_level = 5;
+            q.support.skills = {0, 2};
+            q.support.appends = {1, 4};
+        };
+        for (const QSize& phone : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            play_cases(check, {
+                QuestCase{
+                    "all the levels",
+                    [](G& g){ g.supports = {"Merlin@4:123:12345", "Merlin@5:12:12345", "Merlin@5:123:1234", "Waver@5:123:12345", "Merlin@5:13:25"}; },
+                    best, "view1 view2 view0 scroll view1 view2 view0 support:Merlin@5:13:25" + BATTLE, true, "All runs are done."
+                },
+            }, phone);
+        }
+        play_cases(check, {
+            QuestCase{
+                "the second of two who could fit", [](G& g){ g.supports = {"Merlin@5:123:", "Merlin@5:123:12345"}; }, best,
+                "view1 view2 view0 support:Merlin@5:123:12345" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "only the Noble Phantasm, of anybody", [](G& g){ g.supports = {"Merlin@1::", "Mash", "Waver@3::", "Skadi@5::"}; }, [](Q& q){ q.support.phantasm_level = 3; q.runs = 1; },
+                "support:Waver@3::" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "a list that shows the append skills at first", [](G& g){ g.view = 1; g.supports = {"Merlin@1:1:123", "Merlin@1:123:"}; },
+                [&](Q& q){ merlin(q); q.support.skills = {0, 1, 2}; },
+                "view2 view0 support:Merlin@1:123:" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "a list that shows both at first", [](G& g){ g.view = 2; g.supports = {"Merlin@1:1:123", "Merlin@1:123:"}; },
+                [&](Q& q){ merlin(q); q.support.skills = {0, 1, 2}; },
+                "view0 support:Merlin@1:123:" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "a button that does nothing", [](G& g){ g.one_view = true; g.supports = {"Merlin@5:123:12345"}; },
+                [&](Q& q){ merlin(q); q.support.appends = {0}; q.support.refreshes = 0; q.support.first_after_all = false; },
+                to_the_end("view0 view0 view0"), false, "The support that was wished for is not in the list."
+            },
+            QuestCase{
+                "levels that cannot be seen", [](G& g){ g.supports = {"Merlin"}; },
+                [&](Q& q){ merlin(q); q.support.skills = {0}; q.support.refreshes = 0; },
+                to_the_end("view1 view2 view0") + " support:Merlin" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "a level that cannot be read", [](G& g){ g.supports = {"Merlin"}; },
+                [&](Q& q){ merlin(q); q.support.phantasm_level = 2; q.support.refreshes = 0; q.support.first_after_all = false; },
+                to_the_end(""), false, "The support that was wished for is not in the list."
+            },
+
+            QuestCase{
+                "a second and a third class", [](G& g){ g.classes = {{SupportClass::CASTER, {"Waver"}}, {SupportClass::EXTRA, {"Mash", "Waver"}}, {SupportClass::MIX, {"Waver", "Merlin"}}}; },
+                [&](Q& q){ merlin(q); q.support.filter = SupportClass::CASTER; q.support.next_filters = {SupportClass::EXTRA, SupportClass::MIX}; },
+                "casters " + to_the_end("") + " extras " + to_the_end("") + " mix support:Merlin" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "in no class, also after an update of the list", [](G& g){ g.classes = {{SupportClass::CASTER, {"Waver"}}, {SupportClass::EXTRA, {"Mash"}}}; },
+                [&](Q& q){ merlin(q); q.support.refreshes = 1; q.support.filter = SupportClass::CASTER; q.support.next_filters = {SupportClass::AS_IT_IS, SupportClass::EXTRA}; },
+                "casters " + to_the_end("") + " extras " + to_the_end("") + " refresh casters " + to_the_end("") + " extras " + to_the_end("") +
+                " casters support:Waver" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "in no class, and then the end", [](G& g){ g.classes = {{SupportClass::CASTER, {"Waver"}}, {SupportClass::EXTRA, {}}}; },
+                [&](Q& q){ merlin(q); q.support.refreshes = 0; q.support.first_after_all = false; q.support.filter = SupportClass::CASTER; q.support.next_filters = {SupportClass::EXTRA}; },
+                "casters " + to_the_end("") + " extras " + to_the_end(""), false, "The support that was wished for is not in the list."
+            },
+            QuestCase{
+                "the same class twice", [](G& g){ g.classes = {{SupportClass::CASTER, {"Waver"}}}; },
+                [&](Q& q){ merlin(q); q.support.refreshes = 0; q.support.filter = SupportClass::CASTER; q.support.next_filters = {SupportClass::CASTER, SupportClass::CASTER}; },
+                "casters " + to_the_end("") + " support:Waver" + BATTLE, true, "All runs are done."
+            },
+            QuestCase{
+                "a class without anybody, and no wish", [](G& g){ g.classes = {{SupportClass::CASTER, {}}, {SupportClass::EXTRA, {"Waver"}}}; },
+                [](Q& q){ q.runs = 1; q.support.filter = SupportClass::CASTER; q.support.next_filters = {SupportClass::EXTRA}; },
+                "casters extras support:Waver" + BATTLE, true, "All runs are done."
+            },
+        });
+
+        //  A game with eleven classes instead of ten: they are at other places, and the list is known as fast.
+        for (const QSize& phone : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            double seconds[2]{};
+            for (int eleven = 0; eleven < 2; eleven++){
+                GameSetup setup;
+                setup.width = phone.width();
+                setup.height = phone.height();
+                setup.turns = {1};
+                setup.eleven = eleven == 1;
+                setup.classes = {{SupportClass::CASTER, {}}, {SupportClass::EXTRA, {}}, {SupportClass::MIX, {"Waver"}}};
+                MadeUpGame game(setup);
+                QuestSettings settings;
+                settings.runs = 1;
+                settings.support.filter = SupportClass::CASTER;
+                settings.support.next_filters = {SupportClass::EXTRA, SupportClass::MIX};
+                const Ending ending = QuestBot(game, game.pictures(), settings, nullptr).run();
+                seconds[eleven] = game.clock;
+                check(
+                    ending.good && game.all() == "casters extras mix support:Waver" + BATTLE,
+                    std::string(eleven == 1 ? "eleven" : "ten") + " classes (" + std::to_string(phone.width()) + " x " + std::to_string(phone.height()) + "): " + ending.why + " " + game.all()
+                );
+            }
+            check(seconds[1] < seconds[0] + 5, "eleven classes take " + std::to_string(seconds[1]) + " seconds, and ten " + std::to_string(seconds[0]));
+        }
+        return check.result();
+    }
+};
+
+
+class Test_Tower : public UnitTest{
+public:
+    Test_Tower()
+        : UnitTest("AIPlaysAll::FateGrandOrder - the floors of a tower, and quests without a battle")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        using Start = MadeUpGame::Screen;
+        const std::string FIGHT = " skip battle 4+5+1 ";
+        const char* const TOP = "The quest at the top of the list is still the one that was just done: there is no new one. (";
+        const auto tower = [](G& g){ g.floors = {"Floor 1", "Floor 2", "Floor 3"}; g.repeat = false; };
+        const auto next = [](Q& q){ q.play = Play::NEXT; };
+        const auto stories = [](Q& q){ q.play = Play::STORIES; };
+        for (const QSize& phone : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            play_cases(check, {
+                QuestCase{
+                    "three floors, with two parties", [&](G& g){ tower(g); g.reward = true; g.slow_floor = 5; }, [&](Q& q){ next(q); q.party = 4; q.parties = 2; },
+                    "[Floor 1] support:Merlin party4" + FIGHT + "reward [Floor 2] support:Merlin party5" + FIGHT + "reward [Floor 3] support:Merlin party4" + FIGHT + "reward",
+                    true, "The quest at the top of the list is still the one that was just done: there is no new one. (3 runs"
+                },
+                QuestCase{
+                    "quests that are only a story", [](G& g){ g.floors = {"story: One", "story: Two"}; }, stories,
+                    "[story: One] skip [story: Two] skip", true, "The quest at the top of the list is still the one that was just done: there is no new one. (2 runs"
+                },
+            }, phone);
+        }
+        play_cases(check, {
+            QuestCase{
+                "the question to repeat a floor", [&](G& g){ tower(g); g.repeat = true; }, [&](Q& q){ next(q); q.runs = 2; },
+                "[Floor 1] support:Merlin party3" + FIGHT + "close [Floor 2] support:Merlin party3" + FIGHT + "close", true, "All runs are done. (2 runs"
+            },
+            QuestCase{
+                "a list that comes out of the dark", [&](G& g){ tower(g); g.fade = 4; g.half_name = 5; }, next,
+                "[Floor 1] support:Merlin party3" + FIGHT + "[Floor 2] support:Merlin party3" + FIGHT + "[Floor 3] support:Merlin party3 skip battle 4+5+1", true, TOP
+            },
+            QuestCase{
+                "the same quest with parties that take turns", [](G& g){ g.repeat = true; }, [](Q& q){ q.party = 4; q.parties = 2; q.runs = 3; },
+                "support:Merlin party4" + FIGHT + "close support:Merlin party5" + FIGHT + "close support:Merlin party4" + FIGHT + "close", true, "All runs are done. (3 runs"
+            },
+            QuestCase{
+                "a tower without supports", [&](G& g){ tower(g); g.alone = true; }, [&](Q& q){ next(q); q.runs = 2; },
+                "[Floor 1] party3" + FIGHT + "[Floor 2] party3 skip battle 4+5+1", true, "All runs are done."
+            },
+            QuestCase{
+                "a floor that is only a story", [&](G& g){ tower(g); g.floors[1] = "story: Floor 2"; g.reward = true; }, next,
+                "[Floor 1] support:Merlin party3" + FIGHT + "reward [story: Floor 2] skip reward [Floor 3] support:Merlin party3" + FIGHT + "reward", true, TOP
+            },
+            QuestCase{
+                "a floor that is lost first", [&](G& g){ tower(g); g.losses = 1; }, [&](Q& q){ next(q); q.withdraw = true; q.party = 6; q.parties = 3; q.runs = 2; },
+                "[Floor 1] support:Merlin party6" + FIGHT + "withdrawn [Floor 1] support:Merlin party6" + FIGHT + "[Floor 2] support:Merlin party7 skip battle 4+5+1",
+                true, "All runs are done. (2 runs"
+            },
+            QuestCase{
+                "a party that is tired", [&](G& g){ tower(g); g.tired = {5}; }, [&](Q& q){ next(q); q.party = 4; q.parties = 2; },
+                "[Floor 1] support:Merlin party4" + FIGHT + "[Floor 2] support:Merlin tired5", false, "The battle does not begin with this party."
+            },
+            QuestCase{
+                "a stop when it is asked for", tower, [&](Q& q){ next(q); q.stop_asked = []{ return true; }; },
+                "", true, "Stopped after the run, as you asked. (0 runs"
+            },
+            //  Whatever the game asks before a quest could cost something, and is not answered.
+            QuestCase{"a question before a floor", [&](G& g){ tower(g); g.question = true; }, next, "[Floor 1]", false, "The game asks something before the quest begins"},
+            QuestCase{"a question before a story", [](G& g){ g.floors = {"story: One"}; g.question = true; }, stories, "[story: One]", false, "The game asks something before the quest begins"},
+            QuestCase{"a message before a floor", [&](G& g){ tower(g); g.message = true; }, next, "[Floor 1]", false, "The quest does not begin: the game shows a message."},
+
+            QuestCase{
+                "a story, and then a quest with a battle", [](G& g){ g.floors = {"story: One", "Floor 2"}; }, stories,
+                "[story: One] skip [Floor 2]", true, "The quest at the top of the list has a battle: the program stops before it begins. (1 run"
+            },
+            QuestCase{
+                "a story, and then a quest with a party", [](G& g){ g.floors = {"story: One", "Floor 2"}; g.alone = true; }, stories,
+                "[story: One] skip [Floor 2]", true, "The quest at the top of the list has a battle: the program stops before it begins. (1 run"
+            },
+            QuestCase{"a battle in place of a story", [](G&){}, stories, "", false, "A battle began, and this is for quests without one", Start::BATTLE},
+            QuestCase{
+                "a story that somebody reads", [](G& g){ g.floors = {"story: One", "story: Two"}; g.story = 40; }, [&](Q& q){ stories(q); q.skip_story = false; },
+                "[story: One] [story: Two]", true, TOP
+            },
+            QuestCase{
+                "stories with a reward", [](G& g){ g.floors = {"story: One", "story: Two"}; g.reward = true; }, stories,
+                "[story: One] skip reward [story: Two] skip reward", true, TOP
+            },
+            QuestCase{
+                "no AP for a story", [](G& g){ g.floors = {"story: One"}; g.ap_battles = 0; g.fruits = {{Fruit::GOLDEN, 1}}; },
+                [&](Q& q){ stories(q); q.fruits = {Fruit::GOLDEN}; q.most_fruits = 5; }, "[story: One]", true, "The AP are used up. For quests without a battle the program takes no fruit. (0 runs"
+            },
+        });
+        return check.result();
+    }
+};
+
+
+class Test_Page : public UnitTest{
+public:
+    Test_Page()
+        : UnitTest("AIPlaysAll::FateGrandOrder - the settings of Farm a Quest, also those of an older build")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        //  As the build of 26 December 2026 wrote them.
+        const char* const OLD = R"json({
+            "SERVER": "jp", "RUNS": 12, "COMMAND": "abc1d4,#,f5,#,g3hi6", "PHANTASMS": "always", "SKILLS": "danger", "SKILL_TARGET": "3", "AIM": false,
+            "PRIORITY": "WB, WA, WQ, B, A, Q, RB, RA, RQ\nQ, WB, WA, WQ, B, A, RB, RA, RQ", "PARTY": 7, "WITHDRAW": true, "SUPPORT_CLASS": "caster",
+            "SERVANT": "Merlin", "OWN_SERVANT": "servant_1", "ESSENCE": "Kaleidoscope", "OWN_ESSENCE": "ce_1", "LIMIT_BROKEN": true, "FRIENDS_ONLY": true,
+            "REFRESHES": 8, "FIRST_AFTER_ALL": false, "BRONZE": true, "COBALT": true, "SILVER": false, "GOLDEN": true, "MOST_FRUITS": 20, "WAIT_FOR_AP": true,
+            "SKIP_STORY": false, "STOP_AT_ESSENCE": true, "STOP_AT_REWARD": true
+        })json";
+        const auto now = [](const ComputerProgramInstance& page){ return page.to_json(); };
+        const JsonValue old = parse_json(OLD);
+        const std::unique_ptr<ComputerProgramInstance> page = make_farm_quest();
+        page->load_json(old);
+        check(page->check_validity().empty(), "settings of an older build: " + page->check_validity());
+        const JsonValue kept = now(*page);
+        const JsonObject* settings = kept.to_object();
+        check(settings != nullptr, "the settings are written");
+        if (settings == nullptr){
+            return check.result();
+        }
+        for (const auto& [key, value] : *old.to_object()){
+            const JsonValue* is = settings->get_value(key);
+            check(is != nullptr && is->dump() == value.dump(), "the setting " + key + " of an older build is " + (is == nullptr ? std::string("gone") : is->dump()));
+        }
+        for (const auto& [key, value] : {
+            std::pair<const char*, const char*>{"PLAY", "\"same\""}, {"HEALS", "0"}, {"PAUSE_WAVE", "0"}, {"PAUSE_TURN", "1"}, {"PARTIES", "1"},
+            {"SUPPORT_CLASS_2", "\"none\""}, {"SUPPORT_CLASS_3", "\"none\""}, {"PHANTASM_LEVEL", "1"}, {"SKILL_LEVELS", "\"\""}, {"APPEND_LEVELS", "\"\""}, {"STOP_AT_BOND", "false"},
+        }){
+            const JsonValue* is = settings->get_value(key);
+            check(is != nullptr && is->dump() == value, std::string("the new setting ") + key + " changes nothing: " + (is == nullptr ? std::string("gone") : is->dump()));
+        }
+        const JsonValue* button = settings->get_value("STOP_AFTER_RUN");
+        check(button == nullptr || button->is_null(), "a button is no setting");
+
+        //  What is wrong is said before anything is started.
+        for (const auto& [wrong, why] : {
+            std::pair<const char*, const char*>{R"({"COMMAND": "z"})", "Skill command: "},
+            {R"({"PRIORITY": "WB, WA, WQ, B, A, Q, RB, RA, RQ; B"})", "Card priority: wave 1, turn 2: "},
+            {R"({"SKILL_LEVELS": "4"})", "Skills at level 10: "},
+            {R"({"APPEND_LEVELS": "1, 6"})", "Append skills at level 10: "},
+            {R"({"PARTIES": 2})", "Parties that take turns: give the number"},
+            {R"({"PARTIES": 3, "PARTY": 14})", "Parties that take turns: there is no party"},
+            {R"({"SUPPORT_CLASS_3": "extra"})", "Second class: "},
+        }){
+            const std::unique_ptr<ComputerProgramInstance> other = make_farm_quest();
+            other->load_json(parse_json(wrong));
+            const std::string said = other->check_validity();
+            check(said.find(why) == 0, std::string(wrong) + ": " + said);
+        }
+        for (const char* right : {
+            R"({"PARTIES": 3, "PARTY": 13})", R"({"SUPPORT_CLASS": "caster", "SUPPORT_CLASS_3": "extra"})", R"({"SKILL_LEVELS": "123", "APPEND_LEVELS": "5, 2"})",
+        }){
+            const std::unique_ptr<ComputerProgramInstance> other = make_farm_quest();
+            other->load_json(parse_json(right));
+            check(other->check_validity().empty(), std::string(right) + ": " + other->check_validity());
         }
         return check.result();
     }
@@ -2007,6 +2886,33 @@ public:
         check(one.size() == 1 && one[0].essences.size() == 2, "the two Craft Essences of a Grand Servant");
         const std::vector<std::string> lines = describe(grand.picture(), game.pictures());
         check(has(lines, "Seen: the list of supports") && has(lines, "70 pixels at the left and 0 at the right, and the game is in between"), "what is seen beside a strip");
+
+        //  The HP of the Servants, and the levels of the supports.
+        for (const QSize& phone : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            GameSetup setup;
+            setup.width = phone.width();
+            setup.height = phone.height();
+            setup.health = {1, 0.25, 0.5};
+            MadeUpGame battle(setup, MadeUpGame::Screen::BATTLE);
+            const std::vector<std::string> seen = describe(battle.picture(), battle.pictures());
+            check(has(seen, "Servants on the field: 3.") && has(seen, "Their HP, about: 100%, 25%, 50%."), "the HP on a phone of " + std::to_string(phone.width()) + " x " + std::to_string(phone.height()));
+        }
+        for (int view : {0, 1, 2}){
+            GameSetup setup;
+            setup.view = view;
+            setup.supports = {"Merlin@5:13:", "Waver@2:123:45"};
+            MadeUpGame supports_shown(setup, MadeUpGame::Screen::SUPPORTS);
+            const std::vector<std::string> seen = describe(supports_shown.picture(), supports_shown.pictures(), [&](const QImage& part){ return supports_shown.read(part); });
+            check(
+                view == 0 ? has(seen, "Support 1: skills at level 10: 1, 3, Noble Phantasm: level 5.") && has(seen, "Support 2: skills at level 10: 1, 2, 3, Noble Phantasm: level 2.") :
+                view == 1 ? has(seen, "Support 1: append skills at level 10: none, ") && has(seen, "Support 2: append skills at level 10: 4, 5, ") :
+                has(seen, "Support 1: its skills are not seen, Noble Phantasm: level 5."),
+                "the levels of the supports, view " + std::to_string(view)
+            );
+            //  The yellow of level 5 is seen, also when nothing can be read.
+            const std::vector<std::string> unread = describe(supports_shown.picture(), supports_shown.pictures(), [](const QImage&){ return std::vector<PhoneGame::TextLine>(); });
+            check(has(unread, ", Noble Phantasm: level 5.") && has(unread, ", Noble Phantasm: its level is not read."), "level 5 by its color, view " + std::to_string(view));
+        }
         return check.result();
     }
 };
@@ -2019,6 +2925,10 @@ void add_tests_FateGrandOrder(UnitTestDatabase& database){
     database.add<Test_Command>();
     database.add<Test_Vision>();
     database.add<Test_Quest>();
+    database.add<Test_Battle>();
+    database.add<Test_Supports>();
+    database.add<Test_Tower>();
+    database.add<Test_Page>();
     database.add<Test_Summons>();
     database.add<Test_Describe>();
 }

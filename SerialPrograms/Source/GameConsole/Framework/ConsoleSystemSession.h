@@ -119,6 +119,8 @@ public:
 
 private:
     std::string update_status();
+    //  AIPlaysAll: lets go of what the user holds.
+    void release_held_input();
 
     virtual void on_focus_in() override;
     virtual void on_focus_out() override;

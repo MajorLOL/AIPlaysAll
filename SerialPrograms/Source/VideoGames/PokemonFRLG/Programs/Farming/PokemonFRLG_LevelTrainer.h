@@ -4,7 +4,9 @@
  *
  *  Trains the first Pokemon of the party to a level, with the training of
  *  the AutoStory: its battles, its grass lines, and at the story's training
- *  places also its routes between the nurse and the grass.
+ *  places also its routes between the nurse and the grass. If wanted, the first
+ *  one is too weak for that and only learns along: a strong one of the party
+ *  comes in for it in each battle (PokemonFRLG_LevelTrainerTeam.h).
  *
  */
 
@@ -64,14 +66,30 @@ public:
         RIGHT,
     };
 
+    //  Who comes in for the first Pokemon of the party (its place behind the
+    //  first one). OFF: that one fights itself.
+    enum class Helper{
+        OFF = 0,
+        SLOT_2 = 1,
+        SLOT_3 = 2,
+        SLOT_4 = 3,
+        SLOT_5 = 4,
+        SLOT_6 = 5,
+    };
+
 private:
     StaticTextOption SETUP_TEXT;
+    StaticTextOption TEAM;
     EnumDropdownOption<Place> PLACE;
     SimpleIntegerOption<uint16_t> LEVEL;
     EnumDropdownOption<Line> LINE;
     SimpleIntegerOption<uint16_t> LINE_LENGTH;
     SimpleIntegerOption<uint16_t> STOP_HP;
     SimpleIntegerOption<uint32_t> MAX_BATTLES;
+    EnumDropdownOption<Helper> HELPER;
+    SimpleIntegerOption<uint16_t> WEAK_HP;
+    SimpleIntegerOption<uint16_t> LOOK_EVERY;
+    BooleanCheckBoxOption TEAM_LIST;
     BooleanCheckBoxOption CATCH_SHINIES;
     BooleanCheckBoxOption SAVE;
     BooleanCheckBoxOption FAST_BATTLES;

@@ -33,8 +33,10 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonFramework/ErrorReports/ErrorReports.h"
 #include "Controllers/ControllerSettings.h"
+#include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_Resume.h"
+#include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
 //#include "CommonFramework/Environment/Environment.h"
 #include "Integrations/DiscordSettingsOption.h"
 #include "CommonFramework/Options/DeviceDropdownAliases.h"
@@ -296,6 +298,7 @@ GlobalSettings::GlobalSettings()
         "UserSettings/PA-Stats.txt"
 #endif
     )
+    , SAVE_BACKUPS(CONSTRUCT_TOKEN)
     , TEMP_FOLDER(
         false,
         "<b>Temp Folder:</b><br>Place temporary files in this directory.",
@@ -450,6 +453,7 @@ GlobalSettings::GlobalSettings()
     //  programs are the main window's own screen, there is no screen of their
     //  own at the start any more.)
     PA_ADD_OPTION(KEEP_SCREEN_ON);
+    add_option(AIPlaysAll::VIDEO_MESSAGES(), "VIDEO_MESSAGES");
     PA_ADD_OPTION(WAIT_TIMES);
     PA_ADD_OPTION(LET_GO_AFTER_STOP);
     PA_ADD_OPTION(RESUME_AFTER_RESTART);
@@ -466,6 +470,7 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(OPEN_BASE_FOLDER_BUTTON);
     PA_ADD_OPTION(CHECK_FOR_UPDATES);
     PA_ADD_OPTION(STATS_FILE);
+    PA_ADD_OPTION(SAVE_BACKUPS);
     PA_ADD_OPTION(TEMP_FOLDER);
     PA_ADD_OPTION(THEME);
     PA_ADD_OPTION(WALLPAPER);

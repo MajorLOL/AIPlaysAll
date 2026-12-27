@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: リビング図鑑にまだ足りないポケモンの一覧（Pokémon HOME）。",
+ "<b>Both Genders:</b><br>Where the male and the female look different, each counts. If unchecked, one of them is enough.": "<b>オスとメスの両方：</b><br>オスとメスで見た目が違うポケモンは、それぞれを数えます。チェックを外すと、どちらか1匹で足ります。",
+ "<b>Dry Run:</b><br>Try the sorting out: make the list and the sorting plan, but move nothing. It needs the same boxes as the real sorting. The boxes as they are go to living_boxes_unsorted.json and reject_boxes_unsorted.json, and the plan to living_boxes_sorted.json and reject_boxes_sorted.json.": "<b>ドライラン：</b><br>整理を試します。一覧と整理の計画だけを作り、ポケモンは動かしません。実際の整理と同じボックスが必要です。今のボックスはliving_boxes_unsorted.jsonとreject_boxes_unsorted.jsonに、計画はliving_boxes_sorted.jsonとreject_boxes_sorted.jsonに保存します。",
+ "<b>Gigantamax:</b><br>Pokémon that can Gigantamax count as forms of their own. If unchecked, they are left out.": "<b>キョダイマックス：</b><br>キョダイマックスできるポケモンを、別のすがたとして数えます。チェックを外すと、数えません。",
+ "<b>Only Make the List (experimental):</b><br>Look through the boxes and write down what is still missing. Nothing is moved. Any box may be open when you start, and no reject boxes are needed: if you keep Pokémon in other boxes too, set the reject box range to those and they count as well.": "<b>一覧だけを作る（実験的）：</b><br>ボックスを見て、まだ足りないポケモンを書き出します。ポケモンは動かしません。開始時にどのボックスを開いていてもかまいません。対象外ボックスも不要です。ほかのボックスにもポケモンを入れている場合は、対象外ボックスの範囲をそこに設定すると、それらも数えます。",
+ "<b>Other Forms:</b><br>All other forms count, such as the letters of Unown. If unchecked, one form of each Pokémon is enough.": "<b>そのほかのすがた：</b><br>アンノーンの文字など、そのほかのすがたをすべて数えます。チェックを外すと、各ポケモンのすがた1つで足ります。",
+ "<b>Output File:</b><br>Name of the list of what is missing: &lt;name&gt;-list.html, to open in a browser, and &lt;name&gt;-list.json, which remembers the last time. Use another name for each living dex that you keep.": "<b>出力ファイル：</b><br>足りないポケモンの一覧の名前です。ブラウザーで開く&lt;name&gt;-list.htmlと、前回の結果を覚えておく&lt;name&gt;-list.jsonができます。リビング図鑑ごとに別の名前にしてください。",
+ "<b>Regional Forms:</b><br>Alolan, Galarian, Hisuian and Paldean forms count. If unchecked, they are left out.": "<b>地方ごとのすがた：</b><br>アローラ、ガラル、ヒスイ、パルデアのすがたを数えます。チェックを外すと、数えません。",
+ "What the List Counts": "一覧で数えるもの"
+}

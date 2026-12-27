@@ -23,6 +23,7 @@
 #include "Inference/PokemonHome_TeraTypeReader.h"
 #include "Programs/PokemonHome_BoxNavigator.h"
 #include "Programs/PokemonHome_BoxSorterLivingDex_Tests.h"
+#include "Programs/PokemonHome_LivingDexReport_Tests.h"
 #include "PokemonHome_Tests.h"
 
 namespace PokemonAutomation{
@@ -40,6 +41,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxViewDetector(database);
     add_tests_ButtonDetector(database);
     add_tests_GigantamaxDetector(database);
+    add_tests_LivingDexReport(database);
     add_tests_LivingDexTemplate(database);
     add_tests_MenuSelectionArrowDetector(database);
     add_tests_OriginMarkReader(database);

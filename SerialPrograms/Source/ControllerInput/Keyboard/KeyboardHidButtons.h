@@ -155,6 +155,14 @@ enum KeyboardKey : uint8_t{
 
     KEY_KP_COMMA    =   0x85,
 
+    KEY_INTERNATIONAL1  =   0x87,   //  Japanese: \ and _ (Ro)
+    KEY_INTERNATIONAL2  =   0x88,   //  Japanese: Katakana/Hiragana
+    KEY_INTERNATIONAL3  =   0x89,   //  Japanese: Yen and |
+    KEY_INTERNATIONAL4  =   0x8a,   //  Japanese: Henkan
+    KEY_INTERNATIONAL5  =   0x8b,   //  Japanese: Muhenkan
+    KEY_LANG1           =   0x90,
+    KEY_LANG2           =   0x91,
+
     KEY_LEFT_CTRL   =   0xe0,
     KEY_LEFT_SHIFT  =   0xe1,
     KEY_LEFT_ALT    =   0xe2,

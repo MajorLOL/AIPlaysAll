@@ -101,6 +101,7 @@ PrizeCornerReset::PrizeCornerReset()
     PA_ADD_OPTION(NUM_REDEEM);
     PA_ADD_OPTION(WARNING);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(SUMMARY);
     PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -262,6 +263,7 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
                 }
                 //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
                 AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "PrizeCornerReset");
+                SUMMARY.send(env, context, NOTIFICATION_SHINY);
                 shiny_found = true;
             }else{
                 env.log("Prize is not shiny.");

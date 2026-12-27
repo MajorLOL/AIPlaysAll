@@ -58,6 +58,10 @@ struct StoryBattleSettings{
     //  WALLY's battle with RALTS: the game plays, only the texts are turned.
     //  What is read of the Pokemon says nothing about the lead.
     bool watch = false;
+    //  With "starter" empty the lead is any Pokemon (the Level Trainer): it
+    //  has the name that its health box shows, and forgets no move for a new
+    //  one. Here its species as the last battle reported it, "": not known.
+    std::string lead;
 };
 
 //  What is known of the lead's moves. Kept between battles.
@@ -99,6 +103,12 @@ struct StoryBattleReport{
     std::vector<std::string> foes;      //  species, as the game writes them
     double hp_left = 1;                 //  the lead's HP bar, 0 to 1
     bool low_pp = false;                //  low_on_damage_pp()
+    int levels_gained = 0;
+    //  The level is that of the own health box, not only counted.
+    bool level_read = false;
+    //  Without a starter in the settings: the lead's species, "": not read (a
+    //  nickname).
+    std::string lead;
 };
 
 //  A battle that starts now or has started, until the overworld is back (or
