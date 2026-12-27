@@ -1392,3 +1392,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_PhoneGame.cpp`
+
+## Sword and Shield: calculated shinies (26 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.cpp`, `PokemonSwSh_OverworldRNG.h`, `PokemonSwSh_OverworldRNG_Tests.cpp`, `PokemonSwSh_OverworldRNG_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNGOptions.cpp`, `PokemonSwSh_OverworldRNGOptions.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldShinyRNG.cpp`, `PokemonSwSh_OverworldShinyRNG.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_ShinyValueFinder.cpp`, `PokemonSwSh_ShinyValueFinder.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`, `PokemonSwSh_Tests.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/swsh-shiny-rng.json`
+- A `docs/SWSH-SHINY-RNG.md`
