@@ -42,6 +42,10 @@ void split_sysbot_address(const QString& text, QString& host, int& port);
 //  The address that is kept (SYSBOT_HOST). False: none.
 bool sysbot_address(QString& host, int& port);
 
+//  A Raspberry Pi as the controller of a Switch (SWITCH_PI_CODE of
+//  AIPlaysAll_SwitchPiSetup.h) has that page as well. Its address and its token
+//  are kept there, and not among the settings of the program.
+
 //  The virtual controller (VIRTUAL_PAD_CODE of AIPlaysAll_VirtualPadSetup.h) has
 //  the same page too, for the consoles that this computer plays. It has no
 //  address: "host" is the console then.

@@ -10,6 +10,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 //#include "VideoGames/PokemonSV/PokemonSV_Settings.h"
 #include "VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxRoutines.h"
+#include "PokemonSV_LinkTrade.h"
 #include "PokemonSV_TradeRoutines.h"
 #include "PokemonSV_SelfBoxTrade.h"
 
@@ -64,6 +65,7 @@ SelfBoxTrade::SelfBoxTrade()
     PA_ADD_OPTION(BOXES_TO_TRADE);
     PA_ADD_OPTION(START_ROW);
     PA_ADD_OPTION(START_COL);
+    PA_ADD_OPTION(CONNECT_WITH_CODE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -77,6 +79,10 @@ void SelfBoxTrade::program(MultiSwitchProgramEnvironment& env, CancellableScope&
     env.run_in_parallel<ProController>(scope, [](ConsoleHandle& console, ProControllerContext& context){
         require_player(console, context, BUTTON_LCLICK);
     });
+
+    if (CONNECT_WITH_CODE.enabled()){
+        connect_consoles_with_code(env, scope, CONNECT_WITH_CODE, link_trade_game());
+    }
 
     uint8_t start_row = START_ROW - 1;
     uint8_t start_col = START_COL - 1;

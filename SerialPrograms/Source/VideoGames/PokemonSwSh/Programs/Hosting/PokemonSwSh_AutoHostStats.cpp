@@ -18,12 +18,14 @@ AutoHostStats::AutoHostStats()
     , m_empty(m_stats["Empty Raids"])
     , m_full(m_stats["Full Raids"])
     , m_total(m_stats["Total Raiders"])
+    , m_refused(m_stats["Closed for Ban List"])
 {
     m_display_order.emplace_back("Raids");
     m_display_order.emplace_back("Timeouts");
     m_display_order.emplace_back("Empty Raids");
     m_display_order.emplace_back("Full Raids");
     m_display_order.emplace_back("Total Raiders");
+    m_display_order.emplace_back("Closed for Ban List", HIDDEN_IF_ZERO);
 }
 
 void AutoHostStats::add_raid(size_t raiders){
@@ -38,6 +40,9 @@ void AutoHostStats::add_raid(size_t raiders){
 }
 void AutoHostStats::add_timeout(){
     m_timeouts++;
+}
+void AutoHostStats::add_refused(){
+    m_refused++;
 }
 
 

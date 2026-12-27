@@ -4,12 +4,10 @@
  *
  */
 
+#include <algorithm>
 #include "Common/Cpp/Color.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
-#include "CommonFramework/ImageTypes/ImageRGB32.h"
-#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
-#include "CommonTools/Images/ImageFilter.h"
 #include "PokemonSwSh_BoxNatureDetector.h"
 
 //#include <iostream>
@@ -29,23 +27,34 @@ BoxNatureDetector::BoxNatureDetector(VideoOverlay& overlay)
 {}
 
 NaturePlusMinus BoxNatureDetector::read(Logger& logger, const ImageViewRGB32& frame, const ImageFloatBox& box){
-    const bool replace_color_within_range = true;
+    //  AIPlaysAll: count the pixels that have a color: the label of the stat that the nature raises
+    //  is pink and that of the one that it lowers is blue. The others are black on grey. That grey is
+    //  not equally bright on every capture card, so it can't be left out by its brightness.
+    const ImageViewRGB32 label = extract_box_reference(frame, box);
+    size_t red = 0;
+    size_t blue = 0;
+    for (size_t y = 0; y < label.height(); y++){
+        for (size_t x = 0; x < label.width(); x++){
+            const Color color(label.pixel(x, y));
+            const int r = color.red();
+            const int g = color.green();
+            const int b = color.blue();
+            if (std::max({r, g, b}) - std::min({r, g, b}) <= 70){
+                continue;
+            }
+            if (r > b){
+                red++;
+            }else{
+                blue++;
+            }
+        }
+    }
 
-    //Filter out background - white/gray
-    ImageRGB32 filtered_region = filter_rgb32_range(
-        extract_box_reference(frame, box),
-        combine_rgb(215, 215, 215), combine_rgb(255, 255, 255), Color(0), replace_color_within_range
-    );
-    ImageStats stats = image_stats(filtered_region);
-
-    //filtered_region.save("./filtered_only.png");
-    //cout << stats.average.r << endl;
-    //cout << stats.average.g << endl;
-    //cout << stats.average.b << endl;
-
-    if (stats.average.b > stats.average.r + 50){
+    //  The letters are 6 to 14% of the label.
+    const size_t threshold = label.width() * label.height() / 50;
+    if (blue > threshold && blue > red){
         return NaturePlusMinus::MINUS;
-    }else if (stats.average.r > stats.average.b + 50){
+    }else if (red > threshold && red > blue){
         return NaturePlusMinus::PLUS;
     }
     return NaturePlusMinus::NEUTRAL;
@@ -73,6 +82,23 @@ NatureReader::Results BoxNatureDetector::read(Logger& logger, const ImageViewRGB
 
     results.nature = NatureCheckerValue_helphinder_to_enum(std::make_pair(statPlus, statMinus));
     return results;
+}
+
+
+bool box_nature_matches(
+    Logger& logger, VideoOverlay& overlay,
+    const ImageViewRGB32& frame, NatureCheckerFilter filter
+){
+    if (filter == NatureCheckerFilter::Any){
+        return true;
+    }
+    const NatureReader::Results nature = BoxNatureDetector(overlay).read(logger, frame);
+    logger.log("Nature: " + nature.to_string());
+    if (nature.nature == NatureCheckerValue::UnableToDetect){
+        logger.log("The nature could not be read. It can be the right one.", COLOR_RED);
+        return true;
+    }
+    return NatureChecker_filter_match(filter, nature.nature);
 }
 
 

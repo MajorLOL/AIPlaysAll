@@ -1,0 +1,4 @@
+# The library that makes the Pi a Pro Controller. It runs as root, so: exactly this one.
+nuxbt==3.3.8 \
+    --hash=sha256:9da588d30a51a01604c3bc2f2ff03a32ba7c307f766b34d8e86bd7bbfe962887 \
+    --hash=sha256:3813ab961f5eb76b0bb07c00c1ab3ba773b791fdd06f7fd2a2ef5f7f7297a858

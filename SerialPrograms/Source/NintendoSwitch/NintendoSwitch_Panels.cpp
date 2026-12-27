@@ -37,8 +37,10 @@
 #include "Pokemon/Inference/Pokemon_TrainPokemonOCR.h"
 
 #include "ComputerPrograms/ComputerPrograms_UnitTestRunner.h"
+#include "AIPlaysAll/AIPlaysAll_MacroSeveral.h"
 #include "AIPlaysAll/AIPlaysAll_Switch2Wireless.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
+#include "AIPlaysAll/AIPlaysAll_WakeOrRestart.h"
 
 #ifdef PA_OFFICIAL
 #include "../../Internal/SerialPrograms/NintendoSwitch_TestPrograms.h"
@@ -72,8 +74,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<TurboA>());
     ret.emplace_back(make_SingleSwitchProgram<TurboButton>());
     ret.emplace_back(make_SingleSwitchProgram<TurboMacro>());
+    ret.emplace_back(make_MultiSwitchProgram<AIPlaysAll::MacroSeveral>());
     ret.emplace_back(make_SingleSwitchProgram<PushJoySticks>());
     ret.emplace_back(make_SingleSwitchProgram<PreventSleep>());
+    ret.emplace_back(make_SingleSwitchProgram<AIPlaysAll::WakeOrRestart>());
     ret.emplace_back(make_ComputerProgram<AIPlaysAll::SwitchWake>());
     ret.emplace_back(make_ComputerProgram<AIPlaysAll::Switch2WirelessBoard>());
     ret.emplace_back(make_SingleSwitchProgram<FriendCodeAdder>());

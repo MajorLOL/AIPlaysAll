@@ -20,6 +20,7 @@
 #include "Programs/Boxes/PokemonSV_MassRelease.h"
 #include "Programs/Boxes/PokemonSV_MassAttachItems.h"
 
+#include "Programs/Trading/PokemonSV_BoxTradeWithCode.h"
 #include "Programs/Trading/PokemonSV_SelfBoxTrade.h"
 #include "Programs/Sandwiches/PokemonSV_SandwichMaker.h"
 
@@ -103,6 +104,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
 
 //    ret.emplace_back("---- Trading ----");
     ret.emplace_back(make_MultiSwitchProgram<SelfBoxTrade>());
+    ret.emplace_back(make_SingleSwitchProgram<BoxTradeWithCode>());
 
 //    ret.emplace_back("---- Sandwiches ----");
     ret.emplace_back(make_SingleSwitchProgram<SandwichMaker>());

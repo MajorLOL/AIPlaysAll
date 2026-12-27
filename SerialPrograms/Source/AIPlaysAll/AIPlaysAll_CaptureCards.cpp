@@ -12,6 +12,7 @@
 #include <QCameraDevice>
 #include <QCameraFormat>
 #include <QDateTime>
+#include <QImage>
 #include <QMediaDevices>
 #include <QRegularExpression>
 #include <QSettings>
@@ -1264,6 +1265,52 @@ int capture_card_tests(QStringList& report){
     return failures;
 }
 
+
+
+//  Each bar is sampled in its middle, over the upper half.
+bool looks_like_color_bars(const QImage& image){
+    if (image.isNull() || image.width() < 64 || image.height() < 32){
+        return false;
+    }
+    //  Per channel: 1 = high, 0 = low; -1 = a channel in between or a bar that is not one colour.
+    const auto pattern = [&](double x0, double x1) -> int{
+        int found = -2;
+        for (double fy : {0.15, 0.30, 0.45}){
+            for (double fx : {0.25, 0.50, 0.75}){
+                const int x = std::clamp((int)(image.width() * (x0 + (x1 - x0) * fx)), 0, image.width() - 1);
+                const int y = std::clamp((int)(image.height() * fy), 0, image.height() - 1);
+                const QRgb rgb = image.pixel(x, y);
+                int bits = 0;
+                for (int channel : {qRed(rgb), qGreen(rgb), qBlue(rgb)}){
+                    bits <<= 1;
+                    if (channel >= 150){
+                        bits |= 1;
+                    }else if (channel > 90){
+                        return -1;
+                    }
+                }
+                if (found == -2){
+                    found = bits;
+                }else if (found != bits){
+                    return -1;
+                }
+            }
+        }
+        return found;
+    };
+    //  RGB as bits: white 7, yellow 6, cyan 3, green 2, magenta 5, red 4, blue 1, black 0.
+    const auto matches = [&](const std::vector<int>& bars){
+        const int n = (int)bars.size();
+        int same = 0;
+        for (int i = 0; i < n; i++){
+            if (pattern((double)i / n, (double)(i + 1) / n) == bars[i]){
+                same++;
+            }
+        }
+        return same >= n - 1;
+    };
+    return matches({7, 6, 3, 2, 5, 4, 1, 0}) || matches({7, 6, 3, 2, 5, 4, 1});
+}
 
 
 }

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll：Daily Lottery（ブリリアントダイヤモンド・シャイニングパール）は、テレビコトブキのくじを毎日引きます。",
+ "Draw the lottery at Jubilife TV once a day, for as many days as you like. Experimental: not tried on a Switch yet.": "テレビコトブキ（Jubilife TV）のくじを1日1回、好きな日数だけ引きます。実験的：Switchではまだ試していません。",
+ "<b>Before you start:</b><br>1. Go to the ground floor of Jubilife TV in Jubilife City, and stand in front of the woman at the lottery desk, so that A talks to her.<br>2. Start this program with the game on screen, and leave the Switch on. It draws once right away, and then once a day.<br>The clock of the Switch and the clock of this computer should show the same time. The program never changes the date: that gives no new draw, and it stops the daily events of the game for about a day.<br>The prize depends on how many digits match the ID No. of any Pokémon in your party or boxes. Pokémon that you got in trades help.": "<b>開始する前に：</b><br>1. コトブキシティのテレビコトブキ（Jubilife TV）の1階で、くじの受付の女性の前に、Aで話しかけられる向きで立ちます。<br>2. ゲームを画面に出したままこのプログラムを開始し、Switchの電源は入れたままにします。最初にすぐ1回引き、その後は1日1回引きます。<br>Switchの時計とこのパソコンの時計を同じ時刻に合わせておいてください。プログラムが日付を変えることはありません。変えても新しいくじは引けず、ゲームの毎日のイベントが約1日止まってしまうからです。<br>賞品は、手持ちやボックスにいるポケモンのIDNo.と何桁一致するかで決まります。交換でもらったポケモンがいると有利です。",
+ "<b>Days:</b><br>How many draws to do, one a day. The first one is at the start.": "<b>日数：</b><br>くじを引く回数です。1日1回引きます。最初の1回は開始時です。",
+ "<b>Hour to Draw:</b><br>From the second day on, draw at this hour (0 - 23). The new day of the game begins at midnight.": "<b>くじを引く時刻（時）：</b><br>2日目からは、この時（0～23）に引きます。ゲームの新しい1日は午前0時に始まります。",
+ "<b>Minute to Draw:</b><br>Leave some minutes after midnight, in case the two clocks differ.": "<b>くじを引く時刻（分）：</b><br>2つの時計がずれている場合に備えて、午前0時から数分あけてください。",
+ "<b>Save before Drawing:</b><br>Save the game before each draw.": "<b>くじの前にセーブ：</b><br>くじを引く前に毎回ゲームをセーブします。",
+ "<b>Save after Drawing:</b><br>Save the game after each draw, so that you keep the prize.": "<b>くじの後にセーブ：</b><br>賞品を失わないように、くじを引いた後に毎回ゲームをセーブします。",
+ "Lottery Draw": "くじの結果"
+}

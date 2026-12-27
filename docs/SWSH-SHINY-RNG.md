@@ -1,8 +1,8 @@
 # Sword and Shield: calculate a shiny
 
-Two programs on the tile of Pokémon Sword and Shield calculate when a Pokémon is shiny, and walk to it at that moment. They work on a Switch without changes: everything is read from the picture.
+Two programs on the tile of Pokémon Sword and Shield calculate when a Pokémon is shiny, and walk to it at that moment. They work on a Switch without changes: everything is read from the picture. A third, *Den Seed Finder*, calculates the shiny raids of a den from what you type in (see [Dens](#dens-den-seed-finder)).
 
-**Experimental.** The calculation was compared with an existing calculator, and both programs played a made-up game from start to end. Nobody has run them on a console yet ([hardware test 2.34b](HARDWARE-TESTS.md#2-switch-programs)).
+**Experimental.** The calculation was compared with an existing calculator, and both programs played a made-up game from start to end. Nobody has run them on a console yet ([hardware test 2.34b](HARDWARE-TESTS.md#2-switch-programs); the filters and the search without a shiny: 2.169).
 
 ## What you need
 
@@ -39,19 +39,55 @@ It then does this until it stands in front of a shiny:
 |---|---|
 | Start the game again and read about 82 attack animations | 5 minutes |
 | Close and open the menu two or more times, to count the people around you | 1 to 2 minutes |
-| Advance to the next shiny: 4,096 advances on average, 1,365 with the Shiny Charm | 11 or 4 minutes on average |
+| Advance to the next shiny: about 5,500 to 7,000 advances on average, 4,200 with the Shiny Charm | 15 to 20 or 12 minutes on average |
 | Close the menu, walk to the Pokémon and look if it sparkles | 1 minute |
 
 An attempt can miss, for example when somebody walks past at the wrong moment. The program then starts the next one. It stops with an explanation when a setting must be wrong: after eight misses in a row for each shiny value that you typed (16 with two), or when the same part goes wrong three times in a row.
 
-*Nature* and *Mark* make it wait for a shiny with that nature or mark. A nature takes about 25 times as many advances, so raise *Max Advances* with it.
+Why not 4,096 advances (1 in 4,096 is the chance of a shiny)? Often a few advances in a row give the same Pokémon, because the game throws numbers away that it cannot use: without people around, a new Pokémon comes every 1.6 advances, with three or more every 2 advances. So a new shiny comes every 4,096 × 1.6 to 2 advances, and with the Shiny Charm (three rolls) every 1,365 × 3.1 to 3.2. These numbers come from the program's own calculation over millions of advances (the unit test *filters and how far a target is*).
+
+## Filters
+
+The program stops at the first Pokémon that matches everything below. All are off by default.
+
+- *Nature*: about 25 times as many advances.
+- *IVs*, per stat, in the words of the judge (*Best* is 31, *No Good* is 0). Each IV of 31 takes about 32 times as many advances, and a Pokémon with guaranteed IVs (3 for some, like Ditto and Rotom in the Workout Sea) is much faster.
+- *Mark*: any mark, the Rare or the Uncommon Mark, a weather mark (only when the weather is not clear), a time mark, or a personality mark; *Personality Mark* then chooses one of the 28, which takes 28 times as long as any of them.
+- *Shiny Needed*: on by default. Turn it off to look for a Pokémon that does not have to be shiny, like a Ditto with six IVs of 31. Then the shiny value is not needed (without it the calculation can be wrong when you have the Shiny Charm, about once in 1,000).
+
+When the program starts, it calculates for the spawn, your charms and the people around you how many advances away such a Pokémon is on average, how many attempts *Max Advances* lets through, how long it takes in all, and which *Max Advances* is the fastest. Restarting the game costs about 5 minutes, so with a rare target it is faster to restart often than to advance far. It refuses IVs, marks or a search without a shiny that take more than a week on average even with the best *Max Advances*.
+
+**Without a shiny the program cannot see on the screen whether it worked.** The IVs, nature and mark only show after the catch. It trusts the calculation: it walks into the Pokémon, stops when the battle starts, and writes in the log what it calculated, and what one or two advances more or fewer would have given. Catch the Pokémon and check it with the judge. If it is not right, close the game without saving and start the program again.
+
+### A Ditto with six IVs of 31
+
+The only Ditto that always stands in the same place is the one in the Workout Sea (Isle of Armor, level 50, every weather). It has 3 guaranteed IVs of 31, so six IVs of 31 come in 1 of 32,768 of its Pokémon. That is 52,000 to 65,000 advances away on average, but with *Max Advances* at about 15,000 the program needs about 40 to 45 minutes on average, most of it restarting the game. This is calculated, not measured on a console.
+
+- A Pokémon **without** guaranteed IVs can never have six IVs of 31 this way: the game makes its IVs from a number of 32 bits, and none of the 4,294,967,296 gives six 31s (five 31s: 768 of them; counted with the program's own generator). The program refuses that.
+- Five chosen IVs of 31 and any Attack: 1 in about 1,986 of the Workout Sea Ditto, about 10 minutes of advancing. Any five of six cannot be typed as one filter.
+- A **shiny** Ditto with six IVs of 31 takes more than a week on average: out of reach.
+- Raids: a 5-star raid has 4 guaranteed IVs ([Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Max_Raid_Battle)), so 1 in 1,024 raids has six IVs of 31 and 1 in 16 has at least five. *Den Seed Finder* with *Shiny* on *Not needed* lists such days of a den that has Ditto. Save 3 days before such a day; *Den Roller* with 3 skips then resets until a 5-star Ditto is in the den. The species of that third day is random, the IVs follow from the seed and the number of stars ([Billo's raid guide](https://billo-guides.github.io/retail/swsh/raid)).
 
 ## What it cannot do yet
 
-- Pokémon that walk around, hide in the grass or are fished up.
+- Pokémon that walk around, hide in the grass or are fished up. For those the program would need the tables of which Pokémon appear where and how often, and how the game places them; the only descriptions we know of come from tools under the GPL, whose code and data we do not take over.
 - Rain and thunderstorms: the game then uses random numbers all the time.
-- Dens, eggs, gifts and trades.
+- Eggs, gifts and trades. Dens: see below.
 - Pokémon that can never be shiny in the wild: the three birds of the Crown Tundra, Keldeo, Glastrier, Spectrier, Calyrex, and the Corvisquire on Route 3.
+
+## Dens: Den Seed Finder
+
+Every den has a number of 64 bits, its seed, that decides its raid; each day that the date moves forward, a fixed number is added to it. *Den Seed Finder* (in the Den Hunting list) finds that seed from what you type in about the raids of two or three days in a row, and lists the days on which the den has a shiny raid. It needs no controller and works for a Switch without changes.
+
+1. Save in front of a den that has a raid. Catch the raid Pokémon, raise it to level 100 with Exp. Candies (at the level of the raid several IVs give the same stats), and write down its exact IVs (from its stats, with an IV calculator: the judge alone is not enough), its nature, and its ability and gender if you know them. Close the game without saving: the den keeps its raid, and you keep your candies.
+2. Move the date one day forward, save in front of the den, and do the same. Three days are safer than two: two days are only enough when every IV and nature is exact and you know how the ability and the gender are drawn.
+3. Type the days in the table, with the number of guaranteed IVs of each raid (1 for one and two stars, 2 for three stars, 3 for four, 4 for five), and start it.
+
+With a raid of 1 guaranteed IV it checks about 2^34 seeds: a whole search of that size took 14 minutes of one core here (35 million seeds a second), so a few minutes on a computer with 4 to 8 cores. With 2 guaranteed IVs it takes about 13 times as long; raids with more are only used to check. It refuses raids that say too little, or that would take days. For a Toxtricity leave the nature on *Any*: its nature goes with its form, so the game may choose it in another way. It ends with the seed of the last day in the table and the days after it with a shiny raid (star or square, IVs and nature filters). *Shiny* on *Not needed* lists raids with chosen IVs that do not have to be shiny, like a Ditto with six IVs of 31.
+
+To get to such a day, [Smogon's raid guide](https://www.smogon.com/ingame/rng/raid_rng) lets a Day Skipper do all but the last 3 days (10 fewer to be safe), and the last ones one at a time. Which Pokémon and how many stars the den has on the day is random: saved 3 days before, *Den Roller* with 3 skips resets until the one you want is in the den ([Billo's raid guide](https://billo-guides.github.io/retail/swsh/raid)).
+
+**Experimental** ([hardware test 2.170](HARDWARE-TESTS.md#2-switch-programs)). The calculation was checked against dens that the program's own forward calculation made, not yet against a real den: 6,000 short searches with 1 or 2 guaranteed IVs found more than 99 of 100 seeds (a few rare ways in which the game can make a raid are left out to save time) and never a wrong one, and four whole searches found the seed from nothing but the typed raids: three on one busy core in 4 to 14 minutes, one in the program itself on 4 busy cores in one minute. Not sure: how the game draws the ability (with two or three possible) and the gender for each species. When you are not sure, choose *Not sure*: the program then tries all ways. How the calculation works is written in `PokemonSwSh_DenRNG.h`; it was derived for this program, not taken from another tool.
 
 ## How it works
 

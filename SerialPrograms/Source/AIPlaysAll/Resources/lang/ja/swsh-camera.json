@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: ソード・シールド: ゲーム設定でのカメラの上下左右反転。",
+ "<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.": "<font size=4><b>カメラ操作:</b></font> ゲームの設定と同じにしてください。",
+ "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.": "<b>カメラの上下反転:</b><br>ゲームの設定でカメラの上下操作を反転にしている場合はチェックしてください。",
+ "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.": "<b>カメラの左右反転:</b><br>ゲームの設定でカメラの左右操作を反転にしている場合はチェックしてください。"
+}

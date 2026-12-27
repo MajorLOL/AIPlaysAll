@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Strong Spawn (Espada y Escudo): caminar hacia el Pokémon después de iniciar.",
+ "<b>Walk After the Start:</b><br>For a Pokémon that does not attack by itself when the game starts, like the Wailord of the Isle of Armor: save so far away that it isn't there yet, and let the program walk, ride or swim to it for this long. After that it whistles and moves in circles. 0 = stand still and wait. Not tested on a console yet.": "<b>Caminar después de iniciar:</b><br>Para un Pokémon que no ataca por sí solo cuando empieza el juego, como el Wailord de la Isla de la Armadura: guarda tan lejos que todavía no esté, y deja que el programa camine, vaya en bici o nade hacia él durante este tiempo. Después silba y se mueve en círculos. 0 = quedarse quieto y esperar. Todavía no se ha probado en una consola."
+}

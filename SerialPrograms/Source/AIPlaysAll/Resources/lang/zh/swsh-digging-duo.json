@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll：Digging Duo（剑／盾）：让挖洞兄弟或他们的父亲反复挖掘。",
+ "Let one of the Digging Duo dig for items again and again, or let Digging Pa dig for Watts.": "让挖洞兄弟中的一人反复挖掘道具，或者让他们的父亲（Digging Pa）挖掘瓦特。",
+ "<b>What you need:</b><br>Stand right in front of the person who digs, so that A talks to him. Set Text Speed to Fast.<br><b>The Digging Duo</b> stand next to the Nursery at Bridge Field in the Wild Area. A dig costs 500 Watts. The brother closest to the Nursery is skilled: he finds rare things more often. The other one has stamina: he digs longer and finds more. They dig up Evolution Stones, fossils, Bottle Caps, Wishing Pieces and more.<br><b>Digging Pa</b> stands in the Training Lowlands on the Isle of Armor, by the Warm-Up Tunnel. He takes 7 Armorite Ore and digs up Watts, at least 800 each time that he digs.<br>The game saves by itself each time that the Digging Duo dig: the Watts are really spent, and so is the ore.<br>Dynite Ore can't be dug up. For Watts you get it from the trader at Snowslide Slope: use <i>Daily Highlight RNG</i>.<br>Not tested on a console yet.": "<b>你需要：</b><br>站在负责挖掘的人的正前方，让 A 键能与他对话。文字速度设为 Fast。<br><b>挖洞兄弟</b>在旷野地带的桥间空地，就在宝可梦寄放屋旁边。每次挖掘花费 500 瓦特。离寄放屋较近的那位技术好：更常挖到稀有的东西。另一位体力好：挖得更久，挖到的更多。他们会挖出进化石、化石、银色王冠、许愿星块等。<br><b>他们的父亲（Digging Pa）</b>在铠岛的锻炼平原，热身洞穴旁边。他收取 7 个铠甲矿石，挖出瓦特，每挖一次至少 800。<br>挖洞兄弟每次挖掘时，游戏都会自动存档：瓦特会真的花掉，矿石也一样。<br>极矿石挖不出来。可以在雪中溪谷的商人那里用瓦特换取：请使用 <i>Daily Highlight RNG</i>。<br>尚未在主机上测试过。",
+ "<b>Who Digs:</b>": "<b>由谁挖掘：</b>",
+ "One of the Digging Duo (500 Watts)": "挖洞兄弟之一（500 瓦特）",
+ "Digging Pa (7 Armorite Ore)": "他们的父亲 Digging Pa（7 个铠甲矿石）",
+ "<b>Number of Times:</b><br>Pay this many times. 0 goes on until you can't pay any more.": "<b>次数：</b><br>支付这么多次。设为 0 则一直继续到付不起为止。",
+ "<b>Spend at Most:</b><br>Watts for the Digging Duo, Armorite Ore for Digging Pa. 0 is no limit.": "<b>最多花费：</b><br>挖洞兄弟按瓦特计算，他们的父亲按铠甲矿石计算。0 表示不限制。"
+}

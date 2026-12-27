@@ -1,0 +1,23 @@
+{
+ "@what": "AIPlaysAll：Poké Radar Chain（晶灿钻石／明亮珍珠）用宝可追踪保持连锁，直到出现异色草丛。",
+ "Keep a Poké Radar chain going until a shiny patch shows. Experimental: not tried on a Switch yet.": "用宝可追踪（Poké Radar）保持连锁，直到出现异色草丛。实验性：尚未在 Switch 上试过。",
+ "<b>How it finds the patches:</b><br>This was made without a picture of shaking grass in the real game. It looks for grass tiles that move while everything else stands still, and walks to them. If it isn't sure, it does nothing. You can help: turn on \"Save Pictures\" below, and send us what it saves.<br><b>Before you start:</b><br>1. Register the Poké Radar. Get off the bike, and let no Pokémon walk behind you.<br>2. Stand in the middle of a big rectangle of tall grass, without people, flowers or water in it. Walk the last steps with the D-pad, so that you stand right on a tile.<br>3. The first Pokémon of your party must defeat the wild Pokémon with its first move, and have enough PP for the whole chain. If it can evolve, give it an Everstone.<br>4. Any other wild Pokémon breaks the chain. A Repel keeps them away, but only those with a lower level than your first Pokémon. Put a lot of one kind of Repel first in its pocket of the bag.": "<b>如何找到晃动的草丛：</b><br>制作时没有真实游戏中草丛晃动的图片。程序会寻找在其他一切静止时仍在动的草丛格子，然后走过去。如果不确定，就什么也不做。你可以帮忙：打开下面的“保存图片”，并把保存的内容发给我们。<br><b>开始之前：</b><br>1. 登记宝可追踪。从自行车上下来，不要让宝可梦跟在你身后。<br>2. 站在一大片长方形高草丛的中间，里面不要有人、花或水。最后几步用十字键走，使你正好站在一个格子上。<br>3. 队伍中的第一只宝可梦必须能用第一个招式打倒野生宝可梦，并且 PP 足够用完整个连锁。如果它会进化，请让它携带不变之石。<br>4. 遇到其他任何野生宝可梦都会中断连锁。除虫喷雾可以避开它们，但只限等级比你第一只宝可梦低的。请把大量同一种除虫喷雾放在包包中其口袋的第一位。",
+ "<b>Pokémon to Chain:</b><br>With a chosen Pokémon, it runs away from all others until it meets that one.": "<b>要连锁的宝可梦：</b><br>如果选择了某只宝可梦，程序会从其他所有宝可梦身边逃走，直到遇到它。",
+ "<b>Chosen Pokémon:</b>": "<b>选择的宝可梦：</b>",
+ "<b>Poké Radar Shortcut:</b><br>Where the Poké Radar is on the wheel of registered items. Choose \"None\" if it is your only registered item.": "<b>宝可追踪的位置：</b><br>宝可追踪在已登记道具的轮盘上的方向。如果它是你唯一登记的道具，请选择“None”。",
+ "<b>Grass to the Left:</b><br>How many tiles of tall grass there are to the left of you when you start.": "<b>左边的草丛：</b><br>开始时，你左边有多少格高草丛。",
+ "<b>Grass to the Right:</b><br>How many tiles of tall grass there are to the right of you.": "<b>右边的草丛：</b><br>你右边有多少格高草丛。",
+ "<b>Grass Above:</b><br>How many tiles of tall grass there are above you on the screen.": "<b>上方的草丛：</b><br>在画面上，你上方有多少格高草丛。",
+ "<b>Grass Below:</b><br>How many tiles of tall grass there are below you on the screen. From 11 x 11 tiles on, patches at the edge of the grass are left alone.": "<b>下方的草丛：</b><br>在画面上，你下方有多少格高草丛。从 11 x 11 格起，程序不会去草丛边缘的晃动处。",
+ "<b>Smallest Distance:</b><br>Only walk to patches that are at least this many tiles away. The chain goes on more often with a patch at 4 tiles (83%) than at 3 tiles (73%).": "<b>最小距离：</b><br>只走向至少相距这么多格的晃动处。相距 4 格时（83%）连锁延续的机会比 3 格时（73%）更高。",
+ "<b>In Battle:</b><br>Catching gives a 10% better chance that the chain goes on, but it takes balls and longer.": "<b>对战中：</b><br>捕捉会使连锁延续的机会提高 10%，但要消耗精灵球，也更花时间。",
+ "<b>Use Repels:</b><br>Use the first item of the pocket with the Repels at the start, and another one when it wears off. The program stops when they run out.": "<b>使用除虫喷雾：</b><br>开始时使用除虫喷雾所在口袋的第一个道具，效果消失后再用一个。用完后程序会停止。",
+ "<b>At a Sparkling Patch:</b><br>The Pokémon in it should be shiny.": "<b>遇到闪光的草丛时：</b><br>里面的宝可梦应该是异色。",
+ "<b>Chain Length:</b><br>The chance of a shiny patch gets no better after a chain of 40.": "<b>连锁长度：</b><br>连锁达到 40 之后，出现异色草丛的机会不再提高。",
+ "<b>At That Length:</b><br>Using the radar without battles can't break the chain.": "<b>达到该长度时：</b><br>只使用宝可追踪而不对战，不会中断连锁。",
+ "<b>Save Pictures:</b><br>Save what the program sees after using the radar, and what it makes of it, in the folder \"DebugDumps/PokemonBDSP/PokeRadar\". This is for the first 20 times, and takes up to 1 GB. Send it to us, so that we can make the program better.": "<b>保存图片：</b><br>把程序在使用宝可追踪后看到的画面以及它的判断保存到文件夹“DebugDumps/PokemonBDSP/PokeRadar”。只保存前 20 次，最多占用 1 GB。请发给我们，以便我们改进程序。",
+ "Sparkling Patch": "闪光的草丛",
+ "<b>Time to Start Running:</b><br>Added to the time of the steps, each time the player starts to run.": "<b>开始奔跑的时间：</b><br>每次主角开始奔跑时，加到步数的时间上。",
+ "<b>Time per Step to the Side:</b><br>The program corrects this by itself if the player stops too early or too late.": "<b>向左右走一步的时间：</b><br>如果主角停得太早或太晚，程序会自动修正。",
+ "<b>Time per Step Up or Down:</b><br>The program corrects this by itself if the player stops too early or too late.": "<b>向上下走一步的时间：</b><br>如果主角停得太早或太晚，程序会自动修正。"
+}

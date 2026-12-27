@@ -29,7 +29,12 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
   - RngTargetSearch, RngPlan and RngPlanTracker in `PokemonFRLG/Programs/RngManipulation`.
   - The AutoStory of Legends: Z-A ([pull request #644](https://github.com/dayfine/Arduino-Source/pull/644) of the fork, branch `plza/lean`, commit `f398f80c`): `PokemonLZA/Programs/AutoStory` with its 27 checkpoints, the readers it uses in `PokemonLZA/Inference`, `Pokemon/AutoStory` (the engine), `CommonTools/ScreenEvents`, `CommonTools/ScreenMachine` and the reader and typing of the Switch's keyboard (`NintendoSwitch_SystemKeyboard*`). Later fixes from [GamePilot](https://github.com/dayfine/GamePilot), where the same story is played on. Its frames are in dayfine's CommandLineTests too (branch `plza/autostory`).
   - The way to a Mystery Gift in Legends: Z-A ([GamePilot](https://github.com/dayfine/GamePilot), commit `6ce8851c`, MIT): which screens there are, where they show what, and in which order to press, written anew in C++ in `PokemonLZA/Programs/MysteryGift` and `PokemonLZA_MysteryGiftScreens`. The tests use GamePilot's frames of it.
+  - Parts of the programs for Brilliant Diamond and Shining Pearl ([GamePilot](https://github.com/dayfine/GamePilot), commit `ef358e1`, MIT): the digging and the way through the Grand Underground, the legendary Pokémon of Ramanas Park, and the bars, the menu and the list of moves in a battle, written anew in C++ from its OCaml in `PokemonBDSP/Programs/Underground`, `PokemonBDSP/Inference/Underground`, `PokemonBDSP/Inference/Battles` and `PokemonBDSP_StaticSpot*`.
   - The AutoStory of Sword and Shield ([GamePilot](https://github.com/dayfine/GamePilot), commit `6ce8851c`, MIT): the checkpoints 00.00 through 08.04 (the fifth badge), and how it walks, reads the screens and the names of the areas, gets through texts, battles, trains, boxes and the Gym missions and makes a new game, written anew in C++ from its OCaml in `PokemonSwSh/Programs/AutoStory`. Its frames are used by the tests, from GamePilot itself.
+
+- **theAstroGoth**: the RNG programs of Brilliant Diamond and Shining Pearl
+
+  From [theAstroGoth/Arduino-Source](https://github.com/theAstroGoth/Arduino-Source/tree/blinks), a fork of Pokémon Automation, branch `blinks`, commit `18ae01b`. MIT, the same license text as Pokémon Automation's. The files: Starter, Static, Wild, Fishing, Egg and Fossil RNG and State Recovery in `PokemonBDSP/Programs/RngManipulation`, and what they use in `PokemonBDSP/Rng`, `PokemonBDSP/Inference/Rng` and `PokemonBDSP_RngOptions.*`; AIPlaysAll added more Pokémon to Static RNG, and the translations.
 
 - **RidoKilos**: the Slot Machine Farmer for LeafGreen
 
@@ -161,6 +166,7 @@ And projects that you install yourself, each only for the console or the way of 
 | **Project** | **What for** | **License** |
 | --- | --- | --- |
 | [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5) | A virtual controller on this computer, to play without a board | GPL 3.0 |
+| [NUXBT](https://github.com/hannahbee91/nuxbt) 3.3.8 by Hannah Brown, the maintained successor of [NXBT](https://github.com/Brikwerk/nxbt) by Reece Walsh | A Raspberry Pi as the controller of a Switch. The installer in [SwitchPi](SwitchPi/README.md) gets it from PyPI, on your own Pi | MIT |
 | [OGX-Mini](https://github.com/wiredopposite/OGX-Mini) by wiredopposite and [OGX-Mini-2026](https://github.com/MegaCadeDev/OGX-Mini-2026) by MegaCadeDev | The original Xbox and the PlayStation Classic; the Xbox 360 | MIT for the wired builds |
 | [BlueRetro](https://github.com/darthcloud/BlueRetro) by darthcloud | PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast | Apache 2.0 |
 | [chiaki-ng](https://github.com/streetpea/chiaki-ng) by streetpea | Remote Play of the PS4 and PS5 | AGPL 3.0 |

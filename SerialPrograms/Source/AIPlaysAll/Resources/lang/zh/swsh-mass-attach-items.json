@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll：Mass Attach Items（剑／盾）：给盒子里的每只宝可梦同一个道具。",
+ "Give the same item to every Pokémon in one or more boxes.": "给一个或多个盒子里的每只宝可梦同一个道具。",
+ "<b>What you need:</b><br>Give the item yourself to the first Pokémon of the first box, the one at the top left. The program reads there which item it is and gives the same item to all the others.<br>Then open the boxes in the game, go to that box and leave the cursor in it. At the top of the screen, next to X, the first of the three choices must be on: \"Sort Pokémon\". Two boxes next to each other need different names.<br>The program checks the name of the item in the bag before it gives it, and what the Pokémon holds after that. It stops when the item runs out. Eggs are left alone. It never takes an item away.<br>It does not save the game.<br>Not tested on a console yet: the way through the menus is from descriptions of the game.": "<b>你需要：</b><br>自己先把道具交给第一个盒子左上角的第一只宝可梦。程序会在那里读取是什么道具，并把同样的道具交给其他所有宝可梦。<br>然后在游戏中打开盒子，切换到那个盒子，让光标停在里面。画面上方 X 旁边的三个选项中，必须选中第一个（英文为“Sort Pokémon”）。相邻的两个盒子需要有不同的名称。<br>程序会在交出道具之前核对包包里的道具名称，之后再检查宝可梦携带的是什么。道具用完时会停止。不会动蛋。绝不会拿走道具。<br>它不会存档。<br>尚未在主机上测试过：菜单的操作顺序来自对游戏的描述。",
+ "<b>Game Language:</b><br>To read the names of the items.": "<b>游戏语言：</b><br>用于读取道具名称。",
+ "<b>Number of Boxes:</b><br>This box and the ones to the right of it.": "<b>盒子数量：</b><br>当前盒子和它右边的盒子。",
+ "<b>A Pokémon Holds Something Else:</b>": "<b>有宝可梦携带其他道具时：</b>",
+ "Leave it and go on with the next one": "保持不变，继续下一只"
+}

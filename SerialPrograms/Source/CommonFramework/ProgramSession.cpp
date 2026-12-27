@@ -33,6 +33,7 @@
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TextFinder.h"
+#include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 
 namespace PokemonAutomation{
 
@@ -137,6 +138,7 @@ void ProgramSession::report_stats_changed(){
     push_stats();
 }
 void ProgramSession::report_error(const std::string& message){
+    AIPlaysAll::VideoMessages::program_error(message);
     {
         std::lock_guard<Mutex> lg(m_last_error_lock);
         m_last_error = message;

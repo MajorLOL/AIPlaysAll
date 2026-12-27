@@ -35,7 +35,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
 | ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
-| ⬜ | More for the Pokémon games: an egg breeder, a hunt with Repels, a trade between two Switches, and programs that find the Trainer ID or Secret ID (FireRed / LeafGreen); the Secret ID of a new game (Brilliant Diamond / Shining Pearl); a calculated shiny (Sword / Shield); BP and materials with the Synchro Machine (Scarlet / Violet); the opponent's team (Champions) |
+| ⬜ | More for the Pokémon games: an egg breeder, a hunt with Repels, a trade between two Switches, and programs that find the Trainer ID or Secret ID (FireRed / LeafGreen); the Secret ID of a new game, RNG programs, the Poké Radar, the Grand Underground and the Battle Tower (Brilliant Diamond / Shining Pearl); a calculated shiny (Sword / Shield); BP and materials with the Synchro Machine (Scarlet / Violet); the opponent's team (Champions) |
 | ⬜ | Other Switch games with programs of their own: Splatoon 3 and Splatoon Raiders, Animal Crossing: New Horizons, Monster Hunter Rise and XX, Dragon Quest Monsters 4, Inazuma Eleven: Victory Road, Mega Man Battle Network 5 and Star Force, Zelda: Breath of the Wild, and Pokémon XD and Colosseum |
 | ⬜ | **Arknights** and **Azur Lane** on the same phone (English version): the daily round, and a stage again and again |
 | ⬜ | **Fate/Grand Order** on the same phone: a quest again and again, Friend Point summons and event lotteries |
@@ -96,6 +96,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [A calculated shiny](docs/SWSH-SHINY-RNG.md) | Sword and Shield: a shiny worked out instead of waited for, on a Switch without changes |
 | [The emulator](mGBA/README.md) | The built-in mGBA, mGBA on its own, and AI Comparison (which AI plays FireRed best) |
 | [A wireless Switch 2 board](Switch2Wireless/README.md) and [waking a Switch 2](SwitchWake/README.md) | The two small firmwares of AIPlaysAll's own |
+| [A Raspberry Pi as the controller of a Switch](SwitchPi/README.md) | For who has a Pi and no board (experimental) |
 | [Repairs for new screens](docs/RECOGNITION.md) | How a changed screen of Pokémon GO is repaired without a new build, and how to make such a repair |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [The AI in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The AI Assistant and AI Plays, and what the AI may and may not do |

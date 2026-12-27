@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll：Strong Spawn（剑／盾）：启动后走向宝可梦。",
+ "<b>Walk After the Start:</b><br>For a Pokémon that does not attack by itself when the game starts, like the Wailord of the Isle of Armor: save so far away that it isn't there yet, and let the program walk, ride or swim to it for this long. After that it whistles and moves in circles. 0 = stand still and wait. Not tested on a console yet.": "<b>启动后行走：</b><br>用于游戏启动时不会自己攻击的宝可梦，例如铠岛的吼鲸王：在足够远、它还没出现的地方存档，让程序朝它走、骑或游这么久。之后程序会吹口哨并绕圈移动。0 = 站着等待。尚未在主机上测试过。"
+}

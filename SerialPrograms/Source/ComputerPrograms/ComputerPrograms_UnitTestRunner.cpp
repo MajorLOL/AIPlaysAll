@@ -51,6 +51,8 @@
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
+#include "AIPlaysAll/AIPlaysAll_MacroSeveral.h"
+#include "AIPlaysAll/AIPlaysAll_SameButtons.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
 #include "AIPlaysAll/AIPlaysAll_MegaMan.h"
@@ -83,8 +85,12 @@
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchPi.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchRaidVote.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
+#include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
+#include "AIPlaysAll/AIPlaysAll_WakeOrRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "AIPlaysAll/AIPlaysAll_WindowPicture.h"
 #include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
@@ -122,8 +128,12 @@
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h"
+#include "NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.h"
+#include "NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.h"
 #include "NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.h"
+#include "NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.h"
 #include "NintendoSwitch/Controllers/SysbotBase/SysbotBase_Connection.h"
 #include "PokemonBDSP/PokemonBDSP_Tests.h"
 
@@ -216,6 +226,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_ButtonWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
     AIPlaysAll::add_tests_LetGo(ret);
+    AIPlaysAll::add_tests_SameButtons(ret);
+    AIPlaysAll::add_tests_MacroSeveral(ret);
     AIPlaysAll::add_tests_Packages(ret);
     AIPlaysAll::add_tests_Switch2Wireless(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
@@ -251,8 +263,12 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
+    AIPlaysAll::add_tests_SwitchPi(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
+    AIPlaysAll::Twitch::add_tests_TwitchRaidVote(ret);
     AIPlaysAll::add_tests_VirtualPad(ret);
+    AIPlaysAll::add_tests_VideoMessages(ret);
+    AIPlaysAll::add_tests_WakeOrRestart(ret);
     AIPlaysAll::add_tests_Watch(ret);
     AIPlaysAll::add_tests_WindowPicture(ret);
     AIPlaysAll::add_tests_WindowVideo(ret);
@@ -261,7 +277,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_SystemKeyboardDetector(ret);
+    NintendoSwitch::add_tests_LinkTrade(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);
+    NintendoSwitch::add_tests_SelectedButtonDetector(ret);
+    NintendoSwitch::FriendRequests::add_tests(ret);
+    NintendoSwitch::DateSkippers::Switch2::add_tests_CheckedDaySkipper(ret);
     NintendoSwitch::Typewriter::add_tests_TypewriterTextMapping(ret);
     NintendoSwitch::PokemonBDSP::add_tests(ret);
     NintendoSwitch::PokemonFRLG::add_tests(ret);

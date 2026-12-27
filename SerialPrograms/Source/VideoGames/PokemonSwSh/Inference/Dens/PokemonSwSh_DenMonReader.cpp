@@ -9,6 +9,7 @@
 #include "CommonTools/ImageMatch/FilterToAlpha.h"
 #include "CommonTools/ImageMatch/SilhouetteDictionaryMatcher.h"
 #include "VideoGames/PokemonSwSh/Resources/PokemonSwSh_PokemonSprites.h"
+#include "PokemonSwSh_DenStarsReader.h"
 #include "PokemonSwSh_DenMonReader.h"
 
 //#include <iostream>
@@ -81,6 +82,14 @@ DenMonReadResults DenMonReader::read(const ImageViewRGB32& screen) const{
         return results;
     }while (false);
 
+    //  AIPlaysAll
+    if (results.type != DenMonReadResults::MAX_LAIR){
+        results.stars = read_den_stars(screen);
+        m_logger.log(
+            "Den Stars: " + (results.stars == 0 ? "not read" : std::to_string(results.stars)),
+            results.stars == 0 ? COLOR_RED : COLOR_BLUE
+        );
+    }
 
     ImageViewRGB32 cropped = extract_box_reference(screen, m_sprite);
 //    cropped.save("processed.png");

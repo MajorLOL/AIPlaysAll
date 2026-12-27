@@ -38,6 +38,7 @@
 #include <QButtonGroup>
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_SettingsSearch.h"
+#include "AIPlaysAll_VideoMessages.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -229,7 +230,7 @@ int group_of(const ConfigOption& option){
         &s.ASK_GAME, &s.ASK_PROGRAM, &s.PLAY_INTRO,
     };
     const ConfigOption* const running[] = {
-        &s.KEEP_SCREEN_ON, &s.WAIT_TIMES, &s.LET_GO_AFTER_STOP, &s.RESUME_AFTER_RESTART, &s.START_WITH_WINDOWS, s.SLEEP_SUPPRESS.get(), s.KEYBOARD_CONTROLS_LAYOUT.get(),
+        &s.KEEP_SCREEN_ON, &VIDEO_MESSAGES(), &s.WAIT_TIMES, &s.LET_GO_AFTER_STOP, &s.RESUME_AFTER_RESTART, &s.START_WITH_WINDOWS, s.SLEEP_SUPPRESS.get(), s.KEYBOARD_CONTROLS_LAYOUT.get(),
         s.DEVICE_ALIASES.get(), s.STREAM_HISTORY.get(),
     };
     const ConfigOption* const watch[] = {

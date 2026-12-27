@@ -16,6 +16,7 @@
 //  General
 #include "Programs/PokemonLZA_ClothingBuyer.h"
 #include "Programs/PokemonLZA_StallBuyer.h"
+#include "Programs/Trading/PokemonLZA_BoxTradeWithCode.h"
 #include "Programs/Trading/PokemonLZA_SelfBoxTrade.h"
 #include "Programs/PokemonLZA_PostKillCatcher.h"
 #include "Programs/PokemonLZA_BoxSorter.h"
@@ -98,6 +99,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ClothingBuyer>());
     ret.emplace_back(make_SingleSwitchProgram<StallBuyer>());
     ret.emplace_back(make_MultiSwitchProgram<SelfBoxTrade>());
+    ret.emplace_back(make_SingleSwitchProgram<BoxTradeWithCode>());
     ret.emplace_back(make_SingleSwitchProgram<PostKillCatcher>());
     ret.emplace_back(make_SingleSwitchProgram<BoxSorter>());
     ret.emplace_back(make_SingleSwitchProgram<WeatherFinder>());

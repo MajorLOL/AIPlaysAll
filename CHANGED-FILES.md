@@ -1190,6 +1190,34 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## Wake or Restart the Switch, and the setup of the board on a Mac (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp`, `AIPlaysAll_WakeOrRestart.h`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Messages on the video (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp`, `AIPlaysAll_VideoMessages.h`, `AIPlaysAll_VideoMessages_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the setting), `ProgramSession.cpp` (the error that a program stops with)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayOption.cpp`, `VideoOverlayOption.h` (`log_turned_off`), `VideoOverlaySession.cpp`, `VideoOverlaySession.h` (rows, the color of a line without one)
+- M `SerialPrograms/Source/GameConsole/ConsoleHandle.cpp`, `SerialPrograms/Source/GameConsole/UI/CommandRowWidget.cpp` (the levels in the menu *Overlays*)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Typewriter: Japanese kana and a Japanese keyboard (27 December 2026)
+
+- M `SerialPrograms/Source/ControllerInput/Keyboard/KeyboardHidButtons.h`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter.cpp`, `NintendoSwitch_Typewriter.h`, `NintendoSwitch_Typewriter_Tests.cpp`, `NintendoSwitch_Typewriter_Tests.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.cpp`, `NintendoSwitch_TypewriterJapanese.h`, `NintendoSwitch_TypewriterJapanese_Tests.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Pokémon HOME: what is missing from the living dex (27 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex.cpp`, `PokemonHome_BoxSorterLivingDex.h`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/PokemonHome_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp`, `PokemonHome_LivingDexReport.h`, `PokemonHome_LivingDexReportFiles.cpp`, `PokemonHome_LivingDexReport_Tests.cpp`, `PokemonHome_LivingDexReport_Tests.h`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A wireless board for the Switch 2 (26 December 2026)
 
 - A `.github/workflows/switch2-wireless.yml`
@@ -1210,6 +1238,33 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A Raspberry Pi as the controller of a Switch 1 (27 December 2026)
+
+- A `.github/workflows/switch-pi.yml`
+- A `SwitchPi/` (`aiplaysall_switch_pi.py`, `install.sh`, `aiplaysall-switch-pi.service`, `requirements.txt`, `README.md`, and the tests)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchPi.cpp`, `AIPlaysAll_SwitchPi.h`, `AIPlaysAll_SwitchPiController.*`, `AIPlaysAll_SwitchPiSelector.*`, `AIPlaysAll_SwitchPiSetup.*`, `AIPlaysAll_SwitchPi_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The same buttons on several Switches (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp`, `AIPlaysAll_SameButtons.h`, `AIPlaysAll_MacroSeveral.cpp`, `AIPlaysAll_MacroSeveral.h`
+- M `SerialPrograms/Source/GameConsole/Panels/GameConsole_MultiConsoleViewer.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleSystemSession.cpp`, `ConsoleSystemSession.h` (`on_focus_out()`, `release_held_input()`)
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Trading boxes with a link code in Scarlet/Violet and Legends: Z-A (27 December 2026)
+
+- A `SerialPrograms/Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.*`, `NintendoSwitch_LinkTradeWords.*`, `NintendoSwitch_LinkTradePrograms.*`, `NintendoSwitch_LinkTrade_Tests.*`
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.*`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.*`, `PokemonSV_BoxTradeWithCode.*`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.*`, `PokemonLZA_BoxTradeWithCode.*`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.*`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.*`, `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## One working memory for the AI models (23 December 2026)
 
@@ -1378,6 +1433,25 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/Pokecon-BDSPRNG-MIT.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-sid-finder.json`
 
+## Programs that players asked for in Brilliant Diamond and Shining Pearl (27 December 2026)
+
+Taken from Pokémon Automation (#2150, #2152, #2153) and theAstroGoth's branch `blinks`; the names below start with `SerialPrograms/Source/PokemonBDSP/`:
+
+- A the programs `PokemonBDSP_StarterRng.*`, `StaticRng.*`, `WildRng.*`, `FishingRng.*`, `EggRng.*` and `FossilRng.*` in `Programs/RngManipulation/`, with their navigation, `PokemonBDSP_StaticEncounters.*` and `PokemonBDSP_EggParentOption.*`
+- A `Rng/PokemonBDSP_BlinkHold.*`, `DexTrips.*`, `PokemonBlinkRecovery.*`, `PokemonStateReidentifier.*`, `RngAttempt.*`, `RngCalibration.*`, `RngDatabases.*`, `RngTargets.*`, `TargetAdvancer.*`, `Options/PokemonBDSP_RngFilter.*`, `PokemonBDSP_RngOptions.*`, `PokemonBDSP_Navigation.*`, `PokemonBDSP_SummaryNavigation.*`
+- M the other files in `Rng/` and `Inference/Rng/`, `Inference/PokemonBDSP_SummaryReader.*`, `Options/PokemonBDSP_ShortcutDirection.*`, `Programs/PokemonBDSP_GameNavigation.cpp`, `PokemonBDSP_BasicCatcher.h`, `Programs/Eggs/PokemonBDSP_EggRoutines.*`, `PokemonBDSP_EggFeedback.*`, `Programs/RngManipulation/PokemonBDSP_StateRecovery.*`
+- M `SerialPrograms/Source/CommonFramework/Options/BoxOption.cpp`, `BoxOption.h`, `SerialPrograms/Source/Pokemon/Pokemon_BdspRng.cpp`, `Pokemon_BdspRng.h`, `Pokemon_BdspEggRng.cpp`
+
+AIPlaysAll's own:
+
+- A `Programs/RngManipulation/PokemonBDSP_StaticSpots.*`, `PokemonBDSP_StaticSpots_Tests.*`, `PokemonBDSP_StaticSpotNavigation.*`, `PokemonBDSP_StaticSpotOption.*`, `PokemonBDSP_TrainerIdRng.*`, `PokemonBDSP_MunchlaxWatch.*`, `Rng/PokemonBDSP_TrainerIdSearch.*`, `PokemonBDSP_TrainerIdSearch_Tests.*`
+- A `Programs/ShinyHunting/PokemonBDSP_PokeRadarChain.*`, `PokemonBDSP_RadarPlan.*`, `PokemonBDSP_RadarPlan_Tests.*`, `PokemonBDSP_FossilReset.*`, `PokemonBDSP_RoamerHunt.*`
+- A `Programs/Underground/`, `Inference/Underground/`, `Inference/Battles/PokemonBDSP_BattleHudReader.*`, `PokemonBDSP_MoveListReader.*`, `PokemonBDSP_WildNameReader.*`, `Inference/PokemonBDSP_RadarPatches.*`, `PokemonBDSP_RadarPatches_Tests.*`, `PokemonBDSP_TileGrid.*`
+- A `Programs/Farming/PokemonBDSP_BattleTower.*`, `PokemonBDSP_BattleTowerLogic.*`, `PokemonBDSP_BattleTower_Tests.*`, `PokemonBDSP_DailyLottery.*`, `Programs/PokemonBDSP_SmallPrograms_Tests.*`
+- M `PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`, `Programs/Eggs/PokemonBDSP_EggAutonomous.*`, `PokemonBDSP_EggAutonomousState.*`, `Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`, `PokemonBDSP_StaticEncounters.h`, `PokemonBDSP_StaticRng.*`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-*.json` (ten for each language)
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)
@@ -1493,6 +1567,40 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-trade-two-switches.json`
 
+## Sword and Shield: the Max Lair, raids, dens and RNG (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.cpp`, `AIPlaysAll_TwitchRaidVote.h`
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.cpp`, `NintendoSwitch_SelectedButtonDetector.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.cpp`, `NintendoSwitch_FriendRequestDecline.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.cpp`, `NintendoSwitch2_CheckedDaySkipper.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_CheckUnitTest.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.cpp`, `PokemonSwSh_DenStarsReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_MaxMoveEffect.cpp`, `PokemonSwSh_MaxLair_AI_MaxMoveEffect.h`, `PokemonSwSh_MaxLair_AI_Tests.cpp`, `PokemonSwSh_MaxLair_AI_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_FieldTracker.cpp`, `PokemonSwSh_MaxLair_FieldTracker.h`, `PokemonSwSh_MaxLair_Ore.cpp`, `PokemonSwSh_MaxLair_Ore.h`, `PokemonSwSh_MaxLair_Ore_Tests.cpp`, `PokemonSwSh_MaxLair_Ore_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.cpp`, `PokemonSwSh_MaxLair_Options_BallTable.h`, `PokemonSwSh_MaxLair_Options_Ore.cpp`, `PokemonSwSh_MaxLair_Options_Ore.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.cpp`, `PokemonSwSh_DaySkipperTownMap.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.cpp`, `PokemonSwSh_RaidBanList.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG.cpp`, `PokemonSwSh_DenRNG.h`, `PokemonSwSh_DenRNG_Tests.cpp`, `PokemonSwSh_DenRNG_Tests.h`, `PokemonSwSh_DenSeedFinder.cpp`, `PokemonSwSh_DenSeedFinder.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp`, `NintendoSwitch_FriendDelete.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`, `PokemonSwSh_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.cpp`, `PokemonSwSh_DenMonReader.h`, `PokemonSwSh_RaidLobbyReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/PokemonSwSh_MaxLair_BossFinder.cpp`, `PokemonSwSh_MaxLair_BossFinder.h`, `PokemonSwSh_MaxLair_Standard.cpp`, `PokemonSwSh_MaxLair_Standard.h`, `PokemonSwSh_MaxLair_StrongBoss.cpp`, `PokemonSwSh_MaxLair_StrongBoss.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI.h`, `PokemonSwSh_MaxLair_AI_SelectMove.cpp`, `PokemonSwSh_MaxLair_AI_Tools.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State.cpp`, `PokemonSwSh_MaxLair_State.h`, `PokemonSwSh_MaxLair_StateMachine.cpp`, `PokemonSwSh_MaxLair_StateMachine.h`, `PokemonSwSh_MaxLair_StateTracker.cpp`, `PokemonSwSh_MaxLair_StateTracker.h`, `PokemonSwSh_MaxLair_Stats.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_Adventure.cpp`, `PokemonSwSh_MaxLair_Run_Adventure.h`, `PokemonSwSh_MaxLair_Run_Battle.cpp`, `PokemonSwSh_MaxLair_Run_CaughtScreen.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.cpp`, `PokemonSwSh_MaxLair_Run_EnterLobby.h`, `PokemonSwSh_MaxLair_Run_StartSolo.cpp`, `PokemonSwSh_MaxLair_Run_StartSolo.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp`, `PokemonSwSh_PkmnLib_Battle.h`, `PokemonSwSh_PkmnLib_Matchup.cpp`, `PokemonSwSh_PkmnLib_Matchup.h`, `PokemonSwSh_PkmnLib_Moves.h`, `PokemonSwSh_PkmnLib_Pokemon.cpp`, `PokemonSwSh_PkmnLib_Pokemon.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_RaidItemFarmerOKHO.cpp`, `PokemonSwSh_RaidItemFarmerOKHO.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperEU.cpp`, `PokemonSwSh_DaySkipperEU.h`, `PokemonSwSh_DaySkipperJPN-7.8k.cpp`, `PokemonSwSh_DaySkipperJPN-7.8k.h`, `PokemonSwSh_DaySkipperJPN.cpp`, `PokemonSwSh_DaySkipperJPN.h`, `PokemonSwSh_DaySkipperUS.cpp`, `PokemonSwSh_DaySkipperUS.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_AutoHost-MultiGame.cpp`, `PokemonSwSh_AutoHost-MultiGame.h`, `PokemonSwSh_AutoHost-Rolling.cpp`, `PokemonSwSh_AutoHost-Rolling.h`, `PokemonSwSh_AutoHost.cpp`, `PokemonSwSh_AutoHost.h`, `PokemonSwSh_AutoHostStats.cpp`, `PokemonSwSh_AutoHostStats.h`, `PokemonSwSh_DenRoller.cpp`, `PokemonSwSh_DenRoller.h`, `PokemonSwSh_LobbyWait.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.cpp`, `PokemonSwSh_OverworldRNG.h`, `PokemonSwSh_OverworldRNGOptions.cpp`, `PokemonSwSh_OverworldRNGOptions.h`, `PokemonSwSh_OverworldRNG_Tests.cpp`, `PokemonSwSh_OverworldShinyRNG.cpp`, `PokemonSwSh_OverworldShinyRNG.h`, `PokemonSwSh_ShinyValueFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-BerryTree.cpp`, `PokemonSwSh_ShinyHuntAutonomous-BerryTree.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Resources/PokemonSwSh_MaxLairDatabase.cpp`, `PokemonSwSh_MaxLairDatabase.h`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `switch-friend-requests.json`, `swsh-berry-tree.json`, `swsh-day-skipper-map.json`, `swsh-den-seed.json`, `swsh-den-stars.json`, `swsh-max-lair-balls.json`, `swsh-max-lair-ore.json`, `swsh-raid-host.json`, `swsh-raid-item-farmer.json`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `swsh-shiny-rng.json`
+
 ## Shiny Jirachi, the Celebi of Colosseum, and a 3DS or DS with boards built in (27 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_PokemonAgetoCelebi.cpp`, `AIPlaysAll_PokemonAgetoCelebi.h`, `AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h`, `AIPlaysAll_PokemonWishmaker.cpp`, `AIPlaysAll_PokemonWishmaker.h`, `AIPlaysAll_PokemonWishmakerPrograms.cpp`, `AIPlaysAll_PokemonWishmakerPrograms.h`
@@ -1500,6 +1608,29 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_WindowVideo.cpp`, `AIPlaysAll_WindowVideo.h`, `ClaudePlays/ClaudePlays_Games.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp` (a line each)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Sword and Shield: resets, farms, boxes and battles (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.cpp`, `AIPlaysAll_KeysAfterRun.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.cpp`, `PokemonSwSh_Commands_Camera.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.cpp`, `PokemonSwSh_BoxCursorFinder.h`, `PokemonSwSh_BoxScreenReader.cpp`, `PokemonSwSh_BoxScreenReader.h`, `PokemonSwSh_DialogMenuDetector.cpp`, `PokemonSwSh_DialogMenuDetector.h`, `PokemonSwSh_MarkReader.cpp`, `PokemonSwSh_MarkReader.h`, `PokemonSwSh_MenuRowReader.cpp`, `PokemonSwSh_MenuRowReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.cpp`, `PokemonSwSh_WalkDirection.h`, `PokemonSwSh_WattTraderItems.cpp`, `PokemonSwSh_WattTraderItems.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.cpp`, `PokemonSwSh_BoxNavigation.h`, `PokemonSwSh_MarkCheck.cpp`, `PokemonSwSh_MarkCheck.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleConsole.cpp`, `PokemonSwSh_BattleConsole.h`, `PokemonSwSh_BattleRunner.cpp`, `PokemonSwSh_BattleRunner.h`, `PokemonSwSh_BattleScreens.cpp`, `PokemonSwSh_BattleScreens.h`, `PokemonSwSh_BattleTeamTable.cpp`, `PokemonSwSh_BattleTeamTable.h`, `PokemonSwSh_BattleTower.cpp`, `PokemonSwSh_BattleTower.h`, `PokemonSwSh_Battles_Tests.cpp`, `PokemonSwSh_Battles_Tests.h`, `PokemonSwSh_ChampionCup.cpp`, `PokemonSwSh_ChampionCup.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.cpp`, `PokemonSwSh_BoxShinyFinder.h`, `PokemonSwSh_DiggingDuo.cpp`, `PokemonSwSh_DiggingDuo.h`, `PokemonSwSh_MassAttachItems.cpp`, `PokemonSwSh_MassAttachItems.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.cpp`, `PokemonSwSh_StatsReset-Overworld.h`, `PokemonSwSh_StatsResetCheck.cpp`, `PokemonSwSh_StatsResetCheck.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`, `es.json`, `fr.json`, `ja.json`, `nl.json`, `zh.json`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`, `PokemonSwSh_Settings.cpp`, `PokemonSwSh_Settings.h`, `PokemonSwSh_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.cpp`, `PokemonSwSh_BoxEggDetector.h`, `PokemonSwSh_BoxNatureDetector.cpp`, `PokemonSwSh_BoxNatureDetector.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.cpp`, `PokemonSwSh_DateSpam-BerryFarmer2.h`, `PokemonSwSh_DateSpam-WattTraderFarmer.cpp`, `PokemonSwSh_DateSpam-WattTraderFarmer.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.cpp`, `PokemonSwSh_StatsReset-Calyrex.h`, `PokemonSwSh_StatsReset-Moltres.cpp`, `PokemonSwSh_StatsReset-Moltres.h`, `PokemonSwSh_StatsReset-Regi.cpp`, `PokemonSwSh_StatsReset-Regi.h`, `PokemonSwSh_StatsReset.cpp`, `PokemonSwSh_StatsReset.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldTrigger.cpp`, `PokemonSwSh_ShinyHuntAutonomous-Overworld.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FastCodeEntry.cpp`, `PokemonSwSh_FastCodeEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-StrongSpawn.cpp`, `PokemonSwSh_ShinyHuntAutonomous-StrongSpawn.h`, `PokemonSwSh_ShinyHuntAutonomous-Whistling.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `swsh-apricorns.json`, `swsh-battles.json`, `swsh-box-shinies.json`, `swsh-camera.json`, `swsh-code-keyboard.json`, `swsh-digging-duo.json`, `swsh-mass-attach-items.json`, `swsh-stats-reset.json`, `swsh-strong-spawn.json`, `swsh-watt-trader-items.json`
 
 ## Fate/Grand Order on the Android phone (25 December 2026)
 

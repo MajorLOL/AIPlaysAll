@@ -12,6 +12,7 @@
 #include "Common/Cpp/Options/TimeDurationOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonTools/Options/LanguageOCROption.h"
+#include "CommonTools/Options/StringSelectOption.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Options/Pokemon_StatsHuntFilter.h"
@@ -62,6 +63,7 @@ private:
     EnumDropdownOption<AutoSave> AUTO_SAVING;
     
     Pokemon::StatsHuntIvJudgeFilterTable FILTERS0;
+    StringSelectOption ABILITY;     //  AIPlaysAll
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationOption NOTIFICATION_NONSHINY_KEEP;

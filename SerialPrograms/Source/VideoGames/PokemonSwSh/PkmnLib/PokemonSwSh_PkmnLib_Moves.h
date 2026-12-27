@@ -38,7 +38,7 @@ public:
     // define getters
     uint32_t     id                 () const{ return m_id; }
     std::string  name               () const{ return m_name; }
-    Type         type               () const{ return m_type; }
+    Type         type               () const{ return m_current_type; }
     MoveCategory category           () const{ return m_category; }
     uint8_t      base_power         () const{ return m_base_power; }
     double       accuracy           () const{ return m_accuracy; }

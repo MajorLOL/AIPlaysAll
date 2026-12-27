@@ -12,6 +12,7 @@
 #include <set>
 #include "Common/Cpp/Time.h"
 #include "Pokemon/Pokemon_Types.h"
+#include "PokemonSwSh_MaxLair_FieldTracker.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -74,6 +75,10 @@ struct PlayerState{
 
     //  Battle State
     bool move_blocked[4] = {false, false, false, false};
+
+    //  AIPlaysAll: The type of the Max Move that was chosen in the last turn, and
+    //  none if it was another move. Only the Switches of this program know their own.
+    papkmnlib::Type last_max_move = papkmnlib::Type::none;
 
     void clear_battle_state();
 
@@ -159,6 +164,14 @@ struct GlobalState{
     uint8_t wins = 0;
     int8_t lives_left = -1; //  -1 means unknown
 
+    //  AIPlaysAll: Count the players that have fainted since the last time that
+    //  their health was read. The team loses at the 4th one of the adventure.
+    //  A player that faints in the last turn of a battle isn't seen. So this can
+    //  be one too many, but not too few.
+    void update_lives();
+    uint8_t faints = 0;
+    bool counted_faint[4] = {false, false, false, false};
+
     PlayerState players[4];
 
     std::set<std::string> seen;
@@ -168,6 +181,10 @@ struct GlobalState{
     std::set<std::string> opponent;
     TimestampedValue<double> opponent_hp = -1;
     uint8_t move_slot = 0;
+    FieldTracker field;     //  AIPlaysAll: This is the copy of one Switch.
+
+    //  AIPlaysAll: Call this when a new turn starts, on what is known by all.
+    void start_turn(FieldTracker& tracker) const;
 
     size_t find_player_index(size_t console_id) const;
     void clear_battle_state();

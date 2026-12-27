@@ -12,6 +12,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
@@ -54,6 +55,36 @@ const Milliseconds LAST_RELEASE_DURATION = 500ms;
 
 //  Of so many calculated Pokemon in a row at least one should be shiny.
 const size_t MAX_MISSES = 8;
+
+//  AIPlaysAll: how many advances the rates of a spawn are measured on (about a second), what an
+//  attempt costs besides the advances (starting the game, reading the state, counting the NPCs),
+//  the most that the program suggests for Max Advances (an attempt that is longer risks that the
+//  clock passes midnight: another day has another weather), and how long it may take at most on
+//  average before the program refuses.
+const size_t RATE_ADVANCES = (size_t)1 << 21;
+const double OVERHEAD_SECONDS = 300;
+const double MAX_SUGGESTED_ADVANCES = 60000;
+const double MAX_TOTAL_SECONDS = 7 * 86400;
+
+//  "shiny_known": the shiny value was given. Without it, whether it is shiny is not known.
+std::string target_text(const OverworldPokemon& pokemon, bool shiny_known){
+    const std::string text = to_string(pokemon);
+    if (shiny_known){
+        return text;
+    }
+    const size_t comma = text.find(", ");
+    return comma == std::string::npos ? text : text.substr(comma + 2);
+}
+
+std::string duration_text(double seconds){
+    if (seconds < 90 * 60){
+        return std::to_string((uint64_t)std::ceil(seconds / 60)) + " minutes";
+    }
+    if (seconds < 48 * 3600){
+        return std::to_string((uint64_t)std::ceil(seconds / 3600)) + " hours";
+    }
+    return std::to_string((uint64_t)std::ceil(seconds / 86400)) + " days";
+}
 
 //  An RNG gives this many equal animations in a row once in 500 million times.
 const size_t MAX_SAME_ANIMATIONS = 30;
@@ -107,7 +138,7 @@ OverworldShinyRNG::OverworldShinyRNG()
         "Turn off the internet clock of the Switch: every day has other weather, so this program sets the time back every hour. "
         "Save the game there on the day that you start. "
         "This program closes the game and starts it again: what you did after saving is lost.<br>"
-        "It stops in the battle with the shiny, so that you can catch it. An attempt takes about 10 minutes with the Shiny Charm and 15 to 20 without it, and not every attempt works.<br>"
+        "It stops in the battle with the shiny, so that you can catch it. An attempt takes about 20 minutes with the Shiny Charm and 25 without it, and not every attempt works.<br>"
         "Not tested on a console yet."
     )
     , SHINY_VALUES(
@@ -166,25 +197,51 @@ OverworldShinyRNG::OverworldShinyRNG()
         LockMode::LOCK_WHILE_RUNNING,
         "4 s"
     )
+    , SHINY_NEEDED(
+        "<b>Shiny Needed:</b><br>Only stop at a shiny. Turn this off to look for the nature, IVs and mark below "
+        "in a " + STRING_POKEMON + " that does not have to be shiny, like a Ditto with six IVs of 31: then the "
+        "shiny value is not needed. The program cannot see the IVs on the screen. It trusts the calculation and "
+        "stops when the battle starts: catch the " + STRING_POKEMON + " and check it with the judge. If it is "
+        "not right, close the game without saving and start the program again.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , NATURE(
-        "<b>Nature:</b><br>Only stop at a shiny with this nature. That takes about 25 times as many advances.",
+        "<b>Nature:</b><br>Only stop at a " + STRING_POKEMON + " with this nature. That takes about 25 times as many advances.",
         NatureCheckerFilter_Database(),
         LockMode::LOCK_WHILE_RUNNING,
         NatureCheckerFilter::Any
     )
+    , IV_TEXT(
+        "<b>IVs:</b> only stop at a " + STRING_POKEMON + " with these IVs, as the judge says them. Each IV of 31 "
+        "takes about 32 times as many advances. Six IVs of 31 are only possible with 3 guaranteed IVs, like the "
+        "Ditto in the Workout Sea: 1 in 32,768 of its " + STRING_POKEMON + ", on average less than an hour with "
+        "the best Max Advances. A shiny one with six IVs of 31 is out of reach (more than a week)."
+    )
+    , IV_HP("<b>HP:</b>")
+    , IV_ATK("<b>Attack:</b>")
+    , IV_DEF("<b>Defense:</b>")
+    , IV_SPATK("<b>Sp. Atk:</b>")
+    , IV_SPDEF("<b>Sp. Def:</b>")
+    , IV_SPEED("<b>Speed:</b>")
     , MARK(
-        "<b>Mark:</b><br>Only stop at a shiny with a mark.",
-        {
-            {MarkFilter::ANYTHING,  "anything", "With or without a mark"},
-            {MarkFilter::ANY_MARK,  "any-mark", "Any mark"},
-            {MarkFilter::RARE_MARK, "rare",     "Rare Mark"},
-        },
+        "<b>Mark:</b><br>Only stop at a " + STRING_POKEMON + " with this mark.",
+        OverworldMarkFilter_Database(),
         LockMode::LOCK_WHILE_RUNNING,
-        MarkFilter::ANYTHING
+        OverworldMarkFilter::ANYTHING
+    )
+    , PERSONALITY_MARK(
+        "<b>Personality Mark:</b><br>Only when \"Mark\" is a personality mark. One of the 28 takes 28 times as many "
+        "advances as any of them.",
+        PersonalityMark_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        ANY_PERSONALITY_MARK
     )
     , MAX_ADVANCES(
-        "<b>Max Advances:</b><br>If the shiny is further away than this, start the game again for another state. About 6 advances take a second. "
-        "On average a shiny is 4,096 advances away, or 1,365 with the Shiny Charm.",
+        "<b>Max Advances:</b><br>If the target is further away than this, start the game again for another state. "
+        "About 6 advances take a second. On average a shiny is about 5,500 to 7,000 advances away, or 4,200 with "
+        "the Shiny Charm; what you ask for above makes that longer. At the start the program says how far it is "
+        "on average, and which Max Advances is the fastest.",
         LockMode::LOCK_WHILE_RUNNING,
         20000, 100
     )
@@ -251,8 +308,17 @@ OverworldShinyRNG::OverworldShinyRNG()
     PA_ADD_OPTION(MARK_CHARM);
     PA_ADD_OPTION(WALK_DIRECTION);
     PA_ADD_OPTION(WALK_TIME);
+    PA_ADD_OPTION(SHINY_NEEDED);
     PA_ADD_OPTION(NATURE);
+    PA_ADD_STATIC(IV_TEXT);
+    PA_ADD_OPTION(IV_HP);
+    PA_ADD_OPTION(IV_ATK);
+    PA_ADD_OPTION(IV_DEF);
+    PA_ADD_OPTION(IV_SPATK);
+    PA_ADD_OPTION(IV_SPDEF);
+    PA_ADD_OPTION(IV_SPEED);
     PA_ADD_OPTION(MARK);
+    PA_ADD_OPTION(PERSONALITY_MARK);
     PA_ADD_OPTION(MAX_ADVANCES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(TIME_ROLLBACK_HOURS);
@@ -273,22 +339,81 @@ OverworldShinyRNG::OverworldShinyRNG()
 }
 
 
-bool OverworldShinyRNG::is_wanted(const OverworldPokemon& pokemon) const{
-    if (!pokemon.shiny){
-        return false;
+OverworldTargetFilter OverworldShinyRNG::target_filter() const{
+    OverworldTargetFilter filter;
+    filter.shiny = SHINY_NEEDED;
+    filter.natures = 0;
+    for (uint8_t c = 0; c < 25; c++){
+        if (NatureChecker_filter_match(NATURE, nature_from_index(c))){
+            filter.natures |= 1u << c;
+        }
     }
-    if (!NatureChecker_filter_match(NATURE, nature_from_index(pokemon.nature))){
-        return false;
+    filter.ivs = {
+        judge_to_range(IV_HP),
+        judge_to_range(IV_ATK),
+        judge_to_range(IV_DEF),
+        judge_to_range(IV_SPATK),
+        judge_to_range(IV_SPDEF),
+        judge_to_range(IV_SPEED),
+    };
+    filter.mark = MARK;
+    filter.personality = (uint8_t)std::min<size_t>(PERSONALITY_MARK.current_value(), ANY_PERSONALITY_MARK);
+    return filter;
+}
+
+void OverworldShinyRNG::log_estimate(
+    SingleSwitchProgramEnvironment& env,
+    const FixedSpawnSearch& search, const OverworldTargetFilter& filter
+) const{
+    const double chance = target_filter_chance(filter, search.spawn, search.luck, search.weather);
+    if (filter.mark == OverworldMarkFilter::WEATHER_MARK && search.weather == OverworldWeather::CLEAR){
+        throw UserSetupError(
+            env.console,
+            "There is no weather mark in clear weather. Choose another \"Mark\", or a spawn and a day with other weather."
+        );
     }
-    switch (MARK){
-    case MarkFilter::ANYTHING:
-        return true;
-    case MarkFilter::ANY_MARK:
-        return pokemon.mark != PokemonMark::NONE;
-    case MarkFilter::RARE_MARK:
-        return pokemon.mark == PokemonMark::RARE;
+    if (chance <= 0){
+        throw UserSetupError(
+            env.console,
+            "No " + STRING_POKEMON + " of this spawn can have these IVs: without guaranteed IVs the game makes the "
+            "IVs from a number of 32 bits, and none of the 4,294,967,296 gives six IVs of 31. Pick a spawn with 3 "
+            "guaranteed IVs, like the Ditto in the Workout Sea, or ask for fewer IVs of 31."
+        );
     }
-    return true;
+    const FixedSpawnRates rates = measure_fixed_spawn_rates(search, RATE_ADVANCES);
+    const double average = average_advances_to_target(rates, filter.shiny, chance);
+    const double seconds_per_advance =
+        (double)(ADVANCE_PRESS_DURATION.get() + ADVANCE_RELEASE_DURATION.get()).count() / 1000;
+    const double overhead = OVERHEAD_SECONDS / seconds_per_advance;
+    double best_total = 0;
+    const size_t best = best_max_advances(average, overhead, MAX_SUGGESTED_ADVANCES, best_total);
+    const double max_advances = (double)(uint32_t)MAX_ADVANCES;
+    const double total = total_advances_to_target(average, overhead, max_advances);
+    const std::string distance = "about " + tostr_u_commas((int64_t)average) + " advances";
+    //  What could be asked before the filters below it came (a shiny with a nature, any mark or the
+    //  Rare Mark) is never refused: the player may be lucky.
+    const bool only_old_filters =
+        filter.shiny && (filter.mark <= OverworldMarkFilter::RARE_MARK) &&
+        std::all_of(filter.ivs.begin(), filter.ivs.end(), [](const ObservedShiny::Range& range){
+            return range.min == 0 && range.max == 31;
+        });
+    if (!only_old_filters && best_total * seconds_per_advance > MAX_TOTAL_SECONDS){
+        throw UserSetupError(
+            env.console,
+            "On average this is " + distance + " away: even with the best Max Advances it takes about " +
+            duration_text(best_total * seconds_per_advance) + ". That is out of reach. Ask for less, for example "
+            "no shiny, fewer IVs of 31 or any nature."
+        );
+    }
+    const double within = chance_within_advances(average, max_advances);
+    env.log(
+        "On average the target is " + distance + " away (with " + std::to_string(search.num_npcs) + " NPCs). "
+        "With Max Advances " + tostr_u_commas((int64_t)max_advances) + ", " +
+        std::to_string((int)std::round(within * 100)) + "% of the attempts can reach it, and it takes about " +
+        duration_text(total * seconds_per_advance) + " in all on average. Max Advances " +
+        tostr_u_commas((int64_t)best) + " would take about " + duration_text(best_total * seconds_per_advance) + ".",
+        total > best_total * 1.5 ? COLOR_ORANGE : COLOR_BLUE
+    );
 }
 
 
@@ -445,12 +570,12 @@ size_t OverworldShinyRNG::count_npcs(
 
 std::optional<OverworldPokemon> OverworldShinyRNG::advance_to_target(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-    Xoroshiro128Plus& rng, const FixedSpawnSearch& search
+    Xoroshiro128Plus& rng, const FixedSpawnSearch& search, const OverworldTargetFilter& filter
 ) const{
     while (true){
         std::optional<FixedSpawnTarget> target = find_fixed_spawn(
             rng.state, 0, MAX_ADVANCES, search,
-            [&](const OverworldPokemon& pokemon){ return is_wanted(pokemon); }
+            [&](const OverworldPokemon& pokemon){ return target_filter_match(filter, pokemon); }
         );
         if (!target.has_value()){
             return std::nullopt;
@@ -464,7 +589,7 @@ std::optional<OverworldPokemon> OverworldShinyRNG::advance_to_target(
             to_string(target->pokemon),
             COLOR_BLUE
         );
-        env.console.overlay().add_log("Shiny in " + tostr_u_commas(left) + " advances", COLOR_YELLOW);
+        env.console.overlay().add_log((filter.shiny ? "Shiny in " : "Target in ") + tostr_u_commas(left) + " advances", COLOR_YELLOW);
 
         //  A check takes advances too, so nothing checks the last ones. Press slower, so that none is missed.
         if (left <= ADVANCES_LEFT_FOR_CHECK * 2){
@@ -554,9 +679,36 @@ bool OverworldShinyRNG::walk_to_spawn(SingleSwitchProgramEnvironment& env, ProCo
 void OverworldShinyRNG::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     OverworldShinyRNG_Descriptor::Stats& stats = env.current_stats<OverworldShinyRNG_Descriptor::Stats>();
 
-    const std::vector<uint16_t> shiny_values = parse_shiny_values(SHINY_VALUES).value_or(std::vector<uint16_t>());
-    if (shiny_values.empty()){
+    const OverworldTargetFilter filter = target_filter();
+    const std::optional<std::vector<uint16_t>> parsed_values = parse_shiny_values(SHINY_VALUES);
+    std::vector<uint16_t> shiny_values = parsed_values.value_or(std::vector<uint16_t>());
+    //  AIPlaysAll: without a shiny the shiny value is not needed.
+    const bool shiny_value_known = !shiny_values.empty();
+    if (!parsed_values.has_value() || (filter.shiny && !shiny_value_known)){
         throw UserSetupError(env.console, "\"Shiny Value\" must be a number from 0 to 65535, or several with commas between them. Run Shiny Value Finder to find yours.");
+    }
+    if (!shiny_value_known){
+        shiny_values.emplace_back(0);
+        if (SHINY_CHARM){
+            //  A shiny roll ends the rolls of the charm early, so the shiny value moves what comes after.
+            env.log(
+                "Without your shiny value the calculation is wrong in about 1 of 1,000 cases (the Shiny Charm "
+                "stops rolling at a shiny).",
+                COLOR_ORANGE
+            );
+        }
+    }
+    {
+        //  Before the NPCs are counted: a guess of one.
+        FixedSpawnSearch guess{
+            to_fixed_spawn(SPAWN),
+            {shiny_values[0], SHINY_CHARM, MARK_CHARM},
+            WEATHER,
+            1,
+            HOLD_DIRECTION,
+            EXTRA_ADVANCES
+        };
+        log_estimate(env, guess, filter);
     }
 
     if (START_LOCATION.start_in_grip_menu()){
@@ -578,6 +730,7 @@ void OverworldShinyRNG::program(SingleSwitchProgramEnvironment& env, ProControll
     WallClock last_touch = current_time();
 
     std::optional<size_t> num_npcs;
+    std::optional<size_t> estimated_npcs;
     size_t misses = 0;
 
     //  In a row, and apart for the calculation and the battle. If the walk is wrong, every calculation
@@ -623,12 +776,16 @@ void OverworldShinyRNG::program(SingleSwitchProgramEnvironment& env, ProControll
                 HOLD_DIRECTION,
                 EXTRA_ADVANCES
             };
-            std::optional<OverworldPokemon> expected = advance_to_target(env, context, rng, search);
+            if (estimated_npcs != num_npcs){
+                log_estimate(env, search, filter);
+                estimated_npcs = num_npcs;
+            }
+            std::optional<OverworldPokemon> expected = advance_to_target(env, context, rng, search, filter);
             calculated = true;
             calculation_errors = 0;
             if (!expected.has_value()){
                 env.log("RNG: no target within " + tostr_u_commas(MAX_ADVANCES) + " advances.", COLOR_ORANGE);
-                env.console.overlay().add_log("No shiny close enough", COLOR_ORANGE);
+                env.console.overlay().add_log(filter.shiny ? "No shiny close enough" : "No target close enough", COLOR_ORANGE);
                 pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY_SAFE0);
                 continue;
             }
@@ -639,6 +796,41 @@ void OverworldShinyRNG::program(SingleSwitchProgramEnvironment& env, ProControll
                     "No battle started. Check \"Walk Direction\" and \"Walk Time\".",
                     env.console
                 );
+            }
+
+            //  AIPlaysAll: without a shiny nothing on the screen says whether it worked.
+            if (!filter.shiny){
+                env.log("Calculated: " + target_text(expected.value(), shiny_value_known), COLOR_BLUE);
+                for (int offset : {-2, -1, 1, 2}){
+                    Xoroshiro128PlusState state = rng.state;
+                    for (int c = 0; c < std::abs(offset); c++){
+                        if (offset < 0){
+                            state = previous_state(state);
+                        }else{
+                            Xoroshiro128Plus next(state);
+                            next.next();
+                            state = next.state;
+                        }
+                    }
+                    std::optional<FixedSpawnTarget> other = find_fixed_spawn(
+                        state, 0, 0, search, [](const OverworldPokemon&){ return true; }
+                    );
+                    if (other.has_value()){
+                        env.log(
+                            "With " + std::to_string(std::abs(offset)) + (offset < 0 ? " advance(s) fewer: " : " advance(s) more: ") +
+                            target_text(other->pokemon, shiny_value_known)
+                        );
+                    }
+                }
+                env.log(
+                    "The battle started. The program cannot see the IVs and trusts the calculation: catch the " +
+                    STRING_POKEMON + " and check it with the judge. If it is not right, close the game without "
+                    "saving and start the program again. The lines above show what one or two advances more or "
+                    "fewer would have given.",
+                    COLOR_GREEN
+                );
+                env.console.overlay().add_log("Battle started: check the IVs", COLOR_GREEN);
+                break;
             }
 
             ShinyDetectionResult result = detect_shiny_battle(
