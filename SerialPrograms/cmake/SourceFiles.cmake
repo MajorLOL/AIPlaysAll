@@ -2917,6 +2917,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReportFiles.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.h
     Source/VideoGames/PokemonHome/Programs/TestPrograms/PokemonHome_ReadSummaryScreen.cpp
