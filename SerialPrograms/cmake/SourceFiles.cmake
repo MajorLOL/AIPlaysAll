@@ -2074,6 +2074,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h
     Source/AIPlaysAll/AIPlaysAll_Usage.cpp
     Source/AIPlaysAll/AIPlaysAll_Usage.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
