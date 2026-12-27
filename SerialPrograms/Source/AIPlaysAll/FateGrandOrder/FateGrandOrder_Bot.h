@@ -9,6 +9,8 @@
  *
  *    - QuestBot: the same quest again and again: the support, the party, the
  *      battle (skills, Noble Phantasms and cards), the results and the AP.
+ *      Or the quest at the top of the list, which is another one each time: the
+ *      floors of a tower, or quests that are only a story.
  *    - SummonBot: Friend Point summons.
  *    - LotteryBot: the lottery (roulette) of an event.
  *    - describe(): what is seen on the screen, without touching anything.
@@ -63,18 +65,31 @@ enum class Use{
 
 struct SupportWish{
     SupportClass filter = SupportClass::AS_IT_IS;
+    std::vector<SupportClass> next_filters;     //  one after the other when nobody fits, before the list is updated
     //  Any of these pictures, for the Servant and for the Craft Essence. Both empty: the first support of the list.
     std::vector<cv::Mat> servants;
     std::vector<cv::Mat> essences;
     bool limit_broken = false;      //  the Craft Essence at its highest limit break
+    std::vector<int> skills;        //  0 to 2: these are at level 10
+    std::vector<int> appends;       //  0 to 4: these append skills are at level 10
+    int phantasm_level = 1;         //  of the Noble Phantasm, at least
     bool friends_only = false;
     int refreshes = 3;              //  how often the list is updated when nobody fits
     bool first_after_all = true;    //  and then: the first of the list, or stop
 
-    bool any() const{ return servants.empty() && essences.empty() && !friends_only; }
+    bool levels() const{ return !skills.empty() || !appends.empty() || phantasm_level > 1; }
+    bool any() const{ return servants.empty() && essences.empty() && !friends_only && !levels(); }
+};
+
+//  Which quest of the list is played.
+enum class Play{
+    SAME,           //  the one at the top, again and again
+    NEXT,           //  the one at the top, which is another one each time: the floors of a tower
+    STORIES,        //  the same for quests without a battle
 };
 
 struct QuestSettings{
+    Play play = Play::SAME;
     SkillCommand command;
     CardPriority priority;
     Use phantasms = Use::DANGER;
@@ -82,11 +97,18 @@ struct QuestSettings{
     Target skill_target = Target::FIRST;    //  for a skill of "skills" that asks for one
     bool aim = true;                //  attack a dangerous enemy or an enemy Servant first
     int party = 0;                  //  1 to 15; 0: the one that is chosen
+    int parties = 1;                //  so many take turns, from "party" on
+    int heals = 0;                  //  so many Command Spells at most for the HP of a Servant
+    int heal_below = 30;            //  percent
     SupportWish support;
     std::vector<Fruit> fruits;      //  in this order
     int most_fruits = 0;
     bool wait_for_ap = false;
     int runs = 0;                   //  0: no end
+    std::function<bool()> stop_asked;   //  after this run (empty: never)
+    int pause_wave = 0;             //  stop at the start of this turn, in the battle (from 1; 0: never)
+    int pause_turn = 1;
+    bool stop_at_bond = false;      //  the bond level of a Servant goes up
     bool stop_at_essence = false;   //  a bond Craft Essence
     bool stop_at_reward = false;    //  the reward of a quest that was cleared for the first time
     bool withdraw = false;          //  after a lost battle; false: stop
@@ -111,6 +133,8 @@ protected:
     void tap(Place place, int then_msec = 300);
     void wait(double seconds);
     void log(const std::string& text, Color color = Color());
+    //  What is written in a part of the last picture, with the places in the pixels of that picture.
+    std::vector<PhoneGame::TextLine> read(const Area& area);
 
     [[noreturn]] void end(bool good, const std::string& why);
     void count(Event event);
@@ -162,7 +186,15 @@ private:
 
     //  Around the battle
     void new_run();
+    void stop_when_asked();
+    void no_battle();
+    [[noreturn]] void message_before_quest();
+    void answer_start_question();
     void pick_quest();
+    //  The quest at the top is the one that was just done, also after a while.
+    //  The name of the first quest of the list, once it stands still in its full light. Empty: the list is gone.
+    cv::Mat steady_quest_name();
+    bool same_quest();
     void after_quest();
     void restore_ap();
     void support();
@@ -182,6 +214,15 @@ private:
     void first_support();
     Find wished_support();
     bool fits(int setup_y) const;
+    //  The list is there, and no window is over it.
+    bool classes_there();
+    void show_class(size_t which);
+    //  False: there is none after this one.
+    bool next_class();
+    //  Those of the supports that have the levels that are asked for.
+    std::vector<int> with_levels(std::vector<int> setups);
+    //  The list with the skills, or with the append skills. False: that was not seen.
+    bool show_skills(bool append);
 
     //  The battle
     bool battle_screen() const{ return see(Pic::BATTLE, m_places.battle_mark()); }
@@ -194,6 +235,8 @@ private:
     void see_danger();
     int master();
     bool target_window() const;
+    //  A Command Spell for the Servant that has the least HP.
+    void heal();
     void act(const Action& action);
     void use_skill(Place place, const std::vector<Target>& targets);
     void answer_skill_question();
@@ -206,8 +249,10 @@ private:
     bool now(Use use) const{ return use == Use::ALWAYS || (use == Use::DANGER && m_danger >= 0); }
 
     const QuestSettings m_settings;
+    std::vector<SupportClass> m_classes;    //  of the supports, in their order; none: as it is in the game
 
     int m_runs = 0;
+    int m_heals = 0;
     int m_fruits = 0;
     int m_lost_in_a_row = 0;
     std::vector<Fruit> m_fruits_left;
@@ -226,6 +271,14 @@ private:
     bool m_loss_seen = false;           //  this lost battle was counted
     bool m_withdrawn = false;           //  and no quest was chosen since then
     double m_refreshed_at = -1000;
+    size_t m_class = 0;                 //  the one that the list shows
+    bool m_eleven = false;              //  the list has one class more, and they are closer together
+    //  For Play::NEXT and Play::STORIES
+    bool m_story_seen = false;          //  since the quest was chosen
+    bool m_quest_done = false;          //  the one of m_quest_name, and no other was chosen since then
+    cv::Mat m_quest_name;
+    double m_menu_light = 0;            //  the button Menu at its brightest: darker is behind a window, or not there yet
+    std::optional<double> m_start_at;   //  the first tap on Start Quest, while the battle does not begin
 
     //  This run
     int m_wave = -1;
@@ -298,8 +351,9 @@ private:
 
 
 //  What the program sees on a picture, one line each: the shape of the game, every mark that it
-//  knows with how alike it is, and what it takes the screen for.
-std::vector<std::string> describe(const QImage& picture, const Pictures& pictures);
+//  knows with how alike it is, and what it takes the screen for. "read" is for what is written.
+using Reader = std::function<std::vector<PhoneGame::TextLine>(const QImage& picture)>;
+std::vector<std::string> describe(const QImage& picture, const Pictures& pictures, const Reader& read = nullptr);
 
 //  The Servant and the Craft Essence of the supports that are wholly in the picture, as pictures to look for.
 struct SupportPictures{

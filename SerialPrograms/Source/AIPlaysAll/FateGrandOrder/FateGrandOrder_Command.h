@@ -9,7 +9,8 @@
  *    - the skill command: which skills, Noble Phantasms and targets in which
  *      turn, such as "abc,#,def1g4,#,j2hi5n1".
  *    - the card priority: the order of the nine kinds of command cards, such as
- *      "WB, WA, WQ, B, A, Q, RB, RA, RQ".
+ *      "WB, WA, WQ, B, A, Q, RB, RA, RQ". A line for each wave, as in FGA, and
+ *      within a line a part for each turn, which FGA does not have.
  *
  */
 
@@ -17,6 +18,7 @@
 #define PokemonAutomation_AIPlaysAll_FateGrandOrder_Command_H
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -91,6 +93,15 @@ private:
 };
 
 
+//  ---- The levels of a support
+
+//  "1, 3", "13" or "1 3": the numbers from 1 to "most" that somebody chose. They are kept from 0. False: "error" says why not.
+bool parse_numbers(const std::string& text, int most, std::vector<int>& numbers, std::string& error);
+
+//  The 5 in "Excalibur Lv.5", as the text finder reads it. Nothing when there is no level from 1 to 5 at the end.
+std::optional<int> phantasm_level(const std::string& text);
+
+
 //  ---- The card priority
 
 enum class CardType{
@@ -113,14 +124,16 @@ struct Card{
 class CardPriority{
 public:
     CardPriority();                 //  WB, WA, WQ, B, A, Q, RB, RA, RQ
-    //  One line for each wave (the last one goes on for the waves after it). An empty text is the usual order.
+    //  One line for each wave (the last one goes on for the waves after it), and in it a part for each turn with ";"
+    //  between them (the last one goes on for the turns after it). An empty text is the usual order.
     static bool parse(const std::string& text, CardPriority& priority, std::string& error);
 
-    //  The five cards by number (0 to 4), the best first; the unknown and the stunned ones last.
-    std::vector<int> order(const std::array<Card, 5>& cards, size_t wave) const;
+    //  The five cards by number (0 to 4), the best first; the unknown and the stunned ones last. Wave and turn from 0.
+    std::vector<int> order(const std::array<Card, 5>& cards, size_t wave, size_t turn) const;
 
 private:
-    std::vector<std::vector<Card>> m_waves;
+    //  For each wave, for each turn. Never empty.
+    std::vector<std::vector<std::vector<Card>>> m_waves;
 };
 
 

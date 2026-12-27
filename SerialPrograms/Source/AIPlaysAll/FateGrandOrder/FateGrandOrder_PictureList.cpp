@@ -55,6 +55,7 @@ const std::vector<PictureFile>& picture_files(){
         {"En/retry.png", "755417f1de4a847a99d9958ed2a53dc4a48d46380b4c2c224af6ccfee4b44cea"},
         {"En/selected_party.png", "924dbe14b314feb0ae82ec52ae2c6779ec1bc914885f49dcf50969c72ee5977d"},
         {"En/servant_exist.png", "a70ea4ca3c905301652eb20020e2e39429acf44e69bb7d2881a33919ff15a425"},
+        {"En/skill_ten.png", "f9740585a39d4bca6d6467f375ea3bb45a17948b9cbececf669e8d0f487b22b7"},
         {"En/skill_use.png", "4ef6f8131a121951f613b21cb4eacfc1ec6fba48b7273946e72505408ce14513"},
         {"En/stamina.png", "5873100c8f604b1aa50d2d5129168b115b3a95f1fbe04e2788b3658d3abc73b0"},
         {"En/start_quest.png", "ffdb46266e15b99e8651fe5405aa8d1cbd63fddce09f4164681f350a6c4ef975"},

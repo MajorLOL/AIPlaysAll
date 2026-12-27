@@ -15,7 +15,7 @@ How to keep this list:
 - **The other stories** (Emerald, Sword and Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet: expect them to stop.
 - **Pokémon GO Auto play** has only run on a Galaxy Z Fold3 for long, and some screens of the game are not known yet: it can stop on one of those and start the app again.
 - **Arknights and Azur Lane** have not run on a phone yet. They know only the English version, and Arknights only with its normal home screen (not another theme).
-- **Fate/Grand Order** has not run on a phone yet. The first thing to try is *What the Program Sees*: it touches nothing and says whether your phone is understood.
+- **Fate/Grand Order** has not run on a phone yet. The first thing to try is *What the Program Sees*: it touches nothing and says whether your phone is understood. Choosing a class of the supports is not for a player who has not finished Solomon: Fate/Grand Automata's players report that the game's button Start Quest then does nothing until you go back once.
 - **Most consoles** other than the Switch have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. The commentary is in test there too. Co-op, also from the chat (`!join`), has not been tried on a real Switch over the internet yet.
 - **Controllers of the Switch 2** (Pro Controller 2, Joy-Con 2, GameCube controller) on this computer cannot be read yet, by cable or Bluetooth, so they play neither the console nor Co-op. Use a Pro Controller of the first Switch, or an Xbox or PlayStation pad.
