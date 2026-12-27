@@ -1005,7 +1005,8 @@ public:
         //  connections, and reserves blocks of them (WSA error 10013).
         options.first_port = (uint16_t)(20000 + rng() % 12000);
         options.port_tries = 10;
-        options.speed = 4.0;
+        const double speed = 4.0;
+        options.speed = speed;
         MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
         if (!emulator.ok()){
             return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
@@ -1118,12 +1119,16 @@ public:
             std::filesystem::remove(state, ec);
 
             //  The goodbye of the controller: the game runs on at its own
-            //  speed, and the emulator still answers.
-            connection.command(std::format("GRANT {}", KeySender::RUN_ON_GRANT));
+            //  speed, and the emulator still answers. (By the clock: 200 ms are
+            //  more on a busy computer.)
             const uint64_t run_on = emulator.frames_run();
+            const WallClock run_on_at = current_time();
+            connection.command(std::format("GRANT {}", KeySender::RUN_ON_GRANT));
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            check(wait_for([&]{ return emulator.frames_run() > run_on; }), "runs on after the last grant");
             const uint64_t ran = emulator.frames_run() - run_on;
-            check(ran > 0 && ran < 200, std::format("runs on after the last grant: {} frames in 200 ms", ran));
+            const double seconds = std::chrono::duration<double>(current_time() - run_on_at).count();
+            check((double)ran <= seconds * 60 * speed + 2, std::format("runs on after the last grant: {} frames in {} seconds", ran, seconds));
 
             connection.close();
         }catch (Exception& e){
@@ -1306,7 +1311,7 @@ public:
             connection.open();
             const uint64_t first = emulator.latest_frame().number;
             connection.command(std::format("GRANT {}", first + 3));
-            uint64_t last = first;
+            uint64_t last = 0;
             {
                 const WallClock start = current_time();
                 const std::unique_ptr<MgbaBuiltIn::Drive> drive = emulator.drive();
@@ -1315,6 +1320,9 @@ public:
                 if (!drive){
                     return UnitTestResult(failures);
                 }
+                //  (What was granted ran at once, not at the speed of a console.)
+                const uint64_t driven_from = emulator.latest_frame().number;
+                last = driven_from;
                 const uint64_t before = emulator.frames_run();
                 drive->run(0, 60);
                 check(emulator.frames_run() == before + 60, "exactly as many frames as asked, whatever the grant");
@@ -1343,8 +1351,9 @@ public:
                 }
                 const double seconds = std::chrono::duration<double>(current_time() - start).count();
                 check(answers, "the client is answered");
-                check(forward && (double)(last - first) <= seconds * 60 + 2,
-                    std::format("{} pictures in {} seconds", last - first, seconds));
+                check(forward, "the pictures go forward");
+                check((double)(last - driven_from) <= seconds * 60,
+                    std::format("{} pictures in {} seconds", last - driven_from, seconds));
                 check(drive->set_state(state), "back to a moment");
                 check(drive->read(0xC008, 2) == counter, "the game's memory as it was then");
                 check(!drive->set_state(std::vector<uint8_t>(10)), "not to something else");
