@@ -83,7 +83,7 @@ std::unique_ptr<StatsTracker> ChampionCup_Descriptor::make_stats() const{
 ChampionCup::ChampionCup()
     : PREPARATION(
         "<b>Before you start:</b><br>"
-        "You need to be the Champion. The trainers have " + STRING_POKEMON + " of level 60 to 74. Bring strong ones, best at level 100: "
+        "You need to be the Champion. The trainers have " + STRING_POKEMON + " of level 60 to 80. Bring strong ones, best at level 100: "
         "then none of them wants to learn a new move. The first one of the party starts. Let it hold an Amulet Coin, which doubles the prize money.<br>"
         "Set the text speed to Fast, the battle effects to Off and the battle style to Set.<br>"
         "Stand right in front of the person at the desk in Wyndon Stadium, and look at them. "
