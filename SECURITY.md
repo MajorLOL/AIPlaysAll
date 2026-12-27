@@ -76,6 +76,7 @@ A Raspberry Pi is used only for the Wii U, where it plays the GamePad (`WiiU/van
 - The binaries that are linked into the program (`3rdPartyBinaries`) are checked against `3rdPartyBinaries/SHA256SUMS.txt` before each build; where they come from is in `3rdPartyBinaries/SOURCES.md`.
 - What comes from outside is pinned: the actions by their commit, the Packages repository by its commit, esptool by its version and the SHA-256 of its Windows zip. The firmware that goes in the zip has a list of hashes (`Firmware/SHA256SUMS.txt`), and the program does not flash a file that is not the one that was hashed.
 - To move one of them on, change it in `.github/workflows/aiplaysall-windows.yml` on purpose.
+- GitHub's code scanning (CodeQL, `.github/workflows/codeql.yml`) looks for security holes in the Python scripts and the workflows when a pull request changes them, and in the C++ code once a week.
 
 ## Checking a download
 

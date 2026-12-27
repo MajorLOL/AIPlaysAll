@@ -69,6 +69,9 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   the agent, and `python3 -m unittest discover -s tests` for the Auto play guide. CI uses
   Python 3.12 with pinned versions (`mobile-python.yml`, only when `Mobile/**` or the GO
   programs change).
+- **Code scanning:** `codeql.yml` (CodeQL) scans Python and the workflows on a PR that
+  changes them, and C++ once a week. "configurations not found" on a PR is that weekly
+  scan, not a failure. Keep GitHub's "default setup" off: it switches this workflow off.
 
 ## Rules
 
