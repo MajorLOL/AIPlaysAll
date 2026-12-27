@@ -24,7 +24,7 @@ namespace{
 const int GRASS_SLOTS[12] = {20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1};
 const int WATER_SLOTS[5] = {60, 30, 5, 4, 1};
 
-//  One turn in place, as turn_in_place() of the program presses it.
+//  One turn in place: TURN_HOLD and TURN_RELEASE of AIPlaysAll_TurnInPlace.h.
 const double SECONDS_PER_TURN = 0.183;
 
 //  From the start of one battle to the first turn after it: the wild Pokemon

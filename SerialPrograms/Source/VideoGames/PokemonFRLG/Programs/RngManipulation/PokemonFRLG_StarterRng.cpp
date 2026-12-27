@@ -520,13 +520,13 @@ int StarterRng::autolevel_on_route1(
     ProControllerContext& context, 
     AdvObservedPokemon& pokemon,
     AdvRngFilters& filters,
-    const BaseStats& BASE_STATS
+    const BaseStats& BASE_STATS,
+    bool& leftright
 ){
     Pokemon::EVs evyield = {0, 0, 0, 0, 0, 0};
     Pokemon::StatReads stats;
 
     env.log("Arrived at Route 1.");
-    bool leftright = true;
     context.wait_for_all_requests();
 
     while (true){
@@ -682,7 +682,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     auto use_seed = [&](){
         //  A target that was found is reached the way find_target() found it.
         const SeedMatch seed_match = seeds_db.find_seed(
-            TARGET_SEED, SOUND, SEED_RADIUS,
+            TARGET_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH,
             !FIND_TARGET || LANGUAGE != Language::Japanese
         );
         if (!seed_match.found){
@@ -760,7 +760,10 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         if (!FIND_TARGET){
             return false;
         }
-        target_match = match_target(filters, pokemon.level.size(), SEED_VALUES, TARGET_SEED, TARGET_ADVANCES, GENDER_THRESHOLD);
+        target_match = match_target(
+            filters, pokemon.level.size(), seeds_around(SEED_VALUES, SEED_POSITION, -1, SEED_RADIUS),
+            TARGET_SEED, TARGET_ADVANCES, GENDER_THRESHOLD
+        );
         if (target_match == TargetMatch::UNPROVEN){
             env.log("This may be the target, but other states around it match too. Leveling up to be sure...");
         }
@@ -842,7 +845,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             env.log("Failed to find any matches 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                no_matches_message(RNG_CALIBRATION.seed_calibration),
+                no_matches_message(RNG_CALIBRATION.seed_calibration, SEED_RADIUS),
                 env.console
             ); 
             break;
@@ -923,7 +926,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         AdvRngFilters filters = observation_to_filters(pokemon, BASE_STATS);
         RNG_FILTERS.set(filters);
 
-        std::vector<AdvRngState> search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
+        std::vector<AdvRngState> search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, SEED_POSITION, SEED_RADIUS, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
         RNG_CALIBRATION.set_hits(search_hits);        
         bool finished = !needs_proof(filters, pokemon) && update_history(
             env.console, uncertain_history, calibration_history, 
@@ -956,7 +959,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             continue; // reset game
         }
         if (pokemon.level.size() > 1){
-            search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
+            search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, SEED_POSITION, SEED_RADIUS, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
             RNG_CALIBRATION.set_hits(search_hits);        
             env.log("Number of search hits: " + std::to_string(search_hits.size()));
             finished = !needs_proof(filters, pokemon) && update_history(
@@ -983,6 +986,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
         auto num_levels = pokemon.level.size();
         uint16_t MAX_LEVELS = 3;
+        bool leftright = true;  //  For grass_spin(): swapped after every battle, also the one of a level-up.
         while(true){
             if (num_levels > MAX_LEVELS){
                 env.log("RNG search not complete after 3 level-ups.");
@@ -996,7 +1000,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             env.log("Level: " + std::to_string(4 + pokemon.level.size()));
             env.log("Speed EVs: " + std::to_string(pokemon.evs.back().speed));
 
-            int ret2 = autolevel_on_route1(env, context, pokemon, filters, BASE_STATS);
+            int ret2 = autolevel_on_route1(env, context, pokemon, filters, BASE_STATS, leftright);
             if (ret2 < 0){
                 update_history(
                     env.console, uncertain_history, calibration_history, 
@@ -1028,7 +1032,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             // force the search to finish after enough level-ups 
             if (pokemon.level.size() > num_levels){
                 num_levels = pokemon.level.size();
-                search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
+                search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, SEED_POSITION, SEED_RADIUS, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
                 RNG_CALIBRATION.set_hits(search_hits);
                 env.log("Number of search hits: " + std::to_string(search_hits.size()));
                 if (needs_proof(filters, pokemon)){

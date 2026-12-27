@@ -247,7 +247,7 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
 
     const uint16_t TARGET_SEED = parse_seed(env.console, SEED);
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
-    const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
+    const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
     if (!seed_match.found){
         throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
     }
@@ -333,7 +333,7 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
             env.log("Failed to find any matches 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                no_matches_message(RNG_CALIBRATION.seed_calibration),
+                no_matches_message(RNG_CALIBRATION.seed_calibration, SEED_RADIUS),
                 env.console
             ); 
             break;
@@ -453,7 +453,7 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
                 f.ivs.spatk   = {0,0};
                 f.ivs.spdef   = {0,0};
                 f.ivs.speed   = {0,0};
-                return get_search_results(env.console, searcher, f, SEED_VALUES, ADVANCES, advances_radius, GENDER_THRESHOLD);
+                return get_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius, GENDER_THRESHOLD);
             },
             [&](const std::vector<AdvRngState>& h){ RNG_CALIBRATION.set_hits(h); },
             [&](const AdvRngFilters& f){ RNG_FILTERS.set(f); },

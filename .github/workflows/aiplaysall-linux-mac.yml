@@ -57,16 +57,18 @@ jobs:
   #  first minute), so that the Linux build knows its version and can update
   #  itself to a later one. The workflow "AIPlaysAll - Linux build to the
   #  release" puts the builds on that release once the Windows build has
-  #  published it. Waits up to 30 minutes, on a small runner and not on the
-  #  macOS one: when the Windows runner is queued longer than that, the tag
-  #  comes late and the build gets no version (it is then not added to the
-  #  release; v0.3.9.1 and v0.3.9.4 had a 10-minute wait). When the Windows
-  #  build of this commit ended without a tag (cancelled because a newer
-  #  push came, or failed: it gives its tag back), there is no release to
-  #  build for, and the builds are skipped.
+  #  published it. It waits here for that tag, and not on the macOS runner,
+  #  as long as the Windows build of this commit is queued: that one starts
+  #  when the build of the push before it is done, which takes up to an hour
+  #  and a half. A build without a version is not added to the release: with
+  #  a wait of 30 minutes, v0.3.20.8, v0.3.21.9, v0.3.22.4, v0.3.23.2 and
+  #  v0.3.23.4 were published without their Linux and macOS files. When the
+  #  Windows build of this commit ended without a tag (cancelled because a
+  #  newer push came, or failed: it gives its tag back), there is no release
+  #  to build for, and the builds are skipped.
   version:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 250
     outputs:
       number: ${{ steps.number.outputs.number }}
       build: ${{ steps.number.outputs.build }}
@@ -85,14 +87,17 @@ jobs:
         run: |
           NUMBER=""
           BUILD=yes
+          #  (the grep: when GitHub answers with an error, gh prints that error)
           tag_of() {
             gh api "repos/$REPO/git/matching-refs/tags/v" \
-              --jq "[.[] | select(.object.sha == \"$SHA\") | .ref | ltrimstr(\"refs/tags/v\") | select(test(\"^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$\"))] | first // empty" || true
+              --jq "[.[] | select(.object.sha == \"$SHA\") | .ref | ltrimstr(\"refs/tags/v\")] | .[]" |
+              grep -E -m 1 '^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$' || true
           }
           if [ "$EVENT" = "pull_request" ]; then
             NUMBER="pr$PR"
           elif [ "$EVENT" = "push" ]; then
-            for TRY in $(seq 1 90); do
+            WAITED=0
+            while [ "$WAITED" -lt 14400 ]; do
               NUMBER=$(tag_of)
               if [ -n "$NUMBER" ]; then break; fi
               #  The Windows build of this commit: did it end without a tag?
@@ -107,8 +112,17 @@ jobs:
                 fi
                 break
               fi
-              echo "No tag of the Windows build on $SHA yet (${WINDOWS:-not started}); waiting."
-              sleep 20
+              if [ "${WINDOWS%% *}" = "null" ] && [ "$WAITED" -ge 1800 ]; then
+                echo "There is no Windows build of $SHA."
+                break
+              fi
+              echo "No tag of the Windows build on $SHA yet (${WINDOWS:-no answer}); waiting."
+              #  Less often after half an hour: the token has 1,000 requests
+              #  an hour, for all the jobs of the repository together.
+              PAUSE=20
+              if [ "$WAITED" -ge 1800 ]; then PAUSE=60; fi
+              sleep "$PAUSE"
+              WAITED=$((WAITED + PAUSE))
             done
           fi
           if [ -z "$NUMBER" ]; then
@@ -245,7 +259,7 @@ jobs:
           brew list --versions opencv@4 ffmpeg
 
       - name: Set up ccache
-        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae  # v1.2.27
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af  # v1.2.28
         with:
           key: aiplaysall-${{ matrix.os }}-${{ matrix.arch }}
           max-size: 3G
@@ -464,8 +478,9 @@ jobs:
             done
           done
 
-      #  And of the AutoStory of Sword and Shield: frames of GamePilot, by dayfine too.
-      - name: Checkout dayfine's Sword and Shield test pictures
+      #  And of the AutoStory of Sword and Shield and the Mystery Gifts of Legends: Z-A:
+      #  frames of GamePilot, by dayfine too.
+      - name: Checkout GamePilot's test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -475,16 +490,21 @@ jobs:
           sparse-checkout: |
             src/games/pokemon/swsh/readers/test/scenes/menus
             src/games/pokemon/swsh/readers/test/scenes/y_comm
+            src/games/pokemon/plza/readers/test/images/mystery-gift
           sparse-checkout-cone-mode: true
 
-      - name: Add dayfine's Sword and Shield test pictures
+      - name: Add GamePilot's test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
         shell: bash
         run: |
-          to="CommandLineTests/PokemonSwSh/AutoStoryScreens"
-          if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
-          mkdir -p "$to"
-          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/{menus,y_comm} "$to/"
+          screens="CommandLineTests/PokemonSwSh/AutoStoryScreens"
+          gifts="CommandLineTests/PokemonLZA/MysteryGift"
+          for to in "$screens" "$gifts"; do
+            if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
+            mkdir -p "$to"
+          done
+          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/{menus,y_comm} "$screens/"
+          mv dayfine-GamePilot/src/games/pokemon/plza/readers/test/images/mystery-gift/* "$gifts/"
 
       - name: Pokemon Automation's tests
         if: always() && steps.own_tests.outcome != 'skipped'

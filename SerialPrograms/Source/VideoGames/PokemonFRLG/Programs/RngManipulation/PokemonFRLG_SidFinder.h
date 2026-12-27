@@ -49,6 +49,7 @@ private:
     };
 
     StaticTextOption HOW_TO;
+    StaticTextOption WITHOUT_SHINY;
 
     SidHelperDisplay SIDS_DISPLAY;
     RngFilterDisplay SHINY_DISPLAY;

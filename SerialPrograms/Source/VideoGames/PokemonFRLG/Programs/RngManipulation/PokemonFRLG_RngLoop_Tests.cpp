@@ -2,8 +2,9 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  What the RNG programs decide between two resets: the seed delay after a longer launch delay, whether a
- *  target can be reached at all, and which method made an egg.
+ *  What the RNG programs decide before and between two resets: the seed delay after a longer launch delay,
+ *  whether a target can be reached at all, which method made an egg, how far a search looks, and what to say
+ *  of a wild Pokemon that the game takes long to find.
  *
  */
 
@@ -11,9 +12,11 @@
 #include <string>
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "PokemonFRLG_HardReset.h"
+#include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngTargetSearch.h"
+#include "PokemonFRLG_WildPid.h"
 #include "PokemonFRLG_RngLoop_Tests.h"
 
 namespace PokemonAutomation{
@@ -252,6 +255,185 @@ public:
     }
 };
 
+
+class Test_RngWiderSearch : public UnitTest{
+public:
+    Test_RngWiderSearch()
+        : UnitTest("PokemonFRLG::RngLoop - Wider Search")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        const int RADIUS = 5;
+        const uint64_t ADVANCES = 10000;
+        const uint64_t ADVANCES_RADIUS = 1024;
+        std::vector<uint16_t> seeds;
+        for (uint16_t c = 0; c < 2 * RADIUS * WIDER_SEED_SEARCH + 1; c++){
+            seeds.emplace_back(uint16_t(c * 163 + 7));
+        }
+
+        //  The target at the middle of the list, and close to its start.
+        for (int position : {RADIUS * WIDER_SEED_SEARCH, 3}){
+            for (int hit = 0; hit < int(seeds.size()); hit++){
+                const int distance = std::abs(hit - position);
+                const std::string name = "Seed " + std::to_string(hit) + " with the target at "
+                    + std::to_string(position) + ": ";
+                size_t searches = 0;
+                std::vector<uint16_t> looked_at;
+                const std::vector<AdvRngState> hits = widening_search(
+                    logger, seeds, int16_t(position), RADIUS, ADVANCES, ADVANCES_RADIUS,
+                    [&](const std::vector<uint16_t>& list, uint64_t min_advances, uint64_t max_advances){
+                        searches++;
+                        //  The first four look at the same seeds with more and more advances.
+                        const uint64_t radius = searches <= 4 ? ADVANCES_RADIUS << (searches - 1) : ADVANCES_RADIUS;
+                        std::vector<AdvRngState> ret;
+                        if (min_advances != ADVANCES - radius || max_advances != ADVANCES + radius){
+                            searches = 1000;
+                        }
+                        if (searches == 1 || searches > 4){
+                            looked_at.insert(looked_at.end(), list.begin(), list.end());
+                        }
+                        if (std::find(list.begin(), list.end(), seeds[hit]) != list.end()){
+                            AdvRngState state{};
+                            state.seed = seeds[hit];
+                            state.advance = ADVANCES;
+                            ret.emplace_back(state);
+                        }
+                        return ret;
+                    }
+                );
+                if (searches >= 1000){
+                    return name + "wrong range of advances";
+                }
+                if (hits.empty() != (distance > RADIUS * WIDER_SEED_SEARCH)){
+                    return name + (hits.empty() ? "not found" : "found too far away");
+                }
+                const size_t expected = distance <= 5 ? 1 : distance <= 10 ? 5 : distance <= 20 ? 6 : 7;
+                if (searches != expected){
+                    return name + std::to_string(searches) + " searches";
+                }
+                std::sort(looked_at.begin(), looked_at.end());
+                if (std::adjacent_find(looked_at.begin(), looked_at.end()) != looked_at.end()){
+                    return name + "a seed is searched twice";
+                }
+                if (hits.empty()){
+                    continue;
+                }
+
+                //  The calibration then brings the next reset back to the target.
+                RngCalibrationHistory history;
+                history.results.emplace_back(hits[0]);
+                history.calibrations.emplace_back(RngCalibrations{});
+                const double offset = get_seed_calibration_frames(history, seeds, int16_t(position));
+                if (offset != double(position - hit)){
+                    return name + "the seed calibration is " + std::to_string(offset) + " frames";
+                }
+            }
+        }
+
+        //  A seed that is in the list twice: the closest one counts.
+        RngCalibrationHistory history;
+        AdvRngState state{};
+        state.seed = 7;
+        history.results.emplace_back(state);
+        history.calibrations.emplace_back(RngCalibrations{});
+        if (get_seed_calibration_frames(history, {7, 1, 2, 3, 7}, 3) != -1){
+            return "The closest of two equal seeds is not the one that counts";
+        }
+        if (get_seed_calibration_frames(history, {7, 1, 2, 3, 7}, 1) != 1){
+            return "The closest of two equal seeds is not the one that counts at the start of the list";
+        }
+
+        //  A first hit far away, and then one close to the target: only the close one counts.
+        std::vector<uint16_t> list(81);
+        for (size_t c = 0; c < list.size(); c++){
+            list[c] = uint16_t(100 + c);
+        }
+        history = {};
+        state.seed = 110;
+        history.results.emplace_back(state);
+        history.calibrations.emplace_back(RngCalibrations{});
+        if (get_seed_calibration_frames(history, list, 40) != 30){
+            return "A hit far away does not bring the next reset closer";
+        }
+        state.seed = 138;
+        history.results.emplace_back(state);
+        history.calibrations.emplace_back(RngCalibrations{30, 0, 0});
+        if (get_seed_calibration_frames(history, list, 40) != 32){
+            return "A hit far away still counts after a close one";
+        }
+        state.seed = 141;
+        history.results.emplace_back(state);
+        history.calibrations.emplace_back(RngCalibrations{32, 0, 0});
+        if (get_seed_calibration_frames(history, list, 40) != 31.5){
+            return "Close hits are not averaged";
+        }
+        return true;
+    }
+};
+
+
+class Test_RngWildPid : public UnitTest{
+public:
+    Test_RngWildPid()
+        : UnitTest("PokemonFRLG::RngLoop - Wild PID")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::vector<AdvEncounterSlot> slots(12, AdvEncounterSlot{"rattata", 2, 5});
+        struct Known{
+            uint64_t advances;
+            AdvNature nature;
+            size_t rejected;
+        };
+        //  Targets with many of them, which players worked out in Emerald.
+        for (const Known& known : {Known{1697, AdvNature::Hardy, 119}, Known{34028, AdvNature::Naughty, 70}}){
+            AdvRngWildSearcher searcher(0, known.advances, slots, AdvRngMethod::Method1);
+            const size_t rejected = count_rejected_pids(searcher.state);
+            if (rejected != known.rejected || searcher.generate_pokemon().nature != known.nature){
+                return "Advance " + std::to_string(known.advances) + ": " + std::to_string(rejected) + " PIDs thrown away";
+            }
+        }
+
+        //  The PID behind the ones that are thrown away is that of the Pokemon.
+        AdvRngWildSearcher searcher(0x70FE, 5000, slots, AdvRngMethod::Method1);
+        for (size_t c = 0; c < 2000; c++){
+            uint32_t low = searcher.state.s3;
+            for (size_t i = count_rejected_pids(searcher.state); i > 0; i--){
+                low = lcrng_next(lcrng_next(low));
+            }
+            const uint32_t pid = (lcrng_next(low) & 0xFFFF0000) | (low >> 16);
+            if (searcher.generate_pokemon().pid != pid){
+                return "Another PID at advance " + std::to_string(5000 + c);
+            }
+            searcher.advance_state();
+        }
+
+        struct Case{
+            size_t rejected;
+            AdvRngMethod method;
+            bool rod;
+            std::string start;
+        };
+        for (const Case& item : {
+            Case{350, AdvRngMethod::Method1, false, "This target most likely cannot be caught."},
+            Case{300, AdvRngMethod::Method2, true,  "This target most likely cannot be caught."},
+            Case{299, AdvRngMethod::Method1, false, "This target may be hard to catch."},
+            Case{220, AdvRngMethod::Method4, true,  "This target may be hard to catch."},
+            Case{219, AdvRngMethod::Method1, false, ""},
+            Case{11,  AdvRngMethod::Method2, true,  "This target may never be caught with these IVs."},
+            Case{12,  AdvRngMethod::Method2, true,  ""},
+            Case{11,  AdvRngMethod::Method2, false, ""},
+            Case{0,   AdvRngMethod::Method4, true,  ""},
+        }){
+            const std::string warning = wild_pid_warning(item.rejected, item.method, item.rod);
+            if (item.start.empty() ? !warning.empty() : warning.find(item.start) != 0){
+                return std::to_string(item.rejected) + " PIDs thrown away: \"" + warning + "\"";
+            }
+        }
+        return true;
+    }
+};
+
 }
 
 
@@ -259,6 +441,8 @@ void add_tests_RngLoop(UnitTestDatabase& database){
     database.add<Test_RngLaunchDelay>();
     database.add<Test_RngParity>();
     database.add<Test_RngEggMethod>();
+    database.add<Test_RngWiderSearch>();
+    database.add<Test_RngWildPid>();
 }
 
 
