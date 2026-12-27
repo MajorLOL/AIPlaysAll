@@ -4253,6 +4253,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenSeedFinder.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenSeedFinder.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNGOptions.cpp

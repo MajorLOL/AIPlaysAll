@@ -1,0 +1,16 @@
+{
+ "@what": "AIPlaysAll：Den Seed Finder（剑／盾）：从巢穴的团体战求出巢穴的种子，并找出有异色团体战的日子。",
+ "Find the seed of a den from its raids of two or three days in a row, and list the days on which it has a shiny raid. No controller needed.": "根据一个巢穴连续两三天的团体战求出它的种子，并列出它出现异色团体战的日子。不需要手柄。",
+ "<b>Experimental:</b> checked against raids made by the program's own calculation, not yet against a real den. How the game draws the ability and the gender is not sure.<br><b>What it does:</b> every den has a seed that moves one step on each day that the date goes forward. From the raids of two or three days in a row it finds that seed, and then lists the days on which the den has a shiny raid.<br><b>What you need, for each day:</b> save in front of the den that has a raid. Catch the raid Pokémon and write down its exact IVs (from its stats, with an IV calculator: the judge alone is not enough) and its nature. Then close the game without saving, so that the den keeps its raid. Move the date one day forward, and save again in front of the den.<br><b>How long:</b> with a raid of 1 guaranteed IV (1 or 2 stars) a few minutes on every core of this computer, with 2 (3 stars) about 16 times as long. Raids with more guaranteed IVs are only used to check.": "<b>实验性：</b>只用程序自己计算出的团体战检查过，还没有在真实的巢穴上试过。游戏如何抽取特性和性别还不确定。<br><b>作用：</b>每个巢穴都有一个种子，日期每往前推一天，它就前进一步。程序根据连续两三天的团体战求出这个种子，然后列出巢穴出现异色团体战的日子。<br><b>每天需要做的：</b>在有团体战的巢穴前存档。捕捉团体战的宝可梦，记下它准确的个体值（根据能力值用个体值计算器算出：只靠评价功能不够）和性格。然后不存档关闭游戏，让巢穴保留它的团体战。把日期往前推一天，再在巢穴前存档。<br><b>需要多久：</b>如果有一天是 1 个保底个体值的团体战（1 星或 2 星），用这台电脑的所有核心只要几分钟；2 个（3 星）大约要 16 倍的时间。保底个体值更多的团体战只用来检查。",
+ "<b>Raids, one row per day, in a row:</b><br>IVs as HP/Atk/Def/SpA/SpD/Spe, like 31/4/20/31/6/29. A range like 20-22, or x for one you do not know, is allowed but makes the search slower or not possible. Ability and gender: of the species of that raid. \"Not sure\" is always right, but slower.": "<b>团体战（每天一行，连续的日子）：</b><br>个体值按 HP/攻击/防御/特攻/特防/速度 填写，例如 31/4/20/31/6/29。可以填范围（如 20-22），不知道的填 x，但搜索会变慢甚至无法进行。特性和性别：指那场团体战的宝可梦种类。“Not sure”总是对的，但更慢。",
+ "<b>Seed of the Den:</b><br>On the last day in the table: the day you saved on. The program fills this in when it finds the seed.": "<b>巢穴的种子：</b><br>表中最后一天（你存档的那天）的种子。程序找到种子后会自动填写。",
+ "<font size=4><b>Shiny Raids</b></font><br>The program does not know which Pokémon and how many stars the den has on a day: check that on the day itself. The IVs and the nature below are for the raid you choose here.": "<font size=4><b>异色团体战</b></font><br>程序不知道某一天巢穴里是哪只宝可梦、几星：请在那天亲自确认。下面的个体值和性格是按你在这里选的团体战计算的。",
+ "<b>Days to Look Ahead:</b><br>On average one day in 4,096 has a shiny raid.": "<b>往后查看的天数：</b><br>平均每 4,096 天有一天出现异色团体战。",
+ "<b>Max Results:</b>": "<b>最多结果数：</b>",
+ "<b>Shiny:</b>": "<b>异色：</b>",
+ "<b>Guaranteed IVs of That Raid:</b>": "<b>那场团体战的保底个体值数：</b>",
+ "<b>Ability of That Raid:</b><br>Changes the nature, not the IVs.": "<b>那场团体战的特性：</b><br>会改变性格，不改变个体值。",
+ "<b>Gender of That Raid:</b><br>Changes the nature, not the IVs.": "<b>那场团体战的性别：</b><br>会改变性格，不改变个体值。",
+ "<b>IVs of the Shiny:</b><br>Only list a shiny with these IVs, like 31/x/31/31/31/31 or 31/0-5/31/31/31/31. Empty: any IVs.": "<b>异色的个体值：</b><br>只列出这些个体值的异色，例如 31/x/31/31/31/31 或 31/0-5/31/31/31/31。留空：任意个体值。",
+ "<b>Nature of the Shiny:</b>": "<b>异色的性格：</b>"
+}
