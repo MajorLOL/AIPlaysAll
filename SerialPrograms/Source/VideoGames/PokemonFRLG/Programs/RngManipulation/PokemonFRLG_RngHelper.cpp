@@ -249,6 +249,7 @@ void RngHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     RngHelper_Descriptor::Stats& stats = env.current_stats<RngHelper_Descriptor::Stats>();
 
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
 
     bool shiny_found = false;

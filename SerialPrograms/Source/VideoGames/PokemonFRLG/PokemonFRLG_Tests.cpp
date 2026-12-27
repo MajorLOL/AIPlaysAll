@@ -42,6 +42,7 @@
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_RngLoop_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
@@ -101,6 +102,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_ShinyHuntRepel(database);
     add_tests_RngPlanTracker(database);
     add_tests_RngFishing(database);
+    add_tests_RngLoop(database);
     add_tests_RngTargetSearch(database);
     add_tests_PartySlotDetector(database);
     add_tests_SidSearch(database);

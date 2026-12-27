@@ -135,7 +135,8 @@ private:
         const uint16_t& TARGET_PICKUP_SEED,
         const RngStats& EGG_STATS,
         AdvIVs& PARENT_A,
-        AdvIVs& PARENT_B
+        AdvIVs& PARENT_B,
+        std::vector<AdvRngMethod>& methods_hit
     );
 
 
@@ -164,6 +165,7 @@ private:
     SectionDividerOption m_pickup_settings;
     StringOption PICKUP_SEED;
     SimpleIntegerOption<uint64_t>PICKUP_ADVANCES;
+    EnumDropdownOption<AdvRngMethod> EGG_METHOD;
 
     SectionDividerOption m_program_settings;
     SimpleIntegerOption<uint16_t> SEED_RADIUS;

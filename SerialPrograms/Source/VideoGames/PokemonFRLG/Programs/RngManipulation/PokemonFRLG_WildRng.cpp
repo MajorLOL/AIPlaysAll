@@ -24,6 +24,7 @@
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
+#include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
 #include "PokemonFRLG_WildRng.h"
 
@@ -282,6 +283,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
 
     WildRng_Descriptor::Stats& stats = env.current_stats<WildRng_Descriptor::Stats>();
 
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
     check_free_party_slots(env.console, context, 1);
 
@@ -410,6 +412,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
 
     uint16_t failed_searches = 0;
     std::string finish_message;
+    RngParityCheck parity_check(LANGUAGE);
     uint16_t advances_bump = 0;
 
     // The search hits of the last reset that gave a new result. The search accepts every RNG method, so these
@@ -441,6 +444,11 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
                 env.log("Trying again with the same timing.");
             }else{
                 env.log("Missed target.");
+            }
+            if (parity_check.out_of_reach(calibration_history, ADVANCES)){
+                finish_message = out_of_reach_message(ADVANCES);
+                env.log(finish_message, COLOR_RED);
+                break;
             }
             last_hits.clear();
         }

@@ -60,6 +60,7 @@
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNewGame.h"
 #include "PokemonFRLG_RngCalibration.h"
+#include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_SidHelper.h"
 #include "PokemonFRLG_TrainerIdFinder.h"
 #include "PokemonFRLG_TrainerIdTiming.h"
@@ -740,6 +741,7 @@ void TrainerIdFinder::program(SingleSwitchProgramEnvironment& env, ProController
     game.sid = sid_timing(language, SID_ADVANCES);
 
     SIDS_DISPLAY.reset();
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
 
     const std::string key = learned_key(language, game, name);

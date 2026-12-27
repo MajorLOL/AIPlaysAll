@@ -50,9 +50,6 @@ static const uint64_t SAFARI_WEST_WALK_DURATION     = 32930;
 static const uint64_t SAFARI_SURF_WALK_DURATION     = 11800;
 static const uint64_t SAFARI_FISH_WALK_DURATION     = 5300;
 
-// The shortest wait (ms) from starting the game to the press that sets the seed
-static const uint64_t MIN_TITLE_SCREEN_DELAY = 29650;
-
 // The minimum delay (ms) before the final button press to avoid button press drops
 static const uint64_t MIN_PRESS_GAP = 300;
 

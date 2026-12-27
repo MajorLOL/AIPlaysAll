@@ -27,6 +27,11 @@ std::string nonshiny_hit_message();
 //  one of the target, so its IVs are not the ones that were wanted.
 std::string other_method_message(Pokemon::AdvRngMethod wanted, const std::vector<Pokemon::AdvRngMethod>& found);
 
+//  The names that the RNG search tools give the methods of an egg.
+std::string egg_method_name(Pokemon::AdvRngMethod method);
+//  Egg RNG: the same as other_method_message() for the pickup frame.
+std::string other_egg_method_message(Pokemon::AdvRngMethod wanted, const std::vector<Pokemon::AdvRngMethod>& found);
+
 //  "Find the target myself" has ruled out every possible SID.
 std::string no_sid_left_message(uint16_t tid);
 

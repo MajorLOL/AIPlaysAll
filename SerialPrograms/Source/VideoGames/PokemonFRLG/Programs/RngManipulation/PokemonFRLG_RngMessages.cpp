@@ -50,6 +50,36 @@ std::string other_method_message(AdvRngMethod wanted, const std::vector<AdvRngMe
         "If that is right, the Secret ID is wrong.";
 }
 
+std::string egg_method_name(AdvRngMethod method){
+    switch (method){
+    case AdvRngMethod::Method1:
+        return "Normal";
+    case AdvRngMethod::Method2:
+        return "Split";
+    case AdvRngMethod::Method3:
+        return "Alternate";
+    case AdvRngMethod::Method4:
+        return "Mixed";
+    case AdvRngMethod::Any:
+        break;
+    }
+    return "any method";
+}
+
+std::string other_egg_method_message(AdvRngMethod wanted, const std::vector<AdvRngMethod>& found){
+    std::string methods;
+    for (AdvRngMethod method : found){
+        methods += (methods.empty() ? "" : " or ") + egg_method_name(method);
+    }
+    return "The right frame was hit, but the game made the egg with the method " + methods + " and the target is one of "
+        + egg_method_name(wanted) + ": the nature is the same, the IVs are not. "
+        "If you want certain IVs, pick another number of Pickup Advances, or search a new target for " + methods
+        + " and set \"Egg Method\" to it. The egg is still waiting in the save, so do not save now: restart the game, "
+        "load that save, and start again with \"Starting Point\" at \"Pickup Frame Calibration\". "
+        "If you expected a shiny, the method is not the reason: compare the Trainer ID with the Trainer Card. "
+        "If that is right, the Secret ID is wrong.";
+}
+
 std::string no_sid_left_message(uint16_t tid){
     return "None of the possible SIDs is right for Trainer ID " + std::to_string(tid) + ". "
         "Compare the Trainer ID with the Trainer Card first: with a mistyped one, every SID looks wrong. "

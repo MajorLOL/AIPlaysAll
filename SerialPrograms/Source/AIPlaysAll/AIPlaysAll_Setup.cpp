@@ -11223,6 +11223,10 @@ public:
         if (!no_buttons.isEmpty()){
             return no_buttons;
         }
+        //  PokemonFRLG_HardReset.cpp.
+        if (e.contains("rng program only works on a nintendo switch")){
+            return T("This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.");
+        }
         const QString board_lost = board_lost_advice(error);
         if (!board_lost.isEmpty()){
             return board_lost;

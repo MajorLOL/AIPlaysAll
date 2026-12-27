@@ -115,7 +115,7 @@ void log_target_pokemon(
     const AdvPokemonResult& result,
     const std::string& species,
     uint8_t level,
-    bool normal_method_note
+    const std::string& egg_method
 ){
     const RngStats* stats = frlg_rng_stats().get_nothrow(species);
     console.log("Target Species: " + species);
@@ -126,7 +126,7 @@ void log_target_pokemon(
     console.log("Target Gender: " + gender_name(stats, result.gender));
     console.log("Target Nature: " + nature_to_string(result.nature));
     console.log("Target Ability: " + ability_name(stats, result.ability));
-    console.log(normal_method_note ? "Target IVs (assuming Normal method):" : "Target IVs:");
+    console.log(egg_method.empty() ? "Target IVs:" : "Target IVs (egg method " + egg_method + "):");
     console.log("   HP: " + std::to_string(result.ivs.hp));
     console.log("   Atk: " + std::to_string(result.ivs.attack));
     console.log("   Def: " + std::to_string(result.ivs.defense));
@@ -642,6 +642,7 @@ bool update_history(
         }
         calibration_history.calibrations.emplace_back(cals);
         calibration_history.results.emplace_back(most_likely_hit);
+        calibration_history.total_results++;
         console.log("   " + to_hex_string(most_likely_hit.seed) + " / " + std::to_string(most_likely_hit.advance));
     }
 

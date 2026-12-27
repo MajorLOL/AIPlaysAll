@@ -102,6 +102,9 @@ struct RngTargetFilters{
     //  spent in game.
     uint64_t min_advances = 0;
     uint64_t max_advances = 1000000;
+    //  Only an odd or only an even number of advances (PokemonFRLG_RngParity.h).
+    enum class Parity{ ANY, EVEN, ODD };
+    Parity parity = Parity::ANY;
 
     uint64_t min_seed_time_ms = 0;
     //  Skip seed times within "avoided_seed_time_radius_ms" of this.

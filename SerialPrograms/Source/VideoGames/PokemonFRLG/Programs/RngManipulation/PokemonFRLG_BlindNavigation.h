@@ -82,6 +82,9 @@ namespace PokemonFRLG{
         R
     };
 
+    // The shortest wait (ms) from starting the game to the press that sets the seed
+    static const uint64_t MIN_TITLE_SCREEN_DELAY = 29650;
+
     struct RngTimings{
         uint64_t seed_delay;
         uint64_t csf_delay;

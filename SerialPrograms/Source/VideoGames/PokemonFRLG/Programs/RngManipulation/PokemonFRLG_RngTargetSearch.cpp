@@ -290,7 +290,8 @@ private:
 
     //  The seed with the fewest advances to "state" that are still at least the minimum:
     //  the one with the largest distance from 0 that is at most "state"'s, less the
-    //  minimum, wrapping around the cycle.
+    //  minimum, wrapping around the cycle. If its number of advances may only be odd or only
+    //  even, the first of the seeds before it that gives that.
     bool nearest_seed(uint32_t state, RngTarget& target) const{
         if (m_seeds.empty()){
             return false;
@@ -301,13 +302,31 @@ private:
             m_seeds.begin(), m_seeds.end(), latest,
             [](uint32_t value, const SeedPosition& seed){ return value < seed.distance; }
         );
-        const SeedPosition& seed = iter == m_seeds.begin() ? m_seeds.back() : *(iter - 1);
-        uint64_t advances = uint32_t(distance - seed.distance);
-        if (advances < m_filters.min_advances || advances > m_filters.max_advances){
-            return false;
+        for (size_t tries = 0; tries < m_seeds.size(); tries++){
+            iter = iter == m_seeds.begin() ? m_seeds.end() - 1 : iter - 1;
+            uint64_t advances = uint32_t(distance - iter->distance);
+            if (advances < m_filters.min_advances || advances > m_filters.max_advances){
+                return false;
+            }
+            if (!parity_allowed(advances)){
+                continue;
+            }
+            target.seed = iter->entry;
+            target.advances = advances;
+            return true;
         }
-        target.seed = seed.entry;
-        target.advances = advances;
+        return false;
+    }
+
+    bool parity_allowed(uint64_t advances) const{
+        switch (m_filters.parity){
+        case RngTargetFilters::Parity::EVEN:
+            return advances % 2 == 0;
+        case RngTargetFilters::Parity::ODD:
+            return advances % 2 == 1;
+        case RngTargetFilters::Parity::ANY:
+            break;
+        }
         return true;
     }
 

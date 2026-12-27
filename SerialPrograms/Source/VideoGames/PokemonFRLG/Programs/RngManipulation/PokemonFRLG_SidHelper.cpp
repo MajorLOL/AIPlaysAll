@@ -19,6 +19,7 @@
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_TrainerIdReader.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
+#include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_SidHelper.h"
 
@@ -333,6 +334,7 @@ void SidHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         ); 
     }
 
+    require_switch_for_rng(env.console);
     home_black_border_check(env.console, context);
 
     // SidHelper_Descriptor::Stats& stats = env.current_stats<SidHelper_Descriptor::Stats>();
