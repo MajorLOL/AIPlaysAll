@@ -156,7 +156,7 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 **In the log:** `menu check:`, `the bag is full at the start`, `bag clean-up: the bag is full - discarding:`, `bag clean-up: done -`, `bag: step`
 
-**Picture:** `g_menu.png`, `g_bag_menu.png`, `g_bag_s<n>.png`, `g_bag_discard_<n>.png`
+**Picture:** `g_menu.png`, `g_bag_menu.png`, `g_bag_s<n>.png`, `g_bag_discard_<n>.png`, `g_bag_no_number.png`
 
 **Then:** The gifts.
 

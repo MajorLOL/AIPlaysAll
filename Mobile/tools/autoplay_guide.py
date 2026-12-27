@@ -190,7 +190,7 @@ POINTS = [
                 "places are free (or nothing more may go).",
         "log": ["menu check: ", "the bag is full at the start", "bag clean-up: the bag is full - discarding: ",
                 "bag clean-up: done - ", "bag: step "],
-        "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N"],
+        "pictures": ["g_menu", "g_bag_menu", "g_bag_sN", "g_bag_discard_N", "g_bag_no_number"],
         "funcs": ["bag_first", "check_menu_full", "clean_bag", "open_bag"],
         "stop": "Close the bag and the main menu (back to the map) and press Start. What was thrown away is "
                 "gone; the rest is counted again.",

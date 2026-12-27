@@ -382,7 +382,7 @@ int draw_number(cv::Mat& img, const Dots (&digits)[10], int number, int x, int y
 
 struct Item{
     QString name;
-    int count;
+    int count = 0;
     QString in_list;                //  the number as the reader of the page reads it ("": not at all)
     bool badge = true;              //  the badge can be read
 };
@@ -432,7 +432,7 @@ public:
                 if (items[i].badge && y + 250 < img.rows && y > 0){
                     cv::circle(img, cv::Point(200, y + 100), 110, cv::Scalar(70, 30, 170), cv::FILLED);          //  the picture of the item reaches into the badge
                     cv::rectangle(img, cv::Rect(106, y + 191, 200, 86), cv::Scalar(224, 240, 232), cv::FILLED);
-                    draw_number(img, BOLD_DOTS, items[i].count, 163, y + 203, 2, 5);
+                    draw_number(img, BOLD_DOTS, items[i].name == m_was.name && t < m_was_until ? m_was.count : items[i].count, 163, y + 203, 2, 5);
                 }
             }
         }else{
@@ -484,6 +484,8 @@ public:
                 m_numbers.push_back({t, n > item.count ? 1 : n < 1 ? item.count : n});
             }else if (at(884, 1313) || at(884, 1587)){
                 if (y < 1450){
+                    m_was = item;
+                    m_was_until = t + late;
                     item.count -= last.second;
                     if (!item.in_list.isEmpty()){
                         item.in_list = QString("X%1").arg(item.count);
@@ -532,6 +534,8 @@ private:
     int m_scroll = 0;
     int m_rest = 0;                                             //  the items that the list does not show
     std::vector<std::pair<double, int>> m_numbers;              //  the number of the question, and since when
+    Item m_was;                                                 //  the last item that something was discarded of, as it was before ...
+    double m_was_until = 0;                                     //  ... and until when the list still shows that
 
     static Nav::Line line(const QString& text, int x, int y){
         Nav::Line out;
