@@ -71,6 +71,7 @@
 #include "PokemonFRLG_AutoStoryRescue.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryShort.h"
+#include "PokemonFRLG_AutoStoryBirds.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
 
@@ -490,6 +491,24 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
+    , EARLY_BIRDS(
+        "<b>Zapdos and Articuno before the Elite Four (experimental):</b><br>Catch the two right after Sabrina "
+        "instead of after the Elite Four, and let them fight there. The rest of the team is then not trained for "
+        "the Elite Four. With Squirtle it is only Zapdos: the party has no place for both. The starter gets "
+        "better moves for it (Surf and Water Pulse for Blastoise, Earthquake for Venusaur, which does not keep "
+        "Sweet Scent then). With Charmander and Bulbasaur a shiny Pokemon met before that is not caught: the "
+        "party keeps the places for the two.<br>"
+        "It should save about 7 hours of training with Charmander and Squirtle and 4 with Bulbasaur, with about "
+        "the same chance to win. With \"Short story\" on as well it saves hardly any training, but the chance to "
+        "win is better. That is calculated, not tested on a console yet.<br>"
+        "The balls cost up to about 30,000 (Squirtle 18,000) of the money for the Elite Four, so leave \"Earn "
+        "money for the Elite Four\" on; less is left for a second try. Without enough money for the balls, when "
+        "Zapdos is not caught after many tries, or after a lost Elite Four, the team trains as always. Turn it "
+        "on from the start of the story: with a save from after Sabrina it comes too late. Leave it on once the "
+        "Elite Four are beaten with it: without it the untrained ones would fight in the next visits.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , KEEP_SWEET_SCENT(
         "<b>Keep Sweet Scent:</b><br>When a Pokemon can learn SWEET SCENT (Bulbasaur at level 25, Ivysaur and "
         "Venusaur at 29), it learns it in place of its weakest move, and it is never forgotten after that, as an "
@@ -675,6 +694,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(X_ITEMS);
     PA_ADD_OPTION(SHORT_STORY);
     PA_ADD_OPTION(EARN_MONEY);
+    PA_ADD_OPTION(EARLY_BIRDS);
     PA_ADD_OPTION(KEEP_SWEET_SCENT);
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
@@ -885,6 +905,106 @@ bool daycare_segment(const StoryScript& script, const StorySegment& segment){
 //  segment is the whole League again, the Champion and Oak's rating included.
 bool exp_segment(const std::string& id){
     return id.rfind("C20_EXP_", 0) == 0;
+}
+
+//  "Zapdos and Articuno before the Elite Four": are the birds in the party places
+//  their catch gave them (the player is free)? Looked at once in a run. A round
+//  of the Elite Four for experience has another Pokemon in the sixth place
+//  ("sixth_away"): then only the fifth is looked at, each time.
+bool check_birds(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, bool sixth_away = false){
+    if (!rt.early_birds || (rt.birds_checked && !sixth_away) || rt.collection == nullptr){
+        return rt.birds_ready;
+    }
+    rt.birds_ready = false;
+    const StoryBirdPlaces places = story_bird_places(rt.starter);
+    bool there = true;
+    for (const auto& [slug, place] : {
+        std::pair<std::string, int>("zapdos", places.zapdos), std::pair<std::string, int>("articuno", places.articuno)
+    }){
+        if (place == 0 || (place == 6 && sixth_away)){
+            continue;
+        }
+        if (rt.collection->caught(slug) <= 0){
+            //  (Asked again later: it may still be caught in this run.)
+            env.log("\"Zapdos and Articuno before the Elite Four\": no " + slug + " yet. The team trains and fights as always.", COLOR_BLUE);
+            return false;
+        }
+        std::string species;
+        if (story_read_slot(rt, place, &species) < 0 || species.empty()){
+            env.log("Party slot " + std::to_string(place) + " was not read: without " + slug + " for now.", COLOR_ORANGE);
+            return false;
+        }
+        if (species != slug){
+            env.log(
+                "\"Zapdos and Articuno before the Elite Four\": party slot " + std::to_string(place) + " has " + species +
+                ", not " + slug + ". The team trains and fights as always.",
+                COLOR_ORANGE
+            );
+            there = false;
+            break;
+        }
+    }
+    rt.birds_ready = there;
+    if (sixth_away){
+        return there;
+    }
+    rt.birds_checked = true;
+    if (there){
+        env.log(
+            std::string("\"Zapdos and Articuno before the Elite Four\": ") +
+            (places.articuno == 0 ? "ZAPDOS is in its party place and fights" :
+                "ZAPDOS and ARTICUNO are in their party places and fight") + " in the Elite Four.",
+            COLOR_BLUE
+        );
+    }
+    return there;
+}
+
+//  Did this game catch the bird before the League (the player is free)? The
+//  POKeDEX table alone does not tell: it may be of another playthrough. The
+//  program knows it from its own last save, or the bird is in its party place
+//  (after a start chosen by hand).
+bool story_bird_is_here(StoryRuntime& rt, const std::string& slug){
+    if (rt.collection == nullptr || rt.collection->caught(slug) <= 0){
+        return false;
+    }
+    if (rt.birds_caught_early.count(slug) != 0){
+        return true;
+    }
+    const StoryBirdPlaces places = story_bird_places(rt.starter);
+    const int place = slug == "zapdos" ? places.zapdos : slug == "articuno" ? places.articuno : 0;
+    std::string species;
+    if (place == 0 || story_read_slot(rt, place, &species) < 0 || species != slug){
+        return false;
+    }
+    rt.birds_caught_early.insert(slug);
+    return true;
+}
+
+//  Who fights the battles of the whole team (the player is free).
+std::vector<StoryTeamMember> fighting_team(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& segment
+){
+    const bool sixth_away = exp_segment(segment);
+    return check_birds(env, rt, sixth_away) ? story_birds_team(rt.team, rt.starter, sixth_away) : rt.team;
+}
+
+//  A legendary Pokemon that was left where it is (too few balls) in a round or a
+//  run before: a new try. (Left by the label of its battle step, which is the
+//  species' name.)
+void no_longer_left(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& slug){
+    for (auto iter = rt.legendary_left.begin(); iter != rt.legendary_left.end();){
+        std::string name;
+        for (char c : *iter){
+            name += (char)std::tolower((unsigned char)c);
+        }
+        if (name == slug){
+            env.log(*iter + " was left for later: tried again now.", COLOR_BLUE);
+            iter = rt.legendary_left.erase(iter);
+        }else{
+            ++iter;
+        }
+    }
 }
 
 //  A segment of the League again (C13, C15: for prize money, and for the
@@ -1354,6 +1474,32 @@ void AutoStory::run_segment(
             rt.trip_fishing = false;
         }
     }
+    //  The same from a save at a nurse on the way to ZAPDOS or ARTICUNO before
+    //  the Elite Four: a failure counts for the trip, and after two in a row (or
+    //  with the option turned off since) it is given up: home from that nurse.
+    if (first_step == 0 && std::string(segment.id) == STORY_BIRDS_SEGMENT){
+        //  In front of their segment none of them is caught early, unless the
+        //  party has it (story_bird_is_here()): the segment is played again.
+        rt.birds_caught_early.clear();
+    }
+    if (first_step > 0){
+        const StoryBirdTrip trip = story_bird_trip(script, segment, first_step);
+        const std::string place = story_early_bird_place(trip.slug);
+        if (trip.home > 0 && (!rt.early_birds || rt.places.place_out(place))){
+            env.log(
+                place + (rt.early_birds
+                    ? ": failed " + std::to_string(STORY_PLACE_FAILURES) + " times in a row (see the errors above)."
+                    : ": the option is off.") +
+                " Left out for this run: from this nurse back to Saffron City (step " + std::to_string(trip.home + 1) + ").",
+                COLOR_ORANGE
+            );
+            begin = trip.home;
+        }else if (trip.home > 0){
+            rt.trip_place = place;
+            rt.trip_last = trip.last;
+            rt.trip_fishing = false;
+        }
+    }
 
     //  Laps for the POKeDEX (a DEX step with p2 & 8): the first and the last
     //  step of the lap under way. A step of it that fails takes the list of
@@ -1397,7 +1543,7 @@ void AutoStory::run_segment(
             );
             story_fix_party_order(rt, false);
             check_short_team(env, rt);
-            rt.battle.team = rt.team;
+            rt.battle.team = fighting_team(env, rt, segment.id);
         }else if (team_play == 0 && !rt.battle.team.empty()){
             rt.battle.team.clear();
         }
@@ -1451,9 +1597,11 @@ void AutoStory::run_segment(
 
         rt.segment_id = segment.id;
         rt.segment_steps = segment.step_count;
+        rt.birds_to_come = rt.early_birds && story_birds_to_come(script, segment);
         set_wanted(rt, script, segment, i);
         rt.has_dex = segment.has_dex;
         rt.step_index = i;
+        rt.steps_since_save += story_only_looks(step.type) ? 0 : 1;
         rt.next_is_save = next != nullptr && next->type == StepType::SAVE;
         story_log_memory(rt);
 
@@ -1773,6 +1921,14 @@ void AutoStory::run_segment(
                     env.log(label + " was left for later: no longer.", COLOR_BLUE);
                 }
                 env.log(label + " caught!", COLOR_BLUE);
+                const std::string early_bird = story_early_bird(segment, label);
+                if (!early_bird.empty()){
+                    rt.birds_caught_early.insert(early_bird);
+                }
+                if (rt.balls_bought >= 0){
+                    //  (For the next one of this trip, SKIP_UNLESS_BIRD.)
+                    rt.balls_left = std::max(0, rt.balls_bought - rt.memory.legendary_balls);
+                }
                 AIPlaysAll::PartCounts::note(
                     story_part_catch(label), AIPlaysAll::PartCounts::Outcome::WORKED, std::string(), 0,
                     AIPlaysAll::PartCounts::Kind::LUCK
@@ -1806,7 +1962,8 @@ void AutoStory::run_segment(
             //  whoever faints is back with a REVIVE for less: with them
             //  used in battle the first round was won 64 times in 100, not
             //  96, league-again-sim.) The two fighters of the "Short story"
-            //  need them in the battles, and start with more of them.
+            //  need them in the battles, and start with more of them; so does
+            //  the team with ZAPDOS and ARTICUNO, whose others are not trained.
             struct NoItems{
                 StoryRuntime& rt;
                 bool before;
@@ -1816,7 +1973,7 @@ void AutoStory::run_segment(
                     }
                 }
                 ~NoItems(){ rt.battle.heal_in_battle = before; }
-            } no_items(rt, trainer && league_again_segment(segment.id) && !rt.short_team);
+            } no_items(rt, trainer && league_again_segment(segment.id) && !rt.short_team && !rt.birds_ready);
             StoryBattleResult result = story_battle(rt, trainer ? StoryBattleKind::TRAINER : StoryBattleKind::WILD_RUN, label);
             if (result == StoryBattleResult::WON && trainer && rt.battle.scene_after){
                 //  The Champion is beaten: a highlight on Twitch, the last
@@ -1846,6 +2003,9 @@ void AutoStory::run_segment(
             story_save_and_note(rt, i + 1, step.p0 == 1);
             break;
         case StepType::GRIND:
+            if (story_birds_change(step)){
+                check_birds(env, rt);
+            }
             story_grind(rt, script, step, EXTRA_LEVELS);
             break;
         case StepType::TEACH_HM:
@@ -2096,7 +2256,7 @@ void AutoStory::run_segment(
         case StepType::SKIP_UNLESS_SHORT:
             //  What only the short story needs (a TM for the lead, the MAX
             //  ELIXIR of Route 23).
-            if (!rt.short_story){
+            if (!rt.short_story && !(rt.early_birds && step.p1 == 1)){
                 env.log(
                     label + " No (option \"Short story\" is off): the next " +
                     std::to_string(step.p0) + " steps are skipped.",
@@ -2104,7 +2264,11 @@ void AutoStory::run_segment(
                 );
                 i += (size_t)std::max(0, (int)step.p0);
             }else{
-                env.log(label + " Yes (option \"Short story\").", COLOR_BLUE);
+                env.log(
+                    label + " Yes (option \"" +
+                    (rt.short_story ? "Short story" : "Zapdos and Articuno before the Elite Four") + "\").",
+                    COLOR_BLUE
+                );
             }
             break;
         case StepType::SKIP_UNLESS_EARN:{
@@ -2131,12 +2295,75 @@ void AutoStory::run_segment(
             }
             break;
         }
+        case StepType::SKIP_UNLESS_BIRD:{
+            //  ZAPDOS or ARTICUNO before the Elite Four. The story does not need
+            //  it, and comes by both of them again (chapter 11).
+            const std::string slug = step.text;
+            const int caught = rt.collection != nullptr ? rt.collection->caught(slug) : 0;
+            std::string why_not;
+            std::string yes;
+            if (step.p1 == 1){
+                //  The balls. (A run that starts from the save at the nurse after
+                //  the purchase does not know how many there are.)
+                const std::string balls = std::to_string(rt.balls_bought) + " bought" +
+                    (rt.balls_left > 0 ? ", " + std::to_string(rt.balls_left) + " left from the one before" : std::string());
+                if (rt.balls_bought < 0){
+                    why_not = "this run did not see the balls bought";
+                }else if (rt.balls_bought + rt.balls_left < step.p2){
+                    why_not = balls + ", and " + std::to_string(step.p2) + " or more are worth the trip";
+                }else{
+                    yes = balls;
+                }
+            }else if (step.p1 == 2){
+                //  What it learns, in its party place.
+                std::string species;
+                if (caught <= 0){
+                    why_not = "it was not caught";
+                }else if (story_read_slot(rt, step.p2, &species) < 0 || species != slug){
+                    why_not = "party slot " + std::to_string(step.p2) + " has " +
+                        (species.empty() ? std::string("something that was not read") : species);
+                }else{
+                    yes = "party slot " + std::to_string(step.p2);
+                }
+            }else{
+                const std::string place = story_early_bird_place(slug);
+                why_not =
+                    !rt.early_birds ? std::string("option \"Zapdos and Articuno before the Elite Four\" is off") :
+                    story_bird_is_here(rt, slug) ? "this game has " + slug :
+                    slug == "articuno" && !story_bird_is_here(rt, "zapdos")
+                        ? std::string("without Zapdos: both after the Elite Four") :
+                    rt.places.place_out(place) ? "it failed " + std::to_string(STORY_PLACE_FAILURES) + " times in a row" :
+                    std::string();
+                if (why_not.empty()){
+                    yes = "option \"Zapdos and Articuno before the Elite Four\"";
+                    rt.trip_place = place;
+                    rt.trip_last = i + (size_t)std::max(0, (int)step.p0);
+                    rt.trip_fishing = false;
+                    no_longer_left(env, rt, slug);
+                }
+            }
+            if (!why_not.empty()){
+                env.log(
+                    label + " No (" + why_not + "): the next " + std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else{
+                env.log(label + " Yes (" + yes + ").", COLOR_BLUE);
+            }
+            break;
+        }
         case StepType::SKIP_IF_OWNED:{
             //  A Pokemon that is there once (a gift, one that stands on the
             //  map): the table has it from a run before.
             const std::string slug = step.text;
             const int need = std::max(1, (int)step.p1);
             const int have = rt.collection != nullptr ? rt.collection->caught(slug) : (rt.caught.count(slug) != 0 ? 1 : 0);
+            //  ZAPDOS and ARTICUNO of chapter 11: the table may be of another
+            //  playthrough (the story caught them there without a look at it
+            //  before). Left out only when this game caught the bird early.
+            const bool other_game = have >= need && segment.chapter < 20 &&
+                (slug == "zapdos" || slug == "articuno") && !story_bird_is_here(rt, slug);
             if (story_other_fossil(step, rt.fossil)){
                 //  KABUTO's or OMANYTE's: Mt. Moon's fossil was the other one.
                 env.log(
@@ -2146,7 +2373,7 @@ void AutoStory::run_segment(
                     COLOR_BLUE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
-            }else if (have >= need){
+            }else if (have >= need && !other_game){
                 env.log(
                     label + ": the POKeDEX table has " + std::to_string(have) + " " + slug + ": the next " +
                     std::to_string(step.p0) + " steps are skipped.",
@@ -2176,28 +2403,18 @@ void AutoStory::run_segment(
                 );
                 i += (size_t)std::max(0, (int)step.p0);
             }else{
-                env.log(label + ": the POKeDEX table has no " + slug + " yet: the next steps go and get it.", COLOR_BLUE);
+                env.log(
+                    label + ": the POKeDEX table has " + (other_game ? "" : "no ") + slug +
+                    (other_game ? ", but this game did not catch it early" : " yet") + ": the next steps go and get it.",
+                    COLOR_BLUE
+                );
                 if (i == 0 && story_once_segment(script, segment)){
                     //  A failure from here to the segment's end counts for it.
                     rt.trip_place = story_once_place(slug);
                     rt.trip_last = i + (size_t)step.p0;
                     rt.trip_fishing = false;
                 }
-                //  One that was left where it is (too few balls) in a round
-                //  or a run before: a new try. (Left by the label of its
-                //  battle step, which is the species' name.)
-                for (auto iter = rt.legendary_left.begin(); iter != rt.legendary_left.end();){
-                    std::string name;
-                    for (char c : *iter){
-                        name += (char)std::tolower((unsigned char)c);
-                    }
-                    if (name == slug){
-                        env.log(*iter + " was left for later: tried again now.", COLOR_BLUE);
-                        iter = rt.legendary_left.erase(iter);
-                    }else{
-                        ++iter;
-                    }
-                }
+                no_longer_left(env, rt, slug);
             }
             break;
         }
@@ -2858,7 +3075,7 @@ void AutoStory::run_segment(
                 //  The healing items of the League again: how many depends
                 //  on the team.
                 check_short_team(env, rt);
-                quantity = story_league_kit(quantity, step.p2, rt.short_team);
+                quantity = story_league_kit(quantity, step.p2, rt.short_team || check_birds(env, rt, exp_segment(segment.id)));
             }
             story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, up_to, keep);
             if (step.p4 > 0){
@@ -2963,9 +3180,10 @@ void AutoStory::run_segment(
                 story_fix_party_order(rt, false);
                 check_short_team(env, rt);
             }
-            rt.battle.team = step.p0 == 1 ? rt.team : std::vector<StoryTeamMember>();
+            rt.battle.team = step.p0 == 1 ? fighting_team(env, rt, segment.id) : std::vector<StoryTeamMember>();
             env.log(
                 step.p0 != 1 ? "The lead fights alone from now on." :
+                rt.birds_ready ? "The team fights from now on, with the birds." :
                 rt.short_team ? "The starter and LAPRAS fight from now on." : "The whole team fights from now on.",
                 COLOR_BLUE
             );
@@ -3278,6 +3496,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
 
+    //  The birds this game caught early (StoryRuntime::birds_caught_early): only
+    //  from the program's own save, also with the check of the start turned off.
+    const std::string birds_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-Birds.txt";
+    std::set<std::string> birds_at_start;
+    if (!new_game){
+        std::string birds;
+        std::string save;
+        if (read_text_file(birds_file, birds) && read_text_file(save_file, save)){
+            birds_at_start = story_birds_in_files(
+                birds, save, starter_name(starter),
+                script.segments[START_SEGMENT.current_value()].id, (uint16_t)START_STEP
+            );
+        }
+    }
+
     //  "End after segment" is kept in the settings by the segment's name. A
     //  story that got more segments at its end (build 32: the next steps of
     //  the POKeDEX collection, after C20_11) would stop where it used to
@@ -3454,7 +3687,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  The short story does not keep it: Venusaur needs all four moves for the
     //  League. Simulated, it is won without a loss 12 times in 100 with SWEET
     //  SCENT in the place of RETURN, 77 times with RETURN.
-    rt.battle.keep_sweet_scent = KEEP_SWEET_SCENT && !SHORT_STORY;
+    //  (Nor does the team with ZAPDOS and ARTICUNO, for the same reason.)
+    rt.battle.keep_sweet_scent = KEEP_SWEET_SCENT && !SHORT_STORY && !(EARLY_BIRDS && starter == Starter::BULBASAUR);
     switch (starter){
     case Starter::BULBASAUR:    rt.starter = "BULBASAUR"; break;
     case Starter::SQUIRTLE:     rt.starter = "SQUIRTLE"; break;
@@ -3470,6 +3704,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     rt.earn_money = EARN_MONEY;
     rt.short_story = SHORT_STORY;
     rt.short_team = rt.short_story;
+    rt.early_birds = EARLY_BIRDS;
     rt.battle.keep_return = rt.short_story;
     if (rt.short_story){
         env.log(
@@ -3479,6 +3714,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         );
         if (KEEP_SWEET_SCENT && starter == Starter::BULBASAUR){
             env.log("\"Keep Sweet Scent\" is on as well, but the short story needs the move's place for the Elite Four.", COLOR_BLUE);
+        }
+    }
+    if (rt.early_birds){
+        env.log(
+            std::string("\"Zapdos and Articuno before the Elite Four\" is on (experimental): ") +
+            (starter == Starter::SQUIRTLE ? "Zapdos is" : "the two are") + " caught right after Sabrina, and fight in the "
+            "Elite Four.",
+            COLOR_BLUE
+        );
+        if (KEEP_SWEET_SCENT && starter == Starter::BULBASAUR && !rt.short_story){
+            env.log("\"Keep Sweet Scent\" is on as well, but Venusaur needs the move's place for the Elite Four.", COLOR_BLUE);
         }
     }
     rt.always_wild_run = WILD_BATTLES == WildBattles::FLEE;
@@ -3579,6 +3825,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
     bool saved_since_start = false;
+    //  The last save as it is in its file and in the start options (at first
+    //  the start). The retries can go on from a later segment: the ones in
+    //  between were passed over ("resume_segment").
+    size_t saved_segment = first;
+    size_t saved_step = start_step;
     rt.on_saved = [&](const std::string& segment_id, size_t step){
         saved_since_start = true;
         rt.part_from = current_time();
@@ -3617,6 +3868,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env.log("Could not write " + left_file + ".", COLOR_ORANGE);
             }
         }
+        {
+            std::string list;
+            for (const std::string& slug : rt.birds_caught_early){
+                list += (list.empty() ? "" : ",") + slug;
+            }
+            try{
+                string_to_file(birds_file, std::string(starter_name(starter)) + " " + list + "\n");
+            }catch (...){
+                env.log("Could not write " + birds_file + ".", COLOR_ORANGE);
+            }
+        }
         if (rt.collection != nullptr){
             try{
                 string_to_file(
@@ -3653,6 +3915,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (segment_id == script.segments[i].id){
                 START_SEGMENT.set_value(i);
                 START_STEP.set((uint16_t)std::min<size_t>(step, 999));
+                saved_segment = i;
+                saved_step = step - 1;
                 break;
             }
         }
@@ -3865,40 +4129,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 }
             }
         }
-        for (size_t s = 0; s <= first; s++){
-            const StorySegment& segment = script.segments[s];
-            const size_t end = s == first ? first_step : segment.step_count;
-            //  The steps of a Pokemon that is there once and is gone for
-            //  only when the table has it (SKIP_IF_OWNED): the table alone
-            //  says whether it was caught. A start after them does not (a
-            //  segment of the collection started by hand, with the SNORLAX
-            //  of the segment before still asleep).
-            size_t by_the_table_until = 0;
-            for (size_t k = 0; k < end; k++){
-                const StoryStep& step = script.step(segment, k);
-                if (step.type == StepType::SKIP_IF_OWNED){
-                    by_the_table_until = std::max(by_the_table_until, k + (size_t)std::max(0, (int)step.p0) + 1);
-                }
-                std::set<std::string> species;
-                if (step.type == StepType::CATCH || step.type == StepType::SKIP_IF_DEX || step.type == StepType::ROAM){
-                    species = story_species_list(step.text);
-                }else if (step.type == StepType::BATTLE && step.p1 == 2 && k >= by_the_table_until &&
-                    rt.legendary_left.count(step.label) == 0
-                ){
-                    //  (Not one that was left for later.)
-                    std::string slug;
-                    for (const char* p = step.label; *p; p++){
-                        slug += (char)std::tolower((unsigned char)*p);
-                    }
-                    species.insert(slug);
-                }
-                if (rt.short_team && step.type == StepType::SKIP_IF_DEX){
-                    species.erase("electrode");     //  VOLTORB is not trained to 30.
-                }
-                for (const std::string& slug : species){
-                    COLLECTION.at_least(slug, 1);
-                }
-            }
+        for (const std::string& slug : story_caught_before(script, first, first_step, rt.legendary_left, rt.short_team)){
+            COLLECTION.at_least(slug, 1);
+        }
+        rt.birds_caught_early = birds_at_start;
+        for (const std::string& slug : birds_at_start){
+            env.log("This game caught " + slug + " before the Elite Four (as of the last save: " + birds_file + ").", COLOR_BLUE);
         }
         for (const std::string& slug : rt.caught){
             COLLECTION.at_least(slug, 1);
@@ -4061,6 +4297,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  the Twitch chat).
     auto reset_to_save = [&](){
         story_soft_reset(rt);
+        rt.steps_since_save = 0;
         stats.resets++;
         env.update_stats();
         AIPlaysAll::run_resets_count();
@@ -4293,10 +4530,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  needs to look at (Grok's review of 10 December 2026: "a clear error
     //  and the picture of the save card").
     auto log_stop = [&](const std::string& why, const std::string& failure){
-        const StorySegment& at = script.segments[resume_segment];
+        const StorySegment& at = script.segments[saved_segment];
         std::string label;
-        if (resume_step < at.step_count){
-            const StoryStep& step = script.step(at, resume_step);
+        if (saved_step < at.step_count){
+            const StoryStep& step = script.step(at, saved_step);
             if (step.label != nullptr && step.label[0] != 0){
                 label = " (" + std::string(step.label) + ")";
             }
@@ -4305,7 +4542,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         text += "    Failure: " + failure + "\n";
         text += "    Tries from the last save: " + std::to_string(failures) +
             (same_failures > 1 ? ", the same failure the last " + std::to_string(same_failures) + " times" : std::string()) + "\n";
-        text += "    The last save: " + std::string(at.id) + " step " + std::to_string(resume_step + 1) + label + "\n";
+        text += "    The last save: " + std::string(at.id) + " step " + std::to_string(saved_step + 1) + label + "\n";
         if (!rt.last_save_picture.empty()){
             text += "    Picture of the last save card: " + rt.last_save_picture + "\n";
         }
@@ -4313,7 +4550,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             text += "    Picture of a failure: " + picture + "\n";
         }
         text += "    To go on: fix what the pictures show (or play past it by hand and save), then start at " +
-            std::string(at.id) + " step " + std::to_string(resume_step + 1) +
+            std::string(at.id) + " step " + std::to_string(saved_step + 1) +
             " (or where you saved by hand). Copy for AI under the log sends all of this.";
         env.log(text, COLOR_RED);
         AIPlaysAll::story_progress_note("Stopped: " + why);
@@ -4961,6 +5198,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env.log("The trainings at the end of the run are through.", COLOR_BLUE);
                 current_segment = collect_last + 1;
             }
+            //  Nothing but looks since the last save (a segment that is passed
+            //  over, its option being off): that save is the start of the next
+            //  segment as well. A failure there then has all the help it has
+            //  after a save at the end of a segment (the AI's rescue). Not in the
+            //  collection: a failure can change what its looks find.
+            if (resume_segment == done_segment && current_segment == done_segment + 1 && current_segment <= last &&
+                rt.steps_since_save == 0 && script.segments[done_segment].chapter < 20
+            ){
+                resume_segment = current_segment;
+                resume_step = 0;
+            }
             if (STOP_AFTER_CURRENT.should_stop()){
                 break;
             }
@@ -5057,6 +5305,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  counted below, not as failures of the place.)
                 rt.trip_place.clear();
             }
+            if (!rt.trip_place.empty() && resume_segment == current_segment && resume_step > 0){
+                //  (Nor a failure after the save in front of ZAPDOS or ARTICUNO,
+                //  or after its catch: from there the trip is not given up, and
+                //  the failure is one of the segment.)
+                const StoryBirdTrip trip = story_bird_trip(script, segment, resume_step);
+                if (!trip.slug.empty() && trip.home == 0){
+                    rt.trip_place.clear();
+                }
+            }
             if (!rt.trip_place.empty()){
                 const std::string place = rt.trip_place;
                 rt.trip_place.clear();
@@ -5109,6 +5366,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the whole League again.
                 rt.whited_out = false;
                 league_losses++;
+                rt.birds_losses += rt.birds_ready ? 1 : 0;
                 AIPlaysAll::Commentary::comment_on(
                     AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
                 );

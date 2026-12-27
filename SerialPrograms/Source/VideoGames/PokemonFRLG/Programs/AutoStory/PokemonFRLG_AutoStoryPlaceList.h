@@ -173,6 +173,11 @@ inline std::string story_prize_money_place(){
     return "the prize money on Route 13";
 }
 
+//  A bird caught before the Elite Four (chapter 7, "zapdos" or "articuno").
+inline std::string story_early_bird_place(const std::string& slug){
+    return slug == "articuno" ? "Articuno before the Elite Four" : "Zapdos before the Elite Four";
+}
+
 //  And the segment of the evolution stones.
 inline std::string story_stones_place(){
     return "the evolution stones";

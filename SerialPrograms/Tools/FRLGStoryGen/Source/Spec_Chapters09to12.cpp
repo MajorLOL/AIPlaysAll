@@ -56,7 +56,7 @@ Json CHAPTER9(){
                 heal(PC("VIRIDIAN"), "GiovanniToViridianPC"),
                 save(),
                 //  Giovanni's TM26, for the POISON types of the rival and Agatha.
-                short_story({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SOLARBEAM|VINE WHIP")), "TM26 for Venusaur?"),
+                short_story({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SOLARBEAM|VINE WHIP")), "TM26 for Venusaur?", true),
             }},
         }),
         obj({
@@ -280,7 +280,7 @@ Json heal_after_legendary(const std::string& label){
 //  Seafoam Islands: the holes. A boulder pushed into one falls to the floor
 //  below; the player is kept off them (the floor below has currents: falling
 //  on B3F rides the current to B4F, SeafoamIslands_B3F_EventScript_EnterByFalling).
-static Json SEAFOAM_HOLES_TILES(){
+Json SEAFOAM_HOLES_TILES(){
     struct Holes{ const char* map; int x0, y0, x1, y1; };
     static const Holes HOLES[] = {
         {"MAP_SEAFOAM_ISLANDS_1F", 21, 8, 30, 8},
@@ -296,6 +296,30 @@ static Json SEAFOAM_HOLES_TILES(){
         });
     }
     return out;
+}
+
+
+//  The Seafoam Islands, from outside to Articuno and its catch: two boulders
+//  stop the current on B4F.
+Json seafoam_articuno(){
+    return Json{
+        //  B3F: boulders 3 and 5 into the holes. Each comes down on B4F in
+        //  front of the current there (the flag in its trainer_type field,
+        //  HandleBoulderFallThroughHole). Boulders 4 and 6 only stand in the way.
+        go("MAP_SEAFOAM_ISLANDS_B3F", {{8, 17}}, "ToSeafoamB3F"),
+        obj({{"boulder", obj({{"target", {6, 18}}, {"hole", true}, {"from", {6, 17}}})}, {"label", "SeafoamB3F_Boulder3"}}),
+        setst({{"flags", {"FLAG_HIDE_SEAFOAM_B3F_BOULDER_3"}}, {"clear_flags", {"FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"}}}),
+        obj({{"boulder", obj({{"target", {9, 18}}, {"hole", true}, {"from", {12, 16}}})}, {"label", "SeafoamB3F_Boulder5"}}),
+        setst({{"flags", {"FLAG_HIDE_SEAFOAM_B3F_BOULDER_5"}}, {"clear_flags", {"FLAG_HIDE_SEAFOAM_B4F_BOULDER_2"}}}),
+        //  SeafoamIslands_B4F_OnTransition: two boulders there, the current
+        //  stops (setmaplayoutindex LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED).
+        setst({{"flags", {"FLAG_STOPPED_SEAFOAM_B4F_CURRENT"}},
+               {"layouts", obj({{"MAP_SEAFOAM_ISLANDS_B4F", "LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED"}})}}),
+        talk("MAP_SEAFOAM_ISLANDS_B4F", {.xy = {22, 19}, .mode = "talk", .label = "SeafoamUltraBall"}),
+        setst({{"flags", {"FLAG_HIDE_SEAFOAM_ISLANDS_B4F_ULTRA_BALL"}}}),
+        go("MAP_SEAFOAM_ISLANDS_B4F", {{9, 3}}, "ToArticuno"),
+        save(),
+    } + legendary("MAP_SEAFOAM_ISLANDS_B4F", {9, 2}, {"FLAG_FOUGHT_ARTICUNO", "FLAG_HIDE_ARTICUNO"}, "Articuno", {.weaken = true});
 }
 
 
@@ -346,8 +370,12 @@ Json CHAPTER11(){
                 //  MAX REPELs first: the Power Plant, the Seafoam Islands.
                 + max_repels("MAP_FUCHSIA_CITY_MART", 2) + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 0, "BuyUltraBalls")
                 + L(heal(PC("ROUTE10"), "FuchsiaToRoute10PC"), save())
-                + legendary("MAP_POWER_PLANT", {5, 11}, {"FLAG_FOUGHT_ZAPDOS", "FLAG_HIDE_ZAPDOS"}, "Zapdos", {.weaken = true})
-                + L(heal(PC("ROUTE10"), "PowerPlantToRoute10PC"), save())
+                //  Caught before the Elite Four (C7_06): this walk only. One
+                //  step more, after a save: a save from before still fits.
+                + L(obj({{"unless_owned", obj({{"species", "zapdos"}, {"count", 1}, {"steps",
+                    legendary("MAP_POWER_PLANT", {5, 11}, {"FLAG_FOUGHT_ZAPDOS", "FLAG_HIDE_ZAPDOS"}, "Zapdos", {.weaken = true})
+                    + L(heal(PC("ROUTE10"), "PowerPlantToRoute10PC"), save())
+                }})}, {"label", "Zapdos in the table?"}}))
             },
         }),
         obj({
@@ -361,24 +389,9 @@ Json CHAPTER11(){
                 //  Ultra Balls were bought before Zapdos.
                 heal(PC("FUCHSIA"), "Route10ToFuchsiaPC"),
                 save(),
-                //  B3F: boulders 3 and 5 into the holes. Each comes down on B4F in
-                //  front of the current there (the flag in its trainer_type field,
-                //  HandleBoulderFallThroughHole). Boulders 4 and 6 only stand in the way.
-                go("MAP_SEAFOAM_ISLANDS_B3F", {{8, 17}}, "ToSeafoamB3F"),
-                obj({{"boulder", obj({{"target", {6, 18}}, {"hole", true}, {"from", {6, 17}}})}, {"label", "SeafoamB3F_Boulder3"}}),
-                setst({{"flags", {"FLAG_HIDE_SEAFOAM_B3F_BOULDER_3"}}, {"clear_flags", {"FLAG_HIDE_SEAFOAM_B4F_BOULDER_1"}}}),
-                obj({{"boulder", obj({{"target", {9, 18}}, {"hole", true}, {"from", {12, 16}}})}, {"label", "SeafoamB3F_Boulder5"}}),
-                setst({{"flags", {"FLAG_HIDE_SEAFOAM_B3F_BOULDER_5"}}, {"clear_flags", {"FLAG_HIDE_SEAFOAM_B4F_BOULDER_2"}}}),
-                //  SeafoamIslands_B4F_OnTransition: two boulders there, the current
-                //  stops (setmaplayoutindex LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED).
-                setst({{"flags", {"FLAG_STOPPED_SEAFOAM_B4F_CURRENT"}},
-                       {"layouts", obj({{"MAP_SEAFOAM_ISLANDS_B4F", "LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED"}})}}),
-                talk("MAP_SEAFOAM_ISLANDS_B4F", {.xy = {22, 19}, .mode = "talk", .label = "SeafoamUltraBall"}),
-                setst({{"flags", {"FLAG_HIDE_SEAFOAM_ISLANDS_B4F_ULTRA_BALL"}}}),
-                go("MAP_SEAFOAM_ISLANDS_B4F", {{9, 3}}, "ToArticuno"),
-                save(),
-            } + legendary("MAP_SEAFOAM_ISLANDS_B4F", {9, 2}, {"FLAG_FOUGHT_ARTICUNO", "FLAG_HIDE_ARTICUNO"}, "Articuno", {.weaken = true})
-              + L(heal(PC("FUCHSIA"), "SeafoamToFuchsiaPC"), save())},
+            } + L(obj({{"unless_owned", obj({{"species", "articuno"}, {"count", 1}, {"steps",
+                    seafoam_articuno() + L(heal(PC("FUCHSIA"), "SeafoamToFuchsiaPC"), save())
+                }})}, {"label", "Articuno in the table?"}}))},
         }),
     };
 }

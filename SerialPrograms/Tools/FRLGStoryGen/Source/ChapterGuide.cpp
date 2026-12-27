@@ -505,7 +505,9 @@ void Walker::step(const Json& s, const Variants& variants, bool maybe){
         steps(il->get("steps")->items(), variants, true);
     }else if (const Json* ss = s.get("short_story")){
         const std::string before = m_maybe;
-        m_maybe = "With \"Short story\": ";
+        m_maybe = has(*ss, "birds")
+            ? "With \"Short story\" or \"Zapdos and Articuno before the Elite Four\": "
+            : "With \"Short story\": ";
         steps(ss->get("steps")->items(), variants, true);
         m_maybe = before;
     }else if (const Json* em = s.get("earn_money")){
@@ -513,6 +515,14 @@ void Walker::step(const Json& s, const Variants& variants, bool maybe){
         m_maybe = "With \"Earn money for the Elite Four\": ";
         for (const Json& set : em->get("sets")->items()){
             steps(set.items(), variants, true);
+        }
+        m_maybe = before;
+    }else if (const Json* eb = s.get("early_bird")){
+        const std::string before = m_maybe;
+        //  The segment has nothing else, and its title says so.
+        m_maybe = "";
+        for (const char* part : {"shop", "trip", "after"}){
+            steps(eb->get(part)->items(), variants, true);
         }
         m_maybe = before;
     }else{

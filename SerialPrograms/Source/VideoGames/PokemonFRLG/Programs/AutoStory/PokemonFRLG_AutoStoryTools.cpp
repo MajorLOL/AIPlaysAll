@@ -44,6 +44,7 @@
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonFRLG_AutoStoryWalkTracker.h"
 #include "PokemonFRLG_AutoStoryXItems.h"
+#include "PokemonFRLG_AutoStoryBirds.h"
 #include "PokemonFRLG_AutoStoryBump.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
@@ -870,7 +871,11 @@ StoryBattleResult story_battle(
     rt.battle.shiny_watch = rt.shiny_watch.get();
     //  A shiny takes the next free party slot. Until the whole team is in,
     //  keep the slots the team still needs.
-    rt.battle.shiny_catch = rt.catch_shinies && (rt.party_order_final || (int)rt.team.size() + rt.party_extras < 6);
+    //  (And the ones ZAPDOS and ARTICUNO will take before the Elite Four.)
+    const int keep_for_birds = rt.birds_to_come ? story_bird_places_to_keep(rt.starter, (int)rt.team.size()) : 0;
+    rt.battle.shiny_catch = rt.catch_shinies && (
+        (rt.party_order_final && keep_for_birds == 0) || (int)rt.team.size() + keep_for_birds + rt.party_extras < 6
+    );
     //  The SAFARI BALLs left of the 30 of a Safari Game: what to do in a
     //  battle there goes by them.
     rt.battle.safari_balls_left = rt.in_safari ? std::max(1, 30 - rt.safari_balls_used) : 30;
@@ -3765,6 +3770,48 @@ std::set<std::string> story_species_list(const char* text){
     return species;
 }
 
+std::set<std::string> story_caught_before(
+    const StoryScript& script, size_t segment, size_t step,
+    const std::set<std::string>& left, bool short_team
+){
+    std::set<std::string> caught;
+    for (size_t s = 0; s <= segment && s < script.segment_count; s++){
+        const StorySegment& part = script.segments[s];
+        const size_t end = s == segment ? std::min<size_t>(step, part.step_count) : part.step_count;
+        //  The steps of a Pokemon that is there once and is gone for only when
+        //  the table has it (SKIP_IF_OWNED): the table alone says whether it was
+        //  caught. A start after them does not (a segment of the collection
+        //  started by hand, with the SNORLAX of the segment before still asleep).
+        //  Before the collection: only what an option catches early. The story
+        //  itself comes by it later (ZAPDOS, chapter 11), and does not go on
+        //  without it.
+        size_t by_the_table_until = 0;
+        for (size_t k = 0; k < end; k++){
+            const StoryStep& each = script.step(part, k);
+            if ((each.type == StepType::SKIP_IF_OWNED && part.chapter >= 20) || each.type == StepType::SKIP_UNLESS_BIRD){
+                by_the_table_until = std::max(by_the_table_until, k + (size_t)std::max(0, (int)each.p0) + 1);
+            }
+            if (each.type == StepType::CATCH || each.type == StepType::SKIP_IF_DEX || each.type == StepType::ROAM){
+                std::set<std::string> species = story_species_list(each.text);
+                if (short_team && each.type == StepType::SKIP_IF_DEX){
+                    species.erase("electrode");     //  VOLTORB is not trained to 30.
+                }
+                caught.insert(species.begin(), species.end());
+            }else if (each.type == StepType::BATTLE && each.p1 == 2 && k >= by_the_table_until &&
+                left.count(each.label) == 0
+            ){
+                //  (Not one that was left for later.)
+                std::string slug;
+                for (const char* p = each.label; *p; p++){
+                    slug += (char)std::tolower((unsigned char)*p);
+                }
+                caught.insert(slug);
+            }
+        }
+    }
+    return caught;
+}
+
 StoryPlaceWanted story_place_wanted(const StoryRuntime& rt, const StoryStep& step){
     StoryPlaceWanted place;
     if (rt.collection == nullptr){
@@ -3791,6 +3838,7 @@ StoryPlaceWanted story_place_wanted(const StoryRuntime& rt, const StoryStep& ste
 void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.save_unnoted = false;
     rt.resume_at = resume_at;
+    rt.steps_since_save = 0;
     //  No reset comes back any more to the steps before this save.
     std::erase_if(rt.rescue_steps, [&](const std::pair<std::string, size_t>& step){
         return step.first != rt.segment_id || step.second < resume_at;

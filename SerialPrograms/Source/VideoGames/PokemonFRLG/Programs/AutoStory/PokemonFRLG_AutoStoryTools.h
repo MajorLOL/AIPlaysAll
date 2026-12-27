@@ -244,6 +244,28 @@ struct StoryRuntime{
     //  it, a save from before the story picked it up in Vermilion City).
     bool earn_money = false;
     bool no_vs_seeker = false;
+    //  The option "Zapdos and Articuno before the Elite Four" (experimental,
+    //  PokemonFRLG_AutoStoryBirds.h). "birds_to_come": the segment that catches
+    //  them is not behind the story yet (a shiny leaves their places in the party
+    //  free). "birds_ready": they are in their party places (looked at once in a
+    //  run, "birds_checked"): the League goes by them, except for the training
+    //  after "birds_losses" lost ones (STORY_BIRDS_LOSSES; counted in this run
+    //  only).
+    bool early_birds = false;
+    bool birds_to_come = false;
+    bool birds_checked = false;
+    bool birds_ready = false;
+    int birds_losses = 0;
+    //  The birds that this game caught before the League. The POKeDEX table does
+    //  not say when, and may be of another playthrough. Written to a file at each
+    //  save (UserSettings/PokemonFRLG-AutoStory-Birds.txt), read by a run that
+    //  starts from that save. One that is not in here is looked for in its party
+    //  place (story_bird_is_here() in PokemonFRLG_AutoStory.cpp).
+    std::set<std::string> birds_caught_early;
+    //  How many balls the last purchase of balls in this run brought (-1: none
+    //  yet), and how many the catch before it left of the ones bought for that.
+    int balls_bought = -1;
+    int balls_left = 0;
     //  The option "Short story" (experimental, PokemonFRLG_AutoStoryShort.h):
     //  what the GRIND steps ask for, and the tries in the first League.
     bool short_story = false;
@@ -521,6 +543,9 @@ struct StoryRuntime{
     //  Set when the game was saved in the running segment: the step (in
     //  this segment) to continue from after a reset. SIZE_MAX if not.
     size_t resume_at = (size_t)-1;
+    //  Steps since the last save, but for the ones that only look
+    //  (story_only_looks()). 0: the save is where the player stands.
+    size_t steps_since_save = 0;
     //  Called after each save with where to go on from it (the segment
     //  and its step, counted from 1).
     std::function<void(const std::string& segment_id, size_t step)> on_saved;
@@ -669,6 +694,14 @@ StoryBattleResult story_battle(
 //  The species of a catch step ("a,b,c"; of a place, "a:20:5,b:10:10": the
 //  names).
 std::set<std::string> story_species_list(const char* text);
+
+//  What a story that starts at step "step" of segment "segment" has caught for
+//  sure on the way there. "left": the legendary Pokemon that were left for later
+//  (their steps' labels). "short_team": VOLTORB was not trained.
+std::set<std::string> story_caught_before(
+    const StoryScript& script, size_t segment, size_t step,
+    const std::set<std::string>& left, bool short_team
+);
 
 //  A place of the POKeDEX collection (a DEX step that catches for the
 //  table), as the table has it now (PokemonFRLG_AutoStoryPlaceList.h).
