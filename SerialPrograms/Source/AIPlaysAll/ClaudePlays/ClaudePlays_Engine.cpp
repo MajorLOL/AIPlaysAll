@@ -131,8 +131,9 @@ std::vector<PlayTool> session_tools(){
     tools.push_back(PlayTool{
         "note",
         "Writes a line down for yourself. The program starts the conversation over now and then to save "
-        "tokens, and only your notes and the last few actions come along: note where the player is, what is "
-        "done and what comes next whenever that changes. A note holds " +
+        "tokens, and only your notes and the last few actions come along (and what was tried in vain on the "
+        "screen as it is then): note where the player is, what is done and what comes next whenever that "
+        "changes. A note holds " +
         std::to_string(Notes::NOTE_CHARACTERS) + " characters, all of them together " +
         std::to_string(Notes::ALL_CHARACTERS) + ". Give what changes an \"about\": the new note then takes "
         "the place of the old one about the same.",
@@ -261,7 +262,7 @@ const size_t JOURNAL_LINES = 6;
 //  session.
 const int MAX_NUDGES = 3;
 
-//  How long a call of Claude Code waits for the player to give the
+//  How long a call of another AI program waits for the player to give the
 //  controller back before it is refused (its client may give up on a call
 //  that takes longer). A session through the API waits as long as it takes:
 //  that costs nothing.
@@ -349,7 +350,9 @@ QJsonObject input_of(const PlayCall& call){
 }
 
 //  What a conversation begins with.
-std::string first_message(const Kept& kept, const std::string& goal, const std::string& screen){
+std::string first_message(
+    const Kept& kept, const std::string& goal, const std::string& screen, const std::string& tried
+){
     std::string text = "Goal: " + goal + "\n\n";
     if (kept.actions > 0){
         text += "The program started this conversation over to save tokens, after " +
@@ -362,6 +365,9 @@ std::string first_message(const Kept& kept, const std::string& goal, const std::
             for (const std::string& line : kept.journal){
                 text += "- " + line + "\n";
             }
+        }
+        if (!tried.empty()){
+            text += "Tried on the screen as it is now, which was the same again afterwards: " + tried + ".\n";
         }
         text += "\n";
     }
@@ -398,7 +404,7 @@ Ending play(
 
     //  The bytes of the pictures in the conversation that goes on.
     uint64_t picture_bytes = 0;
-    claude.start(first_message(kept, goal, game.screen()));
+    claude.start(first_message(kept, goal, game.screen(), game.tried()));
 
     std::string summary;
     int nudges = 0;
@@ -605,7 +611,7 @@ Ending play(
             );
             picture_bytes = 0;
             told_to_note = false;
-            claude.start(first_message(kept, goal, game.screen()));
+            claude.start(first_message(kept, goal, game.screen(), game.tried()));
             continue;
         }
         if (!told_to_note && (
@@ -642,9 +648,10 @@ Ending serve_external(
     Ending ending;
     uint64_t actions = 0;
     uint64_t clients_seen = 0;
+    uint64_t given_up_seen = 0;
     Clock::time_point last = Clock::now();
     bool called = false;
-    //  When the result of the last call went out: Claude Code's turn is from
+    //  When the result of the last call went out: that AI program's turn is from
     //  then until the next call.
     Clock::time_point answered;
     bool waiting_for_turn = false;
@@ -657,6 +664,16 @@ Ending serve_external(
             host.log("AI Plays: a client connected (" + std::to_string(clients) + " so far).", COLOR_BLUE);
             //  Somebody is there: the wait for the first call starts over.
             last = Clock::now();
+        }
+        const uint64_t given_up = mcp.given_up();
+        if (given_up != given_up_seen){
+            given_up_seen = given_up;
+            host.log(
+                "AI Plays: the AI program stopped waiting for the answer of a call: it was closed, it cancelled the "
+                "call, or its time limit for a tool is too short. AIPlaysAll-Mcp-Connect.txt in the settings folder "
+                "says how to raise that limit.",
+                COLOR_ORANGE
+            );
         }
         PlayCall call;
         if (!mcp.wait(host.scope(), std::chrono::milliseconds(250), call)){
@@ -687,6 +704,7 @@ Ending serve_external(
                 mcp.finish(call, std::move(result));
                 waiting_for_turn = true;
                 answered = Clock::now();
+                last = answered;
                 continue;
             }
             ending.reached = reached;
@@ -731,6 +749,8 @@ Ending serve_external(
         }
         mcp.finish(call, std::move(result));
         answered = Clock::now();
+        //  A long call (a battle) is no silence.
+        last = answered;
         waiting_for_turn = true;
     }
 

@@ -1,0 +1,76 @@
+{
+  "what": "What is a right repair of the screens of a game and what is not (docs/RECOGNITION.md). The program (--mobile-test) and the check of the workflow (.github/scripts/check_recognition.py --cases) both have to say this of each of them.",
+  "repairs": [
+    {"name": "a card with words and three things to try", "ok": true, "repair":
+      {"id": "forever-friends", "kind": "card", "why": "The new friendship level has no button and no X", "if": {"words": ["FOREVER FRIENDS", "BONUSES UNLOCKED"], "not_words": ["CANCEL"], "area": [0, 0.3, 1, 1]},
+       "on": ["unknown", "menus", "start"], "do": [{"tap_word": "CONTINUE"}, {"tap_button": "green"}, {"back": true}]}},
+    {"name": "a card by its colours, on the map", "ok": true, "repair":
+      {"id": "map-banner", "kind": "card", "why": "A banner over the map", "until": "0.3.40", "if": {"pixels": [{"at": [0.5, 0.2], "color": [255, 200, 40]}, {"at": [0.5, 0.9], "color": [30, 60, 200], "off": 20}]},
+       "on": ["mapScreen"], "do": [{"tap_button": "x"}, {"tap": [0.5, 0.95]}, {"wait": true}]}},
+    {"name": "words that changed", "ok": true, "repair":
+      {"id": "team-up", "kind": "words", "why": "The button has another name", "read": "TEAM UP", "means": "BATTLE PARTY", "with": ["CHOOSE"]}},
+    {"name": "a screen with a new look", "ok": true, "repair":
+      {"id": "snow-catch", "kind": "screen", "why": "The catch screen of the snow", "until": "0.3.40.2", "if": {"pixels": [{"at": [0.1, 0.1], "color": [250, 250, 255]}, {"at": [0.9, 0.1], "color": [240, 245, 255]}]}, "is": "encounterScreen"}},
+    {"name": "a button that moved", "ok": true, "repair":
+      {"id": "menu-moved", "kind": "place", "why": "The menu button is on the left now", "if": {"pixels": [{"at": [0.1, 0.93], "color": [220, 60, 60]}, {"at": [0.1, 0.96], "color": [255, 255, 255]}]}, "from": [0.4, 0.9, 0.6, 1], "to": [0.1, 0.945]}},
+    {"name": "a number", "ok": true, "repair":
+      {"id": "less-sure", "kind": "number", "why": "The Pokémon are smaller on the map", "name": "sight.pokemon", "value": 0.35}},
+
+    {"name": "a cup of the week that has a name with a colon", "ok": true, "repair":
+      {"id": "holiday-cup", "kind": "words", "why": "The cup has another name", "read": "Holiday Cup: Little Edition", "means": "GREAT LEAGUE"}},
+    {"name": "taps on what says yes", "ok": true, "repair":
+      {"id": "says-yes", "kind": "card", "why": "A question about the weather", "if": {"words": ["IT IS SNOWING OUTSIDE"]}, "do": [{"tap_word": "OK"}, {"tap_word": "GOT IT"}, {"tap_word": "USE THIS PARTY"}]}},
+
+    {"name": "a kind that does not exist", "ok": false, "repair": {"id": "typing", "kind": "type", "why": "No", "text": "HELLO"}},
+    {"name": "a name of a later version", "ok": false, "repair": {"id": "later-key", "kind": "words", "why": "No", "read": "TEAM UP", "means": "BATTLE PARTY", "language": "nl"}},
+    {"name": "no reason", "ok": false, "repair": {"id": "no-reason", "kind": "words", "read": "TEAM UP", "means": "BATTLE PARTY"}},
+    {"name": "an id with a space", "ok": false, "repair": {"id": "not an id", "kind": "words", "why": "No", "read": "TEAM UP", "means": "BATTLE PARTY"}},
+    {"name": "a build that is no build", "ok": false, "repair": {"id": "until-soon", "kind": "words", "why": "No", "until": "soon", "read": "TEAM UP", "means": "BATTLE PARTY"}},
+    {"name": "too few letters to know a card by", "ok": false, "repair": {"id": "just-ok", "kind": "card", "why": "No", "if": {"words": ["OK"]}, "do": [{"back": true}]}},
+    {"name": "one colour is not enough", "ok": false, "repair": {"id": "one-colour", "kind": "card", "why": "No", "if": {"pixels": [{"at": [0.5, 0.5], "color": [1, 2, 3]}]}, "do": [{"back": true}]}},
+    {"name": "a card over the map by words alone", "ok": false, "repair": {"id": "map-words", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "on": ["mapScreen"], "do": [{"tap_button": "x"}]}},
+    {"name": "two colours at the same place are one", "ok": false, "repair": {"id": "same-place", "kind": "card", "why": "No", "if": {"pixels": [{"at": [0.5, 0.5], "color": [1, 2, 3]}, {"at": [0.501, 0.51], "color": [1, 2, 3]}]}, "do": [{"back": true}]}},
+    {"name": "a card without anything to do", "ok": false, "repair": {"id": "no-do", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": []}},
+    {"name": "two things in one", "ok": false, "repair": {"id": "two-things", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"back": true, "wait": true}]}},
+    {"name": "back is not a number", "ok": false, "repair": {"id": "back-twice", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"back": 2}]}},
+    {"name": "a button that the bot does not find", "ok": false, "repair": {"id": "blue-button", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"tap_button": "blue"}]}},
+    {"name": "a tap outside of the screen", "ok": false, "repair": {"id": "outside", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"tap": [884, 2098]}]}},
+    {"name": "a screen that does not exist", "ok": false, "repair": {"id": "shop-screen", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "on": ["shopScreen"], "do": [{"back": true}]}},
+    {"name": "buying", "ok": false, "repair": {"id": "buy-it", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"tap_word": "BUY NOW"}]}},
+    {"name": "transferring", "ok": false, "repair": {"id": "transfer-it", "kind": "card", "why": "No", "if": {"words": ["YOUR STORAGE IS FULL"]}, "do": [{"tap_word": "Transfer"}]}},
+    {"name": "buying with coins", "ok": false, "repair": {"id": "buy-coins", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"tap_word": "Exchange for"}]}},
+    {"name": "a button that is kept off, with a letter that is wrong", "ok": false, "repair": {"id": "transfep", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"tap_word": "TRANSFEP"}]}},
+    {"name": "a button that is kept off, as one word", "ok": false, "repair": {"id": "powerup", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"]}, "do": [{"tap_word": "POWERUP"}]}},
+    {"name": "yes to a question about signing out", "ok": false, "repair": {"id": "sign-out", "kind": "card", "why": "No", "if": {"words": ["SIGN OUT"]}, "do": [{"tap_word": "YES"}]}},
+    {"name": "an area without a size", "ok": false, "repair": {"id": "no-area", "kind": "card", "why": "No", "if": {"words": ["SPECIAL OFFER"], "area": [0.5, 0.5, 0.5, 0.9]}, "do": [{"back": true}]}},
+    {"name": "a colour that does not exist", "ok": false, "repair": {"id": "no-colour", "kind": "screen", "why": "No", "if": {"pixels": [{"at": [0.1, 0.1], "color": [250, 250, 300]}, {"at": [0.9, 0.1], "color": [240, 245, 255]}]}, "is": "mapScreen"}},
+    {"name": "too much may be off", "ok": false, "repair": {"id": "too-off", "kind": "screen", "why": "No", "if": {"pixels": [{"at": [0.1, 0.1], "color": [250, 250, 255], "off": 200}, {"at": [0.9, 0.1], "color": [240, 245, 255]}]}, "is": "mapScreen"}},
+    {"name": "a screen by words alone", "ok": false, "repair": {"id": "screen-words", "kind": "screen", "why": "No", "if": {"words": ["GO BATTLE LEAGUE"]}, "is": "menusScreen"}},
+    {"name": "more may be off than makes sense", "ok": false, "repair": {"id": "off-a-lot", "kind": "screen", "why": "No", "if": {"pixels": [{"at": [0.1, 0.1], "color": [250, 250, 255], "off": 60}, {"at": [0.9, 0.1], "color": [240, 245, 255]}]}, "is": "mapScreen"}},
+    {"name": "a screen by colours and words", "ok": false, "repair": {"id": "screen-both", "kind": "screen", "why": "No", "if": {"words": ["CP"], "pixels": [{"at": [0.1, 0.1], "color": [250, 250, 255]}, {"at": [0.9, 0.1], "color": [240, 245, 255]}]}, "is": "encounterScreen"}},
+    {"name": "a screen by colours at one place", "ok": false, "repair": {"id": "screen-place", "kind": "screen", "why": "No", "if": {"pixels": [{"at": [0.1, 0.1], "color": [250, 250, 255]}, {"at": [0.1, 0.1], "color": [240, 245, 255]}]}, "is": "encounterScreen"}},
+    {"name": "three letters are read anywhere", "ok": false, "repair": {"id": "short-read", "kind": "words", "why": "No", "read": "OUI", "means": "YES"}},
+    {"name": "words that say the same", "ok": false, "repair": {"id": "same-words", "kind": "words", "why": "No", "read": "Battle Party", "means": "BATTLE PARTY"}},
+    {"name": "another name for what is never touched", "ok": false, "repair": {"id": "new-transfer", "kind": "words", "why": "No", "read": "TRANSFER ALL", "means": "CLAIM ALL"}},
+    {"name": "another name for it, with a letter that is wrong", "ok": false, "repair": {"id": "transfex", "kind": "words", "why": "No", "read": "TRANSFEX", "means": "APPRAISE"}},
+    {"name": "another name for a part of it", "ok": false, "repair": {"id": "new-power", "kind": "words", "why": "No", "read": "POWER", "means": "CLOSE"}},
+    {"name": "another name for a price", "ok": false, "repair": {"id": "new-exchange", "kind": "words", "why": "No", "read": "EXCHANGE FOR", "means": "CONTINUE"}},
+    {"name": "another name for a question that the bot leaves", "ok": false, "repair": {"id": "new-quit", "kind": "words", "why": "No", "read": "QUIT GAME", "means": "CLOSE"}},
+    {"name": "what is kept off as the new name", "ok": false, "repair": {"id": "be-evolve", "kind": "words", "why": "No", "read": "GROW UP", "means": "EVOLVE"}},
+    {"name": "markup in a reason", "ok": false, "repair": {"id": "markup", "kind": "words", "why": "See <img src=x>", "read": "TEAM UP", "means": "BATTLE PARTY"}},
+    {"name": "a tab in a reason", "ok": false, "repair": {"id": "a-tab", "kind": "words", "why": "See\tthis", "read": "TEAM UP", "means": "BATTLE PARTY"}},
+    {"name": "a name of a later version, with markup", "ok": false, "repair": {"id": "later-markup", "kind": "words", "why": "No", "read": "TEAM UP", "means": "BATTLE PARTY", "<b>": 1}},
+    {"name": "a number that does not exist", "ok": false, "repair": {"id": "no-number", "kind": "number", "why": "No", "name": "throw.power", "value": 0.5}},
+    {"name": "a number outside of its limits", "ok": false, "repair": {"id": "too-low", "kind": "number", "why": "No", "name": "sight.pokemon", "value": 0.01}},
+    {"name": "a number as a text", "ok": false, "repair": {"id": "text-number", "kind": "number", "why": "No", "name": "sight.pokemon", "value": "0.35"}}
+  ],
+  "files": [
+    {"name": "a file without repairs", "ok": true, "file": {"format": 1, "game": "pokemon-go", "number": 3, "date": "2026-12-26", "repairs": []}},
+    {"name": "a file of a later format", "ok": false, "file": {"format": 2, "game": "pokemon-go", "number": 3, "date": "2026-12-26", "repairs": []}},
+    {"name": "a file of another game", "ok": false, "file": {"format": 1, "game": "arknights", "number": 3, "date": "2026-12-26", "repairs": []}},
+    {"name": "a file without a number", "ok": false, "file": {"format": 1, "game": "pokemon-go", "date": "2026-12-26", "repairs": []}},
+    {"name": "a day that does not exist", "ok": false, "file": {"format": 1, "game": "pokemon-go", "number": 3, "date": "2026-02-30", "repairs": []}},
+    {"name": "no list", "ok": false, "file": {"format": 1, "game": "pokemon-go", "number": 3, "date": "2026-12-26", "repairs": {}}},
+    {"name": "a list in place of a file", "ok": false, "file": []}
+  ]
+}

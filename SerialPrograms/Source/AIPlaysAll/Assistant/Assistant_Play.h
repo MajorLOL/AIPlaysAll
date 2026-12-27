@@ -42,6 +42,10 @@ struct PlayTool{
     std::string description;
     //  The JSON schema of its input (an object).
     std::string input_schema;
+    //  It only looks: nothing is pressed. An AI program of the user's own is
+    //  told (Assistant_McpServer), and may then not ask first, or call several
+    //  at once. So not a tool that waits: what comes after it would come first.
+    bool only_looks = false;
 };
 
 //  Claude asks for a tool.

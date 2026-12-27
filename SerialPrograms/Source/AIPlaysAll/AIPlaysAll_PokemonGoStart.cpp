@@ -16,6 +16,7 @@
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoCards.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -319,7 +320,8 @@ void restart_game(Host& host){
     host.sleep(2);                      //  (nothing useful to see in the first moments)
     const double t0 = host.wall();
     int on_map_frames = 0;
-    int unknown = 0;                    //  looks in a row at a screen that is not known and has something to tap on it
+    int looks_at_it = 0;                //  looks in a row at a screen that is not known
+    int unknown = 0;                    //  ... that has something to tap on it
     int nothing = 0;                    //  ... and at one without anything to tap
     int hatched = 0;                    //  an egg was tapped through: BACK so often at most for the page of the new Pokémon that comes after it
     cv::Mat last;
@@ -336,6 +338,11 @@ void restart_game(Host& host){
             bool egg = false;
             result = startup_screen(host, img, &egg);
             hatched = egg ? HATCHED_BACKS : hatched;
+            looks_at_it = result == Look::Nothing ? looks_at_it + 1 : 0;
+            if (looks_at_it >= 2 && host.repaired(img, Repair::AT_START)){
+                looks_at_it = 0;
+                result = Look::Handled;
+            }
             unknown = result == Look::Nothing && Cards::something_to_tap(img) ? unknown + 1 : 0;
             if (unknown >= 2 && close_unknown_card(host, img)){
                 unknown = 0;

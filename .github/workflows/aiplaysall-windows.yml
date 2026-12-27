@@ -25,6 +25,10 @@ name: AIPlaysAll - Windows build
 #   artifact "AIPlaysAll-Windows" of the run;
 # - by hand, published or not.
 #
+# A change of the repairs for the screens of the games alone (the folder
+# Resources/recognition) needs no build: the program fetches those by itself
+# (aiplaysall-recognition.yml).
+#
 # The build itself follows the upstream workflow for Windows
 # (cpp-ci-serial-programs-base.yml): Ninja, and ccache to keep the compiler's
 # output between runs, so that a build only recompiles what a change affects.
@@ -33,8 +37,12 @@ name: AIPlaysAll - Windows build
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
   workflow_dispatch:
     inputs:
       publish:

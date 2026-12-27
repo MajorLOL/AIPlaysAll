@@ -1652,6 +1652,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.cpp
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Bot.cpp
@@ -1681,6 +1683,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
     Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.cpp
     Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.h
+    Source/AIPlaysAll/AIPlaysAll_BoardFirmware.cpp
+    Source/AIPlaysAll/AIPlaysAll_BoardFirmware.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
@@ -1762,6 +1766,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MegaMan.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
+    Source/AIPlaysAll/AIPlaysAll_Recognition.cpp
+    Source/AIPlaysAll/AIPlaysAll_Recognition.h
+    Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.cpp
+    Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.h
+    Source/AIPlaysAll/AIPlaysAll_RecognitionTry.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.cpp
@@ -1887,6 +1896,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuestsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
@@ -1967,6 +1979,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
+    Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp
+    Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h
+    Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.h
     Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp
@@ -2707,6 +2722,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp

@@ -68,6 +68,7 @@
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AIPlaysAll/AIPlaysAll_Intro.h"
 #include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
+#include "AIPlaysAll/AIPlaysAll_RecognitionTry.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_MemoryWatch.h"
 #include "AIPlaysAll/AIPlaysAll_OldSettings.h"
@@ -959,6 +960,12 @@ int main(int argc, char *argv[]){
     //  its place (AIPlaysAll_Updater.h): nothing else of the program runs.
     if (AIPlaysAll::is_apply_update(argc, argv)){
         return AIPlaysAll::run_apply_update(argc, argv);
+    }
+
+    //  What this build makes of a file of repairs for the screens of a game
+    //  (docs/RECOGNITION.md): nothing else of the program runs either.
+    if (AIPlaysAll::is_recognition_try(argc, argv)){
+        return AIPlaysAll::run_recognition_try(argc, argv);
     }
 
     //  Started by Windows (at sign-in, or again after an update): the folder of

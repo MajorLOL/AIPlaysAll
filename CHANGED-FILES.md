@@ -25,7 +25,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 105 | 27 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 111 | 28 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
@@ -374,6 +374,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h`
 - A `SerialPrograms/Source/AIPlaysAll/CAPTURE-CARDS.md`
 - A `SerialPrograms/Source/AIPlaysAll/FIXES.md`
 - A `SerialPrograms/Source/AIPlaysAll/ISSUES.md`
@@ -570,6 +572,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachTextReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TrainerCardDetector.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BallReader.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BallReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattleFlashWatcher.cpp`
@@ -695,6 +698,12 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.cpp`
@@ -954,6 +963,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 
+## Repairs for new screens of Pokémon GO without a new build (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Recognition.cpp`, `AIPlaysAll_Recognition.h`, `AIPlaysAll_RecognitionFetch.cpp`, `AIPlaysAll_RecognitionFetch.h`, `AIPlaysAll_RecognitionTry.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp`, `AIPlaysAll_PokemonGoRepairs.h`, `AIPlaysAll_PokemonGoRepairsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/recognition/pokemon-go.json`, `Resources/lang/*/recognition-repairs.json`, `Mobile/tests/fixtures/recognition_cases.json`
+- A `.github/workflows/aiplaysall-recognition.yml`, `.github/scripts/check_recognition.py`, `.github/scripts/publish_recognition.sh`, `docs/RECOGNITION.md`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--recognition-try`)
+
 ## A tile for Dragon Quest Monsters 4 (25 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp`, `AIPlaysAll_DragonQuestMonsters.h`
@@ -1093,6 +1110,27 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/main/wake_advert.h`
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
+
+## A wireless board for the Switch 2 (26 December 2026)
+
+- A `.github/workflows/switch2-wireless.yml`
+- A `Switch2Wireless/README.md`
+- A `Switch2Wireless/CMakeLists.txt`
+- A `Switch2Wireless/get_espp.sh`
+- A `Switch2Wireless/partitions.csv`
+- A `Switch2Wireless/sdkconfig.defaults`
+- A `Switch2Wireless/main/BoardCore.h`
+- A `Switch2Wireless/main/CMakeLists.txt`
+- A `Switch2Wireless/main/main.cpp`
+- A `Switch2Wireless/bin/switch2-wireless-esp32s3.bin`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## One working memory for the AI models (23 December 2026)
 

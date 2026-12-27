@@ -72,7 +72,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 
 | **Source** | **What for** |
 | --- | --- |
-| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands |
+| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands; how a new game makes its Trainer ID and Secret ID |
 | [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
 | [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |
@@ -80,6 +80,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
 | [ArknightsAssets/ArknightsGamedata](https://github.com/ArknightsAssets/ArknightsGamedata) | What the English version of Arknights writes on its screens, and which operators can come from a recruitment with which tags (no file taken) |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
+| dokudenpa, ["FRLG ID"](https://dokudenpa.hatenablog.jp/entry/FRLGID) and [scrapbox.io/dokudenpa](https://scrapbox.io/dokudenpa) | How the Trainer IDs of new games spread around the same timing on a Switch (measurements only; the tables and the tool were not used) |
 | [lin010151](https://github.com/lin010151/splatoon-raiders-farming-marco) and [WenznyYoung](https://github.com/WenznyYoung/Splatoon-Raiders-Macro-Awlmun-Den-Crates-Only), both based on [Deathm0b](https://github.com/Deathm0b/splatoon-raiders-macro) | The ways through the dens of Splatoon Raiders and the gear for them, and what the screens of a round look like (no code or pictures taken) |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
@@ -112,6 +113,10 @@ The name in the last column is the file with the full license text, in the folde
 | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 by Paul-Louis Ageneau and contributors (co-op over the internet), with [libjuice](https://github.com/paullouisageneau/libjuice) | MPL 2.0 | `libdatachannel-libjuice-MPL-2.0.txt` |
 | [usrsctp](https://github.com/sctplab/usrsctp), inside libdatachannel | BSD 3-Clause | `usrsctp-BSD-3-Clause.txt` |
 | [ESP-IDF](https://github.com/espressif/esp-idf) 5.4.2 by Espressif Systems, with its Bluetooth controller and FreeRTOS (MIT) (in the firmware `SwitchWake/bin`, which the program puts on a second board) | Apache 2.0 | `ESP-IDF-Apache-2.0.txt` |
+| [ESP-IDF](https://github.com/espressif/esp-idf) 6.1.1 by Espressif Systems, with its Bluetooth controller, and with Mbed TLS (Apache 2.0), FreeRTOS (MIT), the Xtensa HAL (MIT), picolibc with parts of newlib (BSD), TinyCrypt with micro-ecc (BSD) and TLSF (BSD) (in the firmware `Switch2Wireless/bin`, which the program puts on an ESP32-S3) | Apache 2.0 | `ESP-IDF-Apache-2.0.txt`, `MbedTLS-Apache-2.0.txt`, `FreeRTOS-MIT.txt`, `picolibc-newlib-BSD.txt`, `TinyCrypt-micro-ecc-BSD.txt`, `TLSF-BSD.txt` |
+| [espp](https://github.com/esp-cpp/espp) by esp-cpp, commit `b598ae71`: its component `switch2_pro` is the wireless Pro Controller 2 in that same firmware. It credits the protocol to [switch2_controller_research](https://github.com/ndeadly/switch2_controller_research) by ndeadly, and its approach to [ESP32-BLE5-NSController-Emulator](https://github.com/zhantss/ESP32-BLE5-NSController-Emulator) by zhantss (MIT) | MIT | `espp-MIT.txt` |
+| [esp-nimble-cpp](https://github.com/h2zero/esp-nimble-cpp) by Ryan Powell and contributors, with Apache NimBLE, inside that firmware | Apache 2.0 | `esp-nimble-cpp-Apache-2.0.txt` |
+| [{fmt}](https://github.com/fmtlib/fmt) by Victor Zverovich and contributors, inside that firmware | MIT | `fmt-MIT.txt` |
 | [plog](https://github.com/SergiusTheBest/plog) by Sergey Podobry, inside libdatachannel | MIT | `plog-MIT.txt` |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6 (the encryption of that connection) | Apache 2.0 (or GPL 2.0 or later) | `MbedTLS-Apache-2.0.txt` |
 | [OpenH264](https://github.com/cisco/openh264) 2.6 by Cisco (only its headers, in `3rdParty/OpenH264-2.6`; Linux loads the library that is on the computer) | BSD 2-Clause | in that folder |
