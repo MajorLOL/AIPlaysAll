@@ -4013,6 +4013,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_ProfessorSwap.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.h
+    Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BossAction.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BossAction.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Consoles.cpp

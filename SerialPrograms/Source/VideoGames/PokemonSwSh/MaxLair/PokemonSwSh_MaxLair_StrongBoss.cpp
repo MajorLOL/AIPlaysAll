@@ -135,6 +135,7 @@ MaxLairStrongBoss::MaxLairStrongBoss()
     PA_ADD_OPTION(BOSS_SLOT);
 
     PA_ADD_OPTION(CONSOLES);
+    PA_ADD_OPTION(POKEMON_BALLS);
     PA_ADD_OPTION(HOSTING);
     PA_ADD_OPTION(ORE);
 
@@ -181,11 +182,12 @@ class EndBattleDecider_StrongBoss : public EndBattleDecider{
 public:
     EndBattleDecider_StrongBoss(
         Logger& logger,
-        const Consoles& consoles, size_t host_index,
+        const Consoles& consoles, const PokemonBallTable& pokemon_balls, size_t host_index,
         const FloatingPointOption& min_win_ratio
     )
         : m_logger(logger)
         , m_consoles(consoles)
+        , m_pokemon_balls(pokemon_balls)
         , m_host_index(host_index)
         , m_min_win_ratio(min_win_ratio)
     {}
@@ -193,6 +195,9 @@ public:
         size_t console_index
     ) const override{
         return console(console_index).normal_ball.slug();
+    }
+    virtual std::string pokemon_ball(const std::set<std::string>& opponent) const override{
+        return m_pokemon_balls.find_ball(opponent);
     }
     virtual std::string boss_ball(
         size_t console_index, const std::string& boss_slug
@@ -237,6 +242,7 @@ private:
 
     Logger& m_logger;
     const Consoles& m_consoles;
+    const PokemonBallTable& m_pokemon_balls;
     size_t m_host_index;
     const FloatingPointOption& m_min_win_ratio;
 };
@@ -262,7 +268,7 @@ void MaxLairStrongBoss::program(MultiSwitchProgramEnvironment& env, CancellableS
 
     EndBattleDecider_StrongBoss decider(
         env.logger(),
-        CONSOLES, host_index,
+        CONSOLES, POKEMON_BALLS, host_index,
         MIN_WIN_RATE
     );
 

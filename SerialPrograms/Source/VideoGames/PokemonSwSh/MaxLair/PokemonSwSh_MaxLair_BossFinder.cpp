@@ -90,6 +90,7 @@ MaxLairBossFinder::MaxLairBossFinder()
 
     PA_ADD_OPTION(CONSOLES);
     PA_ADD_OPTION(BOSS_LIST);
+    PA_ADD_OPTION(POKEMON_BALLS);
     PA_ADD_OPTION(HOSTING);
     PA_ADD_OPTION(ORE);
 
@@ -127,14 +128,22 @@ void MaxLairBossFinder::update_active_consoles(size_t switch_count){
 
 class EndBattleDecider_BossFinder : public EndBattleDecider{
 public:
-    EndBattleDecider_BossFinder(const Consoles& consoles, const BossActionTable& boss_list)
+    EndBattleDecider_BossFinder(
+        const Consoles& consoles,
+        const PokemonBallTable& pokemon_balls,
+        const BossActionTable& boss_list
+    )
         : m_consoles(consoles)
+        , m_pokemon_balls(pokemon_balls)
         , m_boss_list(boss_list)
     {}
     virtual std::string normal_ball(
         size_t console_index
     ) const override{
         return console(console_index).normal_ball.slug();
+    }
+    virtual std::string pokemon_ball(const std::set<std::string>& opponent) const override{
+        return m_pokemon_balls.find_ball(opponent);
     }
     virtual std::string boss_ball(
         size_t console_index, const std::string& boss_slug
@@ -181,6 +190,7 @@ private:
     }
 
     const Consoles& m_consoles;
+    const PokemonBallTable& m_pokemon_balls;
     const BossActionTable& m_boss_list;
 
 };
@@ -206,7 +216,7 @@ void MaxLairBossFinder::program(MultiSwitchProgramEnvironment& env, CancellableS
         }
     });
 
-    EndBattleDecider_BossFinder decider(CONSOLES, BOSS_LIST);
+    EndBattleDecider_BossFinder decider(CONSOLES, POKEMON_BALLS, BOSS_LIST);
 
     loop_adventures(
         env, scope, CONSOLES,

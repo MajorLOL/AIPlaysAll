@@ -14,6 +14,7 @@
 #include "NintendoSwitch/NintendoSwitch_MultiSwitchProgram.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_DateToucher.h"
 #include "Options/PokemonSwSh_MaxLair_Options.h"
+#include "Options/PokemonSwSh_MaxLair_Options_BallTable.h"
 #include "Options/PokemonSwSh_MaxLair_Options_Consoles.h"
 #include "Options/PokemonSwSh_MaxLair_Options_Hosting.h"
 #include "Options/PokemonSwSh_MaxLair_Options_Ore.h"
@@ -55,6 +56,7 @@ private:
     MaxLairInternal::BossSlotOption BOSS_SLOT;
 
     MaxLairInternal::Consoles CONSOLES;
+    MaxLairInternal::PokemonBallTable POKEMON_BALLS;
     MaxLairInternal::HostingSettings HOSTING;
     MaxLairInternal::OreOptions ORE;
 
