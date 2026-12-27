@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 #include "Common/Cpp/Json/JsonObject.h"
+#include "Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h"
 #include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
 #include "PokemonSwSh_AutoStoryBackend.h"
 #include "PokemonSwSh_AutoStoryWalks.h"
@@ -37,11 +38,25 @@ struct SwShStoryHooks{
     std::function<StoryResult(SwShStoryBackend& backend)> new_game = {};
 };
 
+//  The steps that a checkpoint can have, by their name in its file.
+Pokemon::StoryActions swsh_story_actions(const SwShStoryHooks& hooks);
+
 //  All checkpoints in order. Throws ParseException if a file is wrong.
 std::vector<Pokemon::StoryCheckpoint> load_swsh_story(const SwShStoryHooks& hooks);
 
 //  The checkpoint makes a new game, so there is no save before it.
 bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);
+
+//  What the player does after this checkpoint before the next one can start:
+//  nobody has a route for it yet. "": nothing.
+std::string own_part_after(const std::string& checkpoint_id);
+
+//  The badges of the whole story, in the order they are won.
+const std::vector<std::string>& swsh_story_badges();
+//  How many of them the player has when a checkpoint starts.
+size_t badges_before(const std::string& checkpoint_id);
+//  The one that the checkpoint wins. "": none.
+std::string badge_of(const std::string& checkpoint_id);
 
 //  The args of a step "walk". Throws ParseException if they are wrong.
 StoryWalk read_story_walk(const JsonObject& args, bool clear_battles);

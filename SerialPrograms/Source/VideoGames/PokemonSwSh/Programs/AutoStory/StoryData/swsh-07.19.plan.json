@@ -1,0 +1,69 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.19",
+    "title": "Leave Stow-on-Side for Glimwood Tangle",
+    "metadata": {
+      "notes": "Starts on the ruins' plaza below Stow-on-Side's mural, where 07.18 saves. Back down the town's staircases to the stadium's terrace, east past the stadium onto the lamp-lit road out of town and north up its canyon into Glimwood Tangle. Ends at the Tangle's entrance, by a green glowing mushroom on the left and a red one on the right.",
+      "source": "GamePilot 07.19-stow-on-side-to-glimwood"
+    },
+    "events": [
+      {
+        "id": "down_to_round_plaza",
+        "action": "walk",
+        "why": "South off the ruins' plaza and down the upper staircase to the round plaza, where the turned camera leaves the stick pressing the player against its parapet.",
+        "args": {
+          "legs": [[180, 18500]],
+          "end": "done",
+          "free_camera": true,
+          "stall_check": false
+        }
+      },
+      {
+        "id": "down_to_terrace",
+        "action": "walk",
+        "why": "Down the lower staircase to the stadium's terrace and east to the gym's sign stand by its doors, which stops the player.",
+        "args": {
+          "legs": [[180, 6000], [153, 3000], [90, 7000]],
+          "end": "done",
+          "free_camera": true,
+          "stall_check": false
+        }
+      },
+      {
+        "id": "past_stadium",
+        "action": "walk",
+        "why": "A step south off the sign stand, then east along the stadium's front onto the lamp-lit road out of town.",
+        "args": {
+          "legs": [[180, 700], [90, 7000]],
+          "end": "done",
+          "free_camera": true,
+          "stall_check": false
+        }
+      },
+      {
+        "id": "into_glimwood",
+        "action": "walk",
+        "why": "North along the road and up its canyon until the fade into Glimwood Tangle.",
+        "args": {
+          "legs": [[0, 14000]],
+          "end": "fade_black",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "tangle_entrance",
+        "action": "walk",
+        "why": "Once the Tangle's banner has gone, on a few steps north to the green glowing mushroom by the entrance.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "done",
+          "stall_check": false,
+          "wait_first_ms": 3000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

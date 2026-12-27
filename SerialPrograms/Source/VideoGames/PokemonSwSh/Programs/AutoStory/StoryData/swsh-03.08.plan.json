@@ -1,0 +1,72 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.08",
+    "title": "Clear Team Yell from the Budew Drop Inn's desk and check in",
+    "metadata": {
+      "notes": "Starts in the Budew Drop Inn's lobby, below the statue, where 03.07 saves, with Slowpoke, Starmie, Magneton and Combusken in the party and Box 1's (0, 0) empty. Slowpoke (level 12) goes back into the box so Starmie leads the inn's battles; up the left stairs to the desk, where Team Yell blocks check-in: two single battles against grunts, then a Multi Battle beside Hop, then Marnie. The receptionist checks the player in, and the day ends. Ends in the lobby the next morning.",
+      "source": "GamePilot 03.08-budew-drop-inn"
+    },
+    "events": [
+      {
+        "id": "box_slowpoke",
+        "action": "deposit_party",
+        "why": "Put Slowpoke, the first of the party, into Box 1's empty top left slot, so that a strong Pokémon leads.",
+        "args": {
+          "party_rows": [0]
+        }
+      },
+      {
+        "id": "climb_to_carpet",
+        "action": "walk",
+        "why": "West to the left staircase's foot, up it, then east onto the carpet beside Team Yell's line at the desk and a little north, level with its middle. The grunts shuffle, so a walk straight up the stairs meets the last grunt one time and walks past the line to the elevator the next.",
+        "args": {
+          "legs": [[270, 700], [0, 3000], [90, 600], [0, 200]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_into_grunts",
+        "action": "walk",
+        "why": "West across the carpet until a grunt in the line blocks the way, facing it.",
+        "args": {
+          "legs": [[270, 2500]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "talk_to_grunt",
+        "action": "talk_until_battle",
+        "why": "A on a grunt until its battle starts: facing west into the line, else south (the walk ended at the line's head) or north (at its foot).",
+        "args": {
+          "faces": [270, 180, 0]
+        }
+      },
+      {
+        "id": "battles",
+        "action": "mash_until_overworld",
+        "why": "A through the two grunts' battles, Hop's arrival, the Multi Battle beside him and Marnie's scene, which leave the player on the carpet.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      },
+      {
+        "id": "walk_to_desk",
+        "action": "walk",
+        "why": "West across the carpet until the front desk blocks the way, facing the receptionist.",
+        "args": {
+          "legs": [[270, 3000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "check_in",
+        "action": "talk",
+        "why": "A on the receptionist through check-in, the night and \"The next morning...\", which leave the player in the lobby."
+      }
+    ]
+  },
+  "execution": {}
+}

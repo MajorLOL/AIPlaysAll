@@ -38,6 +38,7 @@
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
+#include "Programs/ClaudePlays/PokemonFRLG_AiTrials.h"
 #include "Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h"
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
@@ -49,6 +50,7 @@
 #include "Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h"
 #include "Programs/ShinyHunting/PokemonFRLG_RepelSpots.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h"
+#include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
 #include "Inference/Box/PokemonFRLG_PcScreenReader.h"
 #include "Inference/Menus/PokemonFRLG_ItemListReader.h"
@@ -75,6 +77,7 @@ namespace PokemonFRLG{
 void add_tests(UnitTestDatabase& database){
     add_tests_AdvanceWhiteDialogDetector(database);
     add_tests_AdvanceBattleDialogDetector(database);
+    add_tests_AiTrials(database);
     add_tests_AutoStoryReaders(database);
     add_tests_AutoStorySceneText(database);
     add_tests_BagDetector(database);
@@ -100,6 +103,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_PrizeSelectDetector(database);
     add_tests_RepelSpots(database);
     add_tests_ShinyHuntRepel(database);
+    AIPlaysAll::add_tests_TurnInPlace(database);
     add_tests_RngPlanTracker(database);
     add_tests_RngFishing(database);
     add_tests_RngLoop(database);

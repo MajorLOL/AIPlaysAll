@@ -1,0 +1,124 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.05",
+    "title": "Find Nessa by Hulbury's lighthouse",
+    "metadata": {
+      "notes": "Starts beside Hulbury's Pokémon Center after Oleana's greeting, where 05.04 saves. North up the street and over the bridge (a fisherman and a jogger wander on it) to the stadium's west railing, east across its forecourt, south down the steps onto the harbour pier and east along it to its end, where Nessa stands at the railing beside the lighthouse looking out to sea. Talking to her from behind starts her greeting; she leaves for the stadium. Ends in control at the pier's end.",
+      "source": "GamePilot 05.05-hulbury-lighthouse-nessa"
+    },
+    "events": [
+      {
+        "id": "to_bend",
+        "action": "walk",
+        "why": "North up the street from the Pokémon Center to its bend past the fisherman at the railing.",
+        "args": {
+          "legs": [[17, 3000], [27, 3000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_stadium_railing",
+        "action": "walk",
+        "why": "A step west into the middle of the road, clear of the fisherman by the bridge's east railing, then north over the bridge until the railing on the stadium's west side stops the player. A jogger runs to and fro on the bridge and may stop the player short.",
+        "args": {
+          "legs": [[270, 400], [0, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_stadium_railing_again",
+        "action": "walk",
+        "why": "North again, so a walk the jogger stopped short reaches the railing; one that already did stops at once.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_pier_steps",
+        "action": "walk",
+        "why": "East across the stadium's forecourt past its doors to the head of the steps down to the harbour pier.",
+        "args": {
+          "legs": [[107, 2500], [90, 3500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "down_to_pier",
+        "action": "walk",
+        "why": "South down the steps onto the harbour pier.",
+        "args": {
+          "legs": [[180, 3000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_pier_corner",
+        "action": "walk",
+        "why": "East-south-east along the pier's south railing past the lighthouse until the corner at the pier's end stops the player. The jogger also runs along the pier and may stop the player short.",
+        "args": {
+          "legs": [[120, 9000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_pier_corner_again",
+        "action": "walk",
+        "why": "The same heading again, after a pause for the jogger to run past, so a walk he stopped short reaches the corner; one that already did stops at once.",
+        "args": {
+          "legs": [[120, 9000]],
+          "end": "wall",
+          "wait_first_ms": 1500
+        }
+      },
+      {
+        "id": "to_pier_corner_third",
+        "action": "walk",
+        "why": "The same heading a third time, after a pause for the jogger to run past, so a walk he stopped short reaches the corner; one that already did stops at once.",
+        "args": {
+          "legs": [[120, 9000]],
+          "end": "wall",
+          "wait_first_ms": 1500
+        }
+      },
+      {
+        "id": "to_pier_corner_fourth",
+        "action": "walk",
+        "why": "The same heading a fourth time, after a pause for the jogger to run past, so a walk he stopped short reaches the corner; one that already did stops at once.",
+        "args": {
+          "legs": [[120, 9000]],
+          "end": "wall",
+          "wait_first_ms": 1500
+        }
+      },
+      {
+        "id": "behind_nessa",
+        "action": "walk",
+        "why": "North along the pier's east railing until Nessa, standing at it, stops the player behind her.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "talk_nessa",
+        "action": "talk",
+        "why": "A on Nessa to start her greeting."
+      },
+      {
+        "id": "nessa_greeting",
+        "action": "mash_until_overworld",
+        "why": "A through Nessa's greeting until she leaves and control returns at the pier's end.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

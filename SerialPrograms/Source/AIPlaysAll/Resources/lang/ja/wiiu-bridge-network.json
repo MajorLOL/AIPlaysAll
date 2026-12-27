@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Wii Uのブリッジの起動（この言語の訳）。",
+ "In a second terminal, start the bridge (USA or JPN for a console from there). Anyone on your network can then use the GamePad, so only on a network you trust:": "2つ目のターミナルでブリッジを起動してください（北米版の本体ならUSA、日本版の本体ならJPN）。同じネットワークの誰でもGamePadを使えるようになるため、信頼できるネットワークでのみ使ってください："
+}

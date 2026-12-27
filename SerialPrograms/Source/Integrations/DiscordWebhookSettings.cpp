@@ -22,6 +22,7 @@ DiscordWebhookUrl::DiscordWebhookUrl(EditableTableOption& parent_table)
     , ping(LockMode::LOCK_WHILE_RUNNING, true)
     , tags_text(false, LockMode::LOCK_WHILE_RUNNING, "Notifs, Showcase, LiveHost", "")
     , delay(LockMode::LOCK_WHILE_RUNNING, 0, 0, 10)
+    , delete_after_hours(LockMode::LOCK_WHILE_RUNNING, 0, 0, 8760)
     , url(true, LockMode::LOCK_WHILE_RUNNING, "", "https://discord.com/api/webhooks/123456789012345678/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")
 {
     //  Keep the old JSON tags for backwards compatibility.
@@ -30,6 +31,7 @@ DiscordWebhookUrl::DiscordWebhookUrl(EditableTableOption& parent_table)
     add_option(ping, "Ping");
     add_option(tags_text, "Tags");
     add_option(delay, "Delay");
+    add_option(delete_after_hours, "DeleteAfterHours");
     add_option(url, "URL");
 }
 std::unique_ptr<EditableTableRow> DiscordWebhookUrl::clone() const{
@@ -39,6 +41,7 @@ std::unique_ptr<EditableTableRow> DiscordWebhookUrl::clone() const{
     ret->ping = (bool)ping;
     ret->tags_text.set(tags_text);
     ret->delay.set(delay);
+    ret->delete_after_hours.set(delete_after_hours);
     ret->url.set(url);
     return ret;
 }
@@ -87,6 +90,7 @@ std::vector<std::string> DiscordWebhookSettingsTable::make_header() const{
         "Allow Pings",
         "Tags",
         "Delay (seconds)",
+        "Delete After (hours)",
         "Webhook URL",
     };
 }

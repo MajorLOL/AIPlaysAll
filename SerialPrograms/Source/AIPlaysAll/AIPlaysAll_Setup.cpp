@@ -12,6 +12,7 @@
 #include <cstring>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -115,6 +116,7 @@
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_LetGo.h"
 #include "AIPlaysAll_Logo.h"
 #include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_Mobile.h"
@@ -7858,6 +7860,8 @@ public:
             ";run=" + run_state_name() + ";running=" + m_run_program +
             ";keys=" + (m_keys_on ? "console" : "page") + ";keys_sent=" + QString::number(m_keys_sent) +
             ";refused=" + (m_refused ? "yes" : "no") + ";card=" + (m_card_whole ? "whole" : "cut") +
+            ";loops=" + QString::number(m_loops.size()) +
+            ";loops_red=" + QString::number(std::count_if(m_loops.begin(), m_loops.end(), [](const LoopSeen& loop){ return loop.error; })) +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
@@ -8390,6 +8394,9 @@ private:
             //  Not now (the window is busy with a panel): again on the next step.
             return;
         }
+        if (take_let_go_message()){
+            toast(T("Your own controller can connect now: press L + R on it. Turn it off before the next Start."), 8.0);
+        }
         m_run = RunState::NONE;
         //  A program can change its own options (a story program sets its
         //  start to the last save): they are made again from the settings.
@@ -8578,6 +8585,7 @@ private:
             entry.text = line.text;
             entry.at = m_clock - (double)(now - line.msec) / 1000.0;
             note_run(entry);
+            note_loop(entry);
             m_log.push_back(entry);
             m_last_serial = std::max(m_last_serial, line.serial);
         }
@@ -8587,6 +8595,36 @@ private:
         if (!lines.empty() && m_log_offset > 0){
             //  What is read stays where it is.
             m_log_offset += (int)lines.size();
+        }
+    }
+    //  The loops of the program, for its lane of the timeline: every time that it
+    //  logs its counters (ProgramEnvironment::update_stats()) and one went up.
+    void note_loop(const LogEntry& entry){
+        static const QString STATS = "Current Stats: ";
+        if (entry.text.contains("Starting Program: ")){
+            m_counters.clear();
+            return;
+        }
+        const qsizetype stats = entry.text.indexOf(STATS);
+        if (stats < 0){
+            return;
+        }
+        bool up = false;
+        bool good = false;
+        std::map<std::string, uint64_t> counters = RunStats::parse_counters(entry.text.mid(stats + STATS.size()).toStdString());
+        for (const auto& [name, count] : counters){
+            const auto before = m_counters.find(name);
+            if (count > (before == m_counters.end() ? 0 : before->second)){
+                up = true;
+                good = good || !QString::fromStdString(name).contains("error", Qt::CaseInsensitive);
+            }
+        }
+        m_counters = std::move(counters);
+        if (up){
+            m_loops.push_back({entry.at, !good});
+        }
+        while (!m_loops.empty() && m_clock - m_loops.front().at > 130.0){
+            m_loops.pop_front();
         }
     }
     //  The runs of programs that the log tells of (here or on the page of the
@@ -9138,9 +9176,9 @@ private:
         canvas.open_folder(QFileInfo(path).absolutePath());
         toast(T("Too long for a chat message: copied as a file. Paste it into your AI chat."));
     }
-    void toast(const QString& text){
+    void toast(const QString& text, double seconds = 3.0){
         m_toast = text;
-        m_toast_left = 3.0;
+        m_toast_left = seconds;
     }
 
     //  ---- the timeline
@@ -11116,6 +11154,16 @@ private:
                 painter.drawLine(QPointF(x_at(start_age), mid), QPointF(x_at(end_age), mid));
                 shown = true;
             }
+            //  Its loops: a line each, red for one that only counted an error.
+            for (const LoopSeen& loop : m_loops){
+                const double age = m_clock - loop.at;
+                if (age > 60.0 || age < 0){
+                    continue;
+                }
+                painter.setPen(QPen(loop.error ? with_alpha(ERROR_RED, a) : white(0.9 * a), 3.4, Qt::SolidLine, Qt::RoundCap));
+                painter.drawLine(QPointF(x_at(age), mid - 12), QPointF(x_at(age), mid + 12));
+                shown = true;
+            }
             if (!shown){
                 draw_text_cy(painter, T("A program that is started shows its loops here."), chart.left() + 14, mid - 1, ui_font(18, 500), white(0.6 * a));
             }
@@ -11262,7 +11310,9 @@ public:
         if (e.contains("port of the board does not open") && e.contains("may not use")){
             return T("Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.");
         }
-        if (e.contains("serial") || e.contains("board") || e.contains("microcontroller")){
+        //  (Not a keyboard, or a step of a story such as "to_signboard".)
+        static const QRegularExpression board(QStringLiteral("\\bboards?\\b"));
+        if (e.contains("serial") || e.contains(board) || e.contains("microcontroller")){
             return T("The board stopped answering. Unplug it, plug it in again and press Start.");
         }
         if (e.contains("black all over")){
@@ -11448,6 +11498,13 @@ private:
     double m_run_wait = 0;
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;
+    //  Its loops of the last minutes, and the counters it logged last (see note_loop()).
+    struct LoopSeen{
+        double at = 0;          //  on the clock of the page
+        bool error = false;     //  only an error was counted
+    };
+    std::deque<LoopSeen> m_loops;
+    std::map<std::string, uint64_t> m_counters;
     //  The runs the log told of, here or on the page of the program (see
     //  note_run()), the last 20.
     struct RunSeen{
@@ -14421,7 +14478,7 @@ const NetSpec& net_spec(const QString& route, const QString& console){
         {
             {"On a Raspberry Pi 4 or 5 with a 5 GHz USB Wi-Fi adapter from Vanilla's list, download AIPlaysAll and install the bridge as WiiU/vanilla-bridge/README.md says:", "git clone --depth 1 https://github.com/MajorLOL/AIPlaysAll"},
             {"Start vanilla-pipe on the adapter (often wlan1) and leave it open:", "sudo vanilla-pipe -local wlan1"},
-            {"In a second terminal, start the bridge (USA or JPN for a console from there):", "./bridge-build/aiplaysall-wiiu-bridge --region EUR"},
+            {"In a second terminal, start the bridge (USA or JPN for a console from there). Anyone on your network can then use the GamePad, so only on a network you trust:", "./bridge-build/aiplaysall-wiiu-bridge --region EUR --bind 0.0.0.0 --no-token"},
             {"Type the address of the Pi here and test the connection. Then run Connect the GamePad and press SYNC on the Wii U.", nullptr},
         },
         "Keep the Pi within a few meters of the Wii U, on a 5 GHz adapter from Vanilla's list. A press is quick; the picture over Wi-Fi is the slow part.",
@@ -22870,6 +22927,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             request_app.programs.push_back(settings);
         }
         request_app.build = "AIPlaysAll test build";
+        TestLog run_log;
+        request_app.log_poll = run_log.source();
         Canvas window_screen(request_app, true, nullptr, &actions);
         screen = &window_screen;
         window_screen.resize(1920, 1080);
@@ -22925,6 +22984,24 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.6);
         checker.check(window_screen.page_state().contains(";run=running;") && window_screen.hit_enabled("start"), "it runs, and Start is Stop now");
         checker.check(!window_screen.hit_enabled("all"), "no way away while it runs");
+        //  Its loops: the counters it logs that went up.
+        checker.check(window_screen.page_state().contains(";loops=0;loops_red=0;"), "a program that has not counted anything has no loops on the timeline");
+        run_log.add(0, "[Program]: <b>Starting Program: NintendoSwitch:PushJoySticks</b>");
+        run_log.add(0, "[Program]: Current Stats: Loops: 0 - Errors: 0");
+        run_log.add(0, "[Program]: Current Stats: Loops: 1 - Errors: 0");
+        run_log.add(0, "[Program]: Current Stats: Loops: 1 - Errors: 0");
+        window_screen.wait(1.2);
+        checker.check(window_screen.page_state().contains(";loops=1;loops_red=0;"), "a counter that went up is a loop, the same counters again are not");
+        run_log.add(0, "[Program]: Current Stats: Loops: 1 - Errors: 1");
+        window_screen.wait(1.2);
+        checker.check(window_screen.page_state().contains(";loops=2;loops_red=1;"), "a loop that only counted an error is a red one");
+        run_log.add(0, "[Program]: Current Stats: Loops: 1,002 - Errors: 2");
+        window_screen.wait(1.2);
+        checker.check(window_screen.page_state().contains(";loops=3;loops_red=1;"), "one that counted something else too is not");
+        run_log.add(0, "[Program]: <b>Starting Program: NintendoSwitch:PushJoySticks</b>");
+        run_log.add(0, "[Program]: Current Stats: Loops: 1 - Errors: 0");
+        window_screen.wait(1.2);
+        checker.check(window_screen.page_state().contains(";loops=4;loops_red=1;"), "a new run counts from zero");
         save(window_screen, folder, "setup-61b-window-program-runs-here");
         save_preview(window_screen, folder, "preview-window-program-runs-here");
 
@@ -23489,6 +23566,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
             checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
             checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
+            checker.check(advice("AutoStory stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
             checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
             checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
             preview_language(before);

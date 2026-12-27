@@ -1,0 +1,27 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.04",
+    "title": "Wild Area: from Bridge Field's plateau between the bridge pillars into Stony Wilderness",
+    "metadata": {
+      "notes": "Starts at the brick walls on Bridge Field's plateau, where 07.03 saves, facing them. Down the grass slope, between two pillars of the Route 5 bridge into Stony Wilderness, to the low rock just past them.",
+      "source": "GamePilot 07.04-plateau-to-stony-wilderness"
+    },
+    "events": [
+      {
+        "id": "to_stony_wilderness",
+        "action": "walk_clearing_battles",
+        "why": "Back off the wall and right along it, which turns the camera onto the lower ground and the bridge's pillars; then straight down the slope's tall grass, past a lone tree on the left, between two pillars into Stony Wilderness, until the low rock ahead stops the walk. The banner names Stony Wilderness past the pillars.",
+        "args": {
+          "legs": [[180, 1500], [90, 3000], [0, 30000]],
+          "end": "wall",
+          "free_camera": true,
+          "earliest_end_ms": 12000,
+          "area": "Stony Wilderness"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

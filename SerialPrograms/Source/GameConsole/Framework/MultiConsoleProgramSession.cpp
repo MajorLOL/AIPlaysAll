@@ -8,6 +8,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_LetGo.h"
 #include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "MultiConsoleProgramSession.h"
@@ -127,6 +128,9 @@ void MultiConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
             //  AIPlaysAll: a Switch that does not allow a wired Pro Controller gets
             //  the board as NS1: Wired Controller.
             AIPlaysAll::use_wired_controller_if_refused(logger(), *m_scope, m_system[console].controller(controller));
+
+            //  AIPlaysAll: a board that let go of the console at the last Stop.
+            AIPlaysAll::reach_console_again(logger(), *m_scope, m_system[console].controller(controller), m_system[console].video());
         }
 
         //  Attach all the controllers to the scope so they can be cancelled from the top.

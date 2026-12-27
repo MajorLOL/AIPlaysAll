@@ -232,11 +232,13 @@ int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bo
 //  "move" (its English name), by the names on the screen. False: not there, or
 //  not read. (An HM's place in the list is always the same at one point of the
 //  story; a TM's depends on which others were picked up and used.)
-bool find_in_tm_case(StoryRuntime& rt, const std::string& move){
+//  "hm": it is an HM. Its row has a picture in front and one digit, not two
+//  (GetTMNumberAndMoveString() in tm_case.c): the name starts 13 pixels on.
+bool find_in_tm_case(StoryRuntime& rt, const std::string& move, bool hm = false){
     //  The name of the move, right of "No03 ", in the game's 240x160 pixels
     //  (PokemonFRLG_TeachScreenReader.cpp reads the same place).
-    constexpr double NAME_LEFT = 110;
-    constexpr double NAME_WIDTH = 90;
+    const double NAME_LEFT = hm ? 123 : 110;
+    const double NAME_WIDTH = hm ? 77 : 90;
     std::string want = lower(move);
     std::replace(want.begin(), want.end(), ' ', '-');
 
@@ -474,6 +476,16 @@ std::string probe_trash_can(StoryRuntime& rt){
 }
 
 
+const AutoStoryDex::SpeciesInfo* dex_species(const std::string& slug){
+    for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+        if (slug == info.slug){
+            return &info;
+        }
+    }
+    return nullptr;
+}
+
+
 }   //  namespace
 
 
@@ -482,12 +494,25 @@ int story_read_lead_level(StoryRuntime& rt){
     return story_read_slot(rt, 1, nullptr);
 }
 
+void story_training_over(StoryRuntime& rt){
+    rt.battle.lead_type1 = rt.lead_type1;
+    rt.battle.lead_type2 = rt.lead_type2;
+    rt.battle.lead_species = nullptr;
+    rt.battle.lead_level = 0;
+    rt.battle.foe_level = 0;
+    rt.battle.share_position = 0;
+    rt.battle.slow_share_position = 0;
+    rt.battle.never_learn = false;
+    rt.memory.member_moves_known = false;
+}
+
 
 int story_read_slot(StoryRuntime& rt, int slot, std::string* species){
     StoryMemoryScope memory_scope("party menu");
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     for (int attempt = 0; attempt < 2; attempt++){
+        std::string name;
         std::string nature;
         open_party_menu_from_overworld(console, context);
         //  LEFT from any slot on the right goes to slot 1.
@@ -515,9 +540,16 @@ int story_read_slot(StoryRuntime& rt, int slot, std::string* species){
             if (species != nullptr){
                 *species = stats.name;
             }
+            name = stats.name;
             nature = stats.nature;
         }
         story_back_to_overworld(rt, "summary");
+        if (level >= rt.lead_level && level > 0 && !rt.team.empty() && rt.team[0].line.count(name) != 0){
+            //  The starter. (A lower level: another one of its line, in
+            //  training for the POKeDEX.)
+            rt.lead_species = dex_species(name);
+            rt.lead_level = level;
+        }
         if (level > 0){
             console.log(
                 "Party slot " + std::to_string(slot) + ": " +
@@ -606,7 +638,7 @@ bool story_read_stats(StoryRuntime& rt, int slot, StoryStats& out){
 }
 
 
-void story_check_lead(StoryRuntime& rt){
+void story_check_lead(StoryRuntime& rt, const std::set<std::string>& training, int starter_slot){
     if (rt.team.empty()){
         return;
     }
@@ -639,6 +671,21 @@ void story_check_lead(StoryRuntime& rt){
     }
     if (front.empty() || line.count(front) != 0){
         return;
+    }
+    if (training.count(front) != 0){
+        std::string species;
+        if (story_read_slot(rt, starter_slot, &species) >= 0 && line.count(species) != 0){
+            //  (Swapped back and to the front again by the step, it took three
+            //  minutes more, and the EXP. SHARE that it holds was looked for on
+            //  the starter and in the bag: 27 December 2026.)
+            console.log(
+                "Party slot 1 is " + front + ", in training. The starter is in party slot " +
+                std::to_string(starter_slot) + ": they stay there.",
+                COLOR_BLUE
+            );
+            lead_types(species);
+            return;
+        }
     }
     console.log("Party slot 1 is " + front + ", not the starter. Looking for the starter.", COLOR_ORANGE);
     //  A member trains in front by swapping places with slot 1: the starter
@@ -2953,15 +3000,6 @@ private:
 
 namespace{
 
-const AutoStoryDex::SpeciesInfo* dex_species(const std::string& slug){
-    for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
-        if (slug == info.slug){
-            return &info;
-        }
-    }
-    return nullptr;
-}
-
 //  The level of the one that trains (party slot 1). In the story that is
 //  the starter or a team member, and the caller knows its types. Not in a
 //  run of the story (the Level Trainer) it is whatever the player put
@@ -3111,6 +3149,7 @@ void grind_front(
         //  Alone, but not against a foe it needs many turns for.
         rt.battle.slow_share_position = !share && share_position > 0 ? share_position : 0;
         rt.battle.lead_level = level > 0 ? level : 0;
+        rt.battle.foe_level = solo_level;
     };
 
     while (!done){
@@ -3293,19 +3332,15 @@ void story_grind(
     //  slot, comes in (shared experience).
     rt.battle.share_type1 = rt.lead_type1;
     rt.battle.share_type2 = rt.lead_type2;
+    rt.battle.share_species = rt.lead_species;
+    rt.battle.share_level = rt.lead_level;
     rt.battle.share_members = line;
     rt.memory.member_moves_known = false;
 
     //  ("Short story": LAPRAS trains once, from level 25 to 54, half of it with
     //  half of the experience: some 480 battles.)
     grind_front(rt, script, step, extra_levels, true, slot - 1, rt.short_story ? 800 : 400);
-    rt.battle.share_position = 0;
-    rt.battle.slow_share_position = 0;
-    rt.battle.lead_species = nullptr;
-    rt.battle.lead_level = 0;
-
-    rt.battle.lead_type1 = rt.lead_type1;
-    rt.battle.lead_type2 = rt.lead_type2;
+    story_training_over(rt);
     rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
@@ -3525,6 +3560,8 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
     }
     rt.battle.share_type1 = rt.lead_type1;
     rt.battle.share_type2 = rt.lead_type2;
+    rt.battle.share_species = rt.lead_species;
+    rt.battle.share_level = rt.lead_level;
     rt.battle.share_members = line;
     rt.memory.member_moves_known = false;
     //  No new move for it: nothing in it is valued, and it may be one of
@@ -3568,18 +3605,11 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
     }
     grind_front(rt, script, trained, 0, true, 5, 800);
 
-    rt.battle.never_learn = false;
-    rt.battle.share_position = 0;
-    rt.battle.slow_share_position = 0;
-    rt.battle.lead_species = nullptr;
-    rt.battle.lead_level = 0;
-    rt.battle.lead_type1 = rt.lead_type1;
-    rt.battle.lead_type2 = rt.lead_type2;
+    story_training_over(rt);
     rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
     }
-    rt.memory.member_moves_known = false;
 
     //  Back in order: the lead in front, the one in training in the sixth
     //  place, the EXP. SHARE on the lead. (After an evolution the party's
@@ -6197,6 +6227,78 @@ void story_coins(StoryRuntime& rt, const StoryStep& step, const std::string& lab
             std::to_string(step.p0) + ").", COLOR_RED);
         break;
     }
+}
+
+
+
+StartMenuContext story_start_menu_kind(StoryRuntime& rt){
+    //  The first line of the list: POKeDEX, or POKeMON without one.
+    const ImageFloatBox FIRST_LINE(182 / 240., 7 / 160., 55 / 240., 16 / 160.);
+    open_start_menu(rt.console, rt.context);
+    std::string line;
+    for (int look = 0; look < 3; look++){
+        pbf_wait(rt.context, 200ms);
+        rt.context.wait_for_all_requests();
+        line = read_story_text(rt.console, FIRST_LINE, false);
+        if (line.find("ret") != std::string::npos){
+            //  RETIRE.
+            rt.console.log("The start menu is the one of the Safari Zone.");
+            return StartMenuContext::SAFARI_ZONE;
+        }
+        if (line.size() >= 5){
+            break;
+        }
+    }
+    return StartMenuContext::STANDARD;
+}
+
+
+StoryTeachMenu story_open_teach_menu(StoryRuntime& rt, const std::string& hm, int party_slot){
+    StoryMemoryScope memory_scope("TM Case");
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    //  (The HM of SURF is found in the Safari Zone.)
+    open_bag_from_overworld(console, context, story_start_menu_kind(rt));
+    if (!select_bag_item(
+        rt, BagPocket::KEY_ITEMS, {"tms and", "holds tm", "and hms", "case that"}, {}, "TM CASE", false, false, true
+    )){
+        return StoryTeachMenu::NO_TM_CASE;
+    }
+    //  A: OPEN / REGISTER / CANCEL, cursor on OPEN. A: the TM Case.
+    press(context, BUTTON_A, 800ms);
+    press(context, BUTTON_A, 2500ms);
+    bool found = false;
+    for (int look = 0; look < 2 && !found; look++){
+        for (int i = 0; i < 30; i++){
+            pbf_press_dpad(context, DPAD_UP, 80ms, 80ms);
+        }
+        pbf_wait(context, 300ms);
+        found = find_in_tm_case(rt, hm, true);
+    }
+    if (!found){
+        return StoryTeachMenu::NO_HM;
+    }
+    //  A: USE / GIVE / EXIT, cursor on USE. A: the party menu (fades).
+    press(context, BUTTON_A, 800ms);
+    press(context, BUTTON_A, 2500ms);
+    context.wait_for_all_requests();
+    PartyMenuWatcher party(COLOR_RED);
+    if (wait_until(console, context, 4000ms, { party }) != 0){
+        return StoryTeachMenu::NO_PARTY_MENU;
+    }
+    //  (As in story_teach_hm().)
+    dpad(context, DPAD_LEFT, 500ms);
+    context.wait_for_all_requests();
+    //  DOWN from the last Pokemon goes to CANCEL, and from there to the first
+    //  one: that one would learn the move.
+    if (party_slot > (int)detect_last_occupied_party_slot(console) + 1){
+        return StoryTeachMenu::NO_SUCH_SLOT;
+    }
+    for (int i = 1; i < party_slot; i++){
+        dpad(context, DPAD_DOWN);
+    }
+    context.wait_for_all_requests();
+    return StoryTeachMenu::OPEN;
 }
 
 

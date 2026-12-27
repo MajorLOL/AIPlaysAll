@@ -32,6 +32,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Trials.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
 #include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
@@ -40,6 +41,7 @@
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
+#include "AIPlaysAll/AIPlaysAll_LetGo.h"
 #include "AIPlaysAll/AIPlaysAll_Switch2Wireless.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
@@ -68,7 +70,9 @@
 #include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
+#include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
@@ -187,6 +191,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_ScreenEvents(ret);
     AIPlaysAll::ClaudePlays::add_tests_Rounds(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
+    AIPlaysAll::ClaudePlays::add_tests_ClaudePlaysTrials(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
@@ -195,6 +200,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_ButtonWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
+    AIPlaysAll::add_tests_LetGo(ret);
+    AIPlaysAll::add_tests_Packages(ret);
     AIPlaysAll::add_tests_Switch2Wireless(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
@@ -223,6 +230,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
+    AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::add_tests_VirtualPad(ret);
     AIPlaysAll::add_tests_Watch(ret);

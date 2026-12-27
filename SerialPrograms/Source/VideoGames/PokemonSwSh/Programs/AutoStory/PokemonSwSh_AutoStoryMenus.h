@@ -11,6 +11,8 @@
 #ifndef PokemonAutomation_PokemonSwSh_AutoStoryMenus_H
 #define PokemonAutomation_PokemonSwSh_AutoStoryMenus_H
 
+#include <functional>
+#include <vector>
 #include "PokemonSwSh_AutoStoryBackend.h"
 
 namespace PokemonAutomation{
@@ -21,12 +23,18 @@ namespace PokemonSwSh{
 StoryResult open_story_menu(SwShStoryBackend& backend);
 StoryResult close_story_menu(SwShStoryBackend& backend);
 
+//  Opens the X menu if it is not open and puts its cursor on a tile. The game
+//  keeps the cursor where it was the last time.
+StoryResult go_to_story_menu_tile(SwShStoryBackend& backend, size_t tile);
+
 //  The player can walk: the Y-Comm icon shows, or the X menu opens (and is
 //  closed again).
 StoryResult confirm_story_control(SwShStoryBackend& backend);
 
-//  From the overworld, and back to it.
-StoryResult save_story(SwShStoryBackend& backend);
+//  From the overworld, and back to it, with a second try. Calls "note" when the
+//  game saved, also when the program is stopped in it: the game finishes a save
+//  that it has started by itself. A failure: the game did not save.
+StoryResult save_story(SwShStoryBackend& backend, const std::function<void()>& note);
 
 //  From the start of the game through its title screen into its save, up to the
 //  player who can walk: the X menu opened and was closed again. The Y-Comm icon
@@ -54,11 +62,27 @@ struct StoryMash{
 };
 
 //  Through text, scenes and battles, until the player can walk. A battle is
-//  fought with the third move, and on with the move the cursor is on.
+//  fought as the backend's battle plan says.
 StoryResult mash_story(SwShStoryBackend& backend, const StoryMash& mash);
 
+struct StoryTalk{
+    //  The directions to look in, one after the other, until A starts a text.
+    //  None: the way the player looks now.
+    std::vector<double> faces = {};
+    //  They start to talk themselves, so nothing is pressed until then.
+    bool wait_for_them = false;
+    //  For the text or the scene to start.
+    Milliseconds start_timeout = std::chrono::milliseconds(2500);
+    //  What comes after it.
+    StoryMash mash = {};
+};
+
 //  Talks to who or what is in front of the player, and on as mash_story().
-StoryResult talk_story(SwShStoryBackend& backend, bool until_battle);
+StoryResult talk_story(SwShStoryBackend& backend, const StoryTalk& talk);
+
+//  Whether the player can walk, seen from X, which opens the menu then. It is
+//  closed again.
+bool story_control_is_free(SwShStoryBackend& backend, StoryResult& failure);
 
 
 

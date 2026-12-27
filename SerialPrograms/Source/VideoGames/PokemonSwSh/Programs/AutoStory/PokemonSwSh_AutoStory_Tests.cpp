@@ -33,6 +33,7 @@
 #include "PokemonSwSh_AutoStoryPlan.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
 #include "PokemonSwSh_AutoStoryWalks.h"
+#include "PokemonSwSh_AutoStory_MadeUpGame.h"
 #include "PokemonSwSh_AutoStory_Tests.h"
 
 namespace PokemonAutomation{
@@ -40,341 +41,10 @@ namespace NintendoSwitch{
 namespace PokemonSwSh{
 
 using namespace std::chrono_literals;
+using namespace StoryTests;
 
 
 namespace{
-
-
-//
-//  The made-up game
-//
-
-enum class Showing{
-    TITLE,
-    WORLD,
-    X_MENU,
-    OPTIONS,
-    //  Another tile of the X menu.
-    PAGE,
-    SAVE_PROMPT,
-    SAVING,
-    TEXT,
-    FADE,
-    BATTLE,
-    MOVES,
-};
-
-//  Something happens where the player walks into it.
-struct Trigger{
-    double x0, y0, x1, y1;
-    Showing what;
-    //  Of a text.
-    size_t boxes = 1;
-    //  Turns of a battle that is fought, or 0: it lets the player run.
-    size_t turns = 0;
-    bool used = false;
-};
-struct Wall{
-    double x0, y0, x1, y1;
-};
-
-class MadeUpGame : public SwShStoryBackend{
-public:
-    MadeUpGame(CancellableScope& scope)
-        : m_scope(scope)
-    {}
-
-    //  The world, in milliseconds of walking.
-    double x = 0;
-    double y = 0;
-    std::vector<Wall> walls;
-    std::vector<Trigger> triggers;
-
-    Showing showing = Showing::WORLD;
-    size_t boxes = 0;
-    size_t turns = 0;
-    size_t slot = 0;
-    size_t move = 0;
-    //  A move without PP.
-    std::optional<size_t> empty_move;
-    //  What A does in front of the player.
-    std::function<void()> talk;
-
-    size_t tile = 0;
-    size_t options_tile = 7;
-    size_t option_row = 0;
-    std::map<size_t, StoryOptionsColumn> options;
-
-    size_t saves = 0;
-    size_t fled = 0;
-    std::vector<size_t> moves_used;
-    std::vector<std::string> lines;
-
-    void start(const Trigger& trigger){
-        showing = trigger.what;
-        boxes = trigger.boxes;
-        turns = trigger.turns;
-        slot = BATTLE_SLOT_FIGHT;
-        m_shown_at = m_now;
-    }
-
-    virtual void press(Button button, Milliseconds hold, Milliseconds release) override{
-        m_scope.throw_if_cancelled();
-        on_button(button);
-        pass(hold + release);
-    }
-    virtual void dpad(DpadPosition direction, Milliseconds hold, Milliseconds release) override{
-        const int down = direction == DPAD_DOWN ? 1 : direction == DPAD_UP ? -1 : 0;
-        const int right = direction == DPAD_RIGHT ? 1 : direction == DPAD_LEFT ? -1 : 0;
-        switch (showing){
-        case Showing::BATTLE:
-            slot = (slot + 4 + (size_t)down) % 4;
-            break;
-        case Showing::MOVES:
-            move = (move + 4 + (size_t)down) % 4;
-            break;
-        case Showing::X_MENU:
-            tile = (tile + 10 + (size_t)right) % 10;
-            break;
-        case Showing::OPTIONS:
-            option_row += (size_t)down;
-            if (right != 0){
-                options[option_row] = right > 0 ? StoryOptionsColumn::RIGHT : StoryOptionsColumn::LEFT;
-            }
-            break;
-        default:
-            break;
-        }
-        pass(hold + release);
-    }
-    virtual void stick(double, Milliseconds duration, Milliseconds release, Pokemon::StoryPace) override{
-        pass(duration + release);
-    }
-    virtual void wait(Milliseconds duration) override{
-        pass(duration);
-    }
-    virtual ScreenObservation observe() override{
-        return {};
-    }
-    virtual StoryScreen read_screen() override{
-        StoryScreen ret;
-        switch (showing){
-        case Showing::TITLE:
-            break;
-        case Showing::WORLD:
-            ret.y_comm = true;
-            break;
-        case Showing::X_MENU:
-            ret.main_menu = true;
-            break;
-        case Showing::OPTIONS:
-            ret.options = true;
-            ret.options_row = std::min<size_t>(option_row, 6);
-            ret.options_column = options.contains(option_row) ? options[option_row] : StoryOptionsColumn::MIDDLE;
-            break;
-        case Showing::SAVE_PROMPT:
-            ret.save = StorySaveScreen::PROMPT;
-            break;
-        case Showing::SAVING:
-            ret.save = StorySaveScreen::SAVING_OR_DONE;
-            break;
-        case Showing::TEXT:
-            ret.dialog = StoryDialog::WHITE;
-            break;
-        case Showing::FADE:
-            ret.fade = StoryFade::BLACK;
-            break;
-        case Showing::BATTLE:
-            ret.battle_slot = slot;
-            break;
-        case Showing::PAGE:
-        case Showing::MOVES:
-            break;
-        }
-        return ret;
-    }
-    virtual StoryNewGameScreen read_new_game_screen() override{
-        return {};
-    }
-    virtual bool hold_stick(
-        double degrees, Milliseconds duration,
-        const std::function<bool(const StoryWalkFrame& frame)>& stop
-    ) override{
-        constexpr int64_t FRAME_MS = 60;
-        const double radians = degrees * std::numbers::pi / 180;
-        for (int64_t ms = 0; ms < duration.count(); ms += FRAME_MS){
-            const double step = (double)std::min(FRAME_MS, duration.count() - ms);
-            const double old_x = x;
-            const double old_y = y;
-            if (showing == Showing::WORLD){
-                walk(std::sin(radians) * step, std::cos(radians) * step);
-            }
-            m_now += Milliseconds(FRAME_MS);
-            GroundMotion motion{.response = 0.9, .speed = std::hypot(x - old_x, y - old_y) / step * 0.2};
-            if (motion.speed > 0){
-                motion.heading = std::fmod(std::atan2(x - old_x, y - old_y) * 180 / std::numbers::pi + 360, 360);
-            }
-            const StoryScreen screen = read_screen();
-            if (stop(StoryWalkFrame{
-                .at_ms = (double)m_now.count(),
-                .motion = motion,
-                .left_overworld = screen.dialog_or_fade() || screen.battle_slot,
-            })){
-                return true;
-            }
-        }
-        return false;
-    }
-    virtual WallClock now() override{
-        return WallClock::min() + m_now;
-    }
-    virtual void log(std::string_view line) override{
-        lines.emplace_back(line);
-    }
-    virtual CancellableScope& scope() override{
-        return m_scope;
-    }
-
-private:
-    bool blocked(double at_x, double at_y) const{
-        return std::any_of(walls.begin(), walls.end(), [&](const Wall& wall){
-            return wall.x0 <= at_x && at_x <= wall.x1 && wall.y0 <= at_y && at_y <= wall.y1;
-        });
-    }
-    void walk(double dx, double dy){
-        if (!blocked(x + dx, y + dy)){
-            x += dx;
-            y += dy;
-        }else if (std::abs(dx) > 1e-6 && !blocked(x + dx, y)){
-            x += dx;
-        }else if (std::abs(dy) > 1e-6 && !blocked(x, y + dy)){
-            y += dy;
-        }
-        for (Trigger& trigger : triggers){
-            if (!trigger.used && trigger.x0 <= x && x <= trigger.x1 && trigger.y0 <= y && y <= trigger.y1){
-                trigger.used = true;
-                start(trigger);
-                return;
-            }
-        }
-    }
-    void pass(Milliseconds duration){
-        m_now += duration;
-        if (showing == Showing::FADE && m_now - m_shown_at > 1500ms){
-            showing = Showing::WORLD;
-        }
-        if (showing == Showing::SAVING && m_now - m_shown_at > 3000ms){
-            showing = Showing::WORLD;
-            saves++;
-        }
-    }
-    void on_button(Button button){
-        switch (showing){
-        case Showing::TITLE:
-            //  It takes a button from its fourth press on.
-            if (button == BUTTON_A && m_now >= 12000ms){
-                start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::FADE});
-            }
-            break;
-        case Showing::WORLD:
-            if (button == BUTTON_X){
-                showing = Showing::X_MENU;
-            }else if (button == BUTTON_A && talk){
-                talk();
-            }
-            break;
-        case Showing::X_MENU:
-            if (button == BUTTON_B){
-                showing = Showing::WORLD;
-            }else if (button == BUTTON_R){
-                showing = Showing::SAVE_PROMPT;
-            }else if (button == BUTTON_A){
-                showing = tile == options_tile ? Showing::OPTIONS : Showing::PAGE;
-                option_row = 0;
-            }
-            break;
-        case Showing::OPTIONS:
-        case Showing::PAGE:
-            if (button == BUTTON_B){
-                showing = Showing::X_MENU;
-            }
-            break;
-        case Showing::SAVE_PROMPT:
-            if (button == BUTTON_A){
-                showing = Showing::SAVING;
-                m_shown_at = m_now;
-            }
-            break;
-        case Showing::TEXT:
-            if (button == BUTTON_A || button == BUTTON_B){
-                if (--boxes == 0){
-                    showing = m_back_to_moves ? Showing::MOVES : Showing::WORLD;
-                    m_back_to_moves = false;
-                }
-            }
-            break;
-        case Showing::BATTLE:
-            if (button == BUTTON_A && slot == BATTLE_SLOT_FIGHT){
-                showing = Showing::MOVES;
-            }else if (button == BUTTON_A && slot == BATTLE_SLOT_RUN && turns == 0){
-                fled++;
-                showing = Showing::TEXT;
-                boxes = 1;
-            }
-            break;
-        case Showing::MOVES:
-            if (button == BUTTON_B){
-                showing = Showing::BATTLE;
-            }else if (button == BUTTON_A){
-                if (move == empty_move){
-                    showing = Showing::TEXT;
-                    boxes = 1;
-                    m_back_to_moves = true;
-                    break;
-                }
-                moves_used.push_back(move);
-                showing = Showing::BATTLE;
-                if (turns <= 1){
-                    showing = Showing::TEXT;
-                    boxes = 2;
-                }
-                turns -= turns > 0;
-            }
-            break;
-        case Showing::SAVING:
-        case Showing::FADE:
-            break;
-        }
-    }
-
-    CancellableScope& m_scope;
-    Milliseconds m_now = 0ms;
-    Milliseconds m_shown_at = 0ms;
-    bool m_back_to_moves = false;
-};
-
-
-std::string text_of(const StoryResult& result){
-    return result ? std::format("{}", *result) : "done";
-}
-std::string code_of(const StoryResult& result){
-    return result ? result->code : "done";
-}
-
-
-class Test : public UnitTest{
-public:
-    using Check = std::function<UnitTestResult(CancellableScope& scope)>;
-    Test(const std::string& name, Check check)
-        : UnitTest("PokemonSwSh::AutoStory - " + name)
-        , m_check(std::move(check))
-    {}
-    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        return run_with_test_image_distortions(logger, scope, name(), [&]{ return m_check(scope); });
-    }
-private:
-    Check m_check;
-};
 
 
 //
@@ -392,6 +62,7 @@ struct WalkCase{
     double y;
     double tolerance = 80;
     size_t fled = 0;
+    std::vector<Area> areas = {};
 };
 
 const std::vector<WalkCase>& walk_cases(){
@@ -418,11 +89,24 @@ const std::vector<WalkCase>& walk_cases(){
         },
         {
             .name = "no wall", .walk = {.legs = {{90, 2000ms}}, .end = StoryWalkEnd::WALL},
-            .walls = {}, .triggers = {}, .result = "walk_no_wall", .x = 2000, .y = 0
+            .walls = {}, .triggers = {}, .result = "walk_no_wall", .x = 3000, .y = 0
+        },
+        {
+            .name = "a short way to a wall", .walk = {.legs = {{180, 300ms}, {270, 300ms}}, .end = StoryWalkEnd::WALL},
+            .walls = {{-9000, -9000, -250, 9000}}, .triggers = {}, .result = "done", .x = -250, .y = -300
+        },
+        {
+            .name = "at the wall already", .walk = {.legs = {{0, 300ms}}, .end = StoryWalkEnd::WALL},
+            .walls = {{-9000, 1, 9000, 9000}}, .triggers = {}, .result = "done", .x = 0, .y = 0
         },
         {
             .name = "around something", .walk = {.legs = {{0, 5000ms}}},
             .walls = {{-300, 2000, 300, 2200}}, .triggers = {}, .result = "done", .x = 520, .y = 5300, .tolerance = 400
+        },
+        {
+            //  A console shows no frame of the last 130 ms.
+            .name = "something near the end", .walk = {.legs = {{0, 1000ms}}},
+            .walls = {{-300, 600, 300, 9000}}, .triggers = {}, .result = "done", .x = 520, .y = 1240, .tolerance = 100
         },
         {
             .name = "stuck", .walk = {.legs = {{0, 5000ms}}},
@@ -443,23 +127,157 @@ const std::vector<WalkCase>& walk_cases(){
             .triggers = {{1000, -100, 1100, 100, Showing::BATTLE}, {2500, -100, 2600, 100, Showing::BATTLE}},
             .result = "done", .x = 4000, .y = 0, .tolerance = 80, .fled = 2
         },
+        {
+            .name = "into an area", .walk = {.legs = {{0, 9000ms}}, .end = StoryWalkEnd::AREA, .area = "Bridge Field"},
+            .walls = {}, .triggers = {}, .result = "done", .x = 0, .y = 3550, .tolerance = 150, .fled = 0,
+            .areas = {{-9000, 0, 9000, 2999, "Motostoke Riverbank"}, {-9000, 3000, 9000, 20000, "Bridge Field"}}
+        },
+        {
+            .name = "into the wrong area", .walk = {.legs = {{0, 6000ms}}, .end = StoryWalkEnd::AREA, .area = "Bridge Field"},
+            .walls = {}, .triggers = {}, .result = "wrong_area", .x = 0, .y = 6000, .tolerance = 80, .fled = 0,
+            .areas = {{-9000, 3000, 9000, 20000, "Stony Wilderness"}}
+        },
+        {
+            .name = "into no area", .walk = {.legs = {{0, 6000ms}}, .end = StoryWalkEnd::AREA, .area = "Bridge Field"},
+            .walls = {}, .triggers = {}, .result = "no_area_banner", .x = 0, .y = 6000
+        },
+        {
+            .name = "the name shows after the walk", .walk = {.legs = {{0, 3200ms}}, .area = "Bridge Field"},
+            .walls = {}, .triggers = {}, .result = "done", .x = 0, .y = 3200, .tolerance = 80, .fled = 0,
+            .areas = {{-9000, 3000, 9000, 20000, "Bridge Field"}}
+        },
+        {
+            .name = "the name shows on the way to a wall",
+            .walk = {.legs = {{0, 9000ms}}, .end = StoryWalkEnd::WALL, .earliest_end = 3000ms, .area = "Bridge Field"},
+            .walls = {{-9000, 5000, 9000, 9000}}, .triggers = {}, .result = "done", .x = 0, .y = 5000, .tolerance = 80, .fled = 0,
+            .areas = {{-9000, 2000, 9000, 20000, "Bridge Field"}}
+        },
+        {
+            .name = "a wall right behind the border",
+            .walk = {.legs = {{0, 9000ms}}, .end = StoryWalkEnd::WALL, .area = "Bridge Field"},
+            .walls = {{-9000, 5000, 9000, 9000}}, .triggers = {}, .result = "done", .x = 0, .y = 5000, .tolerance = 80, .fled = 0,
+            .areas = {{-9000, 0, 9000, 4899, "Motostoke Riverbank"}, {-9000, 4900, 9000, 20000, "Bridge Field"}}
+        },
+        {
+            .name = "a wall in the wrong area",
+            .walk = {.legs = {{0, 9000ms}}, .end = StoryWalkEnd::WALL, .area = "Bridge Field"},
+            .walls = {{-9000, 5000, 9000, 9000}}, .triggers = {}, .result = "wrong_area", .x = 0, .y = 5000, .tolerance = 80, .fled = 0,
+            .areas = {{-9000, 0, 9000, 20000, "Motostoke Riverbank"}}
+        },
+        {
+            .name = "around something before the earliest wall",
+            .walk = {.legs = {{0, 9000ms}}, .end = StoryWalkEnd::WALL, .earliest_end = 3000ms},
+            .walls = {{-300, 1500, 300, 1700}, {-9000, 5000, 9000, 9000}}, .triggers = {},
+            .result = "done", .x = 520, .y = 5000, .tolerance = 400
+        },
+        {
+            .name = "a battle in the Wild Area", .walk = {.legs = {{90, 6000ms}}, .clear_battles = true, .free_camera = true},
+            .walls = {}, .triggers = {{2000, -100, 2100, 100, Showing::BATTLE}}, .result = "done",
+            .x = 6000, .y = 0, .tolerance = 400, .fled = 1
+        },
     };
     return cases;
 }
 
-UnitTestResult check_walk(const WalkCase& test, CancellableScope& scope){
+UnitTestResult check_walk(const WalkCase& test, bool console, CancellableScope& scope){
     MadeUpGame game(scope);
+    if (console){
+        game.like_a_console();
+    }
     game.walls = test.walls;
     game.triggers = test.triggers;
+    game.areas = test.areas;
+    game.free_camera = test.walk.free_camera;
     const StoryResult result = walk_story(game, test.walk);
     if (code_of(result) != test.result){
         return std::format("expected {}, got {} at ({:.0f}, {:.0f})", test.result, text_of(result), game.x, game.y);
     }
-    if (std::hypot(game.x - test.x, game.y - test.y) > test.tolerance){
+    //  It sees what stops the player later.
+    if (std::hypot(game.x - test.x, game.y - test.y) > test.tolerance + (console ? 150 : 0)){
         return std::format("expected to be at ({:.0f}, {:.0f}), is at ({:.0f}, {:.0f})", test.x, test.y, game.x, game.y);
     }
     if (game.fled != test.fled){
         return std::format("expected {} battles, got {}", test.fled, game.fled);
+    }
+    if (std::abs(std::remainder(game.camera, 360)) > 2){
+        return std::format("the camera was left at {:.0f} degrees", game.camera);
+    }
+    return true;
+}
+
+//  Between two tries at a walk, right after the player walked into something on
+//  their left.
+UnitTestResult check_battle_after_stall(CancellableScope& scope){
+    class LateBattle : public MadeUpGame{
+    public:
+        using MadeUpGame::MadeUpGame;
+        virtual void log(std::string_view line) override{
+            MadeUpGame::log(line);
+            if (line.starts_with("Walk: something is in the way.")){
+                start_battle(0);
+            }
+        }
+    };
+    LateBattle game(scope);
+    game.free_camera = true;
+    game.walls = {{-9000, -300, -1000, 500}};
+    const StoryResult result = walk_story(game, {.legs = {{270, 1500ms}, {0, 6000ms}}, .clear_battles = true, .free_camera = true});
+    if (result || game.fled != 1 || std::abs(std::remainder(game.camera, 360)) > 2 || game.y < 6000){
+        return std::format("{}, {} battles, the camera at {:.0f}, y {:.0f}", text_of(result), game.fled, game.camera, game.y);
+    }
+    return true;
+}
+
+UnitTestResult check_camera(CancellableScope& scope){
+    MadeUpGame game(scope);
+    if (const StoryResult result = turn_story_camera(game, -90); result || std::abs(game.camera - 270) > 1){
+        return std::format("to the left: {}, the camera is at {:.0f}", text_of(result), game.camera);
+    }
+    //  The battle puts it behind the player.
+    game.free_camera = true;
+    game.facing = 180;
+    game.start_battle(0);
+    if (const StoryResult result = turn_story_camera(game, 45); result || std::abs(game.camera - 225) > 1 || game.fled != 1){
+        return std::format("after a battle: {}, the camera is at {:.0f}", text_of(result), game.camera);
+    }
+    if (const StoryResult result = toggle_story_bike(game); result || !game.on_bike){
+        return "not on the bike: " + text_of(result);
+    }
+    return true;
+}
+
+UnitTestResult check_unknown_names(CancellableScope& scope){
+    //  Not in English: every banner counts, but the one of the start.
+    class OtherLanguage : public MadeUpGame{
+    public:
+        using MadeUpGame::MadeUpGame;
+        virtual bool knows_area_names() const override{
+            return false;
+        }
+    };
+    {
+        OtherLanguage game(scope);
+        game.areas = {{-9000, 3000, 9000, 20000, "Dusty Bowl"}};
+        const StoryResult result = walk_story(game, {.legs = {{0, 9000ms}}, .end = StoryWalkEnd::AREA, .area = "Bridge Field"});
+        if (result || std::abs(game.y - 3550) > 150){
+            return std::format("{} at {:.0f}", text_of(result), game.y);
+        }
+    }
+    //  07.06, right after its save was loaded, or some time later. The banner
+    //  can also come when the player is on the way already.
+    for (const Milliseconds waited : {0ms, 3000ms, 10000ms}){
+        OtherLanguage game(scope);
+        game.free_camera = true;
+        game.areas = {{-9000, -9000, 9000, 6999, "Stony Wilderness"}, {-9000, 7000, 9000, 20000, "Dusty Bowl"}};
+        game.load();
+        game.wait(waited);
+        const StoryResult result = walk_story(game, {
+            .legs = {{270, 1500ms}, {0, 14000ms}}, .end = StoryWalkEnd::AREA, .clear_battles = true,
+            .free_camera = true, .area = "Dusty Bowl"
+        });
+        if (result || std::abs(game.y - 7550) > 150){
+            return std::format("07.06, {} ms after its load: {} at {:.0f}", waited.count(), text_of(result), game.y);
+        }
     }
     return true;
 }
@@ -472,7 +290,7 @@ UnitTestResult check_walk(const WalkCase& test, CancellableScope& scope){
 UnitTestResult check_text(CancellableScope& scope){
     for (const bool with_b : {false, true}){
         MadeUpGame game(scope);
-        game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::TEXT, .boxes = 12});
+        game.start_text(12);
         //  A would talk to them again.
         size_t talked = 0;
         game.talk = [&]{ talked++; };
@@ -486,7 +304,7 @@ UnitTestResult check_text(CancellableScope& scope){
 
 UnitTestResult check_battle(CancellableScope& scope){
     MadeUpGame game(scope);
-    game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::BATTLE, .turns = 4});
+    game.start_battle(4);
     const StoryResult result = mash_story(game, StoryMash{});
     if (result || game.moves_used != std::vector<size_t>{2, 2, 2, 2}){
         return std::format("{}, {} moves used", text_of(result), game.moves_used.size());
@@ -497,7 +315,7 @@ UnitTestResult check_battle(CancellableScope& scope){
 UnitTestResult check_no_escape(CancellableScope& scope){
     //  A trainer: running does not work, so it fights.
     MadeUpGame game(scope);
-    game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::BATTLE, .turns = 2});
+    game.start_battle(2);
     const StoryResult result = mash_story(game, StoryMash{.flee = true});
     if (result || game.fled != 0 || game.moves_used.size() != 2){
         return std::format("{}, {} moves used", text_of(result), game.moves_used.size());
@@ -507,7 +325,7 @@ UnitTestResult check_no_escape(CancellableScope& scope){
 
 UnitTestResult check_no_pp(CancellableScope& scope){
     MadeUpGame game(scope);
-    game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::BATTLE, .turns = 2});
+    game.start_battle(2);
     game.empty_move = 2;
     const StoryResult result = mash_story(game, StoryMash{});
     if (result || game.moves_used.empty() || game.moves_used.front() != 3){
@@ -518,22 +336,82 @@ UnitTestResult check_no_pp(CancellableScope& scope){
 
 UnitTestResult check_endless(CancellableScope& scope){
     MadeUpGame game(scope);
-    game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::TEXT, .boxes = 100000});
+    game.start_text(100000);
     const StoryResult result = mash_story(game, StoryMash{});
     return code_of(result) == "mash_timeout" ? UnitTestResult(true) : UnitTestResult(text_of(result));
 }
 
 UnitTestResult check_talk(CancellableScope& scope){
     MadeUpGame game(scope);
-    if (const StoryResult nobody = talk_story(game, false); code_of(nobody) != "talk_no_text"){
+    if (const StoryResult nobody = talk_story(game, StoryTalk{}); code_of(nobody) != "talk_no_text"){
         return "nobody there: " + text_of(nobody);
     }
-    game.talk = [&]{ game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::TEXT, .boxes = 3}); };
-    if (const StoryResult text = talk_story(game, false)){
+    game.talk = [&]{ game.start_text(3); };
+    if (const StoryResult text = talk_story(game, StoryTalk{})){
         return "a text: " + text_of(text);
     }
-    if (const StoryResult no_battle = talk_story(game, true); code_of(no_battle) != "battle_not_started"){
+    if (const StoryResult no_battle = talk_story(game, StoryTalk{.mash = {.until_battle = true}}); code_of(no_battle) != "battle_not_started"){
         return "no battle: " + text_of(no_battle);
+    }
+    return true;
+}
+
+UnitTestResult check_talk_around(CancellableScope& scope){
+    //  Someone to the south.
+    MadeUpGame game(scope);
+    game.talk = [&]{
+        if (game.facing == 180){
+            game.start_text(2);
+        }
+    };
+    if (const StoryResult found = talk_story(game, StoryTalk{.faces = {0, 90, 180}}); found || game.facing != 180){
+        return "to the south: " + text_of(found);
+    }
+    game.facing = 0;
+    if (const StoryResult nobody = talk_story(game, StoryTalk{.faces = {0, 90}}); code_of(nobody) != "talk_no_text"){
+        return "nobody there: " + text_of(nobody);
+    }
+    //  Nothing is pressed for one who starts it.
+    size_t talked = 0;
+    game.talk = [&]{ talked++; };
+    if (const StoryResult never = talk_story(game, StoryTalk{.wait_for_them = true}); code_of(never) != "scene_no_text" || talked != 0){
+        return std::format("a scene that does not start: {}, talked {} times", text_of(never), talked);
+    }
+    game.start_text(3);
+    if (const StoryResult scene = talk_story(game, StoryTalk{.wait_for_them = true}); scene || talked != 0){
+        return std::format("a scene: {}, talked {} times", text_of(scene), talked);
+    }
+    return true;
+}
+
+UnitTestResult check_battle_plan(CancellableScope& scope){
+    struct Case{
+        const char* name;
+        StoryBattlePlan plan;
+        bool reads_moves;
+        size_t cursor;
+        size_t turns;
+        std::vector<size_t> moves;
+    };
+    for (const Case& test : {
+        Case{"the first move", {.move = 0}, true, 0, 3, {0, 0, 0}},
+        Case{"from another move", {.move = 1}, true, 3, 2, {1, 1}},
+        Case{"without reading the list", {.move = 1}, false, 0, 2, {1, 1}},
+        Case{"other moves", {.move = 0, .change_move = true}, true, 0, 10, {0, 0, 0, 0, 1, 1, 1, 1, 2, 2}},
+    }){
+        MadeUpGame game(scope);
+        game.battle_plan = test.plan;
+        game.reads_moves = test.reads_moves;
+        game.move = test.cursor;
+        game.start_battle(test.turns);
+        const StoryResult result = mash_story(game, StoryMash{});
+        if (result || game.moves_used != test.moves){
+            std::string used;
+            for (size_t move : game.moves_used){
+                used += std::to_string(move);
+            }
+            return std::format("{}: {}, moves {}", test.name, text_of(result), used);
+        }
     }
     return true;
 }
@@ -545,11 +423,104 @@ UnitTestResult check_talk(CancellableScope& scope){
 
 UnitTestResult check_save(CancellableScope& scope){
     MadeUpGame game(scope);
-    const StoryResult result = save_story(game);
-    if (result || game.saves != 1 || game.showing != Showing::WORLD){
-        return std::format("{}, {} saves", text_of(result), game.saves);
+    size_t noted = 0;
+    const StoryResult result = save_story(game, [&]{ noted++; });
+    if (result || game.saves != 1 || noted != 1 || game.showing != Showing::WORLD){
+        return std::format("{}, {} saves, {} noted", text_of(result), game.saves, noted);
     }
     return true;
+}
+
+//  The user presses Stop, or a press is lost, while it saves.
+class TroubledSave : public MadeUpGame{
+public:
+    TroubledSave(CancellableScope& program)
+        : MadeUpGame(program)
+        , m_program(program)
+    {}
+
+    //  Stop comes at this look at this screen.
+    std::optional<Showing> stop_at;
+    size_t stop_look = 0;
+    //  Presses of A on "Yes, save" that do nothing.
+    size_t lost_presses = 0;
+    //  The save screen does not close.
+    bool stays = false;
+
+    virtual void press(Button button, Milliseconds hold, Milliseconds release) override{
+        if (button == BUTTON_A && showing == Showing::SAVE_PROMPT && lost_presses > 0){
+            lost_presses--;
+            wait(hold + release);
+            return;
+        }
+        if (button == BUTTON_B && showing == Showing::SAVE_PROMPT){
+            showing = Showing::X_MENU;
+        }
+        MadeUpGame::press(button, hold, release);
+    }
+    virtual StoryScreen read_screen() override{
+        StoryScreen ret = MadeUpGame::read_screen();
+        if (stays && saves > 0){
+            ret = StoryScreen{.save = StorySaveScreen::SAVING_OR_DONE};
+        }
+        if (stop_at == showing && stop_look-- == 0){
+            m_program.cancel(std::make_exception_ptr(ProgramCancelledException()));
+        }
+        return ret;
+    }
+
+private:
+    CancellableScope& m_program;
+};
+UnitTestResult check_troubled_saves(CancellableScope& scope){
+    struct Case{
+        const char* name;
+        std::optional<Showing> stop_at;
+        size_t stop_look = 0;
+        size_t lost_presses = 0;
+        bool stays = false;
+        bool note_fails = false;
+        const char* expected;
+    };
+    const Case cases[]{
+        {.name = "Stop at the question", .stop_at = Showing::SAVE_PROMPT, .expected = "ProgramCancelledException, 0 noted"},
+        {.name = "Stop as it starts to save", .stop_at = Showing::SAVING, .expected = "ProgramCancelledException, 1 noted"},
+        {.name = "Stop while it saves", .stop_at = Showing::SAVING, .stop_look = 3, .expected = "ProgramCancelledException, 1 noted"},
+        {
+            .name = "Stop, and the note fails", .stop_at = Showing::SAVING, .note_fails = true,
+            .expected = "ProgramCancelledException, 1 noted"
+        },
+        {.name = "a lost press", .lost_presses = 1, .expected = "passed, 1 noted"},
+        {.name = "two lost presses", .lost_presses = 2, .expected = "save_not_started, 0 noted"},
+        {.name = "a screen that stays", .stays = true, .expected = "passed, 1 noted"},
+    };
+    std::string wrong;
+    for (const Case& test : cases){
+        CancellableHolder<CancellableScope> program(scope);
+        TroubledSave game(program);
+        game.stop_at = test.stop_at;
+        game.stop_look = test.stop_look;
+        game.lost_presses = test.lost_presses;
+        game.stays = test.stays;
+        size_t noted = 0;
+        std::string got;
+        try{
+            const StoryResult result = save_story(game, [&]{
+                noted++;
+                if (test.note_fails){
+                    throw ParseException("the settings");
+                }
+            });
+            got = result ? code_of(result) : "passed";
+        }catch (const Exception& e){
+            got = e.name();
+        }
+        got += std::format(", {} noted", noted);
+        if (got != test.expected){
+            wrong += std::format("{}: {} instead of {}\n", test.name, got, test.expected);
+        }
+    }
+    return wrong.empty() ? UnitTestResult(true) : UnitTestResult(wrong);
 }
 
 UnitTestResult check_enter_save(CancellableScope& scope){
@@ -562,7 +533,7 @@ UnitTestResult check_enter_save(CancellableScope& scope){
     }
     MadeUpGame stuck(scope);
     stuck.showing = Showing::SAVING;
-    stuck.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::TEXT, .boxes = 1000});
+    stuck.start_text(1000);
     const StoryResult result = enter_story_save(stuck);
     return code_of(result) == "enter_save_timeout" ? UnitTestResult(true) : UnitTestResult(text_of(result));
 }
@@ -583,6 +554,94 @@ UnitTestResult check_options(CancellableScope& scope){
         return std::format("{} options were set, not the {} expected", game.options.size(), expected.size());
     }
     return game.showing == Showing::WORLD;
+}
+
+//  Its cursor lags behind, does not take every press, or is not seen.
+class SlowMenu : public MadeUpGame{
+public:
+    using MadeUpGame::MadeUpGame;
+
+    Milliseconds lag = 0ms;
+    size_t lost_presses = 0;
+    bool seen = true;
+    size_t presses = 0;
+
+    virtual void dpad(DpadPosition direction, Milliseconds hold, Milliseconds release) override{
+        presses++;
+        if (lost_presses > 0){
+            lost_presses--;
+            wait(hold + release);
+            return;
+        }
+        m_before = tile;
+        m_moved_at = time();
+        MadeUpGame::dpad(direction, hold, release);
+    }
+    virtual StoryScreen read_screen() override{
+        StoryScreen ret = MadeUpGame::read_screen();
+        if (!seen){
+            ret.menu_tile.reset();
+        }else if (ret.menu_tile && m_before && time() - m_moved_at < lag){
+            ret.menu_tile = m_before;
+        }
+        return ret;
+    }
+
+private:
+    std::optional<size_t> m_before;
+    Milliseconds m_moved_at = 0ms;
+};
+
+UnitTestResult check_menu_tiles(CancellableScope& scope){
+    for (size_t from = 0; from < X_MENU_TILES; from++){
+        for (size_t to = 0; to < X_MENU_TILES; to++){
+            const size_t rows = from / X_MENU_COLUMNS == to / X_MENU_COLUMNS ? 0 : 1;
+            const size_t columns = (size_t)std::abs((int)(from % X_MENU_COLUMNS) - (int)(to % X_MENU_COLUMNS));
+            for (const Milliseconds lag : {0ms, 900ms}){
+                SlowMenu game(scope);
+                game.tile = from;
+                game.lag = lag;
+                const StoryResult result = go_to_story_menu_tile(game, to);
+                if (result || game.tile != to || game.presses != rows + columns || game.showing != Showing::X_MENU){
+                    return std::format(
+                        "from {} to {}: on {} after {} presses; {}", from, to, game.tile, game.presses, text_of(result)
+                    );
+                }
+            }
+        }
+    }
+    SlowMenu misses(scope);
+    misses.lost_presses = 2;
+    if (const StoryResult result = go_to_story_menu_tile(misses, X_MENU_BAG); result || misses.tile != X_MENU_BAG){
+        return "lost presses: " + text_of(result);
+    }
+    SlowMenu stuck(scope);
+    stuck.lost_presses = 1000;
+    if (const StoryResult result = go_to_story_menu_tile(stuck, X_MENU_BAG); code_of(result) != "menu_tile_not_reached"){
+        return "a cursor that does not move: " + text_of(result);
+    }
+    SlowMenu unseen(scope);
+    unseen.seen = false;
+    const StoryResult result = go_to_story_menu_tile(unseen, X_MENU_BAG);
+    return code_of(result) == "menu_cursor_not_seen" && unseen.presses == 0
+        ? UnitTestResult(true)
+        : UnitTestResult("a cursor that is not seen: " + text_of(result));
+}
+
+//  The bag opens, whichever tile the step before it left the cursor on.
+UnitTestResult check_potion(CancellableScope& scope){
+    MadeUpGame game(scope);
+    if (const StoryResult result = set_story_options(game)){
+        return text_of(result);
+    }
+    if (game.tile != game.options_tile){
+        return "the options do not leave the cursor on their own tile";
+    }
+    const StoryResult result = use_story_potion(game);
+    if (result || game.tile != X_MENU_BAG || game.showing != Showing::WORLD){
+        return std::format("tile {}; {}", game.tile, text_of(result));
+    }
+    return true;
 }
 
 
@@ -716,9 +775,43 @@ UnitTestResult check_plans(CancellableScope&){
             return checkpoint.id + ": the goal of a rescue misses something";
         }
     }
-    const std::string expected =
-        "00.00 01.01 01.02 01.03 01.04 01.05 01.06 01.07 01.08 01.09 01.10 01.11 01.12 01.13 01.14 01.15 01.16 ";
+    //  Chapter 0 has 00.00, the others start with .01.
+    const size_t chapters[] = {1, 25, 2, 10, 11, 16, 15, 19, 4};
+    std::string expected;
+    for (size_t chapter = 0; chapter < std::size(chapters); chapter++){
+        for (size_t c = 0; c < chapters[chapter]; c++){
+            expected += std::format("{:02}.{:02} ", chapter, c + (chapter > 0));
+        }
+    }
     return ids == expected ? UnitTestResult(true) : UnitTestResult("got " + ids);
+}
+
+UnitTestResult check_own_parts(CancellableScope&){
+    const SwShStoryHooks hooks;
+    const std::vector<Pokemon::StoryCheckpoint> checkpoints = load_swsh_story(hooks);
+    std::string own_parts;
+    std::string badges;
+    for (const Pokemon::StoryCheckpoint& checkpoint : checkpoints){
+        if (!own_part_after(checkpoint.id).empty()){
+            own_parts += checkpoint.id + " ";
+        }
+        const bool leader = checkpoint.steps.back().action == "gym_leader_battle";
+        if (leader != !badge_of(checkpoint.id).empty()){
+            return checkpoint.id + ": its badge is wrong";
+        }
+        if (leader){
+            badges += std::format("{} {} {}, ", checkpoint.id, badges_before(checkpoint.id), badge_of(checkpoint.id));
+        }
+    }
+    if (own_parts != "01.25 07.09 " || !own_part_after(checkpoints.back().id).empty()){
+        return "the parts of the player: " + own_parts;
+    }
+    if (badges != "04.11 0 Grass, 05.14 1 Water, 06.14 2 Fire, 07.17 3 Fighting or Ghost, 08.04 4 Fairy, " ||
+        badges_before("00.00") != 0 || badges_before("99.99") != 5
+    ){
+        return "the badges: " + badges;
+    }
+    return true;
 }
 
 UnitTestResult check_walk_args(CancellableScope&){
@@ -727,9 +820,19 @@ UnitTestResult check_walk_args(CancellableScope&){
     };
     const StoryWalk walk = read(R"({"legs": [[255, 2400], [180, 1500]], "end": "fade_black"})");
     if (walk.legs != std::vector<StoryWalkLeg>{{255, 2400ms}, {180, 1500ms}} ||
-        walk.end != StoryWalkEnd::FADE_BLACK || !walk.clear_battles || !walk.stall_check
+        walk.end != StoryWalkEnd::FADE_BLACK || !walk.clear_battles || !walk.stall_check ||
+        walk.free_camera || walk.wait_first != 0ms || walk.earliest_end != 0ms || !walk.area.empty()
     ){
         return "a good walk is read wrong";
+    }
+    const StoryWalk ride = read(R"({
+        "legs": [[0, 9000]], "end": "area", "area": "Dusty Bowl", "free_camera": true,
+        "wait_first_ms": 500, "earliest_end_ms": 8000
+    })");
+    if (ride.end != StoryWalkEnd::AREA || ride.area != "Dusty Bowl" || !ride.free_camera ||
+        ride.wait_first != 500ms || ride.earliest_end != 8000ms
+    ){
+        return "a walk in the Wild Area is read wrong";
     }
     for (const char* bad : {
         R"({"legs": [], "end": "done"})",
@@ -740,6 +843,10 @@ UnitTestResult check_walk_args(CancellableScope&){
         R"({"legs": [[0, 100]]})",
         R"({"legs": [[0, 100]], "end": "wall", "stall_check": false})",
         R"({"legs": [[0, 100]], "end": "done", "style": "steer"})",
+        R"({"legs": [[0, 100]], "end": "area"})",
+        R"({"legs": [[0, 100]], "end": "done", "area": "Pallet Town"})",
+        R"({"legs": [[0, 5000], [0, 100]], "end": "wall", "earliest_end_ms": 100})",
+        R"({"legs": [[0, 100]], "end": "done", "wait_first_ms": -1})",
     }){
         try{
             read(bad);
@@ -751,10 +858,94 @@ UnitTestResult check_walk_args(CancellableScope&){
     return true;
 }
 
+UnitTestResult check_step_args(CancellableScope&){
+    const SwShStoryHooks hooks;
+    Pokemon::StoryActions actions = swsh_story_actions(hooks);
+    struct Case{ const char* action; const char* args; };
+    auto taken = [&](const Case& test){
+        try{
+            actions.at(test.action)(parse_json(test.args).to_object_throw());
+            return true;
+        }catch (const ParseException&){
+            return false;
+        }
+    };
+    for (const Case& good : {
+        Case{"turn_camera", R"({"degrees": -90})"},
+        Case{"talk_until_battle", R"({"faces": [0, 90]})"},
+        Case{"await_battle", R"({"start_timeout_ms": 60000})"},
+        Case{"choose_move", R"({"move": 4})"},
+        Case{"grass_battles", R"({"enter": [0, 1000], "battles": 3, "max_legs": 40})"},
+        Case{"deposit_party", R"({"party_rows": [0, 2, 4]})"},
+        Case{"withdraw_party", R"({"box_slots": [[0, 0], [1, 0]], "party_size": 2})"},
+        Case{"fly_taxi", R"({"from": "motostoke_outskirts", "to": "motostoke"})"},
+        Case{"press_switch", R"({"heading": 90, "step_ms": 200, "tries": 5})"},
+        Case{"spin_cup", R"({"direction": "clockwise", "rounds": 12})"},
+        Case{"ride_cup", R"({"pattern": [["clockwise", 9], ["anticlockwise", 5]]})"},
+    }){
+        if (!taken(good)){
+            return std::format("{} did not take {}", good.action, good.args);
+        }
+    }
+    for (const Case& bad : {
+        Case{"toggle_bike", R"({"on": true})"},
+        Case{"turn_camera", R"({"degrees": 0})"},
+        Case{"turn_camera", R"({"degrees": 200})"},
+        Case{"talk_until_battle", R"({"faces": []})"},
+        Case{"choose_move", R"({"move": 0})"},
+        Case{"choose_move", R"({"move": 5})"},
+        Case{"grass_battles", R"({"enter": [0, 1000], "battles": 0, "max_legs": 40})"},
+        Case{"grass_battles", R"({"enter": [0, 1000], "battles": 1})"},
+        Case{"deposit_party", R"({"party_rows": [2, 0]})"},
+        Case{"deposit_party", R"({"party_rows": [0, 1, 2], "first_column": 4})"},
+        Case{"withdraw_party", R"({"box_slots": [[6, 0]], "party_size": 2})"},
+        Case{"withdraw_party", R"({"box_slots": [[0, 0], [1, 0]], "party_size": 5})"},
+        Case{"fly_taxi", R"({"from": "motostoke_outskirts", "to": "the_moon"})"},
+        Case{"press_switch", R"({"heading": 90, "step_ms": 0, "tries": 5})"},
+        Case{"spin_cup", R"({"direction": "up", "rounds": 12})"},
+        Case{"ride_cup", R"({"pattern": []})"},
+        Case{"gym_leader_battle", R"({"timeout": 1})"},
+    }){
+        if (taken(bad)){
+            return std::format("{} took {}", bad.action, bad.args);
+        }
+    }
+    return true;
+}
+
+//  07.02 in a made-up Wild Area, with a battle on the way that turns the camera.
+UnitTestResult check_wild_area_checkpoint(CancellableScope& scope){
+    MadeUpGame game(scope);
+    game.free_camera = true;
+    game.triggers = {{-500, 4000, 500, 4100, Showing::BATTLE}};
+    game.areas = {{-9000, -9000, 9000, 9999, "Motostoke Riverbank"}, {-9000, 10000, 9000, 99999, "Bridge Field"}};
+    game.walls = {{-9000, 20000, 9000, 21000}};
+    const SwShStoryHooks hooks{.backend = &game};
+    for (Pokemon::StoryCheckpoint& checkpoint : load_swsh_story(hooks)){
+        if (checkpoint.id != "07.02"){
+            continue;
+        }
+        Pokemon::RunState state;
+        for (Pokemon::StoryStep& step : checkpoint.steps){
+            if (const StoryResult failure = step.run(game, state)){
+                return std::format("{}: {}", step.name, *failure);
+            }
+        }
+        //  The player's own Pokemon leads, with moves that nobody knows.
+        if (game.battle_plan.move != 0 || !game.battle_plan.change_move){
+            return "the battle plan is wrong";
+        }
+        return game.fled == 1 && std::abs(game.y - 20000) < 100
+            ? UnitTestResult(true)
+            : UnitTestResult(std::format("{} battles, at {:.0f}", game.fled, game.y));
+    }
+    return "there is no 07.02";
+}
+
 //  A checkpoint of the plan in a made-up Postwick.
 UnitTestResult check_checkpoint(CancellableScope& scope){
     MadeUpGame game(scope);
-    game.talk = [&]{ game.start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::TEXT, .boxes = 4}); };
+    game.talk = [&]{ game.start_text(4); };
     //  The front door.
     game.triggers = {{-500, -2300, 4000, -2100, Showing::FADE}};
     const SwShStoryHooks hooks{.backend = &game};
@@ -859,7 +1050,23 @@ UnitTestResult check_monitor(CancellableScope&){
             return "stopped without the check";
         }
     }
-    return unchecked.progress_ms() == 2450;
+    if (unchecked.progress_ms() != 2450){
+        return "the time of an unchecked walk is wrong";
+    }
+
+    //  The last frame of a hold of 500 ms comes 100 ms before its end.
+    struct End{ GroundMotion motion; bool stands; double progress_ms; };
+    for (const End& test : {End{ahead, false, 500}, End{aside, false, 500}, End{still, true, 80}, End{unclear, false, 180}}){
+        WalkMonitor hold(0, true);
+        for (double ms = 0; ms <= 400; ms += 80){
+            hold.add(ms, test.motion);
+        }
+        const bool stands = hold.finish(500);
+        if (stands != test.stands || std::abs(hold.progress_ms() - test.progress_ms) > 1){
+            return std::format("the end of a hold: {}, {:.0f} ms instead of {:.0f}", stands, hold.progress_ms(), test.progress_ms);
+        }
+    }
+    return true;
 }
 
 
@@ -867,12 +1074,10 @@ UnitTestResult check_monitor(CancellableScope&){
 //  dayfine's frames
 //
 
-const char* const FRAMES = "PokemonSwSh/AutoStoryScreens/";
-
 UnitTestResult check_frames(CancellableScope&){
     std::map<std::string, StoryScreen> expected;
-    expected["main-menu"].main_menu = true;
-    expected["menu-on-options"].main_menu = true;
+    expected["main-menu"] = {.main_menu = true, .menu_tile = 0};
+    expected["menu-on-options"] = {.main_menu = true, .menu_tile = 2};
     expected["battle-menu"].battle_slot = BATTLE_SLOT_FIGHT;
     expected["white-dialog"].dialog = StoryDialog::WHITE;
     expected["door-iris-wipe"].fade = StoryFade::BLACK;
@@ -885,13 +1090,13 @@ UnitTestResult check_frames(CancellableScope&){
     expected["motostoke-dome-above-200"];
     expected["living-room"];
 
-    const std::string folder = std::string(FRAMES) + "menus/";
-    if (!std::filesystem::exists(UNIT_TEST_RESOURCE_PATH() + folder)){
+    const std::optional<std::string> folder = frames_folder("menus");
+    if (!folder){
         return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
     }
     std::string wrong;
     for (auto& [name, screen] : expected){
-        const ImageRGB32 frame = load_test_image(folder + name + ".jpg");
+        const ImageRGB32 frame = load_test_image(*folder + name + ".jpg");
         if (!frame){
             return name + ".jpg cannot be read";
         }
@@ -913,14 +1118,34 @@ UnitTestResult check_frames(CancellableScope&){
     return wrong.empty() ? UnitTestResult(true) : UnitTestResult(wrong);
 }
 
-UnitTestResult check_new_game_frames(CancellableScope&){
-    const std::string folder = std::string(FRAMES) + "menus/";
+//  Pokemon Automation's pictures of the X menu with all its tiles.
+UnitTestResult check_menu_tile_frames(CancellableScope&){
+    const std::string folder = "PokemonSwSh/RotomPhoneMenuArrowFinder/";
     if (!std::filesystem::exists(UNIT_TEST_RESOURCE_PATH() + folder)){
+        return UnitTestResult(UnitTestResult::SKIPPED, "Pokemon Automation's pictures are not in CommandLineTests");
+    }
+    std::string wrong;
+    for (const auto& [name, tile] : {
+        std::pair<const char*, size_t>{"Pokemon_1", X_MENU_POKEMON}, {"Map_5", X_MENU_TOWN_MAP},
+        {"macOS_bright/Pokedex_0", X_MENU_POKEDEX}, {"macOS_bright/Pokemon_1", X_MENU_POKEMON},
+        {"macOS_bright/Town_Map_5", X_MENU_TOWN_MAP},
+    }){
+        const StoryScreen read = read_story_screen(load_test_image(folder + name + ".png"));
+        if (!read.main_menu || read.menu_tile != tile){
+            wrong += std::format("{}: menu {}, tile {}\n", name, read.main_menu, read.menu_tile ? (int)*read.menu_tile : -1);
+        }
+    }
+    return wrong.empty() ? UnitTestResult(true) : UnitTestResult(wrong);
+}
+
+UnitTestResult check_new_game_frames(CancellableScope&){
+    const std::optional<std::string> folder = frames_folder("menus");
+    if (!folder){
         return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
     }
-    const StoryNewGameScreen language = read_new_game_screen(load_test_image(folder + "new_game_language.jpg"));
-    const StoryNewGameScreen look = read_new_game_screen(load_test_image(folder + "new_game_look.jpg"));
-    const StoryNewGameScreen confirm = read_new_game_screen(load_test_image(folder + "new_game_confirm.jpg"));
+    const StoryNewGameScreen language = read_new_game_screen(load_test_image(*folder + "new_game_language.jpg"));
+    const StoryNewGameScreen look = read_new_game_screen(load_test_image(*folder + "new_game_look.jpg"));
+    const StoryNewGameScreen confirm = read_new_game_screen(load_test_image(*folder + "new_game_confirm.jpg"));
     if (language.language != 0 || language.look || language.confirm_yes){
         return "the list of languages is read wrong";
     }
@@ -934,15 +1159,15 @@ UnitTestResult check_new_game_frames(CancellableScope&){
 }
 
 UnitTestResult check_y_comm_frames(CancellableScope&){
-    const std::string folder = std::string(FRAMES) + "y_comm/";
-    if (!std::filesystem::exists(UNIT_TEST_RESOURCE_PATH() + folder)){
+    const std::optional<std::string> folder = frames_folder("y_comm");
+    if (!folder){
         return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
     }
     std::string wrong;
     size_t frames = 0;
-    for (const auto& entry : std::filesystem::directory_iterator(UNIT_TEST_RESOURCE_PATH() + folder)){
-        const std::string name = entry.path().stem().string();
-        const ImageRGB32 frame = load_test_image(folder + entry.path().filename().string());
+    for (const std::string& file : files_in(*folder)){
+        const std::string name = file.substr(0, file.rfind('.'));
+        const ImageRGB32 frame = load_test_image(*folder + file);
         if (!frame){
             continue;
         }
@@ -957,32 +1182,92 @@ UnitTestResult check_y_comm_frames(CancellableScope&){
     return wrong.empty() ? UnitTestResult(true) : UnitTestResult("wrong: " + wrong);
 }
 
+UnitTestResult check_area_frames(CancellableScope&){
+    const std::optional<std::string> folder = frames_folder("area_banner");
+    if (!folder){
+        return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
+    }
+    const std::map<std::string, std::string> areas{
+        {"bridge-field", "Bridge Field"}, {"dusty-bowl", "Dusty Bowl"},
+        {"motostoke-riverbank", "Motostoke Riverbank"}, {"north-lake-miloch", "North Lake Miloch"},
+        {"stony-wilderness", "Stony Wilderness"}, {"wedgehurst", "Wedgehurst"},
+    };
+    std::string wrong;
+    size_t frames = 0;
+    for (const std::string& file : files_in(*folder)){
+        const std::string name = file.substr(0, file.rfind('.'));
+        const ImageRGB32 frame = load_test_image(*folder + file);
+        if (!frame){
+            continue;
+        }
+        frames++;
+        const std::optional<StoryAreaBanner> banner = read_story_area_banner(frame);
+        const std::string read = banner ? area_on_banner(*banner).value_or("an unknown name") : "";
+        //  "bridge-field-1": the first of its frames.
+        const auto expected = areas.find(name.substr(0, name.rfind('-')));
+        const std::string area = name.starts_with("not-") || expected == areas.end() ? "" : expected->second;
+        if (read != area){
+            wrong += std::format("{} ({}) ", name, read);
+        }
+    }
+    if (frames < 20){
+        return std::format("only {} frames", frames);
+    }
+    return wrong.empty() ? UnitTestResult(true) : UnitTestResult("wrong: " + wrong);
+}
+
 
 }   //  namespace
 
 
 void add_tests_AutoStory(UnitTestDatabase& database){
     for (const WalkCase& test : walk_cases()){
-        database.add<Test>(std::string("walk: ") + test.name, [&test](CancellableScope& scope){ return check_walk(test, scope); });
+        for (const bool console : {false, true}){
+            database.add<Test>(
+                std::format("walk{}: {}", console ? " on a console" : "", test.name),
+                [&test, console](CancellableScope& scope){ return check_walk(test, console, scope); }
+            );
+        }
     }
+    database.add<Test>("walk: a battle after a stop", check_battle_after_stall);
     database.add<Test>("through a text", check_text);
     database.add<Test>("a battle", check_battle);
     database.add<Test>("a battle without escape", check_no_escape);
     database.add<Test>("a move without PP", check_no_pp);
     database.add<Test>("a text without end", check_endless);
     database.add<Test>("talk", check_talk);
+    database.add<Test>("talk to one of the sides", check_talk_around);
+    database.add<Test>("the moves of a battle", check_battle_plan);
+    database.add<Test>("camera and bike", check_camera);
+    database.add<Test>("names of areas in another language", check_unknown_names);
     database.add<Test>("save", check_save);
+    database.add<Test>("a save with trouble", check_troubled_saves);
     database.add<Test>("into the save", check_enter_save);
     database.add<Test>("options", check_options);
+    database.add<Test>("tiles of the X menu", check_menu_tiles);
+    database.add<Test>("a potion", check_potion);
     database.add<Test>("new game", check_new_game);
     database.add<Test>("plans", check_plans);
+    database.add<Test>("own parts and badges", check_own_parts);
     database.add<Test>("args of a walk", check_walk_args);
+    database.add<Test>("args of the steps", check_step_args);
     database.add<Test>("a checkpoint", check_checkpoint);
+    database.add<Test>("a checkpoint in the Wild Area", check_wild_area_checkpoint);
     database.add<Test>("motion of the ground", check_motion);
     database.add<Test>("walk monitor", check_monitor);
     database.add<Test>("frames", check_frames);
+    database.add<Test>("frames: tiles of the X menu", check_menu_tile_frames);
     database.add<Test>("new game frames", check_new_game_frames);
     database.add<Test>("Y-Comm frames", check_y_comm_frames);
+    database.add<Test>("frames with the name of an area", check_area_frames);
+
+    add_tests_AutoStoryTravel(database);
+    add_tests_AutoStoryBoxes(database);
+    add_tests_AutoStoryWild(database);
+    add_tests_AutoStoryGyms(database);
+    add_tests_AutoStoryWoolooScreens(database);
+    add_tests_AutoStoryWoolooBoard(database);
+    add_tests_AutoStoryWooloo(database);
 }
 
 

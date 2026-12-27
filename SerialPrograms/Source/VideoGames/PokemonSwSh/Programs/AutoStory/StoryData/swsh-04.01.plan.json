@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.01",
+    "title": "Route 3 to Sonia",
+    "metadata": {
+      "notes": "Starts on the street west of Motostoke's west Pokémon Center after Hop's battle, where 03.10 saves. West onto Route 3, south past the first trainer and west into the signboard's pocket by a rock face; from there the path climbs north-east through the grass and bends west along a fence to Sonia, who talks about the lore, gives an Escape Rope and heals. Trainers and wild Pokémon interrupt on the way; each battle is cleared. Ends on the path past Sonia, facing the mine's headframe.",
+      "source": "GamePilot 04.01-route-3-sonia"
+    },
+    "events": [
+      {
+        "id": "west_onto_route_3",
+        "action": "walk_clearing_battles",
+        "why": "West off Motostoke's street onto Route 3, to the rocks where the path bends south.",
+        "args": {
+          "legs": [[270, 12000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_signboard",
+        "action": "walk_clearing_battles",
+        "why": "South past the first trainer, then west into the pocket where a signboard stands by a rock face. It ends on time, not on a stall: the first trainer stops the player on the south leg before their dialog shows, and a wall end would take that stall for arrival.",
+        "args": {
+          "legs": [[180, 3000], [270, 8000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_sonia",
+        "action": "walk_clearing_battles",
+        "why": "Out of the pocket north-east, north through the grass, north-west onto the fenced path and west along it until Sonia's \"Heya, Gym Challenger!\". The fixed camera turns as the path bends; these headings are the screen's.",
+        "args": {
+          "legs": [[45, 3000], [0, 4000], [315, 3000], [270, 6000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "sonia",
+        "action": "mash_until_overworld",
+        "why": "A through Sonia's lore, the Escape Rope and her heal, which leave the player on the path.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

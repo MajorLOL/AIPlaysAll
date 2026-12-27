@@ -16,6 +16,10 @@
  *      AutoStory (PokemonFRLG_AutoStoryTools.h): a whole battle or scene
  *      for one call, without a token in between.
  *
+ *  -   "use_hm", "teach_hm", "fly_to", "elevator" and "push_boulder"
+ *      (PokemonFRLG_ClaudeRoutines.h) do the same for the HM moves and the
+ *      elevators.
+ *
  *  The session itself is the one of every game's AI Plays
  *  (AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h): the conversation with
  *  the key of the panel "Claude", Claude's notes, the limits. When the
@@ -71,7 +75,9 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
+#include "PokemonFRLG_AiTrials.h"
 #include "PokemonFRLG_ClaudeAdvice.h"
+#include "PokemonFRLG_ClaudeRoutines.h"
 #include "PokemonFRLG_ClaudeRules.h"
 #include "PokemonFRLG_ClaudePlays.h"
 
@@ -352,6 +358,16 @@ std::string take_picture(StoryRuntime& rt, int enlarge){
 const char* const LOOK_PARAMETER =
     R"("look":{"type":"boolean","description":"true: a picture of the screen comes back with the result."})";
 
+//  ["CUT","SURF"], for the parameters of a tool. (The names are the program's
+//  own: nothing in them needs an escape.)
+std::string json_names(const std::vector<std::string>& names){
+    std::string list;
+    for (const std::string& name : names){
+        list += (list.empty() ? "\"" : ",\"") + name + "\"";
+    }
+    return "[" + list + "]";
+}
+
 //  The tools of the game, without the session's own.
 std::vector<PlayTool> game_tools(bool allow_save){
     std::vector<PlayTool> tools;
@@ -380,6 +396,8 @@ std::vector<PlayTool> game_tools(bool allow_save){
         "end by the program, and the result says how it went.",
         std::string(R"({"type":"object","properties":{"direction":{"type":"string",)") +
         R"("enum":["up","down","left","right"]},"steps":{"type":"integer","description":"1 to 20."},)" +
+        R"("surfing":{"type":"boolean","description":"Whether the player surfs on water. Known after use_hm: )" +
+        R"(only needed when the player was on the water before."},)" +
         LOOK_PARAMETER + R"(},"required":["direction","steps"]})"
     });
     tools.push_back(PlayTool{
@@ -411,6 +429,54 @@ std::vector<PlayTool> game_tools(bool allow_save){
         "In a Pokemon Center, with the player anywhere straight below the nurse (as right after coming in "
         "through the door): walks up to her counter, has the party healed and gets through her text.",
         std::string(R"({"type":"object","properties":{)") + LOOK_PARAMETER + "}}"
+    });
+    tools.push_back(PlayTool{
+        "use_hm",
+        "Uses an HM move on what is in the way right next to the player: CUT on a small tree, SURF on water "
+        "from the shore, STRENGTH on a boulder (then push_boulder), ROCK SMASH on a cracked rock (a wild "
+        "Pokemon that comes out is fought), WATERFALL while surfing right below it. Faces it, presses A, reads "
+        "the question and says YES. FLASH lights up a dark cave, without a direction. The program finds who "
+        "knows the move.",
+        std::string(R"({"type":"object","properties":{"move":{"type":"string","enum":)") +
+        json_names(claude_field_moves()) + R"(},"direction":{"type":"string","enum":["up","down","left","right"],)" +
+        R"("description":"Where it is, seen from the player."},)" +
+        LOOK_PARAMETER + R"(},"required":["move"]})"
+    });
+    tools.push_back(PlayTool{
+        "teach_hm",
+        "Teaches an HM from the TM CASE to a Pokemon of the party. One with room for a move learns it. Of one "
+        "that knows four the moves are told, and nothing is taught until you call again with \"forget\". Says "
+        "so when the Pokemon cannot learn it or knows it already. An HM is not used up, and its move cannot be "
+        "forgotten again.",
+        std::string(R"({"type":"object","properties":{"move":{"type":"string","enum":)") +
+        json_names(claude_hm_moves()) + R"(},"slot":{"type":"integer","description":"Its place in the party: 1 to 6."},)" +
+        R"("forget":{"type":"string","description":"The move to replace: its name, or its place, 1 to 4. Only with the goal's leave."},)" +
+        LOOK_PARAMETER + R"(},"required":["move","slot"]})"
+    });
+    tools.push_back(PlayTool{
+        "fly_to",
+        "Flies to a place of Kanto the player has been to, from outdoors. Lands in front of its Pokemon "
+        "Center. The program finds who knows FLY.",
+        std::string(R"({"type":"object","properties":{"place":{"type":"string","enum":)") +
+        json_names(claude_fly_places()) + R"(},)" + LOOK_PARAMETER + R"(},"required":["place"]})"
+    });
+    tools.push_back(PlayTool{
+        "elevator",
+        "In an elevator, wherever the player stands in it: walks to the panel, picks the floor, waits for the "
+        "ride and walks out. Silph Co. (1F to 11F), the Rocket Hideout (B1F, B2F, B4F, with the LIFT KEY), the "
+        "Celadon Department Store (1F to 5F), the Trainer Tower (down to B1F).",
+        std::string(R"({"type":"object","properties":{"floor":{"type":"string","description":)") +
+        R"("Such as 5F or B2F."},)" + LOOK_PARAMETER + R"(},"required":["floor"]})"
+    });
+    tools.push_back(PlayTool{
+        "push_boulder",
+        "Pushes the boulder right next to the player, tile by tile, and walks after it. Uses STRENGTH first "
+        "where it is not on yet. Stops when the boulder does not go any further. Boulders cannot be pulled: "
+        "work out the way on a picture first. One that falls into a hole is gone, and it stops there. Leaving the "
+        "map puts them back.",
+        std::string(R"({"type":"object","properties":{"direction":{"type":"string",)") +
+        R"("enum":["up","down","left","right"]},"tiles":{"type":"integer","description":"1 to 10."},)" +
+        LOOK_PARAMETER + R"(},"required":["direction","tiles"]})"
     });
     if (allow_save){
         tools.push_back(PlayTool{
@@ -462,18 +528,24 @@ std::string frlg_game_knowledge(){
         "the rooms upstairs are for links: not for you.\n"
         "- Things in the way, with a Pokemon that knows the move and the gym badge for it: a small tree (CUT), "
         "water from the shore (SURF), a big boulder (STRENGTH), a cracked rock (ROCK SMASH), a waterfall while "
-        "surfing (WATERFALL). For each: face it, press A, and answer YES to the question (\"use CUT?\" and so "
-        "on; advance_text with answer yes does it). After STRENGTH each walk into the boulder pushes it one "
-        "tile. Off the water: walk onto land. Without the move or the badge the game only says what it is: then "
-        "that way is shut.\n"
+        "surfing (WATERFALL). Stand right next to it and call use_hm. After STRENGTH each walk into a boulder "
+        "pushes it one tile (push_boulder). Off the water: walk onto land. Without the move or the badge the "
+        "game only says what it is: then that way is shut. The badges: Boulder FLASH, Cascade CUT, Thunder FLY, "
+        "Rainbow STRENGTH, Soul SURF, Marsh ROCK SMASH, Volcano WATERFALL.\n"
+        "- The HMs: CUT from the captain of the S.S. Anne (Vermilion City), FLASH from an aide of Prof. Oak on "
+        "Route 2 (10 kinds of Pokemon caught), FLY in a house on Route 16 west of Celadon City, behind a tree "
+        "(CUT), SURF in the Secret House of the Safari Zone (Fuchsia City), STRENGTH from its warden in Fuchsia City "
+        "for the GOLD TEETH from the Safari Zone, ROCK SMASH at the Ember Spa north of One Island, WATERFALL in the "
+        "Icefall Cave on Four Island. teach_hm teaches them; an HM move cannot be forgotten again (but by the "
+        "Move Deleter in Fuchsia City), so give them to a Pokemon that does not fight for you.\n"
         "- What comes back: a tree cut, a rock smashed and a boulder pushed are back in place as soon as the "
         "player leaves that map (a door, a ladder, the edge to the next route); do it again when it is in the "
         "way. Items that were picked up do not come back.\n"
-        "- From the party menu (START, POKeMON, the Pokemon, then the move at the top of its list): FLY "
-        "(outdoors only: pick a town visited before on the map, you land in front of its Pokemon Center), "
-        "TELEPORT (to the last Pokemon Center), DIG (out of a cave to its entrance), FLASH (lights up a dark "
-        "cave such as Rock Tunnel), SOFTBOILED, SWEET SCENT. FLY or TELEPORT is the fastest way to a Pokemon "
-        "Center from outdoors; an ESCAPE ROPE (BAG) does what DIG does.\n"
+        "- FLY (outdoors only, to a town visited before: fly_to) lands in front of its Pokemon Center. FLASH "
+        "lights up a dark cave such as Rock Tunnel (use_hm). From the party menu (START, POKeMON, the Pokemon, "
+        "then the move at the top of its list): TELEPORT (to the last Pokemon Center), DIG (out of a cave to "
+        "its entrance), SOFTBOILED, SWEET SCENT. FLY or TELEPORT is the fastest way to a Pokemon Center from "
+        "outdoors; an ESCAPE ROPE (BAG) does what DIG does.\n"
         "- The start menu (START): POKeDEX, POKeMON, BAG, the player's name, SAVE, OPTION, EXIT; B closes it. "
         "The BAG has pockets (ITEMS, KEY ITEMS, POKe BALLS): LEFT and RIGHT change the pocket, A on an item "
         "gives USE and the rest. A POTION: BAG, ITEMS, the POTION, USE, the Pokemon. The BICYCLE (KEY ITEMS, "
@@ -483,8 +555,8 @@ std::string frlg_game_knowledge(){
         "- Special floors: on ice the player slides until something stops the player; spinning arrow tiles (Viridian "
         "Gym, the Rocket Hideout) carry the player to a stop tile; a current in the water (Seafoam Islands) pushes "
         "while surfing. Warp tiles (Silph Co., Saffron Gym) send the player to another tile; the statues of the "
-        "Pokemon Mansion are switches that open and shut its gates. An elevator: face the panel by the wall, "
-        "press A, pick the floor; the Rocket Hideout's needs the LIFT KEY.\n"
+        "Pokemon Mansion are switches that open and shut its gates. An elevator is a small room, black all "
+        "around: walk in and call elevator; the Rocket Hideout's needs the LIFT KEY.\n"
         "- Kanto: Pallet Town, Route 1 north to Viridian City; Route 2 north through Viridian Forest to Pewter "
         "City; Route 3 east, Mt. Moon, Route 4 to Cerulean City. From Cerulean: north Route 24 (Nugget Bridge) "
         "and Route 25 to Bill's house; east Route 9, Route 10 and Rock Tunnel south to Lavender Town; south "
@@ -506,6 +578,13 @@ std::vector<PlayTool> claude_plays_tools(bool allow_save){
     }
     return tools;
 }
+
+//  What use_hm, teach_hm, fly_to and push_boulder do, with the buttons: for a
+//  language that they do not read.
+const char* const HM_BY_HAND =
+    "face what is in the way, press A and answer YES; walk into a boulder to push it (after STRENGTH); FLY and "
+    "FLASH are at the top of the Pokemon's own list in the party menu (START); an HM is taught from the TM CASE, in "
+    "the KEY ITEMS of the bag.";
 
 std::string claude_plays_instructions(
     bool allow_save, bool external, const ClaudeRules& rules, Language language, bool emulator
@@ -533,6 +612,7 @@ std::string claude_plays_instructions(
         "The overworld is a grid of tiles with the player in the middle of the picture.\n"
         "- Let the program do by itself what it can, without a token: battle fights a whole battle, "
         "advance_text gets through text and scenes, walk takes several steps and fights what comes on the way, "
+        "use_hm, teach_hm, fly_to, elevator and push_boulder do in one call what takes 20 presses and more, "
         "close_menus gets back to the overworld. Use press for everything else, several buttons in one call "
         "when you are sure of them.\n"
         + (english
@@ -540,7 +620,10 @@ std::string claude_plays_instructions(
             : "- The game is the " + language_name + " one. The program's own reading of the screen (after "
               "\"Screen:\") and its routines were made for the English game: what it reads may be wrong or "
               "missing, so look at a picture whenever a result is unclear. The menus and questions are in " +
-              language_name + "; YES is the first choice of a question, NO the second.\n")
+              language_name + "; YES is the first choice of a question, NO the second.\n" +
+              (story_language_supported(language) ? std::string() :
+                "- use_hm, teach_hm, fly_to and push_boulder read the game, and only the English and the Spanish one. "
+                "In this one do it yourself: " + std::string(HM_BY_HAND) + "\n"))
         + std::string(external
             ? ""
             : "- The program starts the conversation over now and then to save tokens. Only your notes and the "
@@ -641,6 +724,8 @@ struct Session{
     //  Of a scene whose routine gave up: what was said until then.
     std::string heard_so_far;
     SessionRecord record;
+    //  For the routines with HM moves (PokemonFRLG_ClaudeRoutines.h).
+    ClaudeFieldState field;
 
     void show(const std::string& text, Color color = COLOR_WHITE) const{
         if (overlay){
@@ -666,6 +751,9 @@ struct Outcome{
     //  Something came of it, also where the screen is as before afterwards: a
     //  battle that is over, a text that was read, a healed party, a saved game.
     bool worked = false;
+    //  Of a routine: what it did, for the trail ("CUT up", "5F"). Also where it
+    //  is an error, if something was done.
+    std::string did;
 
     static Outcome error(std::string why){
         Outcome outcome;
@@ -842,6 +930,7 @@ std::string after_battle(Session& session, StoryBattleResult result){
     case StoryBattleResult::RAN:            session.record.ran++; break;
     case StoryBattleResult::LOST:
         session.record.lost++;
+        session.field.new_map();
         //  The party was healed on the way.
         party_was_healed(session);
         break;
@@ -874,18 +963,19 @@ std::string after_battle(Session& session, StoryBattleResult result){
     return text;
 }
 
+//  "up" and so on. DPAD_NONE: none of them.
+DpadPosition direction_named(const std::string& name){
+    return
+        name == "up" ? DPAD_UP :
+        name == "down" ? DPAD_DOWN :
+        name == "left" ? DPAD_LEFT :
+        name == "right" ? DPAD_RIGHT : DPAD_NONE;
+}
+
 Outcome walk(Session& session, const JsonObject& input){
     const std::string name = input.get_string_default("direction");
-    DpadPosition direction;
-    if (name == "up"){
-        direction = DPAD_UP;
-    }else if (name == "down"){
-        direction = DPAD_DOWN;
-    }else if (name == "left"){
-        direction = DPAD_LEFT;
-    }else if (name == "right"){
-        direction = DPAD_RIGHT;
-    }else{
+    const DpadPosition direction = direction_named(name);
+    if (direction == DPAD_NONE){
         return Outcome::error("\"direction\" has to be up, down, left or right.");
     }
     const int steps = (int)integer_between(input, "steps", 1, 1, 20);
@@ -894,13 +984,14 @@ Outcome walk(Session& session, const JsonObject& input){
     if (before.busy){
         return Outcome::error("The player cannot walk now. Deal with what is on the screen first.");
     }
+    session.field.surfing = input.get_boolean_default("surfing", session.field.surfing);
     Outcome outcome;
     int made = 0;
     for (; made < steps; made++){
         const uint64_t false_battles = session.rt.false_battles;
         bool moved = true;
         const StoryBattleResult result = story_checked_step(
-            session.rt, direction, false, false, StoryBattleKind::WILD,
+            session.rt, direction, session.field.surfing, false, StoryBattleKind::WILD,
             "AI Plays", false, &moved
         );
         if (!moved){
@@ -919,7 +1010,10 @@ Outcome walk(Session& session, const JsonObject& input){
             //  Something came that looked like a battle, and was none: the
             //  black screen of a door, stairs or a ladder, or the text of a
             //  scene. The steps that are left were meant for before that.
+            //  (Surfing or not stays: a REPEL that ran out says so on the water,
+            //  too, and it is asked with the next walk.)
             session.rt.facing = DPAD_NONE;
+            session.field.strength = false;
             outcome.text = "Walked " + std::to_string(made + 1) + " of " + std::to_string(steps) + " steps " +
                 name + ", then the screen went black or a text came up, and no battle: a door, stairs or a ladder "
                 "onto another map, or a scene or someone who talks. The other steps were not taken. Look before "
@@ -1025,6 +1119,100 @@ Outcome advance_text(Session& session, const JsonObject& input){
     return outcome;
 }
 
+//  What one of the routines below is asked for, for the trail: "CUT up".
+std::string asked_of_routine(const PlayCall& call, const JsonObject& input){
+    const auto words = [&](const char* name){
+        return one_line(input.get_string_default(name), 20);
+    };
+    if (call.name == "use_hm"){
+        const std::string direction = words("direction");
+        return words("move") + (direction.empty() ? "" : " " + direction);
+    }
+    if (call.name == "teach_hm"){
+        return words("move") + " to party slot " + std::to_string(input.get_integer_default("slot", 0));
+    }
+    if (call.name == "fly_to"){
+        return words("place");
+    }
+    if (call.name == "elevator"){
+        return words("floor");
+    }
+    if (call.name == "push_boulder"){
+        return words("direction") + " " + std::to_string(input.get_integer_default("tiles", 1));
+    }
+    return std::string();
+}
+
+//  The routines of PokemonFRLG_ClaudeRoutines.h. False: "call" is none of
+//  them.
+bool field_routine(Session& session, const PlayCall& call, const JsonObject& input, Outcome& outcome){
+    const std::string move = input.get_string_default("move");
+    const DpadPosition direction = direction_named(input.get_string_default("direction"));
+    std::function<ClaudeRoutineResult()> routine;
+    if (call.name == "use_hm"){
+        routine = [&]{ return claude_use_hm(session.rt, session.field, move, direction); };
+    }else if (call.name == "teach_hm"){
+        const int slot = (int)integer_between(input, "slot", 0, 0, 100);
+        //  A name, or a place: some AIs write that as a number.
+        const JsonValue* const forget = input.get_value("forget");
+        const std::string old_move = forget != nullptr && forget->is_integer()
+            ? std::to_string(input.get_integer_default("forget"))
+            : trimmed(input.get_string_default("forget"));
+        routine = [&, slot, old_move]{ return claude_teach_hm(session.rt, session.field, move, slot, old_move); };
+    }else if (call.name == "fly_to"){
+        routine = [&]{ return claude_fly_to(session.rt, session.field, input.get_string_default("place")); };
+    }else if (call.name == "elevator"){
+        routine = [&]{ return claude_elevator(session.rt, session.field, input.get_string_default("floor")); };
+    }else if (call.name == "push_boulder"){
+        const int tiles = (int)integer_between(input, "tiles", 1, 1, 10);
+        routine = [&, tiles]{ return claude_push_boulder(session.rt, session.field, direction, tiles); };
+    }else{
+        return false;
+    }
+    //  They look for words of the game: what the question is about, the HM's
+    //  name, who knows FLY. The elevator reads no words.
+    if (call.name != "elevator" && session.language != Language::None && !story_language_supported(session.language)){
+        outcome = Outcome::error(
+            std::string("This tool reads the English and the Spanish game only. Nothing was done. Do it yourself: ") + HM_BY_HAND
+        );
+        return true;
+    }
+    if (read_screen(session.rt).busy){
+        outcome = Outcome::error("That works from the overworld only. Deal with what is on the screen first.");
+        return true;
+    }
+    //  A YES is held against the rules, as with press and advance_text.
+    session.field.refusal = [&]{
+        const std::string why = rule_refusal(
+            read_for_rules(session.rt, session.language), RulePress::CONFIRM,
+            session.allow_save, session.rules, session.language
+        );
+        if (!why.empty()){
+            session.env.log("AI Plays: a YES refused: " + why, COLOR_ORANGE);
+            session.show("Not allowed: " + why, COLOR_ORANGE);
+        }
+        return why;
+    };
+    if (call.name == "push_boulder" || (call.name == "use_hm" && move != "FLASH")){
+        //  These begin with the D-pad and A. In the bag, a list or a PC, which
+        //  the program does not know from the overworld, that picks something.
+        //  (The other ones begin with a look for the start menu or the room.)
+        story_back_to_overworld(session.rt, "AI Plays");
+    }
+    const ClaudeRoutineResult result = routine();
+    outcome.text = result.text;
+    outcome.is_error = result.is_error;
+    //  (Also where the screen is as it was: a move that was taught, a flight to
+    //  the town the player is in, a boulder that is one tile further.)
+    outcome.worked = result.worked || result.battle;
+    session.news |= result.worked && call.name == "teach_hm";
+    if (result.battle){
+        outcome.text += std::string(" ") + battle_text(*result.battle) + after_battle(session, *result.battle);
+    }
+    outcome.did = !result.did.empty() ? result.did : result.worked ? asked_of_routine(call, input) : std::string();
+    return true;
+}
+
 Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input){
     Outcome outcome;
     if (call.name == "look"){
@@ -1041,6 +1229,9 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
     }
     if (call.name == "advance_text"){
         return advance_text(session, input);
+    }
+    if (field_routine(session, call, input, outcome)){
+        return outcome;
     }
     if (call.name == "close_menus"){
         story_back_to_overworld(session.rt, "AI Plays");
@@ -1099,7 +1290,7 @@ PlayResult run_call(Session& session, const PlayCall& call){
         if (session.trail == nullptr || call.name == "look" || call.name == "wait"){
             return;
         }
-        if (!broken_off && outcome.is_error && outcome.pressed.empty()){
+        if (!broken_off && outcome.is_error && outcome.pressed.empty() && outcome.did.empty()){
             return;
         }
         std::string line = call.name;
@@ -1120,7 +1311,10 @@ PlayResult run_call(Session& session, const PlayCall& call){
             }
             line += " (not known how many of them)";
         }else if (broken_off){
-            line += " (broken off)";
+            const std::string asked = asked_of_routine(call, input);
+            line += (asked.empty() ? "" : " " + asked) + " (broken off, not known how far)";
+        }else if (!outcome.did.empty()){
+            line += " " + one_line(outcome.did, 80);
         }
         session.trail->push_back(line);
     };
@@ -1147,6 +1341,7 @@ PlayResult run_call(Session& session, const PlayCall& call){
         );
         //  Which way the player faces is not known any more.
         session.rt.facing = DPAD_NONE;
+        session.field.strength = false;
         gave_up = true;
     }
     on_the_trail(gave_up);
@@ -1247,6 +1442,7 @@ public:
         if (m_layer == nullptr || m_takeover == nullptr){
             return run_call(m_session, call);
         }
+        after_the_user();
         ProControllerContext& action = m_layer->context();
         if (!m_takeover->start_action([&action]{ action.cancel_now(); })){
             m_session.rounds.forget();
@@ -1269,12 +1465,23 @@ public:
             m_layer->parent().throw_if_cancelled();
             m_layer->renew();
             m_session.rounds.forget();
+            after_the_user();
             return stopped();
         }
         return result;
     }
 
 private:
+    //  The user had the controller since the last action: where the player
+    //  looks and whether STRENGTH is still on is not known any more.
+    void after_the_user(){
+        const uint64_t takeovers = m_takeover->takeovers();
+        if (takeovers != m_takeovers){
+            m_takeovers = takeovers;
+            m_session.rt.facing = DPAD_NONE;
+            m_session.field.strength = false;
+        }
+    }
     static PlayResult stopped(){
         PlayResult result;
         result.is_error = true;
@@ -1287,6 +1494,7 @@ private:
     Session& m_session;
     ActionLayer* m_layer;
     Plays::Takeover* m_takeover;
+    uint64_t m_takeovers = 0;
 };
 
 //  This program for the session: its log, the lines on the video, the
@@ -1799,6 +2007,9 @@ ChatDeviationResult play_chat_deviation(
     session.allow_save = false;
     //  A detour of the chat: every rule, whatever AI Plays has.
     session.rules = ClaudeRules::all();
+    //  ... and the moves of the team stay as they are. (No step of a rescue is
+    //  about teaching one.)
+    session.field.keep_moves = true;
     session.overlay = true;
     session.external = false;
     session.enlarge = 2;
@@ -1952,8 +2163,10 @@ StoryRescueResult play_story_rescue(
 
     Session session(env, layer.context(), rt);
     session.allow_save = false;
-    //  Every rule (no releasing, selling, trading, options ...).
+    //  Every rule (no releasing, selling, trading, options ...), and the team
+    //  keeps its moves.
     session.rules = ClaudeRules::all();
+    session.field.keep_moves = true;
     session.overlay = true;
     session.external = false;
     session.enlarge = 2;
@@ -1993,6 +2206,178 @@ StoryRescueResult play_story_rescue(
     result.cost_known = usage.cost_known;
     result.for_budget = usage.for_budget(max_cost);
     context.wait_for_all_requests();
+    return result;
+}
+
+
+namespace{
+
+//  The host of a try of the AI comparison: the game's memory says how it stands.
+class TrialHost : public FrlgHost{
+public:
+    TrialHost(Session& session, const AiTrialSetup& setup)
+        : FrlgHost(session, nullptr)
+        , m_context(session.context)
+        , m_setup(setup)
+    {}
+    virtual void count(uint64_t actions, const PlayUsage& usage) override{
+        FrlgHost::count(actions, usage);
+        m_done = actions;
+    }
+    virtual std::string after_action(uint64_t, bool& reached) override{
+        if (m_setup.guard){
+            m_setup.guard();
+        }
+        switch (look(m_context)){
+        case TrialCheck::NOT_YET:
+            break;
+        case TrialCheck::SOLVED:
+            reached = true;
+            return "The game's memory says that it is done.";
+        case TrialCheck::LOST:
+            return "The game's memory says that it cannot be done any more.";
+        }
+        return std::string();
+    }
+    uint64_t actions() const{ return m_done; }
+
+    //  How it stands, and still a moment later: the game can be in the middle
+    //  of moving its data.
+    TrialCheck look(ProControllerContext& context) const{
+        if (!m_setup.look){
+            return TrialCheck::NOT_YET;
+        }
+        const TrialCheck first = m_setup.look(context);
+        if (first == TrialCheck::NOT_YET){
+            return first;
+        }
+        pbf_wait(context, 300ms);
+        context.wait_for_all_requests();
+        return m_setup.look(context) == first ? first : TrialCheck::NOT_YET;
+    }
+
+private:
+    ProControllerContext& m_context;
+    const AiTrialSetup& m_setup;
+    uint64_t m_done = 0;
+};
+
+//  No button press goes to another game than the one of the comparison.
+class TrialGame : public FrlgGame{
+public:
+    TrialGame(Session& session, ActionLayer& layer, const AiTrialSetup& setup)
+        : FrlgGame(session, &layer, nullptr)
+        , m_setup(setup)
+    {}
+    virtual PlayResult run(const PlayCall& call) override{
+        if (m_setup.guard){
+            m_setup.guard();
+        }
+        return FrlgGame::run(call);
+    }
+
+private:
+    const AiTrialSetup& m_setup;
+};
+
+}   //  namespace
+
+AiTrialResult play_ai_trial(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AiTrialSetup& setup
+){
+    using Plays::TryEnd;
+    AiTrialResult result;
+
+    //  As a rescue: in a scope of its own, that the watch cancels at the end of
+    //  its time. Every try begins the same way, whatever was played before it.
+    ProControllerContext sub(context);
+    ActionLayer layer(sub);
+    StoryRuntime rt(env.console, layer.context());
+    rt.standalone = true;
+    rt.segment_id = "AI Comparison";
+    rt.has_dex = true;
+    rt.verify_walking = true;
+    rt.save_after_heal = false;
+    rt.catch_shinies = false;
+    rt.party_order_final = true;
+    rt.overlay_notes = true;
+    story_memory_reset();
+    story_set_language(setup.language);
+
+    Session session(env, layer.context(), rt);
+    session.allow_save = false;
+    session.rules = ClaudeRules::all();
+    session.language = setup.language;
+    session.overlay = true;
+    session.external = false;
+    //  (With all the help of AI Plays.)
+    session.users_goal = true;
+    session.enlarge = 2;
+
+    TrialGame game(session, layer, setup);
+    TrialHost host(session, setup);
+    //  (The model named here is not used: "ai" goes first.)
+    PlaySession::Setup play_setup = Plays::make_setup(game, Plays::Model::HAIKU);
+    play_setup.ai = setup.ai;
+    PlaySession ai(std::move(play_setup));
+    Plays::Limits limits;
+    limits.max_actions = setup.max_actions;
+    limits.max_cost = setup.max_cost;
+    session.show(setup.title, COLOR_GREEN);
+
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point started = Clock::now();
+    bool says_done = false;
+    {
+        AIPlaysAll::Twitch::DeviationWatch watch(sub, setup.limit_ms, setup.other_game, setup.limit_ms);
+        try{
+            const Plays::Ending ending = Plays::play(host, game, ai, setup.goal, limits);
+            env.log(setup.title + ": " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            result.note = one_line(ending.words, 600);
+            result.thinking_seconds = ending.timing.thinking_seconds;
+            result.turns = ending.timing.turns;
+            says_done = ending.reached;
+            switch (ending.cause){
+            case Plays::Ending::Cause::DONE:        result.end = ending.reached ? TryEnd::WRONG_DONE : TryEnd::GAVE_UP; break;
+            case Plays::Ending::Cause::HOST:        result.end = ending.reached ? TryEnd::SOLVED : TryEnd::LOST; break;
+            case Plays::Ending::Cause::ACTIONS:     result.end = TryEnd::ACTIONS; break;
+            case Plays::Ending::Cause::COST:        result.end = TryEnd::COST; break;
+            case Plays::Ending::Cause::AI_STOPPED:  result.end = ending.reached ? TryEnd::WRONG_DONE : TryEnd::GAVE_UP; break;
+            case Plays::Ending::Cause::FAILED:      result.end = TryEnd::NOT_PLAYED; break;
+            }
+        }catch (OperationCancelledException&){
+            if (context.cancelled()){
+                throw;
+            }
+            if (setup.guard){
+                setup.guard();
+            }
+            result.end = TryEnd::TIME;
+            result.note = "The time of this try is up.";
+            env.log(setup.title + ": " + result.note, COLOR_ORANGE);
+        }
+    }
+    result.seconds = std::chrono::duration<double>(Clock::now() - started).count();
+    result.actions = host.actions();
+    //  A request that is still under way costs money as well.
+    ai.stop(context);
+    result.usage = ai.usage();
+
+    //  The game gets to rest (a text that closes, a door), and has the last word.
+    context.wait_for_all_requests();
+    pbf_wait(context, 2000ms);
+    context.wait_for_all_requests();
+    if (!setup.look){
+        if (says_done){
+            result.end = TryEnd::SOLVED;
+        }
+    }else if (result.end != TryEnd::SOLVED && result.end != TryEnd::LOST){
+        switch (host.look(context)){
+        case TrialCheck::NOT_YET:   break;
+        case TrialCheck::SOLVED:    result.end = TryEnd::SOLVED; break;
+        case TrialCheck::LOST:      result.end = TryEnd::LOST; break;
+        }
+    }
     return result;
 }
 

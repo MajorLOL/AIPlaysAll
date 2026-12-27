@@ -9,6 +9,7 @@
  */
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include "CommonFramework/Exceptions/ProgramFinishedException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -29,6 +30,7 @@
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h"
@@ -88,6 +90,20 @@ std::unique_ptr<StatsTracker> CramomaticRNG_Descriptor::make_stats() const{
     return std::unique_ptr<StatsTracker>(new Stats());
 }
 
+//  The balls as BallType_Database() in PokemonSwSh_CramomaticTable.cpp names them.
+bool is_ball_of_type(CramomaticBallType type, const std::string& ball){
+    static const std::map<CramomaticBallType, std::set<std::string>> BALLS{
+        {CramomaticBallType::Poke,      {"poke-ball"}},
+        {CramomaticBallType::Great,     {"great-ball"}},
+        {CramomaticBallType::Shop1,     {"ultra-ball", "net-ball", "dusk-ball", "premier-ball"}},
+        {CramomaticBallType::Shop2,     {"repeat-ball", "dive-ball", "quick-ball", "nest-ball", "heal-ball", "timer-ball", "luxury-ball"}},
+        {CramomaticBallType::Apricorn,  {"level-ball", "lure-ball", "moon-ball", "friend-ball", "love-ball", "fast-ball", "heavy-ball"}},
+        {CramomaticBallType::Safari,    {"safari-ball"}},
+        {CramomaticBallType::Sport,     {"sport-ball"}},
+    };
+    return BALLS.at(type).contains(ball);
+}
+
 CramomaticRNG::CramomaticRNG()
     : LANGUAGE(
         "<b>Game Language:</b><br>Required to read the ball received.",
@@ -104,6 +120,14 @@ CramomaticRNG::CramomaticRNG()
         "<b>Secondary Apricorns:</b><br>Number of Apricorns in the slot below the selected one.",
         LockMode::LOCK_WHILE_RUNNING,
         0
+    )
+    , COUNT_NPCS(
+        "<b>Count the NPCs:</b><br>"
+        "The program counts them itself at the start, which takes about two minutes. How many there are depends on how "
+        "far you are in the story of the Isle of Armor. With a wrong number you get other balls than you want.<br>"
+        "If it cannot count them, it uses the number below.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
     )
     , NUM_NPCS(
         "<b>NPCs:</b><br>Number of NPCs in the dojo, including " + STRING_POKEMON + ".",
@@ -170,6 +194,7 @@ CramomaticRNG::CramomaticRNG()
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(NUM_APRICORN_ONE);
     PA_ADD_OPTION(NUM_APRICORN_TWO);
+    PA_ADD_OPTION(COUNT_NPCS);
     PA_ADD_OPTION(NUM_NPCS);
     PA_ADD_OPTION(BALL_TABLE);
 
@@ -193,7 +218,65 @@ void CramomaticRNG::navigate_to_party(SingleSwitchProgramEnvironment& env, ProCo
     pbf_wait(context, 2000ms);
 }
 
-CramomaticTarget CramomaticRNG::calculate_target(SingleSwitchProgramEnvironment& env, Xoroshiro128PlusState state, std::vector<CramomaticSelection> selected_balls){
+std::optional<uint8_t> CramomaticRNG::count_npcs_from_party(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, Xoroshiro128Plus& rng
+){
+    const uint8_t MAX_NPCS = 40;    //  Players counted 21, 22 and 23.
+    const size_t MAX_CHECKS = 5;
+    const size_t NEEDED = 2;
+
+    env.log("Counting the NPCs.");
+    env.console.overlay().add_log("Counting the NPCs", COLOR_WHITE);
+    CramomaticRNG_Descriptor::Stats& stats = env.current_stats<CramomaticRNG_Descriptor::Stats>();
+
+    const NpcCount count = count_npcs(
+        env.logger(), rng, MAX_NPCS, MAX_CHECKS, NEEDED,
+        [&](Xoroshiro128PlusState state){
+            //  Back to the game. The NPCs use the RNG when the menu closes, and must not get the time for more.
+            context.wait_for_all_requests();
+            YCommIconWatcher y_comm_icon;
+            const int ret = run_until<ProControllerContext>(
+                env.console, context,
+                [](ProControllerContext& context2){
+                    pbf_mash_button(context2, BUTTON_B, 10000ms);
+                },
+                { {y_comm_icon} }
+            );
+            if (ret != 0){
+                //  The menu may have been closed for seconds: such a check says nothing.
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::SEND_ERROR_REPORT,
+                    "Cannot detect the Y-Comm icon.",
+                    env.console
+                );
+            }
+            context.wait_for(300ms);
+
+            navigate_to_party(env, context);
+            context.wait_for_all_requests();
+            const std::pair<Xoroshiro128PlusState, uint64_t> found = refind_rng_state_and_animations(
+                env.console, context, state, 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES
+            );
+            stats.reads++;
+            env.update_stats();
+            return found;
+        }
+    );
+    if (count.npcs){
+        const std::string text = "There are " + std::to_string(*count.npcs) + " NPCs.";
+        env.log(text, COLOR_BLUE);
+        env.console.overlay().add_log(text, COLOR_WHITE);
+    }else{
+        env.log(
+            "Could not count the NPCs: no number up to " + std::to_string(MAX_NPCS) + " fitted " + std::to_string(NEEDED)
+            + " times in " + std::to_string(count.checks) + " checks.",
+            COLOR_RED
+        );
+    }
+    return count.npcs;
+}
+
+CramomaticTarget CramomaticRNG::calculate_target(SingleSwitchProgramEnvironment& env, Xoroshiro128PlusState state, uint8_t num_npcs, std::vector<CramomaticSelection> selected_balls){
     Xoroshiro128Plus rng(state);
     size_t advances = 0;
     uint16_t priority_advances = 0;
@@ -209,7 +292,7 @@ CramomaticTarget CramomaticRNG::calculate_target(SingleSwitchProgramEnvironment&
     // priority_advances only starts counting up after the first good result is found
     while (priority_advances <= MAX_PRIORITY_ADVANCES){
         // calculate the result for the current temp_rng state
-        Xoroshiro128PlusState temp_state = predict_state_after_menu_close(rng.get_state(), NUM_NPCS);
+        Xoroshiro128PlusState temp_state = predict_state_after_menu_close(rng.get_state(), num_npcs);
         Xoroshiro128Plus temp_rng(temp_state);
 
 
@@ -453,6 +536,13 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
     }
 
+    uint8_t num_npcs = NUM_NPCS;
+    bool npcs_counted = !COUNT_NPCS;
+    bool npcs_doubted = false;  //  Counted again because the balls are wrong.
+    uint8_t count_errors = 0;   //  In a row.
+    const uint8_t MAX_COUNT_ERRORS = 2;
+    uint8_t wrong_balls = 0;    //  In a row.
+
     size_t iteration = 0;
     uint16_t state_errors = 0;
     uint16_t apricorn_selection_errors = 0;
@@ -519,7 +609,43 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
             continue;
         }
 
-        CramomaticTarget target = calculate_target(env, rng.get_state(), BALL_TABLE.selected_balls());
+        if (!npcs_counted){
+            try{
+                const std::optional<uint8_t> count = count_npcs_from_party(env, context, rng);
+                if (npcs_doubted && (!count || *count == num_npcs)){
+                    const std::string message =
+                        "The balls are not the ones that were predicted, and counting the NPCs again did not help: "
+                        + (count ? "there are " + std::to_string(*count) + " again" : std::string("no number fits"))
+                        + ". Stop the program if the balls stay wrong. Each try costs apricorns.";
+                    env.log(message, COLOR_RED);
+                    send_program_recoverable_error_notification(env, NOTIFICATION_ERROR_RECOVERABLE, message);
+                }
+                num_npcs = count.value_or(NUM_NPCS);
+                npcs_counted = true;
+                npcs_doubted = false;
+                count_errors = 0;
+            }catch (OperationFailedExceptionWithScreenshot& e){
+                stats.errors++;
+                env.update_stats();
+                //  Most likely the state was read wrong, so the count starts again with a new one.
+                count_errors++;
+                npcs_counted = count_errors >= MAX_COUNT_ERRORS;
+                env.log(
+                    "The RNG state was lost while the NPCs were counted. It will be read again. "
+                    + (npcs_counted
+                        ? "The number of NPCs stays " + std::to_string(num_npcs) + "."
+                        : std::string("Then the NPCs are counted again.")),
+                    COLOR_RED
+                );
+                e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
+                recover_from_wrong_state(env, context);
+                is_state_valid = false;
+                continue;
+            }
+        }
+
+        env.log("Number of NPCs: " + std::to_string(num_npcs));
+        CramomaticTarget target = calculate_target(env, rng.get_state(), num_npcs, BALL_TABLE.selected_balls());
         bool sport = target.ball_type == CramomaticBallType::Sport;
         env.console.log("Needed advances: " + std::to_string(target.needed_advances));
         num_apricorn_one -= sport ? 2 : 4;
@@ -572,6 +698,35 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         iter = RARE_BALLS.find(result.second);
         if (iter != RARE_BALLS.end()){
             stats.sport_safari_balls++;
+        }
+
+        //  The wrong ball now and then can be a press that was lost. Twice in a row is not.
+        if (!result.second.empty()){
+            if (is_ball_of_type(target.ball_type, result.second)){
+                wrong_balls = 0;
+            }else{
+                wrong_balls++;
+                env.log("This is not the ball that was predicted: " + result.second + ".", COLOR_ORANGE);
+            }
+            if (wrong_balls >= 2){
+                wrong_balls = 0;
+                const std::string message =
+                    "Twice in a row the ball was not the one that was predicted. The number of NPCs, "
+                    + std::to_string(num_npcs) + ", is probably not right. ";
+                if (COUNT_NPCS && count_errors < MAX_COUNT_ERRORS){
+                    npcs_counted = false;
+                    npcs_doubted = true;
+                    env.log(message + "They will be counted again.", COLOR_RED);
+                }else{
+                    const std::string advice = COUNT_NPCS
+                        ? "The program could not count them. Count them yourself and set the option NPCs."
+                        : "Turn on the option Count the NPCs.";
+                    env.log(message + advice, COLOR_RED);
+                    send_program_recoverable_error_notification(
+                        env, NOTIFICATION_ERROR_RECOVERABLE, message + advice
+                    );
+                }
+            }
         }
 
         //  Out of apricorns.

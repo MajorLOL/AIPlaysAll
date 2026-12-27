@@ -1,0 +1,59 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.01",
+    "title": "Leave Turffield for Route 5 and battle the interviewer",
+    "metadata": {
+      "notes": "Starts in Turffield Stadium's lobby after Milo's battle, where 04.11 saves. South out of the lobby, where the map shows the next goal (cross Route 5 to Hulbury); south from the doors down to the town's road, east along its south fence past the Pokémon Center and out onto Route 5, where an interviewer and her cameraman stop the player for a battle. Ends in control on Route 5 after that battle.",
+      "source": "GamePilot 05.01-route-5-interview"
+    },
+    "events": [
+      {
+        "id": "leave_lobby",
+        "action": "walk",
+        "why": "South along the lobby's green carpet and out of the stadium's doors.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "close_map",
+        "action": "mash_until_overworld",
+        "why": "A through the map that shows the next goal, until control returns at the stadium's doors.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_road",
+        "action": "walk",
+        "why": "South from the doors down the path to the town's road, then east along the road's south fence past the Pokémon Center, south of the hiker who wanders by the flower cart. It ends on time.",
+        "args": {
+          "legs": [[180, 6000], [100, 8000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_interviewer",
+        "action": "walk_clearing_battles",
+        "why": "East along the road out onto Route 5 until the interviewer stops the player.",
+        "args": {
+          "legs": [[90, 14000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "interview_battle",
+        "action": "mash_until_overworld",
+        "why": "A through the interview and its battle.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

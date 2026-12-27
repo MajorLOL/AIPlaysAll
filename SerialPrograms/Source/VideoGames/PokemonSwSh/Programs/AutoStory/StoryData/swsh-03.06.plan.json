@@ -1,0 +1,98 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.06",
+    "title": "Sign up for the Gym Challenge at Motostoke Stadium",
+    "metadata": {
+      "notes": "Starts on Motostoke's lift where 03.05 saves, after Leon's scene. A step north into the lift's rail takes it up to the stadium's tier; Hop meets the player at the stadium's door, then inside the desk signs them up (Bede, Rose, a uniform number); out again, a League staff member points them to the Budew Drop Inn. Ends outside the stadium's door, evening.",
+      "source": "GamePilot 03.06-gym-challenge-sign-up"
+    },
+    "events": [
+      {
+        "id": "ride_lift_up",
+        "action": "walk",
+        "why": "A step north into the lift's rail, from where Leon's scene leaves the player, takes the lift up.",
+        "args": {
+          "legs": [[0, 800]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_to_stadium",
+        "action": "walk",
+        "why": "After the lift's ride (the X menu that checks control will not open until it stops, about 8 s), north to the stadium's door, where Hop's \"You made it, too?\" stops the walk.",
+        "args": {
+          "legs": [[0, 7000]],
+          "end": "dialog",
+          "wait_first_ms": 8000
+        }
+      },
+      {
+        "id": "hop_at_door",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's talk; he goes in first.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "enter_stadium",
+        "action": "walk",
+        "why": "North into the stadium's door, which starts a wide shot of the player going in; its fade comes seconds after the step, so the walk ends with the step and sign_up's A presses wait the shot out (a missed door leaves no keypad, and sign_up fails).",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "sign_up",
+        "action": "enter_uniform_number",
+        "why": "A through Hop in the lobby, Bede at the desk and the sign-up talk until the uniform number keypad; a 1, then + to accept."
+      },
+      {
+        "id": "after_sign_up",
+        "action": "mash_until_overworld",
+        "why": "A through the Challenge Band and the rest of the desk's talk.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "leave_stadium",
+        "action": "walk",
+        "why": "South across the lobby and out of the door, to its black fade.",
+        "args": {
+          "legs": [[180, 6000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade and Motostoke's name card.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_staff",
+        "action": "walk",
+        "why": "South from the door until the League staff member's \"You must be Challenger ...\".",
+        "args": {
+          "legs": [[180, 3000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "staff_scene",
+        "action": "mash_until_overworld",
+        "why": "A through the staff member pointing at the Budew Drop Inn.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

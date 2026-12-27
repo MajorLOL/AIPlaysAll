@@ -59,7 +59,13 @@ LegImages render_images(
 //  frlg_storygen gen-maps: PokemonFRLG_AutoStoryMapsData.h, how bright each
 //  quarter of each tile of each map is (AutoStoryPlace looks with it where the
 //  player stands). "summary": a line for the console.
-std::string maps_header(const std::string& decomp_root, std::string& summary);
+//  With Game::EMERALD: PokemonRSE_AutoStoryMapsData.h, of pret/pokeemerald.
+//  "story_json" not empty: only the maps that story goes over, and the ones
+//  that join on to them.
+std::string maps_header(
+    const std::string& decomp_root, std::string& summary,
+    Game game = Game::FRLG, const std::string& story_json = ""
+);
 
 //  start_positions.py: frlg_storygen start-positions <story.json> <pokefirered> <guide_dir>
 //  [CHARMANDER] [--images-url URL]

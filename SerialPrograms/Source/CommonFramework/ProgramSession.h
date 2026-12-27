@@ -108,6 +108,10 @@ public:
     //  an error. Thread-safe.
     std::string last_error() const;
 
+    //  AIPlaysAll: the last run was ended with stop_program() (Stop), not by the
+    //  program itself or an error. False while it has not run. Thread-safe.
+    bool was_stopped() const{ return m_was_stopped.load(std::memory_order_acquire); }
+
 
 public:
     //  Program Control
@@ -176,6 +180,7 @@ private:
     //  AIPlaysAll: see last_error(). Its own lock: m_lock can be held a while.
     mutable Mutex m_last_error_lock;
     std::string m_last_error;
+    std::atomic<bool> m_was_stopped{false};
 
     std::atomic<WallClock> m_last_state_change;
     std::atomic<ProgramState> m_state;

@@ -13,6 +13,8 @@
 #ifndef PokemonAutomation_AIPlaysAll_Assistant_AiService_H
 #define PokemonAutomation_AIPlaysAll_Assistant_AiService_H
 
+#include <QString>
+
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace Assistant{

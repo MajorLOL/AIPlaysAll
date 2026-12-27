@@ -1,0 +1,219 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.08",
+    "title": "Press the Hulbury Gym mission's first switches",
+    "metadata": {
+      "notes": "Starts beside Julia on the Hulbury Gym mission's first switch platform after her battle, where 05.07 saves. Presses red, yellow, then red again, each from right in front of its plate. Every approach starts from a fixed point (an edge, a waterfall or the switch's pillar) and walks straight legs; the gym's camera turns as the player walks, so legs are timed without the stall check. After the presses: east, north and west to the platform's edges, then up the stairs. Ends at the top of those stairs, before Heather.",
+      "source": "GamePilot 05.08-hulbury-gym-first-switches"
+    },
+    "events": [
+      {
+        "id": "to_red_pad",
+        "action": "walk",
+        "why": "North past Julia onto the red pad at the platform's north edge, which the waterfall covers.",
+        "args": {
+          "legs": [[0, 1000], [90, 300], [0, 1000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_red_switch_side",
+        "action": "walk",
+        "why": "East along the north edge until the red switch's pillar stops the player.",
+        "args": {
+          "legs": [[90, 2000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "below_red_switch",
+        "action": "walk",
+        "why": "South off the edge and east under the red switch.",
+        "args": {
+          "legs": [[180, 600], [90, 350]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "at_red_switch",
+        "action": "walk",
+        "why": "North into the red switch's plate, so the player stands right in front of it.",
+        "args": {
+          "legs": [[0, 1000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "press_red",
+        "action": "press_switch",
+        "why": "The red switch moves the waterfall off the red pad by Julia onto the red grate east of the switch.",
+        "args": {
+          "heading": 90,
+          "step_ms": 60,
+          "tries": 5
+        }
+      },
+      {
+        "id": "to_yellow_walkway",
+        "action": "walk",
+        "why": "South off the switch, west to the red pad and north up the walkway behind it until its edge stops the player west of the yellow switch.",
+        "args": {
+          "legs": [[180, 300], [270, 300], [0, 1200]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "past_yellow_switch",
+        "action": "walk",
+        "why": "South off the edge and east past the yellow switch's column.",
+        "args": {
+          "legs": [[180, 300], [90, 250]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "beside_yellow_edge",
+        "action": "walk",
+        "why": "North to the edge east of the yellow switch.",
+        "args": {
+          "legs": [[0, 800]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "beside_yellow_switch",
+        "action": "walk",
+        "why": "West into the yellow switch's pillar: a fixed point beside it.",
+        "args": {
+          "legs": [[270, 300]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "below_yellow_switch",
+        "action": "walk",
+        "why": "South off the edge and west under the yellow switch.",
+        "args": {
+          "legs": [[180, 300], [270, 130]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "at_yellow_switch",
+        "action": "walk",
+        "why": "North into the yellow switch's plate.",
+        "args": {
+          "legs": [[0, 800]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "press_yellow",
+        "action": "press_switch",
+        "why": "The yellow switch moves the waterfall at the top of the first stairs onto the yellow grate behind the switch.",
+        "args": {
+          "heading": 90,
+          "step_ms": 60,
+          "tries": 5
+        }
+      },
+      {
+        "id": "to_red_waterfall",
+        "action": "walk",
+        "why": "South down the walkway onto the platform, then east until the waterfall on the red grate east of the red switch stops the player.",
+        "args": {
+          "legs": [[180, 1500], [90, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_north_edge_east",
+        "action": "walk",
+        "why": "North until the platform's north edge stops the player.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "beside_red_switch",
+        "action": "walk",
+        "why": "West along the north edge until the red switch's pillar stops the player.",
+        "args": {
+          "legs": [[270, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "below_red_switch_again",
+        "action": "walk",
+        "why": "South off the edge and west under the red switch; press_switch walks the last step north onto its plate. The west leg runs short or long by about a step, so the press sweeps.",
+        "args": {
+          "legs": [[180, 400], [270, 200]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "press_red_again",
+        "action": "press_switch",
+        "why": "The red switch moves the waterfall off the red grate east of it, opening the way east.",
+        "args": {
+          "heading": 270,
+          "step_ms": 100,
+          "tries": 5
+        }
+      },
+      {
+        "id": "to_east_edge",
+        "action": "walk",
+        "why": "South off the plate and east across the red grate until the platform's east edge stops the player.",
+        "args": {
+          "legs": [[180, 300], [90, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "across_yellow_grate",
+        "action": "walk",
+        "why": "North across the yellow grate until the platform's north edge stops the player.",
+        "args": {
+          "legs": [[0, 2000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_west_edge",
+        "action": "walk",
+        "why": "West along the north edge until the platform's west end stops the player, just west of the stairs.",
+        "args": {
+          "legs": [[270, 1600]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "up_stairs",
+        "action": "walk",
+        "why": "East onto the middle of the stairs (they span about 150 to 550 ms east of the west end) and up them to the platform above.",
+        "args": {
+          "legs": [[90, 350], [0, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -429,11 +429,12 @@ inline std::string story_rescue_step(const StoryScript& script, const StoryStep&
         return std::string("press A on the panel of the elevator and pick the floor (") +
             (rows == 0 ? std::string("the cursor is on it already")
                 : std::to_string(std::abs(rows)) + (rows > 0 ? " times DOWN" : " times UP") + " from where the cursor opens") +
-            ")";
+            "). By hand, not with the tool elevator: that one walks out as well, and the player has to stay inside";
     }
     case StepType::PUSH:
-        return std::string("push the boulder ") + story_dpad_word(step.dir) + ": walk " + story_dpad_word(step.dir) +
-            " into it (it needs STRENGTH, used once on this map: face a boulder, press A, YES)";
+        return std::string("push the boulder ") + story_dpad_word(step.dir) + " one tile: push_boulder " +
+            story_dpad_word(step.dir) + ", tiles 1 (it uses STRENGTH where that is not on yet, and the player stays on "
+            "its tile). Not with walk: that one also steps after it";
     case StepType::FIELD_MOVE:
         return "use " + text + ": face " + story_dpad_word(step.dir) + ", then START, POKeMON, the one that knows " + text +
             ", " + text + " (pressing A there does not ask for it)";

@@ -231,6 +231,41 @@ std::vector<uint8_t> possible_npc_counts(
     return counts;
 }
 
+NpcCount count_npcs(
+    Logger& logger,
+    Xoroshiro128Plus& rng,
+    uint8_t max_npcs, size_t max_checks, size_t needed,
+    const std::function<std::pair<Xoroshiro128PlusState, uint64_t>(Xoroshiro128PlusState)>& reopen_party
+){
+    NpcCount ret;
+    std::vector<size_t> fits((size_t)max_npcs + 1, 0);
+    while (ret.checks < max_checks){
+        const Xoroshiro128PlusState before = rng.get_state();
+        const std::pair<Xoroshiro128PlusState, uint64_t> after = reopen_party(before);
+        rng.state = after.first;
+        ret.checks++;
+
+        std::string numbers;
+        for (uint8_t npcs : possible_npc_counts(before, after.first, after.second, max_npcs)){
+            fits[npcs]++;
+            numbers += (numbers.empty() ? "" : " or ") + std::to_string(npcs);
+        }
+        if (numbers.empty()){
+            ret.unexplained++;
+            logger.log("NPC check " + std::to_string(ret.checks) + ": no number up to " + std::to_string(max_npcs) + " fits.", COLOR_RED);
+            continue;
+        }
+        logger.log("NPC check " + std::to_string(ret.checks) + ": " + numbers);
+
+        const auto best = std::max_element(fits.begin(), fits.end());
+        if (*best >= needed && std::count(fits.begin(), fits.end(), *best) == 1){
+            ret.npcs = (uint8_t)(best - fits.begin());
+            break;
+        }
+    }
+    return ret;
+}
+
 
 }
 }

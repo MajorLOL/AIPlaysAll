@@ -23,6 +23,7 @@
 
 #include <stdint.h>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,9 @@ class ImageViewRGB32;
 
 namespace AIPlaysAll{
 namespace Assistant{
+
+//  Assistant_AiService.h, which has Qt.
+enum class AiService;
 
 
 //  Something the program can do for Claude.
@@ -153,11 +157,47 @@ std::string look_area_names();
 std::string look_picture(const ImageViewRGB32& frame, const LookArea& area, int width, int* picture_width = nullptr, int* picture_height = nullptr);
 
 
+//  One AI, by its service and its model: for a program that lets several of
+//  them play, whichever the user chose for what plays.
+struct PlayAi{
+    //  (The first one: Claude.)
+    AiService service{};
+    //  As the service names it ("claude-haiku-5-5", "openai/gpt-6.2-sol").
+    //  Empty: the one that the settings have for that service (not for Claude).
+    std::string model;
+
+    bool operator==(const PlayAi& other) const = default;
+};
+
+//  What the program knows of such an AI.
+struct PlayAiFacts{
+    //  With the model filled in.
+    PlayAi ai;
+    //  For the user: "Claude Haiku 5.5".
+    std::string name;
+    //  Not empty: it cannot play now, and why (for the user).
+    std::string why_not;
+
+    enum class Price{
+        FREE,       //  It runs on the user's own network, or costs nothing.
+        PLAN,       //  It uses a part of what the user's ChatGPT plan allows.
+        KNOWN,
+        UNKNOWN,
+    };
+    Price price = Price::UNKNOWN;
+    //  UNKNOWN, but what it uses is counted at the price of a model like it: a
+    //  limit on the cost holds, roughly.
+    bool estimated = false;
+};
+
+
 class PlaySession{
 public:
     struct Setup{
         //  As the API names it: "claude-haiku-5-5".
         std::string model;
+        //  This AI answers, whatever the user chose. "model" is not used then.
+        std::optional<PlayAi> ai;
         //  "low", "medium", "high". Empty: the model's own.
         std::string effort = "low";
         //  Claude's instructions and tools: the same for the whole session.
@@ -179,6 +219,11 @@ public:
     //  other AI that the user chose. For the log. Throws like the one above.
     static std::string who_answers(CancellableScope& scope, const std::string& model);
 
+    //  What is known of that AI, and whether it can play (with pictures of the
+    //  game). It may ask the service for its list of models first, which costs
+    //  nothing. Throws like the ones above.
+    static PlayAiFacts look_up(CancellableScope& scope, const PlayAi& ai);
+
     explicit PlaySession(Setup setup);
     ~PlaySession();
     PlaySession(const PlaySession&) = delete;
@@ -197,6 +242,9 @@ public:
     PlayEvent wait(CancellableScope& scope);
     //  What came of the call that wait() handed out.
     void finish(const PlayCall& call, PlayResult result);
+    //  Breaks off the request that is under way, if there is one, and counts
+    //  what it used in usage(). Throws as "scope" does.
+    void stop(CancellableScope& scope);
 
     PlayUsage usage() const;
 

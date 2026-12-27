@@ -1,0 +1,23 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.01",
+    "title": "Put the strong team in Box 1 inside the Wild Area Station",
+    "metadata": {
+      "notes": "Starts inside the Wild Area Station where 02.02 saves, with the party Starmie 65, Slowpoke 12, Magneton 65, Sobble 11, Combusken 65 and Box 1 empty. Boxes the three level 65s so the next checkpoint can lose to the Wild Area's Onix and take the Meetup Spot's escort to Motostoke.",
+      "source": "GamePilot 03.01-deposit-team"
+    },
+    "events": [
+      {
+        "id": "deposit_level_65s",
+        "action": "deposit_party",
+        "why": "The X menu, Pokémon, R for the boxes: the strong Pokémon (the first, third and fifth of the party) go into Box 1, which leaves Slowpoke and Sobble to lose to the Onix.",
+        "args": {
+          "party_rows": [0, 2, 4]
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

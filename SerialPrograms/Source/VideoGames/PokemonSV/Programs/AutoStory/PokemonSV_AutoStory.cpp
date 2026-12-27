@@ -362,7 +362,7 @@ AutoStory::~AutoStory(){
 
 AutoStory::AutoStory()
     : LANGUAGE(
-        "<b>Game Language:</b>",
+        "<b>Game Language:</b><br>The program also chooses it for a new game.",
         PokemonSwSh::IV_READER().languages(),
         LockMode::UNLOCK_WHILE_RUNNING,
         true
@@ -450,6 +450,28 @@ AutoStory::AutoStory()
     , END_CHECKPOINT_DESCRIPTION(
         ""
     )    
+    , PLAYER_LOOK(
+        "<b>Player Look:</b><br>For a new game: 1 to 4 along the top row of the game's choices, 5 to 8 along the bottom.",
+        {
+            {PlayerLook::LOOK_1,    "look-1",   "1: Short brown hair"},
+            {PlayerLook::LOOK_2,    "look-2",   "2: Short black hair, dark skin"},
+            {PlayerLook::LOOK_3,    "look-3",   "3: Brown hair with a braid"},
+            {PlayerLook::LOOK_4,    "look-4",   "4: Black hair with a braid, dark skin"},
+            {PlayerLook::LOOK_5,    "look-5",   "5: Short blond hair"},
+            {PlayerLook::LOOK_6,    "look-6",   "6: Short brown hair, tanned skin"},
+            {PlayerLook::LOOK_7,    "look-7",   "7: Blond hair with a braid"},
+            {PlayerLook::LOOK_8,    "look-8",   "8: Brown hair with a braid, tanned skin"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        PlayerLook::LOOK_1
+    )
+    , PLAYER_NAME(
+        false,
+        "<b>Player Name:</b><br>For a new game. Letters and digits: at most 12, or 6 in Japanese, Korean and Chinese.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "Player",
+        "Player"
+    )
     , STARTERCHOICE(
         "<b>Starter " + STRING_POKEMON + ":</b>",
         {
@@ -722,6 +744,8 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(END_CHECKPOINT_MAINSTORY);
     PA_ADD_OPTION(END_CHECKPOINT_DESCRIPTION);
 
+    PA_ADD_OPTION(PLAYER_LOOK);
+    PA_ADD_OPTION(PLAYER_NAME);
     PA_ADD_OPTION(STARTERCHOICE);
 
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -778,6 +802,13 @@ void AutoStory::on_config_value_changed(void* object){
     END_CHECKPOINT_TUTORIAL.set_visibility(tutorial_checkpoints ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     START_CHECKPOINT_MAINSTORY.set_visibility(mainstory_checkpoints ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     END_CHECKPOINT_MAINSTORY.set_visibility(mainstory_checkpoints ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+
+    //  AIPlaysAll: only the start of the story makes the choices of a new game.
+    const bool new_game =
+        (tutorial_segments && get_start_segment_index() == 0) ||
+        (tutorial_checkpoints && get_start_checkpoint_index() == 0);
+    PLAYER_LOOK.set_visibility(new_game ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    PLAYER_NAME.set_visibility(new_game ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
 
     MAINSTORY_NOTE.set_visibility(STORY_SECTION == StorySection::TUTORIAL ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
     START_DESCRIPTION.set_text(start_segment_description());
@@ -862,12 +893,7 @@ void AutoStory::test_checkpoints(
     // EventNotificationOption& notif_status_update = NOTIFICATION_STATUS_UPDATE;
     // Language language = LANGUAGE;
     // StarterChoice starter_choice = STARTERCHOICE;
-    AutoStoryOptions options{
-        LANGUAGE,
-        STARTERCHOICE,
-        NOTIFICATION_STATUS_UPDATE,
-        NOTIFICATION_ERROR_RECOVERABLE
-    };
+    AutoStoryOptions options = story_options();
 
     // std::vector<std::function<void()>> checkpoint_list;
     // checkpoint_list.push_back([&](){checkpoint_00(env, context);});
@@ -1087,13 +1113,18 @@ size_t AutoStory::get_end_checkpoint_index(){
 }
 
 
-void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    AutoStoryOptions options{
+AutoStoryOptions AutoStory::story_options(){
+    return AutoStoryOptions{
         LANGUAGE,
         STARTERCHOICE,
         NOTIFICATION_STATUS_UPDATE,
-        NOTIFICATION_ERROR_RECOVERABLE
-    };    
+        NOTIFICATION_ERROR_RECOVERABLE,
+        NewGameCharacter{(size_t)PLAYER_LOOK.current_value(), PLAYER_NAME}
+    };
+}
+
+void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    AutoStoryOptions options = story_options();
 
     AutoStoryStats& stats = env.current_stats<AutoStoryStats>();
     context.wait_for_all_requests();

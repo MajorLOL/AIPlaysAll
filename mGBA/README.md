@@ -123,6 +123,39 @@ left out. The code is `AIPlaysAll_FrlgMemory.*`, written from public description
 (Bulbapedia, pret/pokefirered), not from PKHeX. Experimental: tested on made-up memory only. If an
 older `bridge.lua` is loaded, the log says so once and AI Plays goes on without it.
 
+## AI Comparison: which AI plays best
+
+*AI Comparison*, in the list of FireRed and LeafGreen, lets several AIs play the same short tasks and
+says which one plays best and which one is the cheapest. It needs the built-in mGBA with your own
+game, the controller *TCP: mGBA Link* and the Device *GBA Emulator* (the easy way, above), and an
+account or key for each AI (*AI Assistant*, *Settings*, *AI services*).
+
+- **The same beginning for everyone.** Each try starts from the same save state. *A new game* has
+  eight tasks: leave the house, get the first Pokémon, beat the rival, walk to Viridian City, heal at
+  its Pokémon Center, bring Professor Oak his parcel, catch a Pokémon, reach Pewter City. A task
+  begins where the first AI that solved the one before it ended, and that moment is kept for later
+  comparisons. *Where the game is now* is one task from the moment you press Start: heal, catch a
+  Pokémon, win a badge, or a goal in your own words.
+- **The game decides, not the AI.** The program reads in the game's memory whether a task is done. An
+  AI that says it is done when it is not, is told apart in the report. Only a goal of your own goes by
+  what the AI says. The AIs play with the help and the rules of AI Plays: for a goal of your own too,
+  they may not save, buy, sell or trade.
+- **It costs money.** The services bill each request. *Most that each try may cost* and *Most that
+  everything together may cost* hold that back, counted with the public prices. (The last request of a try
+  can go a little over it: what it costs is only known afterwards.) A round is one try of every AI, and
+  only begins when there is money left for all of them. A try of an AI of which the price is not known
+  is held back by the actions and minutes only, and counts for an equal share of the total.
+- **Luck.** The same AI does not play the same way twice. One try for each task is a first
+  impression; three say a lot more, and cost three times as much.
+- **Your own game** is set aside while the program runs and goes on where it was, also after Stop. Its
+  save is not touched.
+
+The results are in the folder `PokemonFRLG-AiComparison`, next to the program's folder `UserSettings`,
+with a folder in it for each game file: `report.html` with every try, and `results.json`. Results of
+earlier comparisons with the same game and beginnings count along, if they would have ended the same
+way with the limits of now.
+Experimental: tried with a game and AIs made for the test, not with a real FireRed or a real AI yet.
+
 ## Not yet
 
 - The FRLG programs that restart the game through the HOME menu (the RNG programs' hard reset) do not

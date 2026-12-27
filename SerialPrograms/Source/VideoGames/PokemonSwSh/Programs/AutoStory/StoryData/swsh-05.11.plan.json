@@ -1,0 +1,62 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.11",
+    "title": "Beat Lynn on the Hulbury Gym mission's third platform",
+    "metadata": {
+      "notes": "Starts at the top of the stairs above the Hulbury Gym mission's second switches, where 05.10 saves. West along the walkway to its west end, then south down the walkway there until Lynn, standing in it, stops the player and battles. Ends beside Lynn after the battle, before the third switches.",
+      "source": "GamePilot 05.11-hulbury-gym-lynn"
+    },
+    "events": [
+      {
+        "id": "to_walkway_west_end",
+        "action": "walk",
+        "why": "West along the walkway past the stairs up to the exit, until its west end stops the player.",
+        "args": {
+          "legs": [[270, 6000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_lynn",
+        "action": "walk",
+        "why": "South down the walkway until Lynn sees the player, which stops the player two steps north of her.",
+        "args": {
+          "legs": [[180, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "wait_for_lynn",
+        "action": "walk",
+        "why": "Lynn walks up to the player after a pause, with no dialog box until A, and walks back to her post if none comes; a short push south faces her.",
+        "args": {
+          "legs": [[180, 200]],
+          "end": "done",
+          "stall_check": false,
+          "wait_first_ms": 3000
+        }
+      },
+      {
+        "id": "talk_to_lynn",
+        "action": "talk_until_battle",
+        "why": "A on Lynn, facing south, until her battle starts. She arrives at a varying time and may walk back: each try's tap south faces her, or steps toward her.",
+        "args": {
+          "faces": [180, 180, 180, 180, 180]
+        }
+      },
+      {
+        "id": "lynn_battle",
+        "action": "mash_until_overworld",
+        "why": "Mash through Lynn's battle until control returns. B, not A, after the battle: the player still faces Lynn, and A would talk to her again.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

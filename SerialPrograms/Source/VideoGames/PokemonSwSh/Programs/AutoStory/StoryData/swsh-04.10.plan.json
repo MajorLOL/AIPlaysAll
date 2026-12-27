@@ -1,0 +1,42 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.10",
+    "title": "Climb out of Turffield's Gym mission into the tunnel before Milo's pitch",
+    "metadata": {
+      "notes": "Starts just south of the third pen's mat, where 04.09 saves after the bales fell. North over the mat to the hedge wall beside the steps, a step west into the steps' lane, then up the green stairs to the gym's exit, where \"Gym mission cleared!\" plays; the scene cuts to the tunnel before Milo's pitch, where control returns and the X menu opens.",
+      "source": "GamePilot 04.10-turffield-mission-end"
+    },
+    "events": [
+      {
+        "id": "to_steps_wall",
+        "action": "walk",
+        "why": "North over the third pen's mat until the hedge wall just east of the steps' lane stops the player.",
+        "args": {
+          "legs": [[0, 8000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "up_the_stairs",
+        "action": "walk",
+        "why": "A step west into the steps' lane, then north up the green stairs to the exit, until \"Gym mission cleared!\" shows.",
+        "args": {
+          "legs": [[270, 500], [0, 12000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_tunnel",
+        "action": "mash_until_overworld",
+        "why": "A through the mission's end until control returns in the tunnel before Milo's pitch.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

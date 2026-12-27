@@ -1,0 +1,165 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.12",
+    "title": "Press the Hulbury Gym mission's third switches",
+    "metadata": {
+      "notes": "Starts beside Lynn on the Hulbury Gym mission's third walkway after her battle, where 05.11 saves. Presses the yellow switch on the platform below the walkway, then the red switch at the walkway's west end and the blue switch at the east end of the red grate's row north of it, which clears the way to the exit. Ends beside the blue switch.",
+      "source": "GamePilot 05.12-hulbury-gym-third-switches"
+    },
+    "events": [
+      {
+        "id": "down_to_lower_platform",
+        "action": "walk",
+        "why": "A step east past Lynn, then south down the stairs to the platform below until the hole south of their foot stops the player.",
+        "args": {
+          "legs": [[90, 500], [180, 4000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_yellow_switch_corner",
+        "action": "walk",
+        "why": "East along the platform's north edge to its east end, south past the yellow grate and east until the platform's east edge stops the player, just south-east of the yellow switch.",
+        "args": {
+          "legs": [[90, 2000], [180, 1200], [90, 1000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "below_yellow_switch",
+        "action": "walk",
+        "why": "A step south and a short step west under the yellow switch; press_switch walks the last step north onto its plate.",
+        "args": {
+          "legs": [[180, 300], [270, 150]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "press_yellow",
+        "action": "press_switch",
+        "why": "The yellow switch drops a waterfall on this platform's yellow grate.",
+        "args": {
+          "heading": 270,
+          "step_ms": 60,
+          "tries": 5
+        }
+      },
+      {
+        "id": "to_red_grate_corner",
+        "action": "walk",
+        "why": "South off the switch, west until the platform's west edge stops the player, and north over the red grate until the platform's north edge stops the player.",
+        "args": {
+          "legs": [[180, 300], [270, 3000], [0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_stairs_foot",
+        "action": "walk",
+        "why": "East along the platform's north edge from its north-west corner to the foot of the stairs up to Lynn's walkway.",
+        "args": {
+          "legs": [[90, 950]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "up_to_strip",
+        "action": "walk",
+        "why": "North up the stairs past Lynn's walkway onto the strip north of it; the stairs' top is further south than their foot.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "back_to_lynn_walkway",
+        "action": "walk",
+        "why": "Back south off the strip onto Lynn's walkway.",
+        "args": {
+          "legs": [[180, 950]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_walkway_west_end",
+        "action": "walk",
+        "why": "West along Lynn's walkway until its west end stops the player.",
+        "args": {
+          "legs": [[270, 3500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_red_switch",
+        "action": "walk",
+        "why": "North until the north edge of the walkway's west end stops the player, then east along it until the red switch at its north-east corner stops the player.",
+        "args": {
+          "legs": [[0, 1500], [90, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "below_red_switch",
+        "action": "walk",
+        "why": "A step south and a short step east under the red switch: its round base slides a player who is off it back to its west side.",
+        "args": {
+          "legs": [[180, 300], [90, 275]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "press_red",
+        "action": "press_switch",
+        "why": "The red switch moves the waterfall off the red grate east of the strip north of Lynn's walkway. A miss slides the player back against the switch's west side.",
+        "args": {
+          "heading": 90,
+          "step_ms": 275,
+          "tries": 2
+        }
+      },
+      {
+        "id": "to_blue_switch",
+        "action": "walk",
+        "why": "South down the walkway's west end, then north-east: the walkway's north edge slides the player east past the gap to the strip north of it, the strip's east side slides the player north to the red grate's row, and that row's north edge slides the player east until the blue switch at its east end stops the player.",
+        "args": {
+          "legs": [[180, 2000], [45, 5000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "below_blue_switch",
+        "action": "walk",
+        "why": "South off the row's north edge and a step east under the blue switch, which stands south of that edge.",
+        "args": {
+          "legs": [[180, 400], [90, 275]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "press_blue",
+        "action": "press_switch",
+        "why": "The blue switch moves the waterfall off the yellow grate at the foot of the stairs up to the exit. A miss slides the player back against its west side.",
+        "args": {
+          "heading": 90,
+          "step_ms": 275,
+          "tries": 2
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,90 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.18",
+    "title": "Climb to Stow-on-Side's mural and beat Bede",
+    "metadata": {
+      "notes": "Starts in Stow-on-Side Stadium's lobby after Allister, where 07.17 saves. South out of the stadium past the Town Map's objective and Sonia's lines, then up the town's staircases to the mural on the hill, where Bede has his Copperajah break it; Bede's battle, and the old statue of the hero with sword and shield behind it. Ends on the ruins' plaza.",
+      "source": "GamePilot 07.18-stow-on-side-mural"
+    },
+    "events": [
+      {
+        "id": "out_of_stadium",
+        "action": "walk",
+        "why": "South out of the stadium's lobby until the fade to the town outside.",
+        "args": {
+          "legs": [[180, 9000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "sonia_scene",
+        "action": "mash_until_overworld",
+        "why": "Through the Town Map's next objective, which shows on its own outside the stadium, and Sonia's lines, which follow on their own and end in front of the stadium's doors.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_sign",
+        "action": "walk",
+        "why": "West from the stadium's doors along its front, then north into the town sign west of them, which stops the player against the stadium's edge, clear of the townsperson who wanders in front of the staircase.",
+        "args": {
+          "legs": [[270, 2500], [0, 1500]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_round_plaza",
+        "action": "walk",
+        "why": "A step south off the sign, west onto the staircase west of the stadium, and up it to the round plaza's west parapet, which stops the player.",
+        "args": {
+          "legs": [[180, 400], [270, 2000], [300, 6000]],
+          "end": "done",
+          "free_camera": true,
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_mural",
+        "action": "walk",
+        "why": "North-east from the parapet across the plaza and up the next staircase to the mural, where Bede's scene starts.",
+        "args": {
+          "legs": [[35, 8000]],
+          "end": "dialog",
+          "free_camera": true,
+          "stall_check": false
+        }
+      },
+      {
+        "id": "mural_scene",
+        "action": "mash_until_overworld",
+        "why": "Through Bede's scene at the mural, which leaves the player below it.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_bede",
+        "action": "walk",
+        "why": "North to Bede, which starts his scene and battle; timed, as his first line comes only after the camera has moved to him.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "bede_battle",
+        "action": "mash_until_overworld",
+        "why": "Through Bede's lines, his battle and the scene at the uncovered statue, which leave the player on the ruins' plaza.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

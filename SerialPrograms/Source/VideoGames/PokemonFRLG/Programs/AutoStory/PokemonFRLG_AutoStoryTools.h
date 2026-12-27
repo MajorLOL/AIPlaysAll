@@ -23,6 +23,7 @@
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
 #include "PokemonFRLG_AutoStoryScript.h"
+#include "PokemonFRLG_AutoStorySpareHp.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 #include "PokemonFRLG_AutoStoryScroll.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
@@ -167,6 +168,10 @@ struct StoryRuntime{
     //  The lead's types (the starter's), while a member trains in front.
     AutoStoryDex::Type lead_type1 = AutoStoryDex::Type::NORMAL;
     AutoStoryDex::Type lead_type2 = AutoStoryDex::Type::NORMAL;
+    //  Its species and level, from when its page was last looked at
+    //  (story_read_slot(); nullptr and 0: not yet in this run).
+    const AutoStoryDex::SpeciesInfo* lead_species = nullptr;
+    int lead_level = 0;
 
     //  Team members caught (species slugs): in this run, and at the last
     //  save (a reset goes back to that).
@@ -506,6 +511,11 @@ struct StoryRuntime{
     bool flee_until_heal = false;
     //  The option to run from all wild battles: what the fleeing goes back to.
     bool always_wild_run = false;
+    //  Not worn out, but running from wild battles all the same up to the next
+    //  Pokemon Center: the HP is for a battle further on
+    //  (PokemonFRLG_AutoStorySpareHp.h). And the battle that was lost.
+    bool sparing_hp = false;
+    StoryLostBattle lost_battle;
 
     //  Shiny Pokemon are caught: listens for the shiny sound (null: off).
     std::unique_ptr<StoryShinyWatch> shiny_watch;

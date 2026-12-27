@@ -19,6 +19,13 @@ name: AIPlaysAll - Beta
 # stable build, or a dev build again (which takes a beta or a stable build
 # back when it turns out bad). A beta marked while a stable build exists is
 # not made the latest, so that the stable build keeps that place.
+#
+# Only the macOS version is made here: a dev build has none (MajorLOL, 27
+# December 2026). Once the build is marked, the jobs "macOS" make it from the
+# same commit and put it on the release, about an hour later. A release that
+# has it already (a beta that becomes the stable build) keeps it. When that
+# build fails, or GitHub has no Mac free, the beta stands without it, and
+# "Re-run failed jobs" on the run tries again.
 
 on:
   workflow_dispatch:
@@ -48,8 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.mark.outputs.tag }}
+      mac: ${{ steps.mark.outputs.mac }}
     steps:
       - name: Mark the build
+        id: mark
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,6 +111,8 @@ jobs:
           #  Whether GitHub's "latest" is a stable build other than this one:
           #  a beta must not take its place then.
           LATEST_TAG=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name' 2> /dev/null || true)
+          #  (none yet: gh prints GitHub's error then)
+          if [[ "$LATEST_TAG" != v* ]]; then LATEST_TAG=""; fi
           LATEST_STABLE=false
           if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$TAG" ]; then
             LATEST_STABLE=$(gh api "repos/$REPO/releases/tags/$LATEST_TAG" --jq '((.name // "") | test("[(]stable[)]\\s*$")) or ((.body // "") | test("(^|\n)## *Stable *\r?(\n|$)"))')
@@ -169,3 +182,34 @@ jobs:
               exit 1
               ;;
           esac
+          #  The macOS version, when this beta or stable build has none yet.
+          MAC=no
+          if [ "$MARK" != "dev" ] && [ "$(jq -r '[.assets[].name] | index("AIPlaysAll-macOS-arm64.dmg") != null and index("AIPlaysAll-macOS-arm64.zip") != null' release.json)" != "true" ]; then
+            MAC=build
+            echo "$TAG has no macOS version yet: it is built now and added to the release."
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "mac=$MAC" >> "$GITHUB_OUTPUT"
+
+  mac:
+    name: macOS
+    needs: beta
+    if: needs.beta.outputs.mac == 'build'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/aiplaysall-linux-mac.yml
+    with:
+      mac_release: ${{ needs.beta.outputs.tag }}
+
+  mac-release:
+    name: macOS to the release
+    needs: [beta, mac]
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/aiplaysall-linux-release.yml
+    with:
+      tag: ${{ needs.beta.outputs.tag }}
+      run: ${{ github.run_id }}
+    secrets:
+      AIPLAYSALL_SIGNING_KEY: ${{ secrets.AIPLAYSALL_SIGNING_KEY }}

@@ -1,0 +1,33 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.22",
+    "title": "Clear Peony intro cutscene and battle in Slippery Slope",
+    "metadata": {
+      "notes": "Starts outside Crown Tundra Station in Slippery Slope. Walks north-east to Peony and Peonia, clears the intro cutscene and Peony battle (losing still advances the story), and saves upon regaining overworld control.",
+      "source": "GamePilot 01.22-peony-battle"
+    },
+    "events": [
+      {
+        "id": "walk_to_peony",
+        "action": "walk",
+        "why": "Walk north-east toward Peony and Peonia to trigger the Crown Tundra intro cutscene.",
+        "args": {
+          "legs": [[30, 4000]],
+          "end": "fade_black",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "clear_peony_battle",
+        "action": "mash_until_overworld",
+        "why": "Clear Peony's intro dialog, battle (losing advances the story), and post-battle cutscene until overworld control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

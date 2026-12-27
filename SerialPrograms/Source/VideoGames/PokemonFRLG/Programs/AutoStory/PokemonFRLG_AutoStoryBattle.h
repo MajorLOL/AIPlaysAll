@@ -144,6 +144,9 @@ struct StoryBattleSettings{
     AutoStoryDex::Type share_type1 = AutoStoryDex::Type::NORMAL;
     AutoStoryDex::Type share_type2 = AutoStoryDex::Type::NORMAL;
     std::set<std::string> share_members;
+    //  The species and level of the one that comes in, if they were read.
+    const AutoStoryDex::SpeciesInfo* share_species = nullptr;
+    int share_level = 0;
     //  A Pokemon in training for its evolution (StepType::RAISE) learns no new
     //  move: NO to every "make it forget a move?" (its moves are not known to
     //  the program, and no move is worth less than the evolution).
@@ -163,6 +166,9 @@ struct StoryBattleSettings{
     //  the foe taken to be about as strong. Not known: by power and type.
     const AutoStoryDex::SpeciesInfo* lead_species = nullptr;
     int lead_level = 0;
+    //  The highest level of the wild Pokemon where a training is: the foe is
+    //  taken to be of that level. 0: not known, about as strong.
+    int foe_level = 0;
 
     //  The option "X items instead of training" (a big trainer fight): the
     //  X items to use, in order, one letter each (S X SPECIAL, A X ATTACK,
@@ -504,6 +510,12 @@ int choose_move_to_forget(
     const StoryBattleSettings& settings
 );
 
+//  The slot (0-3) of the move that a turn against this foe gets (its slug;
+//  empty: not known), of moves[] (-1: not read), and the turns the best of
+//  them takes to win, as estimated (-1: not known).
+int story_best_move(const int moves[4], const StoryBattleSettings& settings, const std::string& foe);
+int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe);
+
 //  The value of a move without knowing the opponent (power, accuracy,
 //  same-type bonus). Used to decide what to learn.
 double move_value(int move, const StoryBattleSettings& settings);
@@ -554,6 +566,8 @@ int read_caught_mark(const ImageViewRGB32& frame);
 //  2 bottom left, 3 bottom right), as the battle loop reads it; empty if
 //  none is read. (The tester pictures pin it: GROWL read as FLAIL, #259.)
 std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, size_t slot);
+//  Whether that slot holds no move: the game draws a "-" there.
+bool fight_menu_slot_empty(const ImageViewRGB32& frame, size_t slot);
 
 
 }

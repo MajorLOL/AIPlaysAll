@@ -773,9 +773,14 @@ void change_settings(SingleSwitchProgramEnvironment& env, ProControllerContext& 
         config_option(context, 1); // Give Nicknames: Off
         config_option(context, 0); // Vertical Camera Controls: Regular
         config_option(context, 0); // Horizontal Camera Controls: Regular
-        config_option(context, 1); // Camera Support: Off
-        config_option(context, 0); // Camera Interpolation: Normal
-        config_option(context, 0); // Camera Distance: Close
+        //  AIPlaysAll: a game before version 2.0.1 does not have these three.
+        //  Pressed blindly there, they turn off Autosave and leave the cursor
+        //  on Background Music: the options below it would be set wrong.
+        if (MenuOption(env.console, context, language).has_camera_settings()){
+            config_option(context, 1); // Camera Support: Off
+            config_option(context, 0); // Camera Interpolation: Normal
+            config_option(context, 0); // Camera Distance: Close
+        }
         config_option(context, 1); // Autosave: Off
         config_option(context, 1); // Show Nicknames: Don't show
         config_option(context, 1); // Skip Cutscenes: On

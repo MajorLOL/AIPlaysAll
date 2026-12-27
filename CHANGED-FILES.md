@@ -651,6 +651,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySpareHp.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.cpp`
@@ -664,8 +665,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeElevator.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRoutines.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRoutines.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.cpp`
@@ -783,6 +787,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
@@ -826,6 +832,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_SeedFinder.cpp`
 
@@ -923,6 +930,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default), `Programs/PokemonLZA_FastTravelNavigation.cpp` (a list shorter than a page), `Common/Cpp/Filesystem/Filesystem.cpp` (`list_directory()`)
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/MysteryGift/`, `Inference/PokemonLZA_MysteryGiftScreens.*` (the free Vivillon, 27 December 2026)
 
 ## The AutoStory of Sword and Shield (experimental, 24 December 2026)
 
@@ -1073,6 +1081,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/Integrations/DiscordWebhook.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
+## Old messages deleted from a Discord channel (27 December 2026)
+
+- M `SerialPrograms/Source/Integrations/DiscordWebhook.cpp`, `DiscordWebhookSettings.cpp`, `DiscordWebhookSettings.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
 ## Signed updates (15 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)
@@ -1183,6 +1196,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::use_wired_controller_if_refused()`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The board lets go of the console after Stop (27 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h` (`let_go_of_consoles()`, when the panel of a stopped program is closed)
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`, `ProgramSession.h` (`was_stopped()`)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (`LET_GO_AFTER_STOP`)
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h` (`let_go()`), `ControllerSession.cpp`, `ControllerSession.h` (`let_go_of_console()`)
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_Connection.cpp`, `PABotBase2_Connection.h` (`let_go()`, `take_back()`), `SerialPABotBase2_Connection.cpp` (`AIPlaysAll::take_back_console()`)
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::reach_console_again()`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The console does not take the keyboard's controller (22 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`, `controller_type()`)
@@ -1233,6 +1256,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.cpp`, `StreamHistorySession.cpp`, `StreamHistorySession.h`, `StreamHistoryTracker_Null.h`, `StreamHistoryTracker_SaveFrames.cpp`, `StreamHistoryTracker_SaveFrames.h`, `StreamHistoryTracker_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_GiftReset.cpp`, `PokemonFRLG_LegendaryReset.cpp`, `PokemonFRLG_LegendaryRunAway.cpp`, `PokemonFRLG_PrizeCornerReset.cpp`, `PokemonFRLG_ShinyHunt-Fishing.cpp`, `PokemonFRLG_ShinyHunt-Overworld.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
+
+## Turning in place without walking away (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TurnInPlace.cpp`, `AIPlaysAll_TurnInPlace.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/`: `PokemonFRLG_Navigation.cpp`, `PokemonFRLG_Navigation.h` (`grass_spin()`), `PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_RepelSpots.cpp`, `PokemonFRLG_ShinyHunt-Repel.cpp`, `PokemonFRLG_ShinyHunt-SweetScent.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_StarterRng.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/`: `frlg-turn-in-place.json` in each language
+- M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Messages of the board (24 December 2026)
 
@@ -1366,12 +1399,42 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
 
+## AI Comparison: which AI plays best (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp`, `ClaudePlays_Trials.h`, `ClaudePlays_TrialsTable.cpp`, `ClaudePlays_TrialsTable.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiComparison.cpp`, `PokemonFRLG_AiComparison.h`, `PokemonFRLG_AiTrials.cpp`, `PokemonFRLG_AiTrials.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h` (the game that is open is set aside and brought back)
+- M `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.*`, `Assistant_AiService.h`, `Assistant_Claude.*`, `Assistant_Models.h`, `Assistant_Play.*`, `Assistant_Service.*` (a session with another AI than the chosen one, and what it is called and costs)
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.cpp`, `ClaudePlays_Engine.h` (the game can end a session when the goal is reached, and why it ended)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`, `PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h` (no crash when another Video Input is picked while a program reads the memory of mGBA)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/ai-comparison.json`
+
 ## Scarlet/Violet Stats Reset checks the Attack with Strength Sap (26 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_OwnHpReader.cpp`, `PokemonSV_OwnHpReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AttackCheck.cpp`, `PokemonSV_AttackCheck.h`, `PokemonSV_StrengthSap.cpp`, `PokemonSV_StrengthSap.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsReset.cpp`, `PokemonSV_StatsReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The Auto Story of Scarlet and Violet begins at a new game (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.cpp`, `PokemonSV_AutoStoryNewGame.h` (with their test)
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_NewGameScreens.cpp`, `PokemonSV_NewGameScreens.h` (with their test)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/sv-new-game.json`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`, `PokemonSV_AutoStoryTools.h`, `PokemonSV_AutoStory_Segment_00.cpp`, `PokemonSV_AutoStory_Segment_00.h`, `PokemonSV_AutoStory_Segment_01.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame.cpp`, `PokemonLZA_AutoStoryNewGame.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The Options of Scarlet/Violet before version 2.0.1, and dark scenes at the start of a program (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.cpp`, `PokemonSV_MenuOptionPath.h` (with their test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp`, `PokemonSV_MenuOption.h`, `PokemonSV_AutoStoryTools.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_screen_size_border()`, with its tests)
 
 ## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
 
@@ -1404,3 +1467,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/swsh-shiny-rng.json`
 - A `docs/SWSH-SHINY-RNG.md`
+
+## The Emerald AutoStory up to Norman (26 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`, `PokemonRSE_AutoStory.h`, `PokemonRSE_AutoStoryData.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.cpp`, `PokemonRSE_AutoStoryBattle.h`, `PokemonRSE_AutoStoryBattle_Tests.cpp`, `PokemonRSE_AutoStoryBattle_Tests.h`, `PokemonRSE_AutoStoryFight.h` (which move, also used by the simulation)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h` (generated), `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryMenus.h`, `PokemonRSE_AutoStoryRuntime.cpp`, `PokemonRSE_AutoStoryRuntime.h`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryScenes.h`, `PokemonRSE_AutoStoryWalk.cpp`, `PokemonRSE_AutoStoryWalk.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMaps.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.cpp`, `PokemonFRLG_AutoStoryPlace.h`, `PokemonFRLG_AutoStoryMapsData.h` (generated; the place on the map, for both games)
+- A `SerialPrograms/Tools/FRLGStoryGen/Source/EmeraldScript.*`, `EmeraldWorld*.*`, `Replay.*` (the game's scripts played), `Sim_Rse*.*` (its battles), `SpecEmeraldHelpers.h`, `Spec_EmeraldHelpers.cpp`, `Spec_EmeraldChapter2.cpp` to `Spec_EmeraldChapter5.cpp`
+- M `SerialPrograms/Tools/FRLGStoryGen/Source/Engine.*`, `MapShades.cpp`, `Render.*`, `Sim.*`, `Spec_Emerald.cpp`, `Story.*`, `Story_Steps.cpp`, `main.cpp`, `CMakeLists.txt`, `README.md`
+- M `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/frlg-storygen.yml`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`
