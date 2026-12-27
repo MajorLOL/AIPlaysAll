@@ -90,6 +90,7 @@ AudioStarterReset::AudioStarterReset()
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -108,7 +109,7 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
     * Soft reset programs are only for Ruby/Sapphire, as Emerald always has the same starting seed.
     * 
     * A dry battery is bad for this: soft_reset() closes its message, but Ruby and Sapphire then
-    * have the same starting seed after every reset too.
+    * have the same starting seed after every reset too. RESET_WAIT makes the best of it.
     */
 
     bool shiny_starter = false;
@@ -327,7 +328,7 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
                 env, NOTIFICATION_STATUS_UPDATE,
                 "Soft resetting."
             );
-            stats.errors += soft_reset(env.console, context);
+            stats.errors += soft_reset(env.console, context, &RESET_WAIT);
             stats.resets++;
             env.update_stats();
             context.wait_for_all_requests();
