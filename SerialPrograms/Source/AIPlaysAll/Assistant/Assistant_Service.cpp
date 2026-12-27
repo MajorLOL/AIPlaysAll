@@ -201,6 +201,46 @@ OtherModel Service::other_model(AiUse use) const{
     return model_of(chosen_service(m_settings, use), use);
 }
 
+OtherModel Service::model_of(AiService service, const QString& id, AiUse use) const{
+    OtherModel model = model_of(service, use);
+    const QString wanted = id.trimmed();
+    if (service == AiService::CLAUDE || wanted.isEmpty() || wanted == model.model){
+        return model;
+    }
+    model.model = wanted;
+    model.name.clear();
+    if (service == AiService::LOCAL){
+        //  The user's own server. The price that they filled in is that of
+        //  their model: what this one costs is not known, unless it runs on
+        //  their own network and theirs costs nothing there (price()).
+        const bool free = model.price() == OtherModel::Price::FREE;
+        model.input_usd = -1;
+        model.output_usd = free ? -1 : 1;
+        model.cache_write_usd = -1;
+        model.cache_read_usd = -1;
+        return model;
+    }
+    ModelFacts facts;
+    if (service == AiService::OPENAI){
+        const ModelChoice known = openai_model(wanted);
+        model.name = known.name;
+        facts = known.facts;
+    }
+    for (const ModelChoice& listed : service_models(service)){
+        if (listed.id == wanted){
+            model.name = listed.name;
+            facts = listed.facts;
+        }
+    }
+    static_cast<ModelFacts&>(model) = facts;
+    if (service == AiService::CHATGPT){
+        model.on_plan = true;
+        model.input_usd = 0;
+        model.output_usd = 0;
+    }
+    return model;
+}
+
 AiService chosen_service(const Settings& settings, AiUse use){
     return use != AiUse::CHAT && settings.play_apart ? settings.play_service : settings.service;
 }

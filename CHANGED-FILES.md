@@ -1392,3 +1392,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_PhoneGame.cpp`
+
+## AI Comparison: which AI plays best (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp`, `ClaudePlays_Trials.h`, `ClaudePlays_TrialsTable.cpp`, `ClaudePlays_TrialsTable.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiComparison.cpp`, `PokemonFRLG_AiComparison.h`, `PokemonFRLG_AiTrials.cpp`, `PokemonFRLG_AiTrials.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h` (the game that is open is set aside and brought back)
+- M `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.*`, `Assistant_AiService.h`, `Assistant_Claude.*`, `Assistant_Models.h`, `Assistant_Play.*`, `Assistant_Service.*` (a session with another AI than the chosen one, and what it is called and costs)
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.cpp`, `ClaudePlays_Engine.h` (the game can end a session when the goal is reached, and why it ended)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`, `PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h` (no crash when another Video Input is picked while a program reads the memory of mGBA)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/ai-comparison.json`

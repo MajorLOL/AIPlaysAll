@@ -1660,6 +1660,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_TrialsTable.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_TrialsTable.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.cpp
@@ -2661,6 +2665,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorterLivingDex.h
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiComparison.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiComparison.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiTrials.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiTrials.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp

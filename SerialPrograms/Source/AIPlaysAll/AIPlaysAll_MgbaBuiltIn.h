@@ -144,6 +144,17 @@ public:
     //  Changes the speed while no client paces it (see Options::speed).
     void set_speed(double speed);
 
+    //  Puts the game that runs aside, exactly where it is, and starts the same
+    //  game anew in its place, with a save of its own in "save_path" (not the
+    //  player's). For a program that starts over from save states of its own
+    //  (a LOAD writes over the save too). The controller and the video source
+    //  notice nothing: the frame numbers go on. Returns an empty string, or
+    //  what went wrong (then the game that ran still runs).
+    std::string set_aside(const std::string& save_path);
+    //  The game that was put aside goes on where it was. Nothing if none is.
+    void bring_back();
+    bool is_set_aside() const;
+
 private:
     struct KeysEntry{
         uint64_t frame;
@@ -161,6 +172,7 @@ private:
     //  m_lock held.
     std::string handle_line_locked(std::string_view line, bool& bye);
     void drop_client_locked(const std::string& reason);
+    void take_place_locked(std::unique_ptr<MgbaCore>& core);
     void apply_due_locked(uint64_t frame);
     std::string frame_path() const;
 
@@ -178,6 +190,7 @@ private:
 
     //  Everything below: m_lock.
     std::unique_ptr<MgbaCore> m_core;
+    std::unique_ptr<MgbaCore> m_aside;
     std::optional<std::string> m_listen_result;
     AbstractServerSocket::ConnectionPtr m_client;
     bool m_local_client = false;
