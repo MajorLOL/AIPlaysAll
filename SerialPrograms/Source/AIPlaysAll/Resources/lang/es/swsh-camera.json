@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Espada y Escudo: controles de cámara invertidos en los ajustes del juego.",
+ "<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.": "<font size=4><b>Controles de la cámara:</b></font> Ponlos igual que en las opciones del juego.",
+ "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Cámara vertical invertida:</b><br>Márcalo si los controles verticales de la cámara están invertidos en las opciones del juego.",
+ "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Cámara horizontal invertida:</b><br>Márcalo si los controles horizontales de la cámara están invertidos en las opciones del juego."
+}

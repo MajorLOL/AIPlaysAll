@@ -3874,6 +3874,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Resources/PokemonSV_TournamentPrizeNames.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.cpp
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.h
+    Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.cpp
+    Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.cpp
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_EggRoutines.cpp

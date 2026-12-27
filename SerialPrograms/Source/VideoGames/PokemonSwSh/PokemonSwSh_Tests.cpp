@@ -5,6 +5,7 @@
  */
 
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxGenderDetector.h"
@@ -34,6 +35,7 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_PartyMenuDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_YCommDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_SelectionArrowFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_CameraStick(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBattleMenuDetector(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairEnterLobbyOrePrompt(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBossState(database);

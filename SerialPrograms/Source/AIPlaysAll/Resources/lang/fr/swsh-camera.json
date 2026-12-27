@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll : Épée et Bouclier : commandes de caméra inversées dans les réglages du jeu.",
+ "<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.": "<font size=4><b>Commandes de la caméra :</b></font> Mettez-les comme dans les options du jeu.",
+ "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Caméra verticale inversée :</b><br>Cochez ceci si les commandes verticales de la caméra sont inversées dans les options du jeu.",
+ "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Caméra horizontale inversée :</b><br>Cochez ceci si les commandes horizontales de la caméra sont inversées dans les options du jeu."
+}

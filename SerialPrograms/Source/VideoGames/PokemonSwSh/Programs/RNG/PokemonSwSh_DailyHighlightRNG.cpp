@@ -18,6 +18,7 @@
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
 #include "VideoGames/PokemonSwSh/Resources/PokemonSwSh_DailyHighlightDatabase.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.h"
@@ -173,7 +174,7 @@ DailyHighlightRNG::DailyHighlightRNG()
 }
 
 void DailyHighlightRNG::move_to_trader(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    pbf_move_right_joystick(context, {+1, 0}, 460ms, 80ms);
+    pbf_move_camera(context, {+1, 0}, 460ms, 80ms);
     pbf_move_left_joystick(context, {0, +1}, 1280ms, 80ms);
 }
 

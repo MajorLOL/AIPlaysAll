@@ -5,6 +5,7 @@
  */
 #include "Common/Cpp/Exceptions.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
 #include "PokemonSwSh_OverworldMovement.h"
 #include "PokemonSwSh_OverworldTrigger.h"
 
@@ -21,7 +22,7 @@ void OverworldTrigger::whistle(ProControllerContext& context, bool rotate){
     m_target_tracker.set_stop_on_target(false);
 
     if (rotate){
-        pbf_move_right_joystick(context, {+0.5, -1}, 400ms, 560ms);
+        pbf_move_camera(context, {+0.5, -1}, 400ms, 560ms);
     }
     pbf_press_button(context, BUTTON_LCLICK, 40ms, 0ms);
     pbf_mash_button(context, BUTTON_B, 960ms);
