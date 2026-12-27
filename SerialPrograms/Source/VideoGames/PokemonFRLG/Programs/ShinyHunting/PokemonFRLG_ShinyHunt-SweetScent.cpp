@@ -244,6 +244,7 @@ ShinyHuntSweetScent::ShinyHuntSweetScent()
     PA_ADD_OPTION(METHOD);
     PA_ADD_OPTION(FROM_LAST);
     PA_ADD_OPTION(SPECIES_TALLY);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -255,7 +256,7 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
     AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
     home_black_border_check(env.console, context);
-    SPECIES_TALLY.reset();
+    WildHunt hunt(env, context, "ShinyHunt-SweetScent", SPECIES_TALLY, PACE, NOTIFICATION_STATUS_UPDATE, NOTIFICATION_SHINY);
 
     const Method method = METHOD;
     //  Swapped after every battle: the first turn must not be where the player faces.
@@ -299,17 +300,12 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
 
         if (result == 1){
             stats.shinies++;
-            env.update_stats();
-            //  AIPlaysAll: the species (read when the game language is set) in
-            //  the message with the picture, then a clip of the last seconds.
-            const std::string species = SPECIES_TALLY.count(env.console, true);
-            AIPlaysAll::send_shiny_found(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-SweetScent", species);
+        }else{
+            stats.encounters++;
+        }
+        if (hunt.met(result == 1)){
             break;
         }
-
-        stats.encounters++;
-        env.update_stats();
-        SPECIES_TALLY.count(env.console, false);
         flee_battle(env.console, context);
         context.wait_for_all_requests();
     }

@@ -26,6 +26,7 @@
 #include "Programs/Farming/PokemonFRLG_EvTrainer.h"
 #include "Programs/Farming/PokemonFRLG_LevelTrainer.h"
 #include "Programs/ShinyHunting/PokemonFRLG_GiftReset.h"
+#include "Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h"
 #include "Programs/ShinyHunting/PokemonFRLG_LegendaryReset.h"
 #include "Programs/ShinyHunting/PokemonFRLG_LegendaryRunAway.h"
 #include "Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h"
@@ -117,6 +118,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: one rare species, with a Repel that keeps the common ones away.
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntRepel>());
     ret.emplace_back(make_SingleSwitchProgram<PrizeCornerReset>());
+    //  AIPlaysAll: what was met and caught, and the wish list of the hunts.
+    ret.emplace_back(make_OptionsPanel<GoalsAndCatches>());
 
     ret.emplace_back("---- RNG Manipulation  ----");
     //  AIPlaysAll: new games until the Trainer ID is the one you want.

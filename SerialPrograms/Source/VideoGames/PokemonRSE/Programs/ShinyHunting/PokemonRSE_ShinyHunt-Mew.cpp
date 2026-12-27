@@ -103,6 +103,7 @@ ShinyHuntMew::ShinyHuntMew()
 {
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
     //PA_ADD_STATIC(m_advanced_options);
@@ -235,8 +236,10 @@ void ShinyHuntMew::exit_mew(SingleSwitchProgramEnvironment& env, ProControllerCo
 void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     ShinyHuntMew_Descriptor::Stats& stats = env.current_stats<ShinyHuntMew_Descriptor::Stats>();
 
-    shiny_sound_check(env.console);
+    shiny_sound_check(env.console, context);
     home_black_border_check(env.console, context);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     /*
     * Requires more precision to ensure a Mew encounter every time.
@@ -250,6 +253,7 @@ void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerCon
         enter_mew(env, context);
 
         bool legendary_shiny = handle_encounter(env.console, context, true);
+        pace.looked(legendary_shiny, "mew");
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();
@@ -263,7 +267,7 @@ void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerCon
                 COLOR_YELLOW,
                 "Shiny found!",
                 //  AIPlaysAll: which Pokemon it is.
-                {{"Species:", "Mew"}}, "",
+                {{"Species:", "Mew"}, {"Hunt:", pace.result()}}, "",
                 env.console.video().snapshot(),
                 true
             );
@@ -280,6 +284,8 @@ void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
         stats.resets++;
         env.update_stats();
+        //  AIPlaysAll: this program had the option for it, and sent none.
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
     }
 
     if (GO_HOME_WHEN_DONE){

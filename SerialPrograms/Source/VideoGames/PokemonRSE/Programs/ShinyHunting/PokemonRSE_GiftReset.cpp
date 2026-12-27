@@ -88,6 +88,7 @@ GiftReset::GiftReset()
     PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -464,6 +465,11 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "RSE-GiftReset", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
+    //  Which of the two fossils it is, the program does not know.
+    const std::string species =
+        TARGET == Target::fossils ? "" : TARGET.database().find(TARGET.current_value())->slug;
 
     while (!shiny_found){
         if (TARGET != Target::fossils && TARGET != Target::castform){
@@ -478,6 +484,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
         ShinyNumberDetector shiny_checker(COLOR_YELLOW);
         shiny_found = shiny_checker.read(env.console.logger(), screen);
+        pace.looked(shiny_found, species);
 
         if (shiny_found){
             env.log_info("Shiny found!");
@@ -488,7 +495,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 COLOR_YELLOW,
                 "Shiny found!",
                 //  AIPlaysAll: which Pokemon it is.
-                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}, {"Hunt:", pace.result()}}, "",
                 screen,
                 true
             );

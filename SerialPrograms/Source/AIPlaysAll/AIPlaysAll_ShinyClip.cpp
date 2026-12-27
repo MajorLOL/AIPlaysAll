@@ -198,7 +198,8 @@ void send_shiny_found(
     EventNotificationOption& settings,
     const std::string& program,
     const std::string& species,
-    std::vector<std::pair<std::string, std::string>> fields
+    std::vector<std::pair<std::string, std::string>> fields,
+    const std::function<void()>& before_clip
 ){
     stream.log(
         "A shiny" + (species.empty() ? std::string() : " " + shiny_species_text(species)) +
@@ -214,6 +215,9 @@ void send_shiny_found(
         stream.video().snapshot(),
         true
     );
+    if (before_clip){
+        before_clip();
+    }
     send_shiny_clip(env, stream, settings, program);
     //  A line of the commentator on the stream (AIPlaysAll_Commentary.h).
     Commentary::comment_on(

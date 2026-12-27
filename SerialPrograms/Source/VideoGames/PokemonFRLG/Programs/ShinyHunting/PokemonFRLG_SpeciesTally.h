@@ -9,6 +9,12 @@
  *  name needs it. The counts are shown on the program's page and written to the
  *  log after each encounter.
  *
+ *  Here too: for which species a shiny hunt stops (AIPlaysAll_ShinyFilter.h),
+ *  since that needs the names. PokemonFRLG_WildHunt.h uses it.
+ *
+ *  On mGBA the species comes from the game's memory, with the nature, the IVs
+ *  and the shiny value of each Pokemon (AIPlaysAll_Gen3Wild.h).
+ *
  *  Experimental: not tried on a Switch yet.
  *
  */
@@ -18,10 +24,15 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include "Common/Cpp/Options/GroupOption.h"
 #include "Common/Cpp/Options/TextEditOption.h"
 #include "CommonTools/Options/LanguageOCROption.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
+#include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyFilter.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -35,27 +46,51 @@ namespace PokemonFRLG{
 std::string species_tally_text(const std::map<std::string, uint64_t>& counts, uint64_t not_read);
 
 
+//  The Pokemon of the battle on screen. Empty texts: not read.
+struct SpeciesSeen{
+    std::string slug;
+    std::string name;       //  as it is shown
+    std::optional<AIPlaysAll::FrlgMemory::PartyMon> memory;     //  only on mGBA
+};
+
+
 class SpeciesTallyOption : public GroupOption{
 public:
     SpeciesTallyOption();
 
     bool enabled() const;
 
-    //  Clears the counts, at the start of a run.
-    void reset();
+    //  Whether some shinies are passed by.
+    bool picks_species() const{ return STOP_FOR != AIPlaysAll::StopFor::EVERY_SHINY; }
 
-    //  Reads the species of the battle on screen and counts it. Returns its name,
-    //  or an empty string when it was not read or counting is off.
-    std::string count(ConsoleHandle& console, bool shiny);
+    //  At the start of a run: clears the counts. Throws a UserSetupError when a
+    //  choice of species is made that cannot work.
+    void start(ConsoleHandle& console, ProController& controller);
+
+    //  Reads the species of the battle on screen and counts it. Nothing when
+    //  counting is off and it is not on mGBA.
+    SpeciesSeen count(ConsoleHandle& console, ProController& controller, bool shiny);
+
+    //  Reads the species again, without counting it. Empty: not read.
+    std::string read_again(ConsoleHandle& console) const;
+
+    //  Whether to stop for a shiny of this species (a slug, empty: not known).
+    bool wants(const std::string& species) const;
 
 public:
     OCR::LanguageOCROption LANGUAGE;
+    AIPlaysAll::StopForOption STOP_FOR;
+    AIPlaysAll::SpeciesTable SPECIES;
     TextEditOption COUNTS;
+    TextEditOption DETAILS;
 
 private:
     std::map<std::string, uint64_t> m_counts;
     uint64_t m_not_read = 0;
     uint64_t m_total = 0;
+    std::set<std::string> m_list;       //  of STOP_FOR
+    uint32_t m_lowest = 65536;          //  the lowest shiny value of one that is not shiny
+    uint64_t m_near = 0;                //  how many of those were below 16
 };
 
 

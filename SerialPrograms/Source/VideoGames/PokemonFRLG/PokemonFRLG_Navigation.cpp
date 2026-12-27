@@ -40,6 +40,7 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
+#include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
 #include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 #include "PokemonFRLG_Navigation.h"
 
@@ -387,7 +388,22 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
         console.log("Shiny detected by its colors! Its sound was not heard.", COLOR_BLUE);
         return true;
     }
-    shiny_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
+    //  AIPlaysAll: on mGBA the game's memory knows it for certain. The one that
+    //  is built in has no sound to listen to.
+    const std::optional<AIPlaysAll::FrlgMemory::PartyMon> wild =
+        AIPlaysAll::read_gen3_opponent(console.logger(), context.controller());
+    if (wild){
+        console.log(
+            "In the game's memory: " + AIPlaysAll::FrlgMemory::species_slug(wild->national) + ", " +
+            AIPlaysAll::gen3_details(*wild) + "."
+        );
+        if (wild->is_shiny()){
+            console.log("Shiny detected in the game's memory!", COLOR_BLUE);
+            return true;
+        }
+    }else{
+        shiny_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
+    }
     if (res == 0){
         console.log("Shiny detected!");
         return true;

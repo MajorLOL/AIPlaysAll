@@ -89,6 +89,7 @@ ShinyHuntOverworld::ShinyHuntOverworld()
     PA_ADD_OPTION(MOVE_DURATION0);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(SPECIES_TALLY);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -99,7 +100,7 @@ void ShinyHuntOverworld::program(SingleSwitchProgramEnvironment& env, ProControl
     AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
     home_black_border_check(env.console, context);
-    SPECIES_TALLY.reset();
+    WildHunt hunt(env, context, "ShinyHunt-Overworld", SPECIES_TALLY, PACE, NOTIFICATION_STATUS_UPDATE, NOTIFICATION_SHINY);
 
     /*
     * Settings: Text Speed fast. Audio required.
@@ -120,32 +121,21 @@ void ShinyHuntOverworld::program(SingleSwitchProgramEnvironment& env, ProControl
         bool encounter_shiny = handle_encounter(env.console, context, true);
         if (encounter_shiny){
             stats.shinies++;
-            env.update_stats();
-            //  AIPlaysAll: the species (read when the game language is set) in the message.
-            const std::string species = SPECIES_TALLY.count(env.console, true);
-            send_program_notification(
-                env,
-                NOTIFICATION_SHINY,
-                COLOR_YELLOW,
-                "Shiny found!",
-                AIPlaysAll::shiny_found_fields(species, {}), "",
-                env.console.video().snapshot(),
-                true
-            );
+        }else{
+            stats.encounters++;
+        }
+        //  AIPlaysAll: the species, the pace, and the message and the clip of a shiny.
+        const bool done = hunt.met(encounter_shiny, [&]{
             if (TAKE_VIDEO){
                 pbf_press_button(context, BUTTON_CAPTURE, 2000ms, 0ms);
             }
-            //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-            AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Overworld");
+        });
+        if (done){
             break;
         }
 
-        SPECIES_TALLY.count(env.console, false);
         flee_battle(env.console, context);
         context.wait_for_all_requests();
-
-        stats.encounters++;
-        env.update_stats();
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
     }
 
