@@ -3171,6 +3171,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MainMenuDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_PartyBarDetector.cpp
@@ -3219,6 +3221,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RestaurantFarmer.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_WigglytuffFarmer.cpp
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_WigglytuffFarmer.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_WeatherFinder.cpp

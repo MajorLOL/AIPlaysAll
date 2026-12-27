@@ -919,6 +919,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default), `Programs/PokemonLZA_FastTravelNavigation.cpp` (a list shorter than a page), `Common/Cpp/Filesystem/Filesystem.cpp` (`list_directory()`)
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/MysteryGift/`, `Inference/PokemonLZA_MysteryGiftScreens.*` (the free Vivillon, 27 December 2026)
 
 ## The AutoStory of Sword and Shield (experimental, 24 December 2026)
 
