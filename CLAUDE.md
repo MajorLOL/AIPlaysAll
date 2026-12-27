@@ -34,8 +34,11 @@ shares no git history with Pokémon Automation.
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
 | `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the Python reference of the phone's HTTP protocol (picture, taps, display, sound), run by `--mobile-test`; the program's own agent is `AIPlaysAll_PhoneUsb.cpp`. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
+| `Switch2Wireless/`, `SwitchWake/` | The fork's own firmware for an ESP32: a wireless Pro Controller 2, and waking a sleeping Switch 2. The built files in their `bin/` go into the program. |
+| `mGBA/` | The separate mGBA's `bridge.lua`, and the guide to the built-in mGBA, `--play-story` and AI Comparison. |
+| `SerialPrograms/TesterPictures/`, `SerialPrograms/FrameReplay/` | Pictures and frames of testers' faults, kept as tests. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `aiplaysall-linux-release.yml` (puts the Linux, and a beta's macOS, files on the release), `aiplaysall-go-models.yml` (the Pokémon GO models on the release `go-models-1`), `frlg-storygen.yml` (the AutoStory headers and guides are what the generator writes), `switch-wake.yml` and `switch2-wireless.yml` (the two firmwares), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes), `codeql.yml` (code scanning, see below). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
@@ -43,8 +46,8 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
 
 - **CI on every PR into `main`:** `aiplaysall-windows.yml` builds with MSVC/Ninja/ccache,
   then runs the program's own tests (`--setup-test`, `--language-test`, `--intro-test`,
-  `--tutorial-test`, `--installation-test`, `--installations-hub-test`, `--embed-test`,
-  `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test`, `--self-test`) and
+  `--tutorial-test`, `--installation-test`, `--installations-hub-test`, `--window-test`,
+  `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test`, `--self-test`) and
   upstream's `--command-line-test-mode`. A run takes about 20 minutes: the build ~2 minutes
   with a warm ccache (~35 minutes from an empty cache), the tests ~15. A new push to the same branch cancels the running build.
 - **Linux and macOS:** `aiplaysall-linux-mac.yml` builds Linux on every PR and every push to
@@ -52,23 +55,23 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   workflow "AIPlaysAll - Beta" builds it once the build is marked and adds it to that release.
   So a fault that only a Mac has shows there first; after a change to Mac-only code, run the
   Linux and macOS workflow by hand on the branch.
-- **A push to `main`** is built, tested and published as a pre-release (`v0.3.0.N`: the
-  version is the one line of `VERSION.txt`, raised by hand at a milestone of
-  `MILESTONES.md`; N counts the builds of that version).
+- **A push to `main`** is built, tested and published as a pre-release (`v0.3.<day>.<N>`:
+  the version is the one line of `VERSION.txt`, raised by hand at a milestone of
+  `MILESTONES.md`; the day counts from its first build, N the builds of that day).
 - **Warnings are errors** (`/W4 /WX`). A missing `[[nodiscard]]` check or an unused
   variable fails the build.
 - **Quick local check in the container** (syntax only, no link): install Qt 6.4 with
   `apt-get install -y qt6-base-dev qt6-multimedia-dev qt6-svg-dev`, then from
   `SerialPrograms/Source` run
-  `g++ -std=c++20 -fPIC -fsyntax-only -I. -I../.. -I../../Common -I../../3rdParty -I/usr/include/x86_64-linux-gnu/qt6 -I<each Qt* subfolder> <file>.cpp`.
+  `g++ -std=c++23 -fPIC -fsyntax-only -I. -I../.. -I../../Common -I../../3rdParty -I/usr/include/x86_64-linux-gnu/qt6 -I<each Qt* subfolder> <file>.cpp`.
 - **The user's own setup:** `AIPlaysAll.exe --self-test <report.json>` (on the user's PC, through
   Remote Control) checks the capture card, board, timing, API key, phone, Tesseract,
   resources and updates without a window and writes JSON plus a .txt; exit code 1 = something
   FAILED. The last report is also in the settings folder as `AIPlaysAll-SelfTest.json`.
 - **Python (`Mobile/`):** `cd Mobile && python3 -m unittest discover -s agent/tests` for
-  the agent, and `python3 -m unittest discover -s tests` for the Auto play guide. CI uses
-  Python 3.12 with pinned versions (`mobile-python.yml`, only when `Mobile/**` or the GO
-  programs change).
+  the agent, and `python3 -m unittest discover -s tests` for the Auto play guide. CI runs
+  the agent's tests in the Windows and Linux builds, and the guide's in `mobile-python.yml`
+  (Python 3.12 with pinned versions, only when `Mobile/**` or the GO programs change).
 - **Code scanning:** `codeql.yml` (CodeQL) scans Python and the workflows on a PR that
   changes them, and C++ once a week. "configurations not found" on a PR is that weekly
   scan, not a failure. Keep GitHub's "default setup" off: it switches this workflow off.

@@ -16,7 +16,7 @@ day, so the numbers stay small however many merges there are. Until 12 December
    the same pull request. Nothing else moves the version: not a merge, not the
    number of builds.
 3. The next build of `main` is `0.4.1.1`. Programs on 0.3 see it as an update
-   on both channels (dev and beta) like any newer build: the updater compares
+   in their channel (every build, beta or stable) like any newer build: the updater compares
    the four numbers in order (`version_number()` in
    `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Update.cpp`).
 
@@ -25,7 +25,7 @@ one that has builds), and it stays `<one digit>.<one or two digits>`. "Tried" me
 MajorLOL or a tester, with the item ticked in
 [docs/HARDWARE-TESTS.md](docs/HARDWARE-TESTS.md), unless the line says CI.
 
-The `v0.72.1` in About ("Build 0.3.8.4, on Pokémon Automation v0.72.1") is the
+The `v0.73.1` in About ("Build 0.3.23.6, on Pokémon Automation v0.73.1") is the
 version of Pokémon Automation this fork is built on; it changes with an upstream
 sync, not with these milestones.
 
@@ -39,7 +39,7 @@ sync, not with these milestones.
 | 0.4 | **Linux and macOS** | Builds for Linux come out of CI with every merge and for macOS with every beta, and each one starts, runs its tests and connects to a board on a real computer once. |
 | 0.5 | **FRLG AutoStory through Brock and Lt. Surge** | Chapters 0 to 3 of [docs/FRLG-AUTOSTORY.md](docs/FRLG-AUTOSTORY.md) from a new game on a real Switch, without a hand on the controller. |
 | 0.6 | **Pokémon GO Auto play for a whole day** | A full day (from its start time to its limit) without an error window or a stuck game, and HARDWARE-TESTS 5.1 to 5.5 ticked. |
-| 0.7 | **Tried on the PC and the Switch, and a stable channel** | HARDWARE-TESTS sections 1 to 3 ticked; a beta a week without a serious report becomes the first stable release, with a third choice in About. |
+| 0.7 | **Tried on the PC and the Switch, and a stable channel** | HARDWARE-TESTS sections 1 to 3 ticked; a beta a week without a serious report becomes the first stable release. |
 | 0.8 | **FRLG AutoStory beats the Elite Four** | Chapters 0 to 10 (Champion) in one run on a real Switch or mGBA, without help. |
 | 0.9 | **Other consoles confirmed** | Three consoles of HARDWARE-TESTS section 6 tried by a tester and marked working in the Consoles panel. |
 | **1.0** | **FRLG AutoStory plays the whole game** | All chapters, 0 to 20, from a new game, without help; 0.4 to 0.9 done. |

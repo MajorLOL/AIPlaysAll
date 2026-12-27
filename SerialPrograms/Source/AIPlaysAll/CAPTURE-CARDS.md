@@ -1,10 +1,10 @@
 # Capture cards: which ones work, and what is best for each
 
-Written on 29 November 2026. **Experimental: none of these cards has been tried with AIPlaysAll yet.** The facts come from the makers' pages listed at the end; where something is a guess, it says so.
+**Experimental: AIPlaysAll is used with an Elgato HD60 X; the other cards have not been tried with it yet.** The facts come from the makers' pages listed at the end; where something is a guess, it says so.
 
 ## How a card reaches AIPlaysAll
 
-AIPlaysAll (like Pokémon Automation) sees a capture card through Qt Multimedia, which on Windows uses Media Foundation. Every card that Windows lists as a video input works, so no card needs code of its own. There are two kinds:
+AIPlaysAll (like Pokémon Automation) finds a capture card through Qt Multimedia, which on Windows uses Media Foundation. On Windows AIPlaysAll then reads the pictures of a card that gives NV12 or YUYV straight from Media Foundation (experimental): the card sends no more than the frames you chose, and the processor has less to do. Qt's camera takes over by itself for other formats and when no picture comes that way. Every card that Windows lists as a video input works, so no card needs code of its own. There are two kinds:
 
 - **UVC cards** need no driver: Windows has one for them. Elgato HD60 X, HD60 S+, 4K X, 4K S, Neo, Cam Link and Cam Link 4K; AVerMedia Live Gamer Ultra, Mini, Portable 2 and Extreme; Magewell USB Capture; Razer Ripsaw; the cheap USB dongles.
 - **Cards with a driver of the maker**: Windows shows no card until the driver is installed. Elgato HD60 S (the old one, not the S+), 4K60 S+, the old Game Capture HD and HD60, and the internal cards (HD60 Pro, 4K60 Pro, 4K Pro, Cam Link Pro); AVerMedia's internal cards (Live Gamer 4K, Live Gamer HD); Blackmagic. Elgato's driver comes with *4K Capture Utility*, AVerMedia's with *RECentral* or *Streaming Center*.
@@ -17,7 +17,7 @@ What `AIPlaysAll_CaptureCards.cpp` adds:
    - Of 4K, 1080p and 1440p, the first that comes at 50 fps or more. Before, a card that gives 4K at 30 and 1080p at 60 (HD60 X, Neo, Cam Link 4K, Live Gamer Ultra) got 4K at 30: a new picture every 33 ms instead of every 17, and four times the pixels to read. A card that gives 4K at 60 keeps 4K, as in Pokémon Automation.
    - Of the formats of that resolution, the most frames a second; at the same rate NV12 or YUYV (no decoding), then MJPEG, then P010. P010 is the 10 bits of an HDR picture, whose colors are not the ones the readers of the programs expect; the HD60 X offers it next to NV12, and it came first before.
    - What you choose under the video still goes first, and is remembered.
-4. **The sound of the card in the setup** is the audio input of the same USB device (Windows: the *container id* that the video and the sound of one card share), whatever its name; only when that is not known, the input whose name shares a word with the card's. The name alone did not find the sound of an Elgato HD60 X ("Audio: no input found for this card"). Not tried on a real card yet.
+4. **The sound of the card in the setup** is the audio input of the same USB device (Windows: the *container id* that the video and the sound of one card share), whatever its name; only when that is not known, the input whose name shares a word with the card's. The name alone did not find the sound of an Elgato HD60 X ("Audio: no input found for this card").
 5. **The advice on the page of the programs** (4 December 2026): the button *i* after the name of the card under the live picture opens what the log says (the card, its best choice, its note, the format without a choice), plus two lines of its own: above 1080p (the programs read 1080p, a larger picture is only work) and above 60 fps (no console sends more; *At most 60 fps from the capture card* is on by default since 5 December 2026, so this shows only when it was turned off or 120 was chosen under the video), the same as the advice of the wait times. The button is amber when there is something to look at (under 50 fps, above 60 fps or 1080p, MJPEG, HDR). With no card at all it names the cards that need a driver. "Copy for AI" has the same advice in English.
 6. **The live picture there takes the programs' format** (`build_format_set`, the same function as the programs, so also *At most 60 fps*). Before, the page took the largest picture up to 1080p by a rule of its own, which could differ from what the program then asked of the card: a card with 4K at 60 got 1080p on the page and 4K in the program, and at the same rate the page could take HDR (P010) or MJPEG where the program takes NV12. The formats in the advice and the self-test follow *At most 60 fps* too (`limit_to_60_fps`).
 
@@ -52,8 +52,7 @@ The names Windows gives a card are a guess for some of these (they can differ pe
 
 ## Not done yet
 
-- Nothing has run on a real card. The first test: plug the HD60 X in, open a program, and check that the log says `Elgato HD60 X` and `1080p at 60 fps (NV12)`, and that the bar under the video says 60 fps.
-- The setup's own picture (the screen with the programs) picks its format with its own rule (the largest picture up to 1080p, the fastest of those); it does not show the advice yet.
+- Only the Elgato HD60 X has run with AIPlaysAll. To try another card: plug it in, open a program, and check that the log names the card and the format in the table above, and that the bar under the video says 60 fps.
 
 ## Sources
 

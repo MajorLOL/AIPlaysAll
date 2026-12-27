@@ -12,8 +12,8 @@ The forum is the help forum of another program. None of its posts is about Poké
 ## What came out of it
 
 - **Fix 20: the Nugget Bridge Farmer's waits have an end** ([FIXES.md](FIXES.md), 20). In the forum AutoController2's Nugget Farmer "runs 1 extra step to the right sometimes" and is then stuck below the first trainer of the bridge. Pokémon Automation's Nugget Bridge Farmer walks by timings alone too, has one leg that must come out at an exact number of tiles, and had no limit on any of its waits: stuck there, it would mash B until someone looked. In build 10.
-- **A walk along the walls for that farmer** (an experimental option, off by default, build 10). AutoController2's author solved the extra step by making the walk "hit the bridge wall to normalize". The same idea, worked out anew for Pokémon Automation's route and walked frame by frame on the game's own map: `SerialPrograms/Scripts/PokemonFRLG/AutoStory/nugget_bridge_walk.py`. Not run on a console.
-- **Measured from this fork's own logs: the picture does not fall behind, and the frames keep coming** (below). The two causes in the forum that lie in the picture itself are not there on the computer this fork is tested on. The measurement is a script now: `log_video_check.py` in the same folder.
+- **A walk along the walls for that farmer** (an experimental option, off by default, build 10). AutoController2's author solved the extra step by making the walk "hit the bridge wall to normalize". The same idea, worked out anew for Pokémon Automation's route and walked frame by frame on the game's own map: `frlg_storygen nugget-bridge-walk` ([FRLGStoryGen](../../Tools/FRLGStoryGen/README.md)). Not run on a console.
+- **Measured from this fork's own logs: the picture does not fall behind, and the frames keep coming** (below). The two causes in the forum that lie in the picture itself are not there on the computer this fork is tested on. The measurement is a command now: `frlg_storygen log-video-check`.
 - **Checked in the code:** every open-ended wait of this fork's own FRLG programs has a limit; none of them queues button presses in a loop that goes by the clock (the fault Pokémon Automation fixed in its own FRLG code in October, #1684 and #1770); the video pipeline keeps the newest frame only.
 - **Pokémon Automation's `main` of 13 November merged in** (four commits since the 11th, none about the AutoStory).
 - **Ideas kept for the roadmap**, not built: Nugget Bridge as the story's source of money, a second sign of a shiny next to its sound, and the story's own screen readers tested on stored pictures in every build ([ROADMAP.md](../../../ROADMAP.md), section 3).
@@ -33,7 +33,7 @@ The forum is the help forum of another program. None of its posts is about Poké
 
 ## Measured from the logs of this fork's test runs
 
-All the logs of the AutoStory's test runs, 27 October to 13 November 2026 (`log_video_check.py`):
+All the logs of the AutoStory's test runs, 27 October to 13 November 2026 (`frlg_storygen log-video-check`):
 
 - **The delay.** For every walk the log has the press and the moment the walk was seen finished in the picture. For equal walks the time between the two is the same, plus how late the picture is. Per video stream and per hour since it started, against the stream's own median: 30 streams, 162 hours together, the longest 17.4 hours, 15,881 walks. Of the 149 hourly medians 138 are within 5 ms and 143 within 10 ms; the other six are 13 to 48 ms off (one look of the walk check is 50 ms), three of them on the first day. No stream gets later with the hours. In the forum the delay grew by 300 ms and more within an hour.
 - **The frames.** The log reports the frames of a minute now and then: 3,600 is 60 a second. From 29 October on: 1,854 minutes, the lowest 3,555, and 16 of them under 3,590. On 27 and 28 October, the first two days, 121 of 779 minutes had fewer than 3,500, the lowest 2,717 (45 a second).

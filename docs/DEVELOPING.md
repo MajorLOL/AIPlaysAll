@@ -4,11 +4,11 @@ How AIPlaysAll is built and tested, where its code is, and how its translations 
 
 ## Building
 
-AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms/BuildInstructions](../SerialPrograms/BuildInstructions). The Windows builds are made by [this workflow](../.github/workflows/aiplaysall-windows.yml) with Qt 6.10.2; experimental Linux builds, and the macOS version of a beta or a stable build, by [another one](../.github/workflows/aiplaysall-linux-mac.yml) ([LINUX-MAC.md](LINUX-MAC.md)). Every push to `main` is built, tested and published as a dev build (`v0.3.0.N`; the version comes from [VERSION.txt](../VERSION.txt) and goes up with the [milestones](../MILESTONES.md)) under [releases](https://github.com/MajorLOL/AIPlaysAll/releases).
+AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms/BuildInstructions](../SerialPrograms/BuildInstructions). The Windows builds are made by [this workflow](../.github/workflows/aiplaysall-windows.yml) with Qt 6.10.2; experimental Linux builds, and the macOS version of a beta or a stable build, by [another one](../.github/workflows/aiplaysall-linux-mac.yml) ([LINUX-MAC.md](LINUX-MAC.md)). Every push to `main` is built, tested and published as a dev build (`v<version>.<day>.<N>`, such as `v0.3.23.6`; the version comes from [VERSION.txt](../VERSION.txt) and goes up with the [milestones](../MILESTONES.md)) under [releases](https://github.com/MajorLOL/AIPlaysAll/releases).
 
 ## Tests
 
-`SerialPrograms --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test` and `--self-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request.
+`AIPlaysAll --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--window-test`, `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test` and `--self-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request.
 
 With `--augment-color-distortions` next to `--command-line-test-mode` every picture test runs again in the colors of three other capture cards: a dark one, one with a high contrast and one with a green shift. The Linux workflow does that on every pull request. A failure names the card, for example `[Win-MYPIN]`. Two things decide whether a test takes part: its picture has a label that says which card took it (Pokémon Automation's are in `CommandLineTests/CaptureCardCalibration/test_image_labels.json`, the others in `AIPlaysAll_TestImageColors.cpp`), and a test that is not an `ImageUnitTest` loads its pictures with `load_test_image()` inside `run_with_test_image_distortions()`. A color limit that was read off one picture fails here soon: measure it on the picture in all four colors, on the right picture and on the nearest wrong one.
 
@@ -33,7 +33,7 @@ flowchart LR
     program -- wait_until x WaitTimes factor --> read
     program -- presses --> board[Board<br>ESP32 / Pico W, serial]
     board -- controller --> console
-    program <-- requests --> claude[Claude API<br>AI Plays, AI Assistant]
+    program <-- requests --> claude[AI service<br>AI Plays, AI Assistant]
     video --> cardfeed[CardFeed :8767<br>to another installation]
     program --> health[RunHealth, log,<br>Copy for AI, test log zip]
 ```
@@ -46,14 +46,17 @@ flowchart LR
 
 **Installations.** The main window (`AIPlaysAll_Host`) runs each installation as a process of its own (`AIPlaysAll.exe --installation <id> --embed-in <window>`), with its own settings folder, capture card and board (`AIPlaysAll_Instances`). Windows gives a card to one process at a time: `AIPlaysAll_CardClaim` says which installation has it, and a second one on the same card shows the first one's picture. Each installation's board has its own COM port.
 
-**Around it:** the Twitch chat, AIPlaysAll's own stream to Twitch with its overlay and chat column (FFmpeg of Qt, no OBS), the watch page in the browser (:8770), the updater (`AIPlaysAll_Update`, checks the zip's SHA-256 and its Ed25519 signature: `AIPlaysAll_UpdateSignature`), the self-test (`--self-test`) and the crash report.
+**Around it:** the Twitch chat, AIPlaysAll's own stream to Twitch with its overlay and chat column (FFmpeg of Qt, no OBS), the watch page in the browser (:8770), the updater (`AIPlaysAll_Update`, checks the zip's SHA-256, and its Ed25519 signature once the releases are signed: `AIPlaysAll_UpdateSignature`), the self-test (`--self-test`) and the crash report.
+
 ## Signing the updates
 
-The program installs an update only when the package's signature is right (`AIPlaysAll_UpdateSignature.h`): the release workflows sign each package with an Ed25519 key (`.github/scripts/sign_update.sh`, `<package>.sig` on the release), and the program checks it with the public key in `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h`. The private key is the repository secret `AIPLAYSALL_SIGNING_KEY`; it is never in the repository, and only the jobs that publish read it.
+**Not switched on yet:** the secret and the key in the header are both still missing, so nothing is signed and the program checks the SHA-256 only. This is how it works once they are there.
 
-The repairs for the screens of a game that the program fetches between two builds ([RECOGNITION.md](RECOGNITION.md)) are signed and checked in the same way, with the same key.
+The program then installs an update only when the package's signature is right (`AIPlaysAll_UpdateSignature.h`): the release workflows sign each package with an Ed25519 key (`.github/scripts/sign_update.sh`, `<package>.sig` on the release), and the program checks it with the public key in `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h`. The private key is the repository secret `AIPLAYSALL_SIGNING_KEY`; it is never in the repository, and only the jobs that publish read it.
 
-How it stands: no secret and no key in the header = nothing is signed and the program checks the SHA-256 only. Secret set, header still empty = the releases are signed, the program does not ask yet. Key in the header = the program installs only signed builds, and the workflows refuse to publish a build that is not signed with exactly that key.
+The repairs for the screens of a game that the program fetches between two builds ([RECOGNITION.md](RECOGNITION.md)) are then signed and checked in the same way, with the same key.
+
+The three states: no secret and no key in the header (now) = nothing is signed and the program checks the SHA-256 only. Secret set, header still empty = the releases are signed, the program does not ask yet. Key in the header = the program installs only signed builds, and the workflows refuse to publish a build that is not signed with exactly that key.
 
 Making the key, once, by the owner of the repository (on your own computer, in Git Bash, which comes with Git for Windows; a folder outside the repository):
 

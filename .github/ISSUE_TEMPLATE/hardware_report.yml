@@ -70,7 +70,7 @@ body:
     attributes:
       label: Build
       description: The number in the title bar or in **About**.
-      placeholder: "0.3.0.62"
+      placeholder: "0.3.23.6"
     validations:
       required: true
 
