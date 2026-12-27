@@ -5,6 +5,7 @@
  */
 
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.h"
@@ -14,6 +15,7 @@
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State_Tests.h"
@@ -25,6 +27,7 @@
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h"
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h"
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h"
+#include "VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.h"
 #include "PokemonSwSh_Tests.h"
@@ -43,6 +46,9 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_PartyMenuDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_YCommDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_SelectionArrowFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_CameraStick(database);
+    NintendoSwitch::PokemonSwSh::add_tests_MarkReader(database);
+    NintendoSwitch::PokemonSwSh::add_tests_StatsResetCheck(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBattleMenuDetector(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairEnterLobbyOrePrompt(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBossState(database);

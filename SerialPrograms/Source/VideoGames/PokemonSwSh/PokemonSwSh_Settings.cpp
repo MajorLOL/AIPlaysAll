@@ -19,6 +19,17 @@ GameSettings& GameSettings::instance(){
 }
 GameSettings::GameSettings()
     : BatchOption(LockMode::LOCK_WHILE_RUNNING)
+    , m_camera_options("<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.")
+    , VERTICAL_CAMERA_INVERTED(
+        "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , HORIZONTAL_CAMERA_INVERTED(
+        "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , m_egg_options("<font size=4><b>Egg Options:</b></font>")
     , AUTO_DEPOSIT(
         "<b>Auto-Deposit:</b><br>true = Send " + STRING_POKEMON + " to boxes is \"Automatic\".<br>false = Send " + STRING_POKEMON + " to boxes is \"Manual\".",
@@ -217,6 +228,10 @@ GameSettings::GameSettings()
     )
 //    , m_experimental("<font size=4><b>Experimental/Beta Features:</b></font>")
 {
+    PA_ADD_STATIC(m_camera_options);
+    PA_ADD_OPTION(VERTICAL_CAMERA_INVERTED);
+    PA_ADD_OPTION(HORIZONTAL_CAMERA_INVERTED);
+
     PA_ADD_STATIC(m_egg_options);
     PA_ADD_OPTION(AUTO_DEPOSIT);
     PA_ADD_OPTION(EGG_FETCH_EXTRA_LINE);

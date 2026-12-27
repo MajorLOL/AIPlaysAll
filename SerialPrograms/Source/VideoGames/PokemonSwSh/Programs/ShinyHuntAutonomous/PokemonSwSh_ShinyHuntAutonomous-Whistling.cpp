@@ -10,6 +10,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_StartBattleDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
@@ -131,7 +132,7 @@ void ShinyHuntAutonomousWhistling::program(SingleSwitchProgramEnvironment& env, 
                 [](ProControllerContext& context){
                     while (true){
                         pbf_mash_button(context, BUTTON_LCLICK, 1000ms);
-                        pbf_move_right_joystick(context, {+0.5, 0}, 1000ms, 0ms);
+                        pbf_move_camera(context, {+0.5, 0}, 1000ms, 0ms);
                     }
                 },
                 {

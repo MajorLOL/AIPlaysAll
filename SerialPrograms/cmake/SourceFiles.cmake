@@ -3900,6 +3900,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Resources/PokemonSV_TournamentPrizeNames.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.cpp
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.h
+    Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.cpp
+    Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.cpp
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h
     Source/VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_EggRoutines.cpp
@@ -3958,6 +3960,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkFinder.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MenuRowReader.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_PokemonSpriteReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_QuantityReader.cpp
@@ -4105,6 +4109,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_RegiSelector.h
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.cpp
     Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WattTraderItems.h
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.cpp
+    Source/VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Field.cpp
@@ -4250,10 +4256,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.h
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.cpp
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Overworld.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Regi.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset.h
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.cpp
+    Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.h
     Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldMovement.cpp
     Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldMovement.h
     Source/VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldTargetTracker.cpp
@@ -4276,6 +4286,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.cpp
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp

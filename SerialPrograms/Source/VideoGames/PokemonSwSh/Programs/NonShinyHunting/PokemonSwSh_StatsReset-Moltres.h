@@ -13,6 +13,8 @@
 #include "NintendoSwitch/Options/NintendoSwitch_StartInGripMenuOption.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "Pokemon/Options/Pokemon_IvJudgeOption.h"
+#include "Pokemon/Pokemon_NatureChecker.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MarkReader.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -48,6 +50,8 @@ private:
     IVJudgeFilterOption SPATK;
     IVJudgeFilterOption SPDEF;
     IVJudgeFilterOption SPEED;
+    EnumDropdownOption<NatureCheckerFilter> NATURE;
+    EnumDropdownOption<MarkFilter> MARK;
 
     EventNotificationsOption NOTIFICATIONS;
 };
