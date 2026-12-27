@@ -56,18 +56,21 @@ struct ChampionCup_Descriptor::Stats : public StatsTracker{
     Stats()
         : cups_won(m_stats["Cups Won"])
         , cups_lost(m_stats["Cups Lost"])
+        , unclear(m_stats["Unclear"])
         , battles(m_stats["Battles"])
         , money(m_stats["Money (read)"])
         , errors(m_stats["Errors"])
     {
         m_display_order.emplace_back("Cups Won");
         m_display_order.emplace_back("Cups Lost");
+        m_display_order.emplace_back("Unclear", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Battles");
         m_display_order.emplace_back("Money (read)");
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
     std::atomic<uint64_t>& cups_won;
     std::atomic<uint64_t>& cups_lost;
+    std::atomic<uint64_t>& unclear;
     std::atomic<uint64_t>& battles;
     std::atomic<uint64_t>& money;
     std::atomic<uint64_t>& errors;
@@ -90,8 +93,8 @@ ChampionCup::ChampionCup()
     )
     , EARNINGS(
         "<b>What it earns, by what guides say:</b><br>"
-        "About 100,000 to 150,000 for a cup that you win, or 300,000 to 400,000 with a Gigantamax Meowth that uses G-Max Gold Rush. "
-        "With four to six cups an hour (a guess) that is 0.4 to 0.9 million an hour, or 1.2 to 2.4 million with Meowth.<br>"
+        "About 50,000 to 100,000 for a cup that you win, or 300,000 to 400,000 with a Gigantamax Meowth that uses G-Max Gold Rush three times in each battle. "
+        "With four to six cups an hour (a guess) that is 0.2 to 0.6 million an hour, or 1.2 to 2.4 million with Meowth.<br>"
         "Watts bring more, but not by themselves: a Luxury Ball costs 100 W at a Watt Trader and sells for 1,500. "
         "\"Date Spam - Watt Farmer\" collects the Watts, you buy and sell the balls yourself."
     )
@@ -168,36 +171,41 @@ void ChampionCup::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
         virtual bool on_battle_end(BattleEnd end, bool) override{
             m_stats.battles++;
-            if (end == BattleEnd::WON){
+            switch (end){
+            case BattleEnd::WON:
                 m_round++;
                 if (m_round >= BATTLES_PER_CUP){
-                    m_stats.cups_won++;
-                    m_done++;
-                    m_round = 0;
-                    m_lost = 0;
+                    cup_won();
                 }
-            }else{
+                break;
+            case BattleEnd::LOST:
                 m_stats.cups_lost++;
-                m_done++;
-                m_round = 0;
-                m_lost++;
+                cup_not_won();
+                break;
+            case BattleEnd::UNCLEAR:
+                m_stats.unclear++;
+                cup_not_won();
+                break;
             }
             m_env.update_stats();
             return true;
         }
         //  Here and not after the last battle: the money of the cup comes in between.
         virtual bool on_desk(size_t battles) override{
-            if (!m_seen_desk){
-                //  The program may have started halfway through a cup.
-                m_seen_desk = true;
-                m_round = 0;
+            if (m_seen_desk && m_round > 0){
+                //  Back after battles that were all won. One of them was not seen to end.
+                cup_won();
+                m_env.update_stats();
             }
+            //  The first time the program can have started halfway through a cup.
+            m_seen_desk = true;
+            m_round = 0;
             if (battles == 0){
                 return true;
             }
             send_program_status_notification(m_env, m_status);
             if (m_lost_in_a_row > 0 && m_lost >= m_lost_in_a_row){
-                m_env.log(std::format("Stopped: {} lost cups in a row.", m_lost), COLOR_RED);
+                m_env.log(std::format("Stopped: {} cups in a row that were not won.", m_lost), COLOR_RED);
                 return false;
             }
             return m_cups == 0 || m_done < m_cups;
@@ -205,6 +213,19 @@ void ChampionCup::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         virtual void on_money(uint32_t amount) override{
             m_stats.money += amount;
             m_env.update_stats();
+        }
+
+    private:
+        void cup_won(){
+            m_stats.cups_won++;
+            m_done++;
+            m_round = 0;
+            m_lost = 0;
+        }
+        void cup_not_won(){
+            m_done++;
+            m_round = 0;
+            m_lost++;
         }
 
     private:
@@ -236,6 +257,8 @@ void ChampionCup::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         .read_moves = BY_EFFECT,
         .read_money = true,
         .dynamax_first_attack = GOLD_RUSH,
+        .gives_exp = true,
+        .walk_to_desk = true,
     };
     Listener listener(env, stats, NOTIFICATION_STATUS_UPDATE, CUPS, LOST_IN_A_ROW);
     try{

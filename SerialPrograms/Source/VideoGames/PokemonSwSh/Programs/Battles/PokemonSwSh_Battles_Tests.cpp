@@ -56,6 +56,9 @@ struct MadeUpBattle{
     bool offers_dynamax = true;
     //  The turn in which the screen goes dark for a moment, before the hit.
     size_t dark_turn = 0;
+    //  A flash after each Pokemon of the opponent that faints, like the last one of
+    //  a Dynamaxed Pokemon.
+    bool flashes = false;
     //  A question whether to forget a move, and whether that is sure, after a
     //  Pokemon of the opponent fainted.
     bool asks_to_forget = false;
@@ -85,7 +88,8 @@ struct MadeUpShot{
     BattleScene scene;
     Milliseconds duration;
     bool needs_button = false;
-    std::optional<uint32_t> money = std::nullopt;
+    std::string text = {};
+    bool talk = false;
     //  Negative: the bars do not show.
     double own_hp = -1;
     double opponent_hp = -1;
@@ -107,6 +111,11 @@ public:
     //  What the winner gets: nothing in the Battle Tower.
     std::vector<uint32_t> prizes;
     bool asks_to_go_on = true;
+    //  What the loser pays, and what else the battle says.
+    std::string loss_text;
+    std::string battle_text;
+    //  The people outside of the battles have the white text box.
+    bool white_talk = false;
     bool has_team_choice = true;
     bool opens_team_list = true;
     //  The program has to go there first.
@@ -115,11 +124,16 @@ public:
     bool closed = false;
     //  A shop instead of the desk, which asks again after each thing it sold.
     bool shop = false;
+    //  The icon of the desk does not read.
+    bool desk_is_unknown = false;
     std::string shop_text;
     //  The list of the Pokemon looks other than known, and the HP bars too.
     bool unknown_party = false;
     bool unknown_hp = false;
     bool unknown_party_hp = false;
+    //  The battle menu looks other than known from this turn on, and Down on its
+    //  last row stays there.
+    size_t unknown_menu_from = 0;
     bool reads_labels = true;
 
     MadeUpPlace place = MadeUpPlace::DESK;
@@ -152,6 +166,7 @@ public:
         BattleView ret;
         if (!m_shots.empty()){
             ret.scene = m_shots.front().scene;
+            ret.talk = m_shots.front().talk;
             if (!unknown_hp){
                 ret.own_hp = m_shots.front().own_hp;
                 ret.opponent_hp = m_shots.front().opponent_hp;
@@ -166,7 +181,7 @@ public:
         }
         switch (place){
         case MadeUpPlace::DESK:
-            ret.scene = BattleScene::LOBBY;
+            ret.scene = desk_is_unknown ? BattleScene::OTHER : BattleScene::LOBBY;
             break;
         case MadeUpPlace::TEAM:
             ret.scene = BattleScene::PARTY;
@@ -180,6 +195,9 @@ public:
         case MadeUpPlace::NOTHING:
             break;
         case MadeUpPlace::MENU:
+            if (unknown_menu_from > 0 && m_turn + 1 >= unknown_menu_from){
+                return BattleView();
+            }
             ret.scene = BattleScene::MENU;
             ret.rows = 3;
             break;
@@ -218,8 +236,7 @@ public:
     }
     virtual std::string read_text() override{
         if (!m_shots.empty()){
-            const std::optional<uint32_t> money = m_shots.front().money;
-            return money ? std::format("You got {} for winning!", *money) : "";
+            return m_shots.front().text;
         }
         return place == MadeUpPlace::SHOP ? shop_text : "";
     }
@@ -296,8 +313,12 @@ private:
     void show_text(bool hp_bars = false){
         show_in_battle(BattleScene::TEXT, 1200ms, hp_bars);
     }
-    void show_talk(std::optional<uint32_t> money = std::nullopt){
-        show({.scene = BattleScene::TEXT, .duration = 0ms, .needs_button = true, .money = money});
+    //  In the text box of a battle, until a button is pressed.
+    void show_line(const std::string& text = ""){
+        show({.scene = BattleScene::TEXT, .duration = 0ms, .needs_button = true, .text = text});
+    }
+    void show_talk(){
+        show({.scene = BattleScene::TEXT, .duration = 0ms, .needs_button = true, .talk = white_talk});
     }
     void show_dark(){
         show({.scene = BattleScene::FADE, .duration = 800ms});
@@ -320,7 +341,7 @@ private:
         m_dynamax_picked = false;
         m_move_row = 0;
         show_dark();
-        show_scene(14000ms);
+        show_scene(20000ms);
         place = MadeUpPlace::MENU;
         m_row = 0;
     }
@@ -331,8 +352,12 @@ private:
         (win ? won : lost)++;
         if (win && !prizes.empty()){
             //  The first press shows the rest of the text.
-            show_talk(prizes[(won - 1) % prizes.size()]);
-            show_talk(prizes[(won - 1) % prizes.size()]);
+            const std::string text = std::format("You got {} for winning!", prizes[(won - 1) % prizes.size()]);
+            show_line(text);
+            show_line(text);
+        }
+        if (!win && !loss_text.empty()){
+            show_line(loss_text);
         }
         show_dark();
         show_talk();
@@ -378,6 +403,13 @@ private:
                 return;
             }
             m_foe_hp = 1;
+            if (battle().flashes){
+                show_dark();
+                show_text();
+            }
+            if (!battle_text.empty()){
+                show_line(battle_text);
+            }
             show_scene(2500ms);
             if (battle().asks_to_forget){
                 place = MadeUpPlace::FORGET;
@@ -450,7 +482,7 @@ private:
             m_move_row = m_row;
             if (battle().refused.contains(m_row) || battle().info[m_row].pp == 0){
                 refusals++;
-                show_talk();
+                show_line();
                 if (battle().back_to_menu){
                     place = MadeUpPlace::MENU;
                     m_dynamax_picked = false;
@@ -471,7 +503,7 @@ private:
         case MadeUpPlace::PARTY_LIST:
             place = MadeUpPlace::PARTY;
             if (m_row == 0 || m_row >= m_order.size() || m_own_hp[m_order[m_row]] == 0){
-                show_talk();
+                show_line();
                 return;
             }
             std::swap(m_order[0], m_order[m_row]);
@@ -558,6 +590,9 @@ private:
             place == MadeUpPlace::TEAM ? BATTLE_PARTY :
             place == MadeUpPlace::PARTY ? m_order.size() :
             1;
+        if (place == MadeUpPlace::MENU && unknown_menu_from > 0 && direction == DPAD_DOWN && m_row + 1 == rows){
+            return;
+        }
         if (direction == DPAD_DOWN){
             m_row = (m_row + 1) % rows;
         }else if (direction == DPAD_UP){
@@ -722,8 +757,16 @@ UnitTestResult check_steps(CancellableScope&){
     MadeUpGame game;
     game.battles = {{}};
     game.steps_to_desk = 3;
+    MadeUpGame still = game;
     Counter counter;
-    return play(game, counter, plain_plan(), "W", "1a 1a 1a 1a ");
+    BattlePlan plan = plain_plan();
+    plan.walk_to_desk = true;
+    const UnitTestResult result = play(game, counter, plan, "W", "1a 1a 1a 1a ");
+    if (result.result != UnitTestResult::PASSED){
+        return result;
+    }
+    Counter still_counter;
+    return play(still, still_counter, plain_plan(), "", "", "No battle starts");
 }
 
 UnitTestResult check_closed_desk(CancellableScope&){
@@ -745,6 +788,7 @@ UnitTestResult check_shop(CancellableScope&){
         game.battles = {{}};
         game.shop = true;
         game.shop_text = reads ? "That will be 25 BP.\nIs that all right?" : "";
+        game.has_team_choice = false;
         Counter counter;
         const UnitTestResult result = play(
             game, counter, plain_plan(), "", "",
@@ -970,7 +1014,68 @@ UnitTestResult check_dark_turn(CancellableScope&){
     game.battles = {{.foes = 2, .damage = {0.4, 0, 0, 0}, .dark_turn = 2}};
     Counter counter;
     counter.stop_after = 3;
-    return play(game, counter, plain_plan(), "WWW", "");
+    const UnitTestResult result = play(game, counter, plain_plan(), "WWW", "");
+    if (result.result != UnitTestResult::PASSED){
+        return result;
+    }
+    //  After a Pokemon of the opponent fainted, with the own one at full HP.
+    MadeUpGame flashes;
+    flashes.battles = {{.foes = 3, .damage = {1, 0, 0, 0}, .own_damage = 0, .flashes = true}};
+    Counter flash_counter;
+    flash_counter.stop_after = 3;
+    BattlePlan plan = plain_plan();
+    plan.team[0].dynamax = BattleDynamax::AT_ONCE;
+    return play(flashes, flash_counter, plan, "WWW", "1a! 1a! 1a! 1a! 1a! 1a! 1a! 1a! 1a! ");
+}
+
+//  A win is no loss, and the other way around.
+UnitTestResult check_who_won(CancellableScope&){
+    {
+        //  The party is smaller than the player set, and the loser pays.
+        MadeUpGame game;
+        game.battles = {{.foes = 1, .damage = {0.1, 0.1, 0.1, 0.1}, .own_damage = 1}};
+        game.team = 2;
+        game.stretch = 1;
+        game.loss_text = "You gave 4,200 to the winner...";
+        game.start_in_battle();
+        Counter counter;
+        BattlePlan plan = plain_plan(6);
+        plan.read_money = true;
+        const UnitTestResult result = play(game, counter, plan, "L", "1a 2a ");
+        if (result.result != UnitTestResult::PASSED){
+            return result;
+        }
+        if (!counter.money.empty()){
+            return std::string("the loser got money");
+        }
+    }
+    {
+        //  A number in the battle is no prize.
+        MadeUpGame game;
+        game.battles = {{.foes = 2, .damage = {1, 1, 1, 1}, .flashes = true}};
+        game.team = 1;
+        game.battle_text = "Meowth grew to Lv. 100!";
+        game.prizes = {16800};
+        game.start_in_battle();
+        Counter counter;
+        BattlePlan plan = plain_plan(1);
+        plan.read_money = true;
+        const UnitTestResult result = play(game, counter, plan, "W", "1a 1a ");
+        if (result.result != UnitTestResult::PASSED){
+            return result;
+        }
+        if (counter.money != std::vector<uint32_t>{16800}){
+            return std::format("{} amounts", counter.money.size());
+        }
+    }
+    //  All fainted, and right on to a next battle: still lost.
+    MadeUpGame game;
+    game.battles = {{.foes = 1, .damage = {0.1, 0.1, 0.1, 0.1}, .own_damage = 1}, {}};
+    game.desk_is_unknown = true;
+    game.start_in_battle();
+    Counter counter;
+    counter.stop_after = 2;
+    return play(game, counter, plain_plan(), "LW", "");
 }
 
 UnitTestResult check_cup(CancellableScope&){
@@ -984,7 +1089,7 @@ UnitTestResult check_cup(CancellableScope&){
     Counter counter;
     counter.stop_after = 6;
     counter.stop_at_desk = true;
-    BattlePlan plan{.team = std::vector<BattlePokemonPlan>(6), .read_money = true};
+    BattlePlan plan{.team = std::vector<BattlePokemonPlan>(6), .read_money = true, .gives_exp = true};
     const UnitTestResult result = play(game, counter, plan, "WWWWWW", "");
     if (result.result != UnitTestResult::PASSED){
         return result;
@@ -1007,6 +1112,23 @@ UnitTestResult check_unknown_party(CancellableScope&){
     BattlePlan plan = plain_plan();
     plan.team[1].attacks = {1};
     return play(game, counter, plan, "W", "1a 1a 2b ");
+}
+
+//  Nor is the battle menu, nor any HP bar: it may stop, but it never gives up.
+UnitTestResult check_unknown_menu(CancellableScope&){
+    MadeUpGame game;
+    game.battles = {{.damage = {0, 0, 0, 0}, .own_damage = 0}};
+    game.unknown_menu_from = 3;
+    game.unknown_hp = true;
+    game.start_in_battle();
+    Counter counter;
+    BattlePlan plan = plain_plan();
+    plan.most_turns = 30;
+    const std::optional<std::string> result = BattleRunner(game, counter, plan).run();
+    if (!result || game.gave_up > 0 || !counter.ends.empty()){
+        return std::format("{}, gave up {}, {}", result.value_or("no failure"), game.gave_up, counter.text());
+    }
+    return game.time() < 2h ? UnitTestResult(true) : UnitTestResult(std::format("it took {} s", game.time().count() / 1000));
 }
 
 //  No HP bar reads. Who won is only known by what comes next.
@@ -1039,6 +1161,13 @@ UnitTestResult check_many(CancellableScope&){
         game.team = 1 + random(6);
         game.stretch = 1 + random(5);
         game.steps_to_desk = random(4);
+        game.white_talk = random(2) == 0;
+        if (random(3) == 0){
+            game.loss_text = "You gave 4,200 to the winner...";
+        }
+        if (random(3) == 0){
+            game.battle_text = "It grew to Lv. 100!";
+        }
         game.opens_team_list = random(2) == 0;
         game.has_team_choice = random(2) == 0;
         game.asks_to_go_on = random(2) == 0;
@@ -1053,6 +1182,7 @@ UnitTestResult check_many(CancellableScope&){
             battle.own_damage = pick({0, 0.1, 0.3, 0.5, 1});
             battle.offers_dynamax = random(4) != 0;
             battle.dark_turn = random(6);
+            battle.flashes = random(4) == 0;
             battle.asks_to_forget = random(4) == 0;
             const size_t good = random(BATTLE_MOVES);
             for (size_t c = 0; c < BATTLE_MOVES; c++){
@@ -1069,7 +1199,10 @@ UnitTestResult check_many(CancellableScope&){
             }
         }
         BattlePlan plan = plain_plan(game.team);
-        plan.read_money = !game.prizes.empty();
+        plan.read_money = random(2) == 0;
+        plan.walk_to_desk = game.steps_to_desk > 0;
+        plan.gives_exp = random(3) == 0 ||
+            std::any_of(game.battles.begin(), game.battles.end(), [](const MadeUpBattle& battle){ return battle.asks_to_forget; });
         plan.dynamax_first_attack = random(4) == 0;
         for (BattlePokemonPlan& pokemon : plan.team){
             if (random(3) == 0){
@@ -1087,10 +1220,12 @@ UnitTestResult check_many(CancellableScope&){
         const std::optional<std::string> failure = BattleRunner(game, counter, plan).run();
         const size_t won = (size_t)std::count(counter.ends.begin(), counter.ends.end(), BattleEnd::WON);
         const size_t lost = (size_t)std::count(counter.ends.begin(), counter.ends.end(), BattleEnd::LOST);
-        if (failure || game.gave_up > 0 || game.forgot > 0 || won != game.won || lost != game.lost){
+        const size_t paid = plan.read_money && !game.prizes.empty() ? game.won : 0;
+        if (failure || game.gave_up > 0 || game.forgot > 0 || won != game.won || lost != game.lost || counter.money.size() != paid){
             std::string text = std::format(
-                "Game {}: {}, {} instead of {} won and {} lost, gave up {}, forgot {}\n",
-                game_index, failure.value_or("no failure"), counter.text(), game.won, game.lost, game.gave_up, game.forgot
+                "Game {}: {}, {} instead of {} won and {} lost, gave up {}, forgot {}, paid {} times instead of {}\n",
+                game_index, failure.value_or("no failure"), counter.text(), game.won, game.lost, game.gave_up, game.forgot,
+                counter.money.size(), paid
             );
             for (const std::string& line : game.lines){
                 text += "    " + line + "\n";
@@ -1209,6 +1344,10 @@ UnitTestResult check_words(CancellableScope&){
     for (const auto& [text, price] : std::initializer_list<std::pair<const char*, bool>>{
         {"That will be 25 BP. Is that all right?", true},
         {"50BP", true},
+        {"Das macht 25 GP.", true},
+        {"\xc3\x87" "a fera 50 PCo.", true},
+        {"Son 50 PB.", true},
+        {"Costa 50 PL.", true},
         {"You received 2 BP!", true},
         {"Battle Points (BP) are for the winners.", false},
         {"BP", false},
@@ -1259,11 +1398,12 @@ void draw_box(ImageRGB32& image, int x, int y, int w, int h, Color color){
         }
     }
 }
-//  The game's arrow, with its middle there.
+//  The game's arrow, with its middle there and white around it.
 void draw_arrow(ImageRGB32& image, int x, int y){
     static const ImageRGB32 arrow(RESOURCE_PATH() + "PokemonSwSh/BattleArrow.png");
     const int left = x - (int)arrow.width() / 2;
     const int top = y - (int)arrow.height() / 2;
+    draw_box(image, left - 5, top - 5, (int)arrow.width() + 10, (int)arrow.height() + 10, Color(255, 255, 255));
     for (size_t r = 0; r < arrow.height(); r++){
         for (size_t c = 0; c < arrow.width(); c++){
             const Color pixel(arrow.pixel(c, r));
@@ -1295,7 +1435,7 @@ UnitTestResult check_drawn(CancellableScope&){
     std::string wrong;
     auto expect = [&](const std::string& what, const ImageRGB32& image, const BattleView& expected){
         const BattleView view = read_battle_view(overlay, image);
-        if (view.scene != expected.scene || view.row != expected.row ||
+        if (view.scene != expected.scene || view.row != expected.row || view.talk != expected.talk ||
             std::abs(view.own_hp - expected.own_hp) > 0.02 || std::abs(view.opponent_hp - expected.opponent_hp) > 0.02
         ){
             wrong += what + ": " + scene_text(view) + "\n";
@@ -1333,6 +1473,9 @@ UnitTestResult check_drawn(CancellableScope&){
         draw_arrow(image, 1295, 600);
         expect("question", image, {.scene = BattleScene::QUESTION, .own_hp = empty ? 0 : 0.1, .opponent_hp = empty ? 1. : 0.});
     }
+    ImageRGB32 talk = field();
+    draw_box(talk, 330, 862, 1260, 190, Color(253, 253, 253));
+    expect("somebody who talks", talk, {.scene = BattleScene::TEXT, .talk = true});
     ImageRGB32 list = field();
     draw_arrow(list, 760, 300);
     expect("a list", list, {.scene = BattleScene::CHOICE});
@@ -1382,8 +1525,10 @@ void add_tests_Battles(UnitTestDatabase& database){
     database.add<Test>("the opening move", check_opening);
     database.add<Test>("Dynamax", check_dynamax);
     database.add<Test>("dark in a battle", check_dark_turn);
+    database.add<Test>("who won", check_who_won);
     database.add<Test>("the Champion Cup", check_cup);
     database.add<Test>("an unknown list of the Pokemon", check_unknown_party);
+    database.add<Test>("an unknown battle menu", check_unknown_menu);
     database.add<Test>("HP bars that do not read", check_unknown_hp);
     database.add<Test>("battles of all kinds", check_many);
     database.add<Test>("drawn pictures", check_drawn);

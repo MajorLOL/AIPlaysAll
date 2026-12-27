@@ -28,8 +28,11 @@ constexpr Milliseconds MOST_WITHOUT_PROGRESS = 10min;
 constexpr Milliseconds REFUSAL_BACK_TO_MENU = 6s;
 constexpr Milliseconds REFUSAL_BACK_TO_LIST = 8s;
 
-//  From the last move of a battle to the menu of the next one it takes longer.
+//  From the last move of a battle to the menu of the next one it takes longer: the
+//  end, the way to the next one, and all who come in. A turn with a Dynamax on both
+//  sides is not much shorter, so it needs more time when nobody was seen to faint.
 constexpr Milliseconds BETWEEN_BATTLES = 15s;
+constexpr Milliseconds BETWEEN_BATTLES_UNSURE = 25s;
 
 //  How long the screen may show nothing that is known, before a button is
 //  pressed, and before the program guesses that it is the list of the Pokemon.
@@ -42,9 +45,11 @@ constexpr size_t MOST_CHOICE_LOOKS = 40;
 //  keeps asking, and the first answer can cost something there.
 constexpr size_t MOST_QUESTIONS = 15;
 constexpr size_t MOST_PARTY_LOOKS = 20;
-constexpr size_t MOST_REPLACEMENTS = 2 * BATTLE_PARTY;
 constexpr size_t MOST_DYNAMAX_TRIES = 2;
 constexpr size_t DYNAMAX_TURNS = 3;
+
+//  Each battle of the Champion Cup gives more. "Lv. 100" is no money.
+constexpr uint32_t LEAST_PRIZE = 1000;
 
 //  A move that did not change the HP of the opponent so many times in a row is
 //  left for the others.
@@ -189,7 +194,6 @@ void BattleRunner::start_battle(){
     for (size_t c = 0; c < m_plan.team.size(); c++){
         m_rows.emplace_back(c);
     }
-    m_replacements = 0;
     m_row_tried.fill(false);
     m_party_looks = 0;
     m_sent_in.reset();
@@ -214,27 +218,31 @@ void BattleRunner::start_battle(){
     m_desk_tries = 0;
     m_chosen = 0;
     m_choice_looks = 0;
-    m_last_money.reset();
+    m_money.clear();
 
     m_progress = m_driver.now();
     m_driver.log("A battle starts.");
     m_listener.on_battle_start();
 }
 
+bool BattleRunner::is_last_one() const{
+    return std::count_if(m_fighters.begin(), m_fighters.end(), [](const Fighter& fighter){ return !fighter.fainted; }) <= 1;
+}
+
 BattleEnd BattleRunner::who_won(bool next) const{
-    //  Who loses is sent back to the desk.
-    if (next || m_signs.prize){
-        return BattleEnd::WON;
+    const bool only_own_empty = m_signs.own_empty && !m_signs.opponent_empty;
+    if (only_own_empty && is_last_one()){
+        return BattleEnd::LOST;
     }
-    if (m_signs.opponent_empty != m_signs.own_empty){
-        return m_signs.opponent_empty ? BattleEnd::WON : BattleEnd::LOST;
+    //  Who loses gets no prize, and is sent back to the desk.
+    if (m_signs.prize || next || (m_signs.opponent_empty && !m_signs.own_empty)){
+        return BattleEnd::WON;
     }
     //  Not all of the own Pokemon can have fainted.
-    const size_t came_in = m_replacements + (m_sent_in ? 1 : 0);
-    if (!m_blind && came_in + 1 < m_plan.team.size()){
+    if (!m_blind && !is_last_one()){
         return BattleEnd::WON;
     }
-    return BattleEnd::UNCLEAR;
+    return only_own_empty ? BattleEnd::LOST : BattleEnd::UNCLEAR;
 }
 
 void BattleRunner::end_battle(bool back, bool next){
@@ -247,6 +255,12 @@ void BattleRunner::end_battle(bool back, bool next){
         end == BattleEnd::LOST ? "Battle lost." :
         "The battle is over. The screen did not say who won."
     );
+    if (end == BattleEnd::WON){
+        for (uint32_t amount : m_money){
+            m_listener.on_money(amount);
+        }
+    }
+    m_money.clear();
     //  The questions from here on are other ones.
     m_signs = Signs();
     if (!m_listener.on_battle_end(end, back)){
@@ -258,8 +272,11 @@ bool BattleRunner::is_over() const{
     if (!m_signs.fade){
         return false;
     }
-    return m_signs.prize || m_signs.opponent_empty ||
-        (m_signs.own_empty && m_replacements + 1 >= m_plan.team.size());
+    return m_signs.prize || m_signs.opponent_empty || (m_signs.own_empty && is_last_one());
+}
+
+bool BattleRunner::can_ask_to_go_on() const{
+    return m_signs.fade && (!m_plan.gives_exp || m_signs.prize || m_signs.talk);
 }
 
 bool BattleRunner::is_next_battle(const BattleView& view) const{
@@ -271,14 +288,18 @@ bool BattleRunner::is_next_battle(const BattleView& view) const{
     if (view.opponent_hp >= 0 && !is_full(view.opponent_hp)){
         return false;
     }
-    if (m_signs.prize || m_signs.opponent_empty){
+    if (m_signs.prize || m_signs.talk){
         return true;
     }
     if (view.opponent_hp < 0 && m_opponent_hp_reads){
         return false;
     }
-    return (view.own_hp < 0 || is_full(view.own_hp)) &&
-        (m_signs.questions > 0 || m_driver.now() - m_move_time > BETWEEN_BATTLES);
+    //  The team is healed between two battles.
+    if (view.own_hp >= 0 && !is_full(view.own_hp)){
+        return false;
+    }
+    const Milliseconds between = m_signs.opponent_empty ? BETWEEN_BATTLES : BETWEEN_BATTLES_UNSURE;
+    return (m_signs.asked && can_ask_to_go_on()) || m_driver.now() - m_move_time > between;
 }
 
 
@@ -294,18 +315,33 @@ void BattleRunner::in_battle(const BattleView& view){
             m_signs.fade = false;
         }
     }
+    if (m_signs.fade){
+        m_signs.talk |= view.talk;
+        m_signs.asked |= view.scene == BattleScene::QUESTION || view.scene == BattleScene::CHOICE;
+    }
     switch (view.scene){
     case BattleScene::OTHER:
         on_unknown(view);
         return;
     case BattleScene::FADE:
         m_signs.fade = true;
-        m_last_money.reset();
         m_driver.wait(100ms);
         return;
     case BattleScene::LOBBY:
-        end_battle(true, false);
+        //  Not in the corner of the last picture of the battle by chance.
+        m_driver.wait(300ms);
+        if (m_driver.look().scene == BattleScene::LOBBY){
+            end_battle(true, false);
+        }
         return;
+    case BattleScene::MOVES:
+        //  Without an HP bar, where there were some, this is another list.
+        if (m_signs.fade && m_opponent_hp_reads && view.own_hp < 0 && view.opponent_hp < 0){
+            m_signs.asked = true;
+            on_question(false);
+            return;
+        }
+        [[fallthrough]];
     case BattleScene::MENU:
         if (is_next_battle(view)){
             end_battle(false, true);
@@ -314,13 +350,14 @@ void BattleRunner::in_battle(const BattleView& view){
             }
             start_battle();
         }
-        on_menu(view);
-        return;
-    case BattleScene::MOVES:
-        on_moves(view);
+        if (view.scene == BattleScene::MENU){
+            on_menu(view);
+        }else{
+            on_moves(view);
+        }
         return;
     case BattleScene::PARTY:
-        if (is_over() && !(m_signs.own_empty && m_replacements + 1 < m_plan.team.size())){
+        if (is_over() && !(m_signs.own_empty && !is_last_one())){
             end_battle(false, false);
             return;
         }
@@ -328,7 +365,7 @@ void BattleRunner::in_battle(const BattleView& view){
         return;
     case BattleScene::TEXT:
         read_prize();
-        if (is_over()){
+        if (is_over() && view.talk){
             end_battle(false, false);
             return;
         }
@@ -337,11 +374,11 @@ void BattleRunner::in_battle(const BattleView& view){
         return;
     case BattleScene::QUESTION:
     case BattleScene::CHOICE:
-        if (is_over()){
+        if (is_over() && can_ask_to_go_on()){
             end_battle(false, false);
             return;
         }
-        on_question(!m_signs.fade);
+        on_question(!can_ask_to_go_on());
         return;
     }
 }
@@ -352,7 +389,6 @@ void BattleRunner::between_battles(const BattleView& view){
         on_unknown(view);
         return;
     case BattleScene::FADE:
-        m_last_money.reset();
         m_driver.wait(100ms);
         return;
     case BattleScene::LOBBY:
@@ -376,7 +412,6 @@ void BattleRunner::between_battles(const BattleView& view){
         on_team_choice(view);
         return;
     case BattleScene::TEXT:
-        read_prize();
         m_driver.press(BUTTON_A, 400ms);
         return;
     case BattleScene::QUESTION:
@@ -400,7 +435,8 @@ void BattleRunner::on_desk(){
     }
     //  The icon shows a moment before the player can walk.
     m_driver.wait(500ms);
-    if (m_desk_tries % 2 == 1){
+    m_chosen = 0;
+    if (m_plan.walk_to_desk && m_desk_tries % 2 == 1){
         m_driver.step_to_desk();
     }
     m_desk_tries++;
@@ -414,8 +450,8 @@ void BattleRunner::on_question(bool decline){
         fail("Only questions and no battle. The player has to stand in front of the person who starts the battles.");
         return;
     }
-    //  After a battle it is the right person, who can say how many BP there are.
-    if (has_price_in_bp(read_text()) && !m_had_battle){
+    //  Right after a battle it can say how many BP that gave.
+    if (has_price_in_bp(read_text()) && !m_in_battle && (m_at_desk || !m_had_battle)){
         fail("This person sells things for BP. The player has to stand in front of the person who starts the battles.");
         return;
     }
@@ -441,12 +477,20 @@ void BattleRunner::on_unknown(const BattleView& view){
         return;
     }
     const bool quiet = m_guesses > 0 || now - m_known >= QUIET_BEFORE_GUESS;
-    if (!quiet || view.own_hp >= 0 || view.opponent_hp >= 0){
+    if (!quiet || m_sent_in || view.own_hp >= 0 || view.opponent_hp >= 0){
         m_driver.press(BUTTON_B, 300ms);
         return;
     }
-    //  Perhaps the list of the Pokemon after a faint, with another look than the
-    //  one that is known: the next one down, and in it goes.
+    if (is_over()){
+        end_battle(false, false);
+        return;
+    }
+    guess_next_pokemon();
+}
+
+//  Perhaps the list of the Pokemon after a faint, with another look than the one
+//  that is known: the next one down, and in it goes.
+void BattleRunner::guess_next_pokemon(){
     if (m_guesses == 0){
         m_driver.log("The screen is not known. Trying the next Pokemon.");
         m_blind = true;
@@ -457,7 +501,18 @@ void BattleRunner::on_unknown(const BattleView& view){
     }
     m_driver.dpad(DPAD_DOWN, 400ms);
     m_driver.press(BUTTON_A, 700ms);
-    m_driver.press(BUTTON_A, 700ms);
+    for (size_t c = 0; c < 4; c++){
+        const BattleScene after = m_driver.look().scene;
+        if (after == BattleScene::TEXT || after == BattleScene::QUESTION){
+            //  Not that list. It can ask whether to give up the battle.
+            m_driver.press(BUTTON_B, 700ms);
+            continue;
+        }
+        if (c == 0 && (after == BattleScene::OTHER || after == BattleScene::CHOICE || after == BattleScene::PARTY)){
+            m_driver.press(BUTTON_A, 700ms);
+        }
+        return;
+    }
 }
 
 //  The battle goes on after the guess: the one on the row that it got to is in.
@@ -493,13 +548,17 @@ void BattleRunner::read_prize(){
         return;
     }
     const std::optional<uint32_t> amount = parse_battle_money(read_text());
-    if (!amount || amount == m_last_money){
+    if (!amount || *amount < LEAST_PRIZE){
         return;
     }
-    m_last_money = amount;
-    m_signs.prize = m_in_battle;
+    m_signs.prize = true;
+    //  The same text again, or more of it than the last time.
+    if (!m_money.empty() && std::to_string(*amount).starts_with(std::to_string(m_money.back()))){
+        m_money.back() = *amount;
+        return;
+    }
+    m_money.emplace_back(*amount);
     m_driver.log(std::format("Money read: {}", *amount));
-    m_listener.on_money(*amount);
 }
 
 void BattleRunner::on_team_choice(const BattleView& view){
@@ -671,9 +730,12 @@ bool BattleRunner::choose_dynamax(){
 }
 
 void BattleRunner::on_moves(const BattleView& view){
+    judge_guesses();
     judge_replacement();
     judge_last_move(view, REFUSAL_BACK_TO_LIST);
     m_signs = Signs();
+    m_party_looks = 0;
+    m_row_tried.fill(false);
     m_opponent_hp_reads |= view.opponent_hp >= 0;
     if (takes_too_long()){
         return;
@@ -719,14 +781,19 @@ void BattleRunner::on_moves(const BattleView& view){
 }
 
 void BattleRunner::on_replacement(const BattleView& view){
-    if (++m_party_looks > MOST_PARTY_LOOKS || m_replacements > MOST_REPLACEMENTS){
+    if (++m_party_looks > MOST_PARTY_LOOKS){
         fail("The next Pokemon could not be sent in.");
         return;
     }
+    //  The list is known after all.
+    m_guesses = 0;
     if (m_sent_in && m_signs.own_empty){
         //  It fainted before its first turn.
         judge_replacement();
         m_signs.own_empty = true;
+    }else if (m_sent_in){
+        //  The game did not take it.
+        m_fighters[m_rows[*m_sent_in]].fainted = true;
     }
     m_sent_in.reset();
     //  The list was opened by mistake: the one who fights still has HP.
@@ -737,14 +804,19 @@ void BattleRunner::on_replacement(const BattleView& view){
     if (view.party_hp[0] <= 0 || m_signs.own_empty){
         active().fainted = true;
     }
+    //  Who fainted before the program started, and rows without a Pokemon.
+    if (std::any_of(view.party_hp.begin(), view.party_hp.end(), [](double hp){ return hp > 0; })){
+        for (size_t row = 1; row < m_rows.size() && row < BATTLE_PARTY; row++){
+            m_fighters[m_rows[row]].fainted |= view.party_hp[row] <= 0;
+        }
+    }
 
     //  In the order of the team, without the ones who fainted. When nobody is
     //  left by that, whoever was not tried yet.
     std::optional<size_t> next;
     for (bool all : {false, true}){
         for (size_t row = 1; row < m_rows.size() && row < BATTLE_PARTY; row++){
-            const bool left = !m_fighters[m_rows[row]].fainted && view.party_hp[row] != 0;
-            if (m_row_tried[row] || (!all && !left)){
+            if (m_row_tried[row] || (!all && m_fighters[m_rows[row]].fainted)){
                 continue;
             }
             if (!next || m_rows[row] < m_rows[*next]){
@@ -790,7 +862,7 @@ void BattleRunner::judge_replacement(){
 void BattleRunner::replace_active(size_t row){
     m_driver.log(std::format("The next Pokemon comes in: {}.", m_rows[row] + 1));
     std::swap(m_rows[0], m_rows[row]);
-    m_replacements++;
+    active().fainted = false;
     m_move_sent = false;
     m_last_move.reset();
     m_blocked.fill(false);
@@ -799,7 +871,6 @@ void BattleRunner::replace_active(size_t row){
     m_dynamax_chosen = false;
     m_turns++;
     m_signs = Signs();
-    m_party_looks = 0;
     m_row_tried.fill(false);
     m_progress = m_driver.now();
 }

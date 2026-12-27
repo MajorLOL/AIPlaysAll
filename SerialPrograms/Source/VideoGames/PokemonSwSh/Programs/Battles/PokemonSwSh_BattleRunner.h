@@ -62,6 +62,10 @@ struct BattlePlan{
     //  While Dynamaxed the first attack, whatever else is more effective: G-Max
     //  Gold Rush comes from a Normal move only.
     bool dynamax_first_attack = false;
+    //  The battles give Exp., so a question in one can be whether to forget a move.
+    bool gives_exp = false;
+    //  Take a few steps when nobody answers at the desk. Not where a shop is next to it.
+    bool walk_to_desk = false;
     size_t most_turns = 150;
 };
 
@@ -161,6 +165,9 @@ private:
         bool own_empty = false;
         bool opponent_empty = false;
         bool prize = false;
+        //  After the dark: a text box as people outside of a battle have it, or a question.
+        bool talk = false;
+        bool asked = false;
         size_t questions = 0;
         size_t texts = 0;
     };
@@ -171,6 +178,8 @@ private:
     //  "back": the player can walk. "next": the menu of the next battle shows.
     void end_battle(bool back, bool next);
     BattleEnd who_won(bool next) const;
+    //  Nobody but the one who fights can still fight.
+    bool is_last_one() const;
 
     void in_battle(const BattleView& view);
     void between_battles(const BattleView& view);
@@ -180,6 +189,7 @@ private:
     void on_replacement(const BattleView& view);
     void replace_active(size_t row);
     void judge_replacement();
+    void guess_next_pokemon();
     void judge_guesses();
     bool takes_too_long();
     void on_team_choice(const BattleView& view);
@@ -191,8 +201,11 @@ private:
 
     //  The next battle, instead of the next turn of this one.
     bool is_next_battle(const BattleView& view) const;
-    //  The last Pokemon of one side has fainted, and the screen went dark.
+    //  The last Pokemon of one side has fainted, and the screen went dark. It can
+    //  also flash in a battle: only for a screen that a battle does not have.
     bool is_over() const;
+    //  Whether a question can be one after the battle, which gets the first answer.
+    bool can_ask_to_go_on() const;
 
     //  What came of the last move, now that the battle menu or the list shows.
     void judge_last_move(const BattleView& view, Milliseconds refusal_time);
@@ -234,7 +247,6 @@ private:
     //  Who of the team is on which row of the list. The one who fights is on the
     //  first row, and changes places with the one who comes in.
     std::vector<size_t> m_rows;
-    size_t m_replacements = 0;
     std::array<bool, BATTLE_PARTY> m_row_tried{};
     size_t m_party_looks = 0;
     //  The row that was sent in, until the battle goes on with it or the list comes back.
@@ -267,7 +279,8 @@ private:
     size_t m_desk_tries = 0;
     size_t m_chosen = 0;
     size_t m_choice_looks = 0;
-    std::optional<uint32_t> m_last_money;
+    //  The amounts that the texts at the end of this battle gave.
+    std::vector<uint32_t> m_money;
     std::string m_last_text;
 };
 

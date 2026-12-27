@@ -85,9 +85,9 @@ BattleTower::BattleTower()
     : PREPARATION(
         "<b>Before you start:</b><br>"
         "You need to be the Champion. Put three strong " + STRING_POKEMON + " first in your party, the one that starts on top. "
-        "They must be of three kinds, with three different held items or none. The Tower sets those above level 50 to 50. "
+        "No two in your party may be of the same kind or hold the same item. The Tower sets those above level 50 to 50. "
         "Set the text speed to Fast and the battle effects to Off.<br>"
-        "Stand right in front of the person at the desk who starts the battles, not the one who lends teams, and look at them. "
+        "Stand right in front of the person at the left counter who starts the battles, not one of the two BP shops next to them, and look at them. "
         "When the game brings you back to that desk, after a loss, after Leon or at a new rank, the program goes in again.<br>"
         "Each win gives 2 BP, at every rank. Each new rank gives BP and other rewards once.<br>"
         "<font color=\"orange\">The questions at the desk and the choice of the three " + STRING_POKEMON + " were never seen on a real screen. "

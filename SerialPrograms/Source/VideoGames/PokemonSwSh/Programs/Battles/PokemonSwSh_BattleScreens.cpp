@@ -228,6 +228,7 @@ BattleView read_battle_view(VideoOverlay& overlay, const ImageViewRGB32& frame){
         return ret;
     }
     if (screen.dialog != StoryDialog::NONE){
+        ret.talk = screen.dialog == StoryDialog::WHITE;
         ret.scene = find_arrow(overlay, frame, ANSWER_ARROW)
             ? BattleScene::QUESTION
             : BattleScene::TEXT;
@@ -350,13 +351,15 @@ std::optional<uint32_t> parse_battle_money(const std::string& text){
 }
 
 bool has_price_in_bp(const std::string& text){
-    for (size_t bp = text.find("BP"); bp != std::string::npos; bp = text.find("BP", bp + 1)){
-        size_t end = bp;
-        while (end > 0 && text[end - 1] == ' '){
-            end--;
-        }
-        if (end > 0 && '0' <= text[end - 1] && text[end - 1] <= '9'){
-            return true;
+    for (const char* unit : {"BP", "GP", "PCo", "PB", "PL"}){
+        for (size_t found = text.find(unit); found != std::string::npos; found = text.find(unit, found + 1)){
+            size_t end = found;
+            while (end > 0 && text[end - 1] == ' '){
+                end--;
+            }
+            if (end > 0 && '0' <= text[end - 1] && text[end - 1] <= '9'){
+                return true;
+            }
         }
     }
     return false;

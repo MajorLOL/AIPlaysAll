@@ -59,6 +59,9 @@ struct BattleView{
     //  how many rows there are (MENU only: four, or three without the Bag).
     size_t row = 0;
     size_t rows = 0;
+    //  The white text box of people outside of a battle (TEXT and QUESTION). Some
+    //  of them have the dark one, which battles have too.
+    bool talk = false;
     //  0 to 1. Negative: not read.
     double own_hp = -1;
     double opponent_hp = -1;
@@ -102,7 +105,9 @@ MoveEffect parse_move_effect(const std::string& text);
 //  number of at least three digits, with or without marks between the thousands.
 std::optional<uint32_t> parse_battle_money(const std::string& text);
 
-//  A price in BP, such as "That will be 25 BP": the desk where they are spent.
+//  A price in BP, such as "That will be 25 BP": the desk where they are spent. The
+//  unit is that of the game in English, Japanese, Chinese and Korean (BP), German
+//  (GP), French (PCo), Spanish (PB) and Italian (PL).
 bool has_price_in_bp(const std::string& text);
 
 
