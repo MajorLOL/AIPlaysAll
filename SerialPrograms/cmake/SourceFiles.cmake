@@ -1994,6 +1994,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PhoneView.h
     Source/AIPlaysAll/AIPlaysAll_PiTls.cpp
     Source/AIPlaysAll/AIPlaysAll_PiTls.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonColosseumHunt.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonColosseumHunt.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGo.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGo.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoBag.cpp
@@ -2102,16 +2104,32 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.h
     Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonDS.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonColosseumRng.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonColosseumRng.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonColosseumSeed.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonColosseumSeed.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrre.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreMenu.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreMenu.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreMtBattle.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreMtBattle.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrrePlayer.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrrePlayer.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmaker.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmaker.h
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreSeedSearch.h
     Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdRng.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdRng.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdRng_Tests.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdSeed.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdSeed.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
     Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp

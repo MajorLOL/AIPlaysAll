@@ -83,10 +83,16 @@
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonDS.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonColosseumRng.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonColosseumSeed.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonColosseumHunt.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreMenu.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreMtBattle.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonWishmaker.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonXdEevee.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonXdRng.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
@@ -300,10 +306,16 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_DragonQuestMonsters(ret);
     AIPlaysAll::add_tests_PokemonAgetoCelebi(ret);
     AIPlaysAll::PokemonDS::add_tests_PokemonDS(ret);
+    AIPlaysAll::add_tests_PokemonColosseumRng(ret);
+    AIPlaysAll::add_tests_PokemonColosseumSeed(ret);
     AIPlaysAll::add_tests_PokemonOrreScreen(ret);
     AIPlaysAll::add_tests_PokemonWishmaker(ret);
     AIPlaysAll::add_tests_PokemonWishmakerPrograms(ret);
+    AIPlaysAll::add_tests_PokemonOrreMenu(ret);
+    AIPlaysAll::add_tests_PokemonOrreMtBattle(ret);
+    AIPlaysAll::add_tests_PokemonColosseumHunt(ret);
     AIPlaysAll::add_tests_PokemonXdEevee(ret);
+    AIPlaysAll::add_tests_PokemonXdRng(ret);
     AIPlaysAll::add_tests_ResetPictures(ret);
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);

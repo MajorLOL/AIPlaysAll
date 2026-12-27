@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll: ポケモンXDとポケモンコロシアムのプログラム「Mt. Battle」、この言語の訳。",
+ "<b>Before you start:</b> the game must be in English. Save. Tell the desk of Mt. Battle in which area you want to begin, go there, stand in front of the next trainer and close every text. Bring a strong party.<br><br>The program talks to the trainer, plays the battle and looks for the next one. The game heals your party after every battle. After a loss the area begins again at its first trainer; what your Pokemon learned stays.<br><br><b>With \"Save the game\" below, the program saves over your save after every area.</b> In Pokemon Colosseum it looks for the PC there. Without it, it never saves.<br><br>Experimental: not tried on a console yet. The way from one trainer to the next is not known: the program looks for it by walking around, and asks for your help when it does not find him. Watch the first area.": "<b>始める前に：</b>ゲームは英語版が必要です。まずセーブしてください。Mt. Battleの受付で始めたいエリアを伝えてそこへ行き、次のトレーナーの前に立って、表示されている文章をすべて閉じてください。強い手持ちをそろえてください。<br><br>プログラムはトレーナーに話しかけ、バトルをして、次のトレーナーを探します。バトルのたびに、ゲームが手持ちを回復します。負けると、そのエリアは最初のトレーナーからやり直しです。ポケモンが上げたレベルや覚えたわざは残ります。<br><br><b>下で「Save the game」を選ぶと、プログラムはエリアが終わるたびに今のセーブに上書きします。</b>Pokemon Colosseumでは、そのためにパソコンを探します。選ばなければ、セーブは一切しません。<br><br>実験的：ゲーム機ではまだ試していません。次のトレーナーまでの道は分かっていません。プログラムは歩き回って探し、見つからないときは助けを求めます。最初のエリアは見守ってください。",
+ "<b>Learn new moves:</b><br>Off: a Pokemon that has four moves never learns another one. On: it forgets a move for the new one, but never one of the moves to use or to keep.": "<b>新しいわざを覚える：</b><br>オフ：わざを4つ覚えているポケモンは、新しいわざを覚えません。オン：新しいわざのためにわざを1つ忘れます。ただし、使うわざと残すわざは決して忘れません。",
+ "<b>Moves to keep:</b><br>These are never forgotten either. With a comma between them.": "<b>残すわざ：</b><br>これらのわざも決して忘れません。英語で、コンマで区切って書いてください。",
+ "<b>Who walks to the next trainer:</b><br>When you walk yourself (with the keyboard, for example), the program only plays the battles. Then you also answer the questions between them, and save yourself.": "<b>次のトレーナーまで歩くのは：</b><br>自分で（たとえばキーボードで）歩く場合、プログラムはバトルだけをします。そのときは、バトルの間の質問への答えとセーブも自分でしてください。",
+ "<b>After the ten trainers of an area:</b>": "<b>エリアのトレーナー10人のあと：</b>",
+ "<b>Stop after this many battles:</b><br>0: no limit.": "<b>この回数のバトルで停止：</b><br>0：制限なし。",
+ "<b>Stop at this level:</b><br>0: no limit. The program reads it when a Pokemon grows a level. When it misses one, it stops a level later.": "<b>このレベルで停止：</b><br>0：制限なし。ポケモンのレベルが上がったときに読み取ります。読み取れなかったときは、次のレベルで停止します。",
+ "<b>So many Pokemon must reach that level:</b><br>Pokemon with the same name count as one.": "<b>そのレベルに届く必要があるポケモンの数：</b><br>同じ名前のポケモンは1匹と数えます。",
+ "<b>Stop after this many lost battles in a row:</b>": "<b>続けてこの回数のバトルに負けたら停止：</b>",
+ "Your help is needed": "助けが必要です",
+ "Level up a team on Mt. Battle, one trainer after the other. No move that you want to keep is forgotten.": "Mt. Battleでトレーナーと次々に戦い、手持ちを育てます。残したいわざは決して忘れません。"
+}

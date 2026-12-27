@@ -14,18 +14,22 @@
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
-#include "CommonFramework/Language.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
-#include "CommonTools/OCR/OCR_Routines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll_PokemonAgetoCelebi.h"
+#include "AIPlaysAll_PokemonColosseumSeed.h"
+#include "AIPlaysAll_PokemonColosseumHunt.h"
 #include "AIPlaysAll_PokemonXdEevee.h"
+#include "AIPlaysAll_PokemonXdRng.h"
+#include "AIPlaysAll_PokemonXdSeed.h"
 #include "AIPlaysAll_PokemonOrre.h"
+#include "AIPlaysAll_PokemonOrreMtBattle.h"
+#include "AIPlaysAll_PokemonOrrePlayer.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -49,143 +53,20 @@ constexpr int MAX_USELESS_TRIES = 10;
 //  The longest wait on the question "Is ... OK?", in seconds. One in 8192
 //  states of the generator gives a shiny Eevee: at 120 a second, one comes
 //  every 70 seconds, and with four steps for each picture every five minutes.
-//  With a nature 25 times as long.
+//  With a nature 25 times as long. A certain Trainer ID comes every nine
+//  minutes, or every half an hour with those four steps.
 constexpr double MAX_WAIT = 180 * 60;
+//  Trainer ID: say so when what is wanted comes in less than this part of the
+//  longest waits.
+constexpr double UNLIKELY = 0.2;
 
 //  The film after the name cannot be skipped: about a minute.
 constexpr auto FILM = 45s;
 
 
-const std::string& game_name(OrreGame game){
-    static const std::string XD = STRING_POKEMON + " XD";
-    static const std::string COLOSSEUM = STRING_POKEMON + " Colosseum";
-    return game == OrreGame::XD ? XD : COLOSSEUM;
-}
-
-std::string one_line(std::string text){
-    std::replace(text.begin(), text.end(), '\n', ' ');
-    return text;
-}
-
 std::string minutes(double seconds){
     return std::to_string((int)(seconds / 60)) + ":" + (((int)seconds % 60) < 10 ? "0" : "") + std::to_string((int)seconds % 60);
 }
-
-
-//  Looks at the game and presses its buttons.
-class OrrePlayer{
-public:
-    OrrePlayer(
-        SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-        OrreGame game, OrreConsole console
-    )
-        : m_env(env)
-        , m_context(context)
-        , m_console(console)
-        , m_view(game, console)
-    {
-        if (!snapshot()){
-            throw UserSetupError(env.logger(), "There is no picture of the console: check the capture card.");
-        }
-        //  The first text takes the longest: the model is loaded.
-        OCR::ensure_ocr_instances(Language::English, 1);
-        read(m_view.text());
-    }
-
-    const OrreView& view() const{ return m_view; }
-    const VideoSnapshot& screen() const{ return m_screen; }
-
-    //  Takes a new picture.
-    bool snapshot(){
-        VideoSnapshot now = m_env.console.video().snapshot();
-        if (!now){
-            return false;
-        }
-        m_screen = std::move(now);
-        m_view.look_for_borders(*m_screen.frame);
-        return true;
-    }
-    //  The text in a part of the last picture.
-    std::string read(const ImageFloatBox& box, OCR::PageSegMode mode = OCR::PageSegMode::AUTO) const{
-        return OCR::ocr_read(Language::English, extract_box_reference(*m_screen.frame, box), mode);
-    }
-
-    OrreLook look(){
-        snapshot();
-        OrreLook ret;
-        ret.text = read(m_view.text());
-        const OrreScreen screen = orre_screen(ret.text);
-        if (screen == OrreScreen::COMMAND || screen == OrreScreen::MOVES){
-            ret.chosen = m_view.chosen(*m_screen.frame);
-        }
-        if (screen == OrreScreen::MOVES){
-            for (size_t c = 0; c < ret.moves.size(); c++){
-                ret.moves[c] = one_line(read(m_view.move(c), OCR::PageSegMode::SINGLE_LINE));
-            }
-            ret.pp = read_orre_pp(read(m_view.pp(), OCR::PageSegMode::SINGLE_LINE));
-            if (ret.pp < 0){
-                ret.pp = read_orre_pp(ret.text);
-            }
-        }
-        if (screen != OrreScreen::NOTHING && ret.text != m_last_text){
-            m_last_text = ret.text;
-            m_env.log("On the screen: " + one_line(ret.text));
-        }
-        return ret;
-    }
-
-    void do_step(const OrreStep& step, int chosen_before){
-        press(step.press, Milliseconds(step.wait_ms));
-        //  The mark did not move: some games only take one of the two.
-        const bool direction =
-            step.press == OrrePress::UP || step.press == OrrePress::DOWN ||
-            step.press == OrrePress::LEFT || step.press == OrrePress::RIGHT;
-        if (direction && chosen_before >= 0 && snapshot() && m_view.chosen(*m_screen.frame) == chosen_before){
-            m_stick = !m_stick;
-        }
-    }
-
-    //  Presses it, and is back after "wait" from the moment it is released.
-    void press(OrrePress button, Milliseconds wait){
-        const bool app = m_console == OrreConsole::GAMECUBE_APP;
-        switch (button){
-        case OrrePress::NOTHING:    m_context.wait_for(wait); return;
-        //  A BlueRetro adapter goes by the places of the buttons.
-        case OrrePress::A:          press(app ? BUTTON_A : BUTTON_B, wait); return;
-        case OrrePress::B:          press(app ? BUTTON_B : BUTTON_Y, wait); return;
-        case OrrePress::UP:         direction(DPAD_UP, 0, +1, wait); return;
-        case OrrePress::DOWN:       direction(DPAD_DOWN, 0, -1, wait); return;
-        case OrrePress::LEFT:       direction(DPAD_LEFT, -1, 0, wait); return;
-        case OrrePress::RIGHT:      direction(DPAD_RIGHT, +1, 0, wait); return;
-        }
-    }
-    void press(Button button, Milliseconds wait){
-        pbf_press_button(m_context, button, PRESS, wait);
-        m_context.wait_for_all_requests();
-    }
-    void use_other_direction(){
-        m_stick = !m_stick;
-    }
-
-private:
-    void direction(DpadPosition dpad, double x, double y, Milliseconds wait){
-        if (m_stick){
-            pbf_move_left_joystick(m_context, {x, y}, PRESS, wait);
-        }else{
-            pbf_press_dpad(m_context, dpad, PRESS, wait);
-        }
-        m_context.wait_for_all_requests();
-    }
-
-private:
-    SingleSwitchProgramEnvironment& m_env;
-    ProControllerContext& m_context;
-    OrreConsole m_console;
-    OrreView m_view;
-    VideoSnapshot m_screen;
-    std::string m_last_text;
-    bool m_stick = false;
-};
 
 }   //  namespace
 
@@ -193,12 +74,22 @@ private:
 void add_pokemon_xd_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- " + STRING_POKEMON + " XD ----");
     list.emplace_back(std::make_unique<PokemonXdShinyEevee_Descriptor>());
+    list.emplace_back(std::make_unique<PokemonXdTimedTrainerId_Descriptor>());
+    list.emplace_back(std::make_unique<PokemonXdTrainerId_Descriptor>());
+    list.emplace_back(std::make_unique<PokemonXdShadowRng_Descriptor>());
+    list.emplace_back(std::make_unique<PokemonXdSeedFinder_Descriptor>());
     list.emplace_back(std::make_unique<OrreColosseumRounds_Descriptor>(OrreGame::XD));
+    list.emplace_back(std::make_unique<OrreMtBattle_Descriptor>(OrreGame::XD));
 }
 void add_pokemon_colosseum_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- " + STRING_POKEMON + " Colosseum ----");
     list.emplace_back(std::make_unique<OrreColosseumRounds_Descriptor>(OrreGame::COLOSSEUM));
+    list.emplace_back(std::make_unique<OrreMtBattle_Descriptor>(OrreGame::COLOSSEUM));
+    list.emplace_back(std::make_unique<PokemonColosseumHunt_Descriptor>());
     add_ageto_celebi_programs(list);
+    list.emplace_back(std::make_unique<PokemonColosseumRngTarget_Descriptor>());
+    list.emplace_back(std::make_unique<PokemonColosseumSeedFinder_Descriptor>());
+    list.emplace_back(std::make_unique<PokemonColosseumSecretId_Descriptor>());
 }
 
 
@@ -210,7 +101,7 @@ void add_pokemon_colosseum_programs(std::vector<PanelEntry>& list){
 OrreColosseumRounds_Descriptor::OrreColosseumRounds_Descriptor(OrreGame game)
     : SingleSwitchProgramDescriptor(
         game == OrreGame::XD ? "PokemonXD:ColosseumRounds" : "PokemonColosseum:ColosseumRounds",
-        game_name(game), "Colosseum Rounds",
+        orre_game_name(game), "Colosseum Rounds",
         "",
         "Play rounds of a colosseum one after the other, for money and levels.",
         PanelQualityStanding::EXPERIMENTAL,
@@ -250,8 +141,8 @@ OrreColosseumRounds::OrreColosseumRounds(OrreGame game)
         "the person behind it, and close every text. In Pokemon XD that is the colosseum of Pyrite Town or of Realgam "
         "Tower; in Pokemon Colosseum it is Phenac Stadium, or the colosseum of Pyrite Town, The Under or Deep. Bring a "
         "strong party: it goes in as it is. Phenac Stadium does not take Shadow Pokemon.<br><br>"
-        "The program enters, plays the four battles of the round and begins again. It never saves, and it never "
-        "forgets a move for a new one. <b>In Pokemon Colosseum a lost round can cost half of your money.</b><br><br>"
+        "The program enters, plays the four battles of the round and begins again. It never saves, and it only "
+        "forgets a move for a new one when you allow that below. <b>In Pokemon Colosseum a lost round can cost half of your money.</b><br><br>"
         "Experimental: made after videos of the games, not tried on a console yet. Watch the first round."
     )
     , CONSOLE(
@@ -276,6 +167,19 @@ OrreColosseumRounds::OrreColosseumRounds(OrreGame game)
         "",
         "Surf, Earthquake, Psychic"
     )
+    , LEARN(
+        "<b>Learn new moves:</b><br>Off: a Pokemon that has four moves never learns another one. On: it forgets a move "
+        "for the new one, but never one of the moves to use or to keep.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , KEEP(
+        false,
+        "<b>Moves to keep:</b><br>These are never forgotten either. With a comma between them.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "",
+        "Cut, Protect, Rain Dance"
+    )
     , MAX_LOSSES(
         "<b>Stop after this many lost rounds in a row:</b>",
         LockMode::LOCK_WHILE_RUNNING,
@@ -292,6 +196,8 @@ OrreColosseumRounds::OrreColosseumRounds(OrreGame game)
     PA_ADD_OPTION(CONSOLE);
     PA_ADD_OPTION(ROUNDS);
     PA_ADD_OPTION(MOVES);
+    PA_ADD_OPTION(LEARN);
+    PA_ADD_OPTION(KEEP);
     PA_ADD_OPTION(MAX_LOSSES);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -305,6 +211,8 @@ void OrreColosseumRounds::program(SingleSwitchProgramEnvironment& env, Cancellab
     }
     OrrePlayer player(env, context, m_game, CONSOLE);
     const std::vector<DqWords> favourites = split_words(MOVES);
+    OrreMoveGuard guard(LEARN, split_words((std::string)MOVES + "," + (std::string)KEEP));
+    player.check_names(guard);
 
     uint16_t lost_in_a_row = 0;
     for (uint32_t number = 1; number <= ROUNDS; number++){
@@ -314,6 +222,10 @@ void OrreColosseumRounds::program(SingleSwitchProgramEnvironment& env, Cancellab
         OrreRound round(favourites, current_time());
         while (round.state() == OrreRound::State::AT_THE_DESK || round.state() == OrreRound::State::FIGHTING){
             const OrreLook look = player.look();
+            if (orre_screen(look.text) == OrreScreen::DELETE_MOVE && guard.wants(look.text)){
+                player.learn_move(guard, look.text);
+                continue;
+            }
             player.do_step(round.step(look, current_time()), look.chosen);
         }
         if (round.state() == OrreRound::State::STUCK){
@@ -356,7 +268,7 @@ void OrreColosseumRounds::program(SingleSwitchProgramEnvironment& env, Cancellab
 PokemonXdShinyEevee_Descriptor::PokemonXdShinyEevee_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonXD:ShinyEevee",
-        game_name(OrreGame::XD), "Shiny Eevee",
+        orre_game_name(OrreGame::XD), "Shiny Eevee",
         "",
         "Begin a new game with a shiny Eevee. The program calculates the moment on which to confirm your name.",
         PanelQualityStanding::EXPERIMENTAL,
@@ -366,20 +278,29 @@ PokemonXdShinyEevee_Descriptor::PokemonXdShinyEevee_Descriptor()
     )
 {}
 
-struct PokemonXdShinyEevee_Descriptor::Stats : public StatsTracker{
-    Stats()
+namespace{
+//  Of Shiny Eevee and Trainer ID.
+struct XdHuntStats : public StatsTracker{
+    explicit XdHuntStats(const std::string& found_name)
         : tries(m_stats["Tries"])
-        , shiny(m_stats["Shiny"])
+        , found(m_stats[found_name])
         , failed(m_stats["Errors"])
     {
         m_display_order.emplace_back("Tries");
-        m_display_order.emplace_back("Shiny");
+        m_display_order.emplace_back(std::string(found_name));
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
 
     std::atomic<uint64_t>& tries;
-    std::atomic<uint64_t>& shiny;
+    std::atomic<uint64_t>& found;
     std::atomic<uint64_t>& failed;
+};
+}   //  namespace
+
+struct PokemonXdShinyEevee_Descriptor::Stats : public XdHuntStats{
+    Stats()
+        : XdHuntStats("Shiny")
+    {}
 };
 std::unique_ptr<StatsTracker> PokemonXdShinyEevee_Descriptor::make_stats() const{
     return std::unique_ptr<StatsTracker>(new Stats());
@@ -407,7 +328,7 @@ const IntegerEnumDropdownDatabase& nature_database(){
     return database;
 }
 
-//  One try of Shiny Eevee: from the suspend point to the summary of the Eevee.
+//  One try of Shiny Eevee and Trainer ID: from the suspend point to the summary of the Eevee.
 class XdEeveeTry{
 public:
     XdEeveeTry(SingleSwitchProgramEnvironment& env, ProControllerContext& context, OrrePlayer& player)
@@ -426,43 +347,10 @@ public:
     }
 
 private:
-    int suspend_row(){
-        return m_player.snapshot() ? suspend_menu_row(*m_player.screen().frame) : -1;
-    }
-
     std::string load_and_confirm(double wait){
-        //  Never A before the right row and the right suspend point are seen:
-        //  the row below it saves over one.
-        int row = -1;
-        for (int c = 0; c < 4 && row < 0; c++){
-            m_player.press(BUTTON_MINUS, 1500ms);
-            row = suspend_row();
-            if (row < 0){
-                m_context.wait_for(1000ms);
-                row = suspend_row();
-            }
-        }
-        if (row < 0){
-            return "the Suspend Menu did not open";
-        }
-        for (int c = 0; c < 10 && row != 1; c++){
-            m_player.press(row < 1 ? OrrePress::DOWN : OrrePress::UP, 400ms);
-            row = suspend_row();
-        }
-        if (row != 1){
-            return "\"Load Suspend Point\" could not be chosen";
-        }
-        m_player.press(BUTTON_A, 1200ms);
-        bool first = false;
-        for (int c = 0; c < 5 && !first; c++){
-            first = m_player.snapshot() && suspend_menu_first_slot(*m_player.screen().frame);
-            if (!first){
-                m_player.press(OrrePress::UP, 500ms);
-            }
-        }
-        if (!first){
-            m_player.press(BUTTON_B, 500ms);
-            return "the first suspend point could not be chosen";
+        const std::string failed = m_player.choose_first_suspend_point();
+        if (!failed.empty()){
+            return failed;
         }
 
         //  Both presses go to the board at once: it keeps the time between
@@ -633,6 +521,181 @@ private:
     int m_moves = 0;
 };
 
+//  The Trainer IDs that are named when the wanted ones do not come (soon).
+constexpr size_t OTHER_IDS = 5;
+//  From this wait on, in seconds, they are named in the log too.
+constexpr double LONG_WAIT = 20 * 60;
+
+std::string describe(const XdEevee& eevee){
+    std::string ret = xd_nature_names()[(size_t)eevee.nature] + (eevee.male ? ", male" : ", female") + ", ID "
+        + std::to_string(eevee.trainer_id) + ", IVs ";
+    for (size_t c = 0; c < eevee.ivs.size(); c++){
+        ret += (c == 0 ? "" : "/") + std::to_string(eevee.ivs[c]);
+    }
+    return ret;
+}
+//  "12351 (after 3:20), 12339 (after 17:05)"
+std::string list_ids(const std::vector<XdEeveeHunt::OtherId>& ids){
+    std::string ret;
+    for (const XdEeveeHunt::OtherId& id : ids){
+        ret += (ret.empty() ? "" : ", ") + std::to_string(id.trainer_id) + " (after " + minutes(id.wait) + ")";
+    }
+    return ret;
+}
+//  Why this suspend point does not give what is wanted, and what does.
+std::string out_of_reach(const XdEeveeHunt& hunt, const XdEeveeHunt::Plan& plan, const XdWanted& wanted){
+    if (wanted.trainer_ids.empty()){
+        return "From this suspend point no such Eevee comes in the next hours. Make the suspend point again, and start "
+            "the program again.";
+    }
+    std::string ret = "From this suspend point no new game like that comes in the next three hours.";
+    if (plan.passed_over != 0){
+        ret += " It is there " + std::to_string(plan.passed_over) + (plan.passed_over == 1 ? " time" : " times")
+            + ", but between the steps: the game takes " + std::to_string(plan.at_once) + " at once.";
+    }
+    const std::string others = list_ids(hunt.other_ids(OTHER_IDS));
+    if (!others.empty()){
+        ret += " The closest Trainer IDs that do come, with the rest that you chose: " + others
+            + ". Fill one of them in and start again with the same suspend point.";
+    }
+    return ret + " Or allow more Trainer IDs, or make the suspend point again.";
+}
+
+//  What Shiny Eevee and Trainer ID have in common: try after try, until the
+//  game waits on the summary of what is wanted, or there were enough tries.
+void hunt_new_game(
+    SingleSwitchProgramEnvironment& env, CancellableScope& scope, XdHuntStats& stats,
+    const XdWanted& wanted, const std::string& folder,
+    const SimpleIntegerOption<uint16_t>& most_tries, const ResetPicturesOption& keep_pictures,
+    EventNotificationOption& notification_found, EventNotificationOption& notification_status
+){
+    ProControllerContext context(scope, env.console.controller<ProController>());
+    if (!context->is_ready()){
+        throw UserSetupError(env.logger(), "Controller is not ready.");
+    }
+    OrrePlayer player(env, context, OrreGame::XD, OrreConsole::GAMECUBE_APP);
+    ResetPictures pictures(env.console, folder, keep_pictures);
+
+    XdEeveeHunt hunt(wanted, MAX_WAIT);
+    bool told_others = false;
+    int failed_tries = 0;
+    int useless_tries = 0;
+    for (uint32_t number = 1;; number++){
+        const uint32_t max_tries = most_tries;
+        if (max_tries != 0 && number > max_tries){
+            env.log(
+                (wanted.trainer_ids.empty() ? "No shiny Eevee in " : "No such new game in ") + std::to_string(max_tries)
+                    + " tries.",
+                COLOR_ORANGE
+            );
+            return;
+        }
+        send_program_status_notification(env, notification_status);
+
+        const XdEeveeHunt::Plan plan = hunt.next();
+        if (plan.out_of_reach){
+            throw UserSetupError(env.logger(), out_of_reach(hunt, plan, wanted));
+        }
+        std::string text = "Try " + std::to_string(number) + ": YES after " + minutes(plan.wait);
+        if (plan.target){
+            text += (plan.target->shiny ? ", for a shiny one with ID " : ", for ID ") + std::to_string(plan.target->trainer_id)
+                + " (" + xd_nature_names()[(size_t)plan.target->nature] + ", " + (plan.target->male ? "male" : "female") + ")";
+        }
+        env.log(text, COLOR_PURPLE);
+        if (plan.target && plan.wait > LONG_WAIT && !told_others){
+            told_others = true;
+            std::vector<XdEeveeHunt::OtherId> others = hunt.other_ids(OTHER_IDS);
+            std::erase_if(others, [&](const XdEeveeHunt::OtherId& id){ return id.wait >= plan.wait; });
+            if (!others.empty()){
+                env.log(
+                    "That is a long wait. The closest Trainer IDs that come sooner: " + list_ids(others)
+                        + ". To take one of them, stop, fill it in and start again with the same suspend point."
+                );
+            }
+        }
+
+        XdEeveeSeen seen;
+        const std::string failed = XdEeveeTry(env, context, player).run(plan.wait, seen, pictures);
+        stats.tries++;
+        if (!failed.empty()){
+            stats.failed++;
+            env.update_stats();
+            env.log("This try did not get to the Eevee: " + failed + ".", COLOR_RED);
+            if (++failed_tries >= MAX_FAILED_TRIES){
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    std::to_string(MAX_FAILED_TRIES) + " tries in a row did not get to the Eevee. The last one: "
+                        + failed + ".",
+                    env.console
+                );
+            }
+            continue;
+        }
+        failed_tries = 0;
+
+        env.log("The Eevee: " + seen.to_str());
+        const XdEeveeHunt::Result result = hunt.add(plan.wait, seen);
+        switch (result.outcome){
+        case XdEeveeHunt::Outcome::FOUND:{
+            stats.found++;
+            env.update_stats();
+            const bool shiny = result.eevee && result.eevee->shiny;
+            std::string found = result.eevee ? describe(*result.eevee) : seen.to_str();
+            found += ". The game waits on its summary. It is not saved yet.";
+            if (result.read_differently){
+                found += result.eevee
+                    ? " One thing on the summary was read differently (" + seen.to_str() + "): look at it before you save."
+                    : " It does not fit with the tries before it: look at the Trainer ID before you save.";
+            }
+            env.log((shiny ? "Shiny: " : "Found: ") + found, COLOR_GREEN);
+            send_program_notification(
+                env, notification_found, COLOR_GREEN,
+                "Found", {{shiny ? "Shiny Eevee:" : "New game:", found}}, "", *player.screen().frame, true
+            );
+            return;
+        }
+        case XdEeveeHunt::Outcome::FITS:
+            env.log(
+                result.steps_off
+                ? std::to_string(std::abs(*result.steps_off)) + (std::abs(*result.steps_off) == 1 ? " step too " : " steps too ")
+                    + (*result.steps_off < 0 ? "early" : "late")
+                    + " (about " + std::to_string((int)std::llround(hunt.steps_per_second())) + " steps a second)."
+                : "It fits with the tries before it."
+            );
+            break;
+        case XdEeveeHunt::Outcome::LEARNING:
+            env.log("Another try is needed to know where the game is.");
+            break;
+        case XdEeveeHunt::Outcome::IMPOSSIBLE:
+            env.log("No Eevee looks like that: something was read wrong. This try does not count.", COLOR_ORANGE);
+            break;
+        case XdEeveeHunt::Outcome::DOES_NOT_FIT:
+            env.log("It does not fit with the tries before it. This try does not count.", COLOR_ORANGE);
+            break;
+        case XdEeveeHunt::Outcome::STARTED_AGAIN:
+            env.log("It does not fit with the tries before it: the calculation begins again.", COLOR_ORANGE);
+            break;
+        case XdEeveeHunt::Outcome::STANDS_STILL:
+            throw UserSetupError(
+                env.logger(),
+                "A longer wait gives the same Eevee. That is the European version of the game: choose the American one in "
+                "the settings of the GameCube app, and make the suspend point there. Or use the program Trainer ID (EU), "
+                "which is made for the European one."
+            );
+        }
+        env.update_stats();
+        useless_tries = result.outcome == XdEeveeHunt::Outcome::FITS ? 0 : useless_tries + 1;
+        if (useless_tries >= MAX_USELESS_TRIES){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT,
+                std::to_string(MAX_USELESS_TRIES) + " tries in a row do not fit together. The summary is read wrong, or "
+                    "the time that this console needs differs too much. The last one: " + seen.to_str() + ".",
+                env.console
+            );
+        }
+    }
+}
+
 }   //  namespace
 
 
@@ -684,124 +747,151 @@ PokemonXdShinyEevee::PokemonXdShinyEevee()
 }
 
 void PokemonXdShinyEevee::program(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
-    PokemonXdShinyEevee_Descriptor::Stats& stats = env.current_stats<PokemonXdShinyEevee_Descriptor::Stats>();
+    XdWanted wanted;
+    wanted.shiny = true;
+    wanted.nature = (int)NATURE.current_value() - 1;
+    hunt_new_game(
+        env, scope, env.current_stats<PokemonXdShinyEevee_Descriptor::Stats>(), wanted, "XD-ShinyEevee",
+        MAX_TRIES, KEEP_PICTURES, NOTIFICATION_FOUND, NOTIFICATION_STATUS_UPDATE
+    );
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+}
 
-    ProControllerContext context(scope, env.console.controller<ProController>());
-    if (!context->is_ready()){
-        throw UserSetupError(env.logger(), "Controller is not ready.");
+
+
+//
+//  Trainer ID
+//
+
+PokemonXdTimedTrainerId_Descriptor::PokemonXdTimedTrainerId_Descriptor()
+    : SingleSwitchProgramDescriptor(
+        "PokemonXD:TimedTrainerId",
+        orre_game_name(OrreGame::XD), "Trainer ID",
+        "",
+        "American version: begin a new game with a Trainer ID that you choose. The program calculates the moment on which "
+        "to confirm your name.",
+        PanelQualityStanding::EXPERIMENTAL,
+        ProgramControllerClass::StandardController_NoRestrictions,
+        FeedbackType::REQUIRED,
+        AllowCommandsWhenRunning::DISABLE_COMMANDS
+    )
+{}
+
+struct PokemonXdTimedTrainerId_Descriptor::Stats : public XdHuntStats{
+    Stats()
+        : XdHuntStats("Found")
+    {}
+};
+std::unique_ptr<StatsTracker> PokemonXdTimedTrainerId_Descriptor::make_stats() const{
+    return std::unique_ptr<StatsTracker>(new Stats());
+}
+std::unique_ptr<GameConsole::ConsoleProgramInstance> PokemonXdTimedTrainerId_Descriptor::make_instance(
+    GameConsole::ConsoleSystemSession&
+) const{
+    return std::make_unique<PokemonXdTimedTrainerId>();
+}
+
+
+PokemonXdTimedTrainerId::PokemonXdTimedTrainerId()
+    : HOW_TO(
+        "For the GameCube app of Nintendo Switch Online on the Switch 2, because the program needs its suspend "
+        "points. <b>Use the American version of the game</b>, in English. In the Japanese one the ID is chosen in the "
+        "same way, but this program only reads English. For the European one, use Trainer ID (EU).<br><br>"
+        "<b>Before you start:</b> begin a new game and type your name. When the game asks if the name is OK, with YES "
+        "chosen, open the Suspend Menu (the minus button) and make a suspend point in <b>the first slot</b>. "
+        "<b>What is in that slot now is replaced by it.</b> Then start this program. It only loads that suspend "
+        "point and never makes or changes one. A try can wait on that question for up to three hours: in the Sleep "
+        "Mode settings of the Switch, set Auto-Sleep for the TV to Never first.<br><br>"
+        "Your Trainer ID is decided when the name is confirmed. The first tries are short and tell the program how that "
+        "works out on your console. After that it aims at your ID every time, and is often just too early or too "
+        "late.<br><br>"
+        "<b>More IDs are faster.</b> One certain ID comes about once in 65,536 steps of the game, every nine minutes. "
+        "But the game takes two or four steps at once, so it passes over at least half of those moments. In a test on "
+        "the computer one ID took one to two hours, ten IDs half an hour, and a range of a hundred a quarter of an "
+        "hour. If your ID does not come from your suspend point, the program says so, and which IDs close to it "
+        "do.<br><br>"
+        "<b>A certain ID with a shiny Eevee is out of reach:</b> only about 8 of the 4 billion states of the game have "
+        "both. Allow a wide range for that, such as 10000-19999: one to three hours in the test. A nature needs more "
+        "IDs too, about 25 times as many.<br><br>"
+        "When it is there, the program stops on the summary of your Eevee: save the game yourself.<br><br>"
+        "Experimental: the calculation was checked with videos of players, the program was not tried on a console yet. "
+        "Watch the first tries."
+    )
+    , TRAINER_IDS(
+        false,
+        "<b>Trainer IDs:</b><br>One or more, with a comma between them, or a range.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "",
+        "12345, 777, 10000-10099"
+    )
+    , SHINY(
+        "<b>Shiny Eevee</b>",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , NATURE(
+        "<b>Nature of the Eevee:</b>",
+        nature_database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        0
+    )
+    , MAX_TRIES(
+        "<b>Stop after this many tries:</b><br>0 goes on until your Trainer ID is there.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        0, 0, 60000
+    )
+    , KEEP_PICTURES(
+        "<b>Picture of every try:</b><br>How many pictures of the summary with the Trainer ID to keep. The oldest go "
+        "first; 0 keeps none. They are in Screenshots/ResetPictures, with a page (index.html) that shows them all."
+    )
+    , NOTIFICATION_FOUND("Found", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
+    , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
+    , NOTIFICATIONS({
+        &NOTIFICATION_FOUND,
+        &NOTIFICATION_STATUS_UPDATE,
+        &NOTIFICATION_PROGRAM_FINISH,
+        &NOTIFICATION_ERROR_FATAL,
+    })
+{
+    PA_ADD_STATIC(HOW_TO);
+    PA_ADD_OPTION(TRAINER_IDS);
+    PA_ADD_OPTION(SHINY);
+    PA_ADD_OPTION(NATURE);
+    PA_ADD_OPTION(MAX_TRIES);
+    PA_ADD_OPTION(KEEP_PICTURES);
+    PA_ADD_OPTION(NOTIFICATIONS);
+}
+
+void PokemonXdTimedTrainerId::program(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
+    const auto ids = xd_parse_ids(TRAINER_IDS);
+    if (!ids){
+        throw UserSetupError(
+            env.logger(),
+            "The Trainer IDs are numbers from 0 to 65535 with a comma between them, or a range such as 10000-10099."
+        );
     }
-    OrrePlayer player(env, context, OrreGame::XD, OrreConsole::GAMECUBE_APP);
-    ResetPictures pictures(env.console, "XD-ShinyEevee", KEEP_PICTURES);
-
-    const int nature = (int)NATURE.current_value() - 1;
-    XdEeveeHunt hunt(nature, MAX_WAIT);
-    int failed_tries = 0;
-    int useless_tries = 0;
-    for (uint32_t number = 1;; number++){
-        const uint32_t max_tries = MAX_TRIES;
-        if (max_tries != 0 && number > max_tries){
-            env.log("No shiny Eevee in " + std::to_string(max_tries) + " tries.", COLOR_ORANGE);
-            break;
-        }
-        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
-
-        const XdEeveeHunt::Plan plan = hunt.next();
-        if (plan.out_of_reach){
-            throw UserSetupError(
-                env.logger(),
-                "From this suspend point no such Eevee comes in the next hours. Make the suspend point again, and start "
-                "the program again."
-            );
-        }
-        std::string text = "Try " + std::to_string(number) + ": YES after " + minutes(plan.wait);
-        if (plan.target){
-            text += ", for a shiny one with ID " + std::to_string(plan.target->trainer_id) + " ("
-                + xd_nature_names()[(size_t)plan.target->nature] + ", " + (plan.target->male ? "male" : "female") + ")";
-        }
-        env.log(text, COLOR_PURPLE);
-
-        XdEeveeSeen seen;
-        const std::string failed = XdEeveeTry(env, context, player).run(plan.wait, seen, pictures);
-        stats.tries++;
-        if (!failed.empty()){
-            stats.failed++;
-            env.update_stats();
-            env.log("This try did not get to the Eevee: " + failed + ".", COLOR_RED);
-            if (++failed_tries >= MAX_FAILED_TRIES){
-                OperationFailedExceptionWithScreenshot::fire(
-                    ErrorReportMode::NO_ERROR_REPORT,
-                    std::to_string(MAX_FAILED_TRIES) + " tries in a row did not get to the Eevee. The last one: "
-                        + failed + ".",
-                    env.console
-                );
-            }
-            continue;
-        }
-        failed_tries = 0;
-
-        env.log("The Eevee: " + seen.to_str());
-        const XdEeveeHunt::Result result = hunt.add(plan.wait, seen);
-        switch (result.outcome){
-        case XdEeveeHunt::Outcome::SHINY:{
-            stats.shiny++;
-            env.update_stats();
-            const XdEevee& eevee = *result.eevee;
-            std::string found = xd_nature_names()[(size_t)eevee.nature] + (eevee.male ? ", male" : ", female") + ", ID "
-                + std::to_string(eevee.trainer_id) + ", IVs ";
-            for (size_t c = 0; c < eevee.ivs.size(); c++){
-                found += (c == 0 ? "" : "/") + std::to_string(eevee.ivs[c]);
-            }
-            found += ". The game waits on its summary. It is not saved yet.";
-            if (result.read_differently){
-                found += " One thing on the summary was read differently (" + seen.to_str() + "): look at it before you save.";
-            }
-            env.log("Shiny: " + found, COLOR_GREEN);
-            send_program_notification(
-                env, NOTIFICATION_FOUND, COLOR_GREEN,
-                "Found", {{"Shiny Eevee:", found}}, "", *player.screen().frame, true
-            );
-            send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
-            return;
-        }
-        case XdEeveeHunt::Outcome::FITS:
-            env.log(
-                result.steps_off
-                ? std::to_string(std::abs(*result.steps_off)) + (std::abs(*result.steps_off) == 1 ? " step too " : " steps too ")
-                    + (*result.steps_off < 0 ? "early" : "late")
-                    + " (about " + std::to_string((int)std::llround(hunt.steps_per_second())) + " steps a second)."
-                : "It fits with the tries before it."
-            );
-            break;
-        case XdEeveeHunt::Outcome::LEARNING:
-            env.log("Another try is needed to know where the game is.");
-            break;
-        case XdEeveeHunt::Outcome::IMPOSSIBLE:
-            env.log("No Eevee looks like that: something was read wrong. This try does not count.", COLOR_ORANGE);
-            break;
-        case XdEeveeHunt::Outcome::DOES_NOT_FIT:
-            env.log("It does not fit with the tries before it. This try does not count.", COLOR_ORANGE);
-            break;
-        case XdEeveeHunt::Outcome::STARTED_AGAIN:
-            env.log("It does not fit with the tries before it: the calculation begins again.", COLOR_ORANGE);
-            break;
-        case XdEeveeHunt::Outcome::STANDS_STILL:
-            throw UserSetupError(
-                env.logger(),
-                "A longer wait gives the same Eevee. That is the European version of the game: choose the American one in "
-                "the settings of the GameCube app, and make the suspend point there."
-            );
-        }
-        env.update_stats();
-        useless_tries = result.outcome == XdEeveeHunt::Outcome::FITS ? 0 : useless_tries + 1;
-        if (useless_tries >= MAX_USELESS_TRIES){
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::NO_ERROR_REPORT,
-                std::to_string(MAX_USELESS_TRIES) + " tries in a row do not fit together. The summary is read wrong, or "
-                    "the time that this console needs differs too much. The last one: " + seen.to_str() + ".",
-                env.console
-            );
-        }
+    if (ids->empty()){
+        throw UserSetupError(env.logger(), "Fill in the Trainer ID that you want first. For any ID, use Shiny Eevee.");
     }
+    XdWanted wanted;
+    wanted.trainer_ids = *ids;
+    wanted.shiny = SHINY;
+    wanted.nature = (int)NATURE.current_value() - 1;
+
+    //  With two steps at once.
+    const double chance = wanted.share() * MAX_WAIT * 60;
+    if (chance < UNLIKELY){
+        env.log(
+            "What you want comes from about one in " + std::to_string((int64_t)std::ceil(1 / chance))
+                + " suspend points. After the first tries the program knows if yours is one, and which other Trainer IDs "
+                "come. A wider range helps.",
+            COLOR_ORANGE
+        );
+    }
+    hunt_new_game(
+        env, scope, env.current_stats<PokemonXdTimedTrainerId_Descriptor::Stats>(), wanted, "XD-TrainerId",
+        MAX_TRIES, KEEP_PICTURES, NOTIFICATION_FOUND, NOTIFICATION_STATUS_UPDATE
+    );
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
 }
 

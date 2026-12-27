@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll：宝可梦XD 和宝可梦竞技场的程序“Mt. Battle”，本语言的译文。",
+ "<b>Before you start:</b> the game must be in English. Save. Tell the desk of Mt. Battle in which area you want to begin, go there, stand in front of the next trainer and close every text. Bring a strong party.<br><br>The program talks to the trainer, plays the battle and looks for the next one. The game heals your party after every battle. After a loss the area begins again at its first trainer; what your Pokemon learned stays.<br><br><b>With \"Save the game\" below, the program saves over your save after every area.</b> In Pokemon Colosseum it looks for the PC there. Without it, it never saves.<br><br>Experimental: not tried on a console yet. The way from one trainer to the next is not known: the program looks for it by walking around, and asks for your help when it does not find him. Watch the first area.": "<b>开始之前：</b>游戏必须是英文版。先存档。在 Mt. Battle 的接待台说明想从哪个区域开始，走到那里，站在下一个训练家面前，并关闭所有对话。请带上强力的队伍。<br><br>程序会与训练家对话，打完对战，再寻找下一个训练家。每场对战后，游戏都会治疗你的队伍。输掉后，该区域会从第一个训练家重新开始；宝可梦学到的东西会保留。<br><br><b>如果在下面选择“Save the game”，程序会在每个区域之后存档，并覆盖你现有的存档。</b>在 Pokemon Colosseum 中，它会为此寻找电脑。不选的话，它从不存档。<br><br>实验性：尚未在主机上试过。从一个训练家到下一个的路线并不清楚：程序会四处走动来寻找，找不到时会请你帮忙。第一个区域请在旁边看着。",
+ "<b>Learn new moves:</b><br>Off: a Pokemon that has four moves never learns another one. On: it forgets a move for the new one, but never one of the moves to use or to keep.": "<b>学习新招式：</b><br>关闭：已有四个招式的宝可梦不会再学新招式。开启：它会为了新招式忘记一个招式，但绝不会忘记要使用或要保留的招式。",
+ "<b>Moves to keep:</b><br>These are never forgotten either. With a comma between them.": "<b>要保留的招式：</b><br>这些招式也绝不会忘记。请用英文填写，用逗号隔开。",
+ "<b>Who walks to the next trainer:</b><br>When you walk yourself (with the keyboard, for example), the program only plays the battles. Then you also answer the questions between them, and save yourself.": "<b>由谁走到下一个训练家：</b><br>如果你自己走（例如用键盘），程序只负责对战。这时，对战之间的问题也由你回答，存档也由你自己来。",
+ "<b>After the ten trainers of an area:</b>": "<b>打完一个区域的十个训练家之后：</b>",
+ "<b>Stop after this many battles:</b><br>0: no limit.": "<b>打完这么多场对战后停止：</b><br>0：不限。",
+ "<b>Stop at this level:</b><br>0: no limit. The program reads it when a Pokemon grows a level. When it misses one, it stops a level later.": "<b>达到这个等级时停止：</b><br>0：不限。宝可梦升级时，程序会读取等级。如果漏读一次，会晚一级停止。",
+ "<b>So many Pokemon must reach that level:</b><br>Pokemon with the same name count as one.": "<b>需要有这么多宝可梦达到该等级：</b><br>名字相同的宝可梦算作一只。",
+ "<b>Stop after this many lost battles in a row:</b>": "<b>连续输掉这么多场对战后停止：</b>",
+ "Your help is needed": "需要你的帮助",
+ "Level up a team on Mt. Battle, one trainer after the other. No move that you want to keep is forgotten.": "在 Mt. Battle 与训练家一个接一个地对战，培养队伍。想保留的招式绝不会忘记。"
+}
