@@ -38,6 +38,9 @@ static const double SHADOW_DEF = 0.83333331;
 static const double SHIELD_HIT = 0.20;
 static const double SHIELD_HIT_LAST = 0.10;
 static const double UNKNOWN_HIT = 0.45;
+static const int LEVELS = 99;               //  level 1 to 50, in halves
+static const double NEAR_NAME = 0.75;       //  a name of the party screen that is not known: this much like a name with its lower part gone ...
+static const double NEAR_NAME_LEAD = 0.05;  //  ... and this much more than like any other (tried with 693 names that were cut off and read, 27 December 2026)
 static const char* const FORM_DEFAULTS[] = {"average", "normal", "standard", "incarnate", "ordinary", "male"};
 
 
@@ -613,6 +616,21 @@ QStringList species_charged(const QString& species){
     return row == nullptr ? QStringList() : row->charged;
 }
 
+//  The name on the screens of the game, which do not say which form it is: 'Stunfisk' for the Galarian one too.
+static QString shown_name(const MonRow& mon){
+    return mon.name.section(" (", 0, 0);
+}
+
+bool can_have(const QString& species, const QString& move){
+    const MonRow* row = mon_row(species);
+    if (row == nullptr || row->charged.isEmpty() || move == "RETURN" || move == "FRUSTRATION"){
+        return true;
+    }
+    return std::any_of(g_data.mons.begin(), g_data.mons.end(), [&](const MonRow& mon){
+        return mon.charged.contains(move) && shown_name(mon) == shown_name(*row);
+    });
+}
+
 static bool make_move(const QString& id, Move& out){
     const MoveRow* row = move_row(id);
     if (row == nullptr){
@@ -649,6 +667,24 @@ int calc_cp(const int base[3], const int ivs[3], double level){
     const double cp = ((base[0] + ivs[0]) * std::sqrt((double)(base[1] + ivs[1])) *
         std::sqrt((double)(base[2] + ivs[2])) * c * c) / 10.0;
     return std::max(10, (int)cp);
+}
+
+bool cp_fits(const QString& species, int cp){
+    const MonRow* row = mon_row(species);
+    if (row == nullptr){
+        return false;
+    }
+    const int base[3] = {row->attack, row->defense, row->hp};
+    const int none[3] = {0, 0, 0};
+    const int full[3] = {15, 15, 15};
+    const int levels = std::min(LEVELS + 2, (int)g_data.cpm.size());    //  (a best buddy fights at one level more)
+    for (int i = 0; i < levels; i++){
+        const double level = 1 + i / 2.0;
+        if (calc_cp(base, none, level) <= cp && cp <= calc_cp(base, full, level)){
+            return true;
+        }
+    }
+    return false;
 }
 
 int damage(const Move& move, const Mon& attacker, const Mon& defender){
@@ -898,6 +934,34 @@ std::vector<Mon> build_team(const std::vector<TeamEntry>& entries){
     return team;
 }
 
+bool mon_of_cp(const QString& species, int cp, Mon& out){
+    const MonRow* row = mon_row(species);
+    if (row == nullptr){
+        return false;
+    }
+    const int ivs[3] = {row->ivs[0], row->ivs[1], row->ivs[2]};
+    const int base[3] = {row->attack, row->defense, row->hp};
+    double level = 1.0;
+    int best = -1;
+    for (int i = 0; i < LEVELS; i++){           //  (the level that gives that CP with these IVs: the lowest of the nearest)
+        const double lv = 1 + i / 2.0;
+        const int d = std::abs(calc_cp(base, ivs, lv) - cp);
+        if (best < 0 || d < best){
+            best = d;
+            level = lv;
+        }
+    }
+    MonSpec spec;
+    spec.species = species;
+    spec.level = level;
+    spec.ivs = std::vector<int>{ivs[0], ivs[1], ivs[2]};
+    if (!make_mon(spec, out)){
+        return false;
+    }
+    out.cp = cp;
+    return true;
+}
+
 std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QString, int>>& seen, const std::vector<Mon>& team){
     std::vector<Mon> out;
     std::vector<bool> taken(team.size(), false);
@@ -921,37 +985,168 @@ std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QStr
                 break;
             }
         }
-        if (!kept){
-            const MonRow* row = mon_row(sid);
-            if (row == nullptr){
-                return std::nullopt;
-            }
-            const int ivs[3] = {row->ivs[0], row->ivs[1], row->ivs[2]};
-            const int base[3] = {row->attack, row->defense, row->hp};
-            double level = 1.0;
-            int best = -1;
-            for (int i = 0; i < 99; i++){               //  (the level that gives that CP with these IVs: the lowest of the nearest)
-                const double lv = 1 + i / 2.0;
-                const int d = std::abs(calc_cp(base, ivs, lv) - cp);
-                if (best < 0 || d < best){
-                    best = d;
-                    level = lv;
-                }
-            }
-            MonSpec spec;
-            spec.species = sid;
-            spec.level = level;
-            spec.ivs = std::vector<int>{ivs[0], ivs[1], ivs[2]};
-            if (!make_mon(spec, mon)){
-                return std::nullopt;
-            }
-            mon.cp = cp;
+        if (!kept && !mon_of_cp(sid, cp, mon)){
+            return std::nullopt;
         }
         mon.pos = pos++;
         out.push_back(mon);
     }
     if (out.empty()){
         return std::nullopt;
+    }
+    return out;
+}
+
+namespace{
+
+//  A name as it looks with its lower part gone, which the button USE THIS PARTY lies over: the letters that cannot be told from each other then are one
+//  letter here ('TASEDEMARIT' is Togedemaru, 'ZANSANSE' Zangoose).
+QString upper_part(const QString& name){
+    QString out;
+    for (const QChar ch : norm(name)){
+        switch (ch.unicode()){
+        case 'n': case 'o': case 'p': out += 'a'; break;
+        case 'h': out += 'b'; break;
+        case 'e': case 'g': case 's': out += 'c'; break;
+        case 'x': case 'y': out += 'v'; break;
+        case 'j': out += 'i'; break;
+        case 'u': out += "ii"; break;
+        default: out += ch;
+        }
+    }
+    return out;
+}
+
+//  The species whose name is most like this one when only the upper part of it is seen, of those that can have this CP; "" when none is, or two are.
+QString near_species(const QString& text, int cp){
+    const QString want = upper_part(text);
+    if (want.isEmpty()){
+        return QString();
+    }
+    QString best;
+    QString best_name;
+    double first = 0;
+    double second = 0;
+    for (const MonRow& mon : g_data.mons){
+        const QString name = shown_name(mon);
+        const double score = Nav::similarity(upper_part(name), want);
+        if (name == best_name || score <= second || (cp > 0 && !cp_fits(mon.id, cp))){
+            continue;
+        }
+        if (score > first){
+            second = first;
+            first = score;
+            best = mon.id;
+            best_name = name;
+        }else{
+            second = score;
+        }
+    }
+    if (first < NEAR_NAME || first - second < NEAR_NAME_LEAD){
+        return QString();
+    }
+    const QString usual = find_species(best_name);                      //  (of its forms the one that is taken for the plain name)
+    return !usual.isEmpty() && (cp == 0 || cp_fits(usual, cp)) ? usual : best;
+}
+
+//  Is the whole name of the species read, and not one word of it (of a name of two words the party screen gives one: find_species() takes 'TAPU' for the
+//  first Tapu of the data), with a CP that one of its forms can have (a Giratina of CP 4100 is the Origin one)?
+bool read_plainly(const QString& species, const PartyTile& tile){
+    const MonRow* row = mon_row(species);
+    return row != nullptr && norm(shown_name(*row)) == norm(tile.name)
+        && std::any_of(g_data.mons.begin(), g_data.mons.end(), [&](const MonRow& mon){ return shown_name(mon) == shown_name(*row) && cp_fits(mon.id, tile.cp); });
+}
+
+}   //  namespace
+
+Mon stand_in(int pos, int cp){
+    Mon mon;
+    mon.name = QString("Pokémon %1 of the party").arg(pos + 1);
+    mon.pos = pos;
+    mon.cp = cp;
+    mon.sure = false;
+    const double stat = std::sqrt(10.0 * (cp > 0 ? cp : 1500));         //  (the CP is attack x the roots of the other two / 10)
+    mon.atk = stat;
+    mon.dfn = stat;
+    mon.max_hp = (int)stat;
+    mon.hp = mon.max_hp;
+    mon.fast.name = "its fast attack";
+    mon.fast.power = 6;
+    mon.fast.gain = 6;
+    mon.fast.turns = 2;
+    for (const char* side : {"left", "right"}){
+        Move move;
+        move.id = QString("(%1)").arg(side);                            //  (no move of the data: it is on no button until the name there was read)
+        move.name = QString("the attack on the %1").arg(side);
+        move.power = 80;
+        move.energy = 50;
+        move.turns = 1;
+        mon.charged.push_back(move);
+    }
+    return mon;
+}
+
+std::vector<Mon> party_on_screen(
+    const std::vector<PartyTile>& tiles, const std::vector<Mon>& team, const std::vector<std::vector<Mon>>& before, QStringList& notes
+){
+    const auto same_cps = [&](const std::vector<Mon>& party){
+        bool same = party.size() == tiles.size();
+        for (size_t i = 0; same && i < tiles.size(); i++){
+            same = tiles[i].cp > 0 && party[i].cp == tiles[i].cp;
+        }
+        return same;
+    };
+    const std::vector<Mon>* last = same_cps(team) ? &team : nullptr;    //  (the team in mind is one that the bot chose itself)
+    for (const std::vector<Mon>& party : before){
+        if (same_cps(party)){
+            last = &party;
+        }
+    }
+    std::vector<Mon> out;
+    std::vector<bool> taken(team.size(), false);
+    for (size_t i = 0; i < tiles.size(); i++){
+        const PartyTile& tile = tiles[i];
+        const QString which = QString("Pokémon %1 of the party (%2, %3)").arg(i + 1)
+            .arg(tile.name.isEmpty() ? QString("its name was not read") : "read as '" + tile.name + "'",
+                 tile.cp > 0 ? QString("CP %1").arg(tile.cp) : QString("its CP was not read"));
+        QString species = find_species(tile.name, 1.0);
+        const bool plain = read_plainly(species, tile);
+        const Mon* kept = last != nullptr && !(*last)[i].species.isEmpty() ? &(*last)[i] : nullptr;
+        if (species.isEmpty() && tile.cp > 0 && !(kept != nullptr && kept->sure)){
+            species = near_species(tile.name, tile.cp);
+            if (species.isEmpty()){                                     //  (a letter or so is wrong: 'NIDARINA' is as much like Nidorino then)
+                species = find_species(tile.name);
+                if (!cp_fits(species, tile.cp)){
+                    species.clear();
+                }
+            }
+        }
+        Mon mon;
+        if (!plain && kept != nullptr && (kept->sure || species.isEmpty())){
+            mon = *kept;
+            notes << which + " is " + mon.label() + ", as in the last party with these three CPs";
+        }else{
+            bool known = false;
+            for (size_t c = 0; c < team.size() && !known; c++){
+                if (!species.isEmpty() && team[c].species == species && std::abs(team[c].cp - tile.cp) <= 1 && !taken[c]){
+                    taken[c] = true;
+                    mon = team[c];
+                    known = true;
+                }
+            }
+            if (!known){
+                known = tile.cp > 0 && !species.isEmpty() && mon_of_cp(species, tile.cp, mon);
+                mon.sure = plain;
+            }
+            if (!known){
+                mon = stand_in((int)i, tile.cp);
+                notes << which + " is not known - it is fought with all the same";
+            }else if (!plain){
+                notes << which + " is taken for " + mon.label();
+            }
+        }
+        mon.pos = (int)i;
+        out.push_back(mon);
     }
     return out;
 }

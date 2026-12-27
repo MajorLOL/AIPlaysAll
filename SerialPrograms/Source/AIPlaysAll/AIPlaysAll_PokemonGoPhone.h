@@ -238,7 +238,12 @@ public:
     //  The Pokémon GO app that is played (Options::package).
     const QString& package() const{ return m_options.package; }
     //  Another app is played from now on (the daily run plays the apps of the phone one after the other).
-    void set_package(const QString& package){ m_options.package = package; }
+    void set_package(const QString& package){
+        if (package != m_options.package){
+            parties.clear();                        //  (the other app is another account, with Pokémon of its own)
+        }
+        m_options.package = package;
+    }
     void back() override;
     std::pair<QString, double> screen_class(const cv::Mat& img) override;
     std::pair<QString, double> guess_screen(const cv::Mat& img);            //  (without the look at what is in front)

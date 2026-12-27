@@ -552,6 +552,7 @@ std::optional<bool> fight_look(Host& host, const cv::Mat& shot, Fight::Fight& fi
         found = !foe.name.isEmpty();
         std::lock_guard<std::recursive_mutex> guard(lock);
         fight.set_foe(foe.name, foe.has_cp ? std::optional<int>(foe.cp) : std::nullopt);
+        fight.name_mine(mine.name, mine.has_cp ? std::optional<int>(mine.cp) : std::nullopt);
         fight.set_active(mine.has_cp ? std::optional<int>(mine.cp) : std::nullopt);
     }
     if (labels){

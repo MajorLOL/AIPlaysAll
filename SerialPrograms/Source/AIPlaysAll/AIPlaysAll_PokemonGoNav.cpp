@@ -1309,20 +1309,44 @@ QString party_name(const QString& text){
     return words.join(' ');
 }
 
+double party_width(int w, int h){
+    return std::min((double)w, h * 9.0 / 16.0);
+}
+
+//  The words of a card's line that are left of its pencil and its trash can (27 December 2026: 'ALPLAYSALL 7 UI' was the name and those two, and no
+//  name of ours any more).
+static std::vector<Word> name_words(const Line& line, int w, int h){
+    const double signs = 0.5 * w + (PARTY_SIGNS_X - 0.5) * party_width(w, h);
+    std::vector<Word> out;
+    std::copy_if(line.words.begin(), line.words.end(), std::back_inserter(out), [&](const Word& word){ return word.x < signs; });
+    return out;
+}
+
+QString card_name(const Line& line, int w, int h){
+    QStringList words;
+    for (const Word& word : name_words(line, w, h)){
+        words.append(word.text);
+    }
+    return party_name(words.join(' '));
+}
+
 bool is_own_party(const QString& name){
     return line_is(name, QString(PARTY_NAME).toUpper(), 0.8);
 }
 
-std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom, int h){
+std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom, int h, int w){
     struct Row{
         QString text;
         int y;
         std::vector<int> cps;
+        QString name;
+        bool number;                            //  a number stands where the name of a card is
     };
     std::vector<Row> rows;
     for (const Line& line : lines){
         if (top < line.y && line.y < bottom){
-            rows.push_back(Row{line.text, line.y, cps_of(line.words)});
+            rows.push_back(Row{line.text, line.y, cps_of(line.words), w > 0 ? card_name(line, w, h) : party_name(line.text),
+                !cps_of(w > 0 ? name_words(line, w, h) : line.words).empty()});
         }
     }
     std::vector<PartyCard> cards;
@@ -1334,7 +1358,7 @@ std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom
         const Row* best = nullptr;
         for (const Row& r2 : rows){
             const int d = row.y - r2.y;
-            if (PARTY_CP_BELOW[0] * h <= d && d <= PARTY_CP_BELOW[1] * h && r2.cps.empty()){
+            if (PARTY_CP_BELOW[0] * h <= d && d <= PARTY_CP_BELOW[1] * h && !r2.number){
                 //  min() of (distance, text, y): the nearest, then the text, then the height
                 if (best == nullptr || std::make_tuple(d, r2.text, r2.y) < std::make_tuple(row.y - best->y, best->text, best->y)){
                     best = &r2;
@@ -1345,19 +1369,25 @@ std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom
             continue;
         }
         used.push_back(best->y);
-        PartyCard card{party_name(best->text), best->y, row.cps};
+        PartyCard card{best->name, best->y, row.cps};
         if (card.cps.size() > 3){
             card.cps.resize(3);
         }
         cards.push_back(card);
     }
     for (const Row& row : rows){
-        if (std::find(used.begin(), used.end(), row.y) != used.end() || !row.cps.empty()){
+        if (std::find(used.begin(), used.end(), row.y) != used.end() || row.number){
             continue;
         }
-        const QString name = party_name(row.text);
-        if (line_is(name, "NEW PARTY") || line_is(name, QString(PARTY_NAME).toUpper())){
-            cards.push_back(PartyCard{name, row.y, {}});
+        bool empty = line_is(row.name, "NEW PARTY") || line_is(row.name, QString(PARTY_NAME).toUpper());
+        if (w > 0 && !empty){                   //  (a name that the player chose, or ours misread)
+            empty = is_own_party(row.name) || std::any_of(rows.begin(), rows.end(), [&](const Row& below){
+                const int d = below.y - row.y;
+                return PARTY_CP_BELOW[0] * h <= d && d <= PARTY_CP_BELOW[1] * h && line_is(below.text, "SELECT YOUR POKEMON");
+            });
+        }
+        if (empty){
+            cards.push_back(PartyCard{row.name, row.y, {}});
         }
     }
     std::stable_sort(cards.begin(), cards.end(), [](const PartyCard& a, const PartyCard& b){ return a.y < b.y; });
@@ -1366,8 +1396,9 @@ std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom
 
 std::vector<Spot> slot_spots(int card_y, int w, int h){
     std::vector<Spot> out;
+    const double width = party_width(w, h);
     for (double x : PARTY_SLOT_X){
-        out.emplace_back(truncated(x * w), truncated(card_y + PARTY_SLOT_BELOW * h));
+        out.emplace_back(truncated(0.5 * w + (x - 0.5) * width), truncated(card_y + PARTY_SLOT_BELOW * width));
     }
     return out;
 }

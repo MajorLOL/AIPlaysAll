@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <chrono>
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
@@ -52,12 +53,23 @@ WalkTracker::WalkTracker(
     , m_game_box(game_box)
     , m_start(WallClock::min())
     , m_last(WallClock::min())
+    , m_gap_since(WallClock::min())
 {}
 
 void WalkTracker::stop_when_still(Milliseconds duration){
     //  (Asked for when the input of a run is over, to see the player stand.)
     m_tracker.input_over();
     m_stop_when_still_ms = (double)duration.count();
+}
+
+Milliseconds WalkTracker::longest_gap() const{
+    return std::chrono::duration_cast<Milliseconds>(m_longest_gap);
+}
+Milliseconds WalkTracker::last_picture_age() const{
+    if (m_gap_since == WallClock::min()){
+        return Milliseconds(0);
+    }
+    return std::chrono::duration_cast<Milliseconds>(current_time() - m_gap_since);
 }
 
 void WalkTracker::make_overlays(VideoOverlaySet&) const{}
@@ -73,6 +85,12 @@ bool WalkTracker::process_frame(const VideoSnapshot& frame){
     m_last = frame.timestamp;
     if (m_start == WallClock::min()){
         m_start = frame.timestamp;
+        //  (A picture that is older than the run says nothing of the run: some
+        //  sources give no new one while nothing moves.)
+        m_gap_since = current_time();
+    }else{
+        m_longest_gap = std::max(m_longest_gap, frame.timestamp - m_gap_since);
+        m_gap_since = frame.timestamp;
     }
 
     ImageViewRGB32 game = extract_box_reference(

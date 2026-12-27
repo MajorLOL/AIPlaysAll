@@ -204,11 +204,13 @@ inline constexpr double PARTY_TAB[2] = {0.70, 0.068};
 inline constexpr double PARTY_PLUS_X = 0.866;
 inline constexpr double PARTY_PENCIL_X = 0.771;
 inline constexpr double PARTY_CP_BELOW[2] = {0.04, 0.11};
-inline constexpr double PARTY_SLOT_BELOW = 0.135;
-inline constexpr double PARTY_SLOT_X[3] = {0.22, 0.498, 0.776};
+inline constexpr double PARTY_SLOT_BELOW = 0.2925;      //  the middle of the slots under the name of the card, and where they are ...
+inline constexpr double PARTY_SLOT_X[3] = {0.22, 0.498, 0.776};     //  ... from the left to the right: parts of party_width()
+inline constexpr double PARTY_SIGNS_X = 0.75;           //  the pencil and the trash can of a card are right of this part of it, its name left
 inline constexpr double PARTY_NAME_FIELD[2] = {0.5, 0.447};
 inline constexpr double PARTY_NAME_OK[2] = {0.5, 0.538};
 inline constexpr double PICKER_SEARCH[2] = {0.5, 0.248};
+inline constexpr double PICKER_SEARCH_WIDE = 0.431;     //  ... and its height on an unfolded phone
 inline constexpr double PICKER_DONE[2] = {0.731, 0.93};
 struct PartySection{
     QString name;           //  GREAT LEAGUE, ULTRA LEAGUE, MASTER LEAGUE, GYMS & RAIDS, POWER SPOTS
@@ -230,9 +232,15 @@ struct PartyCard{
     int y = 0;
     std::vector<int> cps;
 };
-std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom, int h = 2340);
+//  `w`: the width of the screen: then the signs next to the name are left out of it, and an empty card is known by its 'SELECT YOUR POKEMON!' too.
+std::vector<PartyCard> party_cards(const Lines& lines, double top, double bottom, int h = 2340, int w = 0);
 QString party_name(const QString& text);
+//  The name on the line of a card, without what is read of its pencil and its trash can.
+QString card_name(const Line& line, int w, int h);
 bool is_own_party(const QString& name);
+//  The game draws the cards of this tab as on a screen of 9 : 16 in the middle of a wider one (27 December 2026, a phone of 1768 x 2208 unfolded: 1242
+//  pixels wide).  With fractions of the whole screen the tap on the first slot was 30 pixels left of it, and the list never opened.
+double party_width(int w, int h);
 std::vector<Spot> slot_spots(int card_y, int w = 1080, int h = 2340);
 std::optional<Spot> picker_first(const Lines& lines, int w = 1080, int h = 2340);
 
