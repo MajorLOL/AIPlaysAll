@@ -201,7 +201,7 @@ public:
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         const uint64_t seed = 0x0123456789abcdefull;
         const std::vector<DenShinyDay> found = find_den_shinies(
-            seed, 200000, 1000, 4, DenAbilityDraw::TWO, DenGenderDraw::RANDOM,
+            seed, 200000, 1000, 4, DenAbilityDraw::TWO, DenGenderDraw::RANDOM, true,
             [](const DenShinyDay&){ return true; }
         );
         size_t expected = 0;
@@ -218,13 +218,33 @@ public:
         if (expected != found.size()) return "Too many shiny days";
         if (expected < 20 || expected > 80) return std::format("{} shiny days in 200,000", expected);
         const std::vector<DenShinyDay> squares = find_den_shinies(
-            seed, 200000, 2, 4, DenAbilityDraw::TWO, DenGenderDraw::RANDOM,
+            seed, 200000, 2, 4, DenAbilityDraw::TWO, DenGenderDraw::RANDOM, true,
             [](const DenShinyDay& day){ return day.shiny == DenShinyType::SQUARE; }
         );
         for (const DenShinyDay& day : squares){
             if (day.shiny != DenShinyType::SQUARE) return "Square filter";
         }
         if (squares.size() > 2) return "Max results";
+
+        //  Without a shiny: every day, and with 4 guaranteed IVs six IVs of 31 in 1 day of 1,024.
+        const std::vector<DenShinyDay> all_days = find_den_shinies(
+            seed, 50, 1000, 4, DenAbilityDraw::TWO, DenGenderDraw::RANDOM, false,
+            [](const DenShinyDay&){ return true; }
+        );
+        if (all_days.size() != 50 || all_days[0].days != 1 || all_days[49].days != 50) return "Days without a shiny";
+        const std::vector<DenShinyDay> six = find_den_shinies(
+            seed, 200000, 1000, 4, DenAbilityDraw::TWO, DenGenderDraw::RANDOM, false,
+            [](const DenShinyDay& day){
+                for (uint8_t iv : day.pokemon.ivs){
+                    if (iv != 31){
+                        return false;
+                    }
+                }
+                return true;
+            }
+        );
+        //  About 195 expected.
+        if (six.size() < 140 || six.size() > 250) return std::format("{} days with six IVs of 31 in 200,000", six.size());
 
         if (parse_den_seed("0x0123456789ABCDEF") != 0x0123456789abcdefull) return "Seed with 0x";
         if (parse_den_seed(" 0123 4567 89ab cdef ") != 0x0123456789abcdefull) return "Seed with spaces";

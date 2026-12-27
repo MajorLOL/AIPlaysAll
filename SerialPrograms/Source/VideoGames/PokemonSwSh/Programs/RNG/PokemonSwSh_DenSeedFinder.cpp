@@ -67,8 +67,9 @@ std::string den_seed_to_string(uint64_t seed){
 
 namespace{
 
-//  Seeds that one thread checks in a second, measured on a laptop of 2020 (see the notes of
-//  AIPlaysAll). Only for the estimate that the program shows.
+//  Seeds that one thread checks in a second. Measured in a busy cloud container (December 2026): 22 to
+//  47 million, and a whole search of 2^34.8 seeds took 35 million per second of CPU. Only for the
+//  estimate that the program shows.
 const double CHECKS_PER_SECOND_PER_THREAD = 30000000;
 //  A search of more than about 2^this seeds is not started: it takes days.
 const double MAX_CANDIDATES_LOG2 = 41;
@@ -272,7 +273,7 @@ DenSeedFinder::DenSeedFinder()
         "is not enough) and its nature. Then close the game without saving, so that the den keeps its raid. Move "
         "the date one day forward, and save again in front of the den.<br>"
         "<b>How long:</b> with a raid of 1 guaranteed IV (1 or 2 stars) a few minutes on every core of this "
-        "computer, with 2 (3 stars) about 16 times as long. Raids with more guaranteed IVs are only used to check."
+        "computer, with 2 (3 stars) about 13 times as long. Raids with more guaranteed IVs are only used to check."
     )
     , MODE(
         "<b>Mode:</b>",
@@ -306,11 +307,13 @@ DenSeedFinder::DenSeedFinder()
         20, 1, 1000
     )
     , SHINY(
-        "<b>Shiny:</b>",
+        "<b>Shiny:</b><br>\"Not needed\" lists every raid with the IVs and nature below, like a Ditto with six IVs "
+        "of 31: with 4 guaranteed IVs (5 stars) one day in 1,024.",
         {
-            {ShinyFilter::ANY,      "any",      "Star or square"},
-            {ShinyFilter::SQUARE,   "square",   "Square only"},
-            {ShinyFilter::STAR,     "star",     "Star only"},
+            {ShinyFilter::ANY,          "any",          "Star or square"},
+            {ShinyFilter::SQUARE,       "square",       "Square only"},
+            {ShinyFilter::STAR,         "star",         "Star only"},
+            {ShinyFilter::NOT_NEEDED,   "not-needed",   "Not needed"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         ShinyFilter::ANY
@@ -335,13 +338,13 @@ DenSeedFinder::DenSeedFinder()
     )
     , SHINY_IVS(
         false,
-        "<b>IVs of the Shiny:</b><br>Only list a shiny with these IVs, like 31/x/31/31/31/31 or 31/0-5/31/31/31/31. "
+        "<b>IVs of That Raid:</b><br>Only list a raid with these IVs, like 31/x/31/31/31/31 or 31/0-5/31/31/31/31. "
         "Empty: any IVs.",
         LockMode::LOCK_WHILE_RUNNING,
         "", "31/x/31/31/31/31"
     )
     , SHINY_NATURE(
-        "<b>Nature of the Shiny:</b>",
+        "<b>Nature of That Raid:</b>",
         NatureCheckerFilter_Database(),
         LockMode::LOCK_WHILE_RUNNING,
         NatureCheckerFilter::Any
@@ -501,7 +504,7 @@ void DenSeedFinder::list_shinies(ProgramEnvironment& env, uint64_t seed){
     if (ivs_text.find_first_not_of(' ') != std::string::npos){
         wanted_ivs = parse_ivs(ivs_text);
         if (!wanted_ivs.has_value()){
-            throw UserSetupError(env.logger(), "IVs of the Shiny: 6 numbers like 31/x/31/31/31/31, or empty.");
+            throw UserSetupError(env.logger(), "IVs of That Raid: 6 numbers like 31/x/31/31/31/31, or empty.");
         }
     }
     const ShinyFilter shiny_filter = SHINY;
@@ -522,7 +525,7 @@ void DenSeedFinder::list_shinies(ProgramEnvironment& env, uint64_t seed){
     };
 
     const std::vector<DenShinyDay> found = find_den_shinies(
-        seed, DAYS_AHEAD, MAX_RESULTS, perfect, abilities[0], genders[0],
+        seed, DAYS_AHEAD, MAX_RESULTS, perfect, abilities[0], genders[0], shiny_filter != ShinyFilter::NOT_NEEDED,
         [&](const DenShinyDay& day){
             if (shiny_filter == ShinyFilter::SQUARE && day.shiny != DenShinyType::SQUARE){
                 return false;
@@ -552,13 +555,15 @@ void DenSeedFinder::list_shinies(ProgramEnvironment& env, uint64_t seed){
 
     if (found.empty()){
         env.log(
-            "No shiny raid with these filters in the next " + tostr_u_commas((int64_t)(uint32_t)DAYS_AHEAD) + " days.",
+            std::string(shiny_filter == ShinyFilter::NOT_NEEDED ? "No raid" : "No shiny raid") +
+            " with these filters in the next " + tostr_u_commas((int64_t)(uint32_t)DAYS_AHEAD) + " days.",
             COLOR_ORANGE
         );
         return;
     }
     env.log(
-        "Shiny raids, counted in days after the last day in the table (" + std::to_string(perfect) +
+        std::string(shiny_filter == ShinyFilter::NOT_NEEDED ? "Raids" : "Shiny raids") +
+        ", counted in days after the day of the seed (" + std::to_string(perfect) +
         " guaranteed IVs):",
         COLOR_GREEN
     );
@@ -579,7 +584,9 @@ void DenSeedFinder::list_shinies(ProgramEnvironment& env, uint64_t seed){
     env.log(
         "To get there, move the date that many days forward. The raid RNG guide of Smogon lets a Day Skipper do "
         "all but the last 3 days (10 fewer to be safe) and does the last days one at a time, checking the den. "
-        "Save before the raid of the shiny day."
+        "Save before the raid of that day. Which " + STRING_POKEMON + " and how many stars the den has is random: "
+        "saved 3 days before, Den Roller with 3 skips resets until the one you want is in the den (Billo's raid "
+        "guide). The IVs above are for the number of guaranteed IVs you chose."
     );
 }
 

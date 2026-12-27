@@ -98,6 +98,8 @@ private:
         ANY,
         SQUARE,
         STAR,
+        //  AIPlaysAll: for the IVs alone, like a Ditto with six IVs of 31.
+        NOT_NEEDED,
     };
 
     StaticTextOption TEXT;

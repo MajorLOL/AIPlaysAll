@@ -175,17 +175,18 @@ DenSearchResult find_den_seeds(
 );
 
 
-//  A raid that is shiny "days" days after a seed.
+//  The raid "days" days after a seed.
 struct DenShinyDay{
     uint64_t days;
     DenShinyType shiny;
     DenPokemon pokemon;
 };
-//  The first "max_results" shiny raids from 1 to "max_days" days after "seed" for which
-//  "is_wanted" is true. The Pokemon is made with these guaranteed IVs, ability and gender.
+//  The first "max_results" raids from 1 to "max_days" days after "seed" for which "is_wanted"
+//  is true, only shiny ones if "shiny_needed". The Pokemon is made with these guaranteed IVs,
+//  ability and gender.
 std::vector<DenShinyDay> find_den_shinies(
     uint64_t seed, uint64_t max_days, size_t max_results,
-    uint8_t perfect_ivs, DenAbilityDraw ability, DenGenderDraw gender,
+    uint8_t perfect_ivs, DenAbilityDraw ability, DenGenderDraw gender, bool shiny_needed,
     const std::function<bool(const DenShinyDay&)>& is_wanted
 );
 

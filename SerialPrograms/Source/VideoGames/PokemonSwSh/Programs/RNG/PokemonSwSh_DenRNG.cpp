@@ -935,14 +935,14 @@ DenSearchResult find_den_seeds(
 
 std::vector<DenShinyDay> find_den_shinies(
     uint64_t seed, uint64_t max_days, size_t max_results,
-    uint8_t perfect_ivs, DenAbilityDraw ability, DenGenderDraw gender,
+    uint8_t perfect_ivs, DenAbilityDraw ability, DenGenderDraw gender, bool shiny_needed,
     const std::function<bool(const DenShinyDay&)>& is_wanted
 ){
     std::vector<DenShinyDay> ret;
     for (uint64_t day = 1; day <= max_days && ret.size() < max_results; day++){
         const uint64_t current = den_seed_after(seed, (int64_t)day);
         const DenShinyType shiny = den_shiny_type(current);
-        if (shiny == DenShinyType::NONE){
+        if (shiny_needed && shiny == DenShinyType::NONE){
             continue;
         }
         DenShinyDay item{day, shiny, generate_den_pokemon(current, perfect_ivs, ability, gender)};
