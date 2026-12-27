@@ -45,7 +45,7 @@ constexpr std::chrono::milliseconds POLL_PERIOD(16);
 
 //  Forwards to "logger" every line but a repeat of the last one forwarded:
 //  a bridge that stays away fails the same way on every retry.
-class RepeatSuppressingLogger : public Logger{
+class RepeatSuppressingLogger final : public Logger{
 public:
     explicit RepeatSuppressingLogger(Logger& logger)
         : m_logger(logger)
@@ -312,7 +312,7 @@ void VideoSource_MgbaLink::poll_loop(){
             "Built-in mGBA: {} on {}, for the mGBA controller at {}.",
             m_builtin->game_code(), m_builtin->address(), m_address
         ));
-        RepeatSuppressingLogger logger(m_logger);
+        const std::shared_ptr<Logger> logger = std::make_shared<RepeatSuppressingLogger>(m_logger);
         do{
             try{
                 run_connection(logger, address->first, address->second);
@@ -334,7 +334,7 @@ void VideoSource_MgbaLink::poll_loop(){
         "MgbaLink: polling {}; retrying every {} s while it is away.",
         m_address, std::chrono::duration_cast<std::chrono::seconds>(RECONNECT_DELAY).count()
     ));
-    RepeatSuppressingLogger logger(m_logger);
+    const std::shared_ptr<Logger> logger = std::make_shared<RepeatSuppressingLogger>(m_logger);
     do{
         try{
             run_connection(logger, address->first, address->second);
@@ -344,19 +344,26 @@ void VideoSource_MgbaLink::poll_loop(){
     }while (!wait_or_stop(RECONNECT_DELAY));
 }
 
-void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& host, uint16_t port){
-    //  Shared: a controller for the same address sends its commands on it.
+void VideoSource_MgbaLink::run_connection(
+    const std::shared_ptr<Logger>& logger, const std::string& host, uint16_t port
+){
+    //  Shared: a controller for the same address sends its commands on it. One
+    //  that waits for a reply holds it a little longer than this source, and
+    //  what then fails is logged: the logger lives as long as the connection.
     std::shared_ptr<Connection> connection;
+    const auto with_logger = [logger](Connection* done){
+        delete done;
+    };
     if (virtual_clock() != nullptr && m_builtin && m_builtin->attach_local_client()){
         //  A thread that waits for a socket looks busy to the virtual clock.
-        connection = std::make_shared<Connection>(
-            logger, GlobalThreadPools::unlimited_realtime(), "the built-in mGBA",
+        connection = std::shared_ptr<Connection>(new Connection(
+            *logger, GlobalThreadPools::unlimited_realtime(), "the built-in mGBA",
             [emulator = m_builtin](std::string_view line){ return emulator->command(line); }
-        );
+        ), with_logger);
     }else{
-        connection = std::make_shared<Connection>(
-            logger, GlobalThreadPools::unlimited_realtime(), host, port
-        );
+        connection = std::shared_ptr<Connection>(new Connection(
+            *logger, GlobalThreadPools::unlimited_realtime(), host, port
+        ), with_logger);
     }
     {
         std::lock_guard<Mutex> lg(m_lock);
@@ -371,7 +378,7 @@ void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& hos
         if (m_builtin){
             poll_builtin(*connection);
         }else{
-            poll_connected(logger, *connection);
+            poll_connected(*logger, *connection);
         }
     }catch (...){
         std::lock_guard<Mutex> lg(m_lock);

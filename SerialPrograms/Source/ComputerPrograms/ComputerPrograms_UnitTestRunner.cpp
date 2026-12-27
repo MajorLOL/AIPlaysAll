@@ -32,6 +32,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Trials.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
 #include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
@@ -188,6 +189,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_ScreenEvents(ret);
     AIPlaysAll::ClaudePlays::add_tests_Rounds(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
+    AIPlaysAll::ClaudePlays::add_tests_ClaudePlaysTrials(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);

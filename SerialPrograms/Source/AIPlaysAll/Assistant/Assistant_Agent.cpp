@@ -116,7 +116,9 @@ void Agent::stop(){
     }
     *m_stopped = true;
     if (m_call){
+        m_stopping = true;
         m_call->abort();
+        m_stopping = false;
         m_call.reset();
     }
     close_tool_calls();
@@ -164,7 +166,9 @@ void Agent::request(){
     }
 
     //  (Also halfway a turn: the user can choose another AI while tools run.)
-    const QString answers = m_client.answers(m_settings.model, m_settings.use);
+    const QString answers = m_settings.ask
+        ? ClaudeClient::answers(m_settings.model, *m_settings.ask)
+        : m_client.answers(m_settings.model, m_settings.use);
     if (!m_answers.isEmpty() && answers != m_answers){
         leave_out_thinking();
     }
@@ -180,6 +184,7 @@ void Agent::request(){
     request.effort = m_settings.effort;
     request.thread = m_thread;
     request.use = m_settings.use;
+    request.ask = m_settings.ask;
 
     if (m_events.answer_begin){
         m_events.answer_begin();
@@ -205,6 +210,17 @@ void Agent::request(){
     events.status = [this, generation](const QString& what){
         if (generation == m_generation && m_events.status){
             m_events.status(what);
+        }
+    };
+    events.broken_off = [this](const Usage& used){
+        //  Only when the user, or a program, stops it: a conversation that is
+        //  cleared has no usage any more.
+        if (!m_stopping){
+            return;
+        }
+        m_usage.add(used);
+        if (m_events.usage){
+            m_events.usage(m_usage);
         }
     };
     m_call = m_client.send(
