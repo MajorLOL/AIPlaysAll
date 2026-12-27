@@ -122,6 +122,10 @@ public:
     //  options locked for everyone else. Only before it uses the controller:
     //  that one is gone after this (AIPlaysAll_WiredFallback.h).
     void set_controller_of_program(ControllerType controller_type);
+    //  AIPlaysAll: the board is no longer a controller of the console, for a
+    //  session that is closed after this (AIPlaysAll_LetGo.h). Returns what it
+    //  was. None: nothing was done.
+    ControllerType let_go_of_console();
 
 
 public:

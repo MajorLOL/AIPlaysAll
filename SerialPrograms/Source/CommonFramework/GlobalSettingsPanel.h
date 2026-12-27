@@ -158,6 +158,9 @@ public:
     BooleanCheckBoxOption ASK_PROGRAM;
     BooleanCheckBoxOption KEEP_SCREEN_ON;
     EnumDropdownOption<WaitTimesMode> WAIT_TIMES;
+    //  AIPlaysAll: after Stop the board is no controller of the console, so that
+    //  your own can connect (AIPlaysAll/AIPlaysAll_LetGo.h).
+    BooleanCheckBoxOption LET_GO_AFTER_STOP;
     //  AIPlaysAll: start the program that ran again after a crash or a restart
     //  of the computer, and start with Windows (AIPlaysAll/AIPlaysAll_Resume.h).
     BooleanCheckBoxOption RESUME_AFTER_RESTART;

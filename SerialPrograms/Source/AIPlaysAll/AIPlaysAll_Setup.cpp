@@ -115,6 +115,7 @@
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_LetGo.h"
 #include "AIPlaysAll_Logo.h"
 #include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_Mobile.h"
@@ -8390,6 +8391,9 @@ private:
             //  Not now (the window is busy with a panel): again on the next step.
             return;
         }
+        if (take_let_go_message()){
+            toast(T("Your own controller can connect now: press L + R on it. Turn it off before the next Start."), 8.0);
+        }
         m_run = RunState::NONE;
         //  A program can change its own options (a story program sets its
         //  start to the last save): they are made again from the settings.
@@ -9138,9 +9142,9 @@ private:
         canvas.open_folder(QFileInfo(path).absolutePath());
         toast(T("Too long for a chat message: copied as a file. Paste it into your AI chat."));
     }
-    void toast(const QString& text){
+    void toast(const QString& text, double seconds = 3.0){
         m_toast = text;
-        m_toast_left = 3.0;
+        m_toast_left = seconds;
     }
 
     //  ---- the timeline

@@ -118,6 +118,8 @@ private:
     virtual void moveEvent(QMoveEvent* event) override;
 
     void close_panel() noexcept;
+    //  AIPlaysAll: before the open panel is closed (AIPlaysAll/AIPlaysAll_LetGo.h).
+    void let_go_of_consoles();
 
     // implements PanelHolder::report_new_panel_intent()
     virtual bool report_new_panel_intent(const PanelDescriptor& descriptor) override;
@@ -205,6 +207,9 @@ private:
     std::string m_opened_options;
     bool m_ran_since_open = false;
     bool m_close_confirmed = false;
+    //  AIPlaysAll: the keyboard played the console since the program was opened
+    //  (AIPlaysAll/AIPlaysAll_LetGo.h).
+    bool m_keyboard_played = false;
     QString m_base_title;
 };
 
