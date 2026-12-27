@@ -395,7 +395,9 @@ public:
     int most = 9999;                //  the question takes no more touches at this number
     bool twice = false;             //  a touch on + counts two times
     bool dead = false;              //  the trash cans do nothing
+    bool blind = false;             //  a number of two digits or more cannot be read
     int asked = 0;                  //  how often the question came up
+    int looks = 0;                  //  how many pictures of it were taken
     State state;
 
     PretendBag(std::vector<Item> has) : items(std::move(has)){
@@ -426,6 +428,13 @@ public:
             const int n = shown();
             const int wide = draw_number(img, THIN_DOTS, n, 0, 0, 6, 20, false);
             draw_number(img, THIN_DOTS, n, 884 - wide / 2, 866, 6, 20);
+            looks++;
+            if (blind && n > 9){                                //  (upside down: no shape that is known)
+                const cv::Mat digits = img(cv::Rect(560, 800, 650, 280));
+                cv::Mat turned;
+                cv::flip(digits, turned, 0);
+                turned.copyTo(digits);
+            }
         }else if (m_bag){
             for (size_t i = 0; i < items.size(); i++){
                 const int y = row(i);
@@ -468,6 +477,9 @@ public:
     QString ocr_line(const cv::Mat&, int) override{
         if (m_item < 0){
             return "20)";
+        }
+        if (blind && shown() > 9){
+            return "";
         }
         const std::map<int, QString> wrong{{12, "1?"}, {17, "1/"}, {27, "2/"}, {87, "8 /"}, {174, "17/"}};
         const auto it = wrong.find(shown());
@@ -606,6 +618,12 @@ QStringList pretend_checks(){
         bag.most = 20;
         (void)bag.clean_bag();
         check("a number that stays too low is a YES as well", bag.left("Poké Ball") == 360 && bag.asked == 2, bag);
+    }
+    {   //  A number that nothing can read: nothing goes, and it is not looked at four times after every round of touches.
+        PretendBag bag({{"Poké Ball", 700, "X700"}});
+        bag.blind = true;
+        (void)bag.clean_bag();
+        check(QString("a number that cannot be read (%1 looks)").arg(bag.looks), bag.left("Poké Ball") == 700 && bag.asked == 2 && bag.looks <= 30, bag);
     }
     for (const double late : {5.0, 9.0}){       //  Whatever the age of the picture: never more than is allowed.
         PretendBag bag(full);

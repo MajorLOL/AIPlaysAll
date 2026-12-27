@@ -554,11 +554,12 @@ std::pair<int, int> canvas(const cv::Mat& img, double x, double y){
 }
 
 //  The question after touches that should have made its number `counted`.  The picture of a slow PC can be older than the last of them: another number
-//  counts when it is read twice in a row and is not the one of before the touches (`seen`), or when it stays that way.
-static std::optional<Dialog> look_again(Host& host, cv::Mat& img, long long seen, long long counted){
+//  counts when it is read twice in a row and is not the one of before the touches (`seen`), or when it stays that way.  One look (`looks`) is enough while
+//  more touches come: they are counted, and four looks after every round took minutes when the number could not be read.
+static std::optional<Dialog> look_again(Host& host, cv::Mat& img, long long seen, long long counted, int looks){
     std::optional<Dialog> d;
     std::optional<long long> before;
-    for (int look = 0; look < 4; look++){
+    for (int look = 0; look < looks; look++){
         host.sleep(0.8);
         img = host.screenshot();
         d = discard_dialog(host, img);
@@ -587,7 +588,7 @@ std::pair<cv::Mat, std::optional<Dialog>> set_discard_number(Host& host, int tar
         const int taps = (int)std::min<long long>(up ? target - counted : counted - target, MAX_TAPS_AT_ONCE);
         host.swipes(std::vector<Loop::Stroke>(taps, Loop::Stroke{at.first, at.second, at.first, at.second, 70}));      //  (one adb command: up to 40 taps in a row)
         counted += up ? taps : -taps;
-        d = look_again(host, img, seen, counted);
+        d = look_again(host, img, seen, counted, counted == target ? 4 : 1);
         if (!d.has_value()){
             break;
         }
