@@ -19,7 +19,7 @@
 option(AIPLAYSALL_MGBA "Build mGBA's Game Boy and GBA cores into the program (libmgba, MPL 2.0)" ON)
 set(AIPLAYSALL_MGBA_SOURCE_DIR "" CACHE PATH "A local mGBA source folder instead of downloading it")
 
-set(AIPLAYSALL_MGBA_TAG "0.10.5")
+set(AIPLAYSALL_MGBA_TAG "0.11.0")
 set(AIPLAYSALL_MGBA_REPOSITORY "https://github.com/mgba-emu/mgba.git")
 
 set(AIPLAYSALL_MGBA_FOUND FALSE)
@@ -78,8 +78,6 @@ if (AIPLAYSALL_MGBA)
         set(BUILD_STATIC ON)
         set(BUILD_SHARED OFF)
         set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-        # mGBA 0.10 asks for CMake 3.1; CMake 4 needs at least 3.5 here.
-        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
         # Its code, not ours: no warnings from it (ours stay errors).
         if (MSVC)
             set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} /W0")
@@ -106,5 +104,12 @@ function(aiplaysall_link_mgba target)
     if (AIPLAYSALL_MGBA_FOUND)
         target_link_libraries(${target} PRIVATE aiplaysall_mgba)
         target_compile_definitions(${target} PRIVATE AIPLAYSALL_MGBA)
+        # mGBA's headers ask what the library was built with to lay out their structs
+        # (mCore). Its flags.h should say so, but 0.11.0 leaves out ENABLE_DIRECTORIES:
+        # without it every call lands in the wrong place. So the only file that includes
+        # them gets what the library itself was compiled with.
+        set_property(SOURCE Source/AIPlaysAll/AIPlaysAll_MgbaCore.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+            "$<FILTER:$<TARGET_PROPERTY:aiplaysall_mgba,COMPILE_DEFINITIONS>,INCLUDE,^ENABLE_>"
+        )
     endif()
 endfunction()

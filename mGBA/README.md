@@ -13,7 +13,7 @@ the unit tests (a made-up bridge, no mGBA). The built-in mGBA is tested further:
 ## The easy way: mGBA built into AIPlaysAll
 
 AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
-Color and the Game Boy Advance (libmgba 0.10, see [CREDITS.md](../CREDITS.md)). Nothing else to
+Color and the Game Boy Advance (libmgba 0.11, see [CREDITS.md](../CREDITS.md)). Nothing else to
 install, no script to load:
 
 1. Under **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba`,

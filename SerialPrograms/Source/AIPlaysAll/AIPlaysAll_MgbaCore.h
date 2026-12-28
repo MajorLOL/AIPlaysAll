@@ -4,7 +4,7 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  A thin C++ wrapper over libmgba (mGBA 0.10, Mozilla Public License 2.0,
+ *  A thin C++ wrapper over libmgba (mGBA 0.11, Mozilla Public License 2.0,
  *  https://mgba.io/, source fetched by SerialPrograms/cmake/Mgba.cmake). This
  *  is the only file that includes mGBA's headers. Only the two cores are built
  *  (no scripting, no debugger). The game itself says which of them it needs.
