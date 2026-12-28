@@ -128,6 +128,14 @@ struct Round{
 };
 
 
+//  (new here) What to do with a gift that is on the screen, just before OPEN is tapped: see Host::gift_card().
+enum class Card{
+    OPEN,
+    LEAVE,                                              //  close it, the gift stays for another day
+    LOST,                                               //  the gift is not on the screen any more
+};
+
+
 //  ---- the phone, the person and the files
 
 //  (virtual: the real host of the bot is also a Catch::Host and so on, and all of them are one Map::Host.)
@@ -143,6 +151,9 @@ public:
     virtual std::optional<QByteArray> gift_state_read(const QString& file) = 0;
     //  Writes that file.
     virtual void gift_state_write(const QString& file, const QByteArray& json) = 0;
+    //  (new here) A gift of `name` is on the screen, and `open` is its OPEN, which is tapped next: the only moment at which its postcard can be pinned
+    //  (AIPlaysAll_PokemonGoVivillon.h).  Nothing is done with it by default.
+    virtual Card gift_card(const cv::Mat& img, const QString& name, const Button& open){ (void)img; (void)name; (void)open; return Card::OPEN; }
 };
 
 
@@ -184,6 +195,8 @@ void save_gift_state(Host& host, const State& state);
 
 //  ---- the visits
 
+//  From the map through the avatar and the FRIENDS tab to the friend list.  Returns the last picture: is_friend_list() says whether it is there.
+cv::Mat open_friend_list(Host& host);
 //  BACK up to three times until the friend list is on the screen again.  The map ends it: that was one BACK too many.
 bool back_to_list(Host& host);
 //  The screen of the friendship level ('Best Friend', the hearts, BONUS: TRADE ...) that opens when the row FRIENDSHIP LEVEL of the profile is

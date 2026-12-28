@@ -230,15 +230,17 @@ POINTS = [
                 "What was opened and sent today is remembered, so a new start does not visit the same friends again. "
                 "A friend whose gift does not open, or after whom the list is gone, is left alone until the next day. "
                 "A round of the daily run that did not come off (the friend list did not open or was lost, no "
-                "friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.",
+                "friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds. "
+                "With a pattern of *Vivillon* chosen, the bot first reads which country the postcard of a gift comes "
+                "from, and pins it to the Postcard Book when that country gives the pattern (experimental).",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found", "gifts: not one friend was read on the list", "gifts: the list showed a gift from ",
                 "gifts: a part of the friend list gave no new name", "gifts: the friend list is gone after ",
-                "gifts: this round did not come off", "gifts: it went wrong with "],
+                "gifts: this round did not come off", "gifts: it went wrong with ", "vivillon: the postcard of "],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_gift_overview",
                      "g_gift_not_opened", "g_gift_closed", "g_gift_pink",
                      "g_send_nobutton", "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
-                     "g_gifts_not_found"],
+                     "g_gifts_not_found", "g_postcard", "g_pin_none", "g_pin_full", "g_pin_failed"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
                 "today.",
@@ -459,6 +461,17 @@ OTHER_PICTURES = {
     "g_scan_nocp": "Your Pokémon and teams (scan)",
     "g_scan_page": "Your Pokémon and teams (scan)",
     "g_scan_unreadN": "Your Pokémon and teams (scan)",
+    "g_add_friend_none": "Vivillon friends",
+    "g_add_friend_field": "Vivillon friends",
+    "g_friend_already": "Vivillon friends",
+    "g_friend_confirm": "Vivillon friends",
+    "g_friend_limit": "Vivillon friends",
+    "g_friend_no_send": "Vivillon friends",
+    "g_friend_refused": "Vivillon friends",
+    "g_friend_send": "Vivillon friends",
+    "g_friend_sent": "Vivillon friends",
+    "g_friend_trouble": "Vivillon friends",
+    "g_friend_unknown": "Vivillon friends",
     "g_tag_create": "Your Pokémon and teams (tags)",
     "g_tag_done": "Your Pokémon and teams (tags)",
     "g_tag_form": "Your Pokémon and teams (tags)",
@@ -606,7 +619,7 @@ def program_options():
             if value in ("true", "false"):
                 default = "on" if value == "true" else "off"
             elif re.fullmatch(r"-?\d+", value):
-                default = value
+                default = "None" if value == "0" and "_database(true)" in rest else value
             elif value.startswith('"'):
                 default = _strings(value)[0] or "(empty)"
             elif "::" in value:

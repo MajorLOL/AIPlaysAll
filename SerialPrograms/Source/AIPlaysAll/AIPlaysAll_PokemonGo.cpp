@@ -26,6 +26,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "Common/Cpp/Options/TextEditOption.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
@@ -49,6 +50,7 @@
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoText.h"
+#include "AIPlaysAll_PokemonGoVivillon.h"
 #include "AIPlaysAll_Android.h"
 
 namespace PokemonAutomation{
@@ -82,6 +84,7 @@ enum class Kind{
     BATTLES,        //  a set of GO Battle League battles
     TEAMS,          //  your Pokémon and the teams of the leagues
     PART,           //  any one part of the bot
+    VIVILLON,       //  friends for a pattern of Vivillon, and their postcards
 };
 
 struct Preset{
@@ -137,6 +140,18 @@ const Preset PRESETS[] = {
         "computer). Experimental: not tried on a real phone "
         "with AIPlaysAll yet.",
         false, false, false, false, false, Kind::TEAMS,
+    },
+    {
+        "AIPlaysAll:PokemonGO:Vivillon", "Vivillon friends",
+        "Helps you to the pattern of Vivillon that you want, for example Ocean. Which pattern you get depends on where the postcards "
+        "come from that you pin, so you need friends in that part of the world. You paste friend codes that other players gave out "
+        "for this, with the country or the flag next to each code; AIPlaysAll does not look for codes itself. It sends a friend request "
+        "to the players from a place that gives the pattern. Then it opens the gifts of your friends and first pins the "
+        "postcards of that pattern: 3 for the first Scatterbug, 9 more for the second, 15 more for each one after that. Run it again on "
+        "other days, because friends must accept first. Pokémon GO must be on the map and in English. "
+        "AIPlaysAll itself plays (the picture and the taps go over USB; Tesseract must be installed on this computer). "
+        "Experimental: not tried on a real phone yet.",
+        false, false, false, false, false, Kind::VIVILLON,
     },
     {
         "AIPlaysAll:PokemonGO:Part", "One part of the bot",
@@ -213,6 +228,20 @@ IntegerEnumDropdownDatabase part_database(bool teams_only){
 }
 
 
+//  The patterns of Vivillon for a dropdown: 1 is the first of Vivillon::patterns().  `none`: 0 is no pattern.
+IntegerEnumDropdownDatabase vivillon_database(bool none){
+    IntegerEnumDropdownDatabase database;
+    if (none){
+        database.add(0, "none", "None");
+    }
+    const std::vector<Vivillon::Pattern>& all = Vivillon::patterns();
+    for (size_t c = 0; c < all.size(); c++){
+        database.add(c + 1, all[c].key, all[c].name);
+    }
+    return database;
+}
+
+
 enum class Throw{
     REALISTIC,
     OFF,
@@ -257,12 +286,16 @@ struct GoStats : public StatsTracker{
         , fled(m_stats["Fled"])
         , won(m_stats["Won"])
         , lost(m_stats["Lost"])
+        , asked(m_stats["Friend Requests"])
+        , postcards(m_stats["Postcards Pinned"])
     {
         m_display_order.emplace_back("Stops");
         m_display_order.emplace_back("Caught");
         m_display_order.emplace_back("Fled");
         m_display_order.emplace_back("Won");
         m_display_order.emplace_back("Lost");
+        m_display_order.emplace_back("Friend Requests", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Postcards Pinned", HIDDEN_IF_ZERO);
     }
 
     std::atomic<uint64_t>& stops;
@@ -270,9 +303,11 @@ struct GoStats : public StatsTracker{
     std::atomic<uint64_t>& fled;
     std::atomic<uint64_t>& won;
     std::atomic<uint64_t>& lost;
+    std::atomic<uint64_t>& asked;
+    std::atomic<uint64_t>& postcards;
 };
 
-//  A count of the bot ("stops", "caught", "fled", "won", "lost") in the counters of the program.
+//  A count of the bot ("stops", "caught", "fled", "won", "lost", "asked", "postcards") in the counters of the program.
 std::function<void(const QString&)> stats_counter(ProgramEnvironment& env){
     return [&env](const QString& key){
         GoStats& stats = env.current_stats<GoStats>();
@@ -286,6 +321,10 @@ std::function<void(const QString&)> stats_counter(ProgramEnvironment& env){
             stats.won++;
         }else if (key == "lost"){
             stats.lost++;
+        }else if (key == "asked"){
+            stats.asked++;
+        }else if (key == "postcards"){
+            stats.postcards++;
         }else{
             return;
         }
@@ -403,6 +442,34 @@ public:
         , SPIN_ONLY_WHEN_FULL("Spin PokéStops when the Pokémon storage is full (catching pauses until there is room)", LockMode::LOCK_WHILE_RUNNING, false)
         , GIFTS_OPEN("Open gifts from friends", LockMode::LOCK_WHILE_RUNNING, true)
         , GIFTS_SEND("Send gifts to friends", LockMode::LOCK_WHILE_RUNNING, true)
+        , VIVILLON_PIN(
+            "<b>Vivillon:</b><br>Pin the postcards of this pattern to the Postcard Book before a gift is opened (experimental). "
+            "None: no postcards are pinned.",
+            vivillon_database(true),
+            LockMode::LOCK_WHILE_RUNNING,
+            0
+        )
+        , VIVILLON_PATTERN(
+            "<b>Pattern:</b><br>The pattern of Vivillon that you want.",
+            vivillon_database(false),
+            LockMode::LOCK_WHILE_RUNNING,
+            Vivillon::pattern_index("ocean").value_or(0) + 1
+        )
+        , VIVILLON_CODES(
+            "<b>Friend codes:</b><br>Paste them here with the country, its flag or the name of the pattern next to each code, for example from a list on which players "
+            "offer their own code. The rest of the text does no harm. Empty: no friend requests are sent, only the postcards are pinned.",
+            LockMode::LOCK_WHILE_RUNNING,
+            "", "1234 5678 9012 New Zealand"
+        )
+        , VIVILLON_UNKNOWN("Also ask the codes without a country next to them", LockMode::LOCK_WHILE_RUNNING, true)
+        , VIVILLON_MOST(
+            "<b>Friend requests in one run:</b><br>At most this many. A code that was asked before is passed over.",
+            LockMode::LOCK_WHILE_RUNNING,
+            20, 1, 100
+        )
+        , VIVILLON_GIFTS("Open the gifts of my friends, and pin the postcards of the pattern first", LockMode::LOCK_WHILE_RUNNING, true)
+        , VIVILLON_ONLY("Open only the gifts with a postcard of the pattern (the game opens a limited number of gifts a day)", LockMode::LOCK_WHILE_RUNNING, false)
+        , VIVILLON_KEEP("Keep the postcards in the Postcard Book (off: each one is taken out again right after, so that the book does not fill up)", LockMode::LOCK_WHILE_RUNNING, true)
         , DAILY_TIME(false, "<b>Daily start (HH:MM):</b><br>When the day's run begins.", LockMode::LOCK_WHILE_RUNNING, "08:00", "08:00")
         , DAILY_MAX_MIN(
             "<b>Stop after (minutes):</b><br>How long a run may take, all games together.",
@@ -498,6 +565,7 @@ public:
             if (preset.gifts){
                 PA_ADD_OPTION(GIFTS_OPEN);
                 PA_ADD_OPTION(GIFTS_SEND);
+                PA_ADD_OPTION(VIVILLON_PIN);
             }
             if (preset.choose){
                 PA_ADD_OPTION(SCHEDULE_ON);
@@ -571,6 +639,17 @@ public:
             PA_ADD_OPTION(HEAT_PAUSE);
             PA_ADD_OPTION(LIVE_LOOK);
             break;
+        case Kind::VIVILLON:
+            PA_ADD_OPTION(VIVILLON_PATTERN);
+            PA_ADD_OPTION(VIVILLON_CODES);
+            PA_ADD_OPTION(VIVILLON_UNKNOWN);
+            PA_ADD_OPTION(VIVILLON_MOST);
+            PA_ADD_OPTION(VIVILLON_GIFTS);
+            PA_ADD_OPTION(VIVILLON_ONLY);
+            PA_ADD_OPTION(VIVILLON_KEEP);
+            PA_ADD_OPTION(GIFTS_SEND);
+            PA_ADD_OPTION(BATTLE_APP);
+            break;
         }
         //  The phone itself, live, under the options: a click is a tap, a drag a swipe.
         PA_ADD_STATIC(PHONE_VIEW);
@@ -589,10 +668,13 @@ public:
         if (daily_on() && !time_pattern().match(QString::fromStdString(std::string(DAILY_TIME)).trimmed()).hasMatch()){
             return "The daily start must be a time as HH:MM, like 08:00.";
         }
-        if (has_battle_options()){
-            if (!league_pattern().match(league()).hasMatch()){
-                return "The league must be a name like Great League (letters, digits, spaces, up to 40).";
-            }
+        if (m_preset.kind == Kind::VIVILLON && !VIVILLON_GIFTS && Vivillon::read_codes(codes_text()).codes.empty()){
+            return "Paste friend codes of twelve digits, or let the gifts be opened.";
+        }
+        if (has_battle_options() && !league_pattern().match(league()).hasMatch()){
+            return "The league must be a name like Great League (letters, digits, spaces, up to 40).";
+        }
+        if (has_battle_options() || m_preset.kind == Kind::VIVILLON){
             if (!app_pattern().match(app()).hasMatch()){
                 return "The Pokémon GO app must be empty (the first app, com.nianticlabs.pokemongo) or a name like com.nianticlabs.pokemongo.ares.";
             }
@@ -655,6 +737,11 @@ public:
             add("heat_pause", (bool)HEAT_PAUSE);
             add("live_look", (bool)LIVE_LOOK);
             break;
+        case Kind::VIVILLON:
+            add("gifts_open", (bool)VIVILLON_GIFTS);
+            add("gifts_send", (bool)VIVILLON_GIFTS && (bool)GIFTS_SEND);
+            add("bag_clean", false);                    //  (what the bag keeps is chosen in Auto play)
+            break;
         }
         if (has_battle_options()){
             start.battle_league = league();
@@ -673,7 +760,9 @@ public:
         case Kind::BATTLES: return "battle_set";
         case Kind::TEAMS:   return QString::fromLatin1(PARTS[(size_t)TEAMS_CHOICE.current_value()].key);
         case Kind::PART:    return QString::fromLatin1(PARTS[(size_t)PART_CHOICE.current_value()].key);
-        case Kind::SERVICE: break;
+        case Kind::SERVICE:
+        case Kind::VIVILLON:
+            break;
         }
         return QString();
     }
@@ -721,6 +810,10 @@ public:
             run_teams(env, scope, host, port);
             return;
         }
+        if (m_preset.kind == Kind::VIVILLON){
+            run_vivillon(env, scope, host, port);
+            return;
+        }
         //  (Every program is one of the kinds above.)
         throw UserSetupError(env.logger(), "This Pokémon GO program has nothing to play.");
     }
@@ -736,7 +829,10 @@ public:
 
 private:
     bool has_battle_options() const{
-        return m_preset.kind != Kind::SERVICE || m_preset.choose;
+        return m_preset.kind != Kind::VIVILLON && (m_preset.kind != Kind::SERVICE || m_preset.choose);
+    }
+    QString codes_text() const{
+        return QString::fromStdString(std::string(VIVILLON_CODES));
     }
     //  The daily run: Auto play with "Every Pokémon GO app" (the apps one after the other, from the start time; it was the program Daily run).
     bool daily_on() const{
@@ -1033,6 +1129,11 @@ private:
         bot.set_events(&calendar);
         bot.set_pvpoke(&pvpoke);
         bot.set_lineups(&lineups);
+        if (m_preset.gifts && (bool)GIFTS_OPEN && VIVILLON_PIN.current_value() > 0){
+            Vivillon::Wish wish;
+            wish.pattern = VIVILLON_PIN.current_value() - 1;
+            bot.set_vivillon(wish);
+        }
         //  A full Pokémon storage: nothing is caught until the person makes room, so it is told at once (and before that, when it is almost full).
         bot.set_storage_report([&env](const QString& package, const PokemonGo::Storage::News& news){
             const std::string game = "Pokémon GO" + std::string(package.endsWith(".ares") ? " (second app)" : "");
@@ -1212,6 +1313,102 @@ private:
             throw UserSetupError(env.logger(), "The part of the bot failed: " + result.how.toStdString());
         }
         env.log("The part is done: " + result.how.toStdString());
+    }
+
+    //  Friends for a pattern of Vivillon (AIPlaysAll_PokemonGoVivillon): the friend requests, then the gifts with their postcards.  Experimental.
+    void run_vivillon(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
+        Vivillon::Wish wish;
+        wish.pattern = VIVILLON_PATTERN.current_value() - 1;
+        wish.keep = (bool)VIVILLON_KEEP;
+        wish.only = (bool)VIVILLON_ONLY;
+        const std::string pattern = Vivillon::patterns()[wish.pattern].name;
+        const Vivillon::Codes read = Vivillon::read_codes(codes_text());
+        const std::vector<Vivillon::Code> codes = Vivillon::chosen(read.codes, wish.pattern, (bool)VIVILLON_UNKNOWN);
+        if (!read.codes.empty() || read.odd > 0){
+            int part = 0;
+            for (const Vivillon::Code& code : read.codes){
+                part += Vivillon::fit(code, wish.pattern) == Vivillon::Fit::PART ? 1 : 0;
+            }
+            env.log(
+                "Friend codes: " + std::to_string(read.codes.size()) + " read, " + std::to_string(codes.size()) + " of them can give " + pattern +
+                " or have no country next to them." +
+                (part > 0 ? " " + std::to_string(part) + " are from a country where only a part gives " + pattern +
+                    ": they are left out, unless that part or the name of the pattern stands next to the code." : std::string()) +
+                (read.odd > 0 ? " " + std::to_string(read.odd) + " long numbers are no friend code." : std::string())
+            );
+        }
+
+        const QString token = mobile_token();
+        const QString tesseract = prepare_phone(env, address, port, token, false, false, false);
+        const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
+        QDir().mkpath(folder);
+        fetch_models(env, scope, folder);
+        const PokemonGo::Phone::Options options = phone_options(env, tesseract, folder);
+        if (options.models.isEmpty()){
+            throw UserSetupError(
+                env.logger(),
+                "AIPlaysAll needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
+                "files). AIPlaysAll downloads them from GitHub the first time (about 50 MB): see the line about the models above."
+            );
+        }
+        PokemonGo::Phone::AgentHost phone(
+            address, port, token, options,
+            [&](const QString& line){ env.log(line.toStdString()); },
+            [&]{ return scope.cancelled(); }
+        );
+        if (!phone.has_models()){
+            throw UserSetupError(env.logger(), "The models of " + options.models.toStdString() + " cannot be used: see the log above.");
+        }
+        scope.throw_if_cancelled();
+        PokemonGo::Bot::Switches switches;
+        for (const std::pair<QString, bool>& option : settings().options){
+            switches[option.first] = option.second;
+        }
+        PokemonGo::Bot::PhoneBot bot(phone, switches, PokemonGo::Bot::Texts(), folder);
+        bot.set_on_count(stats_counter(env));
+        bot.set_vivillon(wish);
+
+        //  (The display size that this run changed is put back when it ends, however it ends.)
+        const auto end = [&]{
+            try{
+                bot.layout_end();
+            }catch (const std::exception& e){
+                env.log(std::string("The display size of the phone was not put back: ") + e.what(), COLOR_ORANGE);
+            }
+            close_after_stop(env, scope, phone);
+            scope.throw_if_cancelled();
+        };
+        Vivillon::Asked asked;
+        bool gifts = true;
+        try{
+            bot.layout_start();
+            if (!codes.empty()){
+                asked = Vivillon::ask_friends(bot, codes, (int)VIVILLON_MOST.current_value());
+                env.log(
+                    "Friend requests: " + std::to_string(asked.sent) + " sent, " + std::to_string(asked.already) + " asked before or friends already, " +
+                    std::to_string(asked.refused) + " codes that the game does not take."
+                );
+            }
+            if ((bool)VIVILLON_GIFTS){
+                gifts = bot.gifts_round();
+            }
+            for (const QString& line : Vivillon::summary(Vivillon::load_memory(bot), wish.pattern)){
+                env.log(line.toStdString(), COLOR_BLUE);
+            }
+        }catch (const std::exception& e){
+            end();
+            throw UserSetupError(env.logger(), std::string("Vivillon friends stopped: ") + e.what());
+        }catch (...){
+            end();
+            throw;
+        }
+        end();
+        if (!asked.stopped.isEmpty()){
+            throw UserSetupError(env.logger(), "The friend requests stopped: " + asked.stopped.toStdString() + ".");
+        }
+        if (!gifts){
+            throw UserSetupError(env.logger(), "The gifts of the friends did not go through: see the log above.");
+        }
     }
 
     //  PvPoke's species, formats and rankings (github.com/pvpoke/pvpoke), downloaded at most once a day into the folder of the bot.
@@ -1555,6 +1752,14 @@ private:
     BooleanCheckBoxOption SPIN_ONLY_WHEN_FULL;
     BooleanCheckBoxOption GIFTS_OPEN;
     BooleanCheckBoxOption GIFTS_SEND;
+    IntegerEnumDropdownOption VIVILLON_PIN;
+    IntegerEnumDropdownOption VIVILLON_PATTERN;
+    TextEditOption VIVILLON_CODES;
+    BooleanCheckBoxOption VIVILLON_UNKNOWN;
+    SimpleIntegerOption<uint32_t> VIVILLON_MOST;
+    BooleanCheckBoxOption VIVILLON_GIFTS;
+    BooleanCheckBoxOption VIVILLON_ONLY;
+    BooleanCheckBoxOption VIVILLON_KEEP;
     StringOption DAILY_TIME;
     SimpleIntegerOption<uint32_t> DAILY_MAX_MIN;
     SimpleIntegerOption<uint32_t> DAILY_APP1_MIN;
