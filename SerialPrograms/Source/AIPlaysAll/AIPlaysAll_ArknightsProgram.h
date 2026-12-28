@@ -41,6 +41,7 @@ struct ArknightsStats : public StatsTracker{
     std::atomic<uint64_t>& potions;
     std::atomic<uint64_t>& crafted;
     std::atomic<uint64_t>& operators;
+    std::atomic<uint64_t>& starts;
 };
 
 

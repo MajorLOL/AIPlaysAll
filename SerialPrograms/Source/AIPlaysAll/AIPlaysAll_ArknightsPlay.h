@@ -96,6 +96,7 @@ enum class Event{
     POTION,
     CRAFTED,        //  something was made in the Workshop
     OPERATOR,       //  someone more is on the list of the operators
+    START_SEEN,     //  the rewards that a run of Integrated Strategies begins with were read
     STILL_BUSY,     //  a battle that goes on
 };
 
@@ -136,6 +137,7 @@ struct RoundOptions{
 
 struct OperatorList;        //  AIPlaysAll_ArknightsOperators.h
 struct StageScript;         //  AIPlaysAll_ArknightsScript.h
+enum class StrategyStart;   //  AIPlaysAll_ArknightsStrategies.h
 
 struct FightOptions{
     int times = 1;                      //  battles that are won
@@ -149,6 +151,25 @@ struct FightResult{
     int lost = 0;
     int unknown = 0;                    //  battles whose result was not seen: each counts as one that was asked for
     int missed = 0;                     //  orders that did not work out
+};
+
+
+//  A run of Integrated Strategies that begins with 2 Plans.
+struct PlansOptions{
+    std::string squad = "Leader Squad";     //  a name of strategy_squads()
+    int most_runs = 0;                      //  0: no limit
+    //  The time on the page of the theme before each run but the first, for the player to change the difficulty.
+    int pause_seconds = 20;
+    //  Plays the run on the screen until it is on floor 3 or over. Empty: the player does that, and the program watches.
+    std::function<void()> play_two_floors;
+    //  The player's turn begins, with what was found.
+    std::function<void(const QString&)> your_turn;
+};
+struct PlansResult{
+    bool found = false;
+    bool chosen = false;                    //  it was found, and taken
+    int runs = 0;                           //  runs that were begun
+    int looked = 0;                         //  of those: with rewards to choose from
 };
 
 
@@ -180,6 +201,9 @@ public:
     FightResult fight(const StageScript& script, const FightOptions& options);
     //  The orders of a script on the screen as it is. How many did not work out.
     int run_script(const StageScript& script, const FightOptions& options);
+    //  From the page of Sarkaz's Furnaceside Fables, or from a run of it: gives runs up that passed two floors and begins new ones,
+    //  until one begins with 2 Plans. (AIPlaysAll_ArknightsStrategies.cpp)
+    PlansResult look_for_plans(const PlansOptions& options);
     //  Each part from the home screen; what did not work out is in "missed".
     void daily_round(const RoundOptions& options, QStringList& missed);
 
@@ -201,6 +225,16 @@ private:
     void claim_credits();
     void collect_missions();
     void open_recent_stage();
+
+    //  Integrated Strategies: touches a card of this page and agrees to it, until the page is gone.
+    void choose_in_strategy(const QPoint& card, StrategyStart page, const QString& name);
+    void choose_strategy_squad(const std::string& squad);
+    //  From the page of the theme: gives up the run, which has to be past the second floor.
+    void give_up_strategy();
+    //  From a run to the page of the theme.
+    void leave_strategy();
+    //  Until a run that somebody else plays is on floor 3 or over.
+    void watch_strategy();
 
     bool take_potion(const PhoneGame::Screen& screen);
     bool hire();
