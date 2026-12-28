@@ -1,5 +1,5 @@
 {
  "@what": "AIPlaysAll: Auto Story de Escarlata y Púrpura sigue desde el último guardado.",
- "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it first: the program opens it again.": "<b>Seguir desde el último guardado:</b><br>El programa guardó por última vez en medio de este segmento inicial. Activado: empezar en ese guardado. Desactivado: empezar al principio del segmento.<br>Si se ha jugado después de ese guardado, cierra antes el juego: el programa lo vuelve a abrir.",
+ "<b>Go on from the Last Save:</b><br>The program last saved at this start point. On: it first loads that save, also when the game is open, and goes on from there. What was played after it is lost.<br>Off: it starts at the beginning of the start point, with the game as it is now.": "<b>Seguir desde el último guardado:</b><br>El programa guardó por última vez en este punto de inicio. Activado: primero carga ese guardado, aunque el juego esté abierto, y sigue desde ahí. Lo que se jugó después se pierde.<br>Desactivado: empieza al principio del punto de inicio, con el juego tal como está ahora.",
  "<b>Last Save:</b>": "<b>Último guardado:</b>"
 }

@@ -65,7 +65,7 @@ public:
     void set_start_to_save(const std::string& checkpoint_text);
     //  The checkpoint to start with, in both modes.
     size_t get_first_checkpoint_index();
-    //  Whether that is where the program last saved.
+    //  Whether that is where the program last saved. Then it loads that save first.
     bool starts_at_last_save();
     //  Whether the programs page may start it again after an error: it needs a save to go on from.
     void allow_restart(bool saved) const;
@@ -79,6 +79,7 @@ public:
 private:
     virtual void on_config_value_changed(void* object) override;
 
+    bool start_point_has_last_save();
     size_t last_save_in_start_segment();
 
     std::string start_segment_description();

@@ -1,5 +1,5 @@
 {
  "@what": "AIPlaysAll: スカーレット・バイオレットのAuto Storyを最後のセーブから続ける。",
- "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it first: the program opens it again.": "<b>最後のセーブから続ける：</b><br>プログラムは最後に、この開始区間の途中でセーブしました。オン：そのセーブから始めます。オフ：区間の始まりから始めます。<br>そのセーブのあとにゲームを進めた場合は、先にゲームを終了してください。プログラムが開き直します。",
+ "<b>Go on from the Last Save:</b><br>The program last saved at this start point. On: it first loads that save, also when the game is open, and goes on from there. What was played after it is lost.<br>Off: it starts at the beginning of the start point, with the game as it is now.": "<b>最後のセーブから続ける：</b><br>プログラムは最後に、この開始地点でセーブしました。オン：ゲームが開いていても、まずそのセーブを読み込んで、そこから続けます。そのセーブのあとに進めた分は失われます。<br>オフ：今のゲームの状態のまま、開始地点の始まりから始めます。",
  "<b>Last Save:</b>": "<b>最後のセーブ：</b>"
 }
