@@ -459,6 +459,37 @@ struct StoryScript{
 };
 
 
+//  Has a game that starts at this step (from 0) been to Super Nerd Miguel in
+//  Mt. Moon, and taken one of his two fossils?
+inline bool story_fossil_taken(const StoryScript& script, size_t segment, size_t step){
+    for (size_t s = 0; s <= segment && s < script.segment_count; s++){
+        const StorySegment& played = script.segments[s];
+        for (size_t k = 0; k < played.step_count && (s < segment || k < step); k++){
+            if (script.step(played, k).type == StepType::SKIP_UNLESS_FOSSIL){
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+//  The option "Fossil at Mt. Moon" on Automatic: by the starter, the HELIX
+//  FOSSIL with Bulbasaur, the DOME FOSSIL with Squirtle and Charmander. A game
+//  that took its fossil already goes on with that one: "noted" is what the
+//  program wrote at its last save ("<starter> DOME" or "<starter> HELIX").
+//  Without that the save is from a build of before 28 December 2026, and those
+//  took the HELIX FOSSIL with Squirtle.
+inline StoryFossil story_automatic_fossil(const std::string& starter, bool taken, const std::string& noted){
+    if (taken){
+        for (StoryFossil fossil : {StoryFossil::DOME, StoryFossil::HELIX}){
+            if (noted.rfind(starter + " " + story_fossil_name(fossil), 0) == 0){
+                return fossil;
+            }
+        }
+    }
+    return starter == "Bulbasaur" || (taken && starter == "Squirtle") ? StoryFossil::HELIX : StoryFossil::DOME;
+}
+
 //  The species the trade after step "index" gives: the text of the first
 //  TRADE step after it, up to the segment's BOX_IN or SAVE (empty: none).
 //  A BOX_OUT looks for it in its cell: a Pokemon that was traded for before

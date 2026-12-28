@@ -226,6 +226,101 @@ std::vector<std::string> test_training_slots(size_t& boxes, size_t& members){
 }
 
 
+std::vector<std::string> test_automatic_fossil(size_t& starts){
+    std::vector<std::string> failed;
+    starts = 0;
+    const auto expect = [&](bool good, const std::string& what){
+        if (!good && failed.size() < 20){
+            failed.push_back(what);
+        }
+    };
+    struct Story{
+        std::string starter;
+        const StoryScript* script;
+        StoryFossil now;        //  a game that has none yet
+        StoryFossil before;     //  what builds of before 28 December 2026 took
+    };
+    const Story stories[] = {
+        {"Bulbasaur", &AutoStoryData::story_BULBASAUR(), StoryFossil::HELIX, StoryFossil::HELIX},
+        {"Squirtle", &AutoStoryData::story_SQUIRTLE(), StoryFossil::DOME, StoryFossil::HELIX},
+        {"Charmander", &AutoStoryData::story_CHARMANDER(), StoryFossil::DOME, StoryFossil::DOME},
+    };
+    for (const Story& story : stories){
+        const StoryScript& script = *story.script;
+        //  The species that a run from this step revives in the Cinnabar Lab,
+        //  and the fossil whose steps it plays in Mt. Moon ("" past them).
+        const auto played = [&](size_t segment, size_t step, StoryFossil fossil){
+            std::string ret;
+            for (size_t s = segment; s < script.segment_count; s++){
+                const StorySegment& part = script.segments[s];
+                for (size_t k = s == segment ? step : 0; k < part.step_count; k++){
+                    const StoryStep& check = script.step(part, k);
+                    const bool mt_moon = check.type == StepType::SKIP_UNLESS_FOSSIL;
+                    const bool lab = std::string(part.id).rfind("C20_21_", 0) == 0 && check.type == StepType::SKIP_IF_OWNED;
+                    if ((mt_moon || lab) && !story_other_fossil(check, fossil)){
+                        ret += (ret.empty() ? "" : " ") + std::string(check.text);
+                    }
+                }
+            }
+            return ret;
+        };
+        const auto name = [](StoryFossil fossil){
+            return std::string(fossil == StoryFossil::DOME ? "kabuto" : "omanyte");
+        };
+        bool taken = false;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            for (size_t k = 0; k < segment.step_count; k++){
+                const std::string where = story.starter + ", " + segment.id + " step " + std::to_string(k + 1);
+                const bool behind = story_fossil_taken(script, s, k);
+                expect(behind == taken, where + ": is Mt. Moon behind it?");
+                starts++;
+                if (script.step(segment, k).type == StepType::SKIP_UNLESS_FOSSIL){
+                    //  A save in front of the two fossils takes the starter's,
+                    //  whatever an earlier game noted, and revives that one.
+                    if (!taken){
+                        for (const char* noted : {"", " DOME\n", " HELIX\n"}){
+                            const StoryFossil fossil = story_automatic_fossil(
+                                story.starter, behind, noted[0] == 0 ? "" : story.starter + noted
+                            );
+                            const std::string species = played(s, k, fossil);
+                            expect(
+                                fossil == story.now &&
+                                species == std::string(story_fossil_name(story.now)) + " " + name(story.now),
+                                where + ": a run plays " + species
+                            );
+                        }
+                    }
+                    taken = true;
+                }
+            }
+        }
+        expect(taken, story.starter + ": no fossil in the story");
+        //  Behind it: the one of the save.
+        size_t after = 0;
+        while (after < script.segment_count && std::string(script.segments[after].id).rfind("C20_21_", 0) != 0){
+            after++;
+        }
+        const auto revived = [&](const std::string& noted){
+            return played(after, 0, story_automatic_fossil(story.starter, story_fossil_taken(script, after, 0), noted));
+        };
+        expect(revived(story.starter + " DOME\n") == "kabuto", story.starter + ": a save with the DOME FOSSIL");
+        expect(revived(story.starter + " HELIX\n") == "omanyte", story.starter + ": a save with the HELIX FOSSIL");
+        expect(revived("") == name(story.before), story.starter + ": a save of an older build");
+        for (const Story& other : stories){
+            if (other.starter != story.starter){
+                expect(
+                    revived(other.starter + " DOME\n") == name(story.before) &&
+                    revived(other.starter + " HELIX\n") == name(story.before),
+                    story.starter + ": the note of a game with " + other.starter
+                );
+            }
+        }
+    }
+    return failed;
+}
+
+
 std::vector<std::string> test_places_on_runs(size_t& runs){
     using AutoStoryPlace::Place;
     std::vector<std::string> failed;
