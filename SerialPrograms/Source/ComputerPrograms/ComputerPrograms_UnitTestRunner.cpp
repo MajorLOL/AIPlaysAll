@@ -114,7 +114,9 @@
 #include "VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_3DSLink.h"
+#include "AIPlaysAll/AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
+#include "AIPlaysAll/AIPlaysAll_UsumGame.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_AntiCheat.h"
 #include "AIPlaysAll/AIPlaysAll_PhonePlay.h"
@@ -345,6 +347,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSPokemon(ret);
+    AIPlaysAll::ThreeDS::add_tests_ThreeDSMemory(ret);
+    AIPlaysAll::UsumRng::add_tests_UsumGame(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::add_tests_AntiCheat(ret);
     AIPlaysAll::Android::add_tests_PhonePlay(ret);

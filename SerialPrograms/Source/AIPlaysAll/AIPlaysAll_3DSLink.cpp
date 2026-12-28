@@ -441,13 +441,15 @@ private:
     std::thread m_thread;
 };
 
-QString console_host(Logger& logger){
+}
+
+QString wifi_host(Logger& logger){
     const QString host = QString::fromStdString(std::string(GlobalSettings::instance().N3DS_HOST)).trimmed();
     if (host.isEmpty()){
         throw UserSetupError(
             logger,
             "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it "
-            "asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection)."
+            "asks for the address (it is at the top right of the Rosalina menu of Luma3DS while InputRedirection is on)."
         );
     }
     if (QHostAddress(host).isNull()){
@@ -455,6 +457,12 @@ QString console_host(Logger& logger){
     }
     return host;
 }
+
+std::unique_ptr<Pad> open_wifi_pad(Logger& logger){
+    return std::make_unique<WifiPad>(QHostAddress(wifi_host(logger)));
+}
+
+namespace{
 
 
 //  ---- With the boards
@@ -725,7 +733,7 @@ void LinkOption::on_config_value_changed(void*){
 
 std::unique_ptr<Pad> LinkOption::open_pad(Logger& logger, CancellableScope& scope) const{
     if (route() == Route::WIFI){
-        return std::make_unique<WifiPad>(QHostAddress(console_host(logger)));
+        return open_wifi_pad(logger);
     }
     std::unique_ptr<Pad> pad = open_control_board(logger, BOARD, PORT);
     //  A board can start again when its port is opened.
@@ -735,7 +743,7 @@ std::unique_ptr<Pad> LinkOption::open_pad(Logger& logger, CancellableScope& scop
 }
 std::unique_ptr<Stream> LinkOption::make_stream(Logger& logger, int quality, bool top_first) const{
     if (route() == Route::WIFI){
-        return std::make_unique<NtrStream>(console_host(logger), quality, top_first);
+        return std::make_unique<NtrStream>(wifi_host(logger), quality, top_first);
     }
     return make_window_stream(WINDOW, LAYOUT);
 }

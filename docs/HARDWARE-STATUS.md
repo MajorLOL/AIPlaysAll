@@ -13,7 +13,7 @@ A line here needs proof: a link to a video, a stream, a log or a debug report. "
 | Nintendo Switch | Scarlet and Violet Auto Story, from a new game | ESP32-S3 | "USB3 Video", 1080p60 | Partly: language, look, name and segments 00 to 06 in an English game (45 minutes), after the first start was done again by hand. In segment 07 it opened the game again and stood on a window about an update until Stop | 0.3.23.11 | MajorLOL | 27 Dec 2026 | *(debug report)* |
 | Android phone (Galaxy Z Fold3) on the PC's USB | Pokémon GO Battle League | none (USB) | none (phone picture over USB, about 20 a second) | Partly: battles played; charged attacks were fixed after it | 0.3.8.6 | MajorLOL | 13 Dec 2026 | *(log and pictures)* |
 
-Not on the board yet (no run on real hardware known): PlayStation 3, Original Xbox, Xbox 360, retro consoles through BlueRetro, Remote Play, Steam Deck/PC, iPhone, PlayStation Classic, Wii U, PlayStation Vita, Nintendo 3DS, Switch 2 programs other than the ones of Pokémon Automation. The full list of what to try is [HARDWARE-TESTS.md](HARDWARE-TESTS.md).
+Not on the board yet (no run on real hardware known): PlayStation 3, Original Xbox, Xbox 360, retro consoles through BlueRetro, Remote Play, Steam Deck/PC, iPhone, PlayStation Classic, Wii U, PlayStation Vita, Nintendo 3DS, Switch 2 programs other than the ones of Pokémon Automation. The full list of what to try is [HARDWARE-TESTS.md](HARDWARE-TESTS.md). For the Nintendo 3DS there is a guide of its own: [3DS-TESTING.md](3DS-TESTING.md).
 
 ## Add your run
 

@@ -15,6 +15,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -34,6 +35,7 @@
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/GlobalAutoPaths.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
@@ -56,6 +58,7 @@
 #include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_3DSPokemon.h"
+#include "AIPlaysAll_UsumRngPrograms.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -452,7 +455,7 @@ const std::string EXPERIMENTAL =
 const char* const WIFI_NEEDS =
     "<b>What it needs, over Wi-Fi:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
     "at a few frames a second). For the buttons, turn on InputRedirection in the Rosalina menu (L, DOWN and "
-    "SELECT, then Misc. settings). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
+    "SELECT, then Miscellaneous options). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
     "(GPL-2.0, a separate project), started with BootNTR Selector. Then the 3DS's address in the setup (Settings, "
     "\"Open the setup\"). The 3DS and the computer on the same home network, and the firewall of this "
     "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
@@ -476,6 +479,44 @@ std::string save_picture(const QImage& picture){
 
 
 //  ---- Connect the 3DS
+
+//  What the test found, in a file that a tester can send us. The address of the
+//  3DS is taken out.
+class TestReport{
+public:
+    explicit TestReport(ProgramEnvironment& env)
+        : m_env(env)
+    {
+        add(PROGRAM_NAME + " build " + PROGRAM_BUILD + ", Connect the 3DS, " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm").toStdString());
+    }
+    void add(const std::string& line){
+        m_text += line + "\n";
+    }
+    //  In the log too.
+    void say(const std::string& line, Color color = Color()){
+        add(line);
+        m_env.log(line, color);
+    }
+    void save(){
+        QString text = QString::fromStdString(m_text);
+        const QString host = QString::fromStdString(std::string(GlobalSettings::instance().N3DS_HOST)).trimmed();
+        if (!host.isEmpty()){
+            text.replace(host, "(address)");
+        }
+        const QString folder = QString::fromStdString(USER_FILE_PATH()) + "3DS/";
+        QDir().mkpath(folder);
+        QFile file(folder + "3DS-report-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".txt");
+        if (file.open(QIODevice::WriteOnly | QIODevice::Text) && file.write(text.toUtf8()) >= 0){
+            m_env.log("The report is saved. Send us this file, also when something does not work: " + file.fileName().toStdString(), COLOR_BLUE);
+        }else{
+            m_env.log("Could not save the report in " + folder.toStdString(), COLOR_ORANGE);
+        }
+    }
+
+private:
+    ProgramEnvironment& m_env;
+    std::string m_text;
+};
 
 class ConnectProgram_Descriptor : public ComputerProgramDescriptor{
 public:
@@ -517,18 +558,67 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             true
         )
+        , TEST_PICTURE(
+            "<b>Test the picture:</b><br>Off: for who only wants Shiny RNG and Trainer ID RNG (Ultra Sun and Ultra Moon). Those need no "
+            "picture, and no NTR-HR.",
+            LockMode::LOCK_WHILE_RUNNING,
+            true
+        )
+        , TEST_MEMORY(
+            "<b>Test the debugger of Luma3DS:</b><br>For Shiny RNG and Trainer ID RNG. Turn it on in the Rosalina menu (Debugger options, "
+            "\"Enable debugger\"), and have Ultra Sun or Ultra Moon open with the player in the world. Over Wi-Fi only.",
+            LockMode::LOCK_WHILE_RUNNING,
+            true
+        )
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(THE_REPORT);
         PA_ADD_STATIC(OVER_WIFI);
         PA_ADD_STATIC(OVER_BOARD);
         PA_ADD_OPTION(LINK);
+        PA_ADD_OPTION(TEST_PICTURE);
         PA_ADD_OPTION(QUALITY);
         PA_ADD_OPTION(TEST_BUTTONS);
         PA_ADD_OPTION(SAVE_PICTURE);
+        PA_ADD_OPTION(TEST_MEMORY);
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
         env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 3DS: Connect the 3DS, experimental)", COLOR_BLUE);
+        TestReport report(env);
+        try{
+            test(env, scope, report);
+        }catch (OperationFailedException& e){
+            report.add("Stopped: " + e.message());
+            report.save();
+            throw;
+        }catch (UserSetupError& e){
+            report.add("Stopped: " + e.message());
+            report.save();
+            throw;
+        }
+        report.save();
+    }
+
+private:
+    void test(ProgramEnvironment& env, CancellableScope& scope, TestReport& report) const{
+        const bool wifi = LINK.route() == LinkOption::Route::WIFI;
+        report.add(wifi ? "Route: Wi-Fi." : "Route: control board.");
+        if (TEST_MEMORY && wifi && !LINK.ds_game()){
+            env.log("Testing the debugger of Luma3DS...");
+            const MemoryTest memory = test_the_memory(env.logger(), scope, TEST_BUTTONS);
+            for (const std::string& line : memory.lines){
+                report.say(line, memory.connected ? COLOR_BLUE : COLOR_ORANGE);
+            }
+            if (!memory.connected && TEST_PICTURE){
+                env.log("Only Shiny RNG and Trainer ID RNG need the debugger.");
+            }
+        }
+        if (!TEST_PICTURE){
+            report.say("The picture was not tested: \"Test the picture\" is off.");
+            return;
+        }
+        env.log("Testing the picture... (Only for Shiny RNG and Trainer ID RNG? Turn \"Test the picture\" off: they need none.)");
         const std::unique_ptr<Pad> link_pad = LINK.open_pad(env.logger(), scope);
         const std::unique_ptr<Stream> link_stream = LINK.make_stream(env.logger(), (int)(uint32_t)QUALITY, true);
         Pad& pad = *link_pad;
@@ -538,7 +628,7 @@ public:
         timer.start();
         wait_for_pictures(scope, stream, 20000);
         const Pictures first = stream.latest();
-        env.log("The picture works: both screens came in " + std::to_string(timer.elapsed()) + " ms.", COLOR_BLUE);
+        report.say("The picture works: both screens came in " + std::to_string(timer.elapsed()) + " ms.", COLOR_BLUE);
 
         //  How many pictures come, and how much the screens move by themselves.
         const ScreenThumb first_top = thumb_of(first.top);
@@ -552,12 +642,16 @@ public:
             bottom_moved = std::max(bottom_moved, thumb_difference(first_bottom, thumb_of(now.bottom)));
         }
         const Pictures before = stream.latest();
-        env.log("About " + std::to_string((before.count - first.count) / 2) + " pictures a second came.", COLOR_BLUE);
+        report.say("About " + std::to_string((before.count - first.count) / 2) + " pictures a second came.", COLOR_BLUE);
+        report.add(
+            "The screens: " + std::to_string(before.top.width()) + " x " + std::to_string(before.top.height()) + " and " +
+            std::to_string(before.bottom.width()) + " x " + std::to_string(before.bottom.height()) + "."
+        );
         save(env, before, "");
 
         if (!TEST_BUTTONS || LINK.ds_game()){
             stream.stop();
-            env.log(
+            report.say(
                 LINK.ds_game()
                     ? "The picture works. The buttons were not tested: a game of the DS has no HOME for it. Look at the saved picture: both "
                       "screens must be whole, and nothing else may be on it."
@@ -591,11 +685,11 @@ public:
             " of the lower screen were different";
         const std::string redirection = LINK.route() == LinkOption::Route::BOARD
             ? "The port and the kind of control board in the options have to be those of the board in the 3DS"
-            : "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Misc. settings), and it can be "
+            : "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Miscellaneous options), and it can be "
               "off again after a restart of the 3DS";
         switch (test){
         case ButtonTest::WORKS:
-            env.log(
+            report.say(
                 "The 3DS works: both screens come in, and HOME opened another screen and went back (" + changed + "). "
                 "The other buttons, the circle pad and the touch were not tried; they go the same way. "
                 "AI Plays (Nintendo 3DS) can play now.",
@@ -604,7 +698,7 @@ public:
             return;
         case ButtonTest::UNSURE:
             save(env, home, " (after HOME)");
-            env.log(
+            report.say(
                 "The picture works. Whether the buttons do is not certain: " +
                 (home_came && back_came ? changed + ", but not clearly there and back" : std::string("no picture came for a while after HOME")) +
                 ". Look at the 3DS while you run this again: it should open its HOME menu for four seconds. If it does not: " +
@@ -623,7 +717,6 @@ public:
         );
     }
 
-private:
     //  Presses HOME and gives the screens four seconds to change. "came": a
     //  picture came after the press.
     static Pictures press_home(CancellableScope& scope, Pad& pad, const Stream& stream, bool& came){
@@ -645,12 +738,20 @@ private:
     }
 
     StaticTextOption SETUP_TEXT;
+    StaticTextOption THE_REPORT{
+        "<b>The report:</b> what the test finds goes into a text file in the folder 3DS of the program's user files (the log says "
+        "where). Send us that file, also when something does not work: the program was never tried on a 3DS. The address of your "
+        "3DS and your trainer ID are not in it. How to test step by step: "
+        "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/3DS-TESTING.md\">the guide for testers</a>."
+    };
     StaticTextOption OVER_WIFI{WIFI_NEEDS};
     StaticTextOption OVER_BOARD{BOARD_NEEDS};
     LinkOption LINK;
     SimpleIntegerOption<uint32_t> QUALITY;
     BooleanCheckBoxOption TEST_BUTTONS;
     BooleanCheckBoxOption SAVE_PICTURE;
+    BooleanCheckBoxOption TEST_PICTURE;
+    BooleanCheckBoxOption TEST_MEMORY;
 };
 
 std::unique_ptr<ComputerProgramInstance> ConnectProgram_Descriptor::make_instance() const{
@@ -1313,7 +1414,7 @@ private:
                     ErrorReportMode::NO_ERROR_REPORT,
                     "The battle's menu is still on the lower screen after two resets (L + R + START + SELECT): the buttons do not "
                     "arrive at the 3DS. Over Wi-Fi: turn InputRedirection off and on again in the Rosalina menu (L, DOWN and "
-                    "SELECT, then Misc. settings), and start the hunt again. With a control board: look at its port and its "
+                    "SELECT, then Miscellaneous options), and start the hunt again. With a control board: look at its port and its "
                     "kind in the options.",
                     nullptr, QImage_to_ImageRGB32(now.both())
                 );
@@ -1488,11 +1589,12 @@ std::vector<PanelEntry> UsumList::make_panels() const{
     ret.emplace_back("---- Ultra Sun and Ultra Moon on the 3DS (experimental) ----");
     ret.emplace_back(std::make_unique<UsumShinyReset_Descriptor>());
     add_usum_gift_programs(ret);
+    add_usum_rng_programs(ret);
     return ret;
 }
 
 size_t usum_program_count(){
-    return 1 + usum_gift_program_count();
+    return 1 + usum_gift_program_count() + usum_rng_program_count();
 }
 
 

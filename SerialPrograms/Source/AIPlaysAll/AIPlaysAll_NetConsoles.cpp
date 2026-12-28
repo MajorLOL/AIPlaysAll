@@ -20,6 +20,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "AIPlaysAll_3DS.h"
+#include "AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_SwitchPiSetup.h"
@@ -149,9 +150,18 @@ bool check_3ds(const QString& host, QString& message){
     QTcpSocket socket;
     socket.connectToHost(address, (quint16)ThreeDS::NTR_PORT);
     if (!socket.waitForConnected(WAIT_MS)){
+        //  The RNG programs of Ultra Sun and Ultra Moon need only Luma3DS itself.
+        QTcpSocket debugger;
+        debugger.connectToHost(address, (quint16)ThreeDS::DEBUGGER_PORT);
+        if (debugger.waitForConnected(WAIT_MS)){
+            debugger.disconnectFromHost();
+            message = tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need NTR-HR too, and that does not answer.");
+            return true;
+        }
         message = tr_ui("No answer from NTR-HR on the 3DS at %1.").arg(host) + lines({
             "Start NTR-HR with BootNTR Selector (step 3): after a restart of the 3DS it is off.",
-            "Check the address: the Rosalina menu shows it under InputRedirection.",
+            "Check the address: it is at the top right of the Rosalina menu while InputRedirection is on.",
+            "Only for Shiny RNG and Trainer ID RNG? Those need no NTR-HR: go on, the address is kept.",
             "Keep the 3DS awake, with its Wi-Fi on, near the router.",
         });
         return false;
@@ -382,6 +392,16 @@ int net_consoles_self_test(QStringList& report){
     QString message;
     check(!check_net_console("wiiu", "  ", "", message) && !message.isEmpty(), "no address: no test, and a line that says so");
     check(!check_net_console("3ds", "my-3ds.local", "", message) && message.contains("192.168.1.70"), "the 3DS wants numbers");
+    {
+        //  (Only when nothing else on this computer has that port.)
+        QTcpServer debugger;
+        if (debugger.listen(QHostAddress::LocalHost, (quint16)ThreeDS::DEBUGGER_PORT)){
+            check(
+                check_net_console("3ds", "127.0.0.1", "", message) && message.startsWith(tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need NTR-HR too, and that does not answer.")),
+                "a 3DS without NTR-HR, with the debugger of Luma3DS on (" + message + ")"
+            );
+        }
+    }
     check(!check_net_console("vita", "192.168.1.80", "xyz", message) && message.contains("64"), "a token that is not one is refused before the Vita is asked");
     QString host;
     int port = 0;

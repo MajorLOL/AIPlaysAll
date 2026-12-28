@@ -141,8 +141,8 @@ GlobalSettings::GlobalSettings()
     , N3DS_HOST(
         false,
         "<b>Nintendo 3DS, address:</b><br>"
-        "The address of a 3DS with Luma3DS and NTR-HR (the Rosalina menu shows it under Misc. settings, "
-        "InputRedirection), for example 192.168.1.70.",
+        "The address of a 3DS with Luma3DS and NTR-HR (it is at the top right of the Rosalina "
+        "menu while InputRedirection is on), for example 192.168.1.70.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "", "192.168.1.70"
     )

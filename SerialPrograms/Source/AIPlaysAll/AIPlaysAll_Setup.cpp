@@ -14726,7 +14726,7 @@ const NetSpec& net_spec(const QString& route, const QString& console){
         "On the 3DS",
         {
             {"The 3DS needs Luma3DS. A New 3DS or New 2DS is best: NTR-HR gives an older one only a few pictures a second. Skip this page for the games of the DS, or if boards are built in.", nullptr},
-            {"Open the Rosalina menu (L, DOWN and SELECT together), turn on InputRedirection under Misc. settings and note the address it shows.", nullptr},
+            {"Open the Rosalina menu (L, DOWN and SELECT together), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu.", nullptr},
             {"Start NTR-HR with BootNTR Selector. After a restart of the 3DS, do this again.", nullptr},
             {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow AIPlaysAll on the network: the pictures come in on UDP port 8001.", nullptr},
         },
