@@ -92,6 +92,7 @@ SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
 3rdPartyBinaries/libssl-1_1-x64.dll
 3rdPartyBinaries/libsodium.dll
 3rdPartyBinaries/opus.dll
+3rdPartyBinaries/zlib1.dll
 3rdPartyBinaries/libdpp-10.1.6-linux-x64.deb
 3rdPartyBinaries/libdpp@10.1.6.rb
 3rdPartyBinaries/*.part

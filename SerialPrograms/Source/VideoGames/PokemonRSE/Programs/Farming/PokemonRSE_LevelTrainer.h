@@ -3,8 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Emerald: trains the first Pokemon of the party to a level, with the battles
- *  and the walks of the Emerald AutoStory:
+ *  Trains the first Pokemon of the party to a level, with the battles and the
+ *  walks of the Emerald AutoStory:
  *
  *  -   At one of the story's training places, its GRIND step: from the nurse to
  *      the grass, back and forth along the line in it, and to the nurse when
@@ -13,10 +13,14 @@
  *  -   Where the player stands: turning in place. No nurse, so it stops when
  *      few HP or PP are left.
  *
+ *  In Ruby and Sapphire the training places are the same six, with ways made
+ *  from those games' own maps (PokemonRSE_LevelTrainerDataRS.h).
+ *
  *  Nothing is reloaded: an error stops the program where it is, and so does a
  *  shiny, which is left for the user.
  *
- *  Experimental: played against a made-up Emerald, not yet on a console.
+ *  Experimental: played against a made-up Emerald, Ruby and Sapphire, not yet
+ *  on a console.
  *
  */
 
@@ -58,6 +62,11 @@ public:
         FeedbackType
     ) override{}
 
+    enum class Game{
+        EMERALD,
+        RUBY,
+        SAPPHIRE,
+    };
     enum class Place{
         HERE,
         ROUTE_101,
@@ -76,6 +85,7 @@ private:
     class Training;
 
     StaticTextOption SETUP_TEXT;
+    EnumDropdownOption<Game> GAME;
     EnumDropdownOption<Place> PLACE;
     SimpleIntegerOption<uint8_t> LEVEL;
     SimpleIntegerOption<uint8_t> LOW_HP;

@@ -75,6 +75,10 @@ std::string Renderer::gfx_folder(const std::string& symbol){
     if (file_exists(join_path(join_path(d.root(), folder), "tiles.png"))){
         return folder;
     }
+    if (!m_have_paths && d.ruby()){
+        m_have_paths = true;
+        m_gfx_paths = ruby_tileset_folders(d.root(), "gTilesetTiles_");
+    }
     if (!m_have_paths){
         m_have_paths = true;
         std::string headers = read_file(join_path(d.root(), "src/data/tilesets/headers.h"));

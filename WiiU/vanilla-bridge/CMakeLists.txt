@@ -5,7 +5,7 @@ project(aiplaysall_wiiu_bridge C)
 # GamePad protocol. Only its library ("lib/") is built here; the Wi-Fi part
 # runs in the separate program vanilla-pipe from Vanilla itself.
 include(FetchContent)
-set(VANILLA_COMMIT 01114a668ac85f4ef3d3c4433753d48c8792d903 CACHE STRING "Vanilla commit to build against")
+set(VANILLA_COMMIT 9f205694e2f940278ae335adb370c8b660aa7195 CACHE STRING "Vanilla commit to build against")
 FetchContent_Declare(vanilla
     GIT_REPOSITORY https://github.com/vanilla-wiiu/vanilla.git
     GIT_TAG ${VANILLA_COMMIT}

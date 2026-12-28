@@ -9,7 +9,6 @@
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
-#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -90,6 +89,7 @@ ShinyHuntWild::ShinyHuntWild()
 {
     PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(METHOD);
+    PA_ADD_OPTION(SPECIES_TALLY);
     PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -184,8 +184,8 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
 
     shiny_sound_check(env.console, context);
     home_black_border_check(env.console, context);
-    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
-    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
+    //  The species, the pace, and the message and the clip of a shiny.
+    WildHunt hunt(env, context, "ShinyHunt-Wild", SPECIES_TALLY, PACE, NOTIFICATION_STATUS_UPDATE, NOTIFICATION_SHINY);
 
     const Method method = METHOD;
     //  Swapped after every battle: the first turn must not be where the player faces.
@@ -225,26 +225,11 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
         misses = 0;
 
-        pace.looked(result == 1);
-        if (result == 1){
-            stats.shinies++;
-            env.update_stats();
-            send_program_notification(
-                env,
-                NOTIFICATION_SHINY,
-                COLOR_YELLOW,
-                "Shiny found!",
-                {{"Hunt:", pace.result()}}, "",
-                env.console.video().snapshot(),
-                true
-            );
-            //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-            AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Wild");
+        (result == 1 ? stats.shinies : stats.encounters)++;
+        if (hunt.met(result == 1)){
             break;
         }
 
-        stats.encounters++;
-        env.update_stats();
         //  Two more tries from the start before the hunt ends: it can be days old.
         for (int tries = 1;; tries++){
             try{

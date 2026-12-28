@@ -1,7 +1,7 @@
 # The Discord libraries, fetched at their source instead of kept in this repository.
 #
 # The Discord Social SDK (Discord's own license) and D++ with what it needs (OpenSSL 1.1,
-# libsodium, opus) are only used by the Discord bot and the rich presence: PA_DISCORD_BOT
+# libsodium, opus, zlib) are only used by the Discord bot and the rich presence: PA_DISCORD_BOT
 # on Windows, PA_SOCIAL_SDK and D++ on Linux and macOS. The Windows builds of AIPlaysAll
 # leave them out. So they are not in this repository: when a build needs one, CMake
 # downloads it from Pokemon Automation's repository at the commit this fork is based on,
@@ -29,6 +29,7 @@ set(PA_DISCORD_BINARIES
     "libssl-1_1-x64.dll=640212220e73b2e2fd7ff2c08faf8d66fb5b9387300c0bb12a80379fda7288b4"
     "libsodium.dll=3638b6d7cdd4828f5e53a314756b88f19da36aaa812eb6889a10f3f55860b85e"
     "opus.dll=c740a704598d6c4bb550ff660cb531d98a62b8c182cc48318ef8756f407b5ae7"
+    "zlib1.dll=b98933d985116fd71869b879604347cfb630d1eb4b9eef16454913d251021502"
     "libdpp-10.1.6-linux-x64.deb=eb24f2ec62ded010115b264c8f1f4aa1a742a724f19c0780aec788e2a327336c"
     "libdpp@10.1.6.rb=94fda619721dea3594f594b24355e3cd1a715acdda22308ccd786cf44bd39e90"
 )

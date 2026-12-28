@@ -22,6 +22,7 @@
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_MapMenuDetector.h"
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_MapPokeCenterIconDetector.h"
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_FastTravelDetector.h"
+#include "VideoGames/PokemonSV/Inference/Map/PokemonSV_OutbreakReader.h"
 #include "VideoGames/PokemonSV/Inference/Picnics/PokemonSV_PicnicDetector.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_MainMenuDetector.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_ZeroGateWarpPromptDetector.h"
@@ -41,10 +42,52 @@ namespace NintendoSwitch{
 namespace PokemonSV{
 
 
+namespace{
+
+//  Zoom out one step to fly somewhere, but never to the whole region: there A
+//  does not open a menu. How far the map is zoomed in when it opens is not
+//  always the same, so one press of ZL without looking can end up there.
+void zoom_out_map_to_fly(VideoStream& stream, ProControllerContext& context){
+    context.wait_for_all_requests();
+    const int level = read_map_zoom_level(stream.video().snapshot());
+    stream.log("Zoom level of the map: " + (level < 0 ? "unknown" : std::to_string(level)));
+    if (level == 1){
+        return;
+    }
+    pbf_press_button(context, level == 0 ? BUTTON_ZR : BUTTON_ZL, 320ms, 800ms);
+    context.wait_for_all_requests();
+}
+
+//  A does nothing on the map. Try the next zoom level: 1, 2, 3 and 1 again.
+void zoom_map_after_no_response(VideoStream& stream, ProControllerContext& context){
+    context.wait_for_all_requests();
+    const int level = read_map_zoom_level(stream.video().snapshot());
+    stream.log(
+        "A does not open a menu on the map. Zoom level: " +
+        (level < 0 ? "unknown" : std::to_string(level)) + ". Trying another one.",
+        COLOR_RED
+    );
+    stream.overlay().add_log("No menu on map. Zooming", COLOR_RED);
+    if (level == 3){
+        pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+        pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+    }else{
+        pbf_press_button(context, BUTTON_ZR, 320ms, 800ms);
+    }
+    context.wait_for_all_requests();
+}
+
+}
+
+
 bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context, bool check_fly_menuitem){
     context.wait_for_all_requests();
     // Press A to bring up the prompt dialog on choosing "Fly here", "Set as destination", "Never mind".
     pbf_press_button(context, BUTTON_A, 160ms, 1040ms);
+
+    //  How many times A was pressed on the map without any menu after it.
+    const size_t MAX_PRESSES_WITHOUT_MENU = 5;
+    size_t presses_without_menu = 1;
 
     WallClock start = current_time();
     while (true){
@@ -80,6 +123,11 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
             stream.log("Detected overworld. Fly successful.");
             return true;
         case 1: // map
+            if (presses_without_menu >= MAX_PRESSES_WITHOUT_MENU){
+                zoom_map_after_no_response(stream, context);
+                presses_without_menu = 0;
+            }
+            presses_without_menu++;
             stream.log("Detected map. Pressing A to open map menu.");
             // Press A to bring up the prompt dialog on choosing "Fly here", "Set as destination", "Never mind".
             pbf_press_button(context, BUTTON_A, 160ms, 1040ms);
@@ -87,10 +135,12 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
         case 2: // spot_dialog_watcher or flyMenuItemWatcher
             stream.log("Detected fly here prompt dialog.");
             stream.overlay().add_log("Fly");
+            presses_without_menu = 0;
             pbf_press_button(context, BUTTON_A, 160ms, 1040ms);
             continue;
         case 3: //confirm_watcher
             stream.log("Detected fly confirmation prompt.");
+            presses_without_menu = 0;
             pbf_press_button(context, BUTTON_A, 160ms, 1040ms);
             continue;
         case 4: //battle
@@ -746,8 +796,7 @@ bool attempt_fly_to_overlapping_flypoint(
     while (true){
         try{
             open_map_from_overworld(info, stream, context, false);
-            context.wait_for_all_requests();
-            pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+            zoom_out_map_to_fly(stream, context);
 
             return fly_to_overworld_from_map(info, stream, context, true);
 

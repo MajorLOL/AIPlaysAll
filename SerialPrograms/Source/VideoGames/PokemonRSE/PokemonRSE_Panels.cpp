@@ -29,6 +29,7 @@
 #include "Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h"
 #include "Programs/ShinyHunting/PokemonRSE_EggHunt.h"
 #include "Programs/ShinyHunting/PokemonRSE_GiftReset.h"
+#include "Programs/ShinyHunting/PokemonRSE_GoalsAndCatches.h"
 #include "Programs/ShinyHunting/PokemonRSE_LegendaryReset.h"
 #include "Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.h"
 #include "Programs/ShinyHunting/PokemonRSE_RoamerReset.h"
@@ -88,6 +89,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
 
     //  AIPlaysAll: the Latios or Latias that roams after the Hall of Fame.
     ret.emplace_back(make_SingleSwitchProgram<RoamerReset>());
+    //  AIPlaysAll: what was met, and the wish list of the hunts.
+    ret.emplace_back(make_OptionsPanel<GoalsAndCatches>());
 
     //  AIPlaysAll: the random numbers of the game (experimental).
     ret.emplace_back("---- RNG Manipulation ----");

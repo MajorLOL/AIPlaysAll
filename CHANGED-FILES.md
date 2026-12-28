@@ -13,7 +13,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `.github` | 24 | 2 | 8 |
 | `3rdParty-Core` | 2 | 0 | 2 |
 | `3rdParty/FFmpeg-9.0` | 41 | 0 | 0 |
-| `3rdParty/Monocypher-4.0.2` | 5 | 0 | 0 |
+| `3rdParty/Monocypher-4.0.3` | 5 | 0 | 0 |
 | `3rdParty/OpenH264-2.6` | 6 | 0 | 0 |
 | `3rdParty/qdarkstyle` | 0 | 1 | 0 |
 | `3rdPartyBinaries` | 2 | 0 | 12 |
@@ -503,6 +503,10 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyClip.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyFilter.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyFilter.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SpeciesTally.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SpeciesTally.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WildHunt.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WildHunt.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp`
@@ -877,6 +881,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 
 ## `SerialPrograms/Source/VideoGames/PokemonRSE`
 
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.cpp`
@@ -885,6 +890,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_FieldSteps.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp`
@@ -902,6 +909,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h` (generated)
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.cpp`
@@ -914,6 +923,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntSession.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GoalsAndCatches.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GoalsAndCatches.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_HuntRouteCheck.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h`
@@ -937,6 +948,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_WildHunt.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_WildHunt.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.h`
 
@@ -1219,7 +1232,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## Signed updates (15 December 2026)
 
-- M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)
+- M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.3/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.3, unmodified)
+
+## Newer versions of SDL and Monocypher, and no zlib1.dll (28 December 2026)
+
+Not counted in the table above.
+
+- M `3rdPartyBinaries/SDL3.dll`, `SDL3.lib` and eight headers of `3rdParty/SDL3/` (SDL 3.4.22, unmodified, from its release)
+- D `3rdPartyBinaries/zlib1.dll` (fetched by `SerialPrograms/cmake/FetchDiscordBinaries.cmake` for a build with D++)
+- M `SerialPrograms/CMakeLists.txt`, `.gitignore`
 
 ## The stream's picture made with own code (23 December 2026)
 
@@ -1765,6 +1786,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 - M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_screen_size_border()`, with its tests)
 
+## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
+
 ## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`
@@ -1916,3 +1941,11 @@ Not counted in the table above.
 - M `SerialPrograms/Tools/FRLGStoryGen/Source/Engine.*`, `MapShades.cpp`, `Render.*`, `Sim.*`, `Spec_Emerald.cpp`, `Story.*`, `Story_Steps.cpp`, `main.cpp`, `CMakeLists.txt`, `README.md`
 - M `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`
+
+## Ruby and Sapphire: training places for the Level Trainer (27 December 2026)
+
+- A `SerialPrograms/Tools/FRLGStoryGen/Source/Spec_Ruby.cpp`, `SpecRuby.h`
+- M `SerialPrograms/Tools/FRLGStoryGen/Source/Decomp.*`, `Generate.*`, `MapShades.cpp`, `Render.cpp`, `Spec_Chapters00to02.cpp`, `main.cpp`, `CMakeLists.txt`, `README.md`
+- M `.github/workflows/frlg-storygen.yml`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryWalk.cpp` (the same steps with the screens of Ruby and Sapphire)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-species.json`

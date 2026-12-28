@@ -30,6 +30,7 @@
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "PokemonRSE_RockSmashRoute.h"
+#include "PokemonRSE_WildHunt.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -62,6 +63,7 @@ private:
 
     StaticTextOption HOW_TO;
     EnumDropdownOption<RockSmashPlace> PLACE;
+    SpeciesTallyOption SPECIES_TALLY;
     AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 

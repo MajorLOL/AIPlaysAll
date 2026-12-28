@@ -48,8 +48,10 @@ add_executable(frlg_storygen
     Source/Spec_EmeraldChapter4.cpp
     Source/Spec_EmeraldChapter5.cpp
     Source/Spec_EmeraldHelpers.cpp
+    Source/Spec_Ruby.cpp
     Source/SpecEmeraldHelpers.h
     Source/SpecEmerald.h
+    Source/SpecRuby.h
     Source/Spec_Chapters00to02.cpp
     Source/Spec_Chapters03to05.cpp
     Source/Spec_Chapters06to08.cpp

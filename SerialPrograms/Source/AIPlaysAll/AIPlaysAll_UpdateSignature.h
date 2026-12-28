@@ -21,7 +21,7 @@
  *      Without one (the builds before the key was made) only the SHA-256 is
  *      checked, as before.
  *
- *  Ed25519 (RFC 8032) is checked with Monocypher 4.0.2 (3rdParty/, BSD-2 or
+ *  Ed25519 (RFC 8032) is checked with Monocypher 4.0.3 (3rdParty/, BSD-2 or
  *  CC0), the same signature that "openssl pkeyutl -sign -rawin" makes.
  *
  */

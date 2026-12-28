@@ -644,7 +644,11 @@ void LegendaryRunAwayEmerald::program(SingleSwitchProgramEnvironment& env, ProCo
         context.wait_for_all_requests();
         
         bool legendary_shiny = handle_encounter(env.console, context, true);
-        pace.looked(legendary_shiny);
+        pace.looked(
+            legendary_shiny,
+            TARGET == Target::groudon ? "groudon" : TARGET == Target::kyogre ? "kyogre" :
+            TARGET == Target::hooh ? "ho-oh" : TARGET == Target::lugia ? "lugia" : ""
+        );
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();

@@ -587,12 +587,23 @@ GbaScreen battle_text(bool arrow){
     }
     return ret;
 }
-GbaScreen battle_menu(bool emerald){
+//  "wide_frame": as with half of the frames that the player can choose, whose
+//  inner edge has a color. "cursor" on RUN: in Ruby and Sapphire an outline.
+GbaScreen battle_menu(bool emerald, bool wide_frame = false, bool cursor = false){
     GbaScreen ret = battle();
     ret.rect(8, 117, 128, 40, TEAL);
     const size_t x = emerald ? 126 : 142;
     ret.rect(x - 6, 113, 240 - x, 46, combine_rgb(82, 98, 156));
     ret.rect(x, 117, 234 - x, 40, WHITE);
+    if (wide_frame){
+        const size_t edge = emerald ? 3 : 2;
+        ret.rect(x, 117, 234 - x, edge, combine_rgb(222, 180, 82));
+        ret.rect(x, 157 - edge - 2, 234 - x, edge + 2, combine_rgb(222, 180, 82));
+    }
+    if (cursor && !emerald){
+        ret.rect(190, 136, 42, 16, combine_rgb(255, 57, 41));
+        ret.rect(192, 138, 38, 12, WHITE);
+    }
     ret.text(x + 10, 121, "FIGHT BAG");
     ret.text(x + 10, 137, "POKeMON RUN");
     return ret;
@@ -652,6 +663,9 @@ public:
         for (bool emerald : {false, true}){
             const std::string game = emerald ? "Emerald, " : "Ruby/Sapphire, ";
             check(game + "the menu", battle_menu(emerald), BattleScreen::MENU);
+            check(game + "the menu in a wide frame", battle_menu(emerald, true), BattleScreen::MENU);
+            check(game + "the menu with the cursor on RUN", battle_menu(emerald, false, true), BattleScreen::MENU);
+            check(game + "the menu in a wide frame with the cursor on RUN", battle_menu(emerald, true, true), BattleScreen::MENU);
             check(game + "YES/NO", battle_question(emerald, "YES", "NO"), BattleScreen::YES_NO);
             check(game + "JA/NEIN", battle_question(emerald, "JA", "NEIN"), BattleScreen::YES_NO);
             check(game + "the party", party(emerald), BattleScreen::PARTY);

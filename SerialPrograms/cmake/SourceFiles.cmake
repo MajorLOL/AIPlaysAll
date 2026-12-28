@@ -429,10 +429,10 @@ file(GLOB CORE_LIBRARY_SOURCES
 )
 
 file(GLOB LIBRARY_SOURCES
-    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.c
-    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.h
-    ../3rdParty/Monocypher-4.0.2/monocypher.c
-    ../3rdParty/Monocypher-4.0.2/monocypher.h
+    ../3rdParty/Monocypher-4.0.3/monocypher-ed25519.c
+    ../3rdParty/Monocypher-4.0.3/monocypher-ed25519.h
+    ../3rdParty/Monocypher-4.0.3/monocypher.c
+    ../3rdParty/Monocypher-4.0.3/monocypher.h
     ../3rdParty/ONNX/OnnxToolsPA.h
     ../3rdParty/QtWavFile/WavFile.cpp
     ../3rdParty/QtWavFile/WavFile.h
@@ -2202,6 +2202,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ShinyClip.h
     Source/AIPlaysAll/AIPlaysAll_ShinyFilter.cpp
     Source/AIPlaysAll/AIPlaysAll_ShinyFilter.h
+    Source/AIPlaysAll/AIPlaysAll_SpeciesTally.cpp
+    Source/AIPlaysAll/AIPlaysAll_SpeciesTally.h
+    Source/AIPlaysAll/AIPlaysAll_WildHunt.cpp
+    Source/AIPlaysAll/AIPlaysAll_WildHunt.h
     Source/AIPlaysAll/AIPlaysAll_HuntLog.cpp
     Source/AIPlaysAll/AIPlaysAll_HuntLog.h
     Source/AIPlaysAll/AIPlaysAll_HuntOverview.cpp
@@ -3841,6 +3845,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_NewGameScreens.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.cpp
@@ -3931,6 +3937,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_WildRng.h
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.cpp
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h
+    Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.cpp
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallFarmer.h
     Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.cpp
@@ -3947,6 +3955,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GiftReset.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GoalsAndCatches.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_GoalsAndCatches.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_HuntRouteCheck.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryReset.h
@@ -3968,6 +3978,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_WildHunt.cpp
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_WildHunt.h
     Source/VideoGames/PokemonRSE/Programs/TestPrograms/PokemonRSE_SoundListener.cpp
     Source/VideoGames/PokemonRSE/Programs/TestPrograms/PokemonRSE_SoundListener.h
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_BattleBallReader.cpp
