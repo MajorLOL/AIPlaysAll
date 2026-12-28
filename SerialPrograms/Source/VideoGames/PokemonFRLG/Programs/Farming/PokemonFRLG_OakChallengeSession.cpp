@@ -372,6 +372,38 @@ int oak_starter_in(const OakPart& part, const std::vector<OakMember>& party){
     return ret;
 }
 
+std::vector<std::string> oak_unproven(const OakPart& part, const OakState& state){
+    //  The furthest form of each line that is there.
+    std::vector<int> there(part.lines.size(), -1);
+    auto look = [&](const std::vector<OakMember>& members){
+        for (const OakMember& member : members){
+            size_t line = 0;
+            size_t form = 0;
+            if (oak_find(part, member.slug, line, form)){
+                there[line] = std::max(there[line], (int)form);
+            }
+        }
+    };
+    look(state.party);
+    if (state.boxes_known){
+        look(state.boxes);
+    }
+    std::vector<std::string> ret;
+    for (size_t l = 0; l < part.lines.size(); l++){
+        const OakLine& line = part.lines[l];
+        if (line.starter >= 0 && line.starter != state.starter){
+            continue;
+        }
+        for (size_t f = (size_t)(there[l] + 1); f < line.forms.size(); f++){
+            const OakStatus status = state.table.get(line.forms[f].slug);
+            if (status != OakStatus::TODO && status != OakStatus::SKIP){
+                ret.emplace_back(line.forms[f].slug);
+            }
+        }
+    }
+    return ret;
+}
+
 OakNext oak_next(const OakPart& part, const OakState& state){
     OakNext next;
     const std::vector<std::string> missing = oak_missing(part, state);
@@ -590,9 +622,12 @@ std::string oak_summary(const OakPart& part, const OakState& state, OakEnd end, 
         return ret;
     }
     std::vector<std::string> had;
+    std::vector<std::string> skipped;
     const std::vector<std::string> missing = oak_missing(part, state);
     for (const std::string& slug : oak_species(part, state.starter)){
-        if (state.table.had(slug)){
+        if (state.table.get(slug) == OakStatus::SKIP){
+            skipped.push_back(slug);
+        }else if (state.table.had(slug)){
             had.push_back(slug);
         }
     }
@@ -603,7 +638,12 @@ std::string oak_summary(const OakPart& part, const OakState& state, OakEnd end, 
         ret += std::string(" There was no battle with ") + part.gym_leader +
             ": beaten before? The player stands in front of the nurse of " + part.gym_town + ".";
     }
-    ret += " Registered (" + std::to_string(had.size()) + "): " + name_list(part, had) + ".";
+    if (!had.empty()){
+        ret += " Registered (" + std::to_string(had.size()) + "): " + name_list(part, had) + ".";
+    }
+    if (!skipped.empty()){
+        ret += " Skipped: " + name_list(part, skipped) + ".";
+    }
     if (!missing.empty()){
         ret += " Still to do: " + name_list(part, missing) + ". " + oak_left_text(part, state) + ".";
     }
@@ -659,9 +699,9 @@ OakEnd OakSession::run(){
     if (m_io.battles() != m_battles_saved){
         commit(true);
     }else if (m_changed){
-        //  Only what the party showed: nothing new in the game.
-        m_io.store(m_state);
-        m_changed = false;
+        //  Only what the party showed. The game may not have that in its save
+        //  yet: it came on a trip that ended with an error.
+        commit(true);
     }
     m_io.progress();
     return end;
@@ -736,6 +776,50 @@ void OakSession::read_party(){
     m_party_known = true;
 }
 
+//  The table is of another game (a new one was started since), or of a save that
+//  this one is behind: it would leave out what is not there, and go to the gym
+//  leader too soon.
+void OakSession::check_table(){
+    if (oak_unproven(m_part, m_state).empty()){
+        return;
+    }
+    if (!m_state.boxes_known){
+        m_io.say("The table has more than the party shows. To the PC: is the rest in a box?");
+        look_in_pc();
+    }
+    const std::vector<std::string> unproven = oak_unproven(m_part, m_state);
+    if (unproven.empty()){
+        return;
+    }
+    for (const std::vector<OakMember>* members : {&m_state.party, &m_state.boxes}){
+        for (const OakMember& member : *members){
+            if (member.slug.empty()){
+                m_io.say(
+                    "In the table, but not found: " + name_list(m_part, unproven) + ". One name could not be read, so "
+                    "the table stays as it is."
+                );
+                return;
+            }
+        }
+    }
+    for (const std::string& slug : unproven){
+        m_state.table.set(slug, OakStatus::TODO);
+    }
+    m_changed = true;
+    m_io.say(
+        "Neither in the party nor in the PC, so the table was not of this save: " + name_list(m_part, unproven) +
+        ". Back to \"To do\"."
+    );
+}
+
+void OakSession::look_in_pc(){
+    m_state.boxes = m_io.look_in_pc();
+    m_state.boxes_known = true;
+    for (const OakMember& member : m_state.boxes){
+        own(member.slug, false);
+    }
+}
+
 bool OakSession::step(OakEnd& end){
     if (!m_party_known){
         read_party();
@@ -743,6 +827,10 @@ bool OakSession::step(OakEnd& end){
             end = OakEnd::NO_STARTER;
             return false;
         }
+    }
+    if (!m_table_checked){
+        check_table();
+        m_table_checked = true;
     }
     const OakNext next = oak_next(m_part, m_state);
     if (next.what != OakDo::DONE && next.what != OakDo::STUCK && m_io.stop_wanted()){
@@ -787,9 +875,14 @@ bool OakSession::step(OakEnd& end){
         m_balls_bought += bought;
         if (bought > 0){
             m_state.no_balls = false;
+            m_empty_purchases = 0;
+        }else{
+            m_empty_purchases++;
         }
-        if (bought < next.count || m_balls_bought >= MOST_BALLS ||
-            (purchase.money >= 0 && purchase.money < OAK_BALL_PRICE)
+        //  (Fewer than asked for, with money left: a press was not taken. The
+        //  next time that the bag is empty, it buys again.)
+        if ((purchase.money >= 0 && purchase.money < OAK_BALL_PRICE) ||
+            m_empty_purchases >= MOST_EMPTY_PURCHASES || m_balls_bought >= MOST_BALLS
         ){
             m_state.can_buy = false;
         }
@@ -844,11 +937,7 @@ bool OakSession::step(OakEnd& end){
 
     case OakDo::LOOK_IN_PC:
         m_io.say("To the PC: looking for the ones that are in a box.");
-        m_state.boxes = m_io.look_in_pc();
-        m_state.boxes_known = true;
-        for (const OakMember& member : m_state.boxes){
-            own(member.slug, false);
-        }
+        look_in_pc();
         return true;
 
     case OakDo::TAKE_OUT:{
@@ -859,6 +948,18 @@ bool OakSession::step(OakEnd& end){
         );
         if (next.slot != 6){
             m_io.swap(next.slot, 6);
+            //  What is in slot 6 goes into the box: it must be that one.
+            if (m_io.read_slot(6).slug != party[(size_t)next.slot - 1].slug){
+                m_party_known = false;
+                if (++m_mix_ups >= 3){
+                    end = OakEnd::STUCK;
+                    m_why = "The Pokemon that makes room for " + std::string(oak_name(m_part, next.slug)) +
+                        " did not come to the last place of the party.";
+                    return false;
+                }
+                return true;
+            }
+            m_mix_ups = 0;
             std::swap(party[(size_t)next.slot - 1], party[5]);
         }
         m_io.take_out(next.slug);

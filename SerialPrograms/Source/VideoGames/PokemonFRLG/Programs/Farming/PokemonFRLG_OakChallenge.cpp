@@ -104,6 +104,7 @@ const EnumDropdownDatabase<OakStatus>& oak_status_database(){
         {OakStatus::TODO,       "todo",     "To do"},
         {OakStatus::CAUGHT,     "caught",   "Caught"},
         {OakStatus::EVOLVED,    "evolved",  "Evolved"},
+        {OakStatus::SKIP,       "skip",     "Skip"},
     };
     return database;
 }
@@ -143,8 +144,9 @@ OakChallengeRow::OakChallengeRow(std::string slug)
 
 OakChallengeTable::OakChallengeTable(const OakPart& part)
     : StaticTableOption(
-        "<b>Progress:</b><br>What is registered in the Pokedex. The program keeps this up to date. Change it when you "
-        "have some already: it sees what is in the party, but in the PC it only looks when it needs one from there.",
+        "<b>Progress:</b><br>What is registered in the Pokedex. The program keeps this up to date, also after a new "
+        "game: at the start, what is neither in the party nor in the PC goes back to \"To do\". Set a row to "
+        "\"Skip\" to leave it out, for example one that you had and released.",
         LockMode::LOCK_WHILE_RUNNING
     )
     , m_part(part)
@@ -388,6 +390,17 @@ public:
             bool closed = false;
             in_the_boxes([&]{
                 closed = story_boxes(m_rt, "PC") || story_boxes(m_rt, "PC");
+                if (closed && m_rt.boxes.unread() > 0){
+                    //  A name that was not read may be the one that is looked
+                    //  for: one more look, and the better of the two counts.
+                    const AutoStoryBoxes::BoxCensus first = m_rt.boxes;
+                    if (!story_boxes(m_rt, "PC") || m_rt.boxes.unread() > first.unread()){
+                        m_rt.boxes = first;
+                        m_rt.boxes_at_save = first;
+                        m_rt.boxes_read = true;
+                        m_rt.boxes_known = true;
+                    }
+                }
             });
             if (!closed){
                 fail("The boxes of the PC could not be read twice in a row.");
@@ -741,8 +754,7 @@ OakChallenge::OakChallenge()
         "after five catches: the other two wait in the PC, and each is fetched when another one is done. Nothing is "
         "ever released. When all 19 are registered it walks through Viridian Forest to Pewter City and beats Brock.<br>"
         "<b>Poke Balls:</b> the seven catches take about 13. Without a ball and without money the program stops: get "
-        "some by hand, then start again. The trainers in Viridian Forest pay, and Professor Oak gives five once, if you "
-        "have none left and have beaten your rival on Route 22.<br>"
+        "some by hand, then start again. The trainers in Viridian Forest pay.<br>"
         "<b>After it:</b> the Auto Story can go on from there. Put every Pokemon but the starter into the PC first (its "
         "steps count on the places in the party), save in front of the nurse, and start it at segment "
         "C2_01_RUNNING_SHOES_ROUTE3. If you left Brock to yourself: at C1_03_VIRIDIAN_FOREST, from Viridian City."

@@ -136,6 +136,8 @@ public:
     int shiny_after = 0;            //  the catch that is a shiny one
     int misses = 0;                 //  evolutions that do not happen at first
     int missed_swaps = 0;           //  changes in the party that do not happen
+    int short_purchases = 0;        //  so many purchases bring one ball only
+    int empty_purchases = 0;        //  and so many none
     bool stuck_level = false;       //  nobody gains anything
     bool unread_money = false;
     std::map<std::string, int> unread;  //  slugs that are not read, how often
@@ -148,6 +150,7 @@ public:
     int times_kept = 0;
     int pc_visits = 0;
     int bought = 0;
+    int purchases = 0;
     int balls_used = 0;
     int catches = 0;
     int gym_visits = 0;
@@ -204,7 +207,15 @@ public:
     virtual OakPurchase buy_balls(int count) override{
         at_nurse();
         must(count > 0, "bought nothing");
-        const int can = std::min(count, world.money / OAK_BALL_PRICE);
+        int can = std::min(count, world.money / OAK_BALL_PRICE);
+        purchases++;
+        if (empty_purchases > 0){
+            empty_purchases--;
+            can = 0;
+        }else if (short_purchases > 0){
+            short_purchases--;
+            can = std::min(can, 1);
+        }
         world.balls += can;
         world.money -= can * OAK_BALL_PRICE;
         bought += can;
@@ -367,7 +378,10 @@ public:
         saved = world;
         keep(state);
         for (const std::string& slug : oak_species(brock(), state.starter)){
-            must(!state.table.had(slug) || saved.dex.count(slug) != 0, "the table has " + slug + ", and the save has not");
+            must(
+                !state.table.had(slug) || state.table.get(slug) == OakStatus::SKIP || saved.dex.count(slug) != 0,
+                "the table has " + slug + ", and the save has not"
+            );
         }
     }
     virtual void store(const OakState& state) override{
@@ -492,6 +506,15 @@ Run play(
     return run;
 }
 
+int count_of(const World& world, const std::string& slug){
+    int ret = 0;
+    for (const std::vector<Mon>* mons : {&world.party, &world.box}){
+        for (const Mon& mon : *mons){
+            ret += mon.slug == slug ? 1 : 0;
+        }
+    }
+    return ret;
+}
 bool everything(const World& world, int starter){
     for (const std::string& slug : oak_species(brock(), starter)){
         if (world.dex.count(slug) == 0){
@@ -1050,6 +1073,25 @@ public:
         }
         is(state, OakDo::STUCK, "a party with places free");
 
+        //  What the table has and the game does not.
+        state = start({{"wartortle", 16}, {"metapod", 7}, {"raticate", 20}, {"abra", 7}});
+        check(oak_unproven(part, state).empty(), "what is there is borne out");
+        had(state, {"caterpie"});
+        check(oak_unproven(part, state).empty(), "METAPOD bears out CATERPIE");
+        state.table.set("butterfree", OakStatus::EVOLVED);
+        state.table.set("blastoise", OakStatus::EVOLVED);
+        state.table.set("venusaur", OakStatus::EVOLVED);
+        had(state, {"pikachu", "mankey"});
+        state.table.set("pidgey", OakStatus::SKIP);
+        check(
+            oak_unproven(part, state) == std::vector<std::string>{"blastoise", "mankey", "butterfree", "pikachu"},
+            "four are not there: " + std::to_string(oak_unproven(part, state).size())
+        );
+        state.boxes = {{"primeape", 28}, {"pikachu", 3}, {"butterfree", 10}};
+        check.same((int64_t)oak_unproven(part, state).size(), 4, "the boxes are not known");
+        state.boxes_known = true;
+        check(oak_unproven(part, state) == std::vector<std::string>{"blastoise"}, "the boxes bear out the others");
+
         //  A Pokemon of the player's own makes room last.
         state = start({{"wartortle", 16}, {"abra", 7}, {"pikachu", 4}, {"mankey", 4}, {"rattata", 3}, {"pidgey", 3}});
         had(state, firsts);
@@ -1451,18 +1493,128 @@ public:
                 }
                 check(said, "the ball mark tells of RATTATA");
             }
-            //  The table is full: nothing at all to do.
+            //  The player's word counts with "Skip" only.
             {
-                PretendGame game(0, 26);
+                PretendGame game(1, 25);
+                game.world.balls = 60;
+                game.world.party.push_back(PretendGame::make("kakuna", 5));
+                game.world.dex = {"squirtle", "kakuna", "weedle", "beedrill"};
+                PretendGame skips = game;
+                OakTable table;
+                table.set("weedle", OakStatus::SKIP);
+                table.set("beedrill", OakStatus::EVOLVED);
+                Run run = play(game, table);
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a BEEDRILL that is not there: " + run.why);
+                check(count_of(game.world, "beedrill") == 1, "KAKUNA trains for it");
+                check(oak_summary(brock(), run.state, run.end, "").find("Skipped: Weedle.") != std::string::npos, "WEEDLE is skipped");
+                table.set("beedrill", OakStatus::SKIP);
+                run = play(skips, table);
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a BEEDRILL to skip: " + run.why);
+                check(count_of(skips.world, "beedrill") == 0 && count_of(skips.world, "kakuna") == 1, "KAKUNA is left alone");
+            }
+            //  Everything is done: nothing at all to do. With a new game, the
+            //  table of the last one counts for nothing.
+            for (int starter = 0; starter < OAK_STARTERS; starter++){
+                PretendGame game(starter, 26);
+                game.world.balls = 60;
+                Run run = play(game, OakTable());
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "the first game");
+                const OakTable table = game.kept;
+                const int saved = game.times_saved;
+                game.restart();
+                run = play(game, table);
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a full table");
+                check.same(game.times_saved, saved, "nothing to save");
+                check(oak_summary(brock(), run.state, run.end, "").find("Registered (19): ") != std::string::npos, "the list");
+
+                for (int next = 0; next < OAK_STARTERS; next++){
+                    PretendGame other(next, 260);
+                    other.world.balls = 60;
+                    run = play(other, table, OakRules(), true, OakGym::TO_DO);
+                    check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a new game with the old table: " + run.why);
+                    check(everything(other.saved, next), "everything in the new game, too");
+                    check.same(other.catches, 7, "catches in the new game");
+                    check.same(other.gym_visits, 1, "to Brock in the new game");
+                }
+            }
+            //  A table that is ahead of the game (it was not saved): PIKACHU was
+            //  caught and RATTATA had evolved.
+            {
+                PretendGame game(1, 30);
+                game.world.balls = 60;
+                game.world.party.push_back(PretendGame::make("rattata", 15));
+                game.world.dex.insert("rattata");
+                OakTable table;
+                table.set("squirtle", OakStatus::CAUGHT);
+                table.set("rattata", OakStatus::CAUGHT);
+                table.set("raticate", OakStatus::EVOLVED);
+                table.set("pikachu", OakStatus::CAUGHT);
+                const Run run = play(game, table);
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a table ahead of the game: " + run.why);
+                check(everything(game.saved, 1), "everything in spite of the table");
+            }
+            //  Every row on "Skip": to Brock at once.
+            {
+                PretendGame game(0, 31);
+                game.world.party = {PretendGame::make("venusaur", 32)};
                 OakTable table;
                 for (const std::string& slug : oak_species(brock(), 0)){
-                    table.set(slug, OakStatus::EVOLVED);
+                    table.set(slug, OakStatus::SKIP);
                     game.world.dex.insert(slug);
                 }
+                game.saved = game.world;
+                const Run run = play(game, table, OakRules(), true, OakGym::TO_DO);
+                check(run.end == OakEnd::DONE && run.state.gym == OakGym::BEATEN, "only Brock: " + run.why);
+                check(game.fought == 0 && game.pc_visits == 0, "nothing else before him");
+            }
+            //  A name in the boxes that cannot be read: the table stays.
+            {
+                PretendGame game(1, 32);
+                game.world.party = {PretendGame::make("blastoise", 36)};
+                game.world.dex.insert("wartortle");
+                game.world.dex.insert("blastoise");
+                game.world.box = {PretendGame::make("pikachu", 5)};
+                game.unread["pikachu"] = 1000;
+                OakTable table;
+                for (const std::string& slug : oak_species(brock(), 1)){
+                    table.set(slug, slug == "pikachu" ? OakStatus::CAUGHT : OakStatus::SKIP);
+                }
                 const Run run = play(game, table);
-                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a full table");
-                check.same(game.times_saved, 0, "nothing to save");
-                check(oak_summary(brock(), run.state, run.end, "").find("Registered (19): Bulbasaur, ") != std::string::npos, "the list");
+                check(run.end == OakEnd::DONE && run.state.table.had("pikachu"), "a name that is not read");
+                check.same(game.fought, (uint64_t)0, "nothing is caught again");
+            }
+            //  It came on a trip that ended with an error, and was not saved: the
+            //  table is not kept without the game.
+            {
+                PretendGame game(1, 33);
+                game.world.party.push_back(PretendGame::make("pikachu", 4));
+                game.world.dex.insert("pikachu");
+                game.brock_beaten = true;
+                OakTable table;
+                for (const std::string& slug : oak_species(brock(), 1)){
+                    if (slug != "pikachu"){
+                        table.set(slug, OakStatus::SKIP);
+                    }
+                }
+                check.same((int64_t)play(game, table).end, (int64_t)OakEnd::DONE, "PIKACHU was not in the table");
+                check(game.kept.had("pikachu") && game.saved.dex.count("pikachu") == 1, "the game is saved with the table");
+            }
+            //  A purchase that brings one ball, or none: the money is still there
+            //  for another one. Always none: no end to it, so it stops.
+            {
+                PretendGame game(1, 34);
+                game.world.balls = 0;
+                game.world.money = 9000;
+                game.short_purchases = 2;
+                game.empty_purchases = 1;
+                Run run = play(game, OakTable());
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "short purchases: " + run.why);
+                check(game.purchases >= 4, "it bought again");
+                PretendGame never(1, 34);
+                never.world.balls = 0;
+                never.empty_purchases = 1000;
+                run = play(never, OakTable());
+                check(run.end == OakEnd::STUCK && never.purchases == OakSession::MOST_EMPTY_PURCHASES, "nothing is ever bought");
             }
 
             //  A party without a starter, and one that cannot be read.
@@ -1498,6 +1650,23 @@ public:
                 const Run run = play(never, OakTable());
                 check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "no change of places at all");
                 check(run.why.find("did not come to the front") != std::string::npos, run.why);
+            }
+            //  Also before the PC: the wrong one would go into the box. (A
+            //  CATERPIE that the player caught first is done first, in slot 2.)
+            for (int starter = 0; starter < OAK_STARTERS; starter++){
+                PretendGame game(starter, 35);
+                game.world.balls = 60;
+                game.world.party.push_back(PretendGame::make("caterpie", 4));
+                game.world.dex.insert("caterpie");
+                PretendGame never = game;
+                game.missed_swaps = 1;
+                Run run = play(game, OakTable());
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "one missed on the way to the PC: " + run.why);
+                check.same(game.missed_swaps, 0, "it was missed");
+                never.missed_swaps = 1000;
+                run = play(never, OakTable());
+                check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "always missed on the way to the PC");
+                check(run.why.find("the last place of the party") != std::string::npos, run.why);
             }
 
             //  A full party of the player's own: they make room.

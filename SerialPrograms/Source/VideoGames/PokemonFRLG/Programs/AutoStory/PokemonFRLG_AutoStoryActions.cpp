@@ -3181,6 +3181,11 @@ void grind_front(
                 story_save_and_note(rt, rt.step_index, rt.has_dex);
                 rt.facing = DPAD_UP;
             }
+            if (rt.standalone){
+                //  This loss is dealt with. A walk that fails from here is no
+                //  loss: the player is not at the nurse then.
+                rt.whited_out = false;
+            }
             walk(to_grass_again);
             spot.arrived();
             continue;
@@ -3246,10 +3251,11 @@ void grind_front(
         }
     }
 
+    console.log(where + ": level " + std::to_string(level) + " reached.", COLOR_BLUE);
+    //  (A battle on the way out of the grass is still shared.)
+    spot.to_first_tile();
     rt.battle.share_position = 0;
     rt.battle.slow_share_position = 0;
-    console.log(where + ": level " + std::to_string(level) + " reached.", COLOR_BLUE);
-    spot.to_first_tile();
     walk(to_nurse);
     story_heal(rt, where, member);
 }

@@ -39,6 +39,7 @@ enum class OakStatus{
     TODO,
     CAUGHT,
     EVOLVED,
+    SKIP,                   //  Left out: only the player sets this.
 };
 
 struct OakForm{
@@ -164,6 +165,11 @@ struct OakState{
 };
 
 std::vector<std::string> oak_missing(const OakPart& part, const OakState& state);
+//  What the table has and the party and the boxes (when they are known) do not
+//  bear out: a species of which there is neither the Pokemon nor a later form of
+//  it. Nothing is released here, so such a table is that of another game. (Not
+//  the rows that the player skips.)
+std::vector<std::string> oak_unproven(const OakPart& part, const OakState& state);
 //  Battles still to do, as far as the party and the boxes tell.
 int oak_battles_left(const OakPart& part, const OakState& state);
 //  "9 species left, about 3100 battles (34 h)"
@@ -318,10 +324,13 @@ public:
     static constexpr int MOST_LOSSES = 20;
     static constexpr int MOST_EMPTY_TRIPS = 12;     //  to a place, in a row
     static constexpr int MOST_BALLS = 60;           //  bought in a run
+    static constexpr int MOST_EMPTY_PURCHASES = 2;  //  in a row
 
 private:
     bool step(OakEnd& end);
     void read_party();
+    void check_table();
+    void look_in_pc();
     void take(const OakTrip& trip);
     void own(const std::string& slug, bool gained);
     void commit(bool always);
@@ -335,6 +344,7 @@ private:
     OakCounts m_counts;
     std::string m_why;
     bool m_party_known = false;
+    bool m_table_checked = false;
     bool m_changed = false;             //  the table, since it was kept
     bool m_shiny = false;
     uint64_t m_battles_saved = 0;
@@ -343,6 +353,7 @@ private:
     uint64_t m_battles_at_loss = 0;
     int m_empty_trips = 0;
     int m_balls_bought = 0;
+    int m_empty_purchases = 0;
     //  For a training that brings nothing.
     std::string m_trained;
     int m_trained_level = -1;
