@@ -275,7 +275,7 @@ void checkpoint_52(
         if (ret < 0){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
-                "Failed to detect white triangle in top right, which is an indicator of the Levincia Hide-and-Seek gym challenge.",
+                "Failed to detect the battle, after choosing a person in the Levincia Hide-and-Seek gym challenge.",
                 env.console
             );
         }        
@@ -318,7 +318,7 @@ void checkpoint_52(
         if (ret < 0){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
-                "Failed to detect white triangle in top right, which is an indicator of the Levincia Hide-and-Seek gym challenge.",
+                "Failed to detect the battle, after choosing a person in the Levincia Hide-and-Seek gym challenge.",
                 env.console
             );
         }        

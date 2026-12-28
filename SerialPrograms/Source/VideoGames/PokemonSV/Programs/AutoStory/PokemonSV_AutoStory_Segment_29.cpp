@@ -203,7 +203,12 @@ void checkpoint_73(SingleSwitchProgramEnvironment& env, ProControllerContext& co
             }
         );
 
-        mash_button_till_overworld(env.console, context, BUTTON_A, 420); // fight the Ghost Gym
+        //  AIPlaysAll: This checkpoint only passes if the battle was seen, and not lost.
+        clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 120, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
+        env.console.log("Battle Ghost Gym leader.");
+        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        //  There is a dialog in the middle of the battle too.
+        mash_button_till_overworld(env.console, context, BUTTON_A, 420);
 
     });  
 }

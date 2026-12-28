@@ -1129,6 +1129,31 @@ void press_A_until_dialog(
     }
 }
 
+void press_A_until_no_minimap(
+    VideoStream& stream, ProControllerContext& context,
+    uint16_t seconds_timeout
+){
+    context.wait_for_all_requests();
+    NoMinimapWatcher no_minimap(stream.logger(), COLOR_RED, 500ms);
+    int ret = run_until<ProControllerContext>(
+        stream, context,
+        [seconds_timeout](ProControllerContext& context){
+            for (uint16_t c = 0; c < seconds_timeout; c++){
+                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            }
+        },
+        {no_minimap}
+    );
+    if (ret != 0){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "press_A_until_no_minimap(): Pressed A for " + std::to_string(seconds_timeout) + " seconds, but nothing happened.",
+            stream
+        );
+    }
+    stream.log("press_A_until_no_minimap: The minimap is gone.");
+}
+
 bool is_ride_active(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
     while (true){
         try{
@@ -1453,9 +1478,14 @@ void checkpoint_reattempt_loop(
         }
     );
     stats.saved_at_start_of(checkpoint_text);
+    //  AIPlaysAll: The save of this checkpoint can have a lead that is already low on HP.
+    bool heal_first = false;
     for (size_t i = 0;;i++){
     try{
         tries.start();
+        if (heal_first){
+            heal_first = heal_lead_with_items(env.program_info(), env.console, context);
+        }
         if (day_skip && (i > 0 || ENABLE_TEST)){
             day_skip_from_overworld(env.console, context);
             save_game_from_overworld(env.program_info(), env.console, context);
@@ -1472,6 +1502,7 @@ void checkpoint_reattempt_loop(
         break;
     }catch (OperationFailedException& e){
         tries.failed(env.console, e.message());
+        heal_first = heal_first || is_lost_battle(e.message());
         if (i == 10){  // send an error report for debugging if 10 failed attempts for a given checkpoint.
             auto snapshot = env.console.video().snapshot().frame;
             std::string message = "10 failed attempts. " + checkpoint_text;

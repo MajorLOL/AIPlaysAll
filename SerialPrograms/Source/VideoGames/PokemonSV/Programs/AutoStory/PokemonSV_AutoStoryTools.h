@@ -203,7 +203,7 @@ void overworld_navigation(const ProgramInfo& info, VideoStream& stream, ProContr
     double x, double y,
     uint16_t seconds_timeout = 60, uint16_t seconds_realign = 60,
     bool auto_heal = false,
-    bool detect_wipeout = false
+    bool detect_wipeout = true      //  AIPlaysAll: was false.
 );
 
 void config_option(ProControllerContext& context, int change_option_value);
@@ -342,6 +342,13 @@ void press_A_until_dialog(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     uint16_t seconds_between_button_presses
+);
+
+//  AIPlaysAll: Press A until the minimap is gone: a conversation, a cutscene or another room
+//  started. Throws if it stays. For what is not always seen as a dialog, like the question at a bed.
+void press_A_until_no_minimap(
+    VideoStream& stream, ProControllerContext& context,
+    uint16_t seconds_timeout = 15
 );
 
 // return true if ride is active. i.e. if you are on your ride

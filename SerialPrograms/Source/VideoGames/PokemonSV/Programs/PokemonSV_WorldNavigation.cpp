@@ -859,14 +859,20 @@ void heal_at_pokecenter(
     // }           
     uint16_t seconds_timeout = 60;
 
-    // re-orient camera
-    pbf_press_button(context, BUTTON_L, 160ms, 160ms);
-    // move towards pokecenter
-    pbf_move_left_joystick(context, {0, -1}, 800ms, 160ms);
-    // re-orient camera
-    pbf_press_button(context, BUTTON_L, 160ms, 160ms);
+    auto walk_to_the_desk = [&]{
+        // re-orient camera
+        pbf_press_button(context, BUTTON_L, 160ms, 160ms);
+        // move towards pokecenter
+        pbf_move_left_joystick(context, {0, -1}, 800ms, 160ms);
+        // re-orient camera
+        pbf_press_button(context, BUTTON_L, 160ms, 160ms);
+    };
+    walk_to_the_desk();
 
     bool seen_prompt = false;
+    //  AIPlaysAll: this pressed A forever when the player did not stand at the desk.
+    const size_t MAX_PRESSES = 15;
+    size_t presses_without_prompt = 0;
 
     while (true){
         OverworldWatcher    overworld(stream.logger(), COLOR_CYAN);
@@ -891,6 +897,18 @@ void heal_at_pokecenter(
                 stream.log("heal_at_pokecenter: Done healing.");
                 return;
             }
+            if (presses_without_prompt >= MAX_PRESSES){
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::SEND_ERROR_REPORT,
+                    "heal_at_pokecenter(): Nobody at the desk answers after " + std::to_string(MAX_PRESSES) + " presses of A.",
+                    stream
+                );
+            }
+            if (presses_without_prompt > 0 && presses_without_prompt % 5 == 0){
+                stream.log("heal_at_pokecenter: No answer. Walking to the desk again.", COLOR_ORANGE);
+                walk_to_the_desk();
+            }
+            presses_without_prompt++;
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             break;
         case 1: // prompt

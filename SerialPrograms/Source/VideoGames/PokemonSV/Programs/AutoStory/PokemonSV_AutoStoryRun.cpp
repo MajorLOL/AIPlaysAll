@@ -9,6 +9,7 @@
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Exceptions/UnexpectedBattleException.h"
+#include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
@@ -184,8 +185,47 @@ bool back_to_overworld_to_save(const ProgramInfo& info, VideoStream& stream, Pro
     }
 }
 
+bool is_lost_battle(const std::string& message){
+    //  "Lead pokemon fainted.", "All pokemon fainted.", "Failed to beat the Steel trainer."
+    return message.find("pokemon fainted") != std::string::npos ||
+        message.find("Failed to beat") != std::string::npos;
+}
+
+bool heal_lead_with_items(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    stream.log("A battle of this checkpoint was lost. Healing the lead with items first.", COLOR_ORANGE);
+    try{
+        auto_heal_from_menu_or_overworld(info, stream, context, 0, true);
+        return true;
+    }catch (OperationFailedException& e){
+        stream.log("The lead could not be healed. " + e.message(), COLOR_RED);
+    }
+    back_to_overworld_to_save(info, stream, context);
+    return false;
+}
+
 
 namespace{
+
+class Test_LostBattle : public UnitTest{
+public:
+    Test_LostBattle() : UnitTest("PokemonSV::AutoStory - a lost battle") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::vector<std::pair<std::string, bool>> MESSAGES{
+            {"run_battle_press_A(): Lead pokemon fainted.", true},
+            {"run_battle_press_A(): Detected wipeout. All pokemon fainted.", true},
+            {"Failed to beat the Steel trainer. Reset.", true},
+            {"run_battle_press_A(): Timed out. Did not detect expected stop condition.", false},
+            {"clear_dialog(): Failed to clear dialog after 5 minutes.", false},
+        };
+        for (const auto& [message, lost] : MESSAGES){
+            if (is_lost_battle(message) != lost){
+                return message + (lost ? " is not seen as a lost battle." : " is seen as a lost battle.");
+            }
+        }
+        return true;
+    }
+};
 
 class Test_SameFailures : public UnitTest{
 public:
@@ -217,6 +257,7 @@ public:
 
 void add_tests_AutoStoryRun(UnitTestDatabase& database){
     database.add<Test_SameFailures>();
+    database.add<Test_LostBattle>();
 }
 
 

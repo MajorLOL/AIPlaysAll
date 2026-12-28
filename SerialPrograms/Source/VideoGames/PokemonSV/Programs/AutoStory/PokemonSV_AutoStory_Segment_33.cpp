@@ -321,7 +321,9 @@ void checkpoint_87(SingleSwitchProgramEnvironment& env, ProControllerContext& co
                 throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Invalid starter pokemon type. This shouldn't happen.");
                 break;
             }
-            size_t num_extra_clicks = attempt_number % 3;  // we add extra clicks when attempt_number > 0, to account for the fact that the user might not be entering the correct starter.
+            // we add extra clicks when attempt_number > 1, to account for the fact that the user might not be entering the correct starter.
+            // AIPlaysAll: two tries for each answer. The first try can fail by something else, with the right answer.
+            size_t num_extra_clicks = attempt_number / 2 % 3;
             for (size_t i = 0; i < num_extra_clicks; i++){
                 pbf_press_dpad(context, DPAD_DOWN, 104ms, 160ms);
             }

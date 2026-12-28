@@ -33,11 +33,11 @@ std::string AutoStory_Segment_38::name() const{
 }
 
 std::string AutoStory_Segment_38::start_text() const{
-    return "Start: Inside Area Zero Station 2. Deactivated the locks.";
+    return "Start: Inside Area Zero Station 3. Deactivated the locks.";
 }
 
 std::string AutoStory_Segment_38::end_text() const{
-    return "End: Inside Area Zero Station 3. Deactivated the locks.";
+    return "End: Inside Area Zero Station 4. Deactivated the locks.";
 }
 
 void AutoStory_Segment_38::run_segment(
