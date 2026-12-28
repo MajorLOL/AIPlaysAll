@@ -6,13 +6,10 @@
  *  In FireRed and LeafGreen the program does not only tell the AI what it may
  *  not do: before a press of A it reads the screen, and a press that would
  *  say yes to a forbidden screen is not made (PokemonFRLG_ClaudeRules.h).
- *  This is the same for the Pokemon games of the Switch:
- *
- *  -   Saving, when the user did not allow it: in every one of them.
- *
- *  -   Scarlet and Violet: releasing, buying and selling, trades and playing
- *      online, the Master Ball, the game's options and nicknames too. Each one
- *      can be turned off on the page of the program.
+ *  This is the same for the other Pokemon games of the Switch, and for Ruby,
+ *  Sapphire and Emerald: saving (when the user did not allow it), releasing,
+ *  buying and selling, trades and playing online, the Master Ball, the game's
+ *  options and nicknames. Each one can be turned off on the page of the program.
  *
  *  The cursor is not read, so a screen with such a word refuses every A on it:
  *  B is what leaves it.
@@ -55,19 +52,19 @@ struct GameRules{
     bool any() const;
 };
 
-//  The program knows the words of this game's question to save.
-bool game_has_save_rule(GameId game);
-//  And those of the other rules.
+//  The program knows the words of this game's menus.
 bool game_has_rules(GameId game);
+//  There is a Master Ball in it. (Not in Legends: Arceus.)
+bool game_has_master_ball(GameId game);
 
-//  This button says yes in these games.
-bool rules_check_button(const std::string& button);
+//  This button says yes in this game.
+bool rules_check_button(GameId game, const std::string& button);
 
 //  Why A may not be pressed while the screen shows "text" (what the program
 //  read, any case), as the end of "because ...". Empty: it may.
 //  "language": the game's: its words are checked on top of the English ones.
-//  "main_menu": the game's main menu is open, on which "Save" is just the name
-//  of a line.
+//  "main_menu": the game's main menu is open, on which "Save" and "Link Play"
+//  are just the names of lines.
 std::string game_rule_refusal(
     GameId game, const GameRules& rules, const std::string& text,
     Language language = Language::English, bool main_menu = false
@@ -80,7 +77,7 @@ std::string game_rule_instructions(const GameRules& rules);
 //  The rules as options of the page of a game.
 class GameRulesOption : public GroupOption{
 public:
-    GameRulesOption();
+    explicit GameRulesOption(GameId game);
     //  "allow_save": the user lets the AI save.
     GameRules rules(bool allow_save) const;
 
@@ -90,6 +87,9 @@ public:
     BooleanCheckBoxOption NO_MASTER_BALL;
     BooleanCheckBoxOption NO_OPTIONS;
     BooleanCheckBoxOption NO_NICKNAME;
+
+private:
+    const GameId m_game;
 };
 
 

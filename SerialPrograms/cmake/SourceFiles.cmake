@@ -1659,6 +1659,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrainData.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BrilliantDiamond.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BrilliantDiamond.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BrilliantDiamond_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Calibrate.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Calibrate.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.cpp
@@ -1696,6 +1699,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LetsGo.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LetsGo.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.cpp
@@ -1707,6 +1718,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_RoutineHelp.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_RoutineHelp.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_RubySapphireEmerald.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_RubySapphireEmerald.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_RubySapphireEmerald_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet_Tests.cpp
@@ -1719,10 +1735,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Suika.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Suika.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_SuikaSees.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_SwordShield.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_SwordShield.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_SwordShield_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_TilePath.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_TilePath.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ToolTests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ToolTests.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_TrialsTable.cpp

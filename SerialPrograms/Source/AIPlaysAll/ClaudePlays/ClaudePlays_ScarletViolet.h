@@ -55,9 +55,6 @@ double turned_away(double radians, double from);
 //  only one.
 const std::vector<std::string>& balls();
 
-//  "1. ...", "2. ...": the texts that "next_text" went past.
-std::string numbered(const std::vector<std::string>& texts);
-
 }
 
 

@@ -120,6 +120,18 @@ std::string description_of(const GameProfile& profile){
             "of the story, and has the program fight, catch, heal, fly and read on for it. Experimental: these tools were "
             "only tried with made-up screens.";
     }
+    if (profile.id == GameId::LETS_GO){
+        return
+            "An AI plays " + profile.title + " toward a goal you write down. It knows the menus, how catching works and the "
+            "order of the story, and the program holds back what cannot be undone. Experimental: it was never tried with the "
+            "game itself.";
+    }
+    if (game_has_rules(profile.id)){
+        return
+            "An AI plays " + profile.title + " toward a goal you write down. It knows the menus, the battles and the order "
+            "of the story, and leaves what takes many presses to the program's own routines. Experimental: these tools were "
+            "only tried with pictures and made-up screens.";
+    }
     return
         "An AI plays " + profile.title + " toward a goal you write down, through the AI Assistant or an AI program of your own (such as"
         " Claude Code or Codex): it looks at the screen, has the text on it read, and "
@@ -318,6 +330,28 @@ bool show_picture(VideoFeed& video, const std::function<void(const ImageViewRGB3
     }
     use(*snapshot.frame);
     return true;
+}
+
+
+//  PlayConsole::why_not() of the consoles whose games have rules
+//  (ClaudePlays_GameRules.h).
+std::string why_not_pressed(
+    SingleSwitchProgramEnvironment& env, GameId game, const GameRules& rules, Language language, const std::string& button
+){
+    const VideoSnapshot snapshot = env.console.video().snapshot();
+    std::string why;
+    if (!snapshot){
+        why = "the program has no picture of the screen to check it by";
+    }else if (!game_asks_nothing(game, snapshot)){
+        why = game_rule_refusal(
+            game, rules, read_picture(snapshot, language), language, game_shows_main_menu(game, snapshot)
+        );
+    }
+    if (!why.empty()){
+        env.log("AI Plays: a press of " + button + " refused: " + why, COLOR_ORANGE);
+        env.console.overlay().add_log("Not allowed: " + one_line(why, 90), COLOR_ORANGE);
+    }
+    return why;
 }
 
 
@@ -553,24 +587,11 @@ public:
     }
 
     virtual bool checks_button(const std::string& button) const override{
-        return m_rules.any() && rules_check_button(button);
+        return m_rules.any() && rules_check_button(m_game, button);
     }
     virtual std::string why_not(const std::string& button) override{
         m_context.now().wait_for_all_requests();
-        const VideoSnapshot snapshot = m_env.console.video().snapshot();
-        std::string why;
-        if (!snapshot){
-            why = "the program has no picture of the screen to check it by";
-        }else if (!game_asks_nothing(m_game, snapshot)){
-            why = game_rule_refusal(
-                m_game, m_rules, read_text(snapshot), m_language, game_shows_main_menu(m_game, snapshot)
-            );
-        }
-        if (!why.empty()){
-            m_env.log("AI Plays: a press of " + button + " refused: " + why, COLOR_ORANGE);
-            m_env.console.overlay().add_log("Not allowed: " + one_line(why, 90), COLOR_ORANGE);
-        }
-        return why;
+        return why_not_pressed(m_env, m_game, m_rules, m_language, button);
     }
 
     virtual bool interruptible(const std::function<void()>& action) override{
@@ -938,10 +959,15 @@ private:
 //  The console with a single right Joy-Con. A direction is its stick.
 class JoyconConsole : public PlayConsole{
 public:
-    JoyconConsole(SingleSwitchProgramEnvironment& env, JoyconContext& context, Language language, Takeover* takeover)
+    JoyconConsole(
+        SingleSwitchProgramEnvironment& env, JoyconContext& context, GameId game, Language language, Takeover* takeover,
+        GameRules rules
+    )
         : m_env(env)
         , m_context(context, takeover)
+        , m_game(game)
         , m_language(language)
+        , m_rules(rules)
     {}
 
     virtual const PadLayout& layout() const override{
@@ -989,6 +1015,14 @@ public:
         return read_picture(picture, m_language);
     }
 
+    virtual bool checks_button(const std::string& button) const override{
+        return m_rules.any() && rules_check_button(m_game, button);
+    }
+    virtual std::string why_not(const std::string& button) override{
+        m_context.now().wait_for_all_requests();
+        return why_not_pressed(m_env, m_game, m_rules, m_language, button);
+    }
+
     virtual bool interruptible(const std::function<void()>& action) override{
         return m_context.run(action);
     }
@@ -997,7 +1031,10 @@ private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<JoyconContext> m_context;
     bool m_new_picture = true;
+    const GameId m_game;
     const Language m_language;
+    //  What the AI may not do in this game.
+    const GameRules m_rules;
 };
 
 
@@ -1179,7 +1216,10 @@ std::shared_ptr<GameExpert> expert_for(
     }
     std::shared_ptr<GameExpert> expert = make_screen_expert(game);
     if (expert){
-        log("AI Plays: the program has tools of its own for this game: " + expert->name() + ".");
+        log(
+            std::string(expert->tools().empty() ? "AI Plays: the program knows this game: " : "AI Plays: the program has tools of its own for this game: ") +
+            expert->name() + "."
+        );
     }
     return expert;
 }
@@ -1399,7 +1439,8 @@ GameRescueResult play_game_rescue(
     //  A scope of its own, that ends with its time.
     ProControllerContext sub(context);
     ProConsole console(env, sub, game_id, text_language, nullptr, rules);
-    AnyGame game(console, facts, options);
+    //  (With the game's own tools, as in AI Plays.)
+    AnyGame game(console, facts, options, make_screen_expert(game_id));
     RescueHost host(env, sub);
     PlaySession claude(make_setup(game, Model::HAIKU));
     host.show(title, COLOR_GREEN);
@@ -1546,7 +1587,7 @@ GameProgram::GameProgram(GameId game, GameConsole::ConsoleSystemSession& system)
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
-    , RULES()
+    , RULES(m_game)
     , ALLOW_HOME(
         "<b>The AI may press HOME:</b><br>HOME leaves the game for the console's menu, where other games, "
         "the settings and the shop are. Off: the program does not press it, whatever the AI asks for.",
@@ -1719,8 +1760,6 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     GameRules rules;
     if (game_has_rules(selected)){
         rules = RULES.rules(options.allow_save);
-    }else if (game_has_save_rule(selected)){
-        rules.no_save = !options.allow_save;
     }
     options.rules = game_rule_instructions(rules);
     //  What differs on this console: how presses are played, how late the
@@ -2048,7 +2087,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         if (!context->is_ready()){
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
-        JoyconConsole console(env, context, text_language, &takeover);
+        JoyconConsole console(env, context, selected, text_language, &takeover, rules);
         session(console, context);
     }else{
         ProControllerContext context(scope, env.console.controller<ProController>());

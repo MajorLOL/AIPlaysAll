@@ -21,8 +21,14 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_Expert.h"
+#include "ClaudePlays_BrilliantDiamond.h"
+#include "ClaudePlays_LegendsArceus.h"
+#include "ClaudePlays_LegendsZA.h"
+#include "ClaudePlays_LetsGo.h"
+#include "ClaudePlays_RubySapphireEmerald.h"
 #include "ClaudePlays_ScarletViolet.h"
 #include "ClaudePlays_ScreenExperts.h"
+#include "ClaudePlays_SwordShield.h"
 #include "GameBoy/ClaudePlays_GoldSilverCrystal.h"
 #include "GameBoy/ClaudePlays_LinksAwakening.h"
 #include "GameBoy/ClaudePlays_MarioLand.h"
@@ -60,7 +66,13 @@ struct ScreenExpert{
 const ScreenExpert SCREEN_EXPERTS[] = {
     {GameId::SUIKA_GAME, &make_suika_expert},
     {GameId::BALATRO, &make_balatro_expert},
+    {GameId::LETS_GO, &make_lets_go_expert},
+    {GameId::SWORD_SHIELD, &make_sword_shield_expert},
+    {GameId::BRILLIANT_DIAMOND_SHINING_PEARL, &make_brilliant_diamond_expert},
+    {GameId::LEGENDS_ARCEUS, &make_legends_arceus_expert},
     {GameId::SCARLET_VIOLET, &make_scarlet_violet_expert},
+    {GameId::LEGENDS_ZA, &make_legends_za_expert},
+    {GameId::RUBY_SAPPHIRE_EMERALD, &make_ruby_sapphire_emerald_expert},
 };
 
 }   //  namespace

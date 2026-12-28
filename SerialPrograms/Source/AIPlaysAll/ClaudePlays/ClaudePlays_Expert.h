@@ -14,9 +14,10 @@
  *  public disassemblies; no code and no text of a game.
  *
  *  A game expert is made for the game in the cartridge (its header), whatever
- *  the page of the program says it is. A few games on a console have one too,
+ *  the page of the program says it is. Some games on a console have one too,
  *  that goes without memory and brings tools ("drop_at", or the routines of the
- *  game's other programs: ClaudePlays_ScarletViolet.h).
+ *  game's other programs: ClaudePlays_ScarletViolet.h, ClaudePlays_SwordShield.h
+ *  and the others of the Pokemon games).
  *
  *  No Qt in this header.
  *
