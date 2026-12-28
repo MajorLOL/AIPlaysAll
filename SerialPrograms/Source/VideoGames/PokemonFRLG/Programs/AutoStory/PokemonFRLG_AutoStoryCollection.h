@@ -111,8 +111,9 @@ public:
     std::map<std::string, StoryCollectionCount> snapshot() const{ return counts(); }
     void restore(const std::map<std::string, StoryCollectionCount>& counts);
 
-    //  Species with at least one (with "shiny only": one shiny), species in
-    //  the table, catches still to make.
+    //  Species with at least one (with "shiny only": one shiny), species that
+    //  this save can have (the table without the line of the fossil that was not
+    //  taken, unless one of them is there), catches still to make.
     void counts_summary(size_t& registered, size_t& total, size_t& to_catch) const;
     void update_summary();
 

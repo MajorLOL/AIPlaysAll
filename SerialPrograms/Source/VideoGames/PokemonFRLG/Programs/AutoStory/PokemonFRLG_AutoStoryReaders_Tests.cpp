@@ -53,6 +53,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
+#include "PokemonFRLG_AutoStoryCollection.h"
 #include "PokemonFRLG_AutoStoryQuestion.h"
 #include "PokemonFRLG_AutoStoryRescue.h"
 #include "PokemonFRLG_AutoStoryTools.h"
@@ -1144,6 +1145,56 @@ private:
 };
 
 
+
+//  How many species one save can have: not the two of the fossil that was not
+//  taken. (The run that had them all, on 28 December 2026, said "173 of 175".)
+class Test_CollectionCount : public UnitTest{
+public:
+    Test_CollectionCount()
+        : UnitTest("PokemonFRLG::AutoStory the POKeDEX count is without the fossil that was not taken")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        StaticTextOption summary("");
+        StoryCollectionTable table(summary);
+        for (int game = 0; game < 2; game++){
+            for (int starter = 0; starter < 3; starter++){
+                for (StoryFossil fossil : {StoryFossil::DOME, StoryFossil::HELIX}){
+                    table.set_game(game, starter, (int)fossil);
+                    table.clear_counts();
+                    const std::string name = table.game_name() + ", the " + story_fossil_name(fossil) + " FOSSIL: ";
+                    const auto check = [&](const char* what, size_t with_one, size_t out_of, bool all_caught){
+                        size_t registered = 0;
+                        size_t total = 0;
+                        size_t to_catch = 0;
+                        table.counts_summary(registered, total, to_catch);
+                        if (registered != with_one || total != out_of || (to_catch == 0) != all_caught){
+                            failures += name + what + ": " + std::to_string(registered) + " of " + std::to_string(total) +
+                                " species, " + std::to_string(to_catch) + " catches to make; ";
+                        }
+                    };
+                    const size_t species = table.current_rows() - 2;
+                    check("a new game", 0, species, false);
+                    //  Everything that this save can have.
+                    for (const auto& item : table.snapshot()){
+                        if (!story_fossil_excluded(item.first, (int)fossil)){
+                            table.at_least(item.first, std::max(1, table.needed(item.first)));
+                        }
+                    }
+                    check("everything", species, species, true);
+                    table.at_least(fossil == StoryFossil::DOME ? "omanyte" : "kabuto", 1);
+                    check("one of the other fossil by a trade", species + 1, species + 1, true);
+                }
+            }
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
 }
 
 
@@ -1158,6 +1209,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
     database.add<Test_LoadMenuDexCount>();
+    database.add<Test_CollectionCount>();
     for (const Picture& picture : ENCOUNTERS){
         database.add<Test_CaughtMark>(picture.path, picture.mark);
         database.add<Test_FoeHp>(picture.path);
