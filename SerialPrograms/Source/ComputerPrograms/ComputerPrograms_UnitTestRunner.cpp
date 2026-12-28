@@ -128,6 +128,7 @@
 #include "AIPlaysAll/AIPlaysAll_Endfield.h"
 #include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
+#include "AIPlaysAll/Showdown/Showdown.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_PcAlert.h"
@@ -360,6 +361,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::Endfield::add_tests_Endfield(ret);
     AIPlaysAll::AzurLane::add_tests_AzurLane(ret);
     AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
+    AIPlaysAll::Showdown::add_tests_Showdown(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);

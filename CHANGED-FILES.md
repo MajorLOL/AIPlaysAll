@@ -1991,6 +1991,18 @@ AIPlaysAll's own:
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `swsh-apricorns.json`, `swsh-battles.json`, `swsh-box-shinies.json`, `swsh-camera.json`, `swsh-code-keyboard.json`, `swsh-digging-duo.json`, `swsh-mass-attach-items.json`, `swsh-stats-reset.json`, `swsh-strong-spawn.json`, `swsh-watt-trader-items.json`
 
+## Pokémon Showdown (28 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/Showdown/` (`Showdown.cpp`, `Showdown.h`, `Showdown_Battle.*`, `Showdown_Client.*`, `Showdown_Damage.cpp`, `Showdown_Dex.*`, `Showdown_Helper.*`, `Showdown_Moves.cpp`, `Showdown_Names.h`, `Showdown_Player.*`, `Showdown_PlayerTests.cpp`, `Showdown_Search.*`, `Showdown_Team.*`, `Showdown_Tests.*`, `Showdown_Tracker.*`, `Showdown_WebSocket.*`)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/showdown/` (made by `Tools/ShowdownData`), M `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
+- A `SerialPrograms/Tools/ShowdownData/`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Pokemon-Showdown-MIT.txt`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/showdown.json`
+- A `docs/SHOWDOWN.md`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`
+
 ## Fate/Grand Order on the Android phone (25 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/FateGrandOrder/` (`FateGrandOrder.cpp`, `FateGrandOrder.h`, `FateGrandOrder_Bot.cpp`, `FateGrandOrder_Bot.h`, `FateGrandOrder_Command.cpp`, `FateGrandOrder_Command.h`, `FateGrandOrder_PictureList.cpp`, `FateGrandOrder_Places.h`, `FateGrandOrder_Tests.cpp`, `FateGrandOrder_Tests.h`, `FateGrandOrder_Vision.cpp`, `FateGrandOrder_Vision.h`)

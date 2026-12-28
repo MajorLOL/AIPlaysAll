@@ -42,6 +42,17 @@
         <file>setup/Fredoka-Medium.ttf</file>
         <file>setup/Fredoka-SemiBold.ttf</file>
         <file>setup/Fredoka-Bold.ttf</file>
+        <file>showdown/dex.json</file>
+        <file>showdown/sets-1.json</file>
+        <file>showdown/sets-2.json</file>
+        <file>showdown/sets-3.json</file>
+        <file>showdown/sets-4.json</file>
+        <file>showdown/sets-5.json</file>
+        <file>showdown/sets-6.json</file>
+        <file>showdown/sets-7.json</file>
+        <file>showdown/sets-8.json</file>
+        <file>showdown/sets-9.json</file>
+        <file>showdown/sets-10.json</file>
         <file alias="firmware/switch-wake-esp32.bin">../../../../SwitchWake/bin/switch-wake-esp32.bin</file>
         <file alias="firmware/switch-wake-esp32s3.bin">../../../../SwitchWake/bin/switch-wake-esp32s3.bin</file>
         <file alias="firmware/switch2-wireless-esp32s3.bin">../../../../Switch2Wireless/bin/switch2-wireless-esp32s3.bin</file>
