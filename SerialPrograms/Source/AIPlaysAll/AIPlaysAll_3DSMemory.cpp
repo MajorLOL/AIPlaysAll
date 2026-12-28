@@ -591,7 +591,7 @@ private:
                     send(client, "OK");
                 }else if (text == "?"){
                     //  (How the last one ended: also on another connection.)
-                    send(client, attached ? "T05thread:1;" : m_ended);
+                    send(client, attached ? QByteArray("T05thread:1;") : m_ended);
                 }else if (text == "QStartNoAckMode"){
                     send(client, "OK");
                     soon_without = true;
