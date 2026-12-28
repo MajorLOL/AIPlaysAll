@@ -3,8 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Two faults of Qt 6.12.1 that would close the program, kept away here until
- *  Qt's own repair is in. Both are repaired in Qt 6.12.2 (planned for
+ *  Three faults of Qt 6.12.1, kept away here until Qt's own repair is in. The
+ *  first two would close the program. All are repaired in Qt 6.12.2 (planned for
  *  14 January 2027): take this file out when the builds use that version.
  *
  *    - Linux, GNOME with Wayland (QTBUG-151374): GNOME takes a dialog that
@@ -15,6 +15,13 @@
  *      has, on a thread of its own. Some sound software (Nahimic, in the tools
  *      of ASUS) answers in the place of Windows and crashes on that thread.
  *      Qt 6.12.2 catches that and goes on without the answer; so does this.
+ *
+ *    - A computer with a proxy, and a list of addresses that do not need it
+ *      (QTBUG-153371): Qt asks twice if a connection needs the proxy, the second
+ *      time without the address. The list cannot help then, and a Raspberry Pi,
+ *      a Vita or a Switch in the house is refused with "The proxy type is
+ *      invalid for this operation". Qt only gets to that second question when
+ *      the first answer was "no proxy", so that is the answer here too.
  *
  */
 

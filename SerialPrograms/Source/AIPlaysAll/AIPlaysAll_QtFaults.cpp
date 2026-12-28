@@ -5,12 +5,12 @@
  *
  */
 
-#include <QtGlobal>
+#include <QList>
+#include <QNetworkProxy>
 #include "AIPlaysAll_QtFaults.h"
 
 #if defined(__linux__)
 #include <QByteArray>
-#include <QList>
 #endif
 
 #if defined(_WIN32)
@@ -23,7 +23,31 @@ namespace PokemonAutomation{
 namespace AIPlaysAll{
 
 
+namespace{
+
+//  The answers of the system, but "no proxy" for a question without a name.
+class NamelessWithoutProxy final : public QNetworkProxyFactory{
+public:
+    virtual QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery& query) override{
+        const QNetworkProxyQuery::QueryType type = query.queryType();
+        if (query.peerHostName().isEmpty() &&
+            (type == QNetworkProxyQuery::TcpSocket || type == QNetworkProxyQuery::UdpSocket)
+        ){
+            return QList<QNetworkProxy>{QNetworkProxy(QNetworkProxy::NoProxy)};
+        }
+        return systemProxyForQuery(query);
+    }
+};
+
+}
+
+
 void work_around_qt_faults(){
+    if (QNetworkProxyFactory::usesSystemConfiguration()){
+        //  Qt deletes it.
+        QNetworkProxyFactory::setApplicationProxyFactory(new NamelessWithoutProxy());
+    }
+
 #if defined(__linux__)
     if (qgetenv("XDG_CURRENT_DESKTOP").split(':').contains("GNOME")){
         const char* const NAME = "QT_WAYLAND_DISABLED_INTERFACES";
