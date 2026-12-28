@@ -39,6 +39,7 @@
 #include "Programs/AutoStory/PokemonSV_AutoStoryNewGame.h"
 #include "Programs/AutoStory/PokemonSV_AutoStoryRun.h"
 #include "Programs/AutoStory/PokemonSV_MenuOptionPath.h"
+#include "Programs/AutoStory/PokemonSV_WalkByMap.h"
 #include "Programs/Boxes/PokemonSV_BoxSortPlan.h"
 #include "Programs/Boxes/PokemonSV_CandyRoutines.h"
 #include "Programs/Farming/PokemonSV_BBQTests.h"
@@ -106,6 +107,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AutoStoryNewGame(database);
     add_tests_AutoStoryStart(database);
     add_tests_AutoStoryRun(database);
+    add_tests_WalkByMap(database);
     add_tests_BBQ(database);
     add_tests_BlueberryQuestPlan(database);
 }

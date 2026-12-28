@@ -4356,6 +4356,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_OliveActionFailedException.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_WalkByMap.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_WalkByMap.h
     Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_BasicCatcher.cpp
     Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_BasicCatcher.h
     Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.cpp
