@@ -174,7 +174,10 @@ void finish_intro_animations(SingleSwitchProgramEnvironment& env, ProControllerC
     context.wait_for_all_requests();
 }
 
-void navigate_to_trainer_card(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+void navigate_to_trainer_card(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    SelectionArrowPositionStartMenu player
+){
     int errors = 0;
     while (true){
         if (errors >= 5){
@@ -186,9 +189,7 @@ void navigate_to_trainer_card(SingleSwitchProgramEnvironment& env, ProController
         open_start_menu(env.console, context);
 
         // the positions are different before receiving a Pokemon and Pokedex
-        bool cursor = move_cursor_to_position(
-            env.console, context, SelectionArrowPositionStartMenu(1)
-        );
+        bool cursor = move_cursor_to_position(env.console, context, player);
         if (!cursor){
             errors++;
             pbf_mash_button(context, BUTTON_B, 2000ms);

@@ -13,6 +13,7 @@
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.h"
 #include "PokemonFRLG_RngDisplays.h"
 #include <string>
 #include <utility>
@@ -76,8 +77,13 @@ void set_sid_from_name_screen(
 );
 
 //  From there to the player's room, to the Trainer Card, and its ID.
+//  "player": the line of the START menu with the player's name. It is the second one as long
+//  as there is no Pokemon and no Pokedex.
 void finish_intro_animations(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
-void navigate_to_trainer_card(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+void navigate_to_trainer_card(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    SelectionArrowPositionStartMenu player = SelectionArrowPositionStartMenu(1)
+);
 uint16_t read_tid(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Language lang);
 
 //  The SIDs around "target_advances": "3001 Advances", "12345".
