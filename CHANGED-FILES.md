@@ -1795,6 +1795,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/ai-comparison.json`
 
+## Scarlet/Violet: no slot without the menu of moves (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.cpp`, `PokemonSV_TeraBattleMenus.cpp`
+
 ## Scarlet/Violet Stats Reset checks the Attack with Strength Sap (26 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_OwnHpReader.cpp`, `PokemonSV_OwnHpReader.h`
