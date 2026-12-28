@@ -155,6 +155,53 @@ const std::vector<Rule>& rules(){
         list.push_back({QRegularExpression("(\\bTRAINER_IDS\"?: ?\")(?:[^\"\\\\\\r\\n]|\\\\.)++"), "\\1<trainer id>"});
         list.push_back({QRegularExpression("(\\b(?:ID_NO|TRAINER_ID)\"?: ?)[1-9]\\d{0,5}\\b"), "\\1<trainer id>"});
         list.push_back({QRegularExpression("(\\bSECRET_ID\"?: ?)[1-9]\\d{0,4}\\b"), "\\1<secret id>"});
+        //  The players of Pokemon GO, as the bot of the phone reads and writes
+        //  them: in capitals, 3 to 15 letters and digits. The friends in the
+        //  lines about the gifts (AIPlaysAll_PokemonGoGifts.cpp) ...
+        const QString PLAYER = "[A-Z0-9_]{3,15}\\b";
+        list.push_back({
+            QRegularExpression(
+                "(\\b(?:gifts: the (?:profile of|tap on)|gifts: tapped(?: (?:OPEN|SEND) for)?|showed a gift from|gift sent to|send a gift to|"
+                "the friendship level of|found on the profile of|button not found for|it went wrong with|"
+                "the friend list is gone after(?: the visit to)?) )" + PLAYER
+            ),
+            "\\1<player>"
+        });
+        list.push_back({QRegularExpression("(\\bgift from )" + PLAYER + "(?= opened\\b)"), "\\1<player>"});
+        list.push_back({QRegularExpression("(\\bgifts: )" + PLAYER + "(?= already has a gift\\b)"), "\\1<player>"});
+        //  ... and what stood on the screen when the friend list was gone.
+        list.push_back({
+            QRegularExpression("(\\bthe friend list is gone after [^\\r\\n]*? - on the screen: )'[^\\r\\n]*'"),
+            "\\1<hidden>"
+        });
+        //  Messages of the game with a friend in them.
+        list.push_back({QRegularExpression("(\\bYOU AND )" + PLAYER + "(?= ARE\\b)"), "\\1<player>"});
+        list.push_back({QRegularExpression("(\\bTRADE WITH )" + PLAYER), "\\1<player>"});
+        //  The screens before a battle: the name of the account, and that of the
+        //  opponent. All that was read there goes.
+        list.push_back({
+            QRegularExpression("(\\bscreen is [a-z_ ]+ \\()[^\\r\\n]*?\\b(FINDING OPPONENT|BATTLE STARTING)\\b[^\\r\\n]*"),
+            "\\1\\2, <hidden>)"
+        });
+        //  The memory of the day (gifts_state.json): each name in its lists.
+        list.push_back({
+            QRegularExpression("((?:\"(?:sent|opened|failed)\": ?\\[|\\G(?!\\A)\", ?)\")" + PLAYER + "(?=\")"),
+            "\\1<player>"
+        });
+        //  The friends for a Vivillon (AIPlaysAll_PokemonGoVivillon.cpp): the
+        //  postcard of one, what stood on it, the lists after a run, and the
+        //  memory (vivillon.json), which also has the whole friend codes.
+        list.push_back({QRegularExpression("(\\bthe postcard of )" + PLAYER + "(?= is\\b)"), "\\1<player>"});
+        list.push_back({QRegularExpression("(\\bthe postcard of <player> is not known: )'[^\\r\\n]*'"), "\\1<hidden>"});
+        list.push_back({
+            QRegularExpression("(\\bvivillon: friends who(?:se postcard can be| sent a postcard) of [^:\\r\\n]+: )[^\\r\\n]+"),
+            "\\1<hidden>"
+        });
+        list.push_back({
+            QRegularExpression("((?:\"friends\": ?\\{\\s*|\\G(?!\\A)\": ?\\[[^\\]]*\\],\\s*)\")" + PLAYER + "(?=\": ?\\[)"),
+            "\\1<player>"
+        });
+        list.push_back({QRegularExpression("\"\\d{8}(\\d{4}\": ?\"(?:sent|already|refused)\")"), "\"....\\1"});
         return list;
     }();
     return RULES;

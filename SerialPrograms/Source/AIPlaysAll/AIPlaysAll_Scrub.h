@@ -17,6 +17,8 @@
  *    - the Trainer ID and the Secret ID of a save, where the programs write
  *      them (FireRed and LeafGreen, Brilliant Diamond and Shining Pearl, XD,
  *      HOME);
+ *    - the names of players of Pokemon GO, where the bot of the phone writes
+ *      them (friends, the opponent and the account itself before a battle);
  *    - every key that the program itself keeps for the user, whatever its form.
  *
  *  It goes by the form of the text, not by where it came from: a line of a
