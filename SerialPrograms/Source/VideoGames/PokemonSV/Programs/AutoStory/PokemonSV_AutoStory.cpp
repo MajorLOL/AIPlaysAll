@@ -502,9 +502,9 @@ AutoStory::AutoStory()
     ) 
     , START_AT_LAST_SAVE(
         "<b>Go on from the Last Save:</b><br>"
-        "The program last saved in the middle of this start segment. "
-        "On: start at that save. Off: start at the beginning of the segment.<br>"
-        "If the game was played after that save, close it first: the program opens it again.",
+        "The program last saved at this start point. On: it first loads that save, also when the game is open, "
+        "and goes on from there. What was played after it is lost.<br>"
+        "Off: it starts at the beginning of the start point, with the game as it is now.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -926,8 +926,7 @@ void AutoStory::on_config_value_changed(void* object){
     //  AIPlaysAll
     LAST_SAVE.set_visibility(ConfigOptionState::HIDDEN);
     START_AT_LAST_SAVE.set_visibility(
-        !ENABLE_ADVANCED_MODE && last_save_in_start_segment() != 0
-            ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+        start_point_has_last_save() ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
     );
 
     MAINSTORY_NOTE.set_visibility(STORY_SECTION == StorySection::TUTORIAL ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
@@ -1235,6 +1234,16 @@ size_t AutoStory::get_end_checkpoint_index(){
     );
 }
 
+bool AutoStory::start_point_has_last_save(){
+    const size_t last_save = LAST_SAVE;
+    if (last_save == 0 || last_save >= ALL_AUTO_STORY_CHECKPOINT_LIST().size()){
+        return false;
+    }
+    return ENABLE_ADVANCED_MODE
+        ? last_save == get_start_checkpoint_index()
+        : segment_of_checkpoint(last_save) == get_start_segment_index();
+}
+
 size_t AutoStory::last_save_in_start_segment(){
     const size_t last_save = LAST_SAVE;
     if (last_save == 0 || last_save >= ALL_AUTO_STORY_CHECKPOINT_LIST().size()){
@@ -1277,8 +1286,7 @@ size_t AutoStory::get_first_checkpoint_index(){
 }
 
 bool AutoStory::starts_at_last_save(){
-    const size_t index = get_first_checkpoint_index();
-    return index != 0 && index == LAST_SAVE;
+    return START_AT_LAST_SAVE && start_point_has_last_save();
 }
 
 void AutoStory::allow_restart(bool saved) const{
@@ -1343,8 +1351,8 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
         stats.m_on_checkpoint_passed = nullptr;
         if (!last_save.empty()){
             env.log(
-                "The start point is set to the last save of this run. To go on from there: close the game and start "
-                "the program, which opens it again. The last save: " + last_save,
+                "The start point is set to the last save of this run. To go on from there, press Start: "
+                "the program loads that save first. The last save: " + last_save,
                 COLOR_BLUE
             );
         }
@@ -1526,9 +1534,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  AIPlaysAll: a new game does this itself, since it has no save to load.
     if ((ENABLE_ADVANCED_MODE ? get_start_checkpoint_index() : get_start_segment_index()) != 0){
         const bool loaded = enter_game_if_closed(env.program_info(), env.console, context);
-        //  Nobody looked where the game is, and after an error it is past the save.
-        if (!loaded && from_last_save && AIPlaysAll::started_by_itself()){
-            env.console.log("The program was started again by itself. Going back to the last save first.", COLOR_ORANGE);
+        //  After Stop or an error the game is past its save, and often in the middle of something.
+        if (!loaded && from_last_save){
+            env.console.log("The start point is the last save of the program. Loading that save first.", COLOR_BLUE);
             reset_game(env.program_info(), env.console, context);
         }
     }
@@ -1676,6 +1684,15 @@ public:
             if (program.get_start_segment_index() != segment || program.get_start_checkpoint_in_segment() != 0){
                 return "It does not start at the beginning of the segment: " + name;
             }
+            if (program.starts_at_last_save()){
+                return "It loads the save, though that is off: " + name;
+            }
+            options["ENABLE_ADVANCED_MODE"] = true;
+            program.load_json(saved);
+            if (program.get_start_checkpoint_index() != index || program.starts_at_last_save()){
+                return "It loads the save, though that is off, with a start checkpoint: " + name;
+            }
+            options["ENABLE_ADVANCED_MODE"] = false;
             options["START_AT_LAST_SAVE"] = true;
             options[main_story ? "STARTPOINT_MAINSTORY" : "STARTPOINT_TUTORIAL"] =
                 std::to_string(segment == INDEX_OF_LAST_TUTORIAL_SEGMENT || segment + 1 == segments.size() ? segment - 1 : segment + 1);

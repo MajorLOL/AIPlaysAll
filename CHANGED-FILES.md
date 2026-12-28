@@ -1850,6 +1850,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory_Segment_00.cpp`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Start of the Auto Story of Scarlet and Violet loads its last save first (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp`, `AIPlaysAll_AutoRestart.h`, `AIPlaysAll_Setup.cpp` (`started_by_itself()` is no longer needed)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`
+
 ## The Auto Story of Scarlet and Violet tells where it is, and stops at the same error (28 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryRun.h` (with their test)

@@ -115,12 +115,6 @@ bool take_restart(RestartDecision& decision, std::string& program);
 void cancel_restart();
 //  The page pressed Start for it.
 void restart_started();
-//  The page presses Start: by itself (a restart, a run that goes on after a
-//  crash or once the capture card is back), or a person did.
-void note_start(bool by_itself);
-//  The program that runs: was it started by itself? Then nobody looked where
-//  the game is, so it has to load the save first. False once it has ended.
-bool started_by_itself();
 
 
 }

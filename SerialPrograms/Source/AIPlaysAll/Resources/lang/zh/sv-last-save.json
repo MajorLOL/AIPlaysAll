@@ -1,5 +1,5 @@
 {
  "@what": "AIPlaysAll: 朱／紫的 Auto Story 从上次存档继续。",
- "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it first: the program opens it again.": "<b>从上次存档继续：</b><br>程序上次存档的位置在此起始段落的中间。开启：从该存档开始。关闭：从段落的起点开始。<br>如果在该存档之后又玩过游戏，请先关闭游戏：程序会重新打开它。",
+ "<b>Go on from the Last Save:</b><br>The program last saved at this start point. On: it first loads that save, also when the game is open, and goes on from there. What was played after it is lost.<br>Off: it starts at the beginning of the start point, with the game as it is now.": "<b>从上次存档继续：</b><br>程序上次在此起始点存档。开启：即使游戏已打开，也会先读取该存档，再从那里继续。在该存档之后玩过的部分会丢失。<br>关闭：游戏保持现在的状态，从起始点的开头开始。",
  "<b>Last Save:</b>": "<b>上次存档：</b>"
 }
