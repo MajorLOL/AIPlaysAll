@@ -8,17 +8,23 @@
  *  the bot plays it, and the check looks at where the game ended up.  Used by the checks of the battle parties (AIPlaysAll_PokemonGoPartyCheck.cpp) and
  *  of the quests (AIPlaysAll_PokemonGoQuestsCheck.cpp).  No screenshot of the game is used: everything is drawn here.
  *
+ *  lost_fight(): the page after a lost fight with Team GO Rocket, for the checks of the walk and of the step after it.
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoPretend_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoPretend_H
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
+#include <opencv2/imgproc.hpp>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -166,6 +172,42 @@ private:
 protected:
     QString m_league;                           //  (any)
 };
+
+
+//  The page after a lost fight with Team GO Rocket, from the numbers of a real phone (28 December 2026): the green REMATCH, and DONE under it, white letters
+//  without a button (`done`: they are there).
+inline const cv::Rect REMATCH_AT(419, 1411, 929, 233);
+inline const cv::Rect DONE_AT(775, 1823, 219, 46);
+inline cv::Mat lost_fight(bool done = true){
+    cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(48, 25, 17));
+    static const double at[5] = {500, 700, 884, 1100, 1300};
+    static const double red[5] = {150, 124, 99, 69, 43};
+    static const double green[5] = {218, 214, 212, 207, 203};
+    static const double blue[5] = {148, 152, 160, 164, 168};
+    const double radius = REMATCH_AT.height / 2.0;
+    for (int x = REMATCH_AT.x; x < REMATCH_AT.x + REMATCH_AT.width; x++){
+        int i = 0;
+        while (i < 3 && x > at[i + 1]){
+            i++;
+        }
+        const double part = std::min(std::max((x - at[i]) / (at[i + 1] - at[i]), 0.0), 1.0);
+        const auto mix = [&](const double* one){ return one[i] + part * (one[i + 1] - one[i]); };
+        const double end = std::min(x - REMATCH_AT.x, REMATCH_AT.x + REMATCH_AT.width - 1 - x);      //  (its ends are round)
+        const double half = end >= radius ? radius : std::sqrt(radius * radius - (radius - end) * (radius - end));
+        cv::line(img, cv::Point(x, (int)(REMATCH_AT.y + radius - half)), cv::Point(x, (int)(REMATCH_AT.y + radius + half) - 1), cv::Scalar(mix(blue), mix(green), mix(red)));
+    }
+    const auto word = [&](const std::string& text, int x0, int x1, int bottom){
+        for (size_t i = 0; i < text.size(); i++){
+            cv::putText(img, text.substr(i, 1), cv::Point(x0 + (int)((x1 - x0) * (double)i / (double)text.size()), bottom), cv::FONT_HERSHEY_SIMPLEX, 2.1,
+                cv::Scalar(255, 255, 255), 8, cv::LINE_AA);
+        }
+    };
+    word("REMATCH", 692, 1073, 1553);
+    if (done){
+        word("DONE", DONE_AT.x, DONE_AT.x + DONE_AT.width, DONE_AT.y + DONE_AT.height);
+    }
+    return img;
+}
 
 
 }
