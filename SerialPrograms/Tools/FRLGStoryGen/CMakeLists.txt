@@ -52,6 +52,8 @@ add_executable(frlg_storygen
     Source/SpecEmeraldHelpers.h
     Source/SpecEmerald.h
     Source/SpecRuby.h
+    Source/SpecOakChallenge.h
+    Source/Spec_OakChallenge.cpp
     Source/Spec_Chapters00to02.cpp
     Source/Spec_Chapters03to05.cpp
     Source/Spec_Chapters06to08.cpp

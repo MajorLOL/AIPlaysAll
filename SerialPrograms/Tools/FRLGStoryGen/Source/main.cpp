@@ -64,6 +64,9 @@ int usage(){
         "      Writes PokemonFRLG_AutoStoryDexCollection.h: every Pokemon one save can\n"
         "      register, per game and starter; --md the page Pokedex-Availability.md,\n"
         "      --json the same as JSON.\n"
+        "  frlg_storygen gen-oak-challenge --decomp <pokefirered> --out <file> [--json <file>]\n"
+        "      Writes PokemonFRLG_OakChallenge_Data.h: the ways of the program\n"
+        "      \"Professor Oak Challenge\" (Source/Spec_OakChallenge.cpp).\n"
         "  frlg_storygen gen-maps --decomp <pokefirered> --out <file>\n"
         "      Writes PokemonFRLG_AutoStoryMapsData.h: how bright each quarter of each\n"
         "      tile of the maps is, to find where the player stands from the picture.\n"
@@ -353,6 +356,9 @@ int main(int argc, char* argv[]){
         }
         if (cmd == "gen-collection" && !decomp.empty() && !out.empty()){
             return gen_collection(decomp, out, md, json);
+        }
+        if (cmd == "gen-oak-challenge" && !decomp.empty() && !out.empty()){
+            return generate_oak_challenge(decomp, out, json);
         }
         if (cmd == "chapter-guide" && !repo.empty()){
             return write_chapter_guide(repo, out, check);

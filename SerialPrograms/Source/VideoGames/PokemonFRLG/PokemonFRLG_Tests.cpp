@@ -46,6 +46,7 @@
 #include "Programs/Farming/PokemonFRLG_LevelTrainer_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/Farming/PokemonFRLG_VsSeekerTrainer_Tests.h"
+#include "Programs/Farming/PokemonFRLG_OakChallenge_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngLoop_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
@@ -108,6 +109,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_EggBreeder(database);
     add_tests_LevelTrainer(database);
     add_tests_VsSeekerTrainer(database);
+    add_tests_OakChallenge(database);
     add_tests_EliteFourRoomDetector(database);
     add_tests_HallOfFameSavingDetector(database);
     add_tests_NamingScreenText(database);

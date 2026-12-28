@@ -62,6 +62,11 @@ int generate_emerald(const std::string& decomp_root, const std::string& out_dir,
 //  Writes PokemonRSE_LevelTrainerDataRS.h and story.json.
 int generate_ruby(const std::string& decomp_root, const std::string& out_dir);
 
+//  The ways of the program "Professor Oak Challenge" (SpecOakChallenge.h):
+//  a header of its own, "out_file", with story_PART1() (the same for the three
+//  starters) and more parts later. story: not empty: also as JSON.
+int generate_oak_challenge(const std::string& decomp_root, const std::string& out_file, const std::string& story);
+
 
 
 }

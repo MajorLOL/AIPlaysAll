@@ -305,18 +305,22 @@ void story_daycare_take(StoryRuntime& rt, const std::string& label);
 void story_trash_can_puzzle(StoryRuntime& rt, const StoryScript& script, const StoryStep& step);
 
 //  Grind in the grass until the lead reaches "level", healing every few
-//  battles. Ends healed at the nurse (see StepType::GRIND).
+//  battles. Ends healed at the nurse (see StepType::GRIND). "most_battles":
+//  back to the nurse after that many battles, whatever the level (0: the
+//  story's own limit).
 void story_grind(
     StoryRuntime& rt, const StoryScript& script, const StoryStep& step,
-    int extra_levels
+    int extra_levels, uint64_t most_battles = 0
 );
 
 //  Experimental (the Level Trainer): the training of a GRIND step of the
 //  story ("place": its routes between the nurse and the grass, its grass
 //  line) for whatever Pokemon is in party slot 1, up to "level". Starts in
 //  front of that place's nurse and ends there, healed. No team member, no
-//  Rare Candies.
-void story_train_at(StoryRuntime& rt, const StoryScript& script, const StoryStep& place, int level);
+//  Rare Candies. "most_battles": as in story_grind().
+void story_train_at(
+    StoryRuntime& rt, const StoryScript& script, const StoryStep& place, int level, uint64_t most_battles = 0
+);
 
 //  Experimental (the Level Trainer): training where the player stands, on a
 //  line of wild-encounter tiles from the player's tile. No nurse: it stops

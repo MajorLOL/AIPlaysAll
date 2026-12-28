@@ -232,6 +232,12 @@ struct StoryBattleSettings{
     //  (StoryBattleKind::CATCH).
     std::set<std::string> dex_species;
     int dex_max_throws = 20;
+    //  One hit with the weakest move of the lead before the first ball at one
+    //  of dex_species (not at a shiny, not in the Safari Zone). For a lead that
+    //  is about as weak as they are (the Professor Oak Challenge: the caller
+    //  works out that a hit leaves them some HP): at half its HP a Pokemon is
+    //  caught twice as often as at full HP.
+    bool dex_hit_first = false;
     //  All species of the DEX step, caught or not as the program knows: the
     //  game's ball mark decides for those met (StoryBattleMemory::foe_mark).
     std::set<std::string> dex_all;

@@ -22,6 +22,7 @@ removed.
 | `PokemonFRLG_AutoStoryDex.h` | `gen-dex` | Moves, species and the type chart, for the battle logic |
 | `PokemonFRLG_AutoStoryDexCollection.h` | `gen-collection` | Every species one save can register per game and starter (no trading), how many to catch, where and how: the program's Pokedex collection table |
 | `PokemonFRLG_AutoStoryMapsData.h` | `gen-maps` | How bright each quarter of each tile of the maps is (no graphics): with it the program sees on which tile the player stands (`PokemonFRLG_AutoStoryPlace.h`) |
+| `PokemonFRLG_OakChallenge_Data.h` | `gen-oak-challenge` | The walks of the program "Professor Oak Challenge" (`Source/Spec_OakChallenge.cpp`), one story per part of the challenge |
 | `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (so far: the truck to Norman, the fifth badge) |
 | `PokemonRSE_AutoStoryMapsData.h` | `gen-maps --game emerald` | The same brightness table for the maps of the Emerald story |
 | `PokemonRSE_LevelTrainerDataRS.h` | `generate --game ruby` | The training places of the Level Trainer in Ruby and Sapphire: from the nurse to the grass and back |
@@ -49,6 +50,7 @@ build-storygen/frlg_storygen generate --decomp /path/to/pokefirered --out out [-
 build-storygen/frlg_storygen gen-dex --decomp /path/to/pokefirered --out out/PokemonFRLG_AutoStoryDex.h
 build-storygen/frlg_storygen gen-collection --decomp /path/to/pokefirered \
     --out out/PokemonFRLG_AutoStoryDexCollection.h --md out/Pokedex-Availability.md
+build-storygen/frlg_storygen gen-oak-challenge --decomp /path/to/pokefirered --out out/PokemonFRLG_OakChallenge_Data.h
 ```
 
 `generate` writes `PokemonFRLG_AutoStoryData.h`, `story.json` (everything,
@@ -61,7 +63,8 @@ Freak's, so they are not committed. Warnings are printed for spots the
 route cannot fully avoid, such as a trainer who walks across the path.
 
 Then copy the headers over the ones in
-`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`. The
+`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`
+(`PokemonFRLG_OakChallenge_Data.h`: `Programs/Farming/`). The
 output is the same on every run and every system. With nothing changed,
 the copied headers are identical to the ones in the repository (CRLF line
 endings, as written). After a change to the story, `git diff` on the header

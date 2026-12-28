@@ -2594,6 +2594,7 @@ StoryBattleResult run_story_battle(
     bool shiny_caught = false;
     bool legendary = false;
     bool dex_catch = false;     //  a species wanted for the POKeDEX
+    bool dex_hit = false;       //  settings.dex_hit_first: done, or not possible
     bool roamer = false;        //  the roaming legendary: the MASTER BALL
     //  The last thing done in the battle was a ball (no battle menu since).
     bool ball_last = false;
@@ -3290,6 +3291,30 @@ StoryBattleResult run_story_battle(
                     );
                     return false;
                 }()){
+                    break;
+                }else if (dex_catch && settings.dex_hit_first && !dex_hit && !memory.shiny && !shiny_safari &&
+                    balls_thrown == 0 && memory.lead_faints == x_lead_faints && [&](){
+                        //  (Once, whatever comes of it: a miss costs a turn, a
+                        //  second hit could make it faint.)
+                        dex_hit = true;
+                        std::string slug;
+                        const SpeciesInfo* opponent = read_opponent(console, slug, settings.legendary_species);
+                        if (!move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
+                            return false;
+                        }
+                        pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+                        context.wait_for_all_requests();
+                        BattleSelectionArrowWatcher move_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
+                        if (wait_until(console, context, 3000ms, { move_list }) != 0){
+                            pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                            context.wait_for_all_requests();
+                            return false;
+                        }
+                        console.log("One hit with the weakest move, then the balls.", COLOR_BLUE);
+                        use_best_move(console, context, settings, memory, opponent, true);
+                        return true;
+                    }()
+                ){
                     break;
                 }else if (shiny_safari){
                     //  Bait, a rock or a ball: as Pokemon Automation's table
