@@ -1530,6 +1530,7 @@ private:
                 ok = n > 0;
                 how = QString("%1 Pokémon tagged").arg(n);
             }else if (key == "parties"){
+                bot.renew_teams();
                 const int n = PokemonGo::Teams::make_battle_parties(bot, bot.load_teams(), {}, stop);
                 ok = n > 0;
                 how = QString("%1 battle parties named %2 hold their team").arg(n).arg(PokemonGo::Nav::PARTY_NAME);

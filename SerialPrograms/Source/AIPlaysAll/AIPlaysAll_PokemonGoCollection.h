@@ -136,8 +136,10 @@ std::optional<double> level_from_cp(const int base[3], const int ivs[3], int cp,
 struct Identified{
     QString sid;                        //  "" when nothing (or too much) fits
     std::optional<double> level;
-    QString how;                        //  'name', 'stats', 'name, HP does not fit', 'stats, name like', or why not
+    QString how;                        //  'name', 'stats', NOT_FIT, 'stats, name like', or why not
 };
+//  Only the name is known: the CP and the HP that were read do not go together, so one of them was misread.
+inline const char* const NOT_FIT = "name, HP does not fit";
 Identified identify(
     int cp, const int ivs[3], std::optional<int> hp, const std::optional<QStringList>& types, const QString& name, const Table& table
 );
@@ -184,6 +186,13 @@ struct Mon{
 };
 Mon mon_from(const QJsonObject& raw);
 
+//  Can a team be made with this Pokémon (an entry of 'mons')?  Not when its numbers do not fit each other: the list of the game is searched by its CP (28
+//  December 2026: a Palkia of CP 4654, which no Palkia can have, was in the team of the Master League, and its party failed on every run).
+bool well_read(const QJsonObject& mon);
+//  ... and not when it is not there any more: the list did not have it (Teams::make_battle_parties() keeps the time of that as "gone").  A scan that
+//  reads it again takes that away.
+bool is_gone(const QJsonObject& mon);
+
 //  What a Pokémon is worth in one league.
 struct Eval{
     QString form;
@@ -214,7 +223,8 @@ typedef std::vector<MonEvals> Evals;
 QString moves_status(const Mon& m, const QString& form, const QStringList& moveset, const Table& table);
 Evals evaluate(const std::vector<Mon>& mons, const std::vector<League>& leagues, const Table& table, const Ranks& ranks);
 //  The same for your Pokémon as they are now, nothing powered up and nothing evolved: what a battle party can fight with today.  Its worth goes down
-//  with what it lacks of the level for the cap.  Of each species only the one that is worth most (a party takes a species once).
+//  with what it lacks of the level for the cap.  Of each species only the one that is worth most (a party takes a species once).  Only the ones that were
+//  read well.
 Evals evaluate_ready(const std::vector<Mon>& mons, const std::vector<League>& leagues, const Table& table, const Ranks& ranks);
 
 struct Entry{
@@ -258,7 +268,8 @@ std::optional<int> bar_value(int fill, int total);
 QJsonObject eval_json(const Eval& e);
 QJsonObject evals_json(const Evals& evals);
 QJsonObject teams_json(const Teams& teams);
-//  make_teams() without the time and the game: leagues, teams, best_league, evals, wanted, protected.
+//  make_teams() without the time and the game: leagues, teams, best_league, evals, wanted, protected.  A Pokémon that is gone is in none of them, one that
+//  was not read well is in no team.
 QJsonObject make_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate = true);
 //  The teams of evaluate_ready() as "teams" of make_teams() has them ("ready" in the teams file): the battle parties are made of these.
 QJsonObject ready_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate = true);

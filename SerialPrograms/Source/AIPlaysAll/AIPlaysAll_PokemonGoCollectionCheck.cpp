@@ -306,6 +306,43 @@ int run_collection_checks(const QString& golden, QStringList& report){
         }
         check(whole > 0, "there is no team of three");
 
+        //  28 December 2026: Palkia CP 4654 was in the team of the Master League, and there is none: its CP was misread, which its HP said.  One that is not
+        //  read well is in no team, and one that is gone neither.
+        const auto members = [](const QJsonObject& all){
+            QStringList out;
+            for (const QJsonValue& team : all){
+                for (const char* part : {"team", "reserves"}){
+                    for (const QJsonValue& e : team.toObject().value(part).toArray()){
+                        out << e.toObject().value("mon").toObject().value("id").toString();
+                    }
+                }
+            }
+            return out;
+        };
+        const QJsonObject all{{"mons", want.value("mons")}};
+        const QStringList now = members(ready_teams(all, leagues, table, ranks));
+        const QJsonObject before = make_teams(all, leagues, table, ranks);
+        const QStringList later = members(before.value("teams").toObject());
+        check(!now.isEmpty() && !later.isEmpty() && !now[0].isEmpty() && !later[0].isEmpty(), "there are no teams of all Pokémon");
+        for (const char* how : {"misread", "gone"}){
+            QJsonArray some;
+            for (const QJsonValue& v : want.value("mons").toArray()){
+                QJsonObject m = v.toObject();
+                if (now.contains(m.value("id").toString()) || later.contains(m.value("id").toString())){
+                    m[QLatin1String(how) == QLatin1String("gone") ? "gone" : "how"] = QLatin1String(how) == QLatin1String("gone") ? "2026-12-28 05:00" : NOT_FIT;
+                }
+                some.append(m);
+            }
+            const QJsonObject rest{{"mons", some}};
+            const QJsonObject made = make_teams(rest, leagues, table, ranks);
+            for (const QString& id : members(ready_teams(rest, leagues, table, ranks)) + members(made.value("teams").toObject())){
+                check(!now.contains(id) && !later.contains(id), QString("%1 is in a team and it is %2").arg(id, QLatin1String(how)));
+            }
+            //  (one that was misread is still one of yours: it stays among those that are looked at and kept)
+            const bool same_ones = made.value("evals") == before.value("evals");
+            check(same_ones == (QLatin1String(how) == QLatin1String("misread")), QString("which ones are looked at when some are %1").arg(QLatin1String(how)));
+        }
+
         //  Two leagues that the same Pokémon fit in: both get the best three, as the party of a section is made for one of them only.
         League cup = leagues[0];
         cup.title = "A cup with the same Pokémon";

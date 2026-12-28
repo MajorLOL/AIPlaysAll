@@ -185,7 +185,14 @@ inline constexpr double PARTY_READY = 0.85;
 std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready = nullptr);
 //  parties_due(): a team changed since its party was made (the collection keeps "parties": {section: [cp, cp, cp]}).
 bool parties_due(Host& host);
-//  make_battle_parties(): returns how many parties hold their team afterwards.
+//  Why a teams file has to be made again from the collection, without a new scan: "" when it has not.  It was made by a build that did not know the teams to
+//  play with now, or one of its Pokémon was not read well (Collection::well_read()) or is gone.
+QString teams_outdated(const QJsonObject& teams, const QJsonObject& collection);
+//  Makes them again when they are; is that done?  (Throws what Host::make_teams() throws.)
+bool renew_teams(Host& host);
+//  make_battle_parties(): returns how many parties hold their team afterwards.  A Pokémon that the list has not got any more is kept as gone in the
+//  collection, the teams are made again without it and the party gets its new team in the same run (a league PARTY_REPLACED times at most).
+inline constexpr int PARTY_REPLACED = 3;
 int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat = {}, const Stop& stop = Stop());
 
 

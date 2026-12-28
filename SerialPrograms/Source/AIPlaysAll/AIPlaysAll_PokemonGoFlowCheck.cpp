@@ -25,9 +25,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTemporaryDir>
 #include "AIPlaysAll_PokemonGoBot.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
+#include "AIPlaysAll_PokemonGoTeamsFiles.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -951,6 +953,53 @@ private:
     Reward& m_game;
 };
 
+//  28 December 2026: the teams on the phone hold a Pokémon that was misread.  The first daily run after the update makes them again from the last scan,
+//  also when no battle parties are made (the battles look in them too), and the next look leaves them alone.
+int check_teams_bot(QStringList& report){
+    int wrong = 0;
+    Reward game;
+    const auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            wrong++;
+            report << "FAILED: the teams of the phone: " + what + " - " + game.told.join(" / ");
+        }
+    };
+    QTemporaryDir dir;
+    RewardPhone phone(game);
+    const QString file = Teams::teams_file(dir.path(), phone.package());
+    const QJsonArray leagues{QJsonObject{{"title", "Master League"}, {"cap", 10000}, {"cup", "all"}}};
+    const QJsonObject palkia{{"id", "palkia-4654-14-14-14"}, {"species", "palkia"}, {"name", "Palkia"}, {"cp", 4654}, {"hp", 124}, {"level", 50}, {"ivs", QJsonArray{14, 14, 14}},
+        {"how", "name, HP does not fit"}};
+    const QJsonObject before{{"leagues", leagues}, {"teams", QJsonObject()}, {"made", "2026-12-24 14:31"},
+        {"ready", QJsonObject{{"Master League", QJsonObject{{"team", QJsonArray{QJsonObject{{"mon", palkia}}}}}}}}};
+    Teams::write_object(Teams::collection_file(dir.path(), phone.package()), QJsonObject{{"leagues", leagues}, {"mons", QJsonArray{palkia}}});
+    Teams::write_object(file, before);
+    bool there = false;                             //  PvPoke can be reached
+    Teams::PvPoke pvpoke([&](const QString& url){
+        if (!there){
+            throw std::runtime_error("no internet");
+        }
+        return url.endsWith("gamemaster/pokemon.json")
+            ? QByteArray(R"([{"speciesId":"palkia","speciesName":"Palkia","baseStats":{"atk":280,"def":215,"hp":189},"types":["water","dragon"]}])") : QByteArray("[]");
+    }, dir.path() + "/pvpoke", {});
+    {
+        Bot::PhoneBot bot(phone, Bot::Switches{{"battle_parties", false}}, {}, dir.path());
+        bot.set_pvpoke(&pvpoke);
+        check(!bot.parties_due(phone.package()) && Teams::read_object(file) == before, "they are made of nothing without PvPoke's species");
+    }
+    there = true;
+    Bot::PhoneBot bot(phone, Bot::Switches{{"battle_parties", false}}, {}, dir.path());
+    bot.set_pvpoke(&pvpoke);
+    check(!bot.parties_due(phone.package()), "a party is due and none is asked for");
+    const QJsonObject now = Teams::read_object(file);
+    check(now.contains("ready") && now.value("made") != before.value("made") && !QString::fromUtf8(QJsonDocument(now.value("ready").toObject()).toJson()).contains("4654"),
+          "the misread one stays in them");
+    const qsizetype told = game.told.filter("Palkia CP 4654 in them was not read well").size();
+    bot.parties_due(phone.package());
+    check(told == 2 && game.told.filter("in them was not read well").size() == told, "they are made again at every look");    //  (one of each bot)
+    return wrong;
+}
+
 int check_reward_bot(QStringList& report){
     int wrong = 0;
     Reward game;
@@ -1048,6 +1097,7 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
     wrong += check_let_go(fixtures, report);
     wrong += check_reward(report);
     wrong += check_reward_bot(report);
+    wrong += check_teams_bot(report);
 
     const double start = root.value("start").toDouble();
     int events = 0;

@@ -387,6 +387,8 @@ public:
     void save_collection(const QJsonObject& collection) override;
     QJsonObject load_teams() override;
     void make_teams(const QJsonObject& collection) override;
+    //  Teams::renew_teams() with its trouble in the log: the teams of an earlier build, or with a Pokémon that is not there, are made again.
+    void renew_teams();
     const Collection::Table& table() override;
     QJsonArray formats() override;
     QString game() override{ return package(); }
@@ -506,6 +508,7 @@ private:
     bool m_told_packages = false;
     bool m_told_teams = false;
     QHash<QString, double> m_parties_tried;             //  the start of the daily run in which the battle parties of an app were made, or tried
+    QHash<QString, double> m_teams_looked;              //  the same: the teams of the app were looked at (renew_teams())
     QHash<QString, double> m_reward_waits;              //  the same: a reward of the battles of the app does not fit in its full storage
     bool reward_waits();
     std::optional<bool> m_look_left;                    //  battles_wait() left its screen as it is; true: a Pokémon to catch is on it

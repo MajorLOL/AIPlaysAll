@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <set>
 #include <QRegularExpression>
@@ -660,7 +661,7 @@ Identified identify(
         return {hits[0].first, hits[0].second, "stats"};
     }
     if (!by_name.isEmpty()){
-        return {by_name, level_from_cp(table.get(by_name)->base, ivs, cp, false), "name, HP does not fit"};
+        return {by_name, level_from_cp(table.get(by_name)->base, ivs, cp, false), QString::fromLatin1(NOT_FIT)};
     }
     if (!hits.empty() && !name.isEmpty()){
         QStringList sids;
@@ -812,6 +813,14 @@ Mon mon_from(const QJsonObject& raw){
     return m;
 }
 
+bool well_read(const QJsonObject& mon){
+    return mon.value("how").toString() != QLatin1String(NOT_FIT);
+}
+
+bool is_gone(const QJsonObject& mon){
+    return truthy(mon.value("gone"));
+}
+
 const Eval* MonEvals::get(const QString& title) const{
     for (const std::pair<QString, Eval>& p : per){
         if (p.first == title){
@@ -938,7 +947,7 @@ Evals evaluate_ready(const std::vector<Mon>& mons, const std::vector<League>& le
     for (int i = 0; i < (int)mons.size(); i++){
         const Mon& m = mons[(size_t)i];
         const Species* own = table.get(m.species);
-        if (m.species.isEmpty() || own == nullptr || !m.has_ivs || m.cp <= 0){
+        if (m.species.isEmpty() || own == nullptr || !m.has_ivs || m.cp <= 0 || !well_read(m.raw)){
             continue;
         }
         const double level = (m.level.has_value() && *m.level != 0) ? *m.level : level_from_cp(own->base, m.ivs, m.cp, false).value_or(1.0);
@@ -1355,7 +1364,10 @@ namespace{
 std::vector<Mon> mons_of(const QJsonObject& collection){
     std::vector<Mon> mons;
     for (const QJsonValue& v : collection.value("mons").toArray()){
-        mons.push_back(mon_from(v.toObject()));
+        const QJsonObject raw = v.toObject();
+        if (!is_gone(raw)){
+            mons.push_back(mon_from(raw));
+        }
     }
     return mons;
 }
@@ -1376,7 +1388,15 @@ QJsonObject ready_teams(const QJsonObject& collection, const std::vector<League>
 QJsonObject make_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate){
     const std::vector<Mon> mons = mons_of(collection);
     const Evals evals = evaluate(mons, leagues, table, ranks);
-    const Teams teams = build_teams(mons, evals, leagues, table, simulate ? &ranks : nullptr);
+    std::set<QString> misread;
+    for (const Mon& m : mons){
+        if (!well_read(m.raw)){
+            misread.insert(m.id);
+        }
+    }
+    Evals sure;                                     //  (with a CP that is too high one looks as if it were powered up already)
+    std::copy_if(evals.begin(), evals.end(), std::back_inserter(sure), [&](const MonEvals& e){ return !misread.count(e.id); });
+    const Teams teams = build_teams(mons, sure, leagues, table, simulate ? &ranks : nullptr);
     QJsonObject out;
     out["leagues"] = leagues_json(leagues);
     out["teams"] = teams_json(teams);

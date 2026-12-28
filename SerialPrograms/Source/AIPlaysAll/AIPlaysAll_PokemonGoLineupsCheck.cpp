@@ -194,6 +194,15 @@ int run_lineup_checks(QStringList& report){
     mons.append(QJsonObject{{"species", "nobody knows"}, {"cp", 3000}, {"level", 30}, {"ivs", QJsonArray{1, 2, 3}}});
     const std::vector<Own> own = own_from(QJsonObject{{"mons", mons}});
     check(own.size() == 10, QString("%1 of the 10 Pokémon that were read well are used").arg(own.size()));
+    {   //  28 December 2026: the CP is one that it can have, and does not go with its HP.  And one that the list has not got any more.
+        QJsonObject misread = scanned("groudon", 40);
+        misread["how"] = "name, HP does not fit";
+        QJsonObject gone = scanned("groudon", 40);
+        gone["gone"] = "2026-12-28 05:00";
+        QJsonObject fine = scanned("groudon", 40);
+        fine["how"] = "name";
+        check(own_from(QJsonObject{{"mons", QJsonArray{misread, gone, fine}}}).size() == 1, "one that was misread or is gone is chosen for the party");
+    }
     const auto cp_of = [&](const QString& name){
         for (const Own& one : own){
             if (one.name == name){
