@@ -97,6 +97,7 @@ ShinyHuntRockSmash::ShinyHuntRockSmash()
 {
     PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(PLACE);
+    PA_ADD_OPTION(SPECIES_TALLY);
     PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -111,12 +112,12 @@ public:
 
     Hunt(
         SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-        ShinyHuntRockSmash_Descriptor::Stats& stats, AIPlaysAll::HuntPace& pace
+        ShinyHuntRockSmash_Descriptor::Stats& stats, WildHunt& hunt
     )
         : m_env(env)
         , m_context(context)
         , m_stats(stats)
-        , m_pace(pace)
+        , m_hunt(hunt)
         //  (The starter is for the battles of the AutoStory, not fought here.)
         , m_story{env.console, context, rock_smash_script(), AutoStory::Starter::MUDKIP, 5, 0}
     {
@@ -150,13 +151,12 @@ private:
     void meet(){
         m_unjudged = true;
         const bool shiny = handle_encounter(m_env.console, m_context, true);
-        m_unjudged = false;
-        m_pace.looked(shiny);
-        if (shiny){
+        (shiny ? m_stats.shinies : m_stats.encounters)++;
+        //  The species, the pace, and the message and the clip of a shiny.
+        if (m_hunt.met(shiny)){
             throw ShinyMet();
         }
-        m_stats.encounters++;
-        m_env.update_stats();
+        m_unjudged = false;
         for (int tries = 1;; tries++){
             try{
                 flee_or_fight_battle(m_env.console, m_context);
@@ -218,7 +218,7 @@ private:
     SingleSwitchProgramEnvironment& m_env;
     ProControllerContext& m_context;
     ShinyHuntRockSmash_Descriptor::Stats& m_stats;
-    AIPlaysAll::HuntPace& m_pace;
+    WildHunt& m_hunt;
     Story m_story;
     bool m_unjudged = false;
     int m_no_question = 0;
@@ -234,11 +234,10 @@ void ShinyHuntRockSmash::program(SingleSwitchProgramEnvironment& env, ProControl
 
     shiny_sound_check(env.console, context);
     home_black_border_check(env.console, context);
-    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
-    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
+    WildHunt wild(env, context, "ShinyHunt-RockSmash", SPECIES_TALLY, PACE, NOTIFICATION_STATUS_UPDATE, NOTIFICATION_SHINY);
 
     const RockSmashPlace place = PLACE;
-    Hunt hunt(env, context, stats, pace);
+    Hunt hunt(env, context, stats, wild);
     int errors = 0;
     while (true){
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
@@ -260,20 +259,6 @@ void ShinyHuntRockSmash::program(SingleSwitchProgramEnvironment& env, ProControl
             hunt.restart();
         }
     }
-
-    stats.shinies++;
-    env.update_stats();
-    send_program_notification(
-        env,
-        NOTIFICATION_SHINY,
-        COLOR_YELLOW,
-        "Shiny found!",
-        {{"Hunt:", pace.result()}}, "",
-        env.console.video().snapshot(),
-        true
-    );
-    //  AIPlaysAll: a clip of the last seconds, in Screenshots/ShinyClips and in a message.
-    AIPlaysAll::send_shiny_clip(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-RockSmash");
 
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
     GO_HOME_WHEN_DONE.run_end_of_program(context);

@@ -1931,18 +1931,18 @@ void offer(const QVideoFrame& frame){
 
 namespace{
 
-//  A pinned release (2026.12.0) of https://github.com/cloudflare/cloudflared
+//  A pinned release (2026.12.2) of https://github.com/cloudflare/cloudflared
 //  (Apache-2.0), downloaded from its releases on GitHub and checked by its
 //  SHA-256 before every start.
-const char CLOUDFLARED_VERSION[] = "2026.12.0";
+const char CLOUDFLARED_VERSION[] = "2026.12.2";
 #if defined(_WIN32)
 const char CLOUDFLARED_FILE[] = "cloudflared-windows-amd64.exe";
-const char CLOUDFLARED_SHA256[] = "d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba";
+const char CLOUDFLARED_SHA256[] = "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264";
 const char CLOUDFLARED_LOCAL[] = "cloudflared.exe";
 constexpr bool CLOUDFLARED_PINNED = true;
 #elif defined(__linux__) && defined(__x86_64__)
 const char CLOUDFLARED_FILE[] = "cloudflared-linux-amd64";
-const char CLOUDFLARED_SHA256[] = "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef";
+const char CLOUDFLARED_SHA256[] = "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2";
 const char CLOUDFLARED_LOCAL[] = "cloudflared";
 constexpr bool CLOUDFLARED_PINNED = true;
 #else

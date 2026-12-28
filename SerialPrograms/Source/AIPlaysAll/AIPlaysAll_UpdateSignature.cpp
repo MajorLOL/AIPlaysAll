@@ -14,8 +14,8 @@
 #include <QRegularExpression>
 #include <QStringList>
 #include <QUrl>
-#include "Monocypher-4.0.2/monocypher.h"
-#include "Monocypher-4.0.2/monocypher-ed25519.h"
+#include "Monocypher-4.0.3/monocypher.h"
+#include "Monocypher-4.0.3/monocypher-ed25519.h"
 #include "AIPlaysAll_UpdateKey.h"
 #include "AIPlaysAll_UpdateSignature.h"
 

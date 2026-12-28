@@ -10,6 +10,7 @@
 #include "CommonTools/Images/SolidColorTest.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_PartyMenuDetector.h"
+#include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_Settings.h"
 #include "PokemonRSE_LeaveBattle.h"
 
@@ -53,7 +54,12 @@ BattleScreen read_battle_screen(const ImageViewRGB32& screen){
         //  240 x 160 of the game, partly over the box with the player's HP.
         //  Free of letters, cursor and frame in all three games: the right
         //  end of the first row, and the strip under the second one.
-        return white({0.9440, 0.4700, 0.0100, 0.0550}) && white({0.8420, 0.6380, 0.1120, 0.0090})
+        //  In Ruby and Sapphire an outline goes round the answer that is chosen,
+        //  and a picture that is not sharp has other colors there.
+        using namespace StoryBattleScreen;
+        return (white({0.9440, 0.4700, 0.0100, 0.0550}) && white({0.8420, 0.6380, 0.1120, 0.0090})) ||
+            read_picture(screen, StoryGame::RUBY_SAPPHIRE).screen == Screen::YES_NO ||
+            read_picture(screen, StoryGame::EMERALD).screen == Screen::YES_NO
             ? BattleScreen::YES_NO
             : BattleScreen::TEXT;
     }

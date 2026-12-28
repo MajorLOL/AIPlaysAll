@@ -239,6 +239,12 @@ static int load_console(vanilla_connection_t *out)
     if (!f) return 0;
     size_t n = fread(out, 1, sizeof(*out), f);
     fclose(f);
+    // A file from before 28 December 2026 has no region at its end: Vanilla's
+    // struct got it later. The console is still the same one.
+    if (n == sizeof(out->bssid) + sizeof(out->psk)) {
+        out->region = (uint8_t) region_id;
+        return 1;
+    }
     return n == sizeof(*out);
 }
 
@@ -1062,6 +1068,12 @@ static void handle_vanilla_events(void)
         }
         case VANILLA_EVENT_ERROR: {
             int err = ev.data ? *(int *) ev.data : 0;
+            if (err == VANILLA_ERR_REG_DOMAIN) {
+                // Only a warning: Vanilla goes on with the pairing or the link.
+                log_line("the Wi-Fi country of the Pi is not US, and the region is USA: the Wii U may use a channel that the adapter does not see");
+                broadcast("EVENT WARNING %d", err);
+                break;
+            }
             int was = state;
             unsigned long frames = frames_since_connect;
             vanilla_free_event(&ev);

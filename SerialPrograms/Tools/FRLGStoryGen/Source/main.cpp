@@ -45,6 +45,9 @@ int usage(){
         "  --game emerald (generate, check-story): Pokemon Emerald on\n"
         "      pret/pokeemerald: writes\n"
         "      PokemonRSE_AutoStoryData.h; starters TREECKO,TORCHIC,MUDKIP.\n"
+        "  frlg_storygen generate --game ruby --decomp <pokeruby> --out <dir>\n"
+        "      The training places of the Level Trainer in Ruby and Sapphire: writes\n"
+        "      PokemonRSE_LevelTrainerDataRS.h and story.json.\n"
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
         "      every leg with a story.json written before (by generate).\n"
@@ -67,6 +70,7 @@ int usage(){
         "  frlg_storygen gen-maps --game emerald --decomp <pokeemerald> --story <story.json> --out <file>\n"
         "      The same for Emerald (PokemonRSE_AutoStoryMapsData.h): only the maps that\n"
         "      story goes over, and the ones that join on to them.\n"
+        "      --game ruby --decomp <pokeruby>: PokemonRSE_LevelTrainerMapsDataRS.h.\n"
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
         "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters;\n"
         "      --check writes nothing and fails when the guide in the repository is not it.\n"
@@ -305,6 +309,8 @@ int main(int argc, char* argv[]){
             std::string g = argv[++i];
             if (g == "emerald"){
                 game = Game::EMERALD;
+            }else if (g == "ruby"){
+                game = Game::RUBY;
             }else if (g != "frlg"){
                 return usage();
             }
@@ -324,6 +330,12 @@ int main(int argc, char* argv[]){
         variants = game == Game::EMERALD ? "TREECKO,TORCHIC,MUDKIP" : "BULBASAUR,SQUIRTLE,CHARMANDER";
     }
     try{
+        if (game == Game::RUBY && cmd != "generate" && cmd != "gen-maps"){
+            return usage();
+        }
+        if (cmd == "generate" && game == Game::RUBY && !decomp.empty() && !out.empty()){
+            return generate_ruby(decomp, out);
+        }
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
             return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants, images);
         }

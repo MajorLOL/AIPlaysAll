@@ -12,6 +12,7 @@
 #include <set>
 #include "Spec.h"
 #include "SpecEmerald.h"
+#include "SpecRuby.h"
 #include "Generate.h"
 #include "Render.h"
 
@@ -623,6 +624,40 @@ int generate_emerald(const std::string& decomp_root, const std::string& out_dir,
         md = replace_all(md, "`Source/Spec*.cpp`", "`Source/Spec_Emerald.cpp`");
         write_file(join_path(out_dir, "STORY.md"), md);
     }
+    return 0;
+}
+
+
+//  emerald_header_text(), for the walks of the Level Trainer.
+std::string ruby_header_text(const std::vector<VariantStory>& results, const Decomp& decomp){
+    std::string text = emerald_header_text(results, decomp);
+    text = replace_all(text, "Pokemon RSE Autostory Data (Emerald)", "Pokemon RSE Level Trainer Data (Ruby and Sapphire)");
+    text = replace_all(text, "generate --game emerald", "generate --game ruby");
+    text = replace_all(text, "pret/pokeemerald map data and the story in Source/Spec_Emerald.cpp",
+                       "pret/pokeruby map data and the places in Source/Spec_Ruby.cpp");
+    text = replace_all(text, "PokemonRSE_AutoStoryData_H", "PokemonRSE_LevelTrainerDataRS_H");
+    text = replace_all(text, "namespace AutoStoryData{", "namespace LevelTrainerDataRS{");
+    return text;
+}
+
+int generate_ruby(const std::string& decomp_root, const std::string& out_dir){
+    Decomp d(decomp_root, Game::RUBY);
+    GameData gd(d);
+    Builder b(d, gd, "RS");
+    try{
+        b.build(Spec::Ruby::training_spec());
+    }catch (const StoryError& ex){
+        std::fprintf(stderr, "ERROR: %s\n", ex.what());
+        return 1;
+    }
+    std::printf("%zu places, %zu legs\n", b.segments.size(), b.legs.size());
+    for (const std::string& w : b.warnings){
+        std::printf("  WARNING: %s\n", w.c_str());
+    }
+    const std::vector<VariantStory> results{VariantStory{"RS", std::move(b.legs), std::move(b.segments)}};
+    std::filesystem::create_directories(out_dir);
+    write_file(join_path(out_dir, "story.json"), story_json_text(results));
+    write_file(join_path(out_dir, "PokemonRSE_LevelTrainerDataRS.h"), ruby_header_text(results, d));
     return 0;
 }
 

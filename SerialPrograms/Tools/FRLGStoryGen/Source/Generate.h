@@ -57,6 +57,11 @@ int generate(const std::string& decomp_root, const std::string& out_dir, const s
 std::string emerald_header_text(const std::vector<VariantStory>& results, const Decomp& decomp);
 int generate_emerald(const std::string& decomp_root, const std::string& out_dir, const std::string& variants);
 
+//  The training places of the Level Trainer in Ruby and Sapphire: the same
+//  builder on pret/pokeruby with SpecRuby.h.
+//  Writes PokemonRSE_LevelTrainerDataRS.h and story.json.
+int generate_ruby(const std::string& decomp_root, const std::string& out_dir);
+
 
 
 }

@@ -2,8 +2,8 @@ name: FRLG generator in C++
 
 # The FRLG AutoStory generator (SerialPrograms/Tools/FRLGStoryGen/, C++) on
 # Windows, Linux and macOS: it builds, writes every header and guide again
-# from pret/pokefirered and pret/pokeemerald (the revisions they are made
-# from), and each has to be the one in the repository, byte for byte. So a
+# from pret/pokefirered, pret/pokeemerald and pret/pokeruby (the revisions they
+# are made from), and each has to be the one in the repository, byte for byte. So a
 # change to the story that is not written out (or a header edited by hand)
 # fails here. sim-check holds the battles to known results; the battle
 # simulations and the other tools run once each, with a few battles or laps.
@@ -23,6 +23,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h'
       - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
@@ -36,6 +38,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h'
       - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
@@ -48,6 +52,8 @@ env:
   POKEFIRERED_SHA: ce6406d8c2eaf46d543c8a2606de0c3cb1951982
   #  pret/pokeemerald, for the Emerald generator.
   POKEEMERALD_SHA: 6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516
+  #  pret/pokeruby, for the training places in Ruby and Sapphire.
+  POKERUBY_SHA: 5784633ce4ef7ade1a7f2d2d0c288e3d5e6cdd7f
 
 jobs:
   check:
@@ -74,6 +80,13 @@ jobs:
           git init -q pokeemerald
           git -C pokeemerald -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokeemerald "$POKEEMERALD_SHA"
           git -C pokeemerald -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: pret/pokeruby
+        shell: bash
+        run: |
+          git init -q pokeruby
+          git -C pokeruby -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokeruby "$POKERUBY_SHA"
+          git -C pokeruby -c core.autocrlf=false checkout -q FETCH_HEAD
 
       - name: Build
         shell: bash
@@ -140,6 +153,16 @@ jobs:
           cmp out-rse/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
           "$exe" gen-maps --game emerald --decomp pokeemerald --story out-rse/story.json --out maps-rse.h
           cmp maps-rse.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h
+
+      - name: The training places in Ruby and Sapphire
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" generate --game ruby --decomp pokeruby --out out-rs
+          cmp out-rs/PokemonRSE_LevelTrainerDataRS.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h
+          "$exe" gen-maps --game ruby --decomp pokeruby --story out-rs/story.json --out maps-rs.h
+          cmp maps-rs.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h
 
       - name: The Emerald story, played in a model of the game
         shell: bash

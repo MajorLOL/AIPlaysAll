@@ -229,6 +229,21 @@ std::string maps_header(const std::string& decomp_root, std::string& summary, Ga
             }
         }
     }
+    if (d.ruby()){
+        for (const auto& change : {
+            std::pair<const char*, const char*>("Pokemon RSE Autostory Maps (Emerald)", "Pokemon RSE Level Trainer Maps (Ruby and Sapphire)"),
+            {"gen-maps --game emerald (", "gen-maps --game ruby ("},
+            {"from the pret/pokeemerald map data (the story's maps).", "from the pret/pokeruby map data (the maps of the walks)."},
+            {"PokemonRSE_AutoStoryMapsData_H", "PokemonRSE_LevelTrainerMapsDataRS_H"},
+            {"namespace AutoStoryMapsData{", "namespace LevelTrainerMapsDataRS{"},
+        }){
+            const std::string from = change.first;
+            const std::string to = change.second;
+            for (size_t p = out.find(from); p != std::string::npos; p = out.find(from, p + to.size())){
+                out.replace(p, from.size(), to);
+            }
+        }
+    }
     summary = std::to_string(maps.size()) + " maps, " + std::to_string(tiles.size()) + " tiles, " +
         std::to_string(shades.size()) + " different ones, " + std::to_string(neighbors.size()) + " joins";
     return out;

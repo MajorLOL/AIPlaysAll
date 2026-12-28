@@ -58,6 +58,37 @@ std::vector<std::string> list_dir(const std::string& path){
     return out;
 }
 
+std::map<std::string, std::string> ruby_tileset_folders(const std::string& root, const std::string& part){
+    const std::string dir = join_path(root, "data/tilesets");
+    //  gTilesetTiles_X:: @ 82166E0
+    //      .incbin "data/tilesets/secondary/x/tiles.4bpp.lz"
+    std::map<std::string, std::string> paths;
+    for (const char* file : {"graphics.inc", "metatiles.inc"}){
+        const std::string text = read_file(join_path(dir, file));
+        static const std::regex re(R"re((\w+)::[^\n]*\n\s*\.incbin "([^"]+)/[^"/]+")re");
+        for (auto it = std::sregex_iterator(text.begin(), text.end(), re); it != std::sregex_iterator(); ++it){
+            paths[(*it)[1].str()] = (*it)[2].str();
+        }
+    }
+    std::map<std::string, std::string> out;
+    std::string symbol;
+    std::istringstream lines(read_file(join_path(dir, "headers.inc")));
+    for (std::string line; std::getline(lines, line);){
+        static const std::regex label(R"((gTileset_\w+)::)");
+        static const std::regex pointer(R"(\s*\.4byte\s+(\w+))");
+        std::smatch mm;
+        if (std::regex_search(line, mm, label, std::regex_constants::match_continuous)){
+            symbol = mm[1].str();
+        }else if (std::regex_search(line, mm, pointer, std::regex_constants::match_continuous)){
+            const auto it = paths.find(mm[1].str());
+            if (!symbol.empty() && mm[1].str().compare(0, part.size(), part) == 0 && it != paths.end()){
+                out[symbol] = it->second;
+            }
+        }
+    }
+    return out;
+}
+
 namespace{
 
 bool is_word(char c){
@@ -141,7 +172,7 @@ bool json_truthy(const Json& obj, const char* key){
 
 //  ------------------------------------------------------------------ behaviors
 Behaviors::Behaviors(const std::string& root, Game game)
-    : m_missing_is_none(game == Game::EMERALD)
+    : m_missing_is_none(game != Game::FRLG)
 {
     std::string text = read_file(join_path(root, "include/constants/metatile_behaviors.h"));
     for (const std::string& line : lines_of(text)){
@@ -152,8 +183,20 @@ Behaviors::Behaviors(const std::string& root, Game game)
             m_by_id.emplace(value, name);
         }
     }
-    if (game != Game::EMERALD){
+    if (game == Game::FRLG){
         return;
+    }
+    if (game == Game::RUBY){
+        //  The same numbers in both games, but these have another name there.
+        for (const auto& same : {
+            std::pair<const char*, const char*>("MB_DEEP_SOUTH_WARP", "MB_UNUSED_DEEP_SOUTH_WARP"),
+            {"MB_DEEP_WATER", "MB_UNUSED_DEEP_WATER"},
+            {"MB_INTERIOR_DEEP_WATER", "MB_SEMI_DEEP_WATER"},
+            {"MB_EASTWARD_CURRENT", "MB_UNUSED_EASTWARD_CURRENT"},
+            {"MB_EAST_ARROW_WARP", "MB_UNUSED_EAST_ARROW_WARP"},
+        }){
+            m_by_name.emplace(same.first, m_by_name.at(same.second));
+        }
     }
     //  Emerald writes them as an enum, not as #defines:
     //  \s*(MB_\w+)\s*(?:=\s*(0x[0-9A-Fa-f]+|\d+))?\s*,
@@ -264,6 +307,20 @@ Decomp::Decomp(const std::string& root, Game game)
     , m_game(game)
     , m_behaviors(root, game)
 {
+    if (game == Game::RUBY){
+        //  src/metatile_behavior.c: TILE_ATTRIBUTES(unused, surfable, wildEncounter),  // MB_NAME
+        std::string text = read_file(join_path(root, "src/metatile_behavior.c"));
+        static const std::regex re(R"(TILE_ATTRIBUTES\(\w+, *(\w+), *(\w+)\),? *// *(MB_\w+))");
+        for (auto it = std::sregex_iterator(text.begin(), text.end(), re); it != std::sregex_iterator(); ++it){
+            const int value = m_behaviors.get((*it)[3].str(), -1);
+            if (value >= 0){
+                m_tile_flags[value] = ((*it)[2].str() == "TRUE" ? 1 : 0) | ((*it)[1].str() == "TRUE" ? 2 : 0);
+            }
+        }
+        if (m_tile_flags.empty()){
+            throw std::runtime_error("No tile attributes in src/metatile_behavior.c");
+        }
+    }
     if (game == Game::EMERALD){
         //  behavior -> TILE_FLAG_* bits (src/metatile_behavior.c):
         //  \[(MB_\w+)\]\s*=\s*([^,\n]+),
@@ -301,7 +358,9 @@ Decomp::Decomp(const std::string& root, Game game)
     }
 
     //  gTileset_X -> folder, through headers.h and metatiles.h.
-    {
+    if (game == Game::RUBY){
+        m_tileset_folders = ruby_tileset_folders(root, "gMetatileAttributes_");
+    }else{
         std::string headers = read_file(join_path(root, "src/data/tilesets/headers.h"));
         std::string metatiles = read_file(join_path(root, "src/data/tilesets/metatiles.h"));
         std::map<std::string, std::string> attr_paths;
@@ -423,7 +482,8 @@ Decomp::Decomp(const std::string& root, Game game)
         m->map_type = json_str(info, "map_type");
         m->mapsec = json_str(info, "region_map_section");
         m->show_map_name = json_truthy(info, "show_map_name");
-        m->allow_running = json_truthy(info, "allow_running");
+        //  (Ruby and Sapphire have no such line: src/bike.c, IsRunningDisallowed().)
+        m->allow_running = game == Game::RUBY ? m->map_type != "MAP_TYPE_INDOOR" : json_truthy(info, "allow_running");
         m->allow_escaping = json_truthy(info, "allow_escaping");
         m->requires_flash = json_truthy(info, "requires_flash");
         m->m_warp_index.assign((size_t)m->width * m->height, -1);

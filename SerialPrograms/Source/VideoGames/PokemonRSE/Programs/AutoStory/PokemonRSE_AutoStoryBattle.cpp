@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -320,6 +321,197 @@ int read_box_level(const GbaPicture& picture, int left, int top){
     return level >= 1 && level <= 100 && level * 10 >= factor ? level : 0;
 }
 
+
+//  --------------------------------------------------------- Ruby and Sapphire
+//  src/battle_bg.c and src/battle_controller_player.c of pret/pokeruby: the text
+//  box is Emerald's, but the menus are windows in the frame that the player
+//  chose, and their cursor is a red outline around the word, 16 pixels high
+//  (src/menu_cursor.c).
+
+//  The outline, (255,99,90) or paler where a picture is soft.
+bool is_outline(const Rgb& c){
+    return c.r >= 190 && c.r - c.g >= 55 && c.r - c.b >= 55;
+}
+bool is_not_white(const Rgb& c){
+    return c.low() <= 205;
+}
+//  White, or a little red from the outline in the next row.
+bool is_white_at_outline(const Rgb& c){
+    return is_window_white(c) || (c.r >= 215 && c.low() >= 130 && std::abs(c.g - c.b) <= 40);
+}
+//  graphics/interface/status_screen.pal: (82,82,197) under the list and around
+//  it, (189,173,238) around the picture.
+bool is_ruby_list_blue(const Rgb& c){
+    return c.b >= 150 && c.r <= 135 && c.g <= 135 && c.b - c.r >= 60;
+}
+bool is_ruby_list_violet(const Rgb& c){
+    return c.b >= 200 && c.r >= 150 && c.r <= 225 && c.g >= 135 && c.g <= 210 && c.b - c.g >= 25;
+}
+
+//  Which of some words has the outline around it. "x", "y": where the word
+//  begins, "width": of the outline.
+int find_outline(const GbaPicture& picture, const std::vector<Area>& words){
+    int best = -1;
+    for (size_t c = 0; c < words.size(); c++){
+        const Area& word = words[c];
+        //  Without the round corners: above, under, left and right.
+        const double lines[] = {
+            picture.share({word.x + 1, word.y, word.width - 2, 1}, is_outline),
+            picture.share({word.x + 1, word.y + 15, word.width - 2, 1}, is_outline),
+            picture.share({word.x - 1, word.y + 2, 1, 12}, is_outline),
+            picture.share({word.x + word.width, word.y + 2, 1, 12}, is_outline),
+        };
+        if (*std::min_element(lines, lines + 4) < 0.8){
+            continue;
+        }
+        if (best >= 0){
+            return -1;
+        }
+        best = (int)c;
+    }
+    return best;
+}
+
+//  The digits of these games by the pixels that tell them apart: no two have
+//  less than two of those different.
+struct DigitShapes{
+    int width;
+    int height;
+    int pixels[10][2];
+    const char* digits[10];     //  '#': dark
+};
+//  -1: no digit. An empty place sets "empty".
+int find_digit(const GbaPicture& picture, const DigitShapes& shapes, int left, int top, bool& empty){
+    empty = picture.count({(double)left, (double)top, (double)shapes.width, (double)shapes.height}, is_dark) == 0;
+    std::string found;
+    for (const auto& pixel : shapes.pixels){
+        found += is_dark(picture.pixel(left + pixel[0], top + pixel[1])) ? '#' : '.';
+    }
+    for (int c = 0; c < 10; c++){
+        if (found == shapes.digits[c]){
+            return c;
+        }
+    }
+    return -1;
+}
+//  The small ones of the health boxes, and those of the texts.
+constexpr DigitShapes BOX_DIGITS{
+    4, 7,
+    {{0, 2}, {3, 1}, {0, 5}, {0, 3}, {3, 2}, {0, 4}, {3, 3}, {2, 3}, {3, 4}, {3, 6}},
+    {
+        ".#..#.#.#.", ".......#.#", ".##.#..#.#", ".##.#..##.", "#.##.#.#..",
+        "#.##...##.", "####.#.##.", ".#..#..#..", "###.##.##.", "###.#.###.",
+    },
+};
+constexpr DigitShapes TEXT_DIGITS{
+    5, 11,
+    {{2, 5}, {0, 3}, {4, 5}, {3, 7}, {4, 8}, {0, 10}, {0, 8}, {1, 0}, {2, 2}, {0, 0}},
+    {
+        "..#.#.....", "#......##.", ".#...#.#..", "#...#..#..", ".#.##.#...",
+        ".##.#..#.#", ".##.#.##..", ".......#.#", "##..#.##..", "###.#..#..",
+    },
+};
+//  UpdateLvlInHealthbox(): ":" and up to two digits of 5 pixels each from the
+//  left ("Lv" belongs to the picture of the box), 100 without the ":".
+//  "left": where the ":" is.
+int read_ruby_box_level(const GbaPicture& picture, int left, int top){
+    int level = 0;
+    int digits = 0;
+    bool empty = false;
+    for (int c = 0; c < 2; c++){
+        const int digit = find_digit(picture, BOX_DIGITS, left + 4 + 5 * c, top, empty);
+        if (digit < 0){
+            if (!empty){
+                return 0;
+            }
+            break;
+        }
+        level = level * 10 + digit;
+        digits++;
+    }
+    const int first = find_digit(picture, BOX_DIGITS, left - 1, top, empty);
+    if (first == 1){
+        return digits == 2 && level == 0 ? 100 : 0;
+    }
+    auto dark = [&](int y){ return is_dark(picture.pixel(left, top + y)) && is_dark(picture.pixel(left + 1, top + y)); };
+    const bool colon = dark(1) && dark(5) && !is_dark(picture.pixel(left, top + 3)) && !is_dark(picture.pixel(left + 1, top + 3));
+    return colon && digits > 0 && level > 0 && (digits == 1 || level >= 10) ? level : 0;
+}
+
+//  read_picture() where the two differ from Emerald: the bottom of the screen
+//  is not black there. True: "ret" is what it is.
+bool read_ruby_picture(const GbaPicture& picture, Picture& ret){
+    //  The text box above and under the letters. The menus begin right of x 136.
+    auto rows = [&](double left, double width, bool (*test)(const Rgb&), double least){
+        return picture.share({left, 119, width, 1}, test) >= least && picture.share({left, 152, width, 1}, test) >= least;
+    };
+    //  In a window with the player's frame only these two rows are white with
+    //  each of the 20 frames (graphics/text_window), and the outline is next to them.
+    const double WHITE = 0.85;
+
+    if (rows(10, 106, is_teal, 0.9)){
+        if (rows(148, 80, is_teal, 0.9)){
+            ret.screen = Screen::TEXT;
+            ret.arrow = picture.count({16, 120, 206, 32}, is_arrow_red) >= 4;
+            //  sub_8023A80(): a window at tiles (24, 8) to (29, 13), "Yes" and "No"
+            //  from x 200 on.
+            if (picture.share({223, 74, 7, 12}, is_window_white) >= 0.95 && picture.share({223, 90, 7, 12}, is_window_white) >= 0.95 &&
+                picture.count({200, 73, 20, 14}, is_dark) >= 8 && picture.count({200, 89, 20, 14}, is_dark) >= 8
+            ){
+                ret.screen = Screen::YES_NO;
+                ret.cursor = find_outline(picture, {{200, 72, 32, 16}, {200, 88, 32, 16}});
+                return true;
+            }
+            //  atk6C_drawlvlupbox(): a window at tiles (11, 0) to (29, 7), over the
+            //  foe's health box: three lines from y 8 on, white between them.
+            if (picture.share({97, 22, 134, 2}, is_window_white) >= 0.95 && picture.share({97, 38, 134, 2}, is_window_white) >= 0.95 &&
+                picture.share({97, 54, 134, 2}, is_window_white) >= 0.95 && picture.count({96, 8, 48, 14}, is_dark) >= 30 &&
+                picture.count({96, 24, 48, 14}, is_dark) >= 30 && picture.count({96, 40, 48, 14}, is_dark) >= 30
+            ){
+                ret.screen = Screen::STATS;
+            }
+            return true;
+        }
+        //  The menu at tiles (17, 14) to (29, 19).
+        if (rows(142, 92, is_white_at_outline, WHITE)){
+            ret.screen = Screen::ACTION_MENU;
+            ret.cursor = find_outline(picture, {{144, 120, 42, 16}, {190, 120, 42, 16}, {144, 136, 42, 16}, {190, 136, 42, 16}});
+        }
+        return true;
+    }
+
+    //  The moves at tiles (0, 14) to (21, 19), PP and type at (22, 14) to (29, 19):
+    //  between them a line of the frame, elsewhere for each frame.
+    if (rows(8, 160, is_white_at_outline, WHITE) && rows(184, 48, is_window_white, WHITE) &&
+        picture.count({184, 120, 16, 16}, is_dark) >= 15
+    ){
+        for (int x = 170; x <= 181; x++){
+            if (picture.share({(double)x, 118, 1, 36}, is_not_white) >= 0.9){
+                ret.screen = Screen::FIGHT_MENU;
+                ret.cursor = find_outline(picture, {{8, 120, 72, 16}, {88, 120, 72, 16}, {8, 136, 72, 16}, {88, 136, 72, 16}});
+                return true;
+            }
+        }
+    }
+
+    //  The summary: the blue left and right of the new move and its cursor, the
+    //  violet above the picture.
+    if (picture.share({82, 98, 3, 13}, is_ruby_list_blue) >= 0.9 && picture.share({235, 98, 4, 13}, is_ruby_list_blue) >= 0.9 &&
+        picture.share({4, 20, 72, 10}, is_ruby_list_violet) >= 0.9
+    ){
+        ret.screen = Screen::MOVE_LIST;
+        for (int slot = 0; slot < 5; slot++){
+            const double top = 32 + 16 * slot;
+            if (picture.share({88, top, 144, 2}, is_list_frame) >= 0.8 && picture.share({88, top + 14, 144, 2}, is_list_frame) >= 0.8){
+                ret.cursor = slot;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+
 struct LettersPlace{
     Area area;
     bool (*test)(const Rgb&);
@@ -328,7 +520,24 @@ Area arrow_at(const GbaPicture& picture, Letters what, const LettersPlace& place
     const bool text = what == Letters::BATTLE_TEXT || what == Letters::WHITE_BOX_TEXT;
     return text ? picture.arrow(place.area) : Area{0, 0, 0, 0};
 }
-LettersPlace letters_place(Letters what){
+LettersPlace letters_place(Letters what, StoryGame game){
+    if (game == StoryGame::RUBY_SAPPHIRE){
+        switch (what){
+        //  The outline of the cursor is no dark color.
+        case Letters::MOVE_1:       return {{8, 121, 72, 14}, is_dark};
+        case Letters::MOVE_2:       return {{88, 121, 72, 14}, is_dark};
+        case Letters::MOVE_3:       return {{8, 137, 72, 14}, is_dark};
+        case Letters::MOVE_4:       return {{88, 137, 72, 14}, is_dark};
+        //  From tile (15, 4) on: it is white left and right of the names.
+        case Letters::LIST_1:       return {{120, 34, 72, 12}, is_list_letter};
+        case Letters::LIST_2:       return {{120, 50, 72, 12}, is_list_letter};
+        case Letters::LIST_3:       return {{120, 66, 72, 12}, is_list_letter};
+        case Letters::LIST_4:       return {{120, 82, 72, 12}, is_list_letter};
+        case Letters::LIST_5:       return {{120, 98, 72, 12}, is_list_letter};
+        default:
+            break;
+        }
+    }
     switch (what){
     case Letters::BATTLE_TEXT:      return {{16, 120, 208, 32}, is_letter_white};
     case Letters::WHITE_BOX_TEXT:   return {{8, 120, 224, 32}, is_dark};
@@ -373,7 +582,7 @@ const char* screen_name(Screen screen){
     return "";
 }
 
-Picture read_picture(const ImageViewRGB32& frame){
+Picture read_picture(const ImageViewRGB32& frame, StoryGame game){
     Picture ret;
     const GbaPicture picture(frame);
     if (!picture.usable()){
@@ -393,21 +602,32 @@ Picture read_picture(const ImageViewRGB32& frame){
         ret.screen = Screen::BLACK;
         return ret;
     }
+    const bool ruby = game == StoryGame::RUBY_SAPPHIRE;
+    if (ruby && read_ruby_picture(picture, ret)){
+        return ret;
+    }
 
     //  The rows of the box above and under the letters: 118 to 120, 152 and 153.
     auto rows = [&](double left, double width, bool (*test)(const Rgb&)){
         return picture.share({left, 118, width, 3}, test) >= 0.9 && picture.share({left, 152, width, 2}, test) >= 0.9;
     };
 
-    if (rows(10, 106, is_teal)){
+    //  The menus are windows in the frame that the player chose. Inside of it,
+    //  above and under the letters, they are white with each of the 20 frames.
+    auto window_rows = [&](double left, double width){
+        return picture.share({left, 120, width, 1}, is_window_white) >= 0.9 &&
+            picture.share({left, 151, width, 1}, is_window_white) >= 0.9;
+    };
+
+    if (!ruby && rows(10, 106, is_teal)){
         if (rows(148, 80, is_teal)){
             ret.screen = Screen::TEXT;
             ret.arrow = picture.count({16, 120, 206, 32}, is_arrow_red) >= 4;
             //  HandleBattleWindow(YESNOBOX_X_Y), B_WIN_YESNO: "Yes" and "No"
             //  end before x 226. All white without words is the flash at the end
             //  of an evolution (EvolutionSparkles_SprayAndFlash).
-            if (picture.share({228, 70, 5, 35}, is_window_white) >= 0.95 &&
-                picture.share({199, 104, 34, 2}, is_window_white) >= 0.95 &&
+            if (picture.share({227, 72, 4, 32}, is_window_white) >= 0.95 &&
+                picture.share({201, 88, 30, 2}, is_window_white) >= 0.95 &&
                 picture.count({208, 73, 18, 15}, is_dark) >= 8 && picture.count({208, 89, 18, 15}, is_dark) >= 8
             ){
                 ret.screen = Screen::YES_NO;
@@ -416,30 +636,37 @@ Picture read_picture(const ImageViewRGB32& frame){
             return ret;
         }
         //  B_WIN_ACTION_MENU: the prompt left, the menu right.
-        if (rows(128, 105, is_window_white)){
+        if (window_rows(128, 105)){
             ret.screen = Screen::ACTION_MENU;
             ret.cursor = find_cursor(picture, {{128, 120, 7, 16}, {184, 120, 7, 16}, {128, 136, 7, 16}, {184, 136, 7, 16}});
             return ret;
         }
         //  Cmd_drawlvlupbox: a window over the right end of the text box. The
-        //  names of the stats end before x 196, the numbers begin at 208.
-        if (picture.share({196, 63, 11, 90}, is_window_white) >= 0.95 && picture.share({232, 63, 2, 90}, is_window_white) >= 0.95){
+        //  names of the stats end before x 194, the numbers begin at 208. Between
+        //  the lines it is white over its whole width.
+        if (picture.share({196, 64, 11, 88}, is_window_white) >= 0.95 &&
+            picture.share({153, 78, 78, 3}, is_window_white) >= 0.95 && picture.share({153, 138, 78, 3}, is_window_white) >= 0.95
+        ){
             ret.screen = Screen::STATS;
             return ret;
         }
         return ret;
     }
 
-    if (rows(8, 144, is_window_white) && rows(168, 65, is_window_white) &&
-        picture.share({159, 118, 2, 36}, is_dark) >= 0.9
-    ){
-        ret.screen = Screen::FIGHT_MENU;
-        ret.cursor = find_cursor(picture, {{8, 120, 7, 16}, {80, 120, 7, 16}, {8, 136, 7, 16}, {80, 136, 7, 16}});
-        return ret;
+    //  Between the moves and the PP a line of the frame, elsewhere for each frame.
+    //  "TYPE/" is always dark, "PP" is not.
+    if (!ruby && window_rows(8, 144) && window_rows(168, 64) && picture.count({168, 137, 24, 14}, is_dark) >= 20){
+        for (int x = 152; x < 168; x++){
+            if (picture.share({(double)x, 118, 1, 36}, is_not_white) >= 0.9){
+                ret.screen = Screen::FIGHT_MENU;
+                ret.cursor = find_cursor(picture, {{8, 120, 7, 16}, {80, 120, 7, 16}, {8, 136, 7, 16}, {80, 136, 7, 16}});
+                return ret;
+            }
+        }
     }
 
     //  The summary: the dark blue under the list, the green around the picture.
-    if (picture.share({86, 152, 148, 5}, is_list_blue) >= 0.9 && picture.share({5, 22, 70, 6}, is_list_green) >= 0.9){
+    if (!ruby && picture.share({86, 152, 148, 5}, is_list_blue) >= 0.9 && picture.share({5, 22, 70, 6}, is_list_green) >= 0.9){
         ret.screen = Screen::MOVE_LIST;
         for (int slot = 0; slot < 5; slot++){
             const double top = 32 + 16 * slot;
@@ -458,6 +685,16 @@ Picture read_picture(const ImageViewRGB32& frame){
     ){
         ret.screen = Screen::WHITE_TEXT;
         ret.arrow = picture.count({8, 120, 224, 32}, is_arrow_red) >= 4;
+        if (ruby){
+            //  DisplayYesNoMenu(20, 8): "YES" and "NO" from x 168 on.
+            if (picture.share({196, 74, 10, 12}, is_window_white) >= 0.95 && picture.share({196, 90, 10, 12}, is_window_white) >= 0.95 &&
+                picture.count({168, 73, 22, 14}, is_dark) >= 8 && picture.count({168, 89, 22, 14}, is_dark) >= 8
+            ){
+                ret.screen = Screen::WHITE_YES_NO;
+                ret.cursor = find_outline(picture, {{168, 72, 40, 16}, {168, 88, 40, 16}});
+            }
+            return ret;
+        }
         //  sPartyMenuYesNoWindowTemplate, sYesNo_WindowTemplates: tiles 21 to
         //  25, 9 to 12. The cursor is a letter there.
         if (picture.share({198, 72, 9, 32}, is_window_white) >= 0.95 && picture.share({168, 72, 40, 1}, is_window_white) >= 0.95){
@@ -481,14 +718,20 @@ double read_own_hp(const ImageViewRGB32& frame){
     const int drop = own_box_drop(picture);
     return drop < 0 ? -1 : read_bar(picture, 174, 91 + drop);
 }
-int read_foe_level(const ImageViewRGB32& frame){
+int read_foe_level(const ImageViewRGB32& frame, StoryGame game){
     const GbaPicture picture(frame);
-    return is_foe_box(picture) ? read_box_level(picture, 76, 21) : 0;
+    if (!is_foe_box(picture)){
+        return 0;
+    }
+    return game == StoryGame::EMERALD ? read_box_level(picture, 76, 21) : read_ruby_box_level(picture, 85, 22);
 }
-int read_own_level(const ImageViewRGB32& frame){
+int read_own_level(const ImageViewRGB32& frame, StoryGame game){
     const GbaPicture picture(frame);
     const int drop = own_box_drop(picture);
-    return drop < 0 ? 0 : read_box_level(picture, 198, 79 + drop);
+    if (drop < 0){
+        return 0;
+    }
+    return game == StoryGame::EMERALD ? read_box_level(picture, 198, 79 + drop) : read_ruby_box_level(picture, 207, 80 + drop);
 }
 
 
@@ -545,24 +788,83 @@ int pp_from_color(PpColor color, int max_pp, int left){
     }
     return std::clamp(left, std::min(low, high), high);
 }
+bool read_pp_numbers(const ImageViewRGB32& frame, int& left, int& max_pp){
+    const GbaPicture picture(frame);
+    if (!picture.usable()){
+        return false;
+    }
+    //  MoveSelectionDisplayPpNumber(): "PP", then two digits, "/" and two digits from x 202 on, 6
+    //  pixels each. A number below 10 has nothing before it.
+    auto number = [&](int x, int& value){
+        bool empty = false;
+        const int tens = find_digit(picture, TEXT_DIGITS, x, 122, empty);
+        if (tens < 0 && !empty){
+            return false;
+        }
+        const int ones = find_digit(picture, TEXT_DIGITS, x + 6, 122, empty);
+        value = 10 * std::max(tens, 0) + ones;
+        return ones >= 0 && tens != 0;
+    };
+    int a = 0;
+    int b = 0;
+    if (!number(202, a) || !number(220, b) || b == 0 || a > b){
+        return false;
+    }
+    left = a;
+    max_pp = b;
+    return true;
+}
 
 
-ImageRGB32 letters_picture(const ImageViewRGB32& frame, Letters what){
-    const LettersPlace place = letters_place(what);
+int read_start_menu_row(const ImageViewRGB32& frame){
+    const GbaPicture picture(frame);
+    if (!picture.usable()){
+        return -1;
+    }
+    //  start_menu.c, InitStartMenuMultistep(): the words begin at tile (23, 2),
+    //  the outline is 6 tiles wide. Eight lines at most.
+    std::vector<Area> lines;
+    for (int row = 0; row < 8; row++){
+        lines.emplace_back(Area{184, 16.0 + 16 * row, 48, 16});
+    }
+    return find_outline(picture, lines);
+}
+int read_start_menu_lines(const ImageViewRGB32& frame){
+    const GbaPicture picture(frame);
+    if (!picture.usable()){
+        return 0;
+    }
+    //  Dark letters in each line, and white under the last one, where a longer
+    //  menu has the letters of its next line.
+    for (int lines = 0; lines <= 8; lines++){
+        const double top = 16.0 + 16 * lines;
+        if (picture.share({185, top + 2, 46, 4}, is_window_white) >= 0.97){
+            return lines >= 5 ? lines : 0;
+        }
+        if (picture.count({184, top + 1, 48, 14}, is_dark) < 15){
+            return 0;
+        }
+    }
+    return 0;
+}
+
+
+ImageRGB32 letters_picture(const ImageViewRGB32& frame, Letters what, StoryGame game){
+    const LettersPlace place = letters_place(what, game);
     const GbaPicture picture(frame);
     return picture.letters(place.area, place.test, arrow_at(picture, what, place));
 }
-std::vector<uint8_t> letters_look(const ImageViewRGB32& frame, Letters what){
-    const LettersPlace place = letters_place(what);
+std::vector<uint8_t> letters_look(const ImageViewRGB32& frame, Letters what, StoryGame game){
+    const LettersPlace place = letters_place(what, game);
     const GbaPicture picture(frame);
     return picture.usable() ? picture.look(place.area, place.test, arrow_at(picture, what, place)) : std::vector<uint8_t>();
 }
-std::string read_letters(const ImageViewRGB32& frame, Letters what){
+std::string read_letters(const ImageViewRGB32& frame, Letters what, StoryGame game){
     const GbaPicture picture(frame);
     if (!picture.usable()){
         return std::string();
     }
-    const LettersPlace place = letters_place(what);
+    const LettersPlace place = letters_place(what, game);
     return PokemonFRLG::read_story_letters(
         Language::English, picture.letters(place.area, place.test, arrow_at(picture, what, place)), picture.scale()
     );
@@ -1126,10 +1428,11 @@ class StoryTextPlayer{
 public:
     StoryTextPlayer(
         ConsoleHandle& console, ProControllerContext& context,
-        const std::string& starter, StoryBattleMemory& memory, int level
+        const std::string& starter, StoryBattleMemory& memory, int level, StoryGame game
     )
         : m_console(console)
         , m_context(context)
+        , m_game(game)
         , m_starter(starter)
         , m_memory(memory)
         , m_level(level)
@@ -1188,7 +1491,7 @@ protected:
         const WallClock end = current_time() + time;
         while (current_time() < end){
             VideoSnapshot frame = snapshot();
-            if (StoryBattleScreen::read_picture(*frame.frame).screen != screen){
+            if (StoryBattleScreen::read_picture(*frame.frame, m_game).screen != screen){
                 return true;
             }
             wait(60ms);
@@ -1202,7 +1505,7 @@ protected:
     //  read: m_message, m_text.
     bool read_new_text(const ImageViewRGB32& frame, bool white_box){
         const Letters place = white_box ? Letters::WHITE_BOX_TEXT : Letters::BATTLE_TEXT;
-        std::vector<uint8_t> look = StoryBattleScreen::letters_look(frame, place);
+        std::vector<uint8_t> look = StoryBattleScreen::letters_look(frame, place, m_game);
         const WallClock now = current_time();
         const size_t change = differences(look, m_look);
         m_look = std::move(look);
@@ -1233,7 +1536,7 @@ protected:
             m_message = Message();
             return false;
         }
-        m_text = StoryBattleScreen::read_letters(frame, place);
+        m_text = StoryBattleScreen::read_letters(frame, place, m_game);
         m_message = StoryBattleText::understand(m_text, m_own);
         log("Text: " + m_text);
         return true;
@@ -1268,7 +1571,7 @@ protected:
         const int want = yes ? 0 : 1;
         for (int attempt = 0; attempt < 20; attempt++){
             VideoSnapshot frame = snapshot();
-            const Picture picture = StoryBattleScreen::read_picture(*frame.frame);
+            const Picture picture = StoryBattleScreen::read_picture(*frame.frame, m_game);
             if (picture.screen != Screen::YES_NO && picture.screen != Screen::WHITE_YES_NO){
                 return;
             }
@@ -1393,7 +1696,7 @@ protected:
         bool read = false;
         for (int attempt = 0; attempt < 4 && !read; attempt++){
             VideoSnapshot frame = snapshot();
-            if (StoryBattleScreen::read_picture(*frame.frame).screen != Screen::MOVE_LIST){
+            if (StoryBattleScreen::read_picture(*frame.frame, m_game).screen != Screen::MOVE_LIST){
                 return;
             }
             read = true;
@@ -1401,13 +1704,13 @@ protected:
             for (int c = 0; c < 4; c++){
                 if (names[c].empty()){
                     names[c] = StoryBattleText::closest_move(
-                        StoryBattleScreen::read_letters(*frame.frame, PLACES[c]), likely_moves()
+                        StoryBattleScreen::read_letters(*frame.frame, PLACES[c], m_game), likely_moves()
                     );
                 }
                 read &= !names[c].empty();
             }
             const std::string fresh = StoryBattleText::closest_move(
-                StoryBattleScreen::read_letters(*frame.frame, Letters::LIST_5), likely_moves()
+                StoryBattleScreen::read_letters(*frame.frame, Letters::LIST_5, m_game), likely_moves()
             );
             if (!fresh.empty() && fresh != m_offer){
                 log("The list says that the new move is " + fresh + ".", COLOR_ORANGE);
@@ -1460,7 +1763,7 @@ protected:
         int unseen = 0;
         for (int attempt = 0; attempt < 60; attempt++){
             VideoSnapshot frame = snapshot();
-            const Picture picture = StoryBattleScreen::read_picture(*frame.frame);
+            const Picture picture = StoryBattleScreen::read_picture(*frame.frame, m_game);
             if (picture.screen != Screen::MOVE_LIST){
                 if (m_forget >= 0){
                     return;
@@ -1531,6 +1834,7 @@ protected:
 protected:
     ConsoleHandle& m_console;
     ProControllerContext& m_context;
+    const StoryGame m_game;
     const std::string m_starter;
     StoryBattleMemory& m_memory;
     int m_level;
@@ -1565,7 +1869,7 @@ public:
         const StoryBattleSettings& settings, StoryBattleMemory& memory,
         const std::function<void(int level)>& level_changed
     )
-        : StoryTextPlayer(console, context, settings.starter, memory, settings.level)
+        : StoryTextPlayer(console, context, settings.starter, memory, settings.level, settings.game)
         , m_settings(settings)
         , m_level_changed(level_changed)
         , m_flee(settings.run_from_wild)
@@ -1592,7 +1896,7 @@ public:
         while (!m_over){
             VideoSnapshot snap = snapshot();
             const ImageViewRGB32 frame = *snap.frame;
-            const Picture picture = StoryBattleScreen::read_picture(frame);
+            const Picture picture = StoryBattleScreen::read_picture(frame, m_game);
             const WallClock now = current_time();
             if (picture.screen != m_screen){
                 m_screen = picture.screen;
@@ -1870,7 +2174,7 @@ private:
     void count_level(const ImageViewRGB32& frame, bool complete){
         const int next = std::min(m_level + 1, 100);
         const int read = m_message.kind == Kind::LEVEL_UP ? m_message.number : 0;
-        const int box = StoryBattleScreen::read_own_level(frame);
+        const int box = StoryBattleScreen::read_own_level(frame, m_game);
         const bool clear = box > 0 ? box == next || box == read : read == next;
         if (!clear && !complete){
             return;
@@ -1974,7 +2278,7 @@ private:
     bool choose(Screen menu, int place){
         for (int attempt = 0; attempt < 16; attempt++){
             VideoSnapshot frame = snapshot();
-            const Picture picture = StoryBattleScreen::read_picture(*frame.frame);
+            const Picture picture = StoryBattleScreen::read_picture(*frame.frame, m_game);
             if (picture.screen != menu){
                 return false;
             }
@@ -2030,9 +2334,9 @@ private:
         look_at_own_hp(frame);
         check_own_level(frame);
 
-        const std::vector<uint8_t> look = StoryBattleScreen::letters_look(frame, Letters::FOE_NAME);
+        const std::vector<uint8_t> look = StoryBattleScreen::letters_look(frame, Letters::FOE_NAME, m_game);
         if (differences(look, m_foe_look) > 6){
-            const std::string read = StoryBattleScreen::read_letters(frame, Letters::FOE_NAME);
+            const std::string read = StoryBattleScreen::read_letters(frame, Letters::FOE_NAME, m_game);
             const std::string name = StoryBattleText::closest_species(read);
             const bool was_read = !m_foe_look.empty();
             if (name.empty()){
@@ -2051,9 +2355,9 @@ private:
                 m_foe_name = name;
             }
             m_foe_look = look;
-            int level = StoryBattleScreen::read_foe_level(frame);
+            int level = StoryBattleScreen::read_foe_level(frame, m_game);
             if (level == 0){
-                level = StoryBattleText::read_level(StoryBattleScreen::read_letters(frame, Letters::FOE_LEVEL));
+                level = StoryBattleText::read_level(StoryBattleScreen::read_letters(frame, Letters::FOE_LEVEL, m_game));
             }
             if (level >= 2 && level <= 100){
                 m_foe_level = level;
@@ -2112,12 +2416,12 @@ private:
         if (m_level_checked){
             return;
         }
-        int level = StoryBattleScreen::read_own_level(frame);
+        int level = StoryBattleScreen::read_own_level(frame, m_game);
         if (level > 0){
             if (level != m_level){
                 wait(120ms);
                 VideoSnapshot again = snapshot();
-                if (StoryBattleScreen::read_own_level(*again.frame) != level){
+                if (StoryBattleScreen::read_own_level(*again.frame, m_game) != level){
                     return;
                 }
                 correct_level(level);
@@ -2129,7 +2433,7 @@ private:
         if (GlobalSettings::instance().OCR_LIBRARY != OcrLibrary::PADDLE_OCR){
             return;
         }
-        level = StoryBattleText::read_level(StoryBattleScreen::read_letters(frame, Letters::OWN_LEVEL));
+        level = StoryBattleText::read_level(StoryBattleScreen::read_letters(frame, Letters::OWN_LEVEL, m_game));
         if (level < 2 || level > 100){
             return;
         }
@@ -2147,7 +2451,7 @@ private:
     //  The same while a text is shown: one about a new level was not understood.
     //  In two texts, as the box is a moment ahead of the words.
     void look_at_own_level(const ImageViewRGB32& frame){
-        const int level = StoryBattleScreen::read_own_level(frame);
+        const int level = StoryBattleScreen::read_own_level(frame, m_game);
         if (level > 0 && level != m_level && level == m_other_level){
             correct_level(level);
         }
@@ -2166,14 +2470,14 @@ private:
             read_any_name(frame);
             return;
         }
-        const std::string name = StoryBattleText::sure_starter(StoryBattleScreen::read_letters(frame, Letters::OWN_NAME));
+        const std::string name = StoryBattleText::sure_starter(StoryBattleScreen::read_letters(frame, Letters::OWN_NAME, m_game));
         if (name.empty()){
             return;
         }
         if (std::find(m_own.begin(), m_own.end(), name) == m_own.end()){
             wait(200ms);
             VideoSnapshot again = snapshot();
-            if (StoryBattleText::sure_starter(StoryBattleScreen::read_letters(*again.frame, Letters::OWN_NAME)) != name){
+            if (StoryBattleText::sure_starter(StoryBattleScreen::read_letters(*again.frame, Letters::OWN_NAME, m_game)) != name){
                 return;
             }
             log("The lead is " + name + ", not of the family of " + m_starter + ".", COLOR_RED);
@@ -2186,7 +2490,7 @@ private:
     //  The name of any Pokemon: its species, or a nickname, which is still the
     //  name that the texts have.
     void read_any_name(const ImageViewRGB32& frame){
-        const std::string read = StoryBattleScreen::read_letters(frame, Letters::OWN_NAME);
+        const std::string read = StoryBattleScreen::read_letters(frame, Letters::OWN_NAME, m_game);
         const std::string name = StoryBattleText::closest_species(read);
         m_own.clear();
         for (const std::string& own : {name, read}){
@@ -2214,7 +2518,7 @@ private:
         std::vector<uint8_t> look;
         std::vector<uint8_t> parts[4];
         for (int c = 0; c < 4; c++){
-            parts[c] = StoryBattleScreen::letters_look(frame, PLACES[c]);
+            parts[c] = StoryBattleScreen::letters_look(frame, PLACES[c], m_game);
             look.insert(look.end(), parts[c].begin(), parts[c].end());
         }
         if (m_memory.moves_read && differences(look, m_memory.look) <= 8){
@@ -2227,7 +2531,7 @@ private:
             if (std::count(parts[c].begin(), parts[c].end(), (uint8_t)1) < 12){
                 continue;
             }
-            const std::string read = StoryBattleScreen::read_letters(frame, PLACES[c]);
+            const std::string read = StoryBattleScreen::read_letters(frame, PLACES[c], m_game);
             names[c] = StoryBattleText::closest_move(read, likely_moves());
             if (names[c].empty()){
                 log("Move " + std::to_string(c + 1) + " reads as \"" + read + "\".", COLOR_ORANGE);
@@ -2312,6 +2616,19 @@ private:
         return 0;
     }
 
+    //  Ruby and Sapphire have no colors for few PP, but the numbers can be
+    //  read. What the memory counts is out of the PP that the move has without
+    //  PP UP: more than that left counts as all of them.
+    void correct_pp(const ImageViewRGB32& frame, int slot){
+        const int move = StoryFight::find_move(m_memory.moves[slot]);
+        const int max = move < 0 ? 0 : (int)Dex::moves()[(size_t)move].pp;
+        int left = 0;
+        int max_shown = 0;
+        if (max > 0 && StoryBattleScreen::read_pp_numbers(frame, left, max_shown) && max_shown >= max){
+            m_memory.pp_used[slot] = max - std::min(left, max);
+        }
+    }
+
     void on_fight_menu(const ImageViewRGB32& first){
         if (m_flee && can_run()){
             //  A lost press: B leads from here to FIGHT / BAG / POKEMON / RUN.
@@ -2342,7 +2659,14 @@ private:
                 return;
             }
             VideoSnapshot frame = snapshot();
-            const PpColor color = StoryBattleScreen::read_pp_color(*frame.frame);
+            if (m_game == StoryGame::RUBY_SAPPHIRE){
+                correct_pp(*frame.frame, slot);
+                if (m_memory.pp_left(slot) == 0 && pick(why, share) != slot){
+                    log(m_memory.moves[slot] + " has no PP left.", COLOR_ORANGE);
+                    continue;
+                }
+            }
+            const PpColor color = m_game == StoryGame::EMERALD ? StoryBattleScreen::read_pp_color(*frame.frame) : PpColor::UNKNOWN;
             const int move = StoryFight::find_move(m_memory.moves[slot]);
             const int max = move < 0 ? 0 : (int)Dex::moves()[(size_t)move].pp;
             if (max > 0){
@@ -2488,7 +2812,7 @@ public:
         ConsoleHandle& console, ProControllerContext& context,
         const std::string& starter, StoryBattleMemory& memory, const std::string& move
     )
-        : StoryTextPlayer(console, context, starter, memory, 0)
+        : StoryTextPlayer(console, context, starter, memory, 0, StoryGame::EMERALD)
         , m_name(move)
     {}
 
@@ -2503,7 +2827,7 @@ public:
         while (true){
             VideoSnapshot snap = snapshot();
             const ImageViewRGB32 frame = *snap.frame;
-            const Picture picture = StoryBattleScreen::read_picture(frame);
+            const Picture picture = StoryBattleScreen::read_picture(frame, m_game);
             const WallClock now = current_time();
             if (picture.screen != last){
                 last = picture.screen;
