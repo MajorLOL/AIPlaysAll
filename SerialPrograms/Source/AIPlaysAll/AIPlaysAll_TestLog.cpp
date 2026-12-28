@@ -8,16 +8,22 @@
 #include <stdint.h>
 #include <string.h>
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+#include <QBuffer>
 #include <QByteArray>
+#include <QColor>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
+#include <QPainter>
+#include <QRect>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include "miniz-3.1.2/miniz.h"
@@ -114,6 +120,59 @@ void collect(
         found.picture = is_picture(suffix);
         out.push_back(std::move(found));
     }
+}
+
+//  ---- The pictures of the Pokemon GO bot. A tester puts the zip in a public
+//  issue or a chat: no name of a player goes with it.
+
+constexpr const char* GO_PICTURES = "pictures/PokemonGo/";
+
+//  Is this a picture of a screen that is there to show names: the friend list,
+//  a friend or a gift, the group of the Weekly Challenge, the search for an
+//  opponent? It stays on the computer.
+bool shows_players(const Found& file){
+    if (!file.picture || !file.zip_name.startsWith(GO_PICTURES)){
+        return false;
+    }
+    const QString name = file.zip_name.section('/', -1);
+    for (const char* start : {"g_gift", "g_friend", "g_add_friend", "g_postcard", "g_pin_", "g_send_", "g_group_screen", "g_battle_wait"}){
+        if (name.startsWith(start)){
+            return true;
+        }
+    }
+    return false;
+}
+
+//  The map has the name of the account at the bottom left, under the portrait
+//  of the trainer. Which of the pictures show the map is not known here, so
+//  all of them get a bar over that corner.
+QRect account_name_corner(const QSize& size){
+    const int height = size.height() * 8 / 100 + 1;
+    return QRect(0, size.height() - height, size.width() * 40 / 100 + 1, height);
+}
+
+//  Nothing: it cannot be read as a picture, so what it shows is not known.
+std::optional<QByteArray> without_account_name(const QByteArray& data, const QString& zip_name){
+    QImage image = QImage::fromData(data);
+    if (image.isNull()){
+        return std::nullopt;
+    }
+    if (image.format() != QImage::Format_ARGB32){
+        image = image.convertToFormat(QImage::Format_RGB32);
+    }
+    {
+        QPainter painter(&image);
+        painter.fillRect(account_name_corner(image.size()), QColor(40, 40, 40));
+    }
+    const QString suffix = zip_name.section('.', -1).toLower();
+    const bool jpeg = suffix == "jpg" || suffix == "jpeg";
+    QByteArray out;
+    QBuffer buffer(&out);
+    //  (80 for a PNG: fast rather than small, as OpenCV writes them)
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, jpeg ? "JPG" : suffix == "bmp" ? "BMP" : "PNG", jpeg ? 92 : 80)){
+        return std::nullopt;
+    }
+    return out;
 }
 
 QString with_slash(const QString& folder){
@@ -289,6 +348,15 @@ TestLogResult make_test_log(const TestLogRequest& request){
         : QString::fromStdString(USER_FILE_PATH()));
     collect(user + "PokemonGo/pictures", "pictures/PokemonGo/", pictures, false, from, found);
     collect(user + "PokemonGo", "PokemonGo/", {"json"}, false, from, found);
+    int names_left_out = 0;
+    for (auto it = found.begin(); it != found.end();){
+        if (shows_players(*it)){
+            names_left_out++;
+            it = found.erase(it);
+        }else{
+            ++it;
+        }
+    }
     //  A crash report of this run (Debug/Crash-<time>/, next to the program).
     const QStringList crash{"md", "txt", "log", "json", "dmp"};
     QStringList debug_folders{QFileInfo(base + "Debug").absoluteFilePath()};
@@ -356,10 +424,23 @@ TestLogResult make_test_log(const TestLogRequest& request){
         if (!input.open(QIODevice::ReadOnly)){
             continue;
         }
-        const QByteArray data = input.readAll();
+        QByteArray data = input.readAll();
         const bool text = !file.picture;
+        if (!text && file.zip_name.startsWith(GO_PICTURES)){
+            std::optional<QByteArray> covered = without_account_name(data, file.zip_name);
+            if (!covered.has_value()){
+                names_left_out++;
+                continue;
+            }
+            if (zip.size() + covered->size() > MAX_TOTAL_BYTES){    //  (it can be a little larger than it was)
+                left_out++;
+                continue;
+            }
+            data = std::move(*covered);
+        }
         //  A text of an error report is cleaned of what is private like the
-        //  rest; a picture is what the console showed.
+        //  rest; a picture is what the console showed (that of the phone: see
+        //  without_account_name()).
         const QByteArray body = text ? scrub_private_text(QString::fromUtf8(data)).toUtf8() : data;
         if (!zip.add(file.zip_name, body, text)){
             result.problem = "The zip could not be made.";
@@ -435,6 +516,11 @@ TestLogResult make_test_log(const TestLogRequest& request){
     if (left_out > 0){
         head << "- (" + QString::number(left_out) + " older files left out: the zip has room for " +
             QString::number(MAX_FILES) + " files and " + QString::number(MAX_TOTAL_BYTES / (1024 * 1024)) + " MB)";
+    }
+    if (names_left_out > 0){
+        head << "- (" + QString::number(names_left_out) + (names_left_out == 1 ? " picture" : " pictures") +
+            " of Pokemon GO left out, with names of players on the screen; still in the folder PokemonGo/pictures. "
+            "On the others a bar covers the name of the account)";
     }
     //  The videos that are not in it: a few by name, they are still on the
     //  computer of the tester.
@@ -704,6 +790,52 @@ int check_test_log(const QString& out, Logger& logger){
         });
         check(made.result.pictures == 2 && made.result.videos == 0 && !made.names.contains("ErrorReports/2/Video.mp4"),
               "the pictures go first, also when the video is newer");
+    }
+
+    //  ---- the pictures of the Pokemon GO bot: no name of a player
+    {
+        QDir(T).removeRecursively();
+        QImage white(600, 1000, QImage::Format_RGB32);
+        white.fill(Qt::white);
+        QByteArray png;
+        QBuffer buffer(&png);
+        bool written = buffer.open(QIODevice::WriteOnly) && white.save(&buffer, "PNG");
+        for (const char* name : {"g_map_none", "g_friend_profile", "g_add_friend_none", "g_postcard", "g_pin_failed", "g_gift_opened", "g_gifts_start", "g_send_failed", "g_group_screen", "g_battle_wait"}){
+            written = write_aged(T + "PokemonGo/pictures/" + name + ".png", png, now - 60 * 1000) && written;
+        }
+        written = write_aged(T + "PokemonGo/pictures/g_broken.png", png.left(png.size() / 2), now - 60 * 1000) && written;
+        written = write_aged(T + "ErrorDumps/g_gift_opened.png", png, now - 60 * 1000) && written;
+        written = write_aged(T + "PokemonGo/gifts_state.json", "{\"sent\":[\"JANE_DOE77\"]}", now - 60 * 1000) && written;
+        check(written, "the pictures of the phone are written");
+        TestLogRequest request;
+        request.since_msec = now - 60 * 60 * 1000;
+        request.base_folder = T;
+        request.log_file = "-";
+        request.out_folder = T + "Debug";
+        const TestLogResult result = make_test_log(request);
+        QStringList names;
+        QString report;
+        QString state;
+        check(read_zip(result.path, names, "report.md", report) && read_zip(result.path, names, "PokemonGo/gifts_state.json", state), "their zip can be read");
+        check(result.pictures == 2 && names.contains("pictures/PokemonGo/g_map_none.png") && names.contains("pictures/ErrorDumps/g_gift_opened.png"),
+              "the picture of the map is in it, and one with such a name of a console");
+        check(report.contains("(10 pictures of Pokemon GO left out"), "those with names of players are not, nor one that cannot be read: the report says so");
+        check(state == "{\"sent\":[\"<player>\"]}", "the names of the friends are out of the memory of the day");
+
+        const std::optional<QByteArray> covered = without_account_name(png, "pictures/PokemonGo/g_map_none.png");
+        const QImage after = covered.has_value() ? QImage::fromData(*covered) : QImage();
+        const QRect corner = account_name_corner(white.size());
+        bool right = after.size() == white.size();
+        for (int y = 0; right && y < after.height(); y++){
+            for (int x = 0; x < after.width(); x++){
+                if ((after.pixelColor(x, y) == QColor(Qt::white)) == corner.contains(x, y)){
+                    right = false;
+                    break;
+                }
+            }
+        }
+        check(right, "a bar covers the name of the account at the bottom left of the map, and nothing else");
+        check(corner.contains(10, 970) && corner.contains(200, 990) && !corner.contains(300, 970) && !corner.contains(10, 900), "that corner is where the map has it");
     }
 
     QDir(T).removeRecursively();

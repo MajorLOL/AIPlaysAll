@@ -33,6 +33,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QBuffer>
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
@@ -20300,6 +20301,85 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(scrub_private_text(others) == others, "and no other number is");
         }
 
+        //  The names of players of Pokemon GO (made up here), in each form that
+        //  the bot of the phone writes.
+        {
+            const QString line = "2026-12-28 10:11:12.123456 - [Program]: ";
+            const QString tick = " " + QString(QChar(0x2714));
+            const QString players = scrub_private_text(
+                line + "gifts: the profile of JANE_DOE77 is as pink as a gift, but it is the profile\r\n" +
+                line + "gifts: the tap on JANE_DOE77 opened nothing\r\n" +
+                line + "gifts: tapped JANE_DOE77 but another profile opened - going back\r\n" +
+                line + "gifts: tapped OPEN for JANE_DOE77 but the gift screen is still open\r\n" +
+                line + "gifts: tapped SEND for JANE_DOE77 but the send screen is still open\r\n" +
+                line + "gifts: the list showed a gift from JANE_DOE77, but the profile opened - no gift to open\r\n" +
+                line + "gift from JANE_DOE77 opened" + tick + "\r\n" +
+                line + "gift sent to JANE_DOE77" + tick + "\r\n" +
+                line + "gifts: the friend list is there already - no gift sent to JANE_DOE77\r\n" +
+                line + "gifts: the friendship level of JANE_DOE77 opened instead of scrolling - closing it\r\n" +
+                line + "gifts: SEND GIFT button not found on the profile of JANE_DOE77\r\n" +
+                line + "gifts: SEND button not found for JANE_DOE77\r\n" +
+                line + "cannot send a gift to JANE_DOE77 right now (icon grey) - skipping today\r\n" +
+                line + "could not send a gift to JANE_DOE77 (already sent today?)\r\n" +
+                line + "gifts: JANE_DOE77 already has a gift from you (arrow) - not visiting\r\n" +
+                line + "gifts: it went wrong with JANE_DOE77 today already - not visiting\r\n" +
+                line + "gifts: the friend list is gone after the visit to JANE_DOE77 - on the screen: 'FRIENDS / JOHN123' (see debug/g_gifts_lost.png)\r\n" +
+                line + "battle: step 1: screen is other (YOU AND JANE_DOE77 ARE NOW FOREVER FRIENDS!)\r\n" +
+                line + "battle: a screen with a green button (REMOTE TRADE WITH JANE_DOE77 CANCELED.) - tapping 'OK' at (935, 1585)\r\n" +
+                line + "battle: waiting - screen is other (= FINDING OPPONENT... JANE_DOE77 \\Y/)\r\n" +
+                line + "battle: waiting - screen is other (JOHN123 BATTLE STARTING... JANE_DOE77 WW)\r\n"
+                "{\"day\":\"2026-12-28\",\"opened\":[\"JOHN123\"],\"send_blocked\":false,\"sent\":[\"JANE_DOE77\",\"JOHN123\",\"JANE_DOE77\"]}\n"
+            );
+            checker.check(!players.contains("JANE") && !players.contains("JOHN") && players.count("<player>") == 23,
+                "the names of players of Pokemon GO are taken out of what leaves the program");
+            checker.check(
+                players.contains("gift sent to <player>" + tick + "\r\n") &&
+                players.contains("is gone after the visit to <player> - on the screen: <hidden> (see debug/g_gifts_lost.png)\r\n") &&
+                players.contains("screen is other (FINDING OPPONENT, <hidden>)\r\n") && players.contains("tapping 'OK' at (935, 1585)") &&
+                players.contains("\"opened\":[\"<player>\"],\"send_blocked\":false,\"sent\":[\"<player>\",\"<player>\",\"<player>\"]}"),
+                "and the rest of those lines stays"
+            );
+            const QString others =
+                line + "gifts: the list goes on - the next round starts 33 scrolls down\r\n" +
+                line + "gifts: the friend list is gone after opening it - on the screen: the map (see debug/g_gifts_lost.png)\r\n" +
+                line + "battle: waiting - screen is party (GREAT LEAGUE USE THIS PARTY)\r\n" +
+                line + "Mystery gift from HOME: a gift for YOU\r\n"
+                "{\"sent\":[],\"open_blocked\":false}\n";
+            checker.check(scrub_private_text(others) == others, "and lines without a player stay as they were");
+        }
+        //  The friends for a Vivillon: their names and friend codes, in the log
+        //  and in the memory of it (vivillon.json).
+        {
+            const QString line = "2026-12-28 10:11:12.123456 - [Program]: vivillon: ";
+            const QString friends = scrub_private_text(
+                line + "the postcard of JANE_DOE77 is pinned already\r\n" +
+                line + "the postcard of JANE_DOE77 is pinned\r\n" +
+                line + "the postcard of JANE_DOE77 is from New Zealand: Ocean\r\n" +
+                line + "the country of the postcard of JANE_DOE77 is not known: 'NEAR JANE'S HOUSE JOHN123' (see debug/g_postcard.png)\r\n" +
+                line + "friends who sent a postcard of Icy Snow: JANE_DOE77, JOHN123\r\n" +
+                line + "friends whose postcard can be of Icy Snow: JOHN123\r\n" +
+                "{\n    \"asked\": {\n        \"111122223333\": \"sent\",\n        \"444455556666\": \"already\"\n    },\n"
+                "    \"friends\": {\n        \"JANE_DOE77\": [\n            \"icy-snow\",\n            \"polar\"\n        ],\n"
+                "        \"JOHN123\": [\n            \"ocean\"\n        ]\n    },\n    \"pinned\": {\n        \"ocean\": 2\n    }\n}\n"
+            );
+            checker.check(!friends.contains("JANE") && !friends.contains("JOHN") && friends.count("<player>") == 6 && friends.count("<hidden>") == 3,
+                "the names of the friends for a Vivillon are taken out as well");
+            checker.check(!friends.contains("11112222") && !friends.contains("44445555") && friends.contains("\"....3333\": \"sent\"") &&
+                friends.contains("\"....6666\": \"already\""), "and of their friend codes only the last four digits stay");
+            checker.check(
+                friends.contains("the postcard of <player> is from New Zealand: Ocean\r\n") &&
+                friends.contains("is not known: <hidden> (see debug/g_postcard.png)\r\n") &&
+                friends.contains("friends who sent a postcard of Icy Snow: <hidden>\r\n") &&
+                friends.contains("\"polar\"\n        ],\n        \"<player>\": [\n            \"ocean\"\n        ]\n    },\n    \"pinned\": {\n        \"ocean\": 2\n"),
+                "and the rest of it stays"
+            );
+            const QString others =
+                line + "friend request sent to ....3333 (New Zealand)\r\n" +
+                line + "3 postcard(s) of Ocean pinned by AIPlaysAll so far.\r\n"
+                "{\"GAMES\": [\"A\"], \"friends\": {}, \"SCREEN\": [1]}\n";
+            checker.check(scrub_private_text(others) == others, "and lines without a friend stay as they were");
+        }
+
         //  A key of any form that the program keeps, as the log could have it.
         const QString own_key = "Winter/Garden+42=";
         const QString line = "GET /v1/models?key=" + QString::fromLatin1(QUrl::toPercentEncoding(own_key)) + " as " + own_key + ".";
@@ -22717,7 +22797,14 @@ int run_setup_test(QApplication& application, const QString& folder){
             write(app + "/ErrorDumps/20261204-180000-NoOverworld.png", "png");
             write(app + "/Screenshots/AutoStory/failures/20261204-180001_C1_05_BROCK.jpg", "jpg");
             write(app + "/ErrorDumps/20200101-000000-old.png", "old");
-            write(app + "/PokemonGo/pictures/g_stuck.png", "png");
+            QByteArray phone;
+            {
+                QImage screen(200, 400, QImage::Format_RGB32);
+                screen.fill(Qt::white);
+                QBuffer buffer(&phone);
+                checker.check(buffer.open(QIODevice::WriteOnly) && screen.save(&buffer, "PNG"), "a picture of the phone is made");
+            }
+            write(app + "/PokemonGo/pictures/g_stuck.png", phone);
             write(app + "/PokemonGo/gamebot_daily.json", "{}");
             //  Two error reports: one with its video, one whose video is
             //  still being written (its last part, "moov", is not there yet).
