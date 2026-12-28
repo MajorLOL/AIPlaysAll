@@ -128,6 +128,12 @@ public:
     //  second or so (for the log and the tests).
     uint64_t frames_run() const;
 
+    //  The most frames that a program that plays the game itself (Drive) ran
+    //  while somebody waited for their turn: 1, the one that ran already. In
+    //  frames and not in seconds, so also on a computer that is too busy (for
+    //  the tests).
+    uint64_t longest_wait() const;
+
     //  Runs a command line as if a client had sent it and returns the reply
     //  (for the tests; the program goes through the socket).
     std::string command(std::string_view line);
@@ -267,6 +273,10 @@ private:
     bool m_driven = false;
     //  How many wait for m_lock (Lock).
     mutable std::atomic<uint32_t> m_waiting{0};
+    //  The frames that a Drive ran, and the most of them during one wait
+    //  (m_lock).
+    std::atomic<uint64_t> m_driven_frames{0};
+    mutable uint64_t m_longest_wait = 0;
 };
 
 
