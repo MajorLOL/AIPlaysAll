@@ -512,7 +512,7 @@ int profile_swipe_y(const Nav::Lines& lines, int y){
 }
 
 //  The profile that opened is that of `name` (build 0.3.0.6: a tap on the last row opened another friend).  The name stands
-//  at the top left ('CrypticAura & Solgaleo'); nothing read there is no reason to doubt the tap.
+//  at the top left ('Friend & Buddy'); nothing read there is no reason to doubt the tap.
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name){
     static const std::set<QString> PROFILE_WORDS{"SEND", "GIFT", "TRADE", "BATTLE", "LEVEL", "FRIENDSHIP", "TOTAL", "ACTIVITY", "REMOVE", "FRIEND"};
     bool any = false;

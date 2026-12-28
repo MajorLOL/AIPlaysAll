@@ -112,6 +112,9 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   in `Mobile/tests/fixtures/` are frozen and `--mobile-test` holds `AIPlaysAll_PokemonGo*`
   to them. A change that is meant to change what the bot does changes the stories of that
   golden file by hand in the same PR, and says why.
+- **No account names of Pokémon GO:** the names of players (our own accounts, friends,
+  opponents) stay out of everything on GitHub: code, comments, golden files, commit
+  messages, PRs, issues. In a picture of the game, cover them before it is committed.
 - **A screen of Pokémon GO changed:** often a repair in `Resources/recognition/pokemon-go.json`
   is enough (raise its `number`); programs fetch it while they play, without a new build:
   [docs/RECOGNITION.md](docs/RECOGNITION.md). Then fix the code too and set the repair's `until`.
