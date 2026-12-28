@@ -151,6 +151,13 @@ private:
     // THREAD SAFETY: Only written by inference thread before setting m_pending_video=true.
     // Only read by program thread after observing m_pending_video=true.
     WallClock m_detected_time;
+
+    //  AIPlaysAll: a clip of the last seconds (AIPlaysAll_ShinyClip.h), from
+    //  process_pending(). The two below are protected as m_detected_time is.
+    //  Null: no clip (the user wants no notifications).
+    void send_clip();
+    ProgramEnvironment* m_clip_env = nullptr;
+    VideoStream* m_clip_stream = nullptr;
 };
 
 

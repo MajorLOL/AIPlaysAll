@@ -11,6 +11,8 @@
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Notification.h"
+#include "AIPlaysAll/AIPlaysAll_ClipRate.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "PokemonLZA_ShinyDetectedAction.h"
 
 namespace PokemonAutomation{
@@ -111,6 +113,7 @@ bool ShinySoundDetectedActionOption::on_shiny_sighted(
 
     if (action != ShinySoundDetectedAction::NO_NOTIFICATIONS){
         send_shiny_sighted_notification(env, stream);
+        AIPlaysAll::send_shiny_clip_once(env, stream, NOTIFICATIONS);
     }
 
     return action == ShinySoundDetectedAction::STOP_PROGRAM;
@@ -160,6 +163,7 @@ bool ShinySoundDetectedActionOption::on_shiny_sound(
 
     if (action != ShinySoundDetectedAction::NO_NOTIFICATIONS){
         send_shiny_sound_notification(env, stream, error_coefficient);
+        AIPlaysAll::send_shiny_clip_once(env, stream, NOTIFICATIONS);
     }
 
     return action == ShinySoundDetectedAction::STOP_PROGRAM;
@@ -226,6 +230,11 @@ bool ShinySoundHandler::on_shiny_sound(
         // Write timestamp to be read by process_pending() to determine whether
         // to delay video recording
         m_detected_time = now;
+        //  AIPlaysAll: the clip is made there too. Here it would keep the
+        //  program going for seconds after the shiny.
+        const bool with_clip = action != ShinySoundDetectedAction::NO_NOTIFICATIONS;
+        m_clip_env = with_clip ? &env : nullptr;
+        m_clip_stream = with_clip ? &stream : nullptr;
         // Signals to process_pending() to record video
         m_pending_video.store(true, std::memory_order_release);
     }
@@ -240,6 +249,7 @@ void ShinySoundHandler::process_pending(ProControllerContext& context){
     }
     // Need to process video recording request
     if (!m_option.TAKE_VIDEO){
+        send_clip();
         // User does not ask to take a video
         // Unlock: set m_pending_video to false to be done with video recording request
         m_pending_video.store(false, std::memory_order_release);
@@ -260,8 +270,21 @@ void ShinySoundHandler::process_pending(ProControllerContext& context){
 
     context.wait_for_all_requests();
 
+    send_clip();
+
     // Unlock: set m_pending_video to false to be done with video recording
     m_pending_video.store(false, std::memory_order_release);
+}
+
+void ShinySoundHandler::send_clip(){
+    if (m_clip_env == nullptr || m_clip_stream == nullptr){
+        return;
+    }
+    if (current_time() - m_detected_time >= AIPlaysAll::CLIP_LENGTH){
+        m_clip_stream->log("No clip of the shiny: its sound was too long ago.");
+        return;
+    }
+    AIPlaysAll::send_shiny_clip_once(*m_clip_env, *m_clip_stream, m_option.NOTIFICATIONS);
 }
 
 

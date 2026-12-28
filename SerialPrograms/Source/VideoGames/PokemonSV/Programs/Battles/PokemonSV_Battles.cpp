@@ -12,6 +12,7 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Notification.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_EncounterBotCommon.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_MainMenuDetector.h"
 #include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_DialogDetector.h"
@@ -301,6 +302,8 @@ void process_battle(
     bool is_shiny = type == OverworldBattleTracker::Detection::NEW_SHINY_BATTLE;
     if (is_shiny){
         shiny_counter++;
+        //  AIPlaysAll: before the video, while the sparkles are still in it.
+        AIPlaysAll::send_shiny_clip_once(env, stream, settings.NOTIFICATION_SHINY);
         if (settings.VIDEO_ON_SHINY){
             context.wait_for(std::chrono::seconds(3));
             pbf_press_button(context, BUTTON_CAPTURE, 2000ms, 0ms);

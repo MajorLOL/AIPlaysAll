@@ -11,6 +11,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokeballNames.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "Pokemon_Notification.h"
 
 namespace PokemonAutomation{
@@ -167,6 +168,7 @@ void send_encounter_notification(
             embeds, std::move(stats_addendum),
             screenshot, true
         );
+        AIPlaysAll::send_shiny_clip_once(env, settings_shiny);
     }else{
         send_program_notification(
             env, settings_nonshiny,
