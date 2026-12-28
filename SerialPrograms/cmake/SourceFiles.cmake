@@ -2184,6 +2184,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.h
     Source/AIPlaysAll/AIPlaysAll_Language.cpp
     Source/AIPlaysAll/AIPlaysAll_Language.h
+    Source/AIPlaysAll/AIPlaysAll_Favorites.cpp
+    Source/AIPlaysAll/AIPlaysAll_Favorites.h
     Source/AIPlaysAll/AIPlaysAll_LetGo.cpp
     Source/AIPlaysAll/AIPlaysAll_LetGo.h
     Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp

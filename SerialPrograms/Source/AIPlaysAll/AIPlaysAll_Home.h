@@ -41,6 +41,7 @@ struct HomeProgram{
     QString tag;            //  "beta", "rough", ...; empty for a regular program.
     QString tag_meaning;
     bool runs = true;       //  false: settings ("Game Settings"), nothing to start.
+    QString id;             //  What its star is kept by (AIPlaysAll_Favorites.h): it stays when the name changes.
 };
 
 

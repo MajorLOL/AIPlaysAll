@@ -506,6 +506,7 @@ void describe_all_games(
                     program.tag = QString::fromStdString(summary.tag);
                     program.tag_meaning = QString::fromStdString(summary.tag_meaning);
                     program.runs = summary.runs;
+                    program.id = QString::fromStdString(summary.identifier);
                     programs->emplace_back(std::move(program));
                 }
             }
@@ -730,6 +731,7 @@ void ProgramSelect::describe(
             program.tag = QString::fromStdString(summary.tag);
             program.tag_meaning = QString::fromStdString(summary.tag_meaning);
             program.runs = summary.runs;
+            program.id = QString::fromStdString(summary.identifier);
             programs.emplace_back(std::move(program));
             game.programs++;
         }

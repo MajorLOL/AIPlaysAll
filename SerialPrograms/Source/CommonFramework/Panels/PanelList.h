@@ -45,6 +45,7 @@ public:
         std::string tag;            //  "beta", "rough", ...; empty for a regular program.
         std::string tag_meaning;
         bool runs = true;           //  AIPlaysAll: false for settings, which have no Start.
+        std::string identifier;     //  AIPlaysAll: of its descriptor; it stays when the name changes.
     };
     std::vector<ProgramSummary> program_summaries() const;
 

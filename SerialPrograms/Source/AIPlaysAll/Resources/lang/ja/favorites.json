@@ -1,0 +1,10 @@
+{
+ "%1 is in Favorites now, at the top of the list.": "%1をお気に入りに追加しました。一覧の一番上にあります。",
+ "%1 is no longer in Favorites.": "%1をお気に入りから外しました。",
+ "Favorites": "お気に入り",
+ "Other programs": "その他のプログラム",
+ "Put it in Favorites, at the top of the list (Ctrl+D)": "お気に入りに追加して一覧の一番上に表示（Ctrl+D）",
+ "Put the program in Favorites, or take it out": "プログラムをお気に入りに追加、または外す",
+ "Take it out of Favorites (Ctrl+D)": "お気に入りから外す（Ctrl+D）",
+ "The star could not be saved.": "お気に入りを保存できませんでした。"
+}
