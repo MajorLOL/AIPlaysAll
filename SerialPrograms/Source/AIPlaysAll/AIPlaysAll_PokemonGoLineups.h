@@ -109,7 +109,8 @@ struct Own{
     QStringList fast;                                   //  the moves that it can have, or those that were read
     QStringList charged;
 };
-//  The Pokémon of a collection file.  One whose CP does not go with its level and IVs was misread, and is left out.
+//  The Pokémon of a collection file.  One whose CP does not go with its HP, or with its level and IVs, was misread, and is left out; and so is one that is
+//  not there any more.
 std::vector<Own> own_from(const QJsonObject& collection);
 
 //  A Pokémon of the party on the screen: its CP, the name that was read ("" when it was not) and the part of its HP that it has left.

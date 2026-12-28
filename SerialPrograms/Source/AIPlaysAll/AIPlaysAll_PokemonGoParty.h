@@ -79,6 +79,11 @@ std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h, int search
 //  The dark letters of a picture alone, black on white: for a second look at a list with only one tile, whose number the reader can miss.
 cv::Mat letters_only(const cv::Mat& shot);
 
+//  Is a search for one Pokémon by its name and its CP that shows none a sure thing (it is not there), or was it not typed, or not read?  "" when it is
+//  sure: the search field shows what was typed, no tile is read, and the number of Pokémon under POKÉMON is 0 (or, when that is not read, there is nothing
+//  where the first tile stands).  Else why not.  `looks`: what was read of the list, and of its dark letters alone; `search_y`: as for picker_tiles().
+QString not_sure(const cv::Mat& list, const std::vector<Nav::Lines>& looks, const QString& name, int cp, int search_y);
+
 //  The word Search in the list of the Pokémon: nothing is typed there yet.
 const Nav::Word* search_word(const Nav::Lines& lines);
 //  CANCEL at the bottom: the list of the Pokémon is open (also when a search is in its field, Nav::party_screen() asks for the word Search too).

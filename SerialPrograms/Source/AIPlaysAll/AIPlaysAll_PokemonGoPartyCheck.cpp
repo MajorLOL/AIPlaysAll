@@ -398,6 +398,11 @@ public:
     int ok_fails = 0;                           //  so many taps on the OK of the name do nothing
     bool asks_name = true;                      //  the + asks for a name (else it makes an empty card named New Party)
     int done_fails = 0;                         //  so many taps on DONE do nothing
+    int typos = 0;                              //  so many searches lose their last digit
+    bool counts = true;                         //  how many Pokémon the list shows is read
+    QString blind;                              //  the reader sees nothing of the tile of this Pokémon
+    int remade = 0;                             //  the teams were made again this often
+    int battle_teams = 0;                       //  ... and the team of the battles written
     double roll = 1.7;                          //  how much further than the finger a swipe rolls
     int trash = 0;
     int wrong_plus = 0;                         //  a + of a section that no party was to be made in
@@ -484,7 +489,18 @@ public:
     }
     Nav::Lines lines() override{
         if (dialog == "list"){
-            return fold_lines(found(), m_field);
+            //  (28 December: "TAGS POKEMON Q (0) AE < PALKIA&CP4654 C) SHOW EVOLUTIONARY LINE CANCEL")
+            std::vector<Pokemon> seen = found();
+            const QString number = QString("(%1)").arg(seen.size());
+            seen.erase(std::remove_if(seen.begin(), seen.end(), [&](const Pokemon& one){ return one.name == blind; }), seen.end());
+            Nav::Lines list = fold_lines(seen, m_field.isEmpty() ? m_field : "< " + m_field + " C)");
+            if (!m_field.isEmpty()){
+                if (counts){
+                    list.push_back(line_of({{"Q", 0.68}, {number, 0.727}}, 0.103));
+                }
+                list.push_back(line_of({{"SHOW EVOLUTIONARY LINE", 0.45}}, 0.531));
+            }
+            return list;
         }
         Nav::Lines out{line_of({{"BATTLE", 0.297}, {"PARTY", 0.704}}, 0.068)};
         if (dialog == "name"){
@@ -531,6 +547,30 @@ public:
     }
     QJsonObject load_teams() override{
         return teams;
+    }
+    //  The first three of each league in the collection that are there and were read well (under the cap of the Great League, or over it).
+    void make_teams(const QJsonObject& from) override{
+        remade++;
+        QJsonObject ready;
+        for (const QJsonValue& league : from.value("leagues").toArray()){
+            const QString title = league.toObject().value("title").toString();
+            QJsonArray team;
+            for (const QJsonValue& v : from.value("mons").toArray()){
+                const QJsonObject m = v.toObject();
+                const int cp = m.value("cp").toInt();
+                if (team.size() < 3 && (cp <= 1500) == title.contains("Great") && Collection::well_read(m) && !Collection::is_gone(m)){
+                    team.append(QJsonObject{{"mon", m}, {"eval", QJsonObject{{"cp", cp}, {"evolve", false}}}});
+                }
+            }
+            ready[title] = QJsonObject{{"team", team}};
+        }
+        teams["leagues"] = from.value("leagues");
+        teams["teams"] = ready;
+        teams["ready"] = ready;
+    }
+    bool write_battle_team(const QJsonObject&) override{
+        battle_teams++;
+        return true;
     }
     void touch(int x, int y) override{
         if (map){
@@ -636,6 +676,10 @@ public:
         const QRegularExpressionMatch m = typed.match(line);
         if (m.hasMatch() && m_typing){
             m_field += m.captured(1);
+            if (dialog == "list" && typos > 0){
+                typos--;
+                m_field.chop(1);
+            }
         }else if (line.startsWith("input keyevent 123") && m_typing){
             m_field.chop(line.count(" 67"));
         }else if (line == "input keyevent 66" && dialog == "name"){
@@ -694,6 +738,11 @@ private:
     int m_card = 0;
     std::vector<Pokemon> m_picked;
 };
+
+//  A Pokémon of the collection.
+QJsonObject scanned(const QString& name, int cp, const QString& how = "name"){
+    return QJsonObject{{"id", QString("%1-%2").arg(name).arg(cp)}, {"name", name}, {"cp", cp}, {"how", how}};
+}
 
 QJsonObject member(const QString& name, int cp, int becomes, bool evolve = false){
     return QJsonObject{{"mon", QJsonObject{{"name", name}, {"cp", cp}}}, {"eval", QJsonObject{{"cp", becomes}, {"evolve", evolve}}}};
@@ -1204,10 +1253,10 @@ int run_party_checks(QStringList& report){
         const int made = Teams::make_battle_parties(tab, teams);
         check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0, "without MASTER LEAGUE the other party is not made in its own section: " + tab.told.join(" / "));
     }
-    {   //  A Pokémon of the first team is not there: the second party is made all the same.
+    {   //  A Pokémon of the first team is not seen in the list: the second party is made all the same.
         Tab tab;
         tab.map = true;
-        tab.owns.pop_back();
+        tab.blind = "Lugia";
         const int made = Teams::make_battle_parties(tab, teams);
         check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0, "after a party that could not be filled the next one is not made: " + tab.told.join(" / "));
     }
@@ -1302,6 +1351,174 @@ int run_party_checks(QStringList& report){
         const int made = Teams::make_battle_parties(tab, teams);
         check(made == 1 && holds(tab, 0, great) && tab.sections[2].cards.size() == 1 && !tab.told.filter("the end of the section is not found").isEmpty(),
               QString("a new party is made without a look at the whole section (%1 made): %2").arg(made).arg(tab.told.join(" / ")));
+    }
+    //  28 December 2026: the party of the Master League failed 14 times in a row on the same Pokémon, which was not there.  Now the teams are made again
+    //  without it, and the party gets the new team in the same run.
+    const QJsonArray leagues{QJsonObject{{"title", "Master League"}}, QJsonObject{{"title", "Holiday Cup: Great League Edition"}}};
+    const QJsonArray small{scanned("Lapras", 1489), scanned("Noctowl", 1497), scanned("Lanturn", 1494)};
+    const auto collected = [&](QJsonArray mons){
+        for (const QJsonValue& v : small){
+            mons.append(v);
+        }
+        return QJsonObject{{"leagues", leagues}, {"mons", mons}};
+    };
+    const auto start = [&](Tab& tab, const QJsonArray& big, const QStringList& not_there){
+        tab.map = true;
+        tab.collection = collected(big);
+        tab.make_teams(tab.collection);
+        tab.remade = 0;
+        tab.owns.clear();
+        for (const QJsonValue& v : tab.collection.value("mons").toArray()){
+            const QJsonObject m = v.toObject();
+            if (!not_there.contains(m.value("name").toString())){
+                tab.owns.push_back(Pokemon{m.value("name").toString(), m.value("cp").toInt()});
+            }
+        }
+    };
+    const auto gone_ones = [](const Tab& tab){
+        QStringList out;
+        for (const QJsonValue& v : tab.collection.value("mons").toArray()){
+            if (Collection::is_gone(v.toObject())){
+                out << v.toObject().value("name").toString();
+            }
+        }
+        return out;
+    };
+    //  The cards of the player are as they were, and there is no more than one of ours in a section.
+    const auto untouched = [&](const Tab& tab){
+        const Tab fresh;
+        bool good = tab.trash == 0 && tab.wrong_plus == 0 && tab.map && tab.opened >= 1;
+        for (size_t s = 0; s < fresh.sections.size(); s++){
+            const std::vector<Tab::Card>& before = fresh.sections[s].cards;
+            const std::vector<Tab::Card>& after = tab.sections[s].cards;
+            good = good && after.size() <= before.size() + 1;
+            for (size_t i = 0; good && i < before.size(); i++){
+                good = after[i].name == before[i].name && names(after[i]) == names(before[i]);
+            }
+        }
+        return good;
+    };
+    const QJsonArray big{scanned("Dialga", 4100), scanned("Zacian", 4000), scanned("Lugia", 3900), scanned("Groudon", 3800), scanned("Kyogre", 3700)};
+    for (const bool asks_name : {true, false}){
+        for (const bool counts : {true, false}){            //  (else it is the empty place of the first tile that says so)
+            for (const QStringList& gone : {QStringList{"Dialga"}, QStringList{"Zacian"}, QStringList{"Lugia"}, QStringList{"Dialga", "Groudon"}}){
+                Tab tab;
+                start(tab, big, gone);
+                tab.asks_name = asks_name;
+                tab.counts = counts;
+                QStringList team;
+                for (const QJsonValue& v : big){
+                    const QString name = v.toObject().value("name").toString();
+                    if (!gone.contains(name) && team.size() < 3){
+                        team << name;
+                    }
+                }
+                const int made = Teams::make_battle_parties(tab, tab.load_teams());
+                const bool good = made == 2 && holds(tab, 0, great) && holds(tab, 2, team) && untouched(tab) && gone_ones(tab) == gone && tab.remade == gone.size()
+                    && tab.battle_teams == tab.remade && tab.told.filter(" is replaced by ").size() == gone.size() && !Teams::parties_due(tab);
+                check(good, QString("%1 is not there any more (name asked: %2, number read: %3): %4 made, gone: %5: %6").arg(gone.join("+")).arg(asks_name).arg(counts)
+                    .arg(made).arg(gone_ones(tab).join("+"), tab.told.join(" / ")));
+                check(!tab.told.filter(QString("MASTER LEAGUE: %1 CP %2 is replaced by Groudon CP 3800, the team is now ").arg(gone[0])
+                    .arg(gone[0] == "Dialga" ? 4100 : gone[0] == "Zacian" ? 4000 : 3900)).isEmpty(), "the log does not say what is replaced by what: " + tab.told.join(" / "));
+            }
+        }
+    }
+    {   //  Not three left: no party, and it is not asked for again.
+        Tab tab;
+        start(tab, {big[0], big[1], big[2]}, {"Zacian"});
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 1 && holds(tab, 0, great) && untouched(tab) && gone_ones(tab) == QStringList{"Zacian"} && !Teams::parties_due(tab)
+              && !tab.told.filter("MASTER LEAGUE: there are not three").isEmpty(), "two Pokémon are left: " + tab.told.join(" / "));
+    }
+    {   //  A whole box that is gone: a few of them in one run, the others on the next one.
+        Tab tab;
+        QJsonArray many = big;
+        for (int i = 0; i < 4; i++){
+            many.append(scanned(QStringList{"Mewtwo", "Garchomp", "Dragonite", "Metagross"}[i], 3600 - 100 * i));
+        }
+        start(tab, many, {"Dialga", "Zacian", "Lugia", "Groudon", "Kyogre", "Mewtwo"});
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 1 && holds(tab, 0, great) && untouched(tab) && gone_ones(tab).size() == Teams::PARTY_REPLACED + 1 && Teams::parties_due(tab)
+              && !tab.told.filter("the rest on the next run").isEmpty(), "a party is replaced without an end: " + tab.told.join(" / "));
+        const int rest = Teams::make_battle_parties(tab, tab.load_teams());
+        check(rest == 2 && holds(tab, 2, {"Garchomp", "Dragonite", "Metagross"}) && untouched(tab) && !Teams::parties_due(tab), "the next run does not go on: " + tab.told.join(" / "));
+    }
+    //  A digit that is not typed, or a tile that is not read: the Pokémon is there, and nothing is remembered.
+    for (const int typos : {1, 2}){
+        Tab tab;
+        start(tab, big, {});
+        tab.typos = typos;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == (typos == 1 ? 2 : 1) && holds(tab, 0, great) && holds(tab, 2, master) == (typos == 1) && untouched(tab) && gone_ones(tab).isEmpty() && tab.remade == 0
+              && !tab.told.filter("searching once more").isEmpty() && Teams::parties_due(tab) == (typos == 2),
+              QString("a search that loses a digit %1 times (%2 made): %3").arg(typos).arg(made).arg(tab.told.join(" / ")));
+    }
+    for (const bool counts : {true, false}){
+        Tab tab;
+        start(tab, big, {});
+        tab.blind = "Zacian";
+        tab.counts = counts;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 1 && holds(tab, 0, great) && untouched(tab) && gone_ones(tab).isEmpty() && tab.remade == 0 && Teams::parties_due(tab)
+              && !tab.told.filter("Zacian CP 4000 is not in the list").isEmpty() && tab.kept.contains("g_party_search.png"),
+              QString("a tile that is not read is taken for a Pokémon that is gone (number read: %1): %2").arg(counts).arg(tab.told.join(" / ")));
+    }
+    {   //  The teams that are on the phone: Palkia CP 4654 of 7 December has 124 HP, so its CP was misread.  They are made again without a scan, once.
+        Tab tab;
+        start(tab, {big[0], scanned("Palkia", 4654, "name, HP does not fit"), big[1], big[2]}, {"Palkia"});
+        const QJsonObject good = tab.teams;
+        QJsonObject wrong = good;
+        QJsonObject fight = wrong.value("ready").toObject();
+        const QJsonObject palkia{{"mon", tab.collection.value("mons").toArray()[1]}, {"eval", QJsonObject{{"cp", 4654}, {"evolve", false}}}};
+        fight["Master League"] = QJsonObject{{"team", QJsonArray{member("Dialga", 4100, 4100), member("Zacian", 4000, 4000), palkia}}};
+        wrong["ready"] = fight;
+        tab.teams = wrong;
+        check(!Teams::teams_outdated(tab.teams, tab.collection).isEmpty() && Teams::renew_teams(tab) && tab.remade == 1 && tab.battle_teams == 1 && tab.teams == good
+              && !tab.told.filter("Palkia CP 4654 in them was not read well").isEmpty(), "the teams with a misread Pokémon stay: " + tab.told.join(" / "));
+        check(!Teams::renew_teams(tab) && tab.remade == 1, "the teams are made again on every run");
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 2 && holds(tab, 2, master) && tab.remade == 1 && !Teams::parties_due(tab), "the party without the misread one: " + tab.told.join(" / "));
+        //  ... also when it is a reserve, when one of them is gone, and when the file is of a build that did not know who can fight now.
+        fight["Master League"] = QJsonObject{{"team", QJsonArray{member("Dialga", 4100, 4100)}}, {"reserves", QJsonArray{palkia}}};
+        wrong["ready"] = fight;
+        check(!Teams::teams_outdated(wrong, tab.collection).isEmpty(), "a misread reserve stays");
+        QJsonObject later = tab.collection;
+        QJsonArray mons = later.value("mons").toArray();
+        QJsonObject lugia = mons[3].toObject();
+        lugia["gone"] = "2026-12-28 05:00";
+        mons[3] = lugia;
+        later["mons"] = mons;
+        check(Teams::teams_outdated(good, later).contains("Lugia CP 3900 in them is not there any more"), "a Pokémon that is gone stays: " + Teams::teams_outdated(good, later));
+        QJsonObject old = good;
+        old.remove("ready");
+        check(!Teams::teams_outdated(old, tab.collection).isEmpty() && Teams::teams_outdated(good, tab.collection).isEmpty(), "the teams of an old build");
+        check(Teams::teams_outdated(QJsonObject(), tab.collection).isEmpty() && Teams::teams_outdated(old, QJsonObject()).isEmpty()
+              && Teams::teams_outdated(old, QJsonObject{{"mons", big}}).isEmpty(), "teams are made of nothing");
+    }
+    {   //  Is it sure that it is not there?  What was read on 28 December, and what can go wrong with it.
+        const auto look = [](const QString& typed, const QString& number){
+            Nav::Lines out{line_of({{"TAGS", 0.27}, {"POKEMON", 0.73}}, 0.10), line_of({{"AE", 0.89}}, 0.70), line_of({{typed, 0.5}}, FOLD_FIELD),
+                line_of({{"SHOW EVOLUTIONARY LINE", 0.45}}, 0.531), line_of({{"CANCEL", 0.28}}, 0.878)};
+            if (!number.isEmpty()){
+                out.push_back(line_of({{number, 0.727}}, 0.143));
+            }
+            return out;
+        };
+        const cv::Mat nothing = fold_picture({}, "Palkia&cp4654");
+        const cv::Mat one = fold_picture({{"Palkia", 4654}}, "Palkia&cp4654");
+        const auto why = [&](const cv::Mat& list, const QString& typed, const QString& number){
+            return not_sure(list, {look(typed, number), look(typed, number)}, "Palkia", 4654, py(FOLD_FIELD));
+        };
+        check(why(nothing, "< PALKIA&CP4654 C)", "Q (0)").isEmpty() && why(nothing, "< PALKIA& CP4654 X", "(O)").isEmpty() && why(nothing, "PALKIA&CP4654", "").isEmpty()
+              && why(nothing, "PALKIA8CP 4654", "").isEmpty(), "an empty list is not sure: " + why(nothing, "< PALKIA&CP4654 C)", "Q (0)"));
+        check(!why(nothing, "< PALKIA&CP465 C)", "Q (0)").isEmpty() && !why(nothing, "< PALKIA&CP46540 C)", "Q (0)").isEmpty() && !why(nothing, "< PALKI&CP4654 C)", "Q (0)").isEmpty()
+              && !why(nothing, "Q SEARCH", "2342/2350").isEmpty(), "a search that was not typed is taken for an empty list");
+        check(!why(one, "< PALKIA&CP4654 C)", "Q (1)").isEmpty() && !why(one, "< PALKIA&CP4654 C)", "").isEmpty() && !why(cv::Mat(), "< PALKIA&CP4654 C)", "").isEmpty(),
+              "a list that is not empty is sure");
+        check(not_sure(one, {look("PALKIA&CP4654", ""), fold_lines({{"Palkia", 4654}}, "PALKIA&CP4654")}, "Palkia", 4654, py(FOLD_FIELD)) == "it shows CP 4654", "a tile is not seen");
+        //  Names with signs of their own, and letters that are read for digits.
+        check(not_sure(nothing, {look("< HO-OH&CP4O5O C)", "Q (0)")}, "Ho-Oh", 4050, py(FOLD_FIELD)).isEmpty()
+              && not_sure(nothing, {look("< MR. MIME&CP1495 C)", "Q (0)")}, "Mr. Mime", 1495, py(FOLD_FIELD)).isEmpty(), "a name with a sign in it is not sure");
     }
     {   //  When is there something to do?  A party of a league that has no team any more stays in the file.
         Tab tab;

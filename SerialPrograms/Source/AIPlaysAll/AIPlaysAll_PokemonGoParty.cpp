@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <opencv2/imgproc.hpp>
+#include <QHash>
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoVision.h"
@@ -38,6 +39,7 @@ const double DARK_SHARE = 0.003;                            //  ... and a faded 
 const double NAME_FIELD = 0.291;
 const double NAME_OK = 0.687;
 const double GREEN_REACH = 0.1;                             //  a green button farther above or under its place (part of the height) is another one
+const double FIELD_HALF = 0.03;                             //  what is typed is not farther than this from the middle of the search field
 
 bool usable(const cv::Mat& img){
     return !img.empty() && img.type() == CV_8UC3;
@@ -100,8 +102,84 @@ Row row_of(const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps){
     return out;
 }
 
+//  A text as it is compared with what was typed: the letters that the reader takes for a digit are that digit.
+QString folded(const QString& text){
+    static const QHash<QChar, QChar> digits{{'O', '0'}, {'Q', '0'}, {'I', '1'}, {'L', '1'}, {'Z', '2'}, {'S', '5'}, {'G', '6'}, {'B', '8'}};
+    QString out = Nav::plain(text);
+    for (QChar& ch : out){
+        ch = digits.value(ch, ch);
+    }
+    return out;
+}
+
+//  The search field shows the name and the CP: "< PALKIA&CP4654 C)" is what the reader made of it on 28 December 2026 (the arrow and the cross are next
+//  to the field).  Every digit has to be there: with one less the list shows nothing either.
+bool shows_search(const Nav::Lines& lines, const QString& name, int cp, int h, int search_y){
+    std::vector<std::pair<int, QString>> words;
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& word : line.words){
+            if (std::abs(word.y - search_y) < FIELD_HALF * h){
+                words.emplace_back(word.x, folded(word.text));
+            }
+        }
+    }
+    std::stable_sort(words.begin(), words.end(), [](const auto& a, const auto& b){ return a.first < b.first; });
+    QStringList read;
+    for (const std::pair<int, QString>& word : words){
+        read << word.second;
+    }
+    QString want;
+    for (const QChar ch : folded(name)){
+        want += QString(ch) + " ?";
+    }
+    const QRegularExpression typed(want + ".? ?C ?P ?" + QString::number(cp) + "(?![0-9])");       //  (the & can be read as a letter)
+    return typed.match(read.join(' ')).hasMatch();
+}
+
+//  How many Pokémon the list says that it shows, under POKÉMON at the top: "(27)" next to a magnifying glass while there is a search ("Q (0)" is what
+//  was read on 28 December).  Nothing when it is not read.
+std::optional<int> shown_count(const Nav::Lines& lines, int w, int h, int search_y){
+    static const QRegularExpression number("^[^0-9(]*\\(([0-9OQ]{1,4})\\)?$|^([0-9OQ]{1,4})\\)$");
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& title : line.words){
+            if (title.y >= search_y || !Nav::like(Nav::plain(title.text), "POKEMON", 0.8)){
+                continue;
+            }
+            for (const Nav::Line& below : lines){
+                for (const Nav::Word& word : below.words){
+                    const QRegularExpressionMatch m = number.match(word.text.toUpper());
+                    if (m.hasMatch() && word.y > title.y + 0.005 * h && word.y < std::min(title.y + 0.08 * h, (double)search_y)
+                        && std::abs(word.x - title.x) < 0.15 * w){
+                        return (m.captured(1) + m.captured(2)).replace('O', '0').replace('Q', '0').toInt();
+                    }
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 bool same_name(const QString& a, const QString& b){
     return !a.isEmpty() && !b.isEmpty() && Nav::similarity(a.toUpper(), b.toUpper()) >= 0.8;
+}
+
+//  The place of the first tile of the list, which is where one alone stands: from the top of its CP to its feet, under the search field in heights of a
+//  narrow screen (picker_tiles() scales them), and its sides.
+const double FIRST_Y[2] = {0.082, 0.185};
+const double FIRST_X[2] = {0.06, 0.30};
+bool nothing_there(const cv::Mat& list, int search_y){
+    if (!usable(list)){
+        return false;
+    }
+    const double search = (double)search_y / list.rows;
+    const double scale = std::max(search / Nav::PICKER_SEARCH[1], 1.0);
+    const cv::Mat box = part(list, search + FIRST_Y[0] * scale, search + FIRST_Y[1] * scale, FIRST_X[0], FIRST_X[1]);
+    if (box.empty()){
+        return false;
+    }
+    cv::Mat gray;
+    cv::cvtColor(box, gray, cv::COLOR_BGR2GRAY);
+    return cv::mean(gray)[0] > 200 && cv::countNonZero(gray < DARK) == 0;
 }
 
 //  The search for another Pokémon in the list.
@@ -125,6 +203,28 @@ cv::Mat letters_only(const cv::Mat& shot){
     cv::cvtColor(shot, gray, cv::COLOR_BGR2GRAY);
     cv::cvtColor(gray >= DARK, out, cv::COLOR_GRAY2BGR);
     return out;
+}
+
+QString not_sure(const cv::Mat& list, const std::vector<Nav::Lines>& looks, const QString& name, int cp, int search_y){
+    bool typed = false;
+    std::optional<int> count;
+    for (const Nav::Lines& lines : looks){
+        const std::vector<Tile> tiles = picker_tiles(lines, list.cols, list.rows, search_y);
+        if (!tiles.empty()){
+            return QString("it shows CP %1").arg(tiles[0].cp);
+        }
+        typed = typed || shows_search(lines, name, cp, list.rows, search_y);
+        if (const std::optional<int> read = shown_count(lines, list.cols, list.rows, search_y)){
+            count = std::max(count.value_or(0), *read);
+        }
+    }
+    if (!typed){
+        return "what was typed is not read in the search field";
+    }
+    if (count.has_value()){
+        return *count == 0 ? QString() : QString("it says that it shows %1").arg(*count);
+    }
+    return nothing_there(list, search_y) ? QString() : QString("there is something in it that is not read");
 }
 
 const Nav::Word* search_word(const Nav::Lines& lines){

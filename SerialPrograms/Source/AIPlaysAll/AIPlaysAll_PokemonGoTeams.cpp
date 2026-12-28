@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -1135,6 +1136,9 @@ int scan_collection(Host& host, std::optional<int> limit, const QString& search,
             for (const QString& id : old.order){
                 QJsonObject m = old.by.value(id);
                 m[flag] = flagged.count(id) > 0;
+                if (flagged.count(id)){
+                    m.remove("gone");                       //  (it was read again: it is there)
+                }
                 marked.set(id, m);
             }
             c["mons"] = marked.list();
@@ -1800,7 +1804,13 @@ std::optional<Nav::Spot> tile_of(const Nav::Lines& lines, int cp, int w, int h, 
     return any && tiles.size() == 1 ? std::optional<Nav::Spot>(tiles[0].at) : std::nullopt;
 }
 
-bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members, const Beat& beat){
+const int SEARCHES = 2;                 //  a search that shows no Pokémon and is not sure (Party::not_sure()) is done once more
+
+//  What came of a party: FILLED, one of its Pokémon is not there any more (`gone`), or it did not work out.
+enum class Fill{FILLED, GONE, FAILED};
+
+//  Without a Pokémon it is CANCEL: the game leaves the party as it was then, and the next time every slot is chosen again from the first one on.
+Fill party_fill(Host& host, const std::vector<std::pair<QString, int>>& members, std::pair<QString, int>& gone, const Beat& beat){
     std::optional<std::pair<int, int>> field;           //  the search field: after the first search the word Search is not in it any more
     for (size_t i = 0; i < members.size(); i++){
         const QString& name = members[i].first;
@@ -1814,22 +1824,34 @@ bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
         }else if (!field.has_value()){
             field = xy(shot, Nav::PICKER_SEARCH[0], h < 1.5 * w ? Nav::PICKER_SEARCH_WIDE : Nav::PICKER_SEARCH[1]);
         }
-        tap_at(host, *field);
-        host.sleep(1.2);
-        party_clear_and_type(host, QString("%1&cp%2").arg(name).arg(cp));
-        host.shell({"shell", "input", "keyevent", "66"});
-        const cv::Mat res = Flow::settled(host, 2.0);
-        const Nav::Lines rl = host.ocr_lines(res, 0, std::nullopt);
-        std::optional<Nav::Spot> spot = tile_of(rl, cp, w, h, field->second, false);
-        if (!spot.has_value()){
-            spot = tile_of(host.ocr_lines(Party::letters_only(res), 0, std::nullopt), cp, w, h, field->second, true);
-        }
-        if (beat){
-            beat();
+        cv::Mat res;
+        Nav::Lines rl;
+        std::optional<Nav::Spot> spot;
+        QString unsure = "?";                           //  why it is not sure that it is not there ("": it is)
+        for (int search = 1; search <= SEARCHES && !spot.has_value() && !unsure.isEmpty(); search++){
+            if (search > 1){
+                host.log(QString("party: %1 CP %2 is not seen in the list, but %3 - searching once more").arg(name).arg(cp).arg(unsure));
+            }
+            tap_at(host, *field);
+            host.sleep(1.2);
+            party_clear_and_type(host, QString("%1&cp%2").arg(name).arg(cp));
+            host.shell({"shell", "input", "keyevent", "66"});
+            res = Flow::settled(host, 2.0);
+            rl = host.ocr_lines(res, 0, std::nullopt);
+            spot = tile_of(rl, cp, w, h, field->second, false);
+            if (!spot.has_value()){
+                const Nav::Lines letters = host.ocr_lines(Party::letters_only(res), 0, std::nullopt);
+                spot = tile_of(letters, cp, w, h, field->second, true);
+                unsure = spot.has_value() ? QString() : Party::not_sure(res, {rl, letters}, name, cp, field->second);
+            }
+            if (beat){
+                beat();
+            }
         }
         if (!spot.has_value()){
             host.save_picture("g_party_search.png", res);
-            host.log(QString("party: %1 CP %2 is not in the list (%3) - see debug/g_party_search.png").arg(name).arg(cp).arg(reads_of(rl, 80)));
+            host.log(QString(unsure.isEmpty() ? "party: the list has no %1 CP %2 (%3)" : "party: %1 CP %2 is not in the list (%3) - see debug/g_party_search.png")
+                .arg(name).arg(cp).arg(reads_of(rl, 80)));
             std::pair<int, int> cancel = xy(res, 0.28, Nav::PICKER_DONE[1]);
             for (const Word& word : words_of(rl)){
                 if (like(Nav::plain(word.w), "CANCEL", 0.8) && word.y > 0.85 * h){
@@ -1839,7 +1861,8 @@ bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
             }
             tap_at(host, cancel);
             host.sleep(1.5);
-            return false;
+            gone = members[i];
+            return unsure.isEmpty() ? Fill::GONE : Fill::FAILED;
         }
         host.log(QString("party: slot %1: %2 CP %3 at %4").arg(i + 1).arg(name).arg(cp).arg(py_spot(*spot)));
         tap_at(host, *spot);
@@ -1849,7 +1872,7 @@ bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
     const std::pair<int, int> done = Party::green_at(shot, 0.8, xy_of(shot, Nav::PICKER_DONE));
     host.log(QString("party: DONE at %1").arg(py_spot(done)));
     tap_at(host, done);
-    return true;
+    return Fill::FILLED;
 }
 
 //  The keyboard of the phone is open: many keys of one letter in the lower part of the screen.
@@ -1970,7 +1993,87 @@ QString members_text(const std::vector<std::pair<QString, int>>& members){
     return parts.join(", ");
 }
 
+//  What a Pokémon of the collection is searched by in the list, next to its CP: the name of its species without the form.
+QString search_name(const QJsonObject& mon, const Collection::Table& table){
+    static const QRegularExpression form(" [(].*", UCP);
+    const Collection::Species* row = table.get(mon.value("species").toString());
+    return QString(row != nullptr ? row->name : mon.value("name").toString()).remove(form);
+}
+
+//  A Pokémon that the list does not have was sent away, evolved or powered up since the scan: the collection remembers that it is gone, and the teams
+//  are made again without it.  (28 December 2026: the party of the Master League failed 14 times in a row, on the same Pokémon every time.)  The leagues
+//  with their teams of now, or nothing when these could not be made.
+std::optional<std::vector<PartyWant>> teams_without(Host& host, const std::pair<QString, int>& gone){
+    QJsonObject c = host.load_collection();
+    QJsonArray mons = c.value("mons").toArray();
+    const Collection::Table& table = host.table();
+    for (qsizetype i = 0; i < mons.size(); i++){
+        QJsonObject m = mons[i].toObject();
+        if (m.value("cp").toInt() == gone.second && search_name(m, table) == gone.first && !Collection::is_gone(m)){
+            m["gone"] = host.now_text();
+            mons[i] = m;
+        }
+    }
+    c["mons"] = mons;
+    host.save_collection(c);
+    try{
+        host.make_teams(c);
+        const QJsonObject teams = host.load_teams();
+        host.write_battle_team(teams);
+        return party_wanted(teams, table);
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        host.log(QString("party: the teams could not be made again without %1 CP %2 (%3)").arg(gone.first).arg(gone.second).arg(QString::fromUtf8(e.what())));
+        return std::nullopt;
+    }
+}
+
 }   //  namespace
+
+QString teams_outdated(const QJsonObject& teams, const QJsonObject& collection){
+    if (teams.isEmpty() || collection.value("mons").toArray().isEmpty() || collection.value("leagues").toArray().isEmpty()){
+        return QString();                               //  (there is nothing to make them of)
+    }
+    if (!teams.contains("ready")){
+        return "they do not say who can fight now";     //  (made by a build that did not know the teams to play with now)
+    }
+    QSet<QString> gone;
+    for (const QJsonValue& v : collection.value("mons").toArray()){
+        const QJsonObject m = v.toObject();
+        if (Collection::is_gone(m)){
+            gone.insert(m.value("id").toString());
+        }
+    }
+    for (const char* kind : {"ready", "teams"}){
+        const QJsonObject all = teams.value(kind).toObject();
+        for (const QJsonValue& team : all){
+            for (const char* part : {"team", "reserves"}){
+                for (const QJsonValue& v : team.toObject().value(part).toArray()){
+                    const QJsonObject m = v.toObject().value("mon").toObject();
+                    const bool well = Collection::well_read(m);
+                    if (!well || gone.contains(m.value("id").toString())){
+                        return QString("%1 CP %2 in them %3").arg(m.value("name").toString()).arg(m.value("cp").toInt())
+                            .arg(well ? "is not there any more" : "was not read well");
+                    }
+                }
+            }
+        }
+    }
+    return QString();
+}
+
+bool renew_teams(Host& host){
+    const QJsonObject collection = host.load_collection();
+    const QString why = teams_outdated(host.load_teams(), collection);
+    if (why.isEmpty()){
+        return false;
+    }
+    host.log(QString("teams: the teams are made again from the last scan: %1").arg(why));
+    host.make_teams(collection);
+    host.write_battle_team(host.load_teams());
+    return true;
+}
 
 QJsonArray team_to_play(const QJsonObject& teams, const QString& title){
     for (const char* kind : {"ready", "teams"}){
@@ -2006,9 +2109,10 @@ std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Na
     for (const char* part : {"team", "reserves"}){
         for (const QJsonValue& v : ready.value(title).toObject().value(part).toArray()){
             const QJsonObject eval = v.toObject().value("eval").toObject();
+            const QJsonObject mon = v.toObject().value("mon").toObject();
             const QString name = eval.value("form_name").toString().replace(form, "");
-            const int cp = v.toObject().value("mon").toObject().value("cp").toInt();
-            if (!name.isEmpty() && cp > 0){
+            const int cp = mon.value("cp").toInt();
+            if (!name.isEmpty() && cp > 0 && Collection::well_read(mon)){       //  (a file of an earlier build has them too)
                 found.push_back({eval.value("value").toDouble(), {name, cp}});
             }
         }
@@ -2022,7 +2126,6 @@ std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Na
 }
 
 std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready){
-    static const QRegularExpression form(" [(].*", UCP);
     std::vector<PartyWant> out;
     for (const QString& title : team_titles(teams)){
         const int cap = Nav::section_cap(title);
@@ -2046,9 +2149,7 @@ std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::
         for (qsizetype i = 0; i < 3; i++){
             const QJsonObject m = team.at(i).toObject().value("mon").toObject();
             const QJsonObject becomes = team.at(i).toObject().value("eval").toObject();
-            const Collection::Species* row = table.get(m.value("species").toString());
-            QString search = row != nullptr ? row->name : m.value("name").toString();
-            search.replace(form, "");
+            const QString search = search_name(m, table);
             want.members.emplace_back(search, m.value("cp").toInt());
             if (becomes.value("evolve").toBool() || m.value("cp").toInt() < PARTY_READY * becomes.value("cp").toInt()){
                 weak << QString("%1 CP %2 of %3").arg(search).arg(m.value("cp").toInt()).arg(becomes.value("cp").toInt());
@@ -2074,7 +2175,7 @@ bool parties_due(Host& host){
 
 int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat, const Stop& stop){
     QStringList not_ready;
-    const std::vector<PartyWant> want = party_wanted(teams, host.table(), &not_ready);
+    std::vector<PartyWant> want = party_wanted(teams, host.table(), &not_ready);
     for (const QString& who : not_ready){
         host.log(QString("party: no party for %1 - first evolve and power them up (until then the battles are fought with the party of the game)").arg(who));
     }
@@ -2091,8 +2192,50 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
     QJsonObject made;
     QString in;                                             //  the section that the page was scrolled to last
     bool lost = false;                                      //  the last party was given up: what is on the screen is not known
+    QSet<QString> unnamed;                                  //  the leagues in which the + made an empty party without a name for this team
+    QHash<QString, int> replaced;                           //  how often a league got another team
+    //  The team of this league without `gone` comes next, and the leagues after it get their teams of now.
+    const auto replace = [&](size_t at, const std::pair<QString, int>& gone){
+        const PartyWant old = want[at];
+        host.log(QString("party: %1: %2 CP %3 is not there any more - the teams are made again without it").arg(old.section, gone.first).arg(gone.second));
+        const std::optional<std::vector<PartyWant>> all = teams_without(host, gone);
+        if (beat){
+            beat();
+        }
+        if (!all.has_value()){
+            return;
+        }
+        want.resize(at + 1);
+        const PartyWant* next = nullptr;
+        for (const PartyWant& p : *all){
+            if (p.section == old.section){
+                next = &p;
+            }else if (std::none_of(want.begin(), want.end(), [&](const PartyWant& one){ return one.section == p.section; })){
+                want.push_back(p);
+            }
+        }
+        if (next == nullptr){
+            host.log(QString("party: %1: there are not three Pokémon left that can fight there now - no party").arg(old.section));
+            return;
+        }
+        const auto without = [](const std::vector<std::pair<QString, int>>& these, const std::vector<std::pair<QString, int>>& those){
+            std::vector<std::pair<QString, int>> out;
+            std::copy_if(these.begin(), these.end(), std::back_inserter(out), [&](const auto& one){ return std::find(those.begin(), those.end(), one) == those.end(); });
+            return members_text(out);
+        };
+        host.log(QString("party: %1: %2 is replaced by %3, the team is now %4").arg(old.section, without(old.members, next->members),
+            without(next->members, old.members), members_text(next->members)));
+        if (std::find(next->members.begin(), next->members.end(), gone) != next->members.end()){
+            host.log(QString("party: %1: the team is the same as before - no party").arg(old.section));     //  (the scan does not know this one)
+        }else if (++replaced[old.section] > PARTY_REPLACED){
+            host.log(QString("party: %1: %2 of its Pokémon were replaced and one more is gone - the rest on the next run").arg(old.section).arg(PARTY_REPLACED));
+        }else{
+            want.insert(want.begin() + (std::ptrdiff_t)at + 1, *next);
+        }
+    };
     with_way_back(host, [&]{
-        for (const PartyWant& p : want){
+        for (size_t at = 0; at < want.size(); at++){
+            const PartyWant p = want[at];                   //  (replace() changes the others)
             if (stop && stop()){
                 break;
             }
@@ -2135,7 +2278,8 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                 bool theirs = false;                        //  an empty party that is not ours
                 std::optional<Nav::PartyCard> card = party_card(host, p.section, shot, lines, *sec, moved, [&](const Nav::PartyCard& c){
                     theirs = theirs || (c.cps.empty() && !Nav::is_own_party(c.name));
-                    return attempt == 0 ? Nav::is_own_party(c.name) : holds(c) && (!ours || Nav::is_own_party(c.name));
+                    //  (without a name an empty one is that of the last try: there was no other one, else it was not filled)
+                    return attempt == 0 ? Nav::is_own_party(c.name) || (c.cps.empty() && unnamed.contains(p.section)) : holds(c) && (!ours || Nav::is_own_party(c.name));
                 }, beat);
                 if (card.has_value() && attempt > 0){
                     for (const Nav::PartyCard& c : Nav::party_cards(lines, sec->top, sec->bottom, h, w)){
@@ -2165,10 +2309,10 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                 }
                 Nav::Spot slot{0, 0};                       //  (0: the + opened the list itself)
                 if (card.has_value()){
-                    host.log(QString("party: %1: filling the party %2 with %3").arg(p.section, Nav::PARTY_NAME, members_text(p.members)));
+                    ours = Nav::is_own_party(card->name);
+                    host.log(QString("party: %1: filling the party %2 with %3").arg(p.section, ours ? Nav::PARTY_NAME : "that is empty", members_text(p.members)));
                     slot = Nav::slot_spots(card->y, w, h)[0];
                     tap_at(host, slot);
-                    ours = true;
                 }else{
                     if (!sec->ends){                    //  (27 December: seven empty parties of ours, one more on every run)
                         host.save_picture("g_party_tab.png", shot);
@@ -2232,6 +2376,9 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                         }
                         slot = Nav::slot_spots(empty->y, w, h)[0];
                         tap_at(host, slot);
+                        if (!ours){
+                            unnamed.insert(p.section);
+                        }
                     }
                 }
                 const cv::Mat pick = Flow::settled(host, 1.8);
@@ -2245,8 +2392,13 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                     lost = true;
                     break;
                 }
-                if (!party_fill(host, p.members, beat)){
+                std::pair<QString, int> gone;
+                const Fill fill = party_fill(host, p.members, gone, beat);
+                if (fill != Fill::FILLED){
                     lost = true;
+                    if (fill == Fill::GONE){
+                        replace(at, gone);
+                    }
                     break;
                 }
                 shot = Flow::settled(host, 1.8);

@@ -124,16 +124,19 @@ POINTS = [
                 "Party\" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra "
                 "and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the "
                 "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
-                "searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties "
+                "searched by name and CP, in the order lead, switch, closer, then DONE and the name. A Pokémon that the list "
+                "has not got any more (sent away, evolved or powered up since the last scan) is remembered as gone, the teams "
+                "are made again without it, and the party gets its new team in the same run. Your own parties "
                 "are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: "
                 "the battles are fought with the party of the game. With a full Pokémon storage the bot first looks at the Battle "
                 "screen: when a reward that does not fit is in the way, no battle can start, and the parties wait too.",
         "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
-                "party: no party for "],
+                "party: no party for ", "is not there any more - the teams are made again without it", " is replaced by "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
                      "g_party_search", "g_party_name", "g_party_name_ok", "g_party_name_after"],
         "funcs": ["make_battle_parties", "parties_due"],
-        "stop": "Nothing is lost: the party is made again on the next run. A picture in the log shows the screen "
+        "stop": "Nothing is lost: the party is made again on the next run. *There are not three Pokémon left*: scan your "
+                "Pokémon again (*Your Pokémon and teams*). A picture in the log shows the screen "
                 "that was not as expected; you can also make the party by hand on the PARTY tab and name it "
                 "AIPlaysAll.",
     },

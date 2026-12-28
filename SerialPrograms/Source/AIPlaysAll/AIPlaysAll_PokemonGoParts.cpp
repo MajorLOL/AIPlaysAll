@@ -185,9 +185,10 @@ Result party_result(int made, int wanted, bool stopped, const QStringList& lines
     }
     for (qsizetype c = lines.size(); c-- > 0;){
         const QString& line = lines[c];
-        bool step = !line.startsWith("party: ") || line.startsWith("party: slot ");
+        bool step = !line.startsWith("party: ") || line.startsWith("party: slot ") || line.startsWith("party: the list has no ");
         for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party (",
-                                 ": the + asks for the name", ": the new party has its name"}){
+                                 ": the + asks for the name", ": the new party has its name", " - searching once more", " are made again without it",
+                                 " is replaced by "}){
             step = step || line.contains(QLatin1String(text));
         }
         if (!step){
@@ -350,6 +351,10 @@ int run_self_check(QString& log){
         const QString held = "party: Great League: the party AIPlaysAll holds the team of Great League already";
         const Result r = party_result(1, 2, false, {"party: AZUMARILL CP 1498 is not in the list (CP 12) - see debug/g_party_search.png", held});
         check(r.outcome == Outcome::FAILED && r.why.find("AZUMARILL") == 0, "the parties: one of two is a failure, with why");
+        const Result left = party_result(1, 2, false, {"party: DONE was not found", "party: the list has no Palkia CP 4654 (TAGS POKEMON Q (0))",
+            "party: MASTER LEAGUE: Palkia CP 4654 is not there any more - the teams are made again without it",
+            "party: MASTER LEAGUE: Palkia CP 4654 is replaced by Snorlax CP 3230, the team is now Snorlax CP 3230", held});
+        check(left.why == "DONE was not found", "the parties: what became of a Pokémon that is gone is told as the reason");
         const Result named = party_result(1, 2, false, {"party: OK does not close it - CANCEL", "party: GREAT LEAGUE: a new party (the + of the section) for Lapras CP 1489",
             "party: GREAT LEAGUE: the + asks for the name of the new party - AIPlaysAll", "party: GREAT LEAGUE: the new party has its name (OK at (936, 1270))", held});
         check(named.why == "OK does not close it - CANCEL", "the parties: a step of the second league is told as the reason");
