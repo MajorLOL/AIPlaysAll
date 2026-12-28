@@ -14,20 +14,15 @@
 #include <chrono>
 #include <cmath>
 #include <string>
-#include <utility>
 #include <vector>
-#include <QByteArray>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include "Common/Cpp/Color.h"
-#include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
-#include "CommonTools/Images/ImageManip.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.h"
@@ -44,8 +39,8 @@
 #include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_SinglesBattler.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
-#include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "ClaudePlays_AnyGame.h"
+#include "ClaudePlays_RoutineHelp.h"
 #include "ClaudePlays_ScarletViolet.h"
 
 namespace PokemonAutomation{
@@ -92,14 +87,6 @@ const std::vector<std::string>& balls(){
     return BALLS;
 }
 
-std::string numbered(const std::vector<std::string>& texts){
-    std::string list;
-    for (size_t c = 0; c < texts.size(); c++){
-        list += "\n" + std::to_string(c + 1) + ". " + texts[c];
-    }
-    return list;
-}
-
 }   //  namespace ScarletViolet
 
 
@@ -108,6 +95,7 @@ namespace{
 using namespace NintendoSwitch;
 using namespace NintendoSwitch::PokemonSV;
 using namespace ScarletViolet;
+using namespace RoutineHelp;
 using std::chrono::seconds;
 using std::chrono::minutes;
 
@@ -117,51 +105,6 @@ const ImageFloatBox QUESTION_TEXT(0.20, 0.38, 0.72, 0.51);
 //  Where the game says that the destination is reached, as Auto Story reads it.
 const ImageFloatBox ARRIVED_NOTICE(0.717, 0.165, 0.03, 0.061);
 
-
-PlayResult says(std::string text){
-    PlayResult result;
-    result.text = std::move(text);
-    return result;
-}
-PlayResult refused(std::string why){
-    PlayResult result;
-    result.is_error = true;
-    result.text = std::move(why);
-    return result;
-}
-
-int64_t number_of(const QJsonObject& input, const char* name, int64_t if_missing, int64_t low, int64_t high){
-    const QJsonValue value = input.value(name);
-    const double number = value.isDouble() ? value.toDouble() : (double)if_missing;
-    return (int64_t)std::min(std::max(number, (double)low), (double)high);
-}
-std::string text_of(const QJsonObject& input, const char* name){
-    return input.value(name).toString().trimmed().toLower().toStdString();
-}
-
-//  One line of what was read.
-std::string on_one_line(const std::string& text){
-    std::string line;
-    for (const char c : text){
-        const bool space = c == '\n' || c == '\r' || c == ' ';
-        if (!space){
-            line += c;
-        }else if (!line.empty() && line.back() != ' '){
-            line += ' ';
-        }
-    }
-    while (!line.empty() && line.back() == ' '){
-        line.pop_back();
-    }
-    return line;
-}
-std::string read_part(PlayConsole& console, VideoStream& stream, const ImageFloatBox& box){
-    const VideoSnapshot snapshot = stream.video().snapshot();
-    if (!snapshot){
-        return "";
-    }
-    return on_one_line(console.read_text(extract_box_reference(snapshot, box)));
-}
 
 const char* const IN_A_BATTLE = "A battle is going on: fight, run_away or catch_pokemon.";
 
@@ -280,8 +223,8 @@ PlayResult next_text(RoutineTools& tools, PlayConsole& console, int64_t most){
             texts.push_back(text);
         }
         //  (B goes on like A does. When a question comes up in that moment, it
-        //  says no.)
-        pbf_press_button(tools.context, BUTTON_B, 160ms, 500ms);
+        //  says no. But it would stop a Pokemon from evolving.)
+        pbf_press_button(tools.context, is_about_evolving(text) ? BUTTON_A : BUTTON_B, 160ms, 500ms);
     }
 }
 
@@ -426,26 +369,6 @@ PlayResult catch_pokemon(RoutineTools& tools, const std::string& ball, uint16_t 
 //
 //  Healing, and the ride.
 //
-
-//  Runs "routine" for at most "limit". False: it took longer, and was stopped.
-template <typename Routine>
-bool within(ProControllerContext& context, std::chrono::milliseconds limit, Routine&& routine){
-    {
-        ProControllerContext sub(context);
-        Twitch::DeviationWatch watch(sub, limit.count(), []{ return false; }, limit.count());
-        try{
-            routine(sub);
-            sub.wait_for_all_requests();
-        }catch (OperationCancelledException&){
-            if (context.cancelled()){
-                throw;
-            }
-            context.wait_for_all_requests();
-            return false;
-        }
-    }
-    return true;
-}
 
 PlayResult fly_to_pokemon_center(RoutineTools& tools, bool heal){
     const std::string why = to_overworld(tools, false);
@@ -641,24 +564,6 @@ PlayResult go_to_marker(RoutineTools& tools, int64_t most, bool clear){
 //  The expert.
 //
 
-std::string json_names(const std::vector<std::string>& names){
-    std::string list = "[";
-    for (const std::string& name : names){
-        list += (list.size() == 1 ? "\"" : ",\"") + name + "\"";
-    }
-    return list + "]";
-}
-
-PlayTool tool_of(const char* name, const char* description, const std::string& properties, const char* required = ""){
-    PlayTool tool;
-    tool.name = name;
-    tool.description = description;
-    tool.input_schema = "{\"type\":\"object\",\"properties\":{" + properties + "}" +
-        (*required == '\0' ? std::string() : ",\"required\":[" + std::string(required) + "]") + "}";
-    return tool;
-}
-
-
 class ScarletVioletExpert : public GameExpert{
 public:
     virtual std::string name() const override{
@@ -786,8 +691,7 @@ public:
     virtual std::string sees() override{ return ""; }
 
     virtual PlayResult run(const PlayCall& call, PlayConsole& console) override{
-        const QJsonObject input =
-            QJsonDocument::fromJson(QByteArray(call.input.data(), (qsizetype)call.input.size())).object();
+        const QJsonObject input = input_of(call);
 
         if (call.name == "fight"){
             Fight how;

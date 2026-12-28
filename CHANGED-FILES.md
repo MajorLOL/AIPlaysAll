@@ -1797,6 +1797,13 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_AnyGame.*`, `ClaudePlays_Expert.*`, `ClaudePlays_Program.*`, `ClaudePlays_ScreenExperts.h`, `ClaudePlays_Sees.*`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## AI Plays of the other Pokémon games: what the AI knows, its tools and its rules (28 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_SwordShield.*`, `ClaudePlays_BrilliantDiamond.*`, `ClaudePlays_LegendsArceus.*`, `ClaudePlays_LegendsZA.*`, `ClaudePlays_RubySapphireEmerald.*`, each with its `_Tests.cpp`; `ClaudePlays_LetsGo.*`, `ClaudePlays_RoutineHelp.*`, `ClaudePlays_ToolTests.*`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/ai-plays-pokemon-games.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_Expert.*`, `ClaudePlays_GameRules.*`, `ClaudePlays_Program.cpp`, `ClaudePlays_ScarletViolet.*`, `ClaudePlays_ScarletViolet_Tests.cpp`, `ClaudePlays_ScreenExperts.h`, `ClaudePlays_Sees.*`, `ClaudePlays_Sees_Tests.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## AI Comparison: which AI plays best (26 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp`, `ClaudePlays_Trials.h`, `ClaudePlays_TrialsTable.cpp`, `ClaudePlays_TrialsTable.h`

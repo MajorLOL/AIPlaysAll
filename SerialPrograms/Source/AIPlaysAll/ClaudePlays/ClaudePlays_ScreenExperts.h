@@ -5,8 +5,8 @@
  *
  *  A game on a console gives no memory: the program has its picture and its
  *  controller. For two of them it still can do in one call what costs an AI
- *  many, and does badly (a third, with routines of Pokemon Automation's
- *  programs: ClaudePlays_ScarletViolet.h):
+ *  many, and does badly (the Pokemon games have routines of Pokemon
+ *  Automation's programs for that: ClaudePlays_ScarletViolet.h and others):
  *
  *  -   Suika Game: the tool "drop_at" brings the cloud to a place over the box
  *      and lets the fruit go. (Pressing LEFT and RIGHT by guess from pictures

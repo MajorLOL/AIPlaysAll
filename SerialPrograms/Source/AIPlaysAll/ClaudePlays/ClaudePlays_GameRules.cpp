@@ -19,12 +19,12 @@ namespace ClaudePlays{
 
 GameRules GameRules::all(GameId game){
     GameRules rules;
-    rules.no_save = game_has_save_rule(game);
     if (game_has_rules(game)){
+        rules.no_save = true;
         rules.no_release = true;
         rules.no_shop = true;
         rules.no_trade = true;
-        rules.no_master_ball = true;
+        rules.no_master_ball = game_has_master_ball(game);
         rules.no_options = true;
         rules.no_nickname = true;
     }
@@ -34,23 +34,28 @@ bool GameRules::any() const{
     return no_save || no_release || no_shop || no_trade || no_master_ball || no_options || no_nickname;
 }
 
-bool game_has_save_rule(GameId game){
+bool game_has_rules(GameId game){
     switch (game){
+    case GameId::LETS_GO:
     case GameId::SWORD_SHIELD:
     case GameId::BRILLIANT_DIAMOND_SHINING_PEARL:
     case GameId::LEGENDS_ARCEUS:
     case GameId::SCARLET_VIOLET:
     case GameId::LEGENDS_ZA:
+    case GameId::RUBY_SAPPHIRE_EMERALD:
         return true;
     default:
         return false;
     }
 }
-bool game_has_rules(GameId game){
-    return game == GameId::SCARLET_VIOLET;
+bool game_has_master_ball(GameId game){
+    return game_has_rules(game) && game != GameId::LEGENDS_ARCEUS;
 }
-bool rules_check_button(const std::string& button){
-    return button == "A";
+bool rules_check_button(GameId game, const std::string& button){
+    //  (On its side, the button of a right Joy-Con that confirms is still A.
+    //  In Brilliant Diamond and Shining Pearl ZL confirms too.)
+    return game_has_rules(game) &&
+        (button == "A" || (button == "ZL" && game == GameId::BRILLIANT_DIAMOND_SHINING_PEARL));
 }
 
 
@@ -113,41 +118,44 @@ std::string game_rule_refusal(
     GameId game, const GameRules& rules, const std::string& text,
     Language language, bool main_menu
 ){
-    if (!rules.any()){
+    if (!rules.any() || !game_has_rules(game)){
         return "";
     }
     const std::string words = rule_words(text);
-    if (rules.no_save && game_has_save_rule(game) && asks_to_save(words)){
+    if (rules.no_save && (
+        asks_to_save(words) ||
+        //  (The page of Legends: Z-A: "Save Progress", "Last Saved ...".)
+        (game == GameId::LEGENDS_ZA && has_one(words, {" last saved "}))
+    )){
         return WHY_SAVE;
     }
 
     //  What these games have in common with FireRed and LeafGreen, in the
     //  languages whose words are there.
     ClaudeRules shared = ClaudeRules::none();
-    if (game_has_rules(game)){
-        shared.no_release = rules.no_release;
-        shared.no_shop = rules.no_shop;
-        shared.no_trade = rules.no_trade;
-        //  (In these games "nickname" is a line of a Pokemon's menu too, next
-        //  to its moves: see asks_nickname(). Japanese has no words apart.)
-        shared.no_nickname = rules.no_nickname && language == Language::Japanese;
-    }
-    const std::string why = rule_refusal(
-        text, RulePress::CONFIRM,
-        !rules.no_save || !game_has_save_rule(game) || main_menu,
-        shared, language
-    );
+    shared.no_release = rules.no_release;
+    //  (Legends: Arceus asks how many to craft, too.)
+    shared.no_shop = rules.no_shop && !(game == GameId::LEGENDS_ARCEUS && has_one(words, {" craft "}));
+    shared.no_trade = rules.no_trade && !main_menu;
+    //  (In the later games "nickname" is a line of a Pokemon's menu too, next
+    //  to its moves: see asks_nickname(). Japanese has no words apart.)
+    shared.no_nickname = rules.no_nickname && language == Language::Japanese;
+    const std::string why = rule_refusal(text, RulePress::CONFIRM, !rules.no_save || main_menu, shared, language);
     if (!why.empty()){
         return why;
     }
-    if (!game_has_rules(game)){
-        return "";
-    }
 
-    //  What is Scarlet and Violet's own.
-    if (rules.no_trade && has_one(words, {
+    //  What the later games have besides. A word is of one of them, and turns up
+    //  in none of the others for something else.
+    if (rules.no_release && has_one(words, {" send to professor ", " send it to professor "})){
+        return "releasing a Pokemon is not allowed (sending it to the Professor is that)";
+    }
+    if (rules.no_trade && !main_menu && has_one(words, {
         " surprise trade ", " link code ", " begin searching ", " union circle ", " form a group ", " join a group ",
-        " let anyone join ",
+        " let anyone join ", " battle stadium ", " ranked battle ", " ranked battles ", " casual battle ", " casual battles ",
+        " global room ", " local room ", " private battle ", " private battles ", " z a battle club ",
+        " play with a friend nearby ", " play with others far away ", " connect to the internet ", " connect online ",
+        " go online ",
     })){
         return "trades and playing online are not allowed";
     }
@@ -160,10 +168,18 @@ std::string game_rule_refusal(
     if (rules.no_master_ball && has_master_ball(words, text)){
         return "using the Master Ball is not allowed";
     }
-    if (rules.no_options && has_one(words, {
-        " text speed ", " skip move learning ", " vertical camera controls ", " camera support ", " skip cutscenes ",
-        " controller rumble ", " helping functions ",
-    })){
+    if (rules.no_options && (
+        has_one(words, {
+            " text speed ", " skip move learning ", " vertical camera controls ", " horizontal camera controls ",
+            " camera support ", " camera sensitivity ", " motion sensitivity ", " hud toggling ", " zr button confirmation ",
+            " skip cutscenes ", " skip movies ", " controller rumble ", " helping functions ", " dynamic range ",
+            " battle effects ", " battle animations ", " button mode ", " send to boxes ", " give nicknames ",
+            " casual controls ", " gyroscope ", " minimap rotation ",
+        }) ||
+        //  (People in Ruby, Sapphire and Emerald talk about a battle style.)
+        (game != GameId::RUBY_SAPPHIRE_EMERALD && has_one(words, {" battle style ", " battle scene "})) ||
+        (game == GameId::SWORD_SHIELD && has_one(words, {" autosave "}))
+    )){
         return "the game's options stay as they are";
     }
     return "";
@@ -185,10 +201,10 @@ std::string game_rule_instructions(const GameRules& rules){
         text += "  - release a Pokemon.\n";
     }
     if (rules.no_shop){
-        text += "  - buy or sell anything, or bid at an auction.\n";
+        text += "  - buy or sell anything.\n";
     }
     if (rules.no_trade){
-        text += "  - trade a Pokemon, or play online (the Poke Portal, the Union Circle).\n";
+        text += "  - trade a Pokemon, or play online or with others.\n";
     }
     if (rules.no_master_ball){
         text += "  - use the Master Ball.\n";
@@ -204,7 +220,7 @@ std::string game_rule_instructions(const GameRules& rules){
 }
 
 
-GameRulesOption::GameRulesOption()
+GameRulesOption::GameRulesOption(GameId game)
     : GroupOption(
         "What the AI may not do",
         LockMode::LOCK_WHILE_RUNNING,
@@ -218,11 +234,14 @@ GameRulesOption::GameRulesOption()
     , NO_MASTER_BALL("<b>No Master Ball</b>", LockMode::LOCK_WHILE_RUNNING, true)
     , NO_OPTIONS("<b>No changes to the game's options</b>", LockMode::LOCK_WHILE_RUNNING, true)
     , NO_NICKNAME("<b>No nicknames</b>", LockMode::LOCK_WHILE_RUNNING, true)
+    , m_game(game)
 {
     PA_ADD_OPTION(NO_RELEASE);
     PA_ADD_OPTION(NO_SHOP);
     PA_ADD_OPTION(NO_TRADE);
-    PA_ADD_OPTION(NO_MASTER_BALL);
+    if (game_has_master_ball(m_game)){
+        PA_ADD_OPTION(NO_MASTER_BALL);
+    }
     PA_ADD_OPTION(NO_OPTIONS);
     PA_ADD_OPTION(NO_NICKNAME);
 }
@@ -232,7 +251,7 @@ GameRules GameRulesOption::rules(bool allow_save) const{
     rules.no_release = NO_RELEASE;
     rules.no_shop = NO_SHOP;
     rules.no_trade = NO_TRADE;
-    rules.no_master_ball = NO_MASTER_BALL;
+    rules.no_master_ball = NO_MASTER_BALL && game_has_master_ball(m_game);
     rules.no_options = NO_OPTIONS;
     rules.no_nickname = NO_NICKNAME;
     return rules;
@@ -304,20 +323,62 @@ public:
         if (!refused("Sac\nSauvegarder\nVoulez-vous sauvegarder ?\nOui\nNon", Language::French, true)){
             return "the French question over the main menu";
         }
-        //  The other games: only saving.
-        for (GameId game : {
-            GameId::SWORD_SHIELD, GameId::BRILLIANT_DIAMOND_SHINING_PEARL, GameId::LEGENDS_ARCEUS, GameId::LEGENDS_ZA
-        }){
-            const GameRules rules = GameRules::all(game);
-            if (!rules.no_save || rules.no_release){
-                return "the rules of another game";
+        //  The other games.
+        struct Case{
+            GameId game;
+            bool refused;
+            const char* text;
+        };
+        const Case cases[] = {
+            {GameId::LETS_GO, true, "Send to Professor Oak"},
+            {GameId::LETS_GO, true, "Link Trade\nLink Battle"},
+            {GameId::LETS_GO, false, "Party\nCheck summary\nMoves\nNever mind"},
+            {GameId::SWORD_SHIELD, true, "Would you like to save your adventure so far?\nYes\nNo"},
+            {GameId::SWORD_SHIELD, true, "Move\nCheck summary\nCheck held item\nMarks\nRelease\nCancel"},
+            {GameId::SWORD_SHIELD, true, "Text Speed\nBattle Effects\nBattle Style\nSend to Boxes"},
+            {GameId::SWORD_SHIELD, true, "Give Nicknames\nGyroscope\nAutosave"},
+            {GameId::SWORD_SHIELD, true, "Battle Stadium\nRental Teams"},
+            {GameId::SWORD_SHIELD, false, "Fight\nPok\xC3\xA9mon\nBag\nRun"},
+            {GameId::SWORD_SHIELD, false, "Do you want to use a Quick Ball?"},
+            {GameId::BRILLIANT_DIAMOND_SHINING_PEARL, true, "Would you like to enter the Union Room?"},
+            {GameId::BRILLIANT_DIAMOND_SHINING_PEARL, true, "Buy\nSell\nGoodbye"},
+            {GameId::BRILLIANT_DIAMOND_SHINING_PEARL, false, "Would you like to use Surf?\nYes\nNo"},
+            {GameId::LEGENDS_ARCEUS, true, "Release this Pok\xC3\xA9mon?"},
+            {GameId::LEGENDS_ARCEUS, false, "Craft items\nHeal your team\nRest a while"},
+            {GameId::LEGENDS_ARCEUS, false, "Craft\nHow many would you like?"},
+            {GameId::LEGENDS_ARCEUS, true, "How many would you like?"},
+            {GameId::LEGENDS_ARCEUS, true, "Camera Sensitivity\nMotion Sensitivity"},
+            {GameId::LEGENDS_ZA, true, "Link Trade\nLink Battle"},
+            {GameId::LEGENDS_ZA, true, "MASTER BALL"},
+            {GameId::LEGENDS_ZA, true, "Save Progress\nLast Saved 12/28/2026 10:15"},
+            {GameId::LEGENDS_ZA, false, "Fast travel here?\nYes\nNo"},
+            {GameId::RUBY_SAPPHIRE_EMERALD, true, "Would you like to save the game?\nYES\nNO"},
+            {GameId::RUBY_SAPPHIRE_EMERALD, true, "BUY\nSELL\nQUIT"},
+            {GameId::RUBY_SAPPHIRE_EMERALD, true, "TEXT SPEED\nBATTLE SCENE\nBATTLE STYLE"},
+            {GameId::RUBY_SAPPHIRE_EMERALD, false, "Your battle style is intriguing."},
+            {GameId::RUBY_SAPPHIRE_EMERALD, false, "POK\xC3\xA9" "DEX\nPOK\xC3\xA9MON\nBAG\nSAVE\nOPTION\nEXIT"},
+        };
+        for (const Case& item : cases){
+            const std::string why = game_rule_refusal(item.game, GameRules::all(item.game), item.text);
+            if (why.empty() == item.refused){
+                return std::string(item.refused ? "not refused: " : "refused: ") + item.text + " (" + why + ")";
             }
-            if (game_rule_refusal(game, rules, "Would you like to save your adventure so far?\nYes\nNo").empty()){
-                return "saving in another game";
-            }
-            if (!game_rule_refusal(game, rules, "I'd like to buy something").empty()){
-                return "buying in another game";
-            }
+        }
+        //  "Link Play" is a line of a main menu.
+        const char* const MAIN_MENU = "Link Play\nMystery Gift\nOptions\nSave";
+        const GameRules za = GameRules::all(GameId::LEGENDS_ZA);
+        if (!game_rule_refusal(GameId::LEGENDS_ZA, za, MAIN_MENU, Language::English, true).empty() ||
+            game_rule_refusal(GameId::LEGENDS_ZA, za, MAIN_MENU).empty()
+        ){
+            return "the main menu";
+        }
+        if (GameRules::all(GameId::LEGENDS_ARCEUS).no_master_ball || !GameRules::all(GameId::SWORD_SHIELD).no_master_ball){
+            return "the games with a Master Ball";
+        }
+        if (rules_check_button(GameId::SUIKA_GAME, "A") || rules_check_button(sv, "B") || !rules_check_button(sv, "A") ||
+            rules_check_button(sv, "ZL") || !rules_check_button(GameId::BRILLIANT_DIAMOND_SHINING_PEARL, "ZL")
+        ){
+            return "the buttons";
         }
         if (GameRules::all(GameId::OTHER_GAMES).any() || GameRules::all(GameId::SUIKA_GAME).any()){
             return "rules for a game without";

@@ -35,7 +35,12 @@
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.h"
+#include "ClaudePlays_BrilliantDiamond.h"
+#include "ClaudePlays_LegendsArceus.h"
+#include "ClaudePlays_LegendsZA.h"
+#include "ClaudePlays_RubySapphireEmerald.h"
 #include "ClaudePlays_Sees.h"
+#include "ClaudePlays_SwordShield.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -218,6 +223,7 @@ bool game_has_readers(GameId game){
     case GameId::LEGENDS_ARCEUS:
     case GameId::SCARLET_VIOLET:
     case GameId::LEGENDS_ZA:
+    case GameId::RUBY_SAPPHIRE_EMERALD:
         return true;
     default:
         return false;
@@ -278,6 +284,8 @@ std::string game_sees(GameId game, const ImageViewRGB32& frame){
             return seen_words(scarlet_violet_sees(frame));
         case GameId::LEGENDS_ZA:
             return legends_za_words(legends_za_findings(frame));
+        case GameId::RUBY_SAPPHIRE_EMERALD:
+            return seen_words(RubySapphireEmerald::sees(frame));
         default:
             return std::string();
         }
@@ -293,7 +301,11 @@ bool game_asks_nothing(GameId game, const ImageViewRGB32& frame){
     try{
         switch (game){
         case GameId::SWORD_SHIELD:
-            return NintendoSwitch::PokemonSwSh::read_story_screen(frame).y_comm;
+            return SwordShield::asks_nothing(frame);
+        case GameId::BRILLIANT_DIAMOND_SHINING_PEARL:
+            return BrilliantDiamond::asks_nothing(frame);
+        case GameId::LEGENDS_ARCEUS:
+            return LegendsArceus::asks_nothing(frame);
         case GameId::SCARLET_VIOLET:{
             using namespace NintendoSwitch::PokemonSV;
             if (MoveSelectDetector(COLOR_RED).detect(frame) || NormalBattleMenuDetector(COLOR_RED).detect(frame)){
@@ -307,6 +319,10 @@ bool game_asks_nothing(GameId game, const ImageViewRGB32& frame){
                 OverworldDetector().detect(frame) ||
                 MapFixedViewDetector().detect(frame) || MapRotatedViewDetector().detect(frame);
         }
+        case GameId::LEGENDS_ZA:
+            return LegendsZA::asks_nothing(frame);
+        case GameId::RUBY_SAPPHIRE_EMERALD:
+            return RubySapphireEmerald::asks_nothing(frame);
         default:
             return false;
         }
@@ -321,10 +337,14 @@ bool game_shows_main_menu(GameId game, const ImageViewRGB32& frame){
             return NintendoSwitch::PokemonSwSh::read_story_screen(frame).main_menu;
         case GameId::BRILLIANT_DIAMOND_SHINING_PEARL:
             return NintendoSwitch::PokemonBDSP::MenuDetector().detect(frame);
+        case GameId::LEGENDS_ARCEUS:
+            return LegendsArceus::shows_main_menu(frame);
         case GameId::SCARLET_VIOLET:
             return NintendoSwitch::PokemonSV::MainMenuDetector(COLOR_RED).detect(frame);
         case GameId::LEGENDS_ZA:
             return legends_za_findings(frame).main_menu;
+        case GameId::RUBY_SAPPHIRE_EMERALD:
+            return RubySapphireEmerald::shows_main_menu(frame);
         default:
             return false;
         }

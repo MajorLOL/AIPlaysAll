@@ -127,7 +127,8 @@ public:
         for (GameId game : all_games()){
             const bool measured =
                 game == GameId::SWORD_SHIELD || game == GameId::BRILLIANT_DIAMOND_SHINING_PEARL ||
-                game == GameId::LEGENDS_ARCEUS || game == GameId::SCARLET_VIOLET || game == GameId::LEGENDS_ZA;
+                game == GameId::LEGENDS_ARCEUS || game == GameId::SCARLET_VIOLET || game == GameId::LEGENDS_ZA ||
+                game == GameId::RUBY_SAPPHIRE_EMERALD;
             if (game_has_readers(game) != measured){
                 failures += "game_has_readers() is wrong about " + game_profile(game).identifier + ". ";
             }

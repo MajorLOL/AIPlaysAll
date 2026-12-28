@@ -42,7 +42,12 @@
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Expert.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_GameRules.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_BrilliantDiamond.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_RubySapphireEmerald.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_SwordShield.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_TilePath.h"
 #include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_LinksAwakening.h"
@@ -275,6 +280,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ClaudePlays::add_tests_Expert(ret);
     AIPlaysAll::ClaudePlays::add_tests_GameRules(ret);
     AIPlaysAll::ClaudePlays::add_tests_ScarletViolet(ret);
+    AIPlaysAll::ClaudePlays::add_tests_SwordShield(ret);
+    AIPlaysAll::ClaudePlays::add_tests_BrilliantDiamond(ret);
+    AIPlaysAll::ClaudePlays::add_tests_LegendsArceus(ret);
+    AIPlaysAll::ClaudePlays::add_tests_LegendsZA(ret);
+    AIPlaysAll::ClaudePlays::add_tests_RubySapphireEmerald(ret);
     AIPlaysAll::ClaudePlays::add_tests_ScreenExperts(ret);
     AIPlaysAll::ClaudePlays::add_tests_TilePath(ret);
     AIPlaysAll::ClaudePlays::add_tests_LinksAwakening(ret);
