@@ -9,7 +9,7 @@
  *  it).  It looks at the screen about every 1.5 seconds, at most 70 times, and does what the screen asks:
  *  - the map: done ('map');
  *  - the fight (or the question in it): the fight is played by the host (rocket_fight() of the Python code, a port of its own);
- *  - 'Use your Rocket Radar?': the word YES (or the middle of the screen when the reader did not find it);
+ *  - 'Use your Rocket Radar?' (before a leader): the word YES, else its green button, else the places where it can be;
  *  - 'Recommended Battle Party': a slot without a Pokémon (the words CP and its number stand over the filled slots) is filled with the first Pokémon of
  *    the list that it opens (DONE), then USE THIS PARTY;
  *  - the list of Pokémon (CANCEL, DONE): the first one, then DONE;
@@ -40,6 +40,10 @@
  *    24 times on the page of a Pokémon), and a button that nothing was read of is looked at again before the tap in the middle of the screen;
  *  - on the team page the best three of your own Pokémon against this Grunt are put in the party first, when the host knows them (picks_party(); the walk
  *    of that is choose_party() of AIPlaysAll_PokemonGoRocketParty.h, once for each battle).  What the Grunt says before BATTLE tells who it is;
+ *  - YES of 'Use your Rocket Radar?' is seen by its green button, and when the question is still there after 4 taps it is closed (NO, else BACK) and the
+ *    walk ends.  The Python code tapped one place in the middle of the screen, on every look: an empty piece of the card on a real phone (28 December
+ *    2026: two times 70 taps in five minutes).  Because it does the same tap for ever, four stories of its file were changed by hand;
+ *  - a leader is known by the name on the plate, which is read on its own when the reading of the whole screen does not give it;
  *  - the person who stops the bot is asked every look, as Python does when it is given a stop function (the host that has none answers 'no');
  *  - a picture that has no height or width is a mistake of the phone (Python stops with a division by zero, here the host's screenshot is trusted).
  *
@@ -86,6 +90,17 @@ inline constexpr double BLIND_X = 0.50;                 //  the tap on a screen 
 inline constexpr double BLIND_Y = 0.55;
 inline constexpr double BLIND_FROM = 0.40;              //  a button under that tap is looked for from here down
 inline constexpr int BUTTON_LOOKS = 2;                  //  so many looks at such a button before it is tapped
+inline constexpr int RADAR_LOOKS = 4;                   //  so many looks at 'Use your Rocket Radar?' get a YES, then it is closed
+inline constexpr double RADAR_FROM = 0.40;              //  its YES is looked for from here down
+inline constexpr std::array<double, 4> RADAR_PLACES = {0.581, 0.53, 0.42, 0.63};    //  where YES can be when it is not seen, one after the other: its middle,
+                                                        //  its upper part, the place of the Python code, its lower part
+inline constexpr double RADAR_NO_BELOW = 0.080;         //  the middle of NO is so far under the lower edge of YES
+inline constexpr double CARD_BESIDE = 0.025;            //  so far from the edge of YES there is only the card ...
+inline constexpr double CARD_WHITE = 235;               //  ... and it is this white at least
+inline constexpr double PLATE_X[2] = {0.05, 0.75};      //  the name plate of a leader: between these columns ...
+inline constexpr double PLATE_ABOVE[2] = {0.100, 0.030};//  ... and so far above TEAM GO ROCKET LEADER
+inline constexpr double PLATE_FROM = 0.40;              //  ... which stands below this (the name of the PokéStop is above it)
+inline constexpr double PLATE_WHITE = 225;              //  its letters are whiter than this
 inline constexpr double TABS_ABOVE = 0.19;              //  the tabs of the Pokémon storage (TAGS, POKÉMON, EGGS) stand above this
 inline constexpr int STORAGE_LOOKS = 5;                 //  more looks at the storage than this: BACK does not close it
 inline constexpr int CANVAS_W = 1768;

@@ -255,13 +255,17 @@ POINTS = [
                 "the last scan against those are searched in the list by name and CP and take the places of the "
                 "recommended ones, when they do clearly better. One with less than half of its HP is left out for "
                 "12 hours. When anything does not work out, the party on the screen fights. "
+                "Before a leader the game asks *Use your Rocket Radar?*: that gets YES, and when the question stays it "
+                "is closed and the battle is given up. "
                 "Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take "
                 "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
                 "30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, "
                 "and left alone for 30 minutes when the game says so instead of opening it. When the game says so at "
-                "BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.",
+                "BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes. "
+                "Nor is there after three battles in a row that did not work out.",
         "log": ["Team GO Rocket at the stop - battling", "rocket: this is ", "rocket: better against ",
-                "rocket: no better party against ", "rocket: USE THIS PARTY", "rocket: the fight has started",
+                "rocket: no better party against ", "rocket: 'Use your Rocket Radar?'", "rocket: USE THIS PARTY",
+                "rocket: the fight has started",
                 "rocket: fight ended after ", "rocket: back on the map", "rocket: the party was not taken",
                 "no battles with Team GO Rocket for ", "Team Rocket - not battling"],
         "pictures": ["g_rocket", "g_rocket_sN", "g_rocket_list"],

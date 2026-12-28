@@ -418,6 +418,7 @@ double step(Host& host, Map::State& map, State& state){
             broken = true;
         }
         if (res != "failed" && res != "full"){
+            map.rocket_fails = 0;
             return 1;
         }
         if (filters){
@@ -427,7 +428,14 @@ double step(Host& host, Map::State& map, State& state){
             no_fight = res == "full";
             if (no_fight){
                 map.rocket_rest_until = host.wall() + STORAGE_FULL_WAIT;
+                map.rocket_rest_failed = false;
                 host.log(QString("no battles with Team GO Rocket for %1 min: the Pokémon storage is full").arg((int)(STORAGE_FULL_WAIT / 60)));
+            }else if (!broken && ++map.rocket_fails >= ROCKET_FAILS){
+                //  28 December 2026: a leader took five minutes twice in one run.  His stop rests, but by its place on the screen: with every turn of the
+                //  camera it stands somewhere else, and there he was fought again and again.
+                map.rocket_rest_until = host.wall() + ROCKET_COOLDOWN;
+                map.rocket_rest_failed = true;
+                host.log(QString("no battles with Team GO Rocket for %1 min: %2 in a row did not work out").arg((int)(ROCKET_COOLDOWN / 60)).arg(map.rocket_fails));
             }
             if (from.has_value()){
                 map.cooldown.push_back(Map::Cool{from->x, from->y, host.wall() + (no_fight ? STOP_AGAIN : ROCKET_COOLDOWN)});
@@ -452,7 +460,7 @@ double step(Host& host, Map::State& map, State& state){
             map.cooldown.push_back(Map::Cool{xy.x, xy.y, host.wall() + ROCKET_COOLDOWN});
         }
         host.log(QString("Team Rocket - not battling, leaving (stop skipped for %1 min)").arg((int)((no_fight ? STOP_AGAIN : ROCKET_COOLDOWN) / 60))
-            + (no_fight ? ": the Pokémon storage is full" : ""));
+            + (!no_fight ? "" : map.storage_full || !map.rocket_rest_failed ? ": the Pokémon storage is full" : ": the last battles did not work out"));
         host.save_picture("g_rocket.png", img);
         for (int i = 0; i < 3; i++){                //  back out of the dialogue / battle party screen
             host.back();

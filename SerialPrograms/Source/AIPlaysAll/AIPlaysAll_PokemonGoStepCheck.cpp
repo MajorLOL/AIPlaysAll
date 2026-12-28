@@ -455,6 +455,7 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
 class OneStop : public Brain::Detector{
 public:
     const char* label = "rocket_pokestop";
+    bool turns = false;                             //  the camera turns: at every look the stop stands somewhere else on the screen
 
     std::vector<Brain::Detection> map(const cv::Mat&, const cv::Rect& box, double, int) override{
         std::vector<Brain::Detection> out;
@@ -462,14 +463,18 @@ public:
             Brain::Detection stop;
             stop.label = label;
             stop.score = 0.9;
-            stop.cx = 540;
-            stop.cy = 1560;
+            stop.cx = turns ? 300 + 320 * (m_looks % 4) : 540;
+            stop.cy = turns ? 1000 + 330 * (m_looks / 4 % 3) : 1560;
+            m_looks++;
             stop.w = 240;
             stop.h = 420;
             out.push_back(stop);
         }
         return out;
     }
+
+private:
+    int m_looks = 0;
 };
 
 //  A map with only that stop.  It opens and can be spun every five minutes, and then the grunt comes; or (`notice`) the game says at the tap that the
@@ -495,6 +500,10 @@ public:
     //  The detector takes the PokéStop for a Pokémon.
     void looks_like_pokemon(){
         m_detector.label = "pokemon";
+    }
+
+    void camera_turns(){
+        m_detector.turns = true;
     }
 
     //  Plays this many seconds of the bot.
@@ -796,6 +805,18 @@ int check_full_storage(QStringList& report){
     check(room.battles == 1, "after a battle that did not work out its PokéStop is left alone for 30 minutes", room);
     room.play(6 * 60);
     check(room.battles == 2, "30 minutes after that battle the PokéStop is tried again", room);
+    //  28 December 2026: the PokéStop is left alone by its place on the screen, and the camera turns.
+    RocketStop turned(false, false);
+    turned.camera_turns();
+    turned.lasts = 30;
+    turned.play(29 * 60);
+    check(turned.battles == ROCKET_FAILS, "battles that do not work out are not started again and again where the camera turns", turned);
+    turned.play(60 * 60);
+    check(turned.battles <= ROCKET_FAILS + 2, "after those there is one battle in 30 minutes", turned);
+    turned.answer = "map";
+    turned.lasts = 100;
+    turned.play(60 * 60);
+    check(turned.battles > 2 * ROCKET_FAILS + 2, "a battle that works out ends that rest", turned);
     //  25 December 2026, 03:01: the battle ended on the page of a Pokémon, two times BACK from the same grunt.
     RocketStop lost(false, false);
     lost.after = "summaryScreen";

@@ -8,11 +8,13 @@
  *  played on a pretend phone that changes its screen with every touch (see Mobile/tools/make_rocket_golden.py).  What the code was GIVEN: the screenshots,
  *  the lines of the text reader, what the screen classifier and the fight reader said, and (in some stories) whether the person stopped the bot.  What it DID:
  *  the taps, waits, log lines and pictures that are kept, that the fight was played (the fight itself is a story of its own), and at the end of every call
- *  what it returned.  The first event that differs ends that story.
+ *  what it returned.  The first event that differs ends that story.  Four of the stories were changed by hand on 28 December 2026: the Python code taps YES of
+ *  the radar question as long as the question is there, the port closes it after a few taps.
  *
  *  What the Python code did not know (USE THIS PARTY and DONE seen by their green buttons, the way out by the door) is played on a pretend game: the team
  *  page and its list, drawn here with the places and the colours of a real phone, and with the words that the text reader gave there.  So is the battle that
- *  the game refuses because the Pokémon storage is full (25 December 2026): the notice, and the storage behind its button.
+ *  the game refuses because the Pokémon storage is full (25 December 2026): the notice, and the storage behind its button.  And so is the way to a leader
+ *  (28 December 2026): the name plate, and the question 'Use your Rocket Radar?' of which the reader sees neither YES nor NO.
  *
  */
 
@@ -744,6 +746,207 @@ private:
     std::optional<Pokemon> m_chosen;
 };
 
+
+//  ---- the pretend game with a leader: the name plate, and between BATTLE and the team page the question 'Use your Rocket Radar?'
+
+const cv::Rect CARD(94, 401, 1577, 1402);                       //  the places and the colours of a real phone, 28 December 2026
+const cv::Rect YES(388, 1163, 993, 242);
+const cv::Rect NO(830, 1555, 111, 52);
+const cv::Rect PLATE(156, 1297, 722, 93);                       //  the letters of Leader Sierra
+//  The colour of YES (red, green, blue) at these columns.
+struct Shade{
+    int x;
+    cv::Vec3d colour;
+};
+const std::array<Shade, 8> SHADES = {{{388, {163, 221, 149}}, {500, {161, 220, 150}}, {700, {140, 217, 153}}, {884, {114, 214, 157}}, {1100, {84, 210, 163}},
+    {1260, {64, 207, 166}}, {1320, {36, 204, 171}}, {1380, {36, 204, 171}}}};
+
+class LeaderGame : public PickGame{
+public:
+    bool asking = false;                                //  the question is on the screen
+    QString plate = "LEADER FA";                        //  what the reader makes of the name plate on the whole screen, and on its own
+    QString plate_alone = "Leader Sierra";
+    bool reads_yes = false;                             //  the reader sees the words
+    bool reads_no = false;
+    bool green = true;                                  //  YES is a green button, else one of a colour that nobody knows
+    int moved = 0;                                      //  the question stands so many pixels lower
+    bool yes_works = true;
+    bool no_works = true;
+    bool back_works = true;
+    int yes = 0;                                        //  what was tapped
+    int no = 0;
+    int backs = 0;
+    int beside = 0;                                     //  ... none of these: the empty card or what is behind it
+
+    LeaderGame(){
+        said = "I ENVY YOU—YOU GET TO BATTLE ME!";
+    }
+
+    cv::Mat picture() override{
+        if (asking){
+            return question();
+        }
+        cv::Mat img = PickGame::picture();
+        if (page == Page::GRUNT){                       //  (the letters stand over white clothes in the shade)
+            cv::rectangle(img, cv::Rect(640, 700, 460, 900), cv::Scalar(205, 214, 214), cv::FILLED);
+            cv::putText(img, "Leader Sierra", cv::Point(PLATE.x, PLATE.y + PLATE.height), cv::FONT_HERSHEY_SIMPLEX, 3.4, cv::Scalar(255, 255, 255), 14, cv::LINE_AA);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        if (asking){
+            Nav::Lines out_lines{line_of(0.262, {{"Use", 0.300}, {"your", 0.400}, {"Rocket", 0.520}, {"Radar?", 0.660}}),
+                line_of(0.345, {{"You", 0.210}, {"can", 0.280}, {"continue", 0.390}, {"using", 0.510}, {"your", 0.600}, {"Rocket", 0.710}}),
+                line_of(0.380, {{"Radar", 0.260}, {"until", 0.360}, {"you", 0.430}, {"win", 0.500}, {"the", 0.570}, {"battle!", 0.670}})};
+            if (reads_yes){
+                out_lines.push_back(line_of(0.581 + (double)moved / CANVAS_H, {{"YES", 0.500}}));
+            }
+            if (reads_no){
+                out_lines.push_back(line_of(0.716 + (double)moved / CANVAS_H, {{"NO", 0.500}}));
+            }
+            return out_lines;
+        }
+        if (page != Page::GRUNT){
+            return PickGame::lines();
+        }
+        Nav::Lines out_lines{line_of(0.609, {{"PLATE", 0.250}}),
+            line_of(0.675, {{"TEAM", 0.125}, {"GO", 0.200}, {"ROCKET", 0.280}, {"LEADER", 0.400}}), line_of(0.727, {{"QUOTE", 0.300}})};
+        out_lines[0].text = plate;
+        out_lines[2].text = said;
+        return out_lines;
+    }
+    //  The name plate on its own: nothing but its letters, black on white, or nobody can read it.
+    QString ocr_line(const cv::Mat& img, int line_count) override{
+        if (page != Page::GRUNT || asking){
+            return PickGame::ocr_line(img, line_count);
+        }
+        const double black = img.channels() == 1 ? 1 - (double)cv::countNonZero(img) / (double)img.total() : 1.0;
+        return black > 0.03 && black < 0.15 ? plate_alone : QString();
+    }
+    void touch(int x, int y) override{
+        const cv::Point at(x, y);
+        if (!asking){
+            asking = page == Page::GRUNT && BATTLE.contains(at);
+            if (!asking && page != Page::GRUNT){
+                PickGame::touch(x, y);
+            }
+            return;
+        }
+        const cv::Rect around(NO.x - 60, NO.y - 40 + moved, NO.width + 120, NO.height + 80);
+        if ((YES + cv::Point(0, moved)).contains(at)){
+            yes++;
+            asking = !yes_works;
+            page = yes_works ? Page::TEAM : page;
+        }else if (around.contains(at)){
+            no++;
+            asking = !no_works;
+        }else{
+            beside++;
+        }
+    }
+    void go_back() override{
+        if (asking){
+            backs++;
+            asking = !back_works;
+        }else{
+            PickGame::go_back();
+        }
+    }
+
+private:
+    cv::Mat question() const{
+        cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3);
+        for (int y = 0; y < img.rows; y++){             //  (what is behind the card: from green to blue)
+            const double low = (double)y / img.rows;
+            img.row(y).setTo(cv::Scalar(150 + 30 * low, 220 - 90 * low, 160 - 120 * low));
+        }
+        cv::rectangle(img, CARD, cv::Scalar(250, 252, 251), cv::FILLED);
+        const int round = YES.height / 2;
+        cv::Mat shape(YES.size(), CV_8UC1, cv::Scalar(0));
+        cv::rectangle(shape, cv::Rect(round, 0, YES.width - 2 * round, YES.height), cv::Scalar(255), cv::FILLED);
+        cv::circle(shape, cv::Point(round, round), round, cv::Scalar(255), cv::FILLED);
+        cv::circle(shape, cv::Point(YES.width - 1 - round, round), round, cv::Scalar(255), cv::FILLED);
+        cv::Mat button(YES.size(), CV_8UC3, cv::Scalar(210, 190, 200));
+        for (size_t i = 1; green && i < SHADES.size(); i++){
+            for (int x = SHADES[i - 1].x; x <= SHADES[i].x; x++){
+                const double part = (double)(x - SHADES[i - 1].x) / (SHADES[i].x - SHADES[i - 1].x);
+                const cv::Vec3d colour = SHADES[i - 1].colour * (1 - part) + SHADES[i].colour * part;
+                button.col(x - YES.x).setTo(cv::Scalar(colour[2], colour[1], colour[0]));
+            }
+        }
+        button.copyTo(img(YES + cv::Point(0, moved)), shape);
+        cv::putText(img, "YES", cv::Point(817, 1309 + moved), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(255, 255, 255), 8, cv::LINE_AA);
+        cv::putText(img, "NO", cv::Point(NO.x, NO.y + NO.height + moved), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(151, 197, 72), 8, cv::LINE_AA);
+        return img;
+    }
+};
+
+int run_leader_checks(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const QStringList chosen{"KYOGRE", "ZAMAZENTA", "SWAMPERT"};
+    const QStringList recommended{"METAGROSS", "ZAMAZENTA", "RILLABOOM"};
+    const auto walk = [&](const QString& what, const std::function<void(LeaderGame&)>& set, const QString& result, double seconds,
+                          const std::function<bool(const LeaderGame&)>& good){
+        LeaderGame game;
+        game.best[0] = {{"KYOGRE", 3400}};
+        game.best[2] = {{"SWAMPERT", 2974}};
+        set(game);
+        const double start = game.t;
+        const QString got = rocket_battle(game);
+        played++;
+        if (got != result || game.t - start > seconds || !good(game)){
+            report << QString("FAILED: a leader of Team GO Rocket, %1: '%2' after %3 s, %4 taps on YES, %5 on NO, %6 beside them, %7 times BACK, %8 fights with %9: ")
+                .arg(what, got).arg(game.t - start).arg(game.yes).arg(game.no).arg(game.beside).arg(game.backs).arg(game.fights).arg(game.now_in().join(", "))
+                + game.told.mid(0, 14).join(" | ");
+            failed++;
+        }
+    };
+    const auto told = [](const LeaderGame& g, const QString& text){ return g.told.join('\n').contains(text); };
+    //  The whole way: who it is, YES, the best three against this one, the fight.
+    const auto fought = [&](const LeaderGame& g, const QString& who){
+        return g.fights == 1 && g.yes == 1 && g.no == 0 && g.backs == 0 && g.asked_for == who && g.now_in() == chosen;
+    };
+    const auto straight = [&](const LeaderGame& g){ return fought(g, "sierra") && g.beside == 0; };
+    walk("the question of a real phone, without its words", [](LeaderGame&){}, "map", 60, [&](const LeaderGame& g){
+        return straight(g) && told(g, "this is Sierra") && told(g, "Radar?' - YES, the green button (");
+    });
+    walk("YES and NO are read", [](LeaderGame& g){ g.reads_yes = g.reads_no = true; }, "map", 60, straight);
+    walk("only NO is read", [](LeaderGame& g){ g.reads_no = true; }, "map", 60, straight);
+    for (const int moved : {-60, -21, 34}){
+        walk(QString("the question stands %1 pixels lower").arg(moved), [&](LeaderGame& g){ g.moved = moved; }, "map", 60, straight);
+    }
+    //  YES is not seen either: the places where it can be, one after the other.  (One of them can be NO there: then BATTLE is tapped again.)
+    for (const int moved : {-350, -110, 0, 110}){
+        walk(QString("YES is not green, and %1 pixels lower").arg(moved), [&](LeaderGame& g){ g.green = false; g.moved = moved; }, "map", 60,
+            [&](const LeaderGame& g){ return g.fights == 1 && g.yes == 1 && g.now_in() == chosen && g.no + g.beside < RADAR_LOOKS && g.backs == 0; });
+    }
+    //  The name: by the plate alone, by the line alone, and by neither.
+    const auto stranger = [](LeaderGame& g){ g.said = "A LINE THAT NOBODY KNOWS"; };
+    walk("the line is not known", stranger, "map", 60, straight);
+    walk("the line is not known, and it is Arlo", [&](LeaderGame& g){ stranger(g); g.plate_alone = "Leader.Arlo"; }, "map", 60, [&](const LeaderGame& g){ return fought(g, "arlo"); });
+    walk("the name is read with the rest of the screen", [&](LeaderGame& g){ stranger(g); g.plate = "LEADER CLIFF"; }, "map", 60, [&](const LeaderGame& g){ return fought(g, "cliff"); });
+    walk("the plate is not read", [](LeaderGame& g){ g.plate_alone.clear(); }, "map", 60, straight);
+    walk("nothing says who it is", [&](LeaderGame& g){ stranger(g); g.plate_alone.clear(); }, "map", 60, [&](const LeaderGame& g){
+        return g.fights == 1 && g.yes == 1 && g.asked == 0 && g.now_in() == recommended && told(g, "it was not read who this is");
+    });
+    //  The question stays: closed in seconds, and the last line says why.
+    const QString why = "rocket: 'Use your Rocket Radar?' does not take YES - leaving";
+    const auto closed = [&](const LeaderGame& g){ return g.fights == 0 && g.yes == RADAR_LOOKS && g.beside == 0 && !g.asking && !g.map && g.told.last() == why; };
+    walk("YES does nothing", [](LeaderGame& g){ g.yes_works = false; }, "failed", 15, [&](const LeaderGame& g){ return closed(g) && g.no == 1 && g.backs == 0; });
+    walk("YES does nothing, and NO is read", [](LeaderGame& g){ g.yes_works = false; g.reads_no = true; }, "failed", 15,
+        [&](const LeaderGame& g){ return closed(g) && g.no == 1 && g.backs == 0; });
+    walk("YES and NO do nothing", [](LeaderGame& g){ g.yes_works = g.no_works = false; }, "failed", 20, [&](const LeaderGame& g){ return closed(g) && g.no == 1 && g.backs == 1; });
+    walk("nothing closes the question", [](LeaderGame& g){ g.yes_works = g.no_works = g.back_works = false; }, "failed", 25, [&](const LeaderGame& g){
+        return g.fights == 0 && g.asking && g.yes == RADAR_LOOKS && g.no + g.backs == LEAVE_LOOKS && g.told.last() == why;
+    });
+    walk("nothing is seen of YES and it does nothing", [](LeaderGame& g){ g.green = g.yes_works = false; }, "failed", 20, [&](const LeaderGame& g){
+        return g.fights == 0 && !g.asking && g.yes + g.beside == RADAR_LOOKS && g.no == 0 && g.backs == 1 && g.told.last() == why;
+    });
+    report << QString("rocket: %1 walks played to a leader, %2 went wrong").arg(played).arg(failed);
+    return failed;
+}
+
 }
 
 
@@ -834,6 +1037,7 @@ int run_rocket_checks(const QString& golden, QStringList& report, bool stop_at_f
     }
     report << QString("rocket: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
     failed += run_storage_checks(report);
+    failed += run_leader_checks(report);
     return failed + run_party_checks(report);
 }
 

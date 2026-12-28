@@ -54,6 +54,11 @@ std::optional<Spot> find_word(const std::vector<Spot>& words, const QString& wor
     return std::nullopt;
 }
 
+//  A place on the screen, for the log: in pixels of the canvas, as the taps are.
+QString place_text(double x, double y){
+    return QString("(%1, %2)").arg((int)x).arg((int)y);
+}
+
 //  The word BATTLE in the lower quarter of the screen (the first one): the button of the screen before the fight.
 std::optional<Spot> find_battle(const std::vector<Spot>& words, int h){
     for (const Spot& spot : words){
@@ -147,6 +152,82 @@ bool button_at_blind_tap(const cv::Mat& shot){
     });
 }
 
+//  The question 'Use your Rocket Radar?' is on the screen.
+bool asks_radar(const QString& text){
+    return text.contains("ROCKET RADAR");
+}
+
+//  White all over: a piece of the card that such a question is written on.
+bool is_card(const cv::Mat& shot, double x, double y){
+    const int half = shot.cols / 200;
+    const cv::Rect part = cv::Rect((int)(x * shot.cols) - half, (int)(y * shot.rows) - half, 2 * half + 1, 2 * half + 1) & cv::Rect(0, 0, shot.cols, shot.rows);
+    if (part.empty()){
+        return false;
+    }
+    const cv::Scalar mean = cv::mean(shot(part));
+    return std::min({mean[0], mean[1], mean[2]}) >= CARD_WHITE;
+}
+
+//  YES of that question, seen in the picture: the reader does not see its white letters on green (a real phone, 28 December 2026).  The upper one of the
+//  green buttons over the middle that have the white card around them: what is behind the card is green too.  (NO is a word without a button.)
+std::optional<Vision::Button> radar_yes(const cv::Mat& shot){
+    std::optional<Vision::Button> out;
+    for (const Vision::Button& button : Vision::wide_buttons(shot, RADAR_FROM)){
+        const double y = (button.y0 + button.y1) / 2;
+        if (button.color == "green" && button.x0 < USE_X && USE_X < button.x1 && is_card(shot, button.x0 - CARD_BESIDE, y)
+            && is_card(shot, button.x1 + CARD_BESIDE, y) && is_card(shot, USE_X, button.y1 + CARD_BESIDE)){
+            out = button;                                   //  (the list goes from below to above)
+        }
+    }
+    return out;
+}
+
+//  Closes that question without the battle: with NO, else with BACK.
+void close_radar(Host& host){
+    bool answered = false;
+    for (int i = 0; i < LEAVE_LOOKS; i++){
+        const cv::Mat shot = host.screenshot();
+        if (host.on_map(shot)){
+            return;
+        }
+        const Nav::Lines lines = host.ocr_lines(shot, 100, 2150, 0.6);
+        if (!asks_radar(text_of(lines))){
+            return;
+        }
+        const std::optional<Spot> no = find_word(words_of(lines), "NO");
+        const std::optional<Vision::Button> yes = radar_yes(shot);
+        if (!answered && (no.has_value() || yes.has_value())){
+            //  (NO is not read either on that phone, but it stands so far under YES)
+            const double x = no.has_value() ? no->x : USE_X * shot.cols;
+            const double y = no.has_value() ? no->y : (yes->y1 + RADAR_NO_BELOW) * shot.rows;
+            host.log("rocket: closing the question with NO " + place_text(x * CANVAS_W / shot.cols, y * CANVAS_H / shot.rows));
+            tap_canvas(host, shot, x, y);
+        }else{
+            host.log("rocket: closing the question with BACK");
+            host.back();
+        }
+        answered = !answered;                               //  (what did not help is not done twice in a row)
+        host.sleep(LOOK_EVERY);
+    }
+}
+
+//  The name plate of a leader, read on its own: the line over TEAM GO ROCKET LEADER, its white letters black on white.  In the reading of the whole screen the
+//  name is lost where it stands over the white clothes of the one that says it: LEADER FA for Leader Sierra (a real phone, 27 December 2026).
+QString read_plate(Host& host, const cv::Mat& shot, const std::vector<Spot>& words){
+    const auto under = std::find_if(words.begin(), words.end(), [&](const Spot& spot){ return spot.word == "ROCKET" && spot.y > PLATE_FROM * shot.rows; });
+    if (under == words.end()){
+        return QString();
+    }
+    const cv::Rect part = cv::Rect((int)(PLATE_X[0] * shot.cols), under->y - (int)(PLATE_ABOVE[0] * shot.rows), (int)((PLATE_X[1] - PLATE_X[0]) * shot.cols),
+        (int)((PLATE_ABOVE[0] - PLATE_ABOVE[1]) * shot.rows)) & cv::Rect(0, 0, shot.cols, shot.rows);
+    if (part.empty()){
+        return QString();
+    }
+    cv::Mat letters;
+    cv::threshold(Quests::darkest(shot(part)), letters, PLATE_WHITE, 255, cv::THRESH_BINARY_INV);
+    return host.ocr_line(letters);
+}
+
 //  Off the team page and its list, when the party is not taken: CANCEL closes the list, the round button with the door at the top left closes the team
 //  page.  BACK does nothing on the team page: on 24 December 2026 the game had to be started again after every walk that stopped there.
 void leave_party(Host& host){
@@ -192,6 +273,8 @@ QString rocket_battle(Host& host){
     const bool picks = host.picks_party();                  //  the best three against this one are put in the party ...
     bool chosen = false;                                    //  ... and that was done
     QString who;                                            //  who it is, as far as it was said
+    int radar_looks = 0;                                    //  looks at 'Use your Rocket Radar?' ...
+    size_t radar_blind = 0;                                 //  ... and those at which its YES was neither read nor seen
     //  The battle does not work out: off the team page first, where BACK does nothing.  (The step does not come back here before it saw the map.)
     const auto give_up = [&](const QString& why){
         host.log("rocket: " + why);
@@ -245,7 +328,7 @@ QString rocket_battle(Host& host){
         //  (The classifier alone counts before the fight only, and on a screen that is not known: what it makes of the rewards nobody has seen yet, and
         //  those are tapped on.)
         const bool summary = klass.first == "summaryScreen" && klass.second >= Catch::TH_CLASS && !fought && !team && !list
-            && !text.contains("ROCKET RADAR") && !text.contains("SUMMARY") && !find_battle(ws, h).has_value() && !see_battle(shot, ws).has_value();
+            && !asks_radar(text) && !text.contains("SUMMARY") && !find_battle(ws, h).has_value() && !see_battle(shot, ws).has_value();
         const bool storage = !team && !list && is_storage(lines, text, h);
         //  After the team page it is the list for the party, which still slides in: to the classifier that is a page with Pokémon too (0.59 to 0.69), and its
         //  CANCEL is not read yet.  It is looked at again: a blind tap would put another Pokémon in the party, and BACK would give the battle up.
@@ -270,7 +353,12 @@ QString rocket_battle(Host& host){
             return give_up(QString("the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS));
         }
         if (picks && !fought && !team && !list){
-            const QString said = Lineups::who(lines);
+            QString said = Lineups::who(lines);
+            if (said.isEmpty() && who.isEmpty() && !asks_radar(text)){
+                Nav::Lines with_plate = lines;
+                with_plate.push_back(Nav::Line{read_plate(host, shot, ws), 0, 0, {}});
+                said = Lineups::who(with_plate);
+            }
             if (!said.isEmpty() && said != who){
                 who = said;
                 host.log("rocket: this is " + Lineups::title(who));
@@ -285,13 +373,25 @@ QString rocket_battle(Host& host){
             }
             continue;                                       //  (whatever came of it: the next look sees what is on the screen)
         }
-        if (text.contains("ROCKET RADAR")){
+        if (asks_radar(text)){
+            //  28 December 2026: 70 taps in five minutes on one empty piece of the card, twice in one run.
+            if (++radar_looks > RADAR_LOOKS){
+                close_radar(host);
+                return give_up("'Use your Rocket Radar?' does not take YES - leaving");
+            }
             const std::optional<Spot> yes = find_word(ws, "YES");
-            host.log("rocket: 'Use your Rocket Radar?' - YES");
+            const std::optional<Vision::Button> button = yes.has_value() ? std::nullopt : radar_yes(shot);
             if (yes.has_value()){
+                host.log("rocket: 'Use your Rocket Radar?' - YES");
                 tap_canvas(host, shot, yes->x, yes->y);
+            }else if (button.has_value()){
+                const Vision::Spot at = Vision::button_spot(*button);
+                host.log("rocket: 'Use your Rocket Radar?' - YES, the green button " + place_text(at.x * CANVAS_W, at.y * CANVAS_H));
+                tap_button(host, *button);
             }else{
-                tap_fraction(host, 0.50, 0.42);
+                const double y = RADAR_PLACES[radar_blind++ % RADAR_PLACES.size()];
+                host.log("rocket: 'Use your Rocket Radar?' - YES is not seen, tapping where it can be " + place_text(USE_X * CANVAS_W, y * CANVAS_H));
+                tap_fraction(host, USE_X, y);
             }
         }else if (team){
             const std::optional<Spot> use = find_word(ws, "USE");
