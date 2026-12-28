@@ -1976,6 +1976,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PcAlert.cpp
     Source/AIPlaysAll/AIPlaysAll_PcAlert.h
+    Source/AIPlaysAll/AIPlaysAll_ShortSounds.cpp
+    Source/AIPlaysAll/AIPlaysAll_ShortSounds.h
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.cpp
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.h
     Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp
