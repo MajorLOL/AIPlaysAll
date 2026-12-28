@@ -355,8 +355,8 @@ AutoStory::AutoStory()
         "<b>Fossil at Mt. Moon:</b><br>Super Nerd Miguel lets you take one of two fossils (C2_02) and keeps "
         "the other: one per save. Both become ROCK/WATER Pokemon at the Cinnabar Lab after the Hall of Fame, "
         "for the POKeDEX; neither joins the team.<br>"
-        "<b>Automatic</b>: by the starter, so that runs with different starters get both: Bulbasaur and "
-        "Squirtle take the Helix Fossil, Charmander the Dome Fossil.<br>"
+        "<b>Automatic</b>: by the starter, so that runs with different starters get both: Bulbasaur takes "
+        "the Helix Fossil, Squirtle and Charmander take the Dome Fossil.<br>"
         "<b>Helix Fossil</b>: OMANYTE, OMASTAR at level 40 (high Special Attack and Defense: Surf, Ice Beam).<br>"
         "<b>Dome Fossil</b>: KABUTO, KABUTOPS at level 40 (high Attack: Slash, Rock Slide).<br>"
         "Change it only before Mt. Moon: a save past it already has the fossil it took.",
@@ -734,10 +734,11 @@ AutoStory::~AutoStory(){
     GAME_VERSION.remove_listener(*this);
     STARTER.remove_listener(*this);
 }
-//  The fossil the option "Fossil at Mt. Moon" takes. Automatic: as
-//  The generator's FOSSIL_FOR_STARTER (the HELIX FOSSIL with Bulbasaur and
-//  Squirtle, the DOME FOSSIL with Charmander).
-static StoryFossil story_fossil_for(AutoStory::Fossil fossil, AutoStory::Starter starter){
+//  The fossil the option "Fossil at Mt. Moon" takes. Automatic:
+//  story_automatic_fossil(), with what is known of the game that goes on.
+static StoryFossil story_fossil_for(
+    AutoStory::Fossil fossil, AutoStory::Starter starter, bool taken = false, const std::string& noted = ""
+){
     switch (fossil){
     case AutoStory::Fossil::HELIX:
         return StoryFossil::HELIX;
@@ -746,7 +747,7 @@ static StoryFossil story_fossil_for(AutoStory::Fossil fossil, AutoStory::Starter
     case AutoStory::Fossil::AUTOMATIC:
         break;
     }
-    return starter == AutoStory::Starter::CHARMANDER ? StoryFossil::DOME : StoryFossil::HELIX;
+    return story_automatic_fossil(starter_name(starter), taken, noted);
 }
 void AutoStory::on_config_value_changed(void* object){
     COLLECTION.set_game(
@@ -3311,11 +3312,6 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     const Starter starter = STARTER;
     const StoryScript& script = script_for(starter);
-    const StoryFossil fossil = story_fossil_for(FOSSIL, starter);
-    env.log(
-        std::string("\"Fossil at Mt. Moon\": the ") + story_fossil_name(fossil) + " FOSSIL" +
-        (FOSSIL == Fossil::AUTOMATIC ? " (automatic, by the starter)." : ".")
-    );
 
     //  Where the program's last save was (written at each save): the start
     //  options can lag behind it (the settings file is written only when
@@ -3616,6 +3612,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             start_step = 0;
         }
     }
+    //  The fossil of Mt. Moon. A start behind it goes by the one that this game
+    //  took, as of the last save: "<starter> DOME" or "<starter> HELIX".
+    const std::string fossil_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-Fossil.txt";
+    const bool fossil_taken = !new_game && story_fossil_taken(script, start_segment, start_step);
+    std::string fossil_noted;
+    if (fossil_taken && !read_text_file(fossil_file, fossil_noted)){
+        fossil_noted.clear();
+    }
+    const StoryFossil fossil = story_fossil_for(FOSSIL, starter, fossil_taken, fossil_noted);
+    env.log(
+        std::string("\"Fossil at Mt. Moon\": the ") + story_fossil_name(fossil) + " FOSSIL" +
+        (FOSSIL != Fossil::AUTOMATIC ? "." :
+            fossil_taken ? " (automatic: the start is behind Mt. Moon, and this game took that one)." :
+            " (automatic, by the starter).")
+    );
     //  A segment for what is there once (a gift, a trade) that a run left
     //  out after two failures, or that failed until the run was stopped:
     //  the run saved after it, and a start from that save is past it. The
@@ -3922,6 +3933,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }catch (...){
                 env.log("Could not write " + birds_file + ".", COLOR_ORANGE);
             }
+        }
+        try{
+            string_to_file(fossil_file, std::string(starter_name(starter)) + " " + story_fossil_name(rt.fossil) + "\n");
+        }catch (...){
+            env.log("Could not write " + fossil_file + ".", COLOR_ORANGE);
         }
         if (rt.collection != nullptr){
             try{

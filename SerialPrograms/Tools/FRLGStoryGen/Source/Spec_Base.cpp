@@ -164,14 +164,14 @@ Json only(const Json& variants, const Json& steps){
 
 
 //  The fossil of Mt. Moon (the option "Fossil at Mt. Moon", "Automatic"):
-//  Bulbasaur and Squirtle take the HELIX FOSSIL (OMANYTE), Charmander the
+//  Bulbasaur takes the HELIX FOSSIL (OMANYTE), Squirtle and Charmander the
 //  DOME FOSSIL (KABUTO), so that runs with different starters fill the
 //  POKeDEX with both. The two fossils are the same types (ROCK/WATER) and
 //  neither joins the team, so the starter does not need one or the other.
 const std::vector<std::string> FOSSILS{"DOME", "HELIX"};
 const std::string& FOSSIL_FOR_STARTER(const std::string& starter){
     static const std::map<std::string, std::string> table{
-        {"BULBASAUR", "HELIX"}, {"SQUIRTLE", "HELIX"}, {"CHARMANDER", "DOME"},
+        {"BULBASAUR", "HELIX"}, {"SQUIRTLE", "DOME"}, {"CHARMANDER", "DOME"},
     };
     return table.at(starter);
 }
