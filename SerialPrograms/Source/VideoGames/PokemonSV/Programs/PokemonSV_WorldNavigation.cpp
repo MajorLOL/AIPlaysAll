@@ -58,6 +58,19 @@ void zoom_out_map_to_fly(VideoStream& stream, ProControllerContext& context){
     context.wait_for_all_requests();
 }
 
+//  Move the cursor of the map a little and back again. In a game older than
+//  2.0.1, A did nothing for minutes while the cursor stood still on the player,
+//  and did work after the cursor had moved. Where the cursor ends does not have
+//  to be exact: a fly point nearby pulls it in.
+void nudge_map_cursor(ProControllerContext& context, size_t attempt){
+    const Milliseconds duration(80 + 40 * (attempt % 3));
+    const double x = attempt % 2 == 0 ? 0.5 : 0;
+    const double y = 0.5 - x;
+    pbf_move_left_joystick(context, {+x, +y}, duration, 200ms);
+    pbf_move_left_joystick(context, {-x, -y}, duration, 600ms);
+    context.wait_for_all_requests();
+}
+
 //  A does nothing on the map. Try the next zoom level: 1, 2, 3 and 1 again.
 void zoom_map_after_no_response(VideoStream& stream, ProControllerContext& context){
     context.wait_for_all_requests();
@@ -86,8 +99,9 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
     pbf_press_button(context, BUTTON_A, 160ms, 1040ms);
 
     //  How many times A was pressed on the map without any menu after it.
-    const size_t MAX_PRESSES_WITHOUT_MENU = 5;
+    const size_t MAX_PRESSES_WITHOUT_MENU = 3;
     size_t presses_without_menu = 1;
+    size_t nudges = 0;
 
     WallClock start = current_time();
     while (true){
@@ -125,6 +139,7 @@ bool fly_to_overworld_from_map(const ProgramInfo& info, VideoStream& stream, Pro
         case 1: // map
             if (presses_without_menu >= MAX_PRESSES_WITHOUT_MENU){
                 zoom_map_after_no_response(stream, context);
+                nudge_map_cursor(context, nudges++);
                 presses_without_menu = 0;
             }
             presses_without_menu++;
