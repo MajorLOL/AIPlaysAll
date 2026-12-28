@@ -162,8 +162,9 @@ bool match_template_by_waterfill_impl(
         std::unique_ptr<WaterfillSession> session = make_WaterfillSession();
         WaterfillObject object;
         const size_t min_area = area_thresholds.first;
+        const size_t max_area = area_thresholds.second;
         session->set_source(matrix);
-        auto finder = session->make_iterator(min_area);
+        auto finder = session->make_iterator(min_area, max_area);
         //  The masked RMSD check reads each object's own pixels.
         const bool keep_object_matrix = debug_mode || masked_matcher != nullptr;
         while (finder->find_next(object, keep_object_matrix)){
@@ -171,10 +172,6 @@ bool match_template_by_waterfill_impl(
             if (debug_mode){
                 cout << "------------ Matching One WaterfillObject ------------" << endl;
                 dump_object(object, image, area_thresholds);
-            }
-
-            if (object.area > area_thresholds.second){
-                continue;
             }
 
             const  double rmsd = matcher.rmsd_original(input_resolution, image, object);
