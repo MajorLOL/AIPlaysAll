@@ -66,7 +66,7 @@ bool is_switch2_pad(uint16_t vendor, uint16_t product);
 //  Whether one of those is plugged in that cannot be read. SDL's driver for them
 //  is only in a build of SDL with libusb, and the SDL3.dll here is not one: such a
 //  controller is then a joystick to SDL but no gamepad, so it is not in
-//  local_pads(). From SDL's source (3.4.20); not tried with a real one.
+//  local_pads(). From SDL's source (3.4.22); not tried with a real one.
 bool switch2_pad_unread();
 
 //  The key of the n-th (from 1) gamepad of a name, and its name to show.

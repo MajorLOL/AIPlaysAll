@@ -4,12 +4,11 @@ These files came in with the snapshot of the fork (Pokémon Automation's `Arduin
 
 | File | What | Version |
 | --- | --- | --- |
-| `SDL3.dll`, `SDL3.lib` | SDL (game controllers) | 3.4.20 |
+| `SDL3.dll`, `SDL3.lib` | SDL (game controllers), from `SDL3-devel-3.4.22-VC.zip` of [its release](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) | 3.4.22 |
 | `onnxruntime.dll`, `onnxruntime.lib`, `onnxruntime_providers_shared.*` | ONNX Runtime (Windows) | 1.23.2 (build 20250926) |
 | `onnxruntime-osx-arm64-1.23.2.tgz`, `onnxruntime-osx-x86_64-1.23.2.tgz` | ONNX Runtime (macOS) | 1.23.2 |
 | `opencv_world4120*.lib`, `opencv_world4120*.zip` | OpenCV (`d`: debug) | 4.12.0 |
 | `tesseractPA.dll`, `tesseractPA.lib` | Pokémon Automation's build of Tesseract | 4.1.1 |
-| `zlib1.dll` | zlib | 1.2.11 |
 | `dpp-cacert.pem` | Mozilla's root certificates, as curl publishes them (see `dpp-cacert.md`) | |
 
 `SHA256SUMS.txt` has the SHA-256 of each file. The Windows build checks them before it builds (`sha256sum --check`), and it fails on a file that is changed, missing or not on the list. To take another version on purpose: replace the file, write its new hash in `SHA256SUMS.txt` (`sha256sum <file>`), and change the table above.

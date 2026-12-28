@@ -141,6 +141,7 @@ std::string vanilla_error_text(int code){
     case -12: text = "vanilla-pipe could not read or write its files on the Pi (rights, or a full SD card)"; break;
     case -13: text = "interrupted"; break;
     case -14: text = "connected, but no data came from the Wii U for 5 seconds: a firewall on the Pi blocks UDP ports 50110, 50120 to 50123"; break;
+    case -15: text = "only a warning, it goes on: the bridge has --region USA, but the Wi-Fi country of the Pi is another one, so the adapter may not see the channel of the Wii U"; break;
     case -200: text = "the Wi-Fi adapter could not be started (wpa_supplicant of vanilla-pipe): is it the right adapter, and is it free (not used by the Pi's own network)?"; break;
     case -201: text = "the Pi got no address from the Wii U (DHCP): a weak signal, the Wii U off, or the adapter too far away"; break;
     case -202: text = "the pairing failed: wrong symbols, or they ran out (press SYNC again and use the new symbols)"; break;
@@ -376,7 +377,7 @@ public:
         return text;
     }
 
-    //  The text of a Vanilla code in "EVENT ERROR <code>".
+    //  The text of a Vanilla code in "EVENT ERROR <code>" or "EVENT WARNING <code>".
     static std::string error_text_of(const QString& event){
         bool number = false;
         const int code = event.section(' ', 2, 2).toInt(&number);
@@ -442,10 +443,11 @@ private:
     }
 
     void note_event(const QString& event){
+        const bool has_code = event.startsWith("EVENT ERROR") || event.startsWith("EVENT WARNING");
         m_logger.log(
             "Bridge: " + event.toStdString() +
-            (event.startsWith("EVENT ERROR") ? " (" + error_text_of(event) + ")" : std::string()),
-            event.startsWith("EVENT ERROR") ? COLOR_ORANGE : COLOR_BLUE
+            (has_code ? " (" + error_text_of(event) + ")" : std::string()),
+            has_code ? COLOR_ORANGE : COLOR_BLUE
         );
         if (event.startsWith("EVENT ERROR")){
             m_lost = event;

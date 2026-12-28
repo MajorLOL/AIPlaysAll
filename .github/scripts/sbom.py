@@ -152,8 +152,6 @@ def components(commit):
                   files=("tesseractPA.dll",), sums=sums, url="https://github.com/tesseract-ocr/tesseract"),
         component("SDL", sdl, "Zlib", "pkg:github/libsdl-org/SDL@release-%s" % sdl,
                   files=("SDL3.dll",), sums=sums, url="https://www.libsdl.org/"),
-        component("zlib", source_version("zlib1.dll"), "Zlib", "pkg:github/madler/zlib@v%s" % source_version("zlib1.dll"),
-                  files=("zlib1.dll",), sums=sums, url="https://zlib.net/"),
         component("mGBA (libmgba, Game Boy and GBA cores)", mgba, "MPL-2.0", "pkg:github/mgba-emu/mgba@%s" % mgba,
                   description="Built from the release tag; inside it blip_buf (LGPL-2.1-or-later) and inih (BSD-3-Clause)",
                   url="https://mgba.io/"),

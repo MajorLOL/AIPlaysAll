@@ -93,8 +93,8 @@ endif()
 # Monocypher (Ed25519, the signature of the updates: AIPlaysAll_UpdateSignature.h)
 # is third-party C too, kept as it is published: the same, warnings off.
 set(AIPLAYSALL_MONOCYPHER_SOURCES
-    ../3rdParty/Monocypher-4.0.2/monocypher.c
-    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.c
+    ../3rdParty/Monocypher-4.0.3/monocypher.c
+    ../3rdParty/Monocypher-4.0.3/monocypher-ed25519.c
 )
 if (MSVC)
     set_source_files_properties(${AIPLAYSALL_MONOCYPHER_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
@@ -464,7 +464,7 @@ if (WIN32)
     if (PA_DISCORD_BOT)
         pa_fetch_discord_binaries(
             dpp.lib dpp_debug/dpp.dll dpp_release/dpp.dll discord_social_sdk_win.zip
-            libcrypto-1_1-x64.dll libssl-1_1-x64.dll libsodium.dll opus.dll
+            libcrypto-1_1-x64.dll libssl-1_1-x64.dll libsodium.dll opus.dll zlib1.dll
         )
         add_library(dpp_lib IMPORTED UNKNOWN)
         set_target_properties(dpp_lib PROPERTIES
@@ -1034,8 +1034,8 @@ if (WIN32)
         list(REMOVE_ITEM THIRD_PARTY_DLLS "${REPO_ROOT_DIR}/3rdPartyBinaries/SDL3.dll")
     endif()
     if (NOT PA_DISCORD_BOT)
-        # What only D++ needs: OpenSSL 1.1.1k, and its voice libraries.
-        foreach(DPP_ONLY libssl-1_1-x64 libcrypto-1_1-x64 libsodium opus)
+        # What only D++ needs: OpenSSL 1.1.1k, zlib 1.2.11, and its voice libraries.
+        foreach(DPP_ONLY libssl-1_1-x64 libcrypto-1_1-x64 libsodium opus zlib1)
             list(REMOVE_ITEM THIRD_PARTY_DLLS "${REPO_ROOT_DIR}/3rdPartyBinaries/${DPP_ONLY}.dll")
         endforeach()
     endif()

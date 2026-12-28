@@ -32,7 +32,7 @@ sudo apt install build-essential cmake git ffmpeg libssl-dev openssl libnl-genl-
 #    commit as the library in the bridge (CMakeLists.txt, VANILLA_COMMIT):
 #    another version of vanilla-pipe may speak another protocol.
 git clone https://github.com/vanilla-wiiu/vanilla.git
-git -C vanilla checkout 01114a668ac85f4ef3d3c4433753d48c8792d903
+git -C vanilla checkout 9f205694e2f940278ae335adb370c8b660aa7195
 cmake -S vanilla -B vanilla/build -DVANILLA_BUILD_GUI=OFF
 cmake --build vanilla/build --parallel
 sudo cmake --install vanilla/build
@@ -47,7 +47,7 @@ Look up the name of the USB Wi-Fi adapter with `ip link` (usually `wlan1`; `wlan
 
 Also set the Wi-Fi country of the Pi (`sudo raspi-config`, *Localisation Options*, *WLAN Country*, for example NL). Without a country the 5 GHz channels are often off, and Vanilla then gives error -206.
 
-These steps were built on 4 December 2026 on Ubuntu 24.04 (x86, not a Pi): vanilla-pipe and the bridge build without warnings, and the bridge itself (commands, token, `STATUS`, JPEG pictures with `--test-h264`) works. It has not been tried with a real adapter and Wii U yet.
+These steps were built on 28 December 2026 on Ubuntu 24.04 (x86, not a Pi): vanilla-pipe and the bridge build without warnings, and the bridge itself (commands, token, `STATUS`, JPEG pictures with `--test-h264`) works. It has not been tried with a real adapter and Wii U yet.
 
 ## Starting it
 
@@ -103,7 +103,7 @@ One command per line. The bridge answers with `OK ...` or `ERR ...`. Events that
 | --- | --- |
 | `PING` | Answers `OK PONG` |
 | `STATUS` | `OK STATE idle\|syncing\|connecting\|connected CONSOLE yes\|no REGION <region> FRAMES <n> LAST_ERROR <code>`. `connecting`: CONNECT was sent, but no picture came from the Wii U yet. `FRAMES`: pictures from the Wii U since CONNECT. `LAST_ERROR`: the last error code of Vanilla (0: none yet). |
-| `SYNC SHDC` | Pair with the four symbols; later `EVENT SYNCED` or `EVENT ERROR <code>` |
+| `SYNC SHDC` | Pair with the four symbols; later `EVENT SYNCED` or `EVENT ERROR <code>`. `EVENT WARNING <code>` can come before it: the pairing goes on |
 | `CONNECT` | Connect to the stored console; `EVENT CONNECTED` at the first picture |
 | `DISCONNECT` | Close the connection |
 | `BTN <button> <0\|1>` | Button released or pressed. Buttons: A B X Y L R ZL ZR MINUS PLUS HOME TV L3 R3 UP DOWN LEFT RIGHT |
@@ -122,6 +122,7 @@ Error codes come from Vanilla's `vanilla.h`. AIPlaysAll writes what each code me
 | -4 | `vanilla-pipe` does not answer | Is `sudo vanilla-pipe -local wlan1` running on the same Pi? Start it again. |
 | -11 | The Wii U closed the connection | The Wii U is off or asleep, too far away, or the real GamePad took over. |
 | -14 | No data from the Wii U after 5 seconds | A firewall on the Pi blocks UDP 50110 and 50120-50123. |
+| -15 | Only a warning (`EVENT WARNING -15`): the bridge has `--region USA`, but the Wi-Fi country of the Pi is another one | If the Wii U is not found: it may use a channel that is only allowed in the US. |
 | -200 | The Wi-Fi adapter does not start | The wrong adapter, or the network of the Pi already uses it. |
 | -201 | No address from the Wii U (DHCP) | A weak signal: put the adapter closer to the Wii U. |
 | -202 | Pairing failed | Wrong or expired symbols: press SYNC again. |
