@@ -15238,8 +15238,8 @@ const std::vector<OtherRoute>& other_routes(){
     static const std::vector<OtherRoute> ROUTES{
         {
             "Titan Two",
-            "A bought adapter for every console that passes a real controller's check. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.",
-            "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine on any console: Macro, then the Titan Two.",
+            "A bought adapter for PS4, Xbox One, Series and Switch: a controller of the console, plugged into it, passes the check. PS5 games need a P5General adapter as well. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.",
+            "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine: Macro, then the Titan Two (not tested yet).",
             "Macros only",
         },
         {

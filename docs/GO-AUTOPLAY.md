@@ -30,7 +30,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
 3. **On the first map of the app**, before anything else:
    1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later); the research of the day is claimed then too. A reward that is a Pokémon is met with START ENCOUNTER and caught.
    2. **The bag.** The main menu shows whether the bag is full. A full bag is cleaned up first, down to the numbers you set (it never throws everything away). With the battles on, this comes before the battles.
-   3. **The gifts.** The friend list: gifts are opened and sent.
+   3. **The gifts.** The friend list: gifts are opened and sent. With a pattern of *Vivillon* chosen, the postcards from the countries that give it are pinned first (experimental).
 4. **The map**, until the time is up:
    - **Team GO Rocket** at a stop in view comes first (with that option on). See [the best three against Team GO Rocket](#the-best-three-against-team-go-rocket).
    - **A Pokémon** in view is caught.
@@ -88,6 +88,7 @@ All options, as the program shows them, with their defaults:
 | Spin PokéStops when the Pokémon storage is full (catching pauses until there is room) | off |
 | Open gifts from friends | on |
 | Send gifts to friends | on |
+| **Vivillon:** Pin the postcards of this pattern to the Postcard Book before a gift is opened (experimental). None: no postcards are pinned. | None |
 | Every Pokémon GO app of the phone (each one another account), one after the other: from the start time below, for at most the minutes below, and again the next day | on |
 | **Daily start (HH:MM):** When the day's run begins. | 08:00 |
 | **Stop after (minutes):** How long a run may take, all games together. | 480 |

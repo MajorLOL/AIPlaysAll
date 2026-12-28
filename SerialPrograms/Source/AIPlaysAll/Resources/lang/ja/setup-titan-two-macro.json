@@ -1,5 +1,5 @@
 {
- "A bought adapter for every console that passes a real controller's check. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.": "本物のコントローラーかどうかの確認を通過する、あらゆるゲーム機に対応した市販のアダプターです。プログラムからリアルタイムで操作することはできませんが、Macroで記録したマクロをスクリプトとして書き出すと、Titan TwoがPCなしで単独で再生します。",
- "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine on any console: Macro, then the Titan Two.": "PS4、PS5、Xbox OneとSeries：Brook WingmanまたはRemote Play。どのゲーム機でも、決まった操作の繰り返しなら：Macroで記録し、Titan Twoで再生。",
+ "A bought adapter for PS4, Xbox One, Series and Switch: a controller of the console, plugged into it, passes the check. PS5 games need a P5General adapter as well. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.": "PS4、Xbox One、Series、Switchに対応した市販のアダプターです。ゲーム機の純正コントローラーを接続しておくと、確認を通過します。PS5のゲームには、さらにP5Generalアダプターが必要です。プログラムからリアルタイムで操作することはできませんが、Macroで記録したマクロをスクリプトとして書き出すと、Titan TwoがPCなしで単独で再生します。",
+ "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine: Macro, then the Titan Two (not tested yet).": "PS4、PS5、Xbox OneとSeries：Brook WingmanまたはRemote Play。決まった操作の繰り返しなら：Macroで記録し、Titan Twoで再生（未テスト）。",
  "Macros only": "マクロのみ"
 }
