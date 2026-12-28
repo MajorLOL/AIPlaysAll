@@ -87,6 +87,12 @@ Result rocket_result(const QString& result, bool fought, const QStringList& line
             ? "the fight ended without a Shadow Pokemon to catch (lost?)"
             : "back on the map without a fight"};
     }
+    //  (Always the same words, whatever came after it on the way to the map.)
+    if (fought && last_with(lines, {"rocket: the fight was lost"}).has_value()){
+        return {Outcome::FAILED, last_with(lines, {"DONE does not close its page"}).has_value()
+            ? "the fight was lost, and DONE did not close its page"
+            : "the fight was lost"};
+    }
     return {Outcome::FAILED, last_reason(lines, "rocket: ")};
 }
 
@@ -297,6 +303,13 @@ int run_self_check(QString& log){
         check(rocket_result("map", false, {}).outcome == Outcome::FAILED && rocket_result("map", true, {}).outcome == Outcome::FAILED
             && rocket_result("map", true, {}).why != rocket_result("map", false, {}).why, "Team GO Rocket: back on the map, with or without a fight");
         check(rocket_result("full", false, {}).why == "the Pokemon storage is full: the game refuses the battle", "Team GO Rocket: a full storage, with why");
+        const QString lost = u("rocket: the fight was lost - DONE, never REMATCH (the Pokémon have fainted)");
+        const Result beaten = rocket_result("failed", true, {lost, "rocket: the fight was lost - back on the map"});
+        check(beaten.outcome == Outcome::FAILED && beaten.why == "the fight was lost"
+            && rocket_result("failed", true, {lost, "rocket: too many screens that are not known - stopping"}).why == beaten.why,
+            "Team GO Rocket: a lost fight, in the same words whatever came after it");
+        check(rocket_result("failed", true, {lost, "rocket: the fight was lost, and DONE does not close its page - stopping"}).why
+            == "the fight was lost, and DONE did not close its page", "Team GO Rocket: a lost fight whose page stays");
         check(rocket_result("catch", true, {}).outcome == Outcome::WORKED, "Team GO Rocket: the Shadow Pokemon to catch is a success");
     }
     {

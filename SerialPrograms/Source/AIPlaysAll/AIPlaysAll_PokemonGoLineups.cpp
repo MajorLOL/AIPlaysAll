@@ -36,7 +36,9 @@ struct Said{
     const char* who;
 };
 //  (pokemongohub.net/post/guide/team-go-rocket-battle-guide, pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts and pokemon.gameinfo.io, December 2026.  A
-//  Grunt without a type and the one that plays Giovanni have more lines than these: then the recommended party stays.)
+//  Grunt without a type and the one that plays Giovanni have more lines than these: then the recommended party stays.  The lines of the leaders and of
+//  Giovanni: the "prebattle screen" of their pages with quotes on bulbapedia.bulbagarden.net; "I never lose." and "I envy you" were seen on a real phone,
+//  28 December 2026, under the names Leader Arlo and Leader Sierra.)
 const Said SAID[] = {
     {"Go, my super bug Pokemon!", "bug"},
     {"Wherever there is light, there is also shadow.", "dark"},
@@ -69,16 +71,106 @@ const Said SAID[] = {
     {"You've been bamboozled, punk!", "decoy"},
     {"Get lost! You'll never find him.", "decoy"},
     {"What, did you think finding the boss was going to be that easy?", "decoy"},
+    {"My strength comes from my loyalty to Team GO Rocket.", "cliff"},
+    {"I will do anything and everything for Team GO Rocket.", "cliff"},
+    {"I owe the boss my life. I'd do anything for him.", "cliff"},
+    {"Team GO Rocket saved me. It's time to return the favor!", "cliff"},
+    {"Add my name to your list of weaknesses.", "cliff"},
+    {"Too bad you'll be losing this battle!", "cliff"},
+    {"It's time to learn your place in the world.", "arlo"},
+    {"I never lose.", "arlo"},
+    {"Prepare yourself for a world of hurt.", "arlo"},
+    {"Arrogance leads to failure.", "arlo"},
+    {"Your defeat comes on swift wings.", "arlo"},
+    {"I envy you - you get to battle me!", "sierra"},
+    {"This will be a battle I'm sure you'll never forget.", "sierra"},
+    {"You already know this, but you don't stand a chance.", "sierra"},
+    {"You can't possibly match my skill, dear.", "sierra"},
+    {"I do hope you like the taste of failure!", "sierra"},
+    {"I will not tolerate your interference.", "giovanni"},
+    {"You cannot stop me... but I'm amused by your attempt.", "giovanni"},
+    {"Your professor has not prepared you for what is to come.", "giovanni"},
+    {"You've made it this far. Let me see just how strong you are.", "giovanni"},
+    {"You will never defeat Team GO Rocket.", "giovanni"},
 };
 const double LINE_LIKE = 0.85;                          //  a line that the reader misread a little ("shocked" and "defeated" of two of them: 0.80)
 const int LINE_PARTS = 3;                               //  a long line is on so many lines of the screen at most
 
 const char* const NAMED[] = {"cliff", "arlo", "sierra", "giovanni"};
+const int NAME_WRONG = 1;                               //  so many letters of a name can be read wrong ...
+const int LEADER_WRONG = 2;                             //  ... and of the word LEADER before it
 
 //  The letters of a text in small ones, without accents, spaces and signs.
 QString letters(const QString& text){
     static const QRegularExpression other("[^a-z]");
     return text.normalized(QString::NormalizationForm_D).toLower().remove(other);
+}
+
+//  So many letters are changed, put in or left out between two words.  (Of a name of four letters one wrong letter is a quarter: a part of the letters
+//  that are the same, as for the long lines above, does not tell ARIO from another word.)
+int letters_apart(const QString& a, const QString& b){
+    std::vector<int> row((size_t)b.size() + 1);
+    for (size_t k = 0; k < row.size(); k++){
+        row[k] = (int)k;
+    }
+    for (qsizetype i = 0; i < a.size(); i++){
+        int corner = row[0];
+        row[0] = (int)i + 1;
+        for (size_t k = 1; k < row.size(); k++){
+            const int above = row[k];
+            row[k] = std::min({above + 1, row[k - 1] + 1, corner + (a[i] == b[(qsizetype)k - 1] ? 0 : 1)});
+            corner = above;
+        }
+    }
+    return row.back();
+}
+
+//  The name of a leader or Giovanni on one line of the screen.
+struct Named{
+    QString name;                                       //  "" for none
+    bool leader = false;                                //  the word LEADER stands before it
+    int wrong = 0;                                      //  the letters of the name that were read wrong
+};
+
+//  The name plate of a leader says "Leader Arlo" (a real phone, 28 December 2026; nothing was made of that line before, and every leader was fought with
+//  the recommended party).  The reader gives LEADER ARLO or LEADER.ARLO, or both words as one.  Giovanni has no such word before his name.
+Named named_on(const QString& line){
+    static const QRegularExpression between("[^\\p{L}\\p{N}]+");
+    static const QString LEADER_WORD = "leader";
+    QStringList words;
+    for (const QString& word : line.split(between, Qt::SkipEmptyParts)){
+        words << letters(word);
+    }
+    for (const char* name : NAMED){
+        for (qsizetype i = 0; i < words.size(); i++){
+            if (i > 0 && letters_apart(words[i - 1], LEADER_WORD) <= LEADER_WRONG){
+                const int wrong = std::min(letters_apart(words[i], name), letters_apart(words.mid(i).join(""), name));
+                if (wrong <= NAME_WRONG){
+                    return Named{name, true, wrong};
+                }
+            }
+            for (qsizetype cut = LEADER_WORD.size() - LEADER_WRONG; cut <= LEADER_WORD.size() + LEADER_WRONG && cut < words[i].size(); cut++){
+                const int wrong = letters_apart(words[i].mid(cut), name);
+                if (wrong <= NAME_WRONG && letters_apart(words[i].left(cut), LEADER_WORD) <= LEADER_WRONG){
+                    return Named{name, true, wrong};
+                }
+            }
+        }
+    }
+    const QString whole = words.join("");
+    for (const char* name : NAMED){
+        const int wrong = letters_apart(whole, name);
+        if (wrong <= NAME_WRONG){
+            return Named{name, false, wrong};
+        }
+    }
+    return Named();
+}
+
+//  The word GRUNT is on this line.
+bool says_grunt(const QString& line){
+    const QStringList words = line.split(' ', Qt::SkipEmptyParts);
+    return std::any_of(words.begin(), words.end(), [](const QString& word){ return letters_apart(letters(word), "grunt") <= NAME_WRONG; });
 }
 
 
@@ -90,6 +182,10 @@ const double ROCKET_DEFENSE = 2.0;
 const double ROCKET_CHARGED = 0.5625;                   //  their charged attacks are not charged up fully
 const double LEADER = 1.05;                             //  the strength of a leader against that of a Grunt ...
 const double GIOVANNI = 1.15;                           //  ... and of Giovanni
+//  Of these two nobody knows how strong they really are.  At the numbers above no three of the 2016 Pokémon of a real scan win from any of the four on
+//  paper (28 December 2026): the part of the line-ups that is beaten was 0 for every party, none was clearly better than the recommended one and none was
+//  ever chosen, though players do beat them.  So their battle is played at this strength and at these parts of it, and the average counts.
+const double LEADER_PARTS[] = {1.0, 0.85, 0.7};
 const double SHIELDS = 2;                               //  yours in every battle, and those of a leader and Giovanni
 
 //  ---- the choice
@@ -292,22 +388,30 @@ std::vector<Lineup> parse(const QByteArray& json, QString* error){
 
 
 QString who(const Nav::Lines& screen){
-    //  The name plate: a name alone on a line, and Team GO Rocket on the same screen.
+    //  The name plate: LEADER and a name, or a name alone on a line.  That one counts with Team GO Rocket on the same screen, and not where a Grunt is (a
+    //  PokéStop can have such a name).
     bool rocket = false;
-    QString named;
+    bool grunt = false;
+    Named named;
     QStringList read;
     for (const Nav::Line& line : screen){
+        const Named one = named_on(line.text);
+        if (one.leader){
+            return one.name;
+        }
+        if (!one.name.isEmpty() && (named.name.isEmpty() || one.wrong < named.wrong)){
+            named = one;
+        }
         const QString text = letters(line.text);
         rocket = rocket || text.contains("rocket");
-        for (const char* name : NAMED){
-            if (Nav::similarity(text, name) >= LINE_LIKE){
-                named = name;
-            }
-        }
+        grunt = grunt || says_grunt(line.text);
         read << text;
     }
-    if (rocket && !named.isEmpty()){
-        return named;
+    if (!rocket || grunt){
+        named = Named();
+    }
+    if (!named.name.isEmpty() && named.wrong == 0){
+        return named.name;
     }
     QString best;
     double most = LINE_LIKE;
@@ -328,7 +432,7 @@ QString who(const Nav::Lines& screen){
             }
         }
     }
-    return best;
+    return best.isEmpty() ? named.name : best;          //  (a name with a letter that is wrong says less than a whole line)
 }
 
 std::vector<Lineup> of(const QString& who, const std::vector<Lineup>& all){
@@ -471,7 +575,7 @@ std::vector<Own> own_from(const QJsonObject& collection){
 
 
 std::optional<Choice> choose(const std::vector<Lineup>& lineups, const std::vector<Own>& own, const Party& now, const LeftOut& out){
-    //  The enemies: every species once.
+    //  The enemies: every species once (of a leader and Giovanni once for each strength).
     std::vector<Foe> foes;
     QHash<QString, size_t> foe_index;
     std::vector<std::array<std::vector<size_t>, 3>> teams;
@@ -481,22 +585,29 @@ std::optional<Choice> choose(const std::vector<Lineup>& lineups, const std::vect
         const bool boss = name == "giovanni";
         const bool leader = !name.contains("grunt");
         foe_shields = leader ? SHIELDS : foe_shields;
-        std::array<std::vector<size_t>, 3> team;
-        for (size_t i = 0; i < 3; i++){
-            for (const QString& species : lineup.places[i]){
-                if (!foe_index.contains(species)){
-                    const std::optional<Foe> foe = foe_of(species, boss ? GIOVANNI : leader ? LEADER : 1.0);
-                    if (!foe.has_value()){
-                        continue;
-                    }
-                    foe_index.insert(species, foes.size());
-                    foes.push_back(*foe);
-                }
-                team[i].push_back(foe_index.value(species));
+        for (const double part : LEADER_PARTS){
+            if (part < 1.0 && !leader){
+                continue;
             }
-        }
-        if (std::none_of(team.begin(), team.end(), [](const std::vector<size_t>& place){ return place.empty(); })){
-            teams.push_back(std::move(team));
+            const double strength = part * (boss ? GIOVANNI : leader ? LEADER : 1.0);
+            std::array<std::vector<size_t>, 3> team;
+            for (size_t i = 0; i < 3; i++){
+                for (const QString& species : lineup.places[i]){
+                    const QString key = species + QString(" %1").arg(strength);
+                    if (!foe_index.contains(key)){
+                        const std::optional<Foe> foe = foe_of(species, strength);
+                        if (!foe.has_value()){
+                            continue;
+                        }
+                        foe_index.insert(key, foes.size());
+                        foes.push_back(*foe);
+                    }
+                    team[i].push_back(foe_index.value(key));
+                }
+            }
+            if (std::none_of(team.begin(), team.end(), [](const std::vector<size_t>& place){ return place.empty(); })){
+                teams.push_back(std::move(team));
+            }
         }
     }
     if (teams.empty() || own.size() < 3){

@@ -12,7 +12,7 @@
  *  parts, and at the end of every call what it returned (or raised) and what it remembers.  The first event that differs ends that story.
  *
  *  What only the C++ bot does at a PokéStop with Team GO Rocket while the storage is full is not in those stories: check_full_storage() plays it
- *  on a pretend game (AIPlaysAll_PokemonGoPretend.h).
+ *  on a pretend game (AIPlaysAll_PokemonGoPretend.h).  check_lost_fight() does so with the page after a lost fight that the battle did not get away from.
  *
  */
 
@@ -455,6 +455,7 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
 class OneStop : public Brain::Detector{
 public:
     const char* label = "rocket_pokestop";
+    bool turns = false;                             //  the camera turns: at every look the stop stands somewhere else on the screen
 
     std::vector<Brain::Detection> map(const cv::Mat&, const cv::Rect& box, double, int) override{
         std::vector<Brain::Detection> out;
@@ -462,14 +463,18 @@ public:
             Brain::Detection stop;
             stop.label = label;
             stop.score = 0.9;
-            stop.cx = 540;
-            stop.cy = 1560;
+            stop.cx = turns ? 300 + 320 * (m_looks % 4) : 540;
+            stop.cy = turns ? 1000 + 330 * (m_looks / 4 % 3) : 1560;
+            m_looks++;
             stop.w = 240;
             stop.h = 420;
             out.push_back(stop);
         }
         return out;
     }
+
+private:
+    int m_looks = 0;
 };
 
 //  A map with only that stop.  It opens and can be spun every five minutes, and then the grunt comes; or (`notice`) the game says at the tap that the
@@ -495,6 +500,10 @@ public:
     //  The detector takes the PokéStop for a Pokémon.
     void looks_like_pokemon(){
         m_detector.label = "pokemon";
+    }
+
+    void camera_turns(){
+        m_detector.turns = true;
     }
 
     //  Plays this many seconds of the bot.
@@ -740,6 +749,142 @@ public:
     }
 };
 
+//  28 December 2026, 18:22:54: the battle ended on the page after a lost fight, and the green button of that page was tapped: REMATCH, with three fainted
+//  Pokémon.  Here the battle does not get away from that page either.
+class LostFight : public RocketStop{
+public:
+    //  What closes the page: DONE, BACK, both or nothing.
+    LostFight(bool done, bool back) : RocketStop(false, false), m_done(done), m_back(back){
+        after = "onbekend";
+    }
+
+    bool closed = false;                            //  the battle got away from the page itself
+    bool light = false;                             //  the page is not as dark as on the phone where it was measured, but its DONE is read
+    bool flickers = false;                          //  the classifier says something else of the page with every look
+    int rematches = 0;
+    int others = 0;
+
+    cv::Mat picture() override{
+        cv::Mat img = m_lost ? Pretend::lost_fight() : RocketStop::picture();
+        if (m_lost && light){
+            img += cv::Scalar(90, 90, 90);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        const int x = Pretend::DONE_AT.x + Pretend::DONE_AT.width / 2;
+        const int y = Pretend::DONE_AT.y + Pretend::DONE_AT.height / 2;
+        return m_lost && light ? Nav::Lines{Nav::Line{"DONE", x, y, {Nav::Word{"DONE", x, y}}}} : Nav::Lines();
+    }
+    QString ocr_line(const cv::Mat&, int) override{ return QString(); }
+    std::pair<QString, double> screen_class(const cv::Mat& img) override{
+        m_looks++;
+        return flickers && m_lost && !map && m_looks % 2 == 0 ? std::pair<QString, double>{"rewardScreen", 0.9} : RocketStop::screen_class(img);
+    }
+    //  The run starts on that page: the person stopped the bot in the fight, and started it again.
+    void starts_on_it(){
+        m_lost = true;
+        show(after);
+    }
+    std::vector<Detection> buttons(const cv::Mat&) override{
+        Detection green;
+        green.label = "clickable";
+        green.score = 0.9;
+        green.cx = 884;
+        green.cy = 1528;
+        green.w = 929;
+        green.h = 233;
+        return m_lost && !map ? std::vector<Detection>{green} : std::vector<Detection>();
+    }
+    void touch(int x, int y) override{
+        if (map || !m_lost){
+            RocketStop::touch(x, y);
+        }else if (Pretend::REMATCH_AT.contains(cv::Point(x, y))){
+            rematches++;
+        }else if (Pretend::DONE_AT.contains(cv::Point(x, y))){
+            leave(m_done);
+        }else{
+            others++;
+        }
+    }
+    void go_back() override{
+        if (m_lost){
+            leave(m_back);
+        }else{
+            RocketStop::go_back();
+        }
+    }
+    void restart_game() override{
+        told << "RESTARTED";
+        leave(true);
+    }
+    QString rocket_battle() override{
+        battles++;
+        t += lasts;
+        m_lost = !closed;
+        show(after);
+        map = closed;
+        if (breaks > 0){
+            breaks--;
+            throw std::runtime_error("the agent did not answer in time");
+        }
+        return "failed";
+    }
+
+private:
+    void leave(bool can){
+        map = map || can;
+        m_lost = m_lost && !can;
+    }
+
+    bool m_done;
+    bool m_back;
+    bool m_lost = false;
+    int m_looks = 0;
+};
+
+int check_lost_fight(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto check = [&](LostFight& game, bool restarts, const QString& what){
+        game.play(4 * 60);                          //  (the battle takes 140 s; every minute more costs the check a second for each of these games)
+        played++;
+        if (game.battles != 1 || game.rematches != 0 || game.others != 0 || !game.map || game.told.contains("RESTARTED") != restarts){
+            report << QString("FAILED: the page after a lost fight with Team GO Rocket, %1: %2 battles, %3 taps on REMATCH and %4 beside the buttons, %5 on the map (%6)")
+                .arg(what).arg(game.battles).arg(game.rematches).arg(game.others).arg(game.map ? "" : "not").arg(game.told.mid(0, 12).join(" / "));
+            failed++;
+        }
+    };
+    LostFight closed(true, true);
+    closed.closed = true;
+    check(closed, false, "the battle closed it");
+    for (const char* screen : {"onbekend", "rewardScreen", "menusScreen", "rocketScreen"}){
+        LostFight done(true, false);
+        done.after = screen;
+        check(done, false, QString("DONE closes it (%1)").arg(screen));
+        LostFight back(false, true);
+        back.after = screen;
+        check(back, false, QString("BACK closes it (%1)").arg(screen));
+        LostFight broken(true, false);
+        broken.after = screen;
+        broken.breaks = 1;
+        check(broken, false, QString("the phone gave no answer there (%1)").arg(screen));
+    }
+    LostFight light(true, false);
+    light.light = true;
+    check(light, false, "it looks different, and DONE is read");
+    LostFight flickers(true, false);
+    flickers.flickers = true;
+    check(flickers, false, "DONE closes it, and the classifier changes its mind with every look");
+    LostFight started(true, false);
+    started.starts_on_it();
+    check(started, false, "a run starts on it");
+    LostFight stays(false, false);
+    check(stays, true, "nothing closes it");
+    report << QString("step of the bot: the page after a lost fight with Team GO Rocket played %1 times, %2 went another way").arg(played).arg(failed);
+    return failed;
+}
+
 int check_caught(QStringList& report){
     int failed = 0;
     {
@@ -796,6 +941,18 @@ int check_full_storage(QStringList& report){
     check(room.battles == 1, "after a battle that did not work out its PokéStop is left alone for 30 minutes", room);
     room.play(6 * 60);
     check(room.battles == 2, "30 minutes after that battle the PokéStop is tried again", room);
+    //  28 December 2026: the PokéStop is left alone by its place on the screen, and the camera turns.
+    RocketStop turned(false, false);
+    turned.camera_turns();
+    turned.lasts = 30;
+    turned.play(29 * 60);
+    check(turned.battles == ROCKET_FAILS, "battles that do not work out are not started again and again where the camera turns", turned);
+    turned.play(60 * 60);
+    check(turned.battles <= ROCKET_FAILS + 2, "after those there is one battle in 30 minutes", turned);
+    turned.answer = "map";
+    turned.lasts = 100;
+    turned.play(60 * 60);
+    check(turned.battles > 2 * ROCKET_FAILS + 2, "a battle that works out ends that rest", turned);
     //  25 December 2026, 03:01: the battle ended on the page of a Pokémon, two times BACK from the same grunt.
     RocketStop lost(false, false);
     lost.after = "summaryScreen";
@@ -848,7 +1005,7 @@ int run_step_checks(const QString& golden, QStringList& report, bool stop_at_fir
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = check_full_storage(report) + check_caught(report);
+    int failed = check_full_storage(report) + check_caught(report) + check_lost_fight(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

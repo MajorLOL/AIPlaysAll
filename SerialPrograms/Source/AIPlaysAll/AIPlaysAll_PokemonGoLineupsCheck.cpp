@@ -143,6 +143,46 @@ int run_lineup_checks(QStringList& report){
     is({"Giovanni", "Team GO Rocket Boss"}, "giovanni");
     is({"SIERRA", "WATCHES"}, "");                      //  (a name without Team GO Rocket: a trainer or a friend)
     is({}, "");
+    //  The name plate of a leader (a real phone, 28 December 2026).  On the whole screen the reader can lose the name over the clothes of a leader: LEADER FA.
+    const QString team_go = "TEAM GO ROCKET LEADER";
+    const QString no_quote = "A line that nobody knows";
+    is({"Leader Arlo", "Team GO Rocket Leader", "I never lose."}, "arlo");
+    is({"Leader Sierra", "Team GO Rocket Leader", "I envy you—you get to battle me!"}, "sierra");
+    for (const char* name : {"cliff", "arlo", "sierra"}){
+        const QString upper = QString(name).toUpper();
+        is({"LEADER " + upper, team_go, no_quote}, name);
+        is({"LEADER." + upper, team_go, no_quote}, name);
+        is({"LEADER" + upper, team_go, no_quote}, name);
+        is({"= LEADER " + upper + " |", team_go, no_quote}, name);
+        is({upper, team_go, no_quote}, name);
+        for (qsizetype i = 0; i < upper.size(); i++){   //  one letter is read wrong, or not at all
+            QString wrong = upper;
+            wrong[i] = QChar('Q');
+            is({"LEADER " + wrong, team_go, no_quote}, name);
+            is({"LEADER." + wrong, team_go, no_quote}, name);
+            is({wrong, team_go, no_quote}, name);
+            is({"LEADER " + QString(upper).remove(i, 1), team_go, no_quote}, name);
+        }
+    }
+    is({"LEADER CL1FF", team_go, no_quote}, "cliff");
+    is({"IEADER ARIO", team_go, no_quote}, "arlo");
+    is({"LEADER SI ERRA", team_go, no_quote}, "sierra");
+    is({"Giovanni", "TEAM GO ROCKET BOSS", no_quote}, "giovanni");
+    is({"GIOVANN1", "TEAM GO ROCKET BOSS", no_quote}, "giovanni");
+    is({"LEADER FA", team_go, no_quote}, "");
+    is({team_go, no_quote}, "");
+    is({"LEADER", team_go, no_quote}, "");
+    is({"LEADER OF THE PACK", team_go}, "");
+    //  Their lines, when the name is not read.
+    is({"LEADER FA", team_go, "| ENVY YOU—YOU GET TO BATTLE", "ME!"}, "sierra");
+    is({"LEADER", team_go, "MY STRENGTH COMES FROM MY LOYALTY TO", "TEAM GO ROCKET."}, "cliff");
+    is({team_go, "I never lose."}, "arlo");
+    is({"TEAM GO ROCKET BOSS", "I will not tolerate your interference."}, "giovanni");
+    //  A Grunt at a PokéStop that is called like a leader, and names that only look like one.
+    is(QStringList{"Arlo"} + plate + QStringList{"Coiled and ready to strike!"}, "poison");
+    is(QStringList{"Sierra"} + plate + QStringList{no_quote}, "");
+    is(QStringList{"CLIFFS"} + plate, "");
+    is(QStringList{"Cliff Walk", "The Sierra Club"} + QStringList{"TEAM GO ROCKET", no_quote}, "");
     check(title("poison") == "the poison Grunt" && title("cliff") == "Cliff" && title("any") == "a Grunt without a type", "the names for the log");
 
     //  ---- the file that is kept
@@ -258,6 +298,13 @@ int run_lineup_checks(QStringList& report){
             const QStringList without = taken(choose(of("fire", all), own, now, {*new_one}));
             check(!without.isEmpty() && !without.contains(new_one->first), new_one->first + " is left out: " + without.join(", "));
         }
+    }
+    //  A leader.  With him at his full strength only, no party won from him on paper, so none was better than the one on the screen (28 December 2026).
+    const std::optional<Choice> cliff = choose(of("cliff", all), own, now);
+    check(cliff.has_value() && cliff->wins > cliff->wins_now, "against a leader there is a better party than the one with grass and steel");
+    if (cliff.has_value()){
+        const QStringList got = taken(cliff);
+        check(got.size() == 3 && !got.contains("Rillaboom") && got.contains("Kyogre") && got.contains("Dragonite"), "against a leader with dragons: " + got.join(", "));
     }
     //  The party on the screen when its names are not read, and when it is not in the scan at all.
     Party unread = now;

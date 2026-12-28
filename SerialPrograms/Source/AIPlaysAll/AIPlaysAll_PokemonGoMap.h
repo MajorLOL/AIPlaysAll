@@ -170,7 +170,9 @@ struct State{
     double gift_failed = 0.0;           //  C++: the daily run has one round for each app, and one that did not come off comes again)
     int spin_fails = 0;                 //  the stops in a row that took no spin ("sight_filters"), and until when the stops are left alone for it
     double stops_rest_until = 0.0;
-    double rocket_rest_until = 0.0;     //  no battle with Team GO Rocket until then: the game said that the storage is full
+    double rocket_rest_until = 0.0;     //  no battle with Team GO Rocket until then: the game said that the storage is full, or ...
+    int rocket_fails = 0;               //  ... so many of them in a row did not work out ...
+    bool rocket_rest_failed = false;    //  ... and that is why
     bool rocket_stop = false;           //  the stop that was opened has Team GO Rocket: that one takes no spin until the battle is won
 };
 

@@ -8,11 +8,13 @@
  *  played on a pretend phone that changes its screen with every touch (see Mobile/tools/make_rocket_golden.py).  What the code was GIVEN: the screenshots,
  *  the lines of the text reader, what the screen classifier and the fight reader said, and (in some stories) whether the person stopped the bot.  What it DID:
  *  the taps, waits, log lines and pictures that are kept, that the fight was played (the fight itself is a story of its own), and at the end of every call
- *  what it returned.  The first event that differs ends that story.
+ *  what it returned.  The first event that differs ends that story.  Four of the stories were changed by hand on 28 December 2026: the Python code taps YES of
+ *  the radar question as long as the question is there, the port closes it after a few taps.
  *
  *  What the Python code did not know (USE THIS PARTY and DONE seen by their green buttons, the way out by the door) is played on a pretend game: the team
  *  page and its list, drawn here with the places and the colours of a real phone, and with the words that the text reader gave there.  So is the battle that
- *  the game refuses because the Pokémon storage is full (25 December 2026): the notice, and the storage behind its button.
+ *  the game refuses because the Pokémon storage is full (25 December 2026): the notice, and the storage behind its button.  And so is the way to a leader
+ *  (28 December 2026): the name plate, and the question 'Use your Rocket Radar?' of which the reader sees neither YES nor NO.
  *
  */
 
@@ -26,6 +28,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoRocketParty.h"
@@ -498,6 +501,153 @@ int run_storage_checks(QStringList& report){
 }
 
 
+//  ---- the pretend game with a lost fight: GOOD EFFORT! over your own trainer, and then the page with REMATCH and DONE
+//  (28 December 2026: the places and the colours of that page on a real phone.  DONE is to be tapped, never REMATCH.)
+
+class LostGame : public Pretend::Game, public Rocket::Host{
+public:
+    enum class Page{FIGHT, EFFORT, LOST, SPEECH, TEAM, OTHER, POKEMON};
+    Page page = Page::FIGHT;
+    Page after_done = Page::POKEMON;                    //  what DONE brings; POKEMON: the map
+    Page after_fight = Page::EFFORT;
+    bool read = true;                                   //  the reader gives DONE (REMATCH it never gives)
+    const char* word = "DONE";                          //  ... and what it makes of it
+    bool won = false;                                   //  the same two places with other buttons: a few taps beside them bring the Shadow Pokémon
+    bool closes = true;                                 //  DONE does something
+    int late = 0;                                       //  so many pictures of the page without the letters of DONE: they still come
+    int fights = 0;                                     //  what happened
+    int rematches = 0;
+    int dones = 0;
+    int others = 0;                                     //  taps on the page beside its two buttons
+    double fought_at = 0;                               //  when the fight was over
+
+    cv::Mat picture() override{
+        if (page == Page::EFFORT && t > fought_at + 5){
+            page = Page::LOST;
+        }
+        if (page == Page::LOST){
+            return Pretend::lost_fight(late-- <= 0);
+        }
+        cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3, cv::Scalar(128, 101, 59));
+        if (page == Page::EFFORT){
+            cv::putText(img, "GOOD EFFORT!", cv::Point(138, 1183), cv::FONT_HERSHEY_SIMPLEX, 6, cv::Scalar(255, 255, 255), 30, cv::LINE_AA);
+        }else if (page == Page::OTHER){                 //  (a page that nobody has seen: a green button at the same place, and no DONE)
+            cv::rectangle(img, box(0.300, 0.950, 0.050, 0.945), cv::Scalar(248, 253, 248), cv::FILLED);
+            green_pill(img, box(REMATCH_BOX[1], REMATCH_BOX[3], REMATCH_BOX[0], REMATCH_BOX[2]), "");
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        switch (page){
+        case Page::EFFORT:
+            return {line_of(0.503, {{"EFFORT!", 0.650}})};
+        case Page::LOST:
+            return read && late < 0 ? Nav::Lines{line_of(0.836, {{word, 0.500}})} : Nav::Lines();
+        case Page::SPEECH:                              //  (its words are of this check: with the one that the button has)
+            return {line_of(0.727, {{"WE", 0.160}, {"ARE", 0.230}, {"DONE", 0.310}, {"HERE.", 0.400}})};
+        default:
+            return {};
+        }
+    }
+    void touch(int x, int y) override{
+        const cv::Point at(x, y);
+        if (page == Page::LOST){
+            if (Pretend::REMATCH_AT.contains(at)){
+                rematches++;
+                page = Page::TEAM;
+            }else if (box(0.810, 0.860, 0.400, 0.600).contains(at)){
+                dones++;
+                page = closes ? after_done : page;
+                map = closes && after_done == Page::POKEMON;
+            }else{
+                others++;
+                page = won && others >= 3 ? Page::POKEMON : page;
+            }
+        }else if (page == Page::SPEECH){
+            map = after_fight != Page::SPEECH;
+            page = Page::POKEMON;
+        }else if (page == Page::OTHER){
+            others++;
+            page = others >= 3 ? Page::POKEMON : page;
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{}
+    std::pair<QString, double> screen_class(const cv::Mat&) override{
+        return page == Page::POKEMON ? std::pair<QString, double>{"encounterScreen", 0.9} : std::pair<QString, double>{"onbekend", 0.0};
+    }
+    QString screen_state(const cv::Mat&) override{ return page == Page::FIGHT ? "fight" : "other"; }
+    void rocket_fight() override{
+        fights++;
+        t += 99;
+        fought_at = t;
+        page = after_fight;
+    }
+};
+
+int run_lost_checks(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto walk = [&](const QString& what, const std::function<void(LostGame&)>& set, const QString& result, const QString& why, const std::function<bool(const LostGame&)>& good){
+        LostGame game;
+        set(game);
+        const QString got = rocket_battle(game);
+        const Parts::Result part = Parts::rocket_result(got, game.fights > 0, game.told);
+        const double took = game.t - game.fought_at;
+        played++;
+        //  (Whatever is on the way: one fight, no rematch, and it does not take the two and a half minutes of 28 December 2026.)
+        if (got != result || part.why != why.toStdString() || game.fights != 1 || game.rematches > 0 || took > 40 || !good(game)){
+            report << QString("FAILED: Team GO Rocket, %1: the walk ends with '%2' (%3) %4 s after the fight, %5 on the map, %6 fights, %7 taps on REMATCH, %8 on DONE and "
+                              "%9 beside them: ").arg(what, got, QString::fromStdString(part.why)).arg(took, 0, 'f', 0).arg(game.map ? "" : "not").arg(game.fights)
+                .arg(game.rematches).arg(game.dones).arg(game.others) + game.told.mid(0, 12).join(" | ");
+            failed++;
+        }
+    };
+    using Page = LostGame::Page;
+    const QString lost = "the fight was lost";
+    const auto left = [](const LostGame& g){ return g.map && g.dones == 1 && g.others == 0; };
+    walk("a lost fight on a real phone", [](LostGame&){}, "failed", lost, left);
+    walk("a lost fight, and DONE is not read", [](LostGame& g){ g.read = false; }, "failed", lost, left);
+    walk("a lost fight, and DONE is misread", [](LostGame& g){ g.word = "OONE"; }, "failed", lost, left);
+    walk("a lost fight, and DONE comes later than REMATCH", [](LostGame& g){ g.late = 2; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
+    walk("a lost fight, and DONE comes later and is not read", [](LostGame& g){ g.late = 2; g.read = false; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
+    walk("a lost fight, and something is said before the map", [](LostGame& g){ g.after_done = Page::SPEECH; }, "failed", lost, left);
+    //  Its DONE does nothing.
+    const auto stays = [](const LostGame& g){ return !g.map && g.page == Page::LOST && g.dones == DONE_TRIES; };
+    walk("a lost fight whose DONE does nothing", [](LostGame& g){ g.closes = false; }, "failed", "the fight was lost, and DONE did not close its page", stays);
+    walk("a lost fight whose DONE is not read and does nothing", [](LostGame& g){ g.closes = false; g.read = false; }, "failed",
+        "the fight was lost, and DONE did not close its page", stays);
+    //  Not lost: what is said can have that word, and a green button at that place without DONE under it is another page (tapped on as before).
+    const auto won = [&](const LostGame& g){ return g.dones == 0 && g.told.filter(lost).isEmpty(); };
+    walk("a won fight, and what is said has the word DONE", [](LostGame& g){ g.after_fight = Page::SPEECH; }, "catch", "", won);
+    walk("a won fight, and a page with a green button", [](LostGame& g){ g.after_fight = Page::OTHER; }, "catch", "", won);
+    //  ... and so is one with another word under it: its second button could leave the Shadow Pokémon.
+    walk("a won fight, and a page with two other buttons at the same places", [](LostGame& g){ g.after_fight = Page::LOST; g.word = "LATER"; g.won = true; }, "catch", "", won);
+
+    const auto is = [&](const cv::Mat& shot, bool right, const char* what){
+        played++;
+        if (lost_page(shot) != right){
+            report << QString("FAILED: Team GO Rocket, the page after a lost fight by its picture: ") + what;
+            failed++;
+        }
+    };
+    is(Pretend::lost_fight(), true, "it is not known");
+    cv::Mat half;
+    cv::resize(Pretend::lost_fight(), half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+    is(half, true, "it is not known on a smaller picture");
+    is(Pretend::lost_fight(false), false, "it is seen without DONE");
+    is(cv::Mat(), false, "it is seen on no picture");
+    is(PartyGame().picture(), false, "the team page is taken for it");
+    FullGame full;
+    for (const FullGame::Page page : {FullGame::Page::GRUNT, FullGame::Page::NOTICE, FullGame::Page::POKEMON}){
+        full.page = page;
+        is(full.picture(), false, "a page with another green button is taken for it");
+    }
+    report << QString("rocket: %1 checks of a lost fight, %2 went wrong").arg(played).arg(failed);
+    return failed;
+}
+
+
 //  ---- the pretend game where the best three against this Grunt are put in the party: what it says, the team page with the HP of the three, and the list
 //  with its search
 
@@ -744,6 +894,230 @@ private:
     std::optional<Pokemon> m_chosen;
 };
 
+
+//  ---- the pretend game with a leader: the name plate, and between BATTLE and the team page the question 'Use your Rocket Radar?'
+
+const cv::Rect CARD(94, 401, 1577, 1402);                       //  the places and the colours of a real phone, 28 December 2026
+const cv::Rect YES(388, 1163, 993, 242);
+const cv::Rect NO(830, 1555, 111, 52);
+const cv::Rect PLATE(156, 1297, 722, 93);                       //  the letters of Leader Sierra
+//  The colour of YES (red, green, blue) at these columns.
+struct Shade{
+    int x;
+    cv::Vec3d colour;
+};
+const std::array<Shade, 8> SHADES = {{{388, {163, 221, 149}}, {500, {161, 220, 150}}, {700, {140, 217, 153}}, {884, {114, 214, 157}}, {1100, {84, 210, 163}},
+    {1260, {64, 207, 166}}, {1320, {36, 204, 171}}, {1380, {36, 204, 171}}}};
+const int DULL_TO = 512;                                        //  the left end of such a button in other pictures of that phone, up to this column: just not
+const cv::Scalar DULL(148, 218, 162);                           //  green any more for Vision::wide_buttons()
+
+class LeaderGame : public PickGame{
+public:
+    bool asking = false;                                //  the question is on the screen
+    QString plate = "LEADER FA";                        //  what the reader makes of the name plate on the whole screen, and on its own
+    QString plate_alone = "Leader Sierra";
+    bool reads_yes = false;                             //  the reader sees the words
+    bool reads_no = false;
+    bool green = true;                                  //  YES is a green button, else one of a colour that nobody knows
+    bool dull = false;                                  //  ... with a left end that is not green enough
+    double slow = 0;                                    //  so many seconds after the tap on YES the team page comes
+    int moved = 0;                                      //  the question stands so many pixels lower
+    bool yes_works = true;
+    bool no_works = true;
+    bool back_works = true;
+    int yes = 0;                                        //  what was tapped
+    int no = 0;
+    int backs = 0;
+    int beside = 0;                                     //  ... none of these: the empty card or what is behind it
+
+    LeaderGame(){
+        said = "I ENVY YOU—YOU GET TO BATTLE ME!";
+    }
+
+    cv::Mat picture() override{
+        if (asking && m_taken.has_value() && t >= *m_taken){
+            asking = false;
+            page = Page::TEAM;
+        }
+        if (asking){
+            return question();
+        }
+        cv::Mat img = PickGame::picture();
+        if (page == Page::GRUNT){                       //  (the letters stand over white clothes in the shade)
+            cv::rectangle(img, cv::Rect(640, 700, 460, 900), cv::Scalar(205, 214, 214), cv::FILLED);
+            cv::putText(img, "Leader Sierra", cv::Point(PLATE.x, PLATE.y + PLATE.height), cv::FONT_HERSHEY_SIMPLEX, 3.4, cv::Scalar(255, 255, 255), 14, cv::LINE_AA);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        if (asking){
+            Nav::Lines out_lines{line_of(0.262, {{"Use", 0.300}, {"your", 0.400}, {"Rocket", 0.520}, {"Radar?", 0.660}}),
+                line_of(0.345, {{"You", 0.210}, {"can", 0.280}, {"continue", 0.390}, {"using", 0.510}, {"your", 0.600}, {"Rocket", 0.710}}),
+                line_of(0.380, {{"Radar", 0.260}, {"until", 0.360}, {"you", 0.430}, {"win", 0.500}, {"the", 0.570}, {"battle!", 0.670}})};
+            if (reads_yes){
+                out_lines.push_back(line_of(0.581 + (double)moved / CANVAS_H, {{"YES", 0.500}}));
+            }
+            if (reads_no){
+                out_lines.push_back(line_of(0.716 + (double)moved / CANVAS_H, {{"NO", 0.500}}));
+            }
+            return out_lines;
+        }
+        if (page != Page::GRUNT){
+            return PickGame::lines();
+        }
+        Nav::Lines out_lines{line_of(0.609, {{"PLATE", 0.250}}),
+            line_of(0.675, {{"TEAM", 0.125}, {"GO", 0.200}, {"ROCKET", 0.280}, {"LEADER", 0.400}}), line_of(0.727, {{"QUOTE", 0.300}})};
+        out_lines[0].text = plate;
+        out_lines[2].text = said;
+        return out_lines;
+    }
+    //  The name plate on its own: nothing but its letters, black on white, or nobody can read it.
+    QString ocr_line(const cv::Mat& img, int line_count) override{
+        if (page != Page::GRUNT || asking){
+            return PickGame::ocr_line(img, line_count);
+        }
+        const double black = img.channels() == 1 ? 1 - (double)cv::countNonZero(img) / (double)img.total() : 1.0;
+        return black > 0.03 && black < 0.15 ? plate_alone : QString();
+    }
+    void touch(int x, int y) override{
+        const cv::Point at(x, y);
+        if (!asking){
+            asking = page == Page::GRUNT && BATTLE.contains(at);
+            if (!asking && page != Page::GRUNT){
+                PickGame::touch(x, y);
+            }
+            return;
+        }
+        const cv::Rect around(NO.x - 60, NO.y - 40 + moved, NO.width + 120, NO.height + 80);
+        if ((YES + cv::Point(0, moved)).contains(at)){
+            yes++;
+            if (slow > 0){
+                m_taken = m_taken.value_or(t + slow);
+                return;
+            }
+            asking = !yes_works;
+            page = yes_works ? Page::TEAM : page;
+        }else if (around.contains(at)){
+            no++;
+            asking = !no_works;
+        }else{
+            beside++;
+        }
+    }
+    void go_back() override{
+        if (asking){
+            backs++;
+            asking = !back_works;
+        }else{
+            PickGame::go_back();
+        }
+    }
+
+private:
+    cv::Mat question() const{
+        cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3);
+        for (int y = 0; y < img.rows; y++){             //  (what is behind the card: from green to blue)
+            const double low = (double)y / img.rows;
+            img.row(y).setTo(cv::Scalar(150 + 30 * low, 220 - 90 * low, 160 - 120 * low));
+        }
+        cv::rectangle(img, CARD, cv::Scalar(250, 252, 251), cv::FILLED);
+        const int round = YES.height / 2;
+        cv::Mat shape(YES.size(), CV_8UC1, cv::Scalar(0));
+        cv::rectangle(shape, cv::Rect(round, 0, YES.width - 2 * round, YES.height), cv::Scalar(255), cv::FILLED);
+        cv::circle(shape, cv::Point(round, round), round, cv::Scalar(255), cv::FILLED);
+        cv::circle(shape, cv::Point(YES.width - 1 - round, round), round, cv::Scalar(255), cv::FILLED);
+        cv::Mat button(YES.size(), CV_8UC3, cv::Scalar(210, 190, 200));
+        for (size_t i = 1; green && i < SHADES.size(); i++){
+            for (int x = SHADES[i - 1].x; x <= SHADES[i].x; x++){
+                const double part = (double)(x - SHADES[i - 1].x) / (SHADES[i].x - SHADES[i - 1].x);
+                const cv::Vec3d colour = SHADES[i - 1].colour * (1 - part) + SHADES[i].colour * part;
+                button.col(x - YES.x).setTo(dull && x < DULL_TO ? DULL : cv::Scalar(colour[2], colour[1], colour[0]));
+            }
+        }
+        button.copyTo(img(YES + cv::Point(0, moved)), shape);
+        cv::putText(img, "YES", cv::Point(817, 1309 + moved), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(255, 255, 255), 8, cv::LINE_AA);
+        cv::putText(img, "NO", cv::Point(NO.x, NO.y + NO.height + moved), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(151, 197, 72), 8, cv::LINE_AA);
+        return img;
+    }
+
+    std::optional<double> m_taken;                      //  the moment that YES is taken
+};
+
+int run_leader_checks(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const QStringList chosen{"KYOGRE", "ZAMAZENTA", "SWAMPERT"};
+    const QStringList recommended{"METAGROSS", "ZAMAZENTA", "RILLABOOM"};
+    const auto walk = [&](const QString& what, const std::function<void(LeaderGame&)>& set, const QString& result, double seconds,
+                          const std::function<bool(const LeaderGame&)>& good){
+        LeaderGame game;
+        game.best[0] = {{"KYOGRE", 3400}};
+        game.best[2] = {{"SWAMPERT", 2974}};
+        set(game);
+        const double start = game.t;
+        const QString got = rocket_battle(game);
+        played++;
+        if (got != result || game.t - start > seconds || !good(game)){
+            report << QString("FAILED: a leader of Team GO Rocket, %1: '%2' after %3 s, %4 taps on YES, %5 on NO, %6 beside them, %7 times BACK, %8 fights with %9: ")
+                .arg(what, got).arg(game.t - start).arg(game.yes).arg(game.no).arg(game.beside).arg(game.backs).arg(game.fights).arg(game.now_in().join(", "))
+                + game.told.mid(0, 14).join(" | ");
+            failed++;
+        }
+    };
+    const auto told = [](const LeaderGame& g, const QString& text){ return g.told.join('\n').contains(text); };
+    //  The whole way: who it is, YES, the best three against this one, the fight.
+    const auto fought = [&](const LeaderGame& g, const QString& who){
+        return g.fights == 1 && g.yes == 1 && g.no == 0 && g.backs == 0 && g.asked_for == who && g.now_in() == chosen;
+    };
+    const auto straight = [&](const LeaderGame& g){ return fought(g, "sierra") && g.beside == 0; };
+    walk("the question of a real phone, without its words", [](LeaderGame&){}, "map", 60, [&](const LeaderGame& g){
+        return straight(g) && told(g, "this is Sierra") && told(g, "Radar?' - YES, the green button (");
+    });
+    walk("YES and NO are read", [](LeaderGame& g){ g.reads_yes = g.reads_no = true; }, "map", 60, straight);
+    walk("only NO is read", [](LeaderGame& g){ g.reads_no = true; }, "map", 60, straight);
+    for (const int moved : {-60, -21, 34}){
+        walk(QString("the question stands %1 pixels lower").arg(moved), [&](LeaderGame& g){ g.moved = moved; }, "map", 60, straight);
+    }
+    walk("the left end of YES is not green enough", [](LeaderGame& g){ g.dull = true; }, "map", 60, [&](const LeaderGame& g){
+        return straight(g) && told(g, "Radar?' - YES, the green button (");
+    });
+    walk("the team page comes 3 seconds after YES", [](LeaderGame& g){ g.slow = 3; }, "map", 60, [](const LeaderGame& g){ return g.fights == 1 && g.no + g.backs + g.beside == 0; });
+    //  YES is not seen either: the places where it can be, one after the other.  (One of them can be NO there: then BATTLE is tapped again.)
+    for (const int moved : {-350, -110, 0, 110}){
+        walk(QString("YES is not green, and %1 pixels lower").arg(moved), [&](LeaderGame& g){ g.green = false; g.moved = moved; }, "map", 60,
+            [&](const LeaderGame& g){ return g.fights == 1 && g.yes == 1 && g.now_in() == chosen && g.no + g.beside < RADAR_LOOKS && g.backs == 0; });
+    }
+    //  The name: by the plate alone, by the line alone, and by neither.
+    const auto stranger = [](LeaderGame& g){ g.said = "A LINE THAT NOBODY KNOWS"; };
+    walk("the line is not known", stranger, "map", 60, straight);
+    walk("the line is not known, and it is Arlo", [&](LeaderGame& g){ stranger(g); g.plate_alone = "Leader.Arlo"; }, "map", 60, [&](const LeaderGame& g){ return fought(g, "arlo"); });
+    walk("the name is read with the rest of the screen", [&](LeaderGame& g){ stranger(g); g.plate = "LEADER CLIFF"; }, "map", 60, [&](const LeaderGame& g){ return fought(g, "cliff"); });
+    walk("the plate is not read", [](LeaderGame& g){ g.plate_alone.clear(); }, "map", 60, straight);
+    walk("nothing says who it is", [&](LeaderGame& g){ stranger(g); g.plate_alone.clear(); }, "map", 60, [&](const LeaderGame& g){
+        return g.fights == 1 && g.yes == 1 && g.asked == 0 && g.now_in() == recommended && told(g, "it was not read who this is");
+    });
+    //  The question stays: closed in seconds, and the last line says why.
+    const QString why = "rocket: 'Use your Rocket Radar?' does not take YES - leaving";
+    const auto closed = [&](const LeaderGame& g){ return g.fights == 0 && g.yes == RADAR_LOOKS && g.beside == 0 && !g.asking && !g.map && g.told.last() == why; };
+    walk("YES does nothing", [](LeaderGame& g){ g.yes_works = false; }, "failed", 15, [&](const LeaderGame& g){ return closed(g) && g.no == 1 && g.backs == 0; });
+    walk("YES does nothing, and NO is read", [](LeaderGame& g){ g.yes_works = false; g.reads_no = true; }, "failed", 15,
+        [&](const LeaderGame& g){ return closed(g) && g.no == 1 && g.backs == 0; });
+    walk("YES and NO do nothing", [](LeaderGame& g){ g.yes_works = g.no_works = false; }, "failed", 20, [&](const LeaderGame& g){ return closed(g) && g.no == 1 && g.backs == 1; });
+    walk("nothing closes the question", [](LeaderGame& g){ g.yes_works = g.no_works = g.back_works = false; }, "failed", 25, [&](const LeaderGame& g){
+        return g.fights == 0 && g.asking && g.yes == RADAR_LOOKS && g.no + g.backs == LEAVE_LOOKS && g.told.last() == why;
+    });
+    walk("nothing is seen of YES and it does nothing", [](LeaderGame& g){ g.green = g.yes_works = false; }, "failed", 20, [&](const LeaderGame& g){
+        return g.fights == 0 && !g.asking && g.yes + g.beside == RADAR_LOOKS && g.no == 0 && g.backs == 1 && g.told.last() == why;
+    });
+    //  YES is taken after all, when the question is given up: the walk does not end on the team page, where BACK does nothing.
+    for (const double slow : {7.4, 8.5, 10.5}){
+        walk(QString("the team page comes %1 seconds after YES").arg(slow), [&](LeaderGame& g){ g.slow = slow; g.no_works = g.back_works = false; }, "failed", 25,
+            [&](const LeaderGame& g){ return g.fights == 0 && g.map && g.told.last() == why; });
+    }
+    report << QString("rocket: %1 walks played to a leader, %2 went wrong").arg(played).arg(failed);
+    return failed;
+}
+
 }
 
 
@@ -815,7 +1189,7 @@ int run_rocket_checks(const QString& golden, QStringList& report, bool stop_at_f
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = 0;
+    int failed = run_lost_checks(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();
@@ -834,6 +1208,7 @@ int run_rocket_checks(const QString& golden, QStringList& report, bool stop_at_f
     }
     report << QString("rocket: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
     failed += run_storage_checks(report);
+    failed += run_leader_checks(report);
     return failed + run_party_checks(report);
 }
 

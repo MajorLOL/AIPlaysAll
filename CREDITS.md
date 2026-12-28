@@ -156,7 +156,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | The tables of [yakkun.com](https://yakkun.com/sv/theory/n3337) and the guide of [mixer12](https://note.com/mixer12/n/n1d7d9c583bc9) (both Japanese) | Scarlet and Violet: how players read the Attack of a wild Pokémon from Strength Sap, and the Attack stats that the tests compare with |
 | [Pocket Monsters.net](https://pocketmonsters.net) and the [Vivillon guide of Pokémon GO Hub](https://pokemongohub.net/post/guide/vivillon-guide/) | Which countries and regions gave which pattern of Vivillon on the Nintendo 3DS, which Pokémon GO follows, and how many postcards a Scatterbug takes |
 | [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events and the [line-ups of Team GO Rocket](https://leekduck.com/rocket-lineups), read while the program runs |
-| [Pokémon GO Hub](https://pokemongohub.net/post/guide/team-go-rocket-battle-guide), the [Pokémon GO Wiki](https://pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts) and [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Team_GO_Rocket) | What each Grunt of Team GO Rocket says, and how their battles work |
+| [Pokémon GO Hub](https://pokemongohub.net/post/guide/team-go-rocket-battle-guide), the [Pokémon GO Wiki](https://pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts) and [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Team_GO_Rocket) | What each Grunt, leader and Giovanni of Team GO Rocket says, and how their battles work |
 
 Projects that were read for ideas, without taking code, are in [OTHERS.md](SerialPrograms/Source/AIPlaysAll/OTHERS.md).
 

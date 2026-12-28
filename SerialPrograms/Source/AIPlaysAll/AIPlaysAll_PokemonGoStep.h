@@ -58,6 +58,8 @@ inline constexpr double MISS_MEMORY = 60 * 60;          //  s: (build 0.3.0.32: 
 inline constexpr double NEAR_BLOCK = 20 * 60;           //  s: after a tap next to the trainer did nothing (the buddy?), leave that area alone
 inline constexpr double ROCKET_COOLDOWN = 30 * 60;      //  s: Team GO Rocket at a stop: leave that stop alone this long
 inline constexpr double STORAGE_FULL_WAIT = 30 * 60;    //  s: the storage is full: do not catch for this long
+inline constexpr int ROCKET_FAILS = 3;                  //  so many battles with Team GO Rocket in a row did not work out: no other one for as long, and
+                                                        //  the same after each one that fails from there on
 inline constexpr double STOP_AGAIN = 5 * 60;            //  s: a PokéStop can be spun again after this long
 inline constexpr double STOP_TAP_TIME = 60;             //  s: what comes up this soon after the tap on a PokéStop comes from that stop (its spin is in between)
 inline constexpr double OPENING_TIME = 10;              //  s: an unknown screen this soon after a catch screen that was still opening is that one
@@ -92,6 +94,8 @@ struct State{
     SameScreen same_screen;
     Opening opening;
     bool grunt_left = false;            //  (only in C++) a battle with Team GO Rocket did not work out, and the map was not seen since: the same grunt
+    bool fight_left = false;            //  ... the same, also when the phone gave no answer: the page after a lost fight can still be there
+    int lost_looks = 0;                 //  ... and so many times that page was seen: BACK and DONE in turn
     std::optional<double> away_since;   //  away['since']: since when it has not been on the map, the catch screen or a stop
 };
 

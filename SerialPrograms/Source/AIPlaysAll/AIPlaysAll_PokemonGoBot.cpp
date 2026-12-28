@@ -617,6 +617,7 @@ void PhoneBot::reset_for_game(){
     m_map.spin_fails = 0;
     m_map.stops_rest_until = 0.0;
     m_map.rocket_rest_until = 0.0;
+    m_map.rocket_fails = 0;
     Map::reset_encounter(*this, m_map);                 //  (the time of the last app can be up right after a throw)
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();

@@ -7,7 +7,8 @@
  *  phone, 24 December 2026).  But what a Grunt fights with is known before the battle:
  *
  *  - The line of the Grunt on the screen with BATTLE gives the type away: "Coiled and ready to strike!" is always a poison one.  Cliff, Arlo, Sierra and
- *    Giovanni have their name there.  who() knows these lines (English, the language that the bot plays in).
+ *    Giovanni have their name there ("Leader Arlo", over Team GO Rocket Leader), and lines of their own.  who() knows all of these (English, the language
+ *    that the bot plays in).
  *  - The three Pokémon of each of them (every one is chosen by the game from up to three) are on LeekDuck (leekduck.com/rocket-lineups), and the open project
  *    ScrapedDuck (github.com/bigfoott/ScrapedDuck) puts them in a JSON file for other programs.  Book reads it at most once a day and keeps it in the
  *    folder of the bot (go_rocket.json).  Nothing is sent: a plain download of a public file.
@@ -20,7 +21,9 @@
  *
  *  The strength of a Grunt's Pokémon is not public.  Measured by players: about 0.63 x 4 times (base attack + 15) and 0.63 x 2 times (base defense + 15),
  *  charged attacks at half strength, no shields; a leader and Giovanni are a bit stronger and shield the first two charged attacks (gamepress.gg and
- *  bulbapedia.bulbagarden.net).  The choice is a comparison of your own Pokémon with each other, so it does not hang on the exact number.
+ *  bulbapedia.bulbagarden.net).  The choice is a comparison of your own Pokémon with each other, so it does not hang on the exact number.  Against a leader
+ *  it did: at the full strength every party of a real scan loses on paper, and then the recommended one seems as good as any.  Those battles are played at
+ *  three strengths (LEADER_PARTS of the .cpp), an assumption too.
  *
  *  Nothing of this comes from the Python code.  Experimental: held to run_lineup_checks() (--mobile-test), not tried in a battle on a real phone yet.
  *

@@ -48,7 +48,7 @@ Things that can come in between: a full Pokémon storage (catching pauses), pop-
 
 Experimental: tried on a pretend game and on pictures of a phone, not in a real battle yet. The game itself puts three strong Pokémon in the party, without looking at who stands there. With *choose the best three of my own Pokémon* on, the bot does look:
 
-1. What a Grunt says tells the type of its Pokémon (the game must be in English). Cliff, Arlo, Sierra and Giovanni are known by their name.
+1. What a Grunt says tells the type of its Pokémon (the game must be in English). Cliff, Arlo, Sierra and Giovanni are known by their name, or by what they say.
 2. [LeekDuck](https://leekduck.com/rocket-lineups) keeps a list of the Pokémon that each of them can use. The program reads it when a battle needs it, at most once a day, and keeps the last copy for when there is no internet.
 3. The bot plays every line-up out against your own Pokémon and picks the three that win most. How strong a Pokémon of Team GO Rocket is, the game does not tell, so that is an estimate.
 4. When those do clearly better than the party on the screen, it searches them in the list by name and CP and puts them in. If one cannot be found, or time runs out, the party on the screen fights.
