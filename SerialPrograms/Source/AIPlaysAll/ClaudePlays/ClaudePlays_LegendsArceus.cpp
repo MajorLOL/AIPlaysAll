@@ -324,19 +324,26 @@ public:
 
     using VisualInferenceCallback::process_frame;
     virtual bool process_frame(const ImageViewRGB32& frame, WallClock timestamp) override{
+        if (m_stopped){
+            //  More pictures come until the session is gone: seen() stays what
+            //  it stopped at.
+            return true;
+        }
         const Screen screen = screen_of(frame);
         if (screen != seen() || m_since == WallClock::min()){
             m_seen.store(screen, std::memory_order_release);
             m_since = timestamp;
         }
-        return timestamp - m_since >= std::chrono::milliseconds(100) &&
+        m_stopped = timestamp - m_since >= std::chrono::milliseconds(100) &&
             std::find(m_wanted.begin(), m_wanted.end(), screen) != m_wanted.end();
+        return m_stopped;
     }
 
 private:
     const std::vector<Screen> m_wanted;
     std::atomic<Screen> m_seen;
     WallClock m_since;
+    bool m_stopped = false;
 };
 
 //  Every screen the readers know.
@@ -420,6 +427,13 @@ std::string question_text(RoutineTools& tools, PlayConsole& console){
     return "\"" + text + "\"." +
         (answers.empty() ? std::string() : " The answers, from the top: " + quoted(answers) + ".") +
         " Answer it with UP, DOWN and A (B declines).";
+}
+
+//  Before B goes on from a text that was read: its answers can come a moment
+//  after it, and B would decline.
+bool answers_came(RoutineTools& tools){
+    tools.context.wait_for(200ms);
+    return screen_now(tools) == Screen::QUESTION;
 }
 
 
@@ -513,6 +527,9 @@ PlayResult next_text(RoutineTools& tools, PlayConsole& console, int64_t most){
         }
 
         const std::string text = read_dialog(tools, console);
+        if (answers_came(tools)){
+            return stopped("Now a question, which was not answered: " + question_text(tools, console));
+        }
         if (!texts.empty() && text == texts.back()){
             //  The press did not come through, or it takes a moment.
             same++;
@@ -1177,11 +1194,18 @@ void get_away(RoutineTools& tools){
 }
 
 //  Waits for the black screen between two places to be over, then for the world.
+//  False without a black screen: the player can stand where he was, and walk.
 bool arrive(RoutineTools& tools, seconds limit, bool press_on){
     BlackScreenOverWatcher top(COLOR_RED, {0.20, 0.02, 0.60, 0.05});
     BlackScreenOverWatcher bottom(COLOR_RED, {0.20, 0.93, 0.60, 0.05});
+    //  Within a region, as in goto_camp_from_overworld().
+    BlackScreenOverWatcher middle(COLOR_RED, {0.1, 0.1, 0.8, 0.6});
+    std::vector<PeriodicInferenceCallback> over = {{top}, {bottom}};
+    if (!press_on){
+        over.emplace_back(middle);
+    }
     tools.context.wait_for_all_requests();
-    run_until<ProControllerContext>(
+    const int ret = run_until<ProControllerContext>(
         tools.stream, tools.context,
         [&](ProControllerContext& context){
             const WallClock deadline = current_time() + limit;
@@ -1195,9 +1219,9 @@ bool arrive(RoutineTools& tools, seconds limit, bool press_on){
                 context.wait_for_all_requests();
             }
         },
-        {{top}, {bottom}}
+        over
     );
-    if (wait_for(tools, seconds(40), {Screen::WORLD}) != Screen::WORLD){
+    if (ret < 0 || wait_for(tools, seconds(40), {Screen::WORLD}) != Screen::WORLD){
         return false;
     }
     tools.context.wait_for(1000ms);
@@ -1241,7 +1265,7 @@ std::string travel_to_camp(RoutineTools& tools, PlayConsole& console, int& regio
         if (wait_until(tools.stream, tools.context, seconds(3), {list}) == 0){
             pbf_mash_button(tools.context, BUTTON_A, 1000ms);
             if (!arrive(tools, seconds(25), false)){
-                return "The journey to the camp did not end where the player can walk." + std::string(LOOK);
+                return "The journey to the camp did not begin, or did not end where the player can walk." + std::string(LOOK);
             }
             return "";
         }
@@ -1300,12 +1324,15 @@ PlayResult to_village(RoutineTools& tools, PlayConsole& console, Camp camp){
                         "In Jubilife Village, at the front gate, with the back to it." +
                         (texts.empty() ? std::string() : " What the professor said:" + numbered(texts))
                     )
-                    : ended("The way back to the village did not end where the player can walk." + std::string(LOOK));
+                    : ended("The way back to the village did not begin, or did not end where the player can walk." + std::string(LOOK));
             }
             break;
         }
         case Screen::TEXT:{
             const std::string text = read_dialog(tools, console);
+            if (answers_came(tools)){
+                break;
+            }
             if (texts.size() < 15 && (texts.empty() || texts.back() != text)){
                 texts.push_back(text);
             }
@@ -1384,7 +1411,8 @@ PlayResult go_to_marker(RoutineTools& tools, int64_t most){
         return refused(why);
     }
     const MountState state = mount_now(tools);
-    const bool dash = state == MountState::WYRDEER_ON || state == MountState::BASCULEGION_ON;
+    //  (MountDetector can take Basculegion for Ursaluna, which does nothing with B.)
+    const bool dash = state == MountState::WYRDEER_ON || state == MountState::BASCULEGION_ON || state == MountState::URSALUNA_ON;
 
     enum class End{ TIME, REACHED, NO_FLAG, GONE, STUCK };
     End end = End::TIME;
@@ -1550,11 +1578,12 @@ public:
         }
     }
     virtual void next_dialog() override{
-        if (screen_now(m_tools) == Screen::QUESTION){
+        const std::string text = read_dialog(m_tools, m_console);
+        if (answers_came(m_tools)){
             m_given_up = "The game asks: " + question_text(m_tools, m_console);
             return;
         }
-        remember(read_dialog(m_tools, m_console));
+        remember(text);
         pbf_press_button(m_tools.context, BUTTON_B, 160ms, 1200ms);
         m_tools.context.wait_for_all_requests();
     }
@@ -1568,6 +1597,9 @@ public:
             case Screen::TEXT:
             case Screen::BLACKED_OUT:
                 remember(read_dialog(m_tools, m_console));
+                if (answers_came(m_tools)){
+                    break;
+                }
                 pbf_press_button(m_tools.context, BUTTON_B, 160ms, 1200ms);
                 break;
             case Screen::QUESTION:{
@@ -1608,18 +1640,27 @@ public:
     }
 
 private:
+    bool can_be_balms(const Hand& hand) const{
+        if (!letters_of(m_balms).empty()){
+            return is_name(hand.name, m_balms);
+        }
+        //  They were not read at the start (without the Arc Phone in the
+        //  picture that was not seen as the world): known by the word then.
+        const std::string letters = letters_of(hand.name);
+        return m_tools.language != Language::English || letters.size() < 5 || letters.find("balm") != std::string::npos;
+    }
     //  When it is over (or was none), what the satchel holds is in the hand
     //  again: that is not for throwing away.
     bool balms_are_gone(){
-        if (letters_of(m_balms).empty() || screen_now(m_tools) != Screen::WORLD){
+        if (screen_now(m_tools) != Screen::WORLD){
             return false;
         }
         Hand hand = hand_of(m_tools, m_console);
-        for (size_t c = 0; c < 2 && !is_name(hand.name, m_balms); c++){
+        for (size_t c = 0; c < 2 && !can_be_balms(hand); c++){
             m_tools.context.wait_for(400ms);
             hand = hand_of(m_tools, m_console);
         }
-        if (is_name(hand.name, m_balms)){
+        if (can_be_balms(hand)){
             m_others = 0;
             return false;
         }
@@ -1984,7 +2025,7 @@ const char* const LegendsArceusExpert::INSTRUCTIONS =
     "harder and acts later. Several wild Pokemon can fight at once: ZL changes the target.\n"
     "- Healing: there are no Pokemon Centers. A rest in the tent of a camp is free (go_to_camp with rest). At a "
     "bench in a camp or the village: Poke Ball = Apricorn + Tumblestone, Potion = Oran Berry + Medicinal Leek, "
-    "Revive = Vivichoke + Medicinal Leek.\n"
+    "Revive = Vivichoke + 2 Medicinal Leeks.\n"
     "- The team: Pokemon evolve only when told to, in the menu (UP), where one that is ready has a mark. Moves are "
     "changed there too. At a camp the guard in red beside the professor swaps Pokemon with the pastures; in the "
     "village it is done at the pastures.\n"

@@ -531,7 +531,8 @@ PlayResult close_menus(Hands& hands){
             }
         }
         if (look.when - *start >= seconds(60)){
-            return refused("After a minute of pressing B the player still cannot walk. Look at the screen.");
+            //  (In a few halls nothing on the screen tells that the player is free.)
+            return refused("After a minute of pressing B there still is no sign that the player can walk. Look at the screen.");
         }
         switch (screen){
         case Screen::CARD:
@@ -613,6 +614,16 @@ PlayResult fight(Hands& hands, const FightPlan& plan){
     size_t attacks = 0;
     bool battle = false;
     bool fade = false;
+    Settled end;
+    //  Before the battle counts as over: its signs may be back by now.
+    const auto goes_on = [&]{
+        end = settle(hands, seconds(8));
+        if (end.screen != Screen::BATTLE){
+            return false;
+        }
+        last_sign = end.look.when;
+        return true;
+    };
     while (true){
         hands.game.scope().throw_if_cancelled();
         const ScreenObservation look = hands.game.observe();
@@ -628,7 +639,11 @@ PlayResult fight(Hands& hands, const FightPlan& plan){
                 hp = read;
             }
         }
-        if (screen == Screen::FADE || screen == Screen::QUESTION || screen == Screen::TEXT || screen == Screen::CARD){
+        //  A lost battle ends in black. White is a flash of the battle: a film of it.
+        const bool flash = began && look.events.has(ScreenEvent::FADE_WHITE);
+        if (!flash && (
+            screen == Screen::FADE || screen == Screen::QUESTION || screen == Screen::TEXT || screen == Screen::CARD
+        )){
             if (!began){
                 const Settled now = settle(hands, seconds(5));
                 if (walks_or_fights(now.screen)){
@@ -637,20 +652,33 @@ PlayResult fight(Hands& hands, const FightPlan& plan){
                 return refused("There is no battle to fight. " + what_now(hands, now.screen));
             }
             fade = look.events.has(ScreenEvent::FADE_BLACK);
+            if (!fade && goes_on()){
+                continue;   //  A line that went away by itself.
+            }
             break;
         }
         const Milliseconds without = std::chrono::duration_cast<Milliseconds>(look.when - *last_sign);
         if (screen == Screen::BATTLE){
             battle = true;
             last_sign = look.when;
-        }else if (screen == Screen::OTHER){
+        }else if (screen == Screen::OTHER || flash){
             //  A film of the battle.
             if (without >= BATTLE_OVER_IN_A_FILM){
+                if (!began){
+                    //  A menu, the map: there was none.
+                    return refused("There is no battle to fight. " + what_now(hands, screen));
+                }
+                if (goes_on()){
+                    continue;
+                }
                 break;
             }
             hands.game.wait(POLL);
             continue;
         }else if (battle && without >= BATTLE_OVER){
+            if (goes_on()){
+                continue;
+            }
             break;
         }else if (battle && without >= 1200ms){
             //  It may be over: an attack now would only wake up the next wild Pokemon.
@@ -682,6 +710,10 @@ PlayResult fight(Hands& hands, const FightPlan& plan){
             if (attacks == 0){
                 return refused(NO_FOE);
             }
+            if (goes_on()){
+                battle = true;
+                continue;
+            }
             break;
         }
         if (misses.in_a_row >= 15){
@@ -693,6 +725,9 @@ PlayResult fight(Hands& hands, const FightPlan& plan){
         }
     }
 
+    if (fade){
+        end = settle(hands, seconds(8));
+    }
     //  About a tenth of the bar.
     constexpr double NEAR_EMPTY = 0.1;
     std::string text = "The battle is over after " + counted(attacks, "attack", "attacks") + ".";
@@ -704,7 +739,7 @@ PlayResult fight(Hands& hands, const FightPlan& plan){
     if (misses.sent_out > 0){
         text += " Another Pokemon was sent out " + counted(misses.sent_out, "time", "times") + ".";
     }
-    return says(text + " " + what_now(hands, settle(hands, seconds(8)).screen));
+    return says(text + " " + what_now(hands, end.screen));
 }
 
 
@@ -865,11 +900,13 @@ PlayResult go_to_mission(Hands& hands, Milliseconds limit){
         return refused("The walk to the mission stopped: " + failure.detail + "." + advice(failure));
     };
     return walk_on(hands, limit, [&]() -> std::optional<PlayResult>{
+        bool in_a_room = false;
         WalkOutcome outcome = outside.walk(hands.game);
         if (outside.saw_map()){
             inside.start_over();
         }
         if (std::holds_alternative<WalkEnd>(outcome) && std::get<WalkEnd>(outcome) == WalkEnd::NO_MAP){
+            in_a_room = true;
             outcome = inside.walk(hands.game);
         }else if (std::holds_alternative<WalkEnd>(outcome) && std::get<WalkEnd>(outcome) == WalkEnd::NO_MARKER){
             return refused(HOW_TO_GUIDE);
@@ -877,7 +914,8 @@ PlayResult go_to_mission(Hands& hands, Milliseconds limit){
         if (const StoryFailure* failure = std::get_if<StoryFailure>(&outcome)){
             return failed(*failure);
         }
-        if (std::get<WalkEnd>(outcome) == WalkEnd::TALKED && ++talks >= 4){
+        //  (Inside, that is a door or a person anywhere, not at the mission. RoomWalk gives up by itself.)
+        if (!in_a_room && std::get<WalkEnd>(outcome) == WalkEnd::TALKED && ++talks >= 4){
             return says("At the mission, and A was pressed there 4 times, but the player can still walk. Look at the screen.");
         }
         return std::nullopt;
@@ -886,10 +924,15 @@ PlayResult go_to_mission(Hands& hands, Milliseconds limit){
 
 PlayResult find_battle(Hands& hands, Milliseconds limit){
     MissionWalk walk(hands.minimap);
+    std::optional<WallClock> start;
     return walk_on(hands, limit, [&]() -> std::optional<PlayResult>{
         std::optional<MinimapView> view;
+        WallClock now;
         for (size_t c = 0; c < 5 && !view; c++){
-            view = hands.minimap(hands.game.observe());
+            const ScreenObservation look = hands.game.observe();
+            now = look.when;
+            start = start.value_or(now);
+            view = hands.minimap(look);
             if (!view){
                 hands.game.wait(POLL);
             }
@@ -903,7 +946,9 @@ PlayResult find_battle(Hands& hands, Milliseconds limit){
                 "rest_on_bench makes it night at once."
             );
         }
-        const WalkOutcome outcome = walk.roam(hands.game, MinimapGround::BATTLE, limit);
+        //  Only the time that is left: each gate of the zone ends a walk, and this starts another.
+        const Milliseconds left = limit - std::chrono::duration_cast<Milliseconds>(now - *start);
+        const WalkOutcome outcome = walk.roam(hands.game, MinimapGround::BATTLE, std::max(left, Milliseconds(1000)));
         if (const StoryFailure* failure = std::get_if<StoryFailure>(&outcome)){
             return refused("The walk stopped: " + failure->detail + "." + advice(*failure));
         }
@@ -926,6 +971,13 @@ PlayResult find_battle(Hands& hands, Milliseconds limit){
 //  Healing and resting.
 //
 
+namespace{
+
+const char* const TO_THE_NURSE =
+    "If that was not the nurse: walk up to her yourself, until \"A Talk\" shows, and call this again with \"fly\":false. ";
+
+}
+
 PlayResult heal_at_counter(Hands& hands){
     //  The flight ends in front of the counter: around it, for its prompt.
     constexpr double AROUND[] = {0, 0, 90, 180, 180, 270, 270, 0, 0, 0, 90, 90, 90, 180, 180, 180, 180};
@@ -941,16 +993,22 @@ PlayResult heal_at_counter(Hands& hands){
             const Talk talk = talk_through(hands, 1, seconds(90));
             const std::string texts = talk.texts.empty() ? std::string() : " What was said:" + numbered(talk.texts) + "\n";
             if (!talk.not_answered.empty()){
-                return refused("Somebody was asked, but the question got no yes: " + talk.not_answered + "." + texts);
+                return refused(
+                    "Somebody was asked, but the question got no yes: " + talk.not_answered + "." + texts + " " + TO_THE_NURSE +
+                    what_now(hands, talk.end)
+                );
             }
             const std::optional<double> hp = hands.lead_hp ? hands.lead_hp(hands.game.observe()) : std::nullopt;
             if (hp && *hp < 0.5){
-                return refused("Somebody was asked, but the Pokemon in front is still hurt." + texts + what_now(hands, talk.end));
+                return refused(
+                    "Somebody was asked, but the Pokemon in front is still hurt." + texts + " " + TO_THE_NURSE +
+                    what_now(hands, talk.end)
+                );
             }
             return says(
                 (talk.answered > 0 ? "The nurse was asked, and got a yes." : "Somebody was spoken to, but asked nothing.") +
-                (hp ? " The bar of the Pokemon in front: about " + percent(*hp) + "." : std::string()) + texts +
-                what_now(hands, talk.end)
+                (hp ? " The bar of the Pokemon in front: about " + percent(*hp) + "." : std::string()) + texts + " " +
+                (talk.answered > 0 ? "" : TO_THE_NURSE) + what_now(hands, talk.end)
             );
         }
         if (screen != Screen::FREE && screen != Screen::OTHER){
@@ -983,7 +1041,7 @@ PlayResult rest_on_bench(Hands& hands){
         return refused("The question got no yes: " + talk.not_answered + "." + texts);
     }
     if (talk.end != Screen::FREE){
-        return says("The rest ended in something else." + texts + what_now(hands, talk.end));
+        return says("The rest ended in something else." + texts + " " + what_now(hands, talk.end));
     }
     //  The city can show for a moment before the picture goes black.
     std::optional<MinimapView> after;
@@ -992,7 +1050,11 @@ PlayResult rest_on_bench(Hands& hands){
         if (const std::optional<MinimapView> view = hands.minimap(now.look)){
             after = view;
         }
-        if (now.screen != Screen::FREE || !before || (after && before->night != after->night)){
+        if (now.screen != Screen::FREE){
+            //  (What was seen of the day before that says nothing.)
+            return says("The rest ended in something else." + texts + " " + what_now(hands, now.screen));
+        }
+        if (!before || (after && before->night != after->night)){
             break;
         }
         hands.game.wait(2000ms);

@@ -470,15 +470,17 @@ std::string why_not_free(Player& player){
         case Shown::NOTHING:
             break;
         }
-        if (bag_list_shown(*frame.frame)){
-            return "The bag is open: close_menus first.";
-        }
         if (any_start_menu(*frame.frame, player.game())){
             player.press(BUTTON_B, 400ms);
             continue;
         }
+        //  START first: some floors (upstairs in a Pokemon Center) look like the
+        //  bag, and in the bag START does nothing.
         if (start_opens(player)){
             return "";
+        }
+        if (bag_open(*frame.frame)){
+            return "The bag is open: close_menus first.";
         }
         player.wait(800ms);
     }
@@ -491,6 +493,10 @@ PlayResult close_menus(Player& player){
     if (player.shown() == Shown::BATTLE){
         return refused(IN_A_BATTLE);
     }
+    //  In the POKeDEX START opens a menu of its own, which the next B only closes:
+    //  two presses of B between two tries, or the POKeDEX stays open. (What looks
+    //  like the bag is tried too: some floors do, and in the bag START does nothing.)
+    size_t closed = 2;
     const WallClock deadline = current_time() + seconds(60);
     while (current_time() < deadline){
         const VideoSnapshot frame = player.look();
@@ -498,12 +504,14 @@ PlayResult close_menus(Player& player){
         if (shown == Shown::BATTLE){
             return refused(IN_A_BATTLE);
         }
-        if (shown == Shown::NOTHING && !bag_list_shown(*frame.frame) &&
-            !any_start_menu(*frame.frame, player.game()) && start_opens(player)
-        ){
-            return says("Back in the world: the player can walk.");
+        if (closed >= 2 && shown == Shown::NOTHING && !any_start_menu(*frame.frame, player.game())){
+            if (start_opens(player)){
+                return says("Back in the world: the player can walk.");
+            }
+            closed = 0;
         }
         player.press(BUTTON_B, 700ms);
+        closed++;
     }
     return refused("After a minute of pressing B the player still cannot walk. Look at the screen.");
 }
@@ -704,7 +712,7 @@ PlayResult next_text(Player& player, size_t most){
 ////////////////////////////////////////////////////////////////////////////////
 //  Battles.
 
-const char* const NO_BATTLE =
+const char* const NO_BATTLE_CAME =
     "There is no battle on the screen, and none came in 8 seconds. Nothing was done.";
 
 //  One battle, from where it is to where the tool ends. What is pressed at
@@ -1068,6 +1076,7 @@ private:
 
     End on_action_menu(const ImageViewRGB32& frame){
         look_at_names(frame);
+        m_sent = 0;     //  One is out. (Each next one lies further down the party: more tries.)
         if (m_set.plan == Plan::RUN && m_no_escape){
             return End::NO_ESCAPE;
         }
@@ -1209,11 +1218,15 @@ private:
 
         //  The pocket of the balls: the bag opens where it was the last time.
         std::vector<std::string> lines;
+        std::vector<std::string> there;     //  Every ball seen in the list.
         const auto read_lines = [&]{
             const VideoSnapshot frame = m_player.look();
             lines.clear();
             for (int row = 0; row < BAG_LIST_ROWS; row++){
                 lines.emplace_back(ball_of_line(bag_line(*frame.frame, row)));
+                if (!lines.back().empty() && std::find(there.begin(), there.end(), lines.back()) == there.end()){
+                    there.emplace_back(lines.back());
+                }
                 if (row == 1 && lines[0].empty() && lines[1].empty()){
                     return false;
                 }
@@ -1230,8 +1243,12 @@ private:
             return leave_bag(End::NO_BALL);
         }
 
-        //  To its line. One that is under the last line comes up with DOWN.
-        for (size_t c = 0; c < 24; c++){
+        //  To its line. A list longer than the screen moves under the cursor (in
+        //  Emerald the cursor stays in the middle then): the lines are read again
+        //  after each press. One that is not seen is looked for down to the last
+        //  line (CLOSE BAG), then up to the first.
+        bool up = false;
+        for (size_t c = 0; c < 40; c++){
             const VideoSnapshot frame = m_player.look();
             const int row = bag_list_cursor(*frame.frame);
             if (row < 0){
@@ -1240,16 +1257,19 @@ private:
             }
             const auto line = std::find(lines.begin(), lines.end(), m_set.ball);
             if (line == lines.end()){
-                if (row < BAG_LIST_ROWS - 2 || lines.back().empty()){
+                up |= lines.back().empty();
+                const std::vector<std::string> before = lines;
+                m_story.dpad(up ? DPAD_UP : DPAD_DOWN, 100ms, 250ms);
+                read_lines();
+                if (up && row == 0 && lines == before){
                     break;
                 }
-                m_story.dpad(DPAD_DOWN, 100ms, 250ms);
-                read_lines();
                 continue;
             }
             const int want = (int)(line - lines.begin());
             if (row != want){
                 m_story.dpad(row < want ? DPAD_DOWN : DPAD_UP, 100ms, 250ms);
+                read_lines();
                 continue;
             }
             //  Its name once more, from the line that A takes.
@@ -1278,10 +1298,8 @@ private:
         }
         m_why = "It is not in the bag. The balls there:";
         std::string names;
-        for (const std::string& ball : lines){
-            if (!ball.empty()){
-                names += (names.empty() ? " " : ", ") + ball;
-            }
+        for (const std::string& ball : there){
+            names += (names.empty() ? " " : ", ") + ball;
         }
         m_why += names.empty() ? std::string(" none.") : names + ".";
         return leave_bag(End::NO_BALL);
@@ -1413,7 +1431,7 @@ std::string why_no_battle(Player& player){
     case Shown::QUESTION:
         return "The game asks a question first: answer it (UP, DOWN and A; B declines).";
     default:
-        return NO_BATTLE;
+        return NO_BATTLE_CAME;
     }
 }
 std::string fainted_text(const Battle& battle){
@@ -2549,6 +2567,7 @@ PlayResult walk(Player& player, DpadPosition direction, int steps, bool surfing)
     Story& story = player.story();
     int made = 0;
     bool counted = true;
+    bool turned = false;
     size_t covered = 0;
     const std::string where = std::string(" ") + dpad_name(direction);
     const auto walked = [&]{
@@ -2566,8 +2585,10 @@ PlayResult walk(Player& player, DpadPosition direction, int steps, bool surfing)
             [&](ProControllerContext& context){
                 if (part == 1 && made == 0){
                     //  Long enough to turn and begin the step, too short for a
-                    //  second one.
-                    const double press = surfing ? 10 : 12;
+                    //  second one. On the water a step takes no longer than the
+                    //  turn, so no press does both: this one turns, or makes the
+                    //  step when the player looks that way.
+                    const double press = surfing ? 4 : 12;
                     pbf_press_dpad(context, direction, frames_to_ms(press), frames_to_ms(TURN + STEP + 6 - press));
                 }else{
                     //  Let go halfway through the last step.
@@ -2587,6 +2608,10 @@ PlayResult walk(Player& player, DpadPosition direction, int steps, bool surfing)
         counted &= reliable;
         made += tiles;
         if (!seen.lost() && tiles == part && made < steps){
+            continue;
+        }
+        if (surfing && !turned && made == 0 && !seen.lost()){
+            turned = true;
             continue;
         }
         switch (what_came(player, seen.lost())){
@@ -2630,7 +2655,7 @@ const FieldMove FIELD_MOVES[] = {
     {"strength",    "strength",         "a round boulder"},
     {"surf",        "to surf",          "the edge of the water"},
     {"waterfall",   "use waterfall",    "a waterfall, from the water below it"},
-    {"dive",        "use dive",         "dark deep water"},
+    {"dive",        "use dive",         "dark deep water"},     //  (The player is on it.)
 };
 
 PlayResult use_hm(Player& player, const FieldMove& move, DpadPosition direction){
@@ -2639,17 +2664,34 @@ PlayResult use_hm(Player& player, const FieldMove& move, DpadPosition direction)
         return refused(why);
     }
     Story& story = player.story();
-    //  A tap this short turns the player without a step.
-    story.dpad(direction, frames_to_ms(3), 350ms);
+    const bool dive = std::string(move.name) == "dive";
+    if (!dive){
+        //  A tap this short turns the player without a step. (DIVE goes by the
+        //  water the player is on, and there a tap can be a step off it.)
+        story.dpad(direction, frames_to_ms(3), 350ms);
+    }
     player.press(BUTTON_A, 300ms);
     Texts asked = read_on(player, 4, 2500ms);
-    if (asked.end == Texts::End::NONE && std::string(move.name) == "dive"){
+    if (asked.end == Texts::End::NONE && dive){
         //  Under water it is B that asks to go up.
         player.press(BUTTON_B, 300ms);
         asked = read_on(player, 4, 2500ms);
     }
+    if (asked.end == Texts::End::NONE && std::string(move.name) == "waterfall"){
+        //  A player who looked at the waterfall already went onto it with the tap,
+        //  and it pushed them back and turned them around: now the tap only turns.
+        story.dpad(direction, frames_to_ms(3), 350ms);
+        player.press(BUTTON_A, 300ms);
+        asked = read_on(player, 4, 2500ms);
+    }
     switch (asked.end){
     case Texts::End::NONE:
+        if (dive){
+            return refused(
+                "The game does not offer dive there: the player has to be on the dark deep water itself, not beside it, "
+                "and under water where light comes down."
+            );
+        }
         return refused(
             std::string("Nothing answers to A there: the player has to stand right in front of ") + move.on + " and look at it."
         );
@@ -2670,6 +2712,8 @@ PlayResult use_hm(Player& player, const FieldMove& move, DpadPosition direction)
     case Texts::End::FREE:
     case Texts::End::NONE:
         return says(std::string("Used ") + move.name + ". " + went_past(after.read) + "The player can go on.");
+    case Texts::End::QUESTION:
+        return refused(went_past(after.read) + "The game still asks. " + where_texts_end(after));
     default:
         return says(std::string("Used ") + move.name + ". " + went_past(after.read) + where_texts_end(after));
     }
@@ -2854,7 +2898,8 @@ public:
         tools.push_back(tool_of(
             "use_hm",
             "Uses a field move on what is right in front of the player: turns to it, presses A and says YES when the game "
-            "offers that move. Not for FLY and FLASH. Under water, \"dive\" goes up.",
+            "offers that move. Not for FLY and FLASH. \"dive\" is for the dark water the player is on, whatever the direction; "
+            "under water it goes up.",
             R"("move":{"type":"string","enum":["cut","rock-smash","strength","surf","waterfall","dive"]},)" + DIRECTION,
             R"("move","direction")"
         ));

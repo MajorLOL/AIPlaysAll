@@ -227,19 +227,9 @@ std::optional<int> tiles_walked(const ImageViewRGB32& before, const ImageViewRGB
 }
 
 
-bool is_about_evolving(const std::string& text){
-    //  In small letters, and with one letter for those that are often read as
-    //  each other ("evoiving").
-    std::string plain;
-    for (const char c : text){
-        const char small = c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
-        plain += small == 'i' || small == '1' || small == '|' ? 'l' : small;
-    }
-    //  In the languages of the game (in Italian and Spanish as in English).
-    for (const char* word : {
-        "evol", "\xc3\xa9volu", "\xc3\x89volu", "entwlckel",
-        "\xe9\x80\xb2\xe5\x8c\x96", "\xe3\x81\x97\xe3\x82\x93\xe3\x81\x8b", "\xe8\xbf\x9b\xe5\x8c\x96", "\xec\xa7\x84\xed\x99\x94",
-    }){
+bool is_about_healing(const std::string& text){
+    const std::string plain = RoutineHelp::plain_letters(text);
+    for (const char* word : {"full health", "rest your", "restore"}){
         if (plain.find(word) != std::string::npos){
             return true;
         }
@@ -330,6 +320,11 @@ public:
         m_list.make_overlays(items);
     }
     virtual bool process_frame(const ImageViewRGB32& frame, WallClock timestamp) override{
+        //  (One more picture can come in before the wait has ended. What
+        //  stopped it stays the answer.)
+        if (m_stopped){
+            return true;
+        }
         Seen now = look_at(frame);
         if (m_battle != nullptr){
             now = with_plates(frame, timestamp, now);
@@ -343,7 +338,8 @@ public:
         ){
             return false;
         }
-        return timestamp - m_since >= m_hold;
+        m_stopped = timestamp - m_since >= m_hold;
+        return m_stopped;
     }
 
 private:
@@ -404,6 +400,7 @@ private:
     WallClock m_plates = WallClock::min();
     Seen m_seen = Seen::NOTHING;
     WallClock m_since = WallClock::min();
+    bool m_stopped = false;
 };
 
 //  Which screen comes up. NOTHING: none of them in that time.
@@ -484,9 +481,19 @@ bool open_main_menu(RoutineTools& tools){
     tools.context.wait_for(400ms);
     return true;
 }
-//  X opens the main menu only while the player can walk.
+//  The plates with the HP bars are on the screen.
+bool battle_plates(RoutineTools& tools){
+    const VideoSnapshot snapshot = tools.stream.video().snapshot();
+    if (!snapshot){
+        return false;
+    }
+    const BattleHud hud = read_battle_hud(snapshot);
+    return hud.own || hud.opponent;
+}
+//  X opens the main menu only while the player can walk. (In a wild battle it
+//  opens the list of balls, over the battle menu.)
 bool can_walk(RoutineTools& tools){
-    return open_main_menu(tools) && close_main_menu(tools);
+    return !battle_plates(tools) && open_main_menu(tools) && close_main_menu(tools);
 }
 
 //  Empty: the player can walk. Else why not. "through": texts are skipped,
@@ -525,6 +532,11 @@ std::string to_overworld(RoutineTools& tools, bool through){
             if (through){
                 press(tools, BUTTON_B, 900ms);
                 press(tools, BUTTON_B, 900ms);
+                //  (Out of the bag or the list of balls of a battle, its menu
+                //  is there now, and X would open that list again.)
+                if (wait_for(tools, 700ms) != Seen::NOTHING){
+                    break;
+                }
             }
             if (can_walk(tools)){
                 return "";
@@ -658,6 +670,8 @@ const char* const NO_BATTLE =
     "There is no battle menu on the screen, and none came in 20 seconds. Nothing was done.";
 const char* const SPEAKS_FIRST =
     "Somebody speaks, or the game asks something: next_text first, it stops at the battle menu. Nothing was done.";
+const char* const ASKS_FIRST =
+    "The game asks something: look, and answer it with UP, DOWN and A (B declines). Then go on with the battle. Nothing was done.";
 const char* const MANY_TEXTS =
     "One text after the other came, and no battle menu: next_text reads them, and stops when the battle goes on.";
 const char* const FAINTED =
@@ -682,6 +696,11 @@ std::string find_battle(RoutineTools& tools, OwnBar& bar, bool moves){
             press(tools, BUTTON_B, 800ms);
             break;
         case Seen::QUESTION:
+            //  (In a battle it can stand there without a text box.)
+            if (wait_for(tools, 1500ms, &bar, {Seen::QUESTION}, 800ms) == Seen::QUESTION){
+                return ASKS_FIRST;
+            }
+            break;
         case Seen::TEXT:
             if (let_it_print(tools, seen) == seen){
                 return SPEAKS_FIRST;
@@ -756,9 +775,7 @@ std::optional<std::string> after_black(RoutineTools& tools, OwnBar& bar){
         if (seen == Seen::QUESTION){
             return "The game asks something now: next_text reads it.";
         }
-        const VideoSnapshot snapshot = tools.stream.video().snapshot();
-        const BattleHud hud = snapshot ? read_battle_hud(snapshot) : BattleHud();
-        if (hud.own || hud.opponent){
+        if (battle_plates(tools)){
             return std::nullopt;
         }
         if (can_walk(tools)){
@@ -766,6 +783,14 @@ std::optional<std::string> after_black(RoutineTools& tools, OwnBar& bar){
         }
     }
     return "A scene may be playing: next_text waits for what is said in it.";
+}
+//  What to say of a battle that ended in a black screen. With no HP left on the
+//  own side it was not won, nor did anybody run away.
+std::string how_it_ended(const OwnBar& bar, const std::string& if_well){
+    return bar.empty >= 4
+        ? "The screen went black after your Pokemon fainted: the battle is lost, or the game asks for the next one (pick it with "
+            "UP, DOWN and A, then go on with the battle). "
+        : if_well;
 }
 
 
@@ -777,9 +802,7 @@ Seen wait_in_battle(RoutineTools& tools, OwnBar& bar){
         if (seen != Seen::NOTHING){
             return seen;
         }
-        const VideoSnapshot snapshot = tools.stream.video().snapshot();
-        const BattleHud hud = snapshot ? read_battle_hud(snapshot) : BattleHud();
-        if (hud.own || hud.opponent){
+        if (battle_plates(tools)){
             continue;
         }
         if (can_walk(tools)){
@@ -922,7 +945,13 @@ PlayResult fight(RoutineTools& tools, PlayConsole& console, const std::vector<in
                 return says(MANY_TEXTS + so_far());
             }
             const ImageFloatBox& box = seen == Seen::TEXT ? PEOPLE_TEXT : LONG_TEXT;
-            past_text(tools, box, read_part(console, tools.stream, box));
+            const std::string text = read_part(console, tools.stream, box);
+            if (is_about_evolving(text)){
+                //  (That comes after a battle. wait_in_battle() presses B when
+                //  nothing is seen for long, and that would stop it.)
+                return says("The battle is over, and now: \"" + text + "\". next_text goes on without stopping that." + so_far());
+            }
+            past_text(tools, box, text);
             break;
         }
         case Seen::QUESTION:{
@@ -941,7 +970,7 @@ PlayResult fight(RoutineTools& tools, PlayConsole& console, const std::vector<in
         case Seen::BLACK:{
             const std::optional<std::string> after = after_black(tools, bar);
             if (after){
-                return says("The battle is over. " + *after + so_far());
+                return says(how_it_ended(bar, "The battle is over. ") + *after + so_far());
             }
             break;
         }
@@ -978,10 +1007,15 @@ PlayResult run_away(RoutineTools& tools, PlayConsole& console){
     if (!why.empty()){
         return refused(why);
     }
+    const WallClock deadline = current_time() + minutes(3);
     size_t tries = 0;
     size_t unread = 0;
     Seen seen = Seen::BATTLE_MENU;
-    while (tries < 8 && unread < 4){
+    while (current_time() < deadline){
+        //  (Only once the battle menu is back: the last try can have worked.)
+        if ((seen == Seen::BATTLE_MENU || seen == Seen::MOVES) && (tries >= 8 || unread >= 4)){
+            break;
+        }
         switch (seen){
         case Seen::BATTLE_MENU:
             if (!cursor_to(tools, 3, &read_battle_menu_row)){
@@ -1019,7 +1053,9 @@ PlayResult run_away(RoutineTools& tools, PlayConsole& console){
         case Seen::BLACK:{
             const std::optional<std::string> after = after_black(tools, bar);
             if (after){
-                return says("Ran away (" + std::to_string(tries) + (tries == 1 ? " try). " : " tries). ") + *after);
+                return says(
+                    how_it_ended(bar, "Ran away (" + std::to_string(tries) + (tries == 1 ? " try). " : " tries). ")) + *after
+                );
             }
             break;
         }
@@ -1096,7 +1132,9 @@ PlayResult after_the_ball(RoutineTools& tools, PlayConsole& console, const std::
                     : *after == CAN_WALK ? "The battle is over without a catch: it fainted" : "The battle is over";
                 return says(end + thrown + ". " + *after);
             }
-            break;
+            //  More text after the black screen: one of the team evolves, and
+            //  B would stop that.
+            return says(how() + "The game tells more now: next_text.");
         }
         case Seen::QUESTION:{
             tools.context.wait_for(500ms);
@@ -1286,9 +1324,13 @@ Seen walk_until(
     const int ret = run_until<ProControllerContext>(tools.stream, tools.context, std::move(steps), {watcher});
     return ret == 0 ? watcher.seen() : Seen::NOTHING;
 }
-//  Until the new place shows. False: it stays black.
+//  Until the new place shows. False: it stays black. (Not wait_until_shown():
+//  it has to see the black itself first, and a short one can be over by now.)
 bool past_black(RoutineTools& tools){
-    if (wait_until_shown(tools.stream, tools.context, current_time()) < 0){
+    DetectorToFinder<BlackScreenDetector> shown(
+        "BlackGone", DetectorToFinder<BlackScreenDetector>::FinderType::GONE, 100ms
+    );
+    if (wait_until(tools.stream, tools.context, seconds(15), {shown}) != 0){
         return false;
     }
     tools.context.wait_for(800ms);
@@ -1321,6 +1363,9 @@ PlayResult walk(RoutineTools& tools, const Direction& direction, int tiles){
             pbf_press_dpad(context, direction.dpad, time, 550ms);
         });
         const VideoSnapshot after = tools.stream.video().snapshot();
+        if (!before || !after){
+            return refused("There is no picture from the console, so nobody can tell how far the player walked.");
+        }
         int came = 0;
         if (seen == Seen::NOTHING){
             const std::optional<int> measured = tiles_walked(before, after, direction.dx, direction.dy);
@@ -1364,8 +1409,8 @@ PlayResult walk(RoutineTools& tools, const Direction& direction, int tiles){
             walked += came;
         }
     }
-    const std::string far = (sure ? "" : "about ") + std::to_string(walked) + (walked == 1 ? " tile " : " tiles ") + direction.name;
-    return says("Walked " + far + "." + (ended.empty() ? std::string() : " " + ended));
+    const std::string distance = (sure ? "" : "about ") + std::to_string(walked) + (walked == 1 ? " tile " : " tiles ") + direction.name;
+    return says("Walked " + distance + "." + (ended.empty() ? std::string() : " " + ended));
 }
 
 
@@ -1453,9 +1498,13 @@ PlayResult heal_at_pokemon_center(RoutineTools& tools, PlayConsole& console){
         }else if (is_battle(seen)){
             return refused(told(std::string("That was somebody who wants to battle. ") + IN_A_BATTLE));
         }else if (can_walk(tools)){
-            return said_yes
+            if (!said_yes){
+                return refused(told("Somebody spoke, but did not ask whether to heal the team: look whether this was the nurse."));
+            }
+            //  (A yes can also have gone to somebody else.)
+            return std::any_of(texts.begin(), texts.end(), is_about_healing)
                 ? says(told("The nurse healed the team, and the player can walk again (down is the way out)."))
-                : refused(told("Somebody spoke, but did not ask whether to heal the team: look whether this was the nurse."));
+                : says(told("The answer was yes, and the player can walk again. Look at the texts whether this was the nurse, and at the team."));
         }else if (current_time() - last_text > seconds(30)){
             break;
         }
@@ -1585,7 +1634,8 @@ public:
         ));
         tools.push_back(tool_of(
             "close_menus",
-            "Presses B until the player can walk again: closes menus and the map, skips texts, declines questions.",
+            "Presses B until the player can walk again: closes menus and the map, skips texts, declines questions. Not while a "
+            "Pokemon evolves (B stops that): next_text then.",
             ""
         ));
         tools.push_back(tool_of(

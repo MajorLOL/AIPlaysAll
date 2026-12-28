@@ -664,6 +664,52 @@ public:
             WildStage stage(scope);
             failure = wrong("fight, to its end", fight(stage.hands, FightPlan()), false, "The battle is over after 3 attacks");
         }
+        if (failure.empty()){
+            //  A strong move: the picture is white for a moment. That is not the end.
+            WildStage stage(scope);
+            const std::function<void(ScreenObservation&)> show = stage.game.show;
+            size_t white = 3;
+            stage.game.show = [&](ScreenObservation& look){
+                show(look);
+                if (stage.hp == 1 && white > 0){
+                    white--;
+                    look.events.set(ScreenEvent::FADE_WHITE, true);
+                }
+            };
+            failure = wrong("a white flash", fight(stage.hands, FightPlan()), false, "The battle is over after 3 attacks");
+        }
+        if (failure.empty()){
+            //  A slow attack that misses, and then one look without the signs of a battle.
+            WildStage stage(scope);
+            const std::function<void(ScreenObservation&)> show = stage.game.show;
+            const std::function<bool(const FightPlan&)> attack = stage.hands.attack;
+            bool slow = true;
+            bool blind = false;
+            stage.hands.attack = [&](const FightPlan& plan){
+                if (stage.hp == 1 && slow){
+                    slow = false;
+                    blind = true;
+                    stage.game.time += 5s;
+                    return false;
+                }
+                return attack(plan);
+            };
+            stage.game.show = [&](ScreenObservation& look){
+                show(look);
+                if (blind){
+                    blind = false;
+                    look.events.set(ScreenEvent::BATTLE_STARTED, false);
+                }
+            };
+            failure = wrong("one look without signs", fight(stage.hands, FightPlan()), false, "The battle is over after 3 attacks");
+        }
+        if (failure.empty()){
+            //  A menu or the map: nothing was fought, so nothing is over.
+            StageGame game(scope);
+            Hands hands = stage_hands(game);
+            game.show = [](ScreenObservation&){};
+            failure = wrong("no battle in a menu", fight(hands, FightPlan()), true, "There is no battle to fight");
+        }
         if (!failure.empty()){
             return failure;
         }
@@ -787,6 +833,11 @@ public:
             }
         }
         if (failure.empty()){
+            //  Asked again, the tool would do the same: the answer says what to do.
+            CounterStage stage(scope, "How can I help you? Buy Sell Never mind", 1);
+            failure = wrong("after the shop", heal_at_counter(stage.hands), true, "walk up to her yourself");
+        }
+        if (failure.empty()){
             CounterStage stage(scope, "", 100);
             failure = wrong("nobody there", heal_at_counter(stage.hands), true, "No nurse was found");
         }
@@ -806,6 +857,19 @@ public:
         if (failure.empty()){
             CounterStage stage(scope, "", 5);
             failure = wrong("no prompt", rest_on_bench(stage.hands), true, "There is no A prompt here");
+        }
+        if (failure.empty()){
+            //  A battle right after the rest: nothing is known about the day.
+            CounterStage stage(scope, "Kill some time here? Yes No", 0);
+            const std::function<void(ScreenObservation&)> show = stage.game.show;
+            size_t city = 0;
+            stage.game.show = [&](ScreenObservation& look){
+                show(look);
+                if (stage.yes > 0 && stage.place == CounterStage::WALKS && ++city > 20){
+                    look.events.set(ScreenEvent::BATTLE_STARTED, true);
+                }
+            };
+            failure = wrong("a battle after the rest", rest_on_bench(stage.hands), false, "Now a battle");
         }
         if (failure.empty()){
             //  The console's own menu: nothing is pressed.

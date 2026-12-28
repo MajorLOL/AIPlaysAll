@@ -77,6 +77,11 @@ PlayTool tool_of(const char* name, const char* description, const std::string& p
 std::string on_one_line(const std::string& text);
 //  The text in a part of the screen as it is now. Empty: none, or no picture.
 std::string read_part(PlayConsole& console, VideoStream& stream, const ImageFloatBox& box);
+//  In small letters, and with one letter for those that are often read as each
+//  other ("evoiving").
+std::string plain_letters(const std::string& text);
+//  A text that says that a Pokemon evolves: B would stop that.
+bool is_about_evolving(const std::string& text);
 //  "1. ...", "2. ...", each after a line break.
 std::string numbered(const std::vector<std::string>& texts);
 

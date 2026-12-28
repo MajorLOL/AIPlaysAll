@@ -93,6 +93,27 @@ std::string read_part(PlayConsole& console, VideoStream& stream, const ImageFloa
     }
     return on_one_line(console.read_text(extract_box_reference(snapshot, box)));
 }
+std::string plain_letters(const std::string& text){
+    std::string plain;
+    for (const char c : text){
+        const char letter = c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
+        plain += letter == 'i' || letter == '1' || letter == '|' ? 'l' : letter;
+    }
+    return plain;
+}
+bool is_about_evolving(const std::string& text){
+    const std::string plain = plain_letters(text);
+    //  In the languages of the game (in Italian and Spanish as in English).
+    for (const char* word : {
+        "evol", "\xc3\xa9volu", "\xc3\x89volu", "entwlckel",
+        "\xe9\x80\xb2\xe5\x8c\x96", "\xe3\x81\x97\xe3\x82\x93\xe3\x81\x8b", "\xe8\xbf\x9b\xe5\x8c\x96", "\xec\xa7\x84\xed\x99\x94",
+    }){
+        if (plain.find(word) != std::string::npos){
+            return true;
+        }
+    }
+    return false;
+}
 std::string numbered(const std::vector<std::string>& texts){
     std::string list;
     for (size_t c = 0; c < texts.size(); c++){

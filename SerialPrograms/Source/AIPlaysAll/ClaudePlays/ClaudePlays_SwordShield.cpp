@@ -559,9 +559,10 @@ PlayResult next_text(Game& game, size_t most){
             texts.push_back(text);
         }
         //  (B goes on like A does. When a question comes up in that moment, it
-        //  says no; and at the end it does not speak to the same person again.)
+        //  says no; and at the end it does not speak to the same person again.
+        //  But it would stop a Pokemon from evolving.)
         if (game.look().shows == Shows::TEXT){
-            game.press(BUTTON_B, 400ms);
+            game.press(is_about_evolving(text) ? BUTTON_A : BUTTON_B, 400ms);
         }
         known = game.now();
     }
@@ -634,7 +635,7 @@ public:
                 //  The battle had HP bars, it went dark, and here is a list
                 //  without them: another one than that of the moves.
                 if (m_dark && m_bars && !bars){
-                    if (!is_still(Shows::MOVES)){
+                    if (!is_still(seen)){
                         continue;
                     }
                     stop("The battle looks over. " + where_now(Shows::LIST));
@@ -644,26 +645,36 @@ public:
                 view.scene = BattleScene::LOBBY;
                 return view;
             case Shows::MAIN_MENU:
+                if (!is_still(seen)){
+                    continue;
+                }
                 over(true);
             case Shows::TEXT:
-                //  People outside of a battle speak in the white box.
+                //  People outside of a battle speak in the white box. (The flash
+                //  of an attack can look like it for a frame.)
                 if (view.talk){
+                    if (!is_still(seen)){
+                        continue;
+                    }
                     over(false);
                 }
                 return view;
             case Shows::QUESTION:
-                if (!is_still(Shows::QUESTION)){
+                if (!is_still(seen)){
                     continue;
                 }
                 on_question();
                 return view;
             case Shows::LIST:
-                if (!is_still(Shows::LIST)){
+                if (m_on_dynamax){
+                    return view;
+                }
+                if (!is_still(seen)){
                     continue;
                 }
                 stop(where_now(Shows::LIST) + " Call fight again when the battle goes on after it.");
             case Shows::PARTY:
-                if (!m_next && is_still(Shows::PARTY)){
+                if (!m_next && is_still(seen)){
                     stop(
                         "Your Pokemon fainted, and the game asks for the next one: pick it with UP, DOWN and A, then call "
                         "fight again."
@@ -688,9 +699,13 @@ public:
     }
 
     virtual void press(Button button, Milliseconds release) override{
+        const bool dynamax = std::exchange(m_on_dynamax, false) && button == BUTTON_A;
         switch (m_shows){
         case Shows::OTHER:
         case Shows::FADE:
+            if (dynamax){
+                break;
+            }
             //  Its nudges and guesses: on_unknown() does that here.
             m_game.wait(release);
             return;
@@ -710,6 +725,9 @@ public:
         m_game.press(button, release);
     }
     virtual void dpad(DpadPosition direction, Milliseconds release) override{
+        //  The runner goes left for the Dynamax button only. No reader knows the
+        //  list of moves with the cursor there, and the next A has to come through.
+        m_on_dynamax = direction == DPAD_LEFT;
         m_game.press(direction, release);
     }
     virtual void step_to_desk() override{}
@@ -738,10 +756,11 @@ private:
         stop(where + "Somebody speaks: next_text reads it.");
     }
 
-    bool is_still(Shows shows){
+    bool is_still(const Look& seen){
         for (size_t c = 0; c < 2; c++){
             m_game.wait(400ms);
-            if (m_game.look().shows != shows){
+            const Look later = m_game.look();
+            if (later.shows != seen.shows || later.battle.talk != seen.battle.talk){
                 return false;
             }
         }
@@ -800,6 +819,8 @@ private:
     //  Whether the last battle menu had HP bars, and whether it went dark since.
     bool m_bars = false;
     bool m_dark = false;
+    //  The cursor went from the list of moves to the Dynamax button.
+    bool m_on_dynamax = false;
     bool m_lost = false;
     std::optional<BattleEnd> m_end;
 };
@@ -837,7 +858,9 @@ PlayResult fight(Game& game, const Fight& how){
         return refused(*failure + " " + where_now(shows));
     }
     std::string over = "The battle is over. ";
-    if (battle.end() == BattleEnd::WON){
+    //  (The runner says WON when nothing says otherwise, and it knows what the
+    //  game says to the loser in English only.)
+    if (battle.end() == BattleEnd::WON && game.language() == Language::English){
         over = "The battle is over: won, as far as the program saw. ";
     }else if (battle.end() == BattleEnd::LOST){
         over = "The battle is over, and it looks lost: then the player is back at a Pokemon Center, with the team healed. ";
@@ -895,6 +918,12 @@ PlayResult run_away(Game& game){
         }
         case Shows::TEXT:
             if (seen.battle.talk){
+                //  (The flash of an attack can look like the white box for a frame.)
+                game.wait(400ms);
+                const Look later = game.look();
+                if (later.shows != Shows::TEXT || !later.battle.talk){
+                    break;
+                }
                 return away(where_now(Shows::TEXT));
             }
             said = game.text();
@@ -965,12 +994,25 @@ PlayResult catch_pokemon(Game& game, const std::string& ball, uint16_t most){
     switch (caught.result){
     case CatchResult::POKEMON_CAUGHT:
         return says("Caught it" + thrown + "No nickname was given. " + where_now(game.settle(15s)));
-    case CatchResult::POKEMON_FAINTED:
+    case CatchResult::POKEMON_FAINTED:{
+        const Shows shows = game.settle(15s);
+        if (shows == Shows::QUESTION){
+            //  The catcher only presses B then, which does not get past whether
+            //  to forget a move. What comes after it was not seen.
+            return says(
+                "The battle ends, and the game asks something first: whether the Pokemon was caught was not seen yet" +
+                thrown + where_now(shows)
+            );
+        }
         return says(
-            "The battle is over, and the program saw no catch: it fainted or got away" + thrown + where_now(game.settle(15s))
+            "The battle is over, and the program saw no catch: it fainted or got away" + thrown + where_now(shows)
         );
+    }
     case CatchResult::OUT_OF_BALLS:{
-        //  It leaves the list of the balls open.
+        //  It leaves the list of the balls open, which no reader here knows.
+        if (game.look().shows != Shows::BATTLE_MENU){
+            game.press(BUTTON_B, 1000ms);
+        }
         const bool back = game.no_battle_menu().empty();
         return refused(
             "There is no " + ball + " in the bag, or no more of them, or this battle takes no balls" + thrown +
@@ -1159,19 +1201,27 @@ PlayResult walk(Game& game, const Walk& how){
         }
     }
     if (how.seconds == 0){
-        return says("The camera turned, and the player did not walk.");
+        return how.turn != 0
+            ? says("The camera turned, and the player did not walk.")
+            : refused("With 0 seconds and no turn_camera there is nothing to do. Nothing was done.");
     }
 
     WalkMonitor monitor(how.degrees, true, how.wild_area);
     const Milliseconds duration = std::chrono::seconds(how.seconds);
     std::optional<double> first;
     bool left = false;
+    //  The white light of a way out along the bottom of the screen looks like a
+    //  text box, but the icon only shows while the player can walk.
+    const auto icon_shows = [&]{
+        const VideoSnapshot snapshot = game.tools().stream.video().snapshot();
+        return snapshot && read_story_screen(snapshot).y_comm;
+    };
     bool stuck = game.backend().hold_stick(how.degrees, duration, [&](const StoryWalkFrame& frame){
         if (!first){
             first = frame.at_ms;
         }
         //  (Not the last of a menu that closed.)
-        if (frame.left_overworld && frame.at_ms - *first >= 500){
+        if (frame.left_overworld && frame.at_ms - *first >= 500 && !icon_shows()){
             left = true;
             return true;
         }
@@ -1233,7 +1283,8 @@ public:
             "- Battles: once you have met a foe, the list of moves says how well each one works on it. X in the battle "
             "menu shows the balls, in a wild battle only. All of the team get experience, the ones who did not fight too. When the "
             "whole team faints, the player wakes up at the last Pokemon Center with less money. A new move for a Pokemon that knows "
-            "four is a question: with yes you choose the one to forget; with no the game asks once more whether to give it up.\n"
+            "four is a question: with yes you choose the one to forget; with no the game asks once more whether to give it up. While "
+            "a Pokemon evolves, press nothing: B stops it.\n"
             "- Dynamax: only in a Gym's stadium, the Champion Cup, Max Raid Battles and a few battles of the story; once in "
             "a battle, for 3 turns, with more HP. It ends early when that Pokemon is called back. Gym Leaders do it with their last "
             "Pokemon (Piers never does): fight with max_turns stops in between, so keep yours for that moment, "
@@ -1300,7 +1351,8 @@ public:
         ));
         tools.push_back(tool_of(
             "close_menus",
-            "Presses B until the player can walk again: closes menus and the map, skips texts, declines questions.",
+            "Presses B until the player can walk again: closes menus and the map, skips texts, declines questions. Not while a "
+            "Pokemon evolves (B stops that): next_text then.",
             ""
         ));
         tools.push_back(tool_of(

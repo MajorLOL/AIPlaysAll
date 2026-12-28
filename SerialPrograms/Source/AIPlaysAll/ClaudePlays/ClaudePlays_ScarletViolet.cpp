@@ -223,8 +223,8 @@ PlayResult next_text(RoutineTools& tools, PlayConsole& console, int64_t most){
             texts.push_back(text);
         }
         //  (B goes on like A does. When a question comes up in that moment, it
-        //  says no.)
-        pbf_press_button(tools.context, BUTTON_B, 160ms, 500ms);
+        //  says no. But it would stop a Pokemon from evolving.)
+        pbf_press_button(tools.context, is_about_evolving(text) ? BUTTON_A : BUTTON_B, 160ms, 500ms);
     }
 }
 

@@ -24,6 +24,7 @@
 #include "PokemonBDSP/Inference/PokemonBDSP_TileGrid.h"
 #include "Tests/ImageUnitTest.h"
 #include "ClaudePlays_BrilliantDiamond.h"
+#include "ClaudePlays_RoutineHelp.h"
 #include "ClaudePlays_ToolTests.h"
 
 namespace PokemonAutomation{
@@ -43,6 +44,7 @@ public:
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         using namespace BrilliantDiamond;
+        using RoutineHelp::is_about_evolving;
         const std::vector<std::string>& known = Pokemon::POKEBALL_SLUGS();
         for (const std::string& ball : balls()){
             if (ball == "master-ball" || std::find(known.begin(), known.end(), ball) == known.end()){
@@ -60,6 +62,18 @@ public:
         for (const char* text : {"", "Barry, is it?", "Bidoof grew to Lv. 15!"}){
             if (is_about_evolving(text)){
                 return std::string("not a text about evolving: ") + text;
+            }
+        }
+        for (const char* text : {
+            "Would you like to rest your Pok\xc3\xa9mon?", "We've restored your Pok\xc3\xa9mon to full health.", "to fu1l heaIth, restored",
+        }){
+            if (!is_about_healing(text)){
+                return std::string("a text of the nurse: ") + text;
+            }
+        }
+        for (const char* text : {"", "Take one of these, will you?", "Which PC would you like to access?"}){
+            if (is_about_healing(text)){
+                return std::string("not a text of the nurse: ") + text;
             }
         }
 

@@ -53,8 +53,8 @@ double share_changed(const ImageViewRGB32& before, const ImageViewRGB32& after);
 //  Nothing: it is not clear.
 std::optional<int> tiles_walked(const ImageViewRGB32& before, const ImageViewRGB32& after, int dx, int dy);
 
-//  A text that says that a Pokemon evolves: B would stop that.
-bool is_about_evolving(const std::string& text);
+//  English words of the nurse. False: somebody else, or another language.
+bool is_about_healing(const std::string& text);
 
 //  The balls that catch_pokemon takes. The Master Ball is not among them.
 const std::vector<std::string>& balls();
