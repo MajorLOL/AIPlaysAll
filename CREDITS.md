@@ -102,6 +102,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
 
+- **3DSRNGTool**: the random numbers of Pokémon Ultra Sun and Ultra Moon, for Shiny RNG and Trainer ID RNG
+
+  From [wwwwwwzx/3DSRNGTool](https://github.com/wwwwwwzx/3DSRNGTool), commit `ae5d1762`, MIT, Copyright (c) 2017 wwwwwwzx, with the generator SFMT by Mutsuo Saito and Makoto Matsumoto (BSD, 3 clauses) and Rei Hobara (MIT) (all three in `3DSRNGTool-MIT.txt`). Written anew in C++ in `AIPlaysAll_UsumRng.*` from its C#: the generator, how the people on the screen blink, how long each Pokémon takes, what comes out, and the trainer ID; the places in the memory of the game in `AIPlaysAll_UsumGame.cpp` are its own too. The numbers that the tests compare with were made with it.
+
 - **PokeAPI**: the average height and weight and the gender ratio of each Pokémon of Legends: Arceus, for Seed from Two Pokémon
 
   From [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) (`data/v2/csv`), BSD 3-Clause, Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors (`PokeAPI-BSD-3-Clause.txt`); the numbers of 258 species and forms of Hisui are in the table of `AIPlaysAll_LASeedCrack.cpp`.

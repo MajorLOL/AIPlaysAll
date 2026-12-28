@@ -2260,6 +2260,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DS.h
     Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
+    Source/AIPlaysAll/AIPlaysAll_3DSMemory.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSMemory.h
     Source/AIPlaysAll/AIPlaysAll_3DSPokemon.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSPokemon.h
     Source/AIPlaysAll/AIPlaysAll_3DSPokemonAdapter.h
@@ -2268,6 +2270,13 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DSPokemonHunt.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSPokemonHunt.h
     Source/AIPlaysAll/AIPlaysAll_3DSPokemonTest.cpp
+    Source/AIPlaysAll/AIPlaysAll_UsumGame.cpp
+    Source/AIPlaysAll/AIPlaysAll_UsumGame.h
+    Source/AIPlaysAll/AIPlaysAll_UsumRng.cpp
+    Source/AIPlaysAll/AIPlaysAll_UsumRng.h
+    Source/AIPlaysAll/AIPlaysAll_UsumRngPrograms.cpp
+    Source/AIPlaysAll/AIPlaysAll_UsumRngPrograms.h
+    Source/AIPlaysAll/AIPlaysAll_UsumRng_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
     Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp

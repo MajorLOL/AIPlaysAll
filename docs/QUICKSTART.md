@@ -58,5 +58,6 @@ The quickest way: **Report on GitHub** on the error card of the programs page. Y
 ## More
 
 - Every console and what it needs: [CONSOLES.md](CONSOLES.md).
+- A Nintendo 3DS with Luma3DS: [3DS-TESTING.md](3DS-TESTING.md), three short tests (experimental).
 - Streaming to Twitch: [STREAMING.md](STREAMING.md).
 - Playing online with automation can get an account banned: read "At your own risk" in the [README](../README.md).

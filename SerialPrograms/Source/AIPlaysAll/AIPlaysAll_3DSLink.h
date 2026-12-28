@@ -168,6 +168,12 @@ std::string no_picture_text(const Stream& stream, const char* what);
 void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec);
 
 
+//  The address of the 3DS on the network, as it was given in the setup. (A
+//  UserSetupError says what to do without one.)
+QString wifi_host(Logger& logger);
+//  The buttons over Wi-Fi.
+std::unique_ptr<Pad> open_wifi_pad(Logger& logger);
+
 //  The buttons through a control board. Opens the port (a UserSetupError says
 //  what to do when it cannot), and lets go of everything at the end.
 std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, const std::string& port);

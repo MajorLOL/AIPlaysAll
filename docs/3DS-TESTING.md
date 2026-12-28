@@ -1,0 +1,108 @@
+# Nintendo 3DS: the guide for testers
+
+**Everything here is experimental: none of it has run on a real 3DS yet.** The calculations were compared with [3DSRNGTool](https://github.com/wwwwwwzx/3DSRNGTool), the program that players use for this, and the connection was tried with a made-up 3DS. So the first test, *Connect the 3DS*, is the most useful thing you can send us, also when nothing works. It takes about ten minutes.
+
+| | What it does | What you need |
+|---|---|---|
+| **1. Connect the 3DS** | Tests the connection, and writes a report that you can send us | A 3DS with Luma3DS |
+| **2. Shiny RNG** | Works out when a legendary, an Ultra Beast or a gift is shiny, and presses A at that moment | The same, with Ultra Sun or Ultra Moon |
+| **3. Trainer ID RNG** | Starts a new game with a trainer ID that you choose | The same, and a game whose save may go |
+
+## Before you start
+
+- **A 3DS or 2DS of any model with Luma3DS** (custom firmware), on the same home network as your computer. Not on it yet? The guide that everybody uses is [3ds.hacks.guide](https://3ds.hacks.guide/). Changing a console is your own choice and at your own risk.
+- **AIPlaysAll**, the newest build: the top one on the [Releases page](https://github.com/MajorLOL/AIPlaysAll/releases). [QUICKSTART.md](QUICKSTART.md) tells how to install it. You need no board and no capture card.
+- For *Shiny RNG* and *Trainer ID RNG*: **Pokémon Ultra Sun or Ultra Moon, version 1.2** (the newest update of the game; the HOME menu shows the version on the upper screen). A copy of your save first is wise, for example with Checkpoint.
+- NTR-HR (the picture of the 3DS on your computer) is **not** needed for these two. You watch the 3DS itself.
+
+## Turn on two things on the 3DS
+
+Do this again after every restart of the 3DS: both are off then.
+
+1. Open the Rosalina menu: hold **L**, press **DOWN on the D-pad** and **SELECT** together.
+2. **Miscellaneous options**, then **Start InputRedirection**. This lets the computer press the buttons. The address of the 3DS, such as `192.168.1.23`, now stands at the top right of the menu.
+3. Back, **Debugger options**, then **Enable debugger**. This lets the program read the random numbers of the game. It changes nothing in the memory.
+4. Close the menu with **B**.
+
+**When you are done, turn both off again** in the same menus. The 3DS can freeze when its Wi-Fi stops while they are on. While they are on, everything on your home network can use them: do not do this on a public network.
+
+## Test 1: Connect the 3DS
+
+1. In AIPlaysAll, open the setup, choose **Nintendo 3DS** and type the address of the 3DS.
+2. On the 3DS, open Ultra Sun or Ultra Moon (another game is fine too, then only the connection is tested), load your save and let the player stand still.
+3. In the list **Nintendo 3DS**, choose **Connect the 3DS**. No NTR-HR? Turn **Test the picture** off.
+4. Press **Start**. The program connects, looks at the game for a few seconds, and presses HOME twice: the HOME menu opens and goes away again.
+
+It should say something like this:
+
+```
+Debugger of Luma3DS: connected, version v13.3.3.
+Game: found.
+Memory: as expected, the seed belongs to the random numbers (place 725).
+Player: Ultra Sun, a boy.
+Who blinks when was clear after 6 seconds (147 readings): the player and 1 more.
+Buttons: HOME stopped the game and HOME let it go on, so they arrive.
+```
+
+**Send us the report**, whatever it says. It is a text file in the folder `3DS` of the program's user files; the last line of the log says where. Your trainer ID and the address of the 3DS are not in it.
+
+## Test 2: Shiny RNG
+
+Start with something quick: an Ultra Beast in its world, or a legendary in an Ultra Wormhole.
+
+1. Stand **right in front of the Pokémon**, so that the next A starts its battle, and save. For a **legendary in an Ultra Wormhole**: stand as close as you can, looking at it, so that a small step forward starts the battle.
+2. Close the game and open it again, load the save, and touch nothing more. (Or turn on **Reset the game first** and the program does it.)
+3. In the list **Pokémon Ultra Sun and Ultra Moon**, choose **Shiny RNG**, and set:
+   - **Pokémon**: the one in front of you.
+   - **You have the Shiny Charm**: this has to be right, or the calculation is wrong.
+   - **Synchronize**: the nature of the first Pokémon in your party, only when its ability is Synchronize.
+   - **Presses of A before the last one**: 0 when the next A starts the battle. For a **gift** or a **fossil**, count them once by hand: the presses until *You received ...!* is on the screen. For one of the first partners that is *You chose ...!*. Have a free place in the party.
+4. Press **Start**, and touch nothing on the 3DS.
+
+The log says which shiny comes and in how many minutes. The program **presses A by itself** at that moment. Rather press yourself? Turn **Press A at the moment** off, and go on to the last text before the battle or the gift by hand before you press **Start**: the program then only counts down in the log.
+
+The first try often misses by a moment, because the program does not know yet how long a press takes to reach your 3DS. It measures that, resets the game and tries again. **At a shiny it stops**: catch it by hand, or go through the last texts and save.
+
+Tell us: which Pokémon, how many resets it took, whether the Pokémon that the log named (nature and IVs) was the one you got, and send the log.
+
+## Test 3: Trainer ID RNG
+
+**This needs a new game.** A save on the game has to be erased for that, and that cannot be brought back: only do this when you wanted to begin again anyway. To erase it, press **UP + X + B** at the title screen.
+
+1. Begin a new game and go on to the **keyboard for your name**. Leave the name empty.
+2. In the list **Pokémon Ultra Sun and Ultra Moon**, choose **Trainer ID RNG**. In **Trainer ID No.** write what you want: `777***` is any ID that begins with 777. For a first test, one or two digits are enough: `**7***` comes within a few minutes.
+3. Press **Start**. The program types a letter, touches the key for done and presses B, again and again. A round takes about 6 seconds, so an ID with 3 wanted digits takes about 2 hours.
+4. When it says so, type your name, touch the key for done and say yes. Do not go back any more.
+5. The program looks which ID you got. Another one than you wanted? Then it says what to put in **Correction** for the next time.
+
+Tell us: the ID that was expected, the ID that you got, and what the program said about the correction. That number is the thing we could not find out without a 3DS.
+
+## When something goes wrong
+
+| What you see | What to try |
+|---|---|
+| *The debugger of Luma3DS does not answer* | Is *Enable debugger* on? It is off after a restart. Is the address right? (It is in the Rosalina menu, at the top right.) Are the computer and the 3DS on the same network, and not on a guest network? |
+| *Luma3DS does not let the program into it*, or the game stands still after the program lost the connection | In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. That lets the game go on too. |
+| *It is in another process* | In the Rosalina menu, **Process list**: choose the one with an *(x)* in front of it, so that none has one. |
+| *Buttons: HOME did not stop the game* | Turn *Start InputRedirection* on again. Another program on your computer that sends buttons to the 3DS must be closed. |
+| *Memory: not as expected* | Is the game version 1.2? Send us the report: the numbers in it tell us what is different. |
+| *It is not clear who blinks when* | Move the player to a quieter place, save there and start again, and tell us where you were. |
+| *The program saw no Pokemon come* | Look at the 3DS first: it can be the shiny. Did the A do nothing? Then this Pokémon may start its battle with a step forward and not with A (we do not know that for an Ultra Beast that you meet for the first time). Tell us which one it was. |
+| The shiny does not come, time after time | Is the Shiny Charm set right? For a gift: is the number of presses of A right? Send the log. |
+| The 3DS freezes | Hold POWER until it goes off. Tell us what was on: InputRedirection, the debugger, NTR-HR. |
+
+## Where to send it
+
+- On [our Discord](https://discord.gg/Nph2NBR4cr), in #bug-reports, or
+- on GitHub, with the form [Hardware report](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=hardware_report.yml) when it worked, or [Bug report](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml) when it did not.
+
+Send the report of *Connect the 3DS*, the log (**Copy for AI** under the log), and which 3DS you have (New or old, and the version of Luma3DS). Say which name you want on the [list of testers](TESTERS.md), or that you want none.
+
+## What nobody knows yet
+
+- Whether Luma3DS lets the program read the memory **while the game goes on**. If not, the program holds the game for a moment at every reading, and the report says so.
+- How long a press takes over Wi-Fi, and how much that changes. A 3DS close to the router is best.
+- By how many places the trainer ID is off.
+- Whether the debugger, InputRedirection and NTR-HR work together at the same time.
+
+The other programs for the 3DS, such as *Shiny Hunt - Soft Reset* and *AI Plays*, do need the picture of NTR-HR: [CONSOLES.md](CONSOLES.md). All tests for the 3DS are in section 4 of [HARDWARE-TESTS.md](HARDWARE-TESTS.md).
