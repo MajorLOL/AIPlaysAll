@@ -11,7 +11,7 @@
 ## Before you start
 
 - **A 3DS or 2DS of any model with Luma3DS** (custom firmware), on the same home network as your computer. Not on it yet? The guide that everybody uses is [3ds.hacks.guide](https://3ds.hacks.guide/). Changing a console is your own choice and at your own risk.
-- **AIPlaysAll**, the newest build: the top one on the [Releases page](https://github.com/MajorLOL/AIPlaysAll/releases). [QUICKSTART.md](QUICKSTART.md) tells how to install it. You need no board and no capture card.
+- **AIPlaysAll, build [v0.3.24.13](https://github.com/MajorLOL/AIPlaysAll/releases/tag/v0.3.24.13) or newer.** Older builds do not have these programs. The [Releases page](https://github.com/MajorLOL/AIPlaysAll/releases) does not put the builds in the order of their numbers (v0.3.24.9 stands above v0.3.24.13), so look at the number and not at the place. Already have AIPlaysAll? Choose *Every build* in **About**, and it offers you the newest one. [QUICKSTART.md](QUICKSTART.md) tells how to install it: only take this build instead of the one it names. You need no board and no capture card.
 - For *Shiny RNG* and *Trainer ID RNG*: **Pokémon Ultra Sun or Ultra Moon, version 1.2** (the newest update of the game; the HOME menu shows the version on the upper screen). A copy of your save first is wise, for example with Checkpoint.
 - NTR-HR (the picture of the 3DS on your computer) is **not** needed for these two. You watch the 3DS itself.
 
