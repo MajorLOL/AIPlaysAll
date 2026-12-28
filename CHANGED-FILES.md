@@ -1887,6 +1887,12 @@ AIPlaysAll's own:
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
 
+## The Auto Story of Scarlet and Violet walks around the rocks to Mesagoza (28 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_WalkByMap.cpp`, `PokemonSV_WalkByMap.h` (with their tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_07.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`

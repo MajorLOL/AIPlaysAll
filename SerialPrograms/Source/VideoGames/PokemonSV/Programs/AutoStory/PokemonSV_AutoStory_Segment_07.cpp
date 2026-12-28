@@ -6,12 +6,12 @@
 
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
-#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_DirectionDetector.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_WalkByMap.h"
 #include "PokemonSV_AutoStory_Segment_07.h"
 
 //#include <iostream>
@@ -94,25 +94,12 @@ void checkpoint_12(
 
                 // place the marker elsewhere
                 realign_player(info, env.console, context, PlayerRealignMode::REALIGN_NEW_MARKER, +1, 0, 400ms);
-
-                DirectionDetector direction;
-                direction.change_direction(info, env.console, context, 0);
-                walk_forward_while_clear_front_path(info, env.console, context, 26400ms, +1, 1000ms, 1000ms);
-
-                // check we're not still at the Los Platos Pokecenter.
-                confirm_no_overlapping_flypoint(info, env.console, context);
-                // not stuck at Los Platos Pokecenter
-                pbf_press_button(context, BUTTON_B, 160ms, 1000ms);
-                pbf_press_button(context, BUTTON_B, 160ms, 1000ms);
-                press_Bs_to_back_to_overworld(info, env.console, context, 7);
-
-                direction.change_direction(info, env.console, context, 0.29);
-                walk_forward_while_clear_front_path(info, env.console, context, 9600ms, +1, 1000ms, 1000ms);
-                direction.change_direction(info, env.console, context, 0.61);
-                walk_forward_while_clear_front_path(info, env.console, context, 9600ms, +1, 1000ms, 1000ms);
-
-                fly_to_overlapping_flypoint(info, env.console, context);
             }
+        );
+
+        //  AIPlaysAll: this walked for a fixed time to the north, and against the rocks there.
+        walk_to_pokecenter_by_map(
+            env.program_info(), env.console, context, route_from_los_platos_to_mesagoza()
         );
 
         env.console.log("Reached Mesagoza (South) Pokecenter.");
