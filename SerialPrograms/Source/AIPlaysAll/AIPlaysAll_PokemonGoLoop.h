@@ -377,7 +377,7 @@ std::vector<std::pair<QString, std::vector<double>>> loop_constants();
 //  ---- the check
 //
 //  Plays the fights of the file of Mobile/tools/make_loop_golden.py (tests/fixtures/loop_golden.json.qz) on the
-//  pictures in `fixtures` (tests/fixtures), with the data of the engine (models/battle_data.json), and says where
+//  pictures in `fixtures` (tests/fixtures), with the data of the engine that they were made with (battle_data_golden.json there), and says where
 //  the port does something else than the Python loop did.  Returns how many fights went another way ("FAILED: ..." lines
 //  in `report` say which, the last line says how many were played).
 int run_loop_checks(const QString& golden, const QString& fixtures, const QString& data, QStringList& report);

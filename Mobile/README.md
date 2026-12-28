@@ -15,7 +15,7 @@ What is here:
 | `tools/convert_models_to_onnx.py` | Turns RegiBot's TFLite networks into the ONNX files that AIPlaysAll runs (the workflow `aiplaysall-go-models.yml` and the Windows build use it). |
 | `tools/build_battle_data.py` | Makes `models/battle_data.json` again from the open PvPoke data. |
 | `tools/autoplay_guide.py`, `tools/autoplay_pictures.py` | Make `docs/GO-AUTOPLAY*.md` from the C++ code, and the small pictures of its steps. |
-| `tests/fixtures/` | The golden answers (`*_golden.json*`, recordings of fights and screens), frozen: `--mobile-test` of AIPlaysAll holds the C++ to them. |
+| `tests/fixtures/` | The golden answers (`*_golden.json*`, recordings of fights and screens), frozen: `--mobile-test` of AIPlaysAll holds the C++ to them. `battle_data_golden.json` is the battle data they were made with, so `models/battle_data.json` can follow the game without touching them. |
 | `tests/test_autoplay_guide.py` | Checks that the guide is what `autoplay_guide.py` makes now. |
 
 Tests: `python3 -m unittest discover -s agent/tests` (run in the Windows and Linux builds) and `python3 -m unittest
