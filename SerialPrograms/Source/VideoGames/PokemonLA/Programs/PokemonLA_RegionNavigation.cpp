@@ -86,7 +86,9 @@ void from_professor_return_to_jubilife(
         ButtonType::ButtonB, ImageFloatBox(0.900, 0.955, 0.080, 0.045),
         std::chrono::milliseconds(100), true
     );
-    while (true){
+    //  The research is reported once, and the Pokedex closed once. More rounds only
+    //  come from a press that did not get through.
+    for (size_t round = 0; round < 10; round++){
         context.wait_for_all_requests();
         int ret = run_until<ProControllerContext>(
             stream, context,
@@ -124,6 +126,11 @@ void from_professor_return_to_jubilife(
             );
         }
     }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "Did not get past the professor in 10 tries.",
+        stream
+    );
 }
 
 

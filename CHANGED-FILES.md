@@ -1070,6 +1070,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
+## Legends: Arceus: which ride is which (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Inference/PokemonLA_MountDetector.cpp`, `PokemonLA_MountDetector.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/PokemonLA_RegionNavigation.cpp`, `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Tests.cpp`
+
 ## The AutoStory of Legends: Z-A (experimental, 23 December 2026)
 
 Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #644 there](https://github.com/dayfine/Arduino-Source/pull/644)); see [CREDITS.md](CREDITS.md).
