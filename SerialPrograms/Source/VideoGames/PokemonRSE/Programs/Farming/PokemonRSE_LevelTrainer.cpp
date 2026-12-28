@@ -23,6 +23,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_FieldSteps.h"
@@ -34,6 +35,8 @@
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.h"
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryWalk.h"
 #include "PokemonRSE_LevelTrainer.h"
+#include "PokemonRSE_LevelTrainerDataRS.h"
+#include "PokemonRSE_LevelTrainerMapsDataRS.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -50,7 +53,7 @@ LevelTrainer_Descriptor::LevelTrainer_Descriptor()
         Pokemon::STRING_POKEMON + " RSE", "Level Trainer",
         "",
         "Train the first Pokémon of the party to a level, in the grass where the player stands or at one of the "
-        "AutoStory's training places, healing on the way. (Emerald only)",
+        "AutoStory's training places, healing on the way.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -86,7 +89,8 @@ std::unique_ptr<StatsTracker> LevelTrainer_Descriptor::make_stats() const{
 
 LevelTrainer::LevelTrainer()
     : SETUP_TEXT(
-        "<b>Before you start:</b> Emerald in English, with Text Speed: Fast, Battle Scene: Off and Battle Style: Set. "
+        "<b>Before you start:</b> Emerald, Ruby or Sapphire in English, with Text Speed: Fast, Battle Scene: Off and "
+        "Battle Style: Set. "
         "The Pokémon to train is the first of the party. It uses the move that does the most damage, and it "
         "evolves. When it knows four moves already it learns no new one. No Repel, and no trainers left on the way.<br>"
         "<b>Where to start:</b><br>"
@@ -96,9 +100,19 @@ LevelTrainer::LevelTrainer()
         "Save the game yourself before you start.<br><br>"
         "Experimental: not tried on a Switch yet."
     )
+    , GAME(
+        "<b>Game:</b>",
+        {
+            {Game::EMERALD,     "emerald",      "Emerald"},
+            {Game::RUBY,        "ruby",         "Ruby"},
+            {Game::SAPPHIRE,    "sapphire",     "Sapphire"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        Game::EMERALD
+    )
     , PLACE(
         "<b>Where to train:</b><br>The training places are those of the Emerald AutoStory, with its walks from the "
-        "nurse to the grass and back.",
+        "nurse to the grass and back. Ruby and Sapphire have the same ones.",
         {
             {Place::HERE,           "here",         "Where the player stands (stops when HP or PP are low)"},
             {Place::ROUTE_101,      "route-101",    "Oldale Town: Route 101 (wild level 2 to 3)"},
@@ -159,6 +173,7 @@ LevelTrainer::LevelTrainer()
     })
 {
     PA_ADD_STATIC(SETUP_TEXT);
+    PA_ADD_OPTION(GAME);
     PA_ADD_OPTION(PLACE);
     PA_ADD_OPTION(LEVEL);
     PA_ADD_OPTION(LOW_HP);
@@ -174,10 +189,15 @@ LevelTrainer::LevelTrainer()
 
 namespace{
 
+//  Ruby and Sapphire have the same screens and, at the training places, the
+//  same maps, people and wild levels (data/wild_encounters of pret/pokeruby).
+StoryGame story_game(LevelTrainer::Game game){
+    return game == LevelTrainer::Game::EMERALD ? StoryGame::EMERALD : StoryGame::RUBY_SAPPHIRE;
+}
 //  The training places are in the story of every starter, but only MUDKIP's
 //  trains at all six.
-const StoryScript& places_script(){
-    return AutoStoryData::story_MUDKIP();
+const StoryScript& places_script(StoryGame game){
+    return game == StoryGame::EMERALD ? AutoStoryData::story_MUDKIP() : LevelTrainerDataRS::story_RS();
 }
 const char* place_label(LevelTrainer::Place place){
     switch (place){
@@ -191,8 +211,8 @@ const char* place_label(LevelTrainer::Place place){
     }
     return "";
 }
-const StoryStep* find_place(LevelTrainer::Place place){
-    const StoryScript& script = places_script();
+const StoryStep* find_place(StoryGame game, LevelTrainer::Place place){
+    const StoryScript& script = places_script(game);
     const std::string label = place_label(place);
     for (size_t c = 0; c < script.step_count; c++){
         if (script.steps[c].type == StepType::GRIND && label == script.steps[c].label){
@@ -243,8 +263,12 @@ public:
         , m_context(context)
         , m_stats(stats)
         //  (Its starter is for the first battles of the story, not played here.)
-        , m_story{env.console, context, places_script(), AutoStory::Starter::MUDKIP, 5, 0}
+        , m_story{env.console, context, places_script(story_game(options.GAME)), AutoStory::Starter::MUDKIP, 5, 0}
     {
+        m_story.game = story_game(options.GAME);
+        if (m_story.game == StoryGame::RUBY_SAPPHIRE){
+            m_story.maps = &LevelTrainerMapsDataRS::MAP_SET;
+        }
         m_story.fight = [this](const std::string& where, bool train){ battle(where, train); };
         m_story.watch_battle = [this](const std::string& where){ battle(where, true); };
     }
@@ -254,7 +278,7 @@ public:
         if (place == Place::HERE){
             return train_here();
         }
-        const StoryStep* step = find_place(place);
+        const StoryStep* step = find_place(m_story.game, place);
         if (step == nullptr){
             throw InternalProgramError(&m_env.logger(), PA_CURRENT_FUNCTION, "This training place is not in the story data.");
         }
@@ -279,6 +303,7 @@ private:
         settings.level = m_story.level;
         settings.run_from_wild = !train;
         settings.lead = m_lead;
+        settings.game = m_story.game;
         const StoryBattleReport report = run_story_battle(
             m_env.console, m_context, settings, m_memory,
             [this](int level){ m_story.level = level; }
@@ -321,9 +346,12 @@ private:
         );
     }
 
+    bool battle_menu_shown(const ImageViewRGB32& frame) const{
+        return StoryBattleScreen::read_picture(frame, m_story.game).screen == StoryBattleScreen::Screen::ACTION_MENU;
+    }
     void look_for_shiny(){
         VideoSnapshot frame = m_story.snapshot();
-        if (frame && BattleMenuDetector(COLOR_RED).detect(*frame.frame)){
+        if (frame && battle_menu_shown(*frame.frame)){
             m_env.log("The battle was noticed late: a shiny would not have been heard.", COLOR_ORANGE);
             return;
         }
@@ -413,17 +441,27 @@ private:
     }
     //  Which entries the start menu has: without the POKeNAV it is shorter. The
     //  longest first, as its lower edge is no edge of a longer one.
+    StartMenuState entries_shown(const ImageViewRGB32& frame) const{
+        if (m_story.game == StoryGame::RUBY_SAPPHIRE){
+            switch (start_menu_shown(frame, m_story.game) ? StoryBattleScreen::read_start_menu_lines(frame) : 0){
+            case 8:     return StartMenuState::FULL;
+            case 7:     return StartMenuState::PRE_POKENAV;
+            case 6:     return StartMenuState::PRE_POKEDEX;
+            default:    return StartMenuState::PRE_POKEMON;
+            }
+        }
+        for (StartMenuState state : {StartMenuState::FULL, StartMenuState::PRE_POKENAV, StartMenuState::PRE_POKEDEX}){
+            if (start_menu_seen(frame, state)){
+                return state;
+            }
+        }
+        return StartMenuState::PRE_POKEMON;
+    }
     StartMenuState menu_entries(){
         for (int attempt = 0; attempt < 3; attempt++){
             m_story.press(BUTTON_PLUS, 100ms, 700ms);
             VideoSnapshot frame = m_story.snapshot();
-            StartMenuState found = StartMenuState::PRE_POKEMON;
-            for (StartMenuState state : {StartMenuState::FULL, StartMenuState::PRE_POKENAV, StartMenuState::PRE_POKEDEX}){
-                if (frame && start_menu_seen(*frame.frame, state)){
-                    found = state;
-                    break;
-                }
-            }
+            const StartMenuState found = frame ? entries_shown(*frame.frame) : StartMenuState::PRE_POKEMON;
             m_story.press(BUTTON_B, 100ms, 500ms);
             if (found != StartMenuState::PRE_POKEMON){
                 return found;
@@ -504,14 +542,14 @@ public:
     Test_LevelTrainer()
         : UnitTest("PokemonRSE::LevelTrainer - training places")
     {}
+    struct Expected{
+        LevelTrainer::Place place;
+        const char* nurse;
+        const char* grass;
+    };
 
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        struct Expected{
-            LevelTrainer::Place place;
-            const char* nurse;
-            const char* grass;
-        };
-        const Expected PLACES[] = {
+        const std::vector<Expected> PLACES = {
             {LevelTrainer::Place::ROUTE_101,     "Oldale Town Pokemon Center 1F",     "Route 101"},
             {LevelTrainer::Place::ROUTE_102,     "Petalburg City Pokemon Center 1F",  "Route 102"},
             {LevelTrainer::Place::ROUTE_116,     "Rustboro City Pokemon Center 1F",   "Route 116"},
@@ -519,10 +557,22 @@ public:
             {LevelTrainer::Place::ROUTE_110,     "Slateport City Pokemon Center 1F",  "Route 110"},
             {LevelTrainer::Place::ROUTE_114,     "Fallarbor Town Pokemon Center 1F",  "Route 114"},
         };
-        const StoryScript& script = places_script();
+        for (StoryGame game : {StoryGame::EMERALD, StoryGame::RUBY_SAPPHIRE}){
+            const std::string error = check(game, PLACES);
+            if (!error.empty()){
+                return (game == StoryGame::EMERALD ? "Emerald: " : "Ruby and Sapphire: ") + error;
+            }
+        }
+        return true;
+    }
+
+private:
+    //  "": everything is right.
+    static std::string check(StoryGame game, const std::vector<Expected>& places){
+        const StoryScript& script = places_script(game);
         auto map_at_start = [&](int32_t leg){ return std::string(script.map_names[script.leg(leg).start_map]); };
-        for (const Expected& expected : PLACES){
-            const StoryStep* step = find_place(expected.place);
+        for (const Expected& expected : places){
+            const StoryStep* step = find_place(game, expected.place);
             if (step == nullptr){
                 return std::string("Not in the story: ") + expected.grass;
             }
@@ -548,11 +598,50 @@ public:
             if ((step->p4 & 0xff) < 2 || step->dir == DPAD_NONE || step->p1 < 1){
                 return std::string("No line in the grass: ") + expected.grass;
             }
+            if (game == StoryGame::RUBY_SAPPHIRE){
+                const std::string error = check_maps(script, *step);
+                if (!error.empty()){
+                    return error;
+                }
+            }
         }
-        if (find_place(LevelTrainer::Place::HERE) != nullptr){
-            return std::string("There is no training place where the player stands.");
+        if (find_place(game, LevelTrainer::Place::HERE) != nullptr){
+            return "There is no training place where the player stands.";
         }
-        return true;
+        return "";
+    }
+
+    //  The brightness of the map around both ends of each run is in the data, so
+    //  that the program finds the player there. (The generator's own test plays
+    //  the whole Emerald story.)
+    static std::string check_maps(const StoryScript& script, const StoryStep& step){
+        using namespace PokemonFRLG::AutoStoryPlace;
+        for (int32_t list : {step.legs_a, step.legs_b, step.legs_c}){
+            for (int32_t index : script.leg_list(list)){
+                const PokemonFRLG::StoryLeg& leg = script.leg(index);
+                const PokemonFRLG::StoryRun* runs = script.leg_runs(leg);
+                int x = leg.start_x;
+                int y = leg.start_y;
+                for (int c = 0; c <= leg.run_count; c++){
+                    int16_t cells[CELLS_X * CELLS_Y];
+                    int known = 0;
+                    if (view_from(LevelTrainerMapsDataRS::MAP_SET, cells, script.map_names[leg.start_map], x, y)){
+                        known = (int)std::count_if(std::begin(cells), std::end(cells), [](int16_t cell){ return cell >= 0; });
+                    }
+                    if (known < CELLS_X * CELLS_Y / 2){
+                        return std::string("The map is not known around (") + std::to_string(x) + ", " + std::to_string(y) +
+                            ") in " + leg.name + ".";
+                    }
+                    if (c < leg.run_count){
+                        //  Over a ledge: two tiles.
+                        const int tiles = runs[c].count * (runs[c].kind == PokemonFRLG::RunKind::JUMP ? 2 : 1);
+                        x += dpad_x(runs[c].direction) * tiles;
+                        y += dpad_y(runs[c].direction) * tiles;
+                    }
+                }
+            }
+        }
+        return "";
     }
 };
 

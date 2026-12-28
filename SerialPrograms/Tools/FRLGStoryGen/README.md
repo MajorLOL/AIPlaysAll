@@ -2,10 +2,12 @@
 
 `frlg_storygen` writes the data of the FireRed/LeafGreen AutoStory program
 (`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`) and of
-the Emerald AutoStory, and the guides for users. It reads a checkout of
+the Emerald AutoStory, the walks of the Level Trainer in Ruby and Sapphire, and
+the guides for users. It reads a checkout of
 [pret/pokefirered](https://github.com/pret/pokefirered) (revision `ce6406d`)
 or [pret/pokeemerald](https://github.com/pret/pokeemerald) (revision
-`6794a61`); the decompilation does not need to be built.
+`6794a61`), or [pret/pokeruby](https://github.com/pret/pokeruby) (revision
+`5784633`); the decompilation does not need to be built.
 
 Plain C++20, no Qt and no libraries: a command line tool of its own that
 builds on Windows, Linux and macOS. It was a Python generator
@@ -22,6 +24,8 @@ removed.
 | `PokemonFRLG_AutoStoryMapsData.h` | `gen-maps` | How bright each quarter of each tile of the maps is (no graphics): with it the program sees on which tile the player stands (`PokemonFRLG_AutoStoryPlace.h`) |
 | `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (so far: the truck to Norman, the fifth badge) |
 | `PokemonRSE_AutoStoryMapsData.h` | `gen-maps --game emerald` | The same brightness table for the maps of the Emerald story |
+| `PokemonRSE_LevelTrainerDataRS.h` | `generate --game ruby` | The training places of the Level Trainer in Ruby and Sapphire: from the nurse to the grass and back |
+| `PokemonRSE_LevelTrainerMapsDataRS.h` | `gen-maps --game ruby` | The same brightness table for the maps of those walks |
 | `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
 | `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` and its pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
 
@@ -175,6 +179,19 @@ each segment changed.
 Experimental: the Emerald story is checked by the generator (every walk has
 a route), by `replay` and by playing it with the program itself against a
 made-up Emerald (not in the repository), not on a console.
+
+## Ruby and Sapphire
+
+Only the six training places of the Emerald story, for the Level Trainer; there
+is no story. The maps of the two games are the same there.
+
+```
+build-storygen/frlg_storygen generate --game ruby --decomp /path/to/pokeruby --out out-rs
+build-storygen/frlg_storygen gen-maps --game ruby --decomp /path/to/pokeruby \
+    --story out-rs/story.json --out out-rs/PokemonRSE_LevelTrainerMapsDataRS.h
+```
+
+The places are in `Source/Spec_Ruby.cpp`.
 
 ## The battle simulations and other tools
 

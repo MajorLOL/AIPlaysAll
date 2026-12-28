@@ -18,6 +18,7 @@
 #include "VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_Rng_Tests.h"
 #include "VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_TrainerIds.h"
 #include "VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h"
+#include "VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.h"
 #include "VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h"
 #include "VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.h"
 #include "VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntRoute.h"
@@ -57,6 +58,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_EggHunt(database);
     add_tests_RockSmashRoute(database);
     add_tests_RoamerReset(database);
+    add_tests_FoeNameReader(database);
     add_tests_LevelTrainer(database);
     add_tests_LightBallFarmer(database);
 }

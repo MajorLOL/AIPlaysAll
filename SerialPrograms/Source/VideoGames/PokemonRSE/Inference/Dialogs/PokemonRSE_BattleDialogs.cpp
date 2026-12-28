@@ -12,6 +12,7 @@
 #include "CommonTools/Images/SolidColorTest.h"
 #include "CommonTools/Images/ImageFilter.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
+#include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_BattleDialogs.h"
 
 //#include <iostream>
@@ -106,7 +107,12 @@ bool BattleMenuDetector::detect(const ImageViewRGB32& screen){
     ){
         return true;
     }
-    return false;
+    //  AIPlaysAll: the boxes above are partly on the frame of the window. Half of
+    //  the 20 frames that the player can choose are not white there, and in Ruby
+    //  and Sapphire the cursor on POKEMON or RUN is in one of them.
+    using StoryBattleScreen::read_picture;
+    return read_picture(screen, StoryGame::EMERALD).screen == StoryBattleScreen::Screen::ACTION_MENU
+        || read_picture(screen, StoryGame::RUBY_SAPPHIRE).screen == StoryBattleScreen::Screen::ACTION_MENU;
 }
 
 

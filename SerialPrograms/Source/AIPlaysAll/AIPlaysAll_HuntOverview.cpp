@@ -41,7 +41,7 @@ struct Line{
 
 std::string hunt_overview_html(
     const std::map<std::string, SpeciesLog>& seen,
-    const std::map<std::string, CaughtSpecies>& caught,
+    const std::optional<std::map<std::string, CaughtSpecies>>& caught,
     const std::set<std::string>& wishes
 ){
     std::map<std::string, Line> lines;
@@ -55,12 +55,14 @@ std::string hunt_overview_html(
         met += item.second.seen;
         met_shiny += item.second.shiny;
     }
-    for (const auto& item : caught){
-        if (item.second.caught > 0 || item.second.shiny > 0){
-            Line& line = lines[item.first];
-            line.caught = std::max(item.second.caught, item.second.shiny);
-            line.shiny = std::max<uint64_t>(line.shiny, (uint64_t)item.second.shiny);
-            kinds_caught++;
+    if (caught){
+        for (const auto& item : *caught){
+            if (item.second.caught > 0 || item.second.shiny > 0){
+                Line& line = lines[item.first];
+                line.caught = std::max(item.second.caught, item.second.shiny);
+                line.shiny = std::max<uint64_t>(line.shiny, (uint64_t)item.second.shiny);
+                kinds_caught++;
+            }
         }
     }
     int wishes_done = 0;
@@ -70,7 +72,10 @@ std::string hunt_overview_html(
         wishes_done += line.shiny > 0 ? 1 : 0;
     }
     if (lines.empty()){
-        return tr_ui("Nothing met yet. The hunts and the Auto Story fill this page.").toStdString();
+        return (caught
+            ? tr_ui("Nothing met yet. The hunts and the Auto Story fill this page.")
+            : tr_ui("Nothing met yet. The hunts fill this page.")
+        ).toStdString();
     }
 
     std::vector<Line> sorted;
@@ -85,8 +90,13 @@ std::string hunt_overview_html(
         return x.seen != y.seen ? x.seen > y.seen : x.name < y.name;
     });
 
-    QString text = "<b>" + tr_ui("Met: %1 Pokémon of %2 species, %3 shiny. Caught: %4 species.").arg(
-        shown_number(met), QString::number(seen.size()), shown_number(met_shiny), QString::number(kinds_caught)
+    QString text = "<b>" + (caught
+        ? tr_ui("Met: %1 Pokémon of %2 species, %3 shiny. Caught: %4 species.").arg(
+            shown_number(met), QString::number(seen.size()), shown_number(met_shiny), QString::number(kinds_caught)
+        )
+        : tr_ui("Met: %1 Pokémon of %2 species, %3 shiny.").arg(
+            shown_number(met), QString::number(seen.size()), shown_number(met_shiny)
+        )
     ) + "</b>";
     if (!wishes.empty()){
         text += "<br>" + tr_ui("Wish list: a shiny of %1 of the %2 species.").arg(
@@ -96,27 +106,33 @@ std::string hunt_overview_html(
     text += "<br><br><table cellpadding=\"4\"><tr><th align=\"left\">" + tr_ui("Species") +
         "</th><th align=\"right\">" + tr_ui("Met") +
         "</th><th align=\"right\">" + tr_ui("Shiny") +
-        "</th><th align=\"right\">" + tr_ui("Caught") + "</th></tr>";
+        (caught ? "</th><th align=\"right\">" + tr_ui("Caught") : QString()) + "</th></tr>";
     for (const Line& line : sorted){
         text += "<tr><td>" + (line.wished ? "<b>" + line.name + " \u2605</b>" : line.name) +
             "</td><td align=\"right\">" + (line.seen > 0 ? shown_number(line.seen) : QString("-")) +
             "</td><td align=\"right\">" + (line.shiny > 0 ? shown_number(line.shiny) : QString("-")) +
-            "</td><td align=\"right\">" + (line.caught > 0 ? QString::number(line.caught) : QString("-")) + "</td></tr>";
+            (caught ? "</td><td align=\"right\">" + (line.caught > 0 ? QString::number(line.caught) : QString("-")) : QString()) +
+            "</td></tr>";
     }
     text += "</table>";
     return text.toStdString();
 }
 
 
-HuntOverviewPanel::HuntOverviewPanel(std::string game, std::map<std::string, CaughtSpecies> caught)
+HuntOverviewPanel::HuntOverviewPanel(std::string game, std::optional<std::map<std::string, CaughtSpecies>> caught)
     : m_game(std::move(game))
     , m_caught(std::move(caught))
-    , HOW_TO(
-        "What the programs of this installation met and caught. A species is counted when a hunt reads its name: set "
-        "the game language on the page of the hunt. The catches are those of the Auto Story."
-        "<br><br>"
-        "Put the shinies that you still want in the wish list. A hunt with \"Stop for: Only my wish list\" runs from "
-        "every other shiny."
+    , HOW_TO(m_caught
+        ? "What the programs of this installation met and caught. A species is counted when a hunt reads its name: set "
+          "the game language on the page of the hunt. The catches are those of the Auto Story."
+          "<br><br>"
+          "Put the shinies that you still want in the wish list. A hunt with \"Stop for: Only my wish list\" runs from "
+          "every other shiny."
+        : "What the programs of this installation met. A species is counted when a hunt reads its name: set the game "
+          "language on the page of the hunt."
+          "<br><br>"
+          "Put the shinies that you still want in the wish list. A hunt with \"Stop for: Only my wish list\" runs from "
+          "every other shiny."
     )
     , WISHES("<b>My wish list:</b>", LockMode::UNLOCK_WHILE_RUNNING, false)
     , OVERVIEW("")
@@ -153,7 +169,10 @@ public:
     {}
 
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        if (hunt_overview_html({}, {}, {}).find("<table") != std::string::npos){
+        const std::map<std::string, CaughtSpecies> none;
+        if (hunt_overview_html({}, none, {}).find("<table") != std::string::npos ||
+            hunt_overview_html({}, std::nullopt, {}).find("<table") != std::string::npos
+        ){
             return "A page with nothing on it has a table.";
         }
         std::map<std::string, SpeciesLog> seen;
@@ -175,18 +194,30 @@ public:
         if (page.find("Abra") != std::string::npos){
             return "A species that was never met is on the page.";
         }
+        //  A game without catches: a column less, and the rest the same.
+        auto cells = [](const std::string& html){
+            size_t count = 0;
+            for (size_t c = html.find("<t"); c != std::string::npos; c = html.find("<t", c + 1)){
+                count += html.compare(c, 3, "<th") == 0 || html.compare(c, 3, "<td") == 0 ? 1 : 0;
+            }
+            return count;
+        };
+        const std::string met_only = hunt_overview_html(seen, std::nullopt, {"scyther", "eevee"});
+        if (cells(page) != 5 * 4 || cells(met_only) != 5 * 3 || met_only.find("<b>Eevee") == std::string::npos){
+            return "The page of a game without catches: " + met_only;
+        }
 
         //  A wish that is added on the page is there for a hunt that starts next.
         const std::string game = "Test:HuntOverview";
         {
-            HuntOverviewPanel panel(game, {});
+            HuntOverviewPanel panel(game, none);
             if (!HuntLog::instance().wishes(game).empty()){
                 return "The wish list was not empty at first.";
             }
         }
         HuntLog::instance().set_wishes(game, {"abra"});
         {
-            HuntOverviewPanel panel(game, {});
+            HuntOverviewPanel panel(game);
             panel.restore_defaults();
             if (HuntLog::instance().wishes(game) != std::set<std::string>{"abra"}){
                 return "Another button of the page took the wishes away.";
