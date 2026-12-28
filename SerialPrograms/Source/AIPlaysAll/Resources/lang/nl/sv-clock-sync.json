@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Auto Story van Scarlet en Violet zet de tijdsynchronisatie van de Switch zelf uit.",
+ "<b>Pre-check: Ensure time unsynced:</b><br>This is to ensure the Switch has time unsynced from the internet, so it can be changed. If it is synced, the program turns that off. This is run prior to the main story.": "<b>Vooraf controleren: tijd niet gesynchroniseerd:</b><br>Zo is de tijd van de Switch niet met internet gesynchroniseerd en kan hij veranderd worden. Staat de synchronisatie aan, dan zet het programma die uit. Dit draait voor het hoofdverhaal."
+}

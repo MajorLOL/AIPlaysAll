@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : l'Auto Story d'Écarlate et Violet désactive elle-même la synchronisation de l'heure de la Switch.",
+ "<b>Pre-check: Ensure time unsynced:</b><br>This is to ensure the Switch has time unsynced from the internet, so it can be changed. If it is synced, the program turns that off. This is run prior to the main story.": "<b>Vérification préalable : heure non synchronisée :</b><br>Garantit que l'heure de la Switch n'est pas synchronisée avec Internet pour pouvoir la changer. Si la synchronisation est activée, le programme la désactive. S'exécute avant l'histoire principale."
+}

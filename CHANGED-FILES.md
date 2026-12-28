@@ -1883,6 +1883,14 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_03.cpp`, and those of segments 08, 09, 10, 12, 22, 29, 31, 32, 33, 38, 39 and 40
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
 
+## The clock check before the main story of Scarlet and Violet (28 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.cpp`, `NintendoSwitch_DateManip.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_DirectionDetector.cpp`, `PokemonSV_DirectionDetector.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp` (one text)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-clock-sync.json`
+
 ## Your own starter plays the main story in the Auto Story of Scarlet and Violet (28 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h` (with their tests)

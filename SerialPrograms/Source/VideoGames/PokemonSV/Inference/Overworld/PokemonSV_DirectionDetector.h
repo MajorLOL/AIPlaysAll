@@ -20,6 +20,7 @@ namespace PokemonAutomation{
 class VideoOverlaySet;
 class VideoOverlay;
 class OverlayBoxScope;
+class UnitTestDatabase;
 
 namespace NintendoSwitch{
 namespace PokemonSV{
@@ -42,6 +43,14 @@ public:
     // return -1 if unable to locate the N symbol
     double get_current_direction(VideoStream& stream, const ImageViewRGB32& screen) const;
 
+    // AIPlaysAll: the same, for a logger instead of a stream. When something (the flag of a marker) covers the
+    // N symbol, the other three colored parts of the ring around the minimap tell where north is.
+    double get_current_direction(Logger& logger, const ImageViewRGB32& screen) const;
+
+    // AIPlaysAll: the direction of north from the ring alone: light blue is east, red south and yellow west.
+    // return -1 if less than two of them are seen whole, or if they don't agree.
+    static double direction_from_ring(const ImageViewRGB32& screen);
+
     bool is_minimap_possibly_locked(double current_direction) const;
 
     bool is_minimap_definitely_locked(VideoStream& stream, ProControllerContext& context, double current_direction) const;
@@ -60,6 +69,9 @@ protected:
     Color m_color;
     ImageFloatBox m_minimap_box;
 };
+
+
+void add_tests_DirectionDetector(UnitTestDatabase& database);
 
 
 

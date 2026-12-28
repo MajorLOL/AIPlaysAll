@@ -4,15 +4,21 @@
  *
  */
 
+#include <array>
 #include <cmath>
+#include <string>
+#include <vector>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Kernels/Waterfill/Kernels_Waterfill_Types.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/Tools/DebugDumper.h"
 #include "CommonTools/Images/WaterfillUtilities.h"
 #include "CommonTools/ImageMatch/WaterfillTemplateMatcher.h"
 #include "CommonTools/StartupChecks/VideoResolutionCheck.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldDetector.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "PokemonSV_DirectionDetector.h"
@@ -123,10 +129,126 @@ std::pair<double, double> DirectionDetector::locate_north(Logger& logger, const 
 }
 
 
-double DirectionDetector::get_current_direction(VideoStream& stream, const ImageViewRGB32& screen) const{
-    std::pair<double, double> north_location = locate_north(stream.logger(), screen);
-    if (north_location.first == 0 && north_location.second == 0){ // unable to locate north
+namespace{
+
+enum class RingColor{ NONE, EAST, SOUTH, WEST };
+
+RingColor ring_color(uint32_t pixel){
+    const int r = (pixel >> 16) & 0xff;
+    const int g = (pixel >> 8) & 0xff;
+    const int b = pixel & 0xff;
+    if (g > 170 && b > 170 && r < 120){
+        return RingColor::EAST;
+    }
+    if (r > 180 && r - g > 50 && r - b > 50){
+        return RingColor::SOUTH;
+    }
+    if (r > 190 && g > 190 && b < 140){
+        return RingColor::WEST;
+    }
+    return RingColor::NONE;
+}
+
+double wrap_to_circle(double radians){
+    radians = std::fmod(radians, 2 * PI);
+    return radians < 0 ? radians + 2 * PI : radians;
+}
+
+//  From -pi to pi.
+double angle_between(double from, double to){
+    const double diff = wrap_to_circle(to - from);
+    return diff > PI ? diff - 2 * PI : diff;
+}
+
+}
+
+double DirectionDetector::direction_from_ring(const ImageViewRGB32& screen){
+    //  The ring lies at a fixed place around the radar ball. Each of its four parts is 60 degrees long
+    //  and has its middle at its point of the compass.
+    const double CENTER_X = 0.9061 * screen.width();
+    const double CENTER_Y = 0.8328 * screen.height();
+    const double SCALE = screen.height() / 1080.0;
+    const std::array<double, 3> RADII{134.5, 136, 137.5};
+    const int STEPS = 1440;     //  A quarter of a degree.
+    const int PART = STEPS / 6;
+    const double STEP = 2 * PI / STEPS;
+
+    std::vector<RingColor> ring(STEPS, RingColor::NONE);
+    for (int c = 0; c < STEPS; c++){
+        std::array<int, 4> votes{};
+        for (double radius : RADII){
+            const double x = CENTER_X + radius * SCALE * std::sin(c * STEP);
+            const double y = CENTER_Y - radius * SCALE * std::cos(c * STEP);
+            if (x < 0 || y < 0 || x + 0.5 >= (double)screen.width() || y + 0.5 >= (double)screen.height()){
+                return -1;
+            }
+            votes[(size_t)ring_color(screen.pixel((size_t)(x + 0.5), (size_t)(y + 0.5)))]++;
+        }
+        for (RingColor color : {RingColor::EAST, RingColor::SOUTH, RingColor::WEST}){
+            if (votes[(size_t)color] >= 2){
+                ring[c] = color;
+            }
+        }
+    }
+
+    //  The longest piece of each color, over small gaps. A part that something lies over is too short: it counts
+    //  only when it is seen whole, since the middle of a piece of it is not its point of the compass.
+    std::vector<double> norths;
+    for (RingColor color : {RingColor::EAST, RingColor::SOUTH, RingColor::WEST}){
+        const int MAX_GAP = STEPS / 180;
+        int best_length = 0;
+        int best_start = 0;
+        for (int start = 0; start < STEPS; start++){
+            if (ring[start] != color || ring[(start + STEPS - 1) % STEPS] == color){
+                continue;
+            }
+            int length = 1;
+            for (int c = 1, gap = 0; c < STEPS && gap <= MAX_GAP; c++){
+                if (ring[(start + c) % STEPS] == color){
+                    length = c + 1;
+                    gap = 0;
+                }else{
+                    gap++;
+                }
+            }
+            if (length > best_length){
+                best_length = length;
+                best_start = start;
+            }
+        }
+        if (best_length < PART * 0.94 || best_length > PART * 1.08){
+            continue;
+        }
+        const double middle = (best_start + (best_length - 1) / 2.0) * STEP;
+        const double point = color == RingColor::EAST ? PI / 2 : color == RingColor::SOUTH ? PI : 3 * PI / 2;
+        norths.emplace_back(wrap_to_circle(middle - point));
+    }
+    if (norths.size() < 2){
         return -1;
+    }
+
+    double sum = 0;
+    for (double north : norths){
+        const double diff = angle_between(norths[0], north);
+        if (std::abs(diff) > 0.05){
+            return -1;
+        }
+        sum += diff;
+    }
+    return wrap_to_circle(norths[0] + sum / (double)norths.size());
+}
+
+double DirectionDetector::get_current_direction(VideoStream& stream, const ImageViewRGB32& screen) const{
+    return get_current_direction(stream.logger(), screen);
+}
+double DirectionDetector::get_current_direction(Logger& logger, const ImageViewRGB32& screen) const{
+    std::pair<double, double> north_location = locate_north(logger, screen);
+    if (north_location.first == 0 && north_location.second == 0){ // unable to locate north
+        const double direction = direction_from_ring(screen);
+        if (direction >= 0){
+            logger.log("The N symbol is covered. The rest of the ring around the minimap tells where north is.");
+        }
+        return direction;
     }
     double direction = std::atan2(north_location.first, north_location.second);  // swap x and y to use north-clockwise convention
     // std::cout << std::to_string(direction) << std::endl;
@@ -248,6 +370,64 @@ void DirectionDetector::change_direction(
         i++;
     }
     
+}
+
+
+//  AIPlaysAll: north from the rest of the ring is the north of the N symbol, also with a flag over that symbol.
+//  `north` is where locate_north() finds the symbol on the picture as it is.
+class Test_DirectionDetector_Ring : public ImageUnitTest{
+public:
+    Test_DirectionDetector_Ring(const std::string& image, double north)
+        : ImageUnitTest("PokemonSV::DirectionDetector - north without the N - " + image, {image})
+        , m_north(north)
+    {
+        m_memory += MAX_TEST_IMAGE_RGB32_BYTES;
+    }
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const DirectionDetector detector;
+        //  A flag of a marker over the N symbol.
+        ImageRGB32 covered = images[0].copy();
+        const double scale = covered.height() / 1080.0;
+        const double flag_x = 0.9061 * covered.width() + 128 * scale * std::sin(m_north);
+        const double flag_y = 0.8328 * covered.height() - 128 * scale * std::cos(m_north);
+        for (size_t y = 0; y < covered.height(); y++){
+            for (size_t x = 0; x < covered.width(); x++){
+                if (std::hypot((double)x - flag_x, (double)y - flag_y) < 38 * scale){
+                    covered.pixel(x, y) = 0xfffa9614;
+                }
+            }
+        }
+        const std::pair<double, double> hidden = detector.locate_north(logger, covered);
+        if (hidden.first != 0 || hidden.second != 0){
+            return "The N symbol is still found.";
+        }
+        const double direction = detector.get_current_direction(logger, covered);
+        const double diff = angle_between(m_north, direction);
+        logger.log("North: " + std::to_string(m_north) + ", from the ring: " + std::to_string(direction));
+        if (direction < 0 || std::abs(diff) > 0.03){
+            return "North is at " + std::to_string(m_north) + ", and the ring says " + std::to_string(direction) + ".";
+        }
+
+        //  Without a minimap there is no direction.
+        covered.fill(0xff404040);
+        return detector.get_current_direction(logger, covered) == -1;
+    }
+
+private:
+    const double m_north;
+};
+
+void add_tests_DirectionDetector(UnitTestDatabase& database){
+    database.add<Test_DirectionDetector_Ring>("PokemonSV/OverworldDetector/ZeroGateDay_2_True.png", 4.922);
+    database.add<Test_DirectionDetector_Ring>("PokemonSV/OverworldDetector/ZeroGateDay_True.png", 0.019);
+    database.add<Test_DirectionDetector_Ring>("PokemonSV/OverworldDetector/ZeroGateNight_True.png", 6.283);
+    database.add<Test_DirectionDetector_Ring>("PokemonSV/OverworldDetector/ZeroGateNightBike_1_True.png", 5.006);
+    database.add<Test_DirectionDetector_Ring>("PokemonSV/OverworldDetector/ZeroGateNightBike_2_True.png", 5.129);
+    database.add<Test_DirectionDetector_Ring>("PokemonSV/DestinationMarkerDetector/yellow-radar-minimap-destination.png", 0.033);
 }
 
 

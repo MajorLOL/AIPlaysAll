@@ -624,7 +624,7 @@ AutoStory::AutoStory()
     )
     , ENSURE_TIME_UNSYNCED(
         "<b>Pre-check: Ensure time unsynced:</b><br>"
-        "This is to ensure the Switch has time unsynced from the internet, so it can be changed. This is run prior to the main story.",
+        "This is to ensure the Switch has time unsynced from the internet, so it can be changed. If it is synced, the program turns that off. This is run prior to the main story.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )

@@ -185,11 +185,43 @@ void DateReader::set_date(
 
 }
 
+
+namespace{
+
+//  AIPlaysAll: "Synchronize Clock via Internet" is the first line of the page "Date and Time". While it is
+//  on, that page has no line to change the date, and going to the date ends at the time zone. That works in
+//  every language and theme, so it is what tells that the setting is on.
+//  A press that got lost looks the same. Then the setting goes on here, and off again the next time: that is
+//  why it is switched twice at most, which leaves it as it was when the date can't be changed at all.
+const size_t MAX_CLOCK_SYNC_SWITCHES = 2;
+
+//  Starts anywhere and ends on the Home menu.
+void switch_clock_sync(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    env.log(
+        "The date can't be changed, most likely because the clock is synchronized via the internet. Switching that setting.",
+        COLOR_BLUE
+    );
+    //  Wait for the Home menu to open: the list of time zones looks like it to HomeMenuDetector.
+    Milliseconds timing_variation = context->timing_variation();
+    const Milliseconds to_home = ConsoleSettings::instance().SETTINGS_TO_HOME_DELAY0;
+    pbf_press_button(context, BUTTON_HOME, 160ms + timing_variation, to_home);
+    ensure_at_home(env.console, context);
+    home_to_date_time(env.console, context, false);
+    pbf_press_button(context, BUTTON_A, 160ms + timing_variation, 840ms + timing_variation);
+    pbf_press_button(context, BUTTON_HOME, 160ms + timing_variation, to_home);
+    ensure_at_home(env.console, context);
+}
+
+}
+
+
 void change_date(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     const DateTime& date
 ){
     Milliseconds timing_variation = context->timing_variation();
+    size_t switches = 0;
+    bool went_to_date = false;
     while (true){
         context.wait_for_all_requests();
 
@@ -204,9 +236,14 @@ void change_date(
         );
         switch (ret){
         case 0:
+            //  The second time this is not the Home menu, but the list of time zones, which looks like it.
+            if (went_to_date){
+                break;
+            }
             home_to_date_time(env.console, context, true);
             pbf_press_button(context, BUTTON_A, 80ms + timing_variation, 240ms + timing_variation);
             context.wait_for_all_requests();
+            went_to_date = true;
             continue;
         case 1:{
             env.log("Detected date change.");
@@ -224,40 +261,58 @@ void change_date(
 
             return;
         }
-        default:
+        default:;
+        }
+
+        if (!went_to_date || switches >= MAX_CLOCK_SYNC_SWITCHES){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
                 "Failed to set date",
                 env.console
             );
         }
+        switches++;
+        switch_clock_sync(env, context);
+        went_to_date = false;
     }
 }
 
 void ensure_time_unsynced(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     Milliseconds timing_variation = context->timing_variation();
-    ensure_at_home(env.console, context);
-    home_to_date_time(env.console, context, true);
-    pbf_press_button(context, BUTTON_A, 80ms + timing_variation, 240ms + timing_variation);
+    for (size_t switches = 0;; switches++){
+        ensure_at_home(env.console, context);
+        home_to_date_time(env.console, context, true);
+        pbf_press_button(context, BUTTON_A, 80ms + timing_variation, 240ms + timing_variation);
 
-    context.wait_for_all_requests();
+        context.wait_for_all_requests();
 
-    DateChangeWatcher date_reader(env.console);
-    int ret = wait_until(
-        env.console, context, std::chrono::seconds(10),
-        {
-            date_reader
-        }
-    );
-
-    if (ret < 0){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "Failed to enter Date Change window. Ensure that System Time is not synced to the internet.",
-            env.console
+        DateChangeWatcher date_reader(env.console);
+        int ret = wait_until(
+            env.console, context, std::chrono::seconds(10),
+            {
+                date_reader
+            }
         );
+
+        if (ret >= 0){
+            if (switches != 0){
+                env.log(
+                    "The clock of the console is no longer synchronized via the internet. "
+                    "You can turn that on again in System Settings when you are done.",
+                    COLOR_BLUE
+                );
+            }
+            return;
+        }
+        if (switches >= MAX_CLOCK_SYNC_SWITCHES){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "Failed to enter Date Change window. Ensure that System Time is not synced to the internet.",
+                env.console
+            );
+        }
+        switch_clock_sync(env, context);
     }
-   
 }
 
 

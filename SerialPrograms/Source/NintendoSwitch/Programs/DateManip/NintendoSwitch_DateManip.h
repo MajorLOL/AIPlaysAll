@@ -73,6 +73,7 @@ void change_date(
 
 // starting from home screen, ensure that the time is unsyced
 // i.e. confirm we can enter the Date change window
+// AIPlaysAll: if we can't, turn "Synchronize Clock via Internet" off and try again.
 void ensure_time_unsynced(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
 
