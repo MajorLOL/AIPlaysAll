@@ -3,8 +3,10 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  Reads the money box a Mart's BUY menu shows on the top left: "MONEY",
- *  and below it the amount after the POKEDOLLAR sign, right-aligned
- *  (pokefirered money.c PrintMoneyAmountInMoneyBox).
+ *  and below it the amount with the POKEDOLLAR sign, right-aligned
+ *  (pokefirered money.c PrintMoneyAmountInMoneyBox). The sign stands before
+ *  the amount in the English and Italian games, and behind it in the
+ *  Spanish, French and German ones.
  *
  */
 
@@ -23,9 +25,9 @@ namespace PokemonFRLG{
 
 
 //  The money the box on `screen` (the whole frame) shows; nothing if it
-//  can't be read. It finds the POKEDOLLAR sign first, which tells how many
-//  digits the amount has, and reads only the digits: a number with another
-//  count of digits is not taken.
+//  can't be read. It finds the POKEDOLLAR sign first (before or behind the
+//  amount), which tells how many digits the amount has, and reads only the
+//  digits: a number with another count of digits is not taken.
 std::optional<size_t> read_money_box(Logger& logger, const ImageViewRGB32& screen);
 
 //  Registers the money box reader's unit tests.

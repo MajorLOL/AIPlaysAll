@@ -1238,7 +1238,7 @@ void story_buy(
             );
         }else{
             const int most = mart_most(*money, price);
-            const std::string presses = mart_quantity_presses(count, most);
+            const std::string presses = mart_quantity_presses(count, most, quantity <= 0);
             console.log(
                 "Money: " + std::to_string(*money) + ". " + what + " (item " + std::to_string(index + 1) + ") costs " +
                 std::to_string(price) + " each: buying " + std::to_string(count) +
@@ -1249,8 +1249,23 @@ void story_buy(
                 COLOR_BLUE
             );
             purchase(presses);
-            const std::optional<size_t> after = read_money();
+            std::optional<size_t> after = read_money();
             bought = after.has_value() ? mart_bought(*money, *after, price, count) : -1;
+            //  Fewer than that (a press the game did not take): the rest in a
+            //  second purchase. Once: with a full bag it buys nothing either.
+            const int missing = after.has_value()
+                ? mart_missing(mart_money_above(*after, keep), price, count, bought)
+                : 0;
+            if (missing > 0){
+                console.log(
+                    "Bought " + std::to_string(bought) + " of " + what + ", not " + std::to_string(count) +
+                    " (the money: " + std::to_string(*after) + "): " + std::to_string(missing) + " more.",
+                    COLOR_ORANGE
+                );
+                purchase(mart_quantity_presses(missing, mart_most(*after, price), quantity <= 0));
+                after = read_money();
+                bought = after.has_value() ? mart_bought(*money, *after, price, count) : -1;
+            }
             rt.money_seen = bought >= 0 ? (long long)*after : (long long)*money - (long long)count * price;
             if (balls){
                 rt.balls_bought = bought >= 0 ? bought : count;

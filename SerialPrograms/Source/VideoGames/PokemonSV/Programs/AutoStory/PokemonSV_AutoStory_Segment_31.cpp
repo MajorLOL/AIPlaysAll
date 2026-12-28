@@ -12,6 +12,7 @@
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_NoMinimapDetector.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
+#include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
@@ -127,8 +128,8 @@ void checkpoint_79(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 void checkpoint_80(SingleSwitchProgramEnvironment& env, ProControllerContext& context, EventNotificationOption& notif_status_update, EventNotificationOption& notif_error_recoverable, AutoStoryStats& stats, const std::string& checkpoint_text){
     checkpoint_reattempt_loop(env, context, notif_status_update, notif_error_recoverable, stats, checkpoint_text,
     [&](size_t attempt_number){
-        beat_team_star_fighting1(env, context, attempt_number);
-        beat_team_star_fighting2(env, context);
+        beat_team_star_fighting1(env, context, stats, attempt_number);
+        beat_team_star_fighting2(env, context, stats);
     });
 }
 
@@ -340,7 +341,7 @@ void move_from_north_province_area_one_to_north_province_area_two(SingleSwitchPr
 }
 
 
-void beat_team_star_fighting1(SingleSwitchProgramEnvironment& env, ProControllerContext& context, size_t attempt_number){
+void beat_team_star_fighting1(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AutoStoryStats& stats, size_t attempt_number){
 
     if (attempt_number > 0 || ENABLE_TEST){
         env.console.log("Fly to neighbouring Pokecenter, then fly back, to clear any pokemon covering the minimap.");
@@ -384,13 +385,17 @@ void beat_team_star_fighting1(SingleSwitchProgramEnvironment& env, ProController
 
     clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
     env.console.log("Battle team star grunt.");
-    run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+    run_story_battle(env.console, context, stats.m_team, StoryBattle::STAR_FIGHTING_GUARD, BattleStopCondition::STOP_DIALOG);
     mash_button_till_overworld(env.console, context, BUTTON_A);
+    if (stats.m_team.lead != StoryLead::GARDEVOIR){
+        //  The next chance to heal is after the boss.
+        auto_heal_from_menu_or_overworld(env.program_info(), env.console, context, 0, true);
+    }
 
 
 }
 
-void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AutoStoryStats& stats){
     context.wait_for_all_requests();
     do_action_and_monitor_for_battles(env.program_info(), env.console, context,
         [&](const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
@@ -408,7 +413,8 @@ void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProController
         [&](ProControllerContext& context){
 
             DirectionDetector direction;
-            Milliseconds wait = 3000ms;
+            //  The other two of the party are no help to a starter: more time at each stop.
+            Milliseconds wait = stats.m_team.lead == StoryLead::GARDEVOIR ? 3000ms : 6000ms;
 
             direction.change_direction(env.program_info(), env.console, context, 3.837821);
             pbf_move_left_joystick(context, {0, +1}, 3200ms, 400ms);
@@ -563,8 +569,14 @@ void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProController
 
             pbf_wait(context, 20000ms);
 
-                
-            
+            //  Not 30 yet with a starter: go on at this stop. The whole takes about 8 of the 10 minutes.
+            if (stats.m_team.lead != StoryLead::GARDEVOIR){
+                for (int i = 0; i < 15; i++){
+                    pbf_press_button(context, BUTTON_R, 160ms, 160ms);
+                    pbf_wait(context, 8000ms);
+                }
+            }
+
         },
         {no_minimap}
     );
@@ -578,7 +590,7 @@ void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProController
     }
     clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
     env.console.log("Battle the Team Star (Fighting) boss.");
-    run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+    run_story_battle(env.console, context, stats.m_team, StoryBattle::ERI, BattleStopCondition::STOP_DIALOG);
     mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
 

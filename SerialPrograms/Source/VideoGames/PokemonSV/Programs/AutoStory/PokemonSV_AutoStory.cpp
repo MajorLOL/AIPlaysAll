@@ -371,6 +371,11 @@ static size_t index_of_checkpoint(const std::string& checkpoint_text){
     throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "There is no checkpoint with this text: " + checkpoint_text);
 }
 
+//  Whether the player stands where a flight to a Pokemon Center ends.
+static bool starts_at_pokecenter(size_t checkpoint_index){
+    return ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->start_text().find("okecenter") != std::string::npos;
+}
+
 //  For the overlay and Discord: the segment is the part of the story, the checkpoint a step of it.
 static void tell_checkpoint(size_t checkpoint_index){
     const size_t checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST().size();
@@ -422,6 +427,8 @@ std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
 
 AutoStory::~AutoStory(){
     STORY_SECTION.remove_listener(*this);
+    GO_ON_WITH_MAIN_STORY.remove_listener(*this);
+    MAIN_STORY_TEAM.remove_listener(*this);
     STARTPOINT_TUTORIAL.remove_listener(*this);
     ENDPOINT_TUTORIAL.remove_listener(*this);
     STARTPOINT_MAINSTORY.remove_listener(*this);
@@ -513,6 +520,37 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         0
     )
+    , GO_ON_WITH_MAIN_STORY(
+        "<b>Go on with the Main Story: (experimental)</b><br>"
+        "After the tutorial the program flies to the west of Mesagoza by itself and plays the main story too, so the whole story takes one run. "
+        "Off: it stops after the tutorial.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , MAIN_STORY_TEAM(
+        "<b>Team for the Main Story:</b><br>"
+        "Your starter is trained on the way, and the program chooses a move for each opponent. "
+        "The Gardevoir you train yourself, and it wins with its first move.",
+        {
+            {MainStoryTeam::MY_STARTER, "my-starter",   "My starter (experimental)"},
+            {MainStoryTeam::GARDEVOIR,  "gardevoir",    "Level 100 Gardevoir"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        MainStoryTeam::MY_STARTER
+    )
+    , EXTRA_LEVELS(
+        "<b>Extra Levels:</b><br>"
+        "Train your starter so many levels higher than planned, at each place where it trains. For when it keeps losing.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 50
+    )
+    , STARTER_NOTE{
+        "Your starter has to be the first " + STRING_POKEMON + " of your party, and the right one has to be chosen at \"Starter " + STRING_POKEMON + "\". "
+        "Keep at least one other " + STRING_POKEMON + " with it. "
+        "The program trains it at eight places in the story, heals it at the " + STRING_POKEMON + " Centers and sets its moves. "
+        "The training takes an estimated 15 to 40 hours in all, on top of the story. "
+        "Sprigatito needs the most."
+    }
     , SETUP_NOTE{
         "NOTE: Make sure you have selected the correct Start Point. "
         "Make sure your player character is in the exact correct start position for that Start Point, "
@@ -835,6 +873,10 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(SETUP_NOTE);
     PA_ADD_OPTION(STORY_SECTION);
 
+    PA_ADD_OPTION(MAIN_STORY_TEAM);
+    PA_ADD_OPTION(STARTER_NOTE);
+    PA_ADD_OPTION(EXTRA_LEVELS);
+
     PA_ADD_OPTION(STARTPOINT_TUTORIAL);
     PA_ADD_OPTION(MAINSTORY_NOTE);
     PA_ADD_OPTION(STARTPOINT_MAINSTORY);
@@ -851,6 +893,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(END_CHECKPOINT_TUTORIAL);
     PA_ADD_OPTION(END_CHECKPOINT_MAINSTORY);
     PA_ADD_OPTION(END_CHECKPOINT_DESCRIPTION);
+    PA_ADD_OPTION(GO_ON_WITH_MAIN_STORY);
 
     PA_ADD_OPTION(PLAYER_LOOK);
     PA_ADD_OPTION(PLAYER_NAME);
@@ -872,6 +915,8 @@ AutoStory::AutoStory()
     AutoStory::on_config_value_changed(this);
 
     STORY_SECTION.add_listener(*this);
+    GO_ON_WITH_MAIN_STORY.add_listener(*this);
+    MAIN_STORY_TEAM.add_listener(*this);
     STARTPOINT_TUTORIAL.add_listener(*this);
     ENDPOINT_TUTORIAL.add_listener(*this);
     STARTPOINT_MAINSTORY.add_listener(*this);
@@ -929,7 +974,23 @@ void AutoStory::on_config_value_changed(void* object){
         start_point_has_last_save() ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
     );
 
-    MAINSTORY_NOTE.set_visibility(STORY_SECTION == StorySection::TUTORIAL ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
+    const bool my_starter = MAIN_STORY_TEAM == MainStoryTeam::MY_STARTER;
+    const bool main_story = STORY_SECTION == StorySection::MAIN_STORY;
+    const bool to_the_end_of_the_tutorial = ENABLE_ADVANCED_MODE
+        ? get_end_checkpoint_index() == INDEX_OF_LAST_TUTORIAL_CHECKPOINT
+        : get_end_segment_index() == INDEX_OF_LAST_TUTORIAL_SEGMENT;
+    GO_ON_WITH_MAIN_STORY.set_visibility(
+        to_the_end_of_the_tutorial && my_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
+    MAIN_STORY_TEAM.set_visibility(
+        main_story || to_the_end_of_the_tutorial ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
+    const bool plays_with_starter = (main_story && my_starter) || goes_on_with_main_story();
+    STARTER_NOTE.set_visibility(plays_with_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    EXTRA_LEVELS.set_visibility(plays_with_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    ENSURE_CORRECT_MOVES.set_visibility(my_starter ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
+
+    MAINSTORY_NOTE.set_visibility(main_story && !my_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     START_DESCRIPTION.set_text(start_segment_description());
     END_DESCRIPTION.set_text(end_segment_description());
     START_CHECKPOINT_DESCRIPTION.set_text(start_checkpoint_description());
@@ -1185,7 +1246,7 @@ std::string AutoStory::start_segment_description(){
 }
 
 std::string AutoStory::end_segment_description(){
-    return "    " + ALL_AUTO_STORY_SEGMENT_LIST()[get_end_segment_index()]->end_text();
+    return "    " + ALL_AUTO_STORY_SEGMENT_LIST()[get_last_segment_index()]->end_text();
 }
 
 size_t AutoStory::get_start_segment_index(){
@@ -1212,7 +1273,7 @@ std::string AutoStory::start_checkpoint_description(){
 }
 
 std::string AutoStory::end_checkpoint_description(){
-    const size_t checkpoint_index = get_end_checkpoint_index();
+    const size_t checkpoint_index = get_last_checkpoint_index();
     return "    End: " + ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->end_text();
 }
 
@@ -1232,6 +1293,25 @@ size_t AutoStory::get_end_checkpoint_index(){
         main_story ? END_CHECKPOINT_MAINSTORY.index() : END_CHECKPOINT_TUTORIAL.index(),
         INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1
     );
+}
+
+bool AutoStory::goes_on_with_main_story(){
+    if (STORY_SECTION != StorySection::TUTORIAL || !GO_ON_WITH_MAIN_STORY || MAIN_STORY_TEAM != MainStoryTeam::MY_STARTER){
+        return false;
+    }
+    return ENABLE_ADVANCED_MODE
+        ? get_end_checkpoint_index() == INDEX_OF_LAST_TUTORIAL_CHECKPOINT
+        : get_end_segment_index() == INDEX_OF_LAST_TUTORIAL_SEGMENT;
+}
+size_t AutoStory::get_last_segment_index(){
+    return goes_on_with_main_story()
+        ? story_index(true, ENDPOINT_MAINSTORY.index(), INDEX_OF_LAST_TUTORIAL_SEGMENT + 1)
+        : get_end_segment_index();
+}
+size_t AutoStory::get_last_checkpoint_index(){
+    return goes_on_with_main_story()
+        ? story_index(true, END_CHECKPOINT_MAINSTORY.index(), INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1)
+        : get_end_checkpoint_index();
 }
 
 bool AutoStory::start_point_has_last_save(){
@@ -1263,6 +1343,8 @@ void AutoStory::set_start_to_save(const std::string& checkpoint_text){
     const size_t segment = segment_of_checkpoint(index);
     LAST_SAVE.set((uint16_t)index);
     START_AT_LAST_SAVE = true;
+    //  A run can go on from the tutorial into the main story.
+    STORY_SECTION.set(index <= INDEX_OF_LAST_TUTORIAL_CHECKPOINT ? StorySection::TUTORIAL : StorySection::MAIN_STORY);
     if (index <= INDEX_OF_LAST_TUTORIAL_CHECKPOINT){
         STARTPOINT_TUTORIAL.set_by_index(segment);
         START_CHECKPOINT_TUTORIAL.set_by_index(index);
@@ -1345,7 +1427,15 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
             }
         }
     };
+    StoryTeamKeeper team(env, context, stats, NOTIFICATION_STATUS_UPDATE, EXTRA_LEVELS);
+    stats.m_prepare_checkpoint = [&](const std::string& checkpoint_text){
+        const size_t checkpoint_index = index_of_checkpoint(checkpoint_text);
+        if (checkpoint_index > INDEX_OF_LAST_TUTORIAL_CHECKPOINT && starts_at_pokecenter(checkpoint_index)){
+            team.prepare(checkpoint_index);
+        }
+    };
     ScopeExit report_last_save([&]{
+        stats.m_prepare_checkpoint = nullptr;
         stats.m_on_saved = nullptr;
         stats.m_on_checkpoint = nullptr;
         stats.m_on_checkpoint_passed = nullptr;
@@ -1359,7 +1449,10 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
     });
 
     if (ENABLE_ADVANCED_MODE){
-        for (size_t checkpoint_index = get_start_checkpoint_index(); checkpoint_index <= get_end_checkpoint_index(); checkpoint_index++){
+        for (size_t checkpoint_index = get_start_checkpoint_index(); checkpoint_index <= get_last_checkpoint_index(); checkpoint_index++){
+            if (checkpoint_index == INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1 && goes_on_with_main_story()){
+                go_to_main_story(env, context);
+            }
             // env.console.log("Start Checkpoint " + ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->name(), COLOR_ORANGE);
             ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->run_checkpoint(env, context, options, stats);
         }
@@ -1381,11 +1474,35 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
             env.console.log("End Segment " + ALL_AUTO_STORY_SEGMENT_LIST()[segment_index]->name(), COLOR_GREEN);
             segment_index++;
         }
-        for (; segment_index <= get_end_segment_index(); segment_index++){
+        for (; segment_index <= get_last_segment_index(); segment_index++){
+            if (segment_index == INDEX_OF_LAST_TUTORIAL_SEGMENT + 1 && goes_on_with_main_story()){
+                go_to_main_story(env, context);
+            }
             ALL_AUTO_STORY_SEGMENT_LIST()[segment_index]->run_segment(env, context, options, stats);
         }
 
     }
+}
+
+void AutoStory::go_to_main_story(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    env.log("The tutorial is done. Flying to the west of Mesagoza, where the main story starts.", COLOR_BLUE);
+    try{
+        //  The last checkpoint leaves the main menu open.
+        press_Bs_to_back_to_overworld(env.program_info(), env.console, context);
+        //  The player is in front of the Academy. Of the Pokemon Centers this one is the closest, to
+        //  the southwest.
+        move_cursor_towards_flypoint_and_go_there(
+            env.program_info(), env.console, context,
+            {ZoomChange::KEEP_ZOOM, -1, -1, 160ms}
+        );
+    }catch (OperationFailedException&){
+        env.log(
+            "To go on yourself: fly to the Pokemon Center in the west of Mesagoza, choose \"Main Story\" and its first segment, and press Start.",
+            COLOR_RED
+        );
+        throw;
+    }
+    check_main_story(env, context, false);
 }
 
 void AutoStory::test_code(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -1489,6 +1606,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     StartProgramChecks::check_performance_class_wired_or_wireless(context);
     assert_16_9_720p_min(env.logger(), env.console);
 
+    env.current_stats<AutoStoryStats>().m_team = StoryTeam{
+        story_lead(MAIN_STORY_TEAM == MainStoryTeam::MY_STARTER, STARTERCHOICE),
+        LANGUAGE
+    };
 
     // test code
     if (TEST_FLYPOINT_LOCATIONS || TEST_MOVE_CURSOR_OFFSET_FROM_FLYPOINT || ENABLE_TEST_CHECKPOINTS || ENABLE_MISC_TEST || TEST_PBF_LEFT_JOYSTICK || TEST_PBF_JOYSTICK2 || TEST_CHANGE_DIRECTION || TEST_CURRENT_DIRECTION){
@@ -1552,7 +1673,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
 
-    if (ENSURE_TIME_UNSYNCED && STORY_SECTION == StorySection::MAIN_STORY){
+    if (STORY_SECTION == StorySection::MAIN_STORY){
+        check_main_story(env, context, is_main_story_start_point_indoors());
+    }
+
+    run_autostory(env, context);
+    
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    GO_HOME_WHEN_DONE.run_end_of_program(context);
+}
+
+void AutoStory::check_main_story(SingleSwitchProgramEnvironment& env, ProControllerContext& context, bool indoors){
+    if (ENSURE_TIME_UNSYNCED){
         env.console.log("Ensure time is not synchronized to the internet.");
         pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY1);
         ensure_time_unsynced(env, context);
@@ -1560,12 +1692,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         resume_game_from_home(env.console, context, true);
     }
 
-    if (ENSURE_CORRECT_MOVES && STORY_SECTION == StorySection::MAIN_STORY){
+    if (ENSURE_CORRECT_MOVES && MAIN_STORY_TEAM == MainStoryTeam::GARDEVOIR){
         env.console.log("Ensure lead Gardevoir has the correct moves.");
         confirm_lead_pokemon_moves(env, context, LANGUAGE);
     }
 
-    if (ENSURE_MINIMAP_UNLOCKED && STORY_SECTION == StorySection::MAIN_STORY){
+    if (ENSURE_MINIMAP_UNLOCKED){
         env.console.log("Ensure the N symbol on minimap is visible.");
         context.wait_for_all_requests();
         
@@ -1580,7 +1712,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
         }
 
-        if (is_main_story_start_point_indoors()){
+        if (indoors){
             env.console.log("Can't confirm if minimap unlocked while indoors.");
         }else{
             env.console.log("Ensure the minimap is unlocked.");
@@ -1588,11 +1720,6 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
 
     }
-
-    run_autostory(env, context);
-    
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
-    GO_HOME_WHEN_DONE.run_end_of_program(context);
 }
 
 bool AutoStory::is_main_story_start_point_indoors(){
@@ -1658,7 +1785,6 @@ public:
                 saved = program.to_json();
             }
             JsonObject& options = saved.to_object_throw();
-            options["STORY_SECTION"] = main_story ? "main-story" : "tutorial";
 
             AutoStory program;
             program.load_json(saved);
@@ -1706,6 +1832,58 @@ public:
     }
 };
 
+//  From the tutorial into the main story, and where the starter is trained.
+class Test_AutoStoryMainStory : public UnitTest{
+public:
+    Test_AutoStoryMainStory() : UnitTest("PokemonSV::AutoStory - the tutorial goes on with the main story") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const auto& checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST();
+        const size_t last_segment = ALL_AUTO_STORY_SEGMENT_LIST().size() - 1;
+        AutoStory program;
+        if (!program.goes_on_with_main_story() || program.get_last_segment_index() != last_segment || program.get_last_checkpoint_index() != checkpoints.size() - 1){
+            return std::string("A new program does not play the whole story.");
+        }
+        JsonValue saved = program.to_json();
+        auto last_of = [&](const std::string& option, JsonValue value, bool advanced) -> size_t{
+            JsonValue json = saved.clone();
+            json.to_object_throw()["ENABLE_ADVANCED_MODE"] = advanced;
+            json.to_object_throw()[option] = std::move(value);
+            AutoStory other;
+            other.load_json(json);
+            return advanced ? other.get_last_checkpoint_index() : other.get_last_segment_index();
+        };
+        for (bool advanced : {false, true}){
+            const size_t end_of_tutorial = advanced ? INDEX_OF_LAST_TUTORIAL_CHECKPOINT : INDEX_OF_LAST_TUTORIAL_SEGMENT;
+            if (last_of("GO_ON_WITH_MAIN_STORY", false, advanced) != end_of_tutorial){
+                return std::string("It goes on, though that is off.");
+            }
+            if (last_of("MAIN_STORY_TEAM", "gardevoir", advanced) != end_of_tutorial){
+                return std::string("It goes on without the time to train a Gardevoir.");
+            }
+            if (last_of(advanced ? "END_CHECKPOINT_TUTORIAL" : "ENDPOINT_TUTORIAL", "3", advanced) != 3){
+                return std::string("It goes on past the end that was chosen.");
+            }
+        }
+
+        //  The save where the main story starts sets the section too.
+        program.set_start_to_save(checkpoints[INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1]->checkpoint_text());
+        if (program.goes_on_with_main_story() || program.get_first_checkpoint_index() != INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1 || program.get_last_segment_index() != last_segment){
+            return std::string("The start of the main story.");
+        }
+
+        for (size_t checkpoint = 0; checkpoint < checkpoints.size() + 20; checkpoint++){
+            if (story_training_goal(StoryLead::SKELEDIRGE, checkpoint) == 0){
+                continue;
+            }
+            if (checkpoint >= checkpoints.size() || !starts_at_pokecenter(checkpoint)){
+                return "Training, but not at a Pokemon Center: " + std::to_string(checkpoint);
+            }
+        }
+        return true;
+    }
+};
+
 //  Each badge is told at a checkpoint of its own gym, Titan or base.
 class Test_AutoStoryBadges : public UnitTest{
 public:
@@ -1736,6 +1914,7 @@ public:
 
 void add_tests_AutoStoryStart(UnitTestDatabase& database){
     database.add<Test_AutoStoryStart>();
+    database.add<Test_AutoStoryMainStory>();
     database.add<Test_AutoStoryBadges>();
 }
 

@@ -230,15 +230,15 @@ void checkpoint_102(SingleSwitchProgramEnvironment& env, ProControllerContext& c
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::PROMPT_DIALOG});
 
         // battle Paradox 1
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ZERO_LAB_DOOR_1, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE});
 
         // battle Paradox 2
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ZERO_LAB_DOOR_2, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE});
 
         // battle Paradox 3
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ZERO_LAB_DOOR_3, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, {CallbackEnum::OVERWORLD, CallbackEnum::PROMPT_DIALOG});
 
 

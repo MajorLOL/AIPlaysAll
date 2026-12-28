@@ -1,0 +1,1031 @@
+/*  Story Training
+ *
+ *  AIPlaysAll's own.
+ *
+ */
+
+#include <algorithm>
+#include <atomic>
+#include <utility>
+#include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "CommonFramework/Exceptions/FatalProgramException.h"
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/Exceptions/UnexpectedBattleException.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonTools/Async/InferenceRoutines.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
+#include "VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_DirectionDetector.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_LetsGoHpReader.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_LetsGoKillDetector.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldDetector.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldSensors.h"
+#include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_BasicCatcher.h"
+#include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.h"
+#include "VideoGames/PokemonSV/Programs/Farming/PokemonSV_MaterialFarmerTools.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_StoryTraining.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonSV{
+
+namespace PartCounts = AIPlaysAll::PartCounts;
+
+
+namespace{
+
+std::string duration_text(WallDuration duration){
+    return AIPlaysAll::short_duration(std::chrono::duration_cast<Milliseconds>(duration).count());
+}
+
+}
+
+
+//
+//  The places
+//
+
+namespace{
+
+void fly_to_closest_pokecenter(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    reset_to_pokecenter(env.program_info(), env.console, context);
+}
+
+StoryTrainingPlace make_place(
+    std::string name, size_t checkpoint,
+    int lowest_level, int highest_level,
+    std::vector<StoryTrainingWalk> walks
+){
+    return {std::move(name), checkpoint, lowest_level, highest_level, fly_to_closest_pokecenter, std::move(walks)};
+}
+
+}
+
+const std::vector<StoryTrainingPlace>& story_training_places(){
+    //  The directions are those in which the segments leave or reach these Pokemon Centers, so there
+    //  is a way. The levels and the numbers of steps are estimates.
+    static const std::vector<StoryTrainingPlace> places{
+        //  The road to Mesagoza. The story walks it with Let's Go too.
+        make_place("Los Platos", 12, 5, 16, {
+            {{{0, 14}}, nullptr},
+            {{{0, 8}, {0.29, 6}}, nullptr},
+        }),
+        make_place("South Province (Area Two)", 23, 8, 24, {
+            {{{0.14, 12}}, nullptr},
+            {{{3.93, 12}}, nullptr},
+        }),
+        make_place("Cortondo (West)", 29, 10, 28, {
+            {{{0.43, 14}}, nullptr},
+        }),
+        make_place("West Province (Area One) Central", 30, 14, 32, {
+            {{{4.71, 12}}, nullptr},
+        }),
+        make_place("West Province (Area One) North", 32, 14, 36, {
+            {{{0.55, 12}}, nullptr},
+        }),
+        //  Out the way the story came from the base: along the Asado Desert.
+        make_place("Cascarrafa (West)", 35, 20, 44, {
+            {{{2.17, 12}}, nullptr},
+        }),
+        make_place("Porto Marinada", 39, 24, 50, {
+            {{{4.68, 0, 1200ms}, {4.04, 12}}, nullptr},
+        }),
+        make_place("South Province (Area Three)", 41, 12, 30, {
+            {{{0.14, 10}}, nullptr},
+        }),
+        make_place("East Province (Area One)", 47, 14, 32, {
+            {{{2.06, 0, 1600ms}, {1.43, 12}}, nullptr},
+            {{{2.06, 0, 1600ms}, {2.36, 12}}, nullptr},
+        }),
+        make_place("East Province (Area Two)", 50, 18, 38, {
+            {{{0, 0, 1200ms}, {5.2, 12}}, nullptr},
+        }),
+        make_place("Levincia (North)", 54, 20, 56, {
+            {{{1.34, 0, 3600ms}, {6.04, 12}}, nullptr},
+        }),
+        //  The road of the story to Montenevera.
+        make_place("Glaseado Mountain", 64, 34, 64, {
+            {{{1.448679, 0, 1600ms}, {1.27, 12}}, nullptr},
+        }),
+        //  The way of the Material Farmer. It glides, so the ride needs that: the story is here
+        //  after the last Titan.
+        make_place("North Province (Area Three)", 68, 40, 98, {
+            {
+                {{5.3, 13}},
+                [](SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+                    move_to_start_position_for_letsgo1(env.program_info(), env.console, context);
+                }
+            },
+        }),
+    };
+    return places;
+}
+
+const StoryTrainingPlace* story_training_place(size_t checkpoint){
+    for (const StoryTrainingPlace& place : story_training_places()){
+        if (place.checkpoint == checkpoint){
+            return &place;
+        }
+    }
+    return nullptr;
+}
+
+
+//
+//  The evolution
+//
+
+StoryEvolution::StoryEvolution(std::vector<int> levels, size_t max_rounds, size_t max_empty_rounds)
+    : m_levels(std::move(levels))
+    , m_max_rounds(max_rounds)
+    , m_max_empty_rounds(max_empty_rounds)
+{
+    std::sort(m_levels.begin(), m_levels.end());
+}
+bool StoryEvolution::read(int level, bool by_battles){
+    //  At the start it can be past an evolution. The story has battles of its own, so then it has
+    //  evolved in one of those, or will.
+    if (m_level == 0){
+        std::erase_if(m_levels, [&](int x){ return x < level; });
+    }
+    const bool evolved = m_level != 0 && by_battles && level > m_level && !m_levels.empty() && level >= m_levels.front();
+    m_level = level;
+    if (evolved){
+        m_levels.erase(m_levels.begin());
+        m_rounds = m_empty_rounds = 0;
+    }
+    return evolved;
+}
+bool StoryEvolution::due() const{
+    return m_level != 0 && !m_levels.empty() && m_level + 1 >= m_levels.front();
+}
+bool StoryEvolution::round_done(size_t wins){
+    if (!due()){
+        return false;
+    }
+    m_rounds++;
+    m_empty_rounds += wins == 0 ? 1 : 0;
+    if (m_rounds < m_max_rounds && m_empty_rounds < m_max_empty_rounds){
+        return false;
+    }
+    m_levels.erase(m_levels.begin());
+    m_rounds = m_empty_rounds = 0;
+    return true;
+}
+
+
+//
+//  The level and the clock
+//
+
+StoryTrainingWatch::StoryTrainingWatch(int goal, const StoryTrainingSettings& settings, WallClock now)
+    : m_goal(goal)
+    , m_settings(settings)
+    , m_start(now)
+    , m_last_read(WallClock::min())
+    , m_last_gain(now)
+    , m_last_win(now)
+    , m_took(WallDuration::zero())
+{}
+
+bool StoryTrainingWatch::time_to_read(WallClock now) const{
+    return m_last_read == WallClock::min() || now - m_last_read >= m_settings.read_level_every;
+}
+bool StoryTrainingWatch::is_doubtful(int level) const{
+    return m_level == 0 || level >= m_goal || level < m_level || level > m_level + 3;
+}
+
+bool StoryTrainingWatch::read(int level, WallClock now){
+    m_last_read = now;
+    m_not_read = 0;
+    m_level = level;
+    if (m_first == 0){
+        m_first = m_best = level;
+        return false;
+    }
+    //  After a reset it can be a level that was there before.
+    if (level <= m_best){
+        return false;
+    }
+    m_best = level;
+    m_took = now - m_last_gain;
+    m_last_gain = now;
+    m_went_back = 0;
+    return true;
+}
+void StoryTrainingWatch::not_read(){
+    m_last_read = WallClock::min();
+    m_not_read++;
+}
+void StoryTrainingWatch::went_back(){
+    m_last_read = WallClock::min();
+    m_went_back++;
+}
+void StoryTrainingWatch::won(uint64_t total, WallClock now){
+    if (total > m_wins){
+        m_wins = total;
+        m_last_win = now;
+    }
+}
+
+std::string StoryTrainingWatch::stop_reason(WallClock now) const{
+    if (m_not_read >= m_settings.unread_limit){
+        return "the level could not be read " + std::to_string(m_not_read) + " times in a row";
+    }
+    if (m_went_back >= m_settings.reset_limit){
+        return "it went back to the last save " + std::to_string(m_went_back) + " times without a new level";
+    }
+    if (now - std::max(m_last_gain, m_last_win) >= m_settings.no_level_limit || now - m_last_gain >= m_settings.slow_level_limit){
+        return "there was no new level for " + duration_text(now - m_last_gain);
+    }
+    if (m_settings.time_limit > WallDuration::zero() && now - m_start >= m_settings.time_limit){
+        return "the time for it is over (" + duration_text(now - m_start) + ")";
+    }
+    return "";
+}
+
+std::string StoryTrainingWatch::level_text(uint64_t knockouts) const{
+    std::string text = "Level " + std::to_string(m_level) + " of " + std::to_string(m_goal) +
+        " after " + duration_text(m_last_gain - m_start) + " (this level: " + duration_text(m_took) + ", " +
+        std::to_string(knockouts) + " knock-outs so far).";
+    if (m_level < m_goal && m_level > m_first){
+        //  Later levels take longer, unless the place gives more.
+        const WallDuration per_level = (m_last_gain - m_start) / (m_level - m_first);
+        text += " At this pace at least " + duration_text(per_level * (m_goal - m_level)) + " to go.";
+    }
+    return text;
+}
+
+
+//
+//  The training
+//
+
+namespace{
+
+class Training{
+public:
+    Training(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context, AutoStoryStats& stats,
+        int goal, const std::function<std::optional<int>()>& read_level,
+        const StoryTrainingPlace& place, const StoryTrainingSettings& settings
+    );
+
+    void run();
+
+private:
+    void go_on_until_reached();
+    void stop_if_it_has_to();
+    void back_to_last_save(const std::string& why);
+
+    //  Returns true if the level is reached.
+    bool check_level();
+    std::optional<int> read_once();
+
+    //  How far a walk is, to go on with it after a battle.
+    struct WalkProgress{
+        size_t leg = 0;
+        size_t steps = 0;       //  Of this leg.
+        bool walked = false;    //  The first part of this leg.
+        size_t battles = 0;
+    };
+
+    //  A walk, and the flight back. Without a walk, only the flight.
+    void round(const StoryTrainingWalk* walk);
+    void walk_and_battle(ProControllerContext& context, const StoryTrainingWalk& walk, WalkProgress& progress);
+    void turn_to(ProControllerContext& context, double north);
+    void lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture);
+    void throw_step(ProControllerContext& context);
+
+    void wild_battle();
+    void win_by_mashing();
+    void shiny_battle();
+    [[noreturn]] void stop_in_shiny_battle(const std::string& why);
+
+    void heal();
+    void save();
+
+    bool hp_is_low() const;
+    bool has_sound();
+    uint64_t knockouts() const{ return std::max(m_heard.load(), m_seen.load()); }
+    bool save_is_due() const;
+    void tell(const std::string& text, Color color = COLOR_PURPLE);
+    void show_level();
+
+private:
+    SingleSwitchProgramEnvironment& m_env;
+    ConsoleHandle& m_console;
+    ProControllerContext& m_context;
+    AutoStoryStats& m_stats;
+    const int m_goal;
+    const std::function<std::optional<int>()>& m_read_level;
+    const StoryTrainingPlace& m_place;
+    const StoryTrainingSettings& m_settings;
+
+    const WallClock m_start;
+    StoryTrainingWatch m_watch;
+    StoryEvolution m_evolution;
+    bool m_lets_go = true;          //  Since the last reading of the level.
+
+    //  Before the sensors, which write to it.
+    std::atomic<uint64_t> m_heard;
+    std::atomic<uint64_t> m_seen;
+    LetsGoHpWatcher m_hp;
+    OverworldSensors m_sensors;
+    OverworldBattleTracker m_battles;
+
+    WallClock m_last_save;
+    bool m_saved = false;
+    bool m_heal = true;
+    size_t m_rounds = 0;
+    size_t m_rounds_since_heal = 0;
+    size_t m_wins = 0;              //  Of battles of its own.
+    std::optional<bool> m_has_sound;
+};
+
+
+Training::Training(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, AutoStoryStats& stats,
+    int goal, const std::function<std::optional<int>()>& read_level,
+    const StoryTrainingPlace& place, const StoryTrainingSettings& settings
+)
+    : m_env(env)
+    , m_console(env.console)
+    , m_context(context)
+    , m_stats(stats)
+    , m_goal(goal)
+    , m_read_level(read_level)
+    , m_place(place)
+    , m_settings(settings)
+    , m_start(current_time())
+    , m_watch(goal, settings, m_start)
+    , m_evolution(settings.evolves_at, settings.evolution_rounds, settings.evolution_empty_rounds)
+    , m_heard(0)
+    , m_seen(0)
+    , m_hp(COLOR_RED)
+    , m_sensors(env.logger(), env.console, context)
+    , m_battles(env.logger(), m_sensors)
+    , m_last_save(WallClock::min())
+{
+    m_sensors.lets_go_kill.set_detected_callback([this](float){
+        m_heard++;
+        return false;
+    });
+}
+
+void Training::tell(const std::string& text, Color color){
+    m_env.log("Training at " + m_place.name + ": " + text, color);
+}
+
+void Training::show_level(){
+    const std::string text = "Training: level " + std::to_string(m_watch.level()) + " of " + std::to_string(m_goal);
+    m_console.overlay().add_log(text, COLOR_WHITE);
+    const AIPlaysAll::StoryProgress progress = AIPlaysAll::story_progress();
+    if (progress.running){
+        AIPlaysAll::story_progress_step(progress.step, progress.step_count, text);
+    }
+}
+
+
+void Training::run(){
+    if (check_level()){
+        tell("level " + std::to_string(m_watch.level()) + " is enough already, nothing to do.");
+        return;
+    }
+    if (m_watch.level() != 0 && (m_watch.level() < m_place.lowest_level || m_watch.level() > m_place.highest_level)){
+        tell(
+            "this place is meant for levels " + std::to_string(m_place.lowest_level) + " to " +
+            std::to_string(m_place.highest_level) + ", so it can go slowly or badly.",
+            COLOR_ORANGE
+        );
+    }
+
+    while (true){
+        PartCounts::Go go("Train the first Pokemon");
+        try{
+            go_on_until_reached();
+            go.worked();
+            return;
+        }catch (OperationFailedException& e){
+            //  A lost battle, a flight that failed, no answer at the desk, ...
+            go.failed(e.message());
+            back_to_last_save(e.message());
+        }
+    }
+}
+
+void Training::go_on_until_reached(){
+    round(nullptr);
+    while (true){
+        //  The player stands where the flight ends.
+        if (save_is_due()){
+            save();
+        }
+
+        if (m_heal || hp_is_low() || m_rounds_since_heal >= m_settings.rounds_per_heal){
+            heal();
+        }
+        if ((m_watch.time_to_read(current_time()) || m_evolution.due()) && check_level()){
+            break;
+        }
+
+        m_watch.won(knockouts() + m_wins, current_time());
+        stop_if_it_has_to();
+
+        const bool battles = m_evolution.due();
+        m_lets_go |= !battles;
+        tell("round " + std::to_string(m_rounds + 1) + (battles ? ", with battles of its own: at the next level it can evolve." : "."));
+        const size_t wins = m_wins;
+        round(&m_place.walks[m_rounds % m_place.walks.size()]);
+        if (battles && m_evolution.round_done(m_wins - wins)){
+            tell("that level did not come in battles of its own. It evolves in a battle of the story then.", COLOR_ORANGE);
+        }
+        m_rounds++;
+        m_rounds_since_heal++;
+        AIPlaysAll::story_progress_note("");
+    }
+
+    tell("done, level " + std::to_string(m_watch.level()) + " after " + duration_text(current_time() - m_start) + ".", COLOR_GREEN);
+    if (m_heal || m_rounds_since_heal > 0){
+        heal();
+    }
+    //  The checkpoints start where a flight ends, not at the desk.
+    round(nullptr);
+    save();
+}
+
+bool Training::save_is_due() const{
+    if (m_last_save == WallClock::min()){
+        return true;
+    }
+    //  A battle of its own can be lost, and every win there is a big part of the level.
+    const WallDuration age = current_time() - m_last_save;
+    return age >= m_settings.save_every || (m_evolution.due() && age >= m_settings.save_every / 5);
+}
+
+void Training::stop_if_it_has_to(){
+    const std::string reason = m_watch.stop_reason(current_time());
+    if (reason.empty()){
+        return;
+    }
+    throw_and_log<FatalProgramException>(
+        m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
+        "The training at " + m_place.name + " stopped: " + reason + ".\n"
+        "The first Pokemon is level " + (m_watch.level() == 0 ? "?" : std::to_string(m_watch.level())) +
+        ", the goal is level " + std::to_string(m_goal) + ". " +
+        std::to_string(knockouts()) + " knock-outs and " + std::to_string(m_wins) + " battles won in " + duration_text(current_time() - m_start) + ".\n" +
+        (m_saved
+            ? "The last save is at the Pokemon Center of " + m_place.name + ". "
+            : std::string("The last save is the one from before the training. ")
+        ) +
+        "Train it yourself to that level from there, or start again.",
+        m_console
+    );
+}
+
+void Training::back_to_last_save(const std::string& why){
+    m_watch.went_back();
+    tell("something went wrong, back to the last save. " + why, COLOR_RED);
+    AIPlaysAll::run_resets_count();
+    AIPlaysAll::story_progress_note("Something went wrong in the training: back to the last save");
+    m_context.wait_for_all_requests();
+    reset_game(m_env.program_info(), m_console, m_context);
+    m_stats.m_reset++;
+    m_env.update_stats();
+    m_heal = true;
+    if (m_evolution.lost()){
+        tell("going on without battles of its own. It evolves in a battle of the story then.", COLOR_ORANGE);
+    }
+    //  Here too: if the flight is what fails, the training never gets to its rounds.
+    stop_if_it_has_to();
+}
+
+
+bool Training::check_level(){
+    std::optional<int> level = read_once();
+    if (level && m_watch.is_doubtful(*level) && read_once() != level){
+        level = std::nullopt;
+    }
+    if (!level){
+        m_watch.not_read();
+        tell("the level of the first Pokemon could not be read.", COLOR_RED);
+        return false;
+    }
+    if (m_watch.read(*level, current_time())){
+        tell(m_watch.level_text(knockouts()), COLOR_BLUE);
+    }
+    if (m_evolution.read(*level, !m_lets_go)){
+        tell("it has evolved, or this is no starter.", COLOR_BLUE);
+        m_last_save = WallClock::min();
+    }
+    m_lets_go = false;
+    show_level();
+    return m_watch.reached();
+}
+std::optional<int> Training::read_once(){
+    try{
+        const std::optional<int> level = m_read_level();
+        return level && 1 <= *level && *level <= 100 ? level : std::nullopt;
+    }catch (UnexpectedBattleException&){
+        throw;
+    }catch (OperationFailedException& e){
+        m_env.log("Reading the level failed. " + e.message(), COLOR_RED);
+    }
+    press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
+    return std::nullopt;
+}
+
+
+void Training::round(const StoryTrainingWalk* walk){
+    WalkProgress progress;
+    bool walking = walk != nullptr;
+    m_battles.report_out_of_battle();
+    for (size_t battles = 0;;){
+        try{
+            NormalBattleMenuWatcher battle_menu(COLOR_RED);
+            const int ret = run_until<ProControllerContext>(
+                m_console, m_context,
+                [&](ProControllerContext& context){
+                    if (walking){
+                        walk_and_battle(context, *walk, progress);
+                        walking = false;
+                    }
+                    m_place.go_there(m_env, context);
+                    context.wait_for_all_requests();
+                },
+                {battle_menu}
+            );
+            if (ret < 0){
+                return;
+            }
+        }catch (UnexpectedBattleException&){}
+        if (++battles > 10){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "One battle after another, without a way back to the Pokemon Center.",
+                m_console
+            );
+        }
+        wild_battle();
+
+        //  In a round of battles there is more than one, else a level takes hours. Not where the walk
+        //  starts with a way of its own.
+        progress.battles++;
+        walking = walking && m_evolution.due() && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
+    }
+}
+
+void Training::walk_and_battle(ProControllerContext& context, const StoryTrainingWalk& walk, WalkProgress& progress){
+    if (walk.go_to_start){
+        walk.go_to_start(m_env, context);
+    }
+
+    //  The camera behind the player.
+    pbf_press_button(context, BUTTON_L, 400ms, 320ms);
+    context.wait_for_all_requests();
+
+    LetsGoKillWatcher kill_picture(
+        m_env.logger(), COLOR_RED, false, {0.71, 0.15, 0.04, 0.08},
+        [this]{ m_seen++; }
+    );
+    run_until<ProControllerContext>(
+        m_console, context,
+        [&](ProControllerContext& context){
+            if (progress.battles > 0){
+                //  The HP after the battle.
+                context.wait_for(std::chrono::milliseconds(1500));
+                if (hp_is_low()){
+                    return;
+                }
+            }
+            for (; progress.leg < walk.legs.size(); progress.leg++, progress.steps = 0, progress.walked = false){
+                const StoryTrainingLeg& leg = walk.legs[progress.leg];
+                turn_to(context, leg.north);
+                if (leg.walk > 0ms && !progress.walked){
+                    progress.walked = true;
+                    pbf_move_left_joystick(context, {0, +1}, leg.walk, 160ms);
+                }
+                while (progress.steps < leg.steps){
+                    progress.steps++;
+                    if (m_evolution.due()){
+                        throw_step(context);
+                    }else{
+                        lets_go_step(context, kill_picture);
+                    }
+                    if (hp_is_low()){
+                        tell("low on HP, back to the Pokemon Center.", COLOR_ORANGE);
+                        return;
+                    }
+                }
+            }
+        },
+        {m_hp, kill_picture}
+    );
+}
+
+void Training::turn_to(ProControllerContext& context, double north){
+    try{
+        DirectionDetector().change_direction(m_env.program_info(), m_console, context, north);
+    }catch (UnexpectedBattleException&){
+        throw;
+    }catch (OperationFailedException&){
+        //  Something covers the N on the minimap. Any way is good enough for a round.
+        tell("the minimap does not show where north is. Walking on straight ahead.", COLOR_ORANGE);
+    }
+}
+
+//  use_lets_go_to_clear_in_front(), but knock-outs that are only seen count too: that one needs the
+//  sound.
+void Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture){
+    pbf_press_button(context, BUTTON_R, 160ms, 1600ms);
+    pbf_wait(context, m_settings.wait_per_step);
+    pbf_move_left_joystick(context, {0, +1}, 800ms, 880ms);
+    context.wait_for_all_requests();
+
+    const WallClock limit = current_time() + std::chrono::seconds(60);
+    while (true){
+        const WallClock last_kill = std::max(m_sensors.lets_go_kill.last_kill(), kill_picture.last_kill());
+        if (last_kill == WallClock::min()){
+            return;
+        }
+        const WallClock until = std::min(last_kill + m_settings.wait_for_next_kill, limit);
+        if (until <= current_time()){
+            return;
+        }
+        context.wait_until(until);
+    }
+}
+
+
+//  Starts a battle with a Pokemon that is in view, as the quests of the Blueberry Academy do. If
+//  there is none, the ball lands in the grass. round() sees the battle.
+void Training::throw_step(ProControllerContext& context){
+    ssf_press_button(context, BUTTON_ZR, 0ms, 1600ms);
+    ssf_press_button(context, BUTTON_ZL, 800ms, 400ms);
+    ssf_press_button(context, BUTTON_ZL, 1200ms, 400ms);
+    pbf_wait(context, 4000ms);
+    pbf_move_left_joystick(context, {0, +1}, 800ms, 400ms);
+    context.wait_for_all_requests();
+}
+
+
+void Training::wild_battle(){
+    const bool is_shiny = m_battles.report_battle_menu_detected() == OverworldBattleTracker::Detection::NEW_SHINY_BATTLE;
+    m_battles.report_in_battle();
+    m_heal = true;
+    if (is_shiny){
+        shiny_battle();
+    }else if (m_evolution.due()){
+        tell("a battle of its own. Winning it with the first move.");
+        win_by_mashing();
+        m_wins++;
+    }else if (m_settings.win_battles && (m_settings.win_without_sound || has_sound())){
+        tell("a wild Pokemon started a battle. Winning it with the first move.");
+        if (m_settings.evolves_at.empty()){
+            run_wild_battle_press_A(m_console, m_context, BattleStopCondition::STOP_OVERWORLD, {}, true);
+        }else{
+            //  A late evolution can come in any battle.
+            win_by_mashing();
+        }
+        m_wins++;
+    }else{
+        tell("a wild Pokemon started a battle. Running away.");
+        run_from_battle(m_console, m_context);
+    }
+    m_battles.report_out_of_battle();
+}
+
+//  An evolution comes after the battle, and can ask which move to forget: run_wild_battle_press_A()
+//  does not know that screen. A chooses the first move every time. B is not pressed: it would stop
+//  the evolution.
+void Training::win_by_mashing(){
+    SwapMenuWatcher fainted(COLOR_PURPLE);
+    OverworldWatcher overworld(m_console.logger(), COLOR_CYAN);
+    //  Without another Pokemon that can battle.
+    WipeoutWatcher wipeout(COLOR_RED);
+    const int ret = run_until<ProControllerContext>(
+        m_console, m_context,
+        [this](ProControllerContext& context){
+            OverworldDetector is_over;
+            const WallClock deadline = current_time() + std::chrono::minutes(5);
+            while (current_time() < deadline){
+                //  Not in the overworld: that could talk to a trainer.
+                const VideoSnapshot screen = m_console.video().snapshot();
+                if (screen && is_over.detect(screen)){
+                    context.wait_for(std::chrono::milliseconds(500));
+                    continue;
+                }
+                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                context.wait_for_all_requests();
+            }
+        },
+        {fainted, overworld, wipeout}
+    );
+    if (ret != 1){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            ret >= 0
+                ? "The first Pokemon lost a battle with a wild Pokemon."
+                : "A battle with a wild Pokemon was not over after 5 minutes.",
+            m_console
+        );
+    }
+}
+
+void Training::shiny_battle(){
+    tell("a shiny!", COLOR_BLUE);
+    if (m_settings.notif_status_update){
+        send_program_status_notification(m_env, *m_settings.notif_status_update, "A shiny in the training at " + m_place.name + ".");
+    }
+    if (m_settings.language == Language::None || m_settings.shiny_ball.empty() || m_settings.shiny_ball_limit == 0){
+        stop_in_shiny_battle("The program does not catch it itself");
+    }
+
+    CatchResult result = CatchResult::TIMED_OUT;
+    try{
+        result = basic_catcher(
+            m_console, m_context, m_settings.language,
+            m_settings.shiny_ball, m_settings.shiny_ball_limit, false
+        ).result;
+    }catch (OperationFailedException& e){
+        //  Not a reset, which would lose it.
+        stop_in_shiny_battle(e.message());
+    }
+    switch (result){
+    case CatchResult::POKEMON_CAUGHT:
+        tell("the shiny is caught.", COLOR_GREEN);
+        m_last_save = WallClock::min();     //  Saves at the Pokemon Center.
+        return;
+    case CatchResult::POKEMON_FAINTED:
+        tell("the shiny is gone.", COLOR_RED);
+        return;
+    case CatchResult::OWN_FAINTED:
+        stop_in_shiny_battle("Your own Pokemon fainted");
+    case CatchResult::OUT_OF_BALLS:
+        stop_in_shiny_battle("There are no balls left to throw");
+    case CatchResult::BALL_LIMIT_REACHED:
+        stop_in_shiny_battle("It is still not caught after " + std::to_string(m_settings.shiny_ball_limit) + " balls");
+    default:
+        stop_in_shiny_battle("A ball could not be thrown");
+    }
+}
+void Training::stop_in_shiny_battle(const std::string& why){
+    throw_and_log<FatalProgramException>(
+        m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
+        "A shiny started a battle in the training at " + m_place.name + ". " + why + ", so the program stops here: "
+        "the battle is still open, catch it yourself. Then save the game at the Pokemon Center and start again.",
+        m_console
+    );
+}
+
+
+void Training::heal(){
+    tell("healing at the Pokemon Center.");
+    try{
+        heal_at_pokecenter(m_env.program_info(), m_console, m_context);
+    }catch (OperationFailedException& e){
+        tell("that failed, trying once more. " + e.message(), COLOR_ORANGE);
+        press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
+        round(nullptr);
+        heal_at_pokecenter(m_env.program_info(), m_console, m_context);
+    }
+    //  Back from the desk.
+    pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
+    m_context.wait_for_all_requests();
+    m_hp.clear();
+    m_heal = false;
+    m_rounds_since_heal = 0;
+}
+
+void Training::save(){
+    save_game_from_overworld(m_env.program_info(), m_console, m_context);
+    m_last_save = current_time();
+    m_saved = true;
+    tell("saved.");
+}
+
+
+bool Training::hp_is_low() const{
+    const double hp = m_hp.last_known_value();
+    return hp > 0 && hp < m_settings.heal_below;
+}
+
+bool Training::has_sound(){
+    if (!m_has_sound){
+        //  The detectors tell it after 10 seconds.
+        if (current_time() - m_start < std::chrono::seconds(12)){
+            return true;
+        }
+        try{
+            m_sensors.throw_if_no_sound();
+            m_has_sound = true;
+        }catch (UserSetupError&){
+            m_has_sound = false;
+            tell("no sound of the game, so a shiny in a battle would not be noticed. The program runs from battles.", COLOR_ORANGE);
+        }
+    }
+    return *m_has_sound;
+}
+
+
+}
+
+
+void train_lead_to_level(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    AutoStoryStats& stats,
+    int level,
+    const std::function<std::optional<int>()>& read_level,
+    const StoryTrainingPlace& place,
+    const StoryTrainingSettings& settings
+){
+    if (level < 1 || level > 100 || !read_level || !place.go_there || place.walks.empty()){
+        throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Training without a place, a goal or a way to read the level.");
+    }
+    context.wait_for_all_requests();
+    Training(env, context, stats, level, read_level, place, settings).run();
+}
+
+
+//
+//  Tests
+//
+
+namespace{
+
+class Test_StoryTrainingWatch : public UnitTest{
+public:
+    Test_StoryTrainingWatch() : UnitTest("PokemonSV::AutoStory - when a training goes on, and when it stops") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        using std::chrono::minutes;
+        const WallClock start = current_time();
+        StoryTrainingSettings settings;
+        settings.time_limit = minutes(200);
+
+        StoryTrainingWatch watch(20, settings, start);
+        if (!watch.time_to_read(start) || !watch.is_doubtful(12) || watch.read(12, start) || watch.reached()){
+            return "The first level.";
+        }
+        if (watch.time_to_read(start + minutes(3)) || !watch.time_to_read(start + minutes(4))){
+            return "When to read the level.";
+        }
+        if (watch.is_doubtful(12) || watch.is_doubtful(14) || !watch.is_doubtful(11) || !watch.is_doubtful(16) || !watch.is_doubtful(20)){
+            return "Which level needs a second look.";
+        }
+        if (!watch.read(13, start + minutes(10)) || watch.level_text(7) !=
+            "Level 13 of 20 after 10m 0s (this level: 10m 0s, 7 knock-outs so far). At this pace at least 1h 10m to go."
+        ){
+            return "A new level: " + watch.level_text(7);
+        }
+        //  Back at the last save it is level 12 again: no new level, also when it is 13 again.
+        watch.went_back();
+        if (watch.read(12, start + minutes(20)) || watch.read(13, start + minutes(30)) || !watch.stop_reason(start + minutes(54)).empty()){
+            return "Levels after a reset.";
+        }
+        if (watch.stop_reason(start + minutes(55)) != "there was no new level for 45m 0s"){
+            return "No new level: " + watch.stop_reason(start + minutes(55));
+        }
+        {
+            //  A high level takes long, but there are knock-outs. The same number again is no win.
+            StoryTrainingWatch slow = watch;
+            slow.won(5, start + minutes(50));
+            slow.won(5, start + minutes(80));
+            if (!slow.stop_reason(start + minutes(94)).empty() || slow.stop_reason(start + minutes(95)).empty()){
+                return "A slow level with knock-outs.";
+            }
+            StoryTrainingSettings long_settings;
+            StoryTrainingWatch never(90, long_settings, start);
+            never.won(1000, start + minutes(359));
+            if (!never.stop_reason(start + minutes(359)).empty() || never.stop_reason(start + minutes(360)).empty()){
+                return "Knock-outs, but never a level.";
+            }
+        }
+        for (size_t c = 0; c < 4; c++){
+            watch.not_read();
+        }
+        if (!watch.stop_reason(start + minutes(31)).empty() || !watch.time_to_read(start + minutes(31))){
+            return "Four times not read.";
+        }
+        watch.not_read();
+        if (watch.stop_reason(start + minutes(31)).empty()){
+            return "Five times not read.";
+        }
+        if (!watch.read(14, start + minutes(32)) || !watch.stop_reason(start + minutes(33)).empty()){
+            return "Read again.";
+        }
+        for (size_t c = 0; c < 6; c++){
+            watch.went_back();
+        }
+        if (watch.stop_reason(start + minutes(33)).empty()){
+            return "Six times back to the last save.";
+        }
+        watch.read(20, start + minutes(199));
+        if (!watch.reached() || !watch.stop_reason(start + minutes(199)).empty() || watch.stop_reason(start + minutes(200)).empty()){
+            return "The end.";
+        }
+        return true;
+    }
+};
+
+class Test_StoryEvolution : public UnitTest{
+public:
+    Test_StoryEvolution() : UnitTest("PokemonSV::AutoStory - a training lets the starter evolve") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        {
+            StoryEvolution evolution({36, 16}, 3, 2);
+            if (evolution.due() || evolution.read(13, false) || evolution.due() || evolution.read(14, false) || evolution.due()){
+                return "Long before it.";
+            }
+            if (evolution.read(15, false) || !evolution.due() || evolution.round_done(1) || evolution.read(15, true) || !evolution.due()){
+                return "One level before it.";
+            }
+            if (!evolution.read(16, true) || evolution.due()){
+                return "It evolved.";
+            }
+            if (evolution.read(17, true) || evolution.read(34, false) || evolution.due() || evolution.read(35, false) || !evolution.due()){
+                return "The second one.";
+            }
+            if (evolution.round_done(1) || evolution.round_done(2) || !evolution.round_done(1) || evolution.due() || evolution.round_done(0)){
+                return "When it gives up.";
+            }
+        }
+        {
+            //  Nothing to battle there, or it loses.
+            StoryEvolution evolution({16, 36}, 30, 6);
+            evolution.read(15, false);
+            if (evolution.round_done(0) || evolution.round_done(3) || evolution.lost() || evolution.lost() || !evolution.lost() || evolution.due()){
+                return "Rounds without a win.";
+            }
+        }
+        {
+            //  Let's Go went past the level.
+            StoryEvolution evolution({16, 36}, 3, 2);
+            if (evolution.read(14, false) || evolution.read(16, false) || !evolution.due() || !evolution.read(17, true) || evolution.due()){
+                return "Past the level.";
+            }
+        }
+        for (int level : {16, 17, 36, 40}){
+            StoryEvolution evolution({16, 36}, 3, 2);
+            if (evolution.read(level, false) || evolution.due() != (level == 16 || level == 36)){
+                return "It starts at level " + std::to_string(level) + ".";
+            }
+        }
+        return true;
+    }
+};
+
+class Test_StoryTrainingPlaces : public UnitTest{
+public:
+    Test_StoryTrainingPlaces() : UnitTest("PokemonSV::AutoStory - the training places") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        size_t last_checkpoint = 0;
+        for (const StoryTrainingPlace& place : story_training_places()){
+            if (place.checkpoint <= last_checkpoint || story_training_place(place.checkpoint) != &place){
+                return place.name + ": its checkpoint.";
+            }
+            last_checkpoint = place.checkpoint;
+            if (place.lowest_level < 1 || place.highest_level <= place.lowest_level || !place.go_there || place.walks.empty()){
+                return place.name;
+            }
+            for (const StoryTrainingWalk& walk : place.walks){
+                size_t steps = 0;
+                for (const StoryTrainingLeg& leg : walk.legs){
+                    steps += leg.steps;
+                    if (leg.north < 0 || leg.north >= 2 * PI){
+                        return place.name + ": a direction.";
+                    }
+                }
+                if (steps == 0){
+                    return place.name + ": a walk without battles.";
+                }
+            }
+        }
+        return story_training_place(0) == nullptr;
+    }
+};
+
+}
+
+void add_tests_StoryTraining(UnitTestDatabase& database){
+    database.add<Test_StoryTrainingWatch>();
+    database.add<Test_StoryEvolution>();
+    database.add<Test_StoryTrainingPlaces>();
+}
+
+
+}
+}
+}

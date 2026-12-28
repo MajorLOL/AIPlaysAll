@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -547,13 +548,20 @@ size_t CandyUser::open_party(){
         }
         const ImageFloatBox menu_cursor = *menu->screen.cursor;
 
-        pbf_press_button(m_context, BUTTON_A, 160ms, 240ms);
-        std::optional<Seen> party = look(std::chrono::seconds(5), [&](const CandyScreen& screen){
-            if (screen.message){
-                return std::chrono::milliseconds(200);
-            }
-            return screen.cursor && !is_same_place(*screen.cursor, menu_cursor) ? std::chrono::milliseconds(400) : REFUSE;
-        });
+        //  The party stands to the left of the items. If the cursor is there already, then this
+        //  item has no menu.
+        std::optional<Seen> party;
+        if (menu_cursor.x < m_list_x - 0.03){
+            party = std::move(menu);
+        }else{
+            pbf_press_button(m_context, BUTTON_A, 160ms, 240ms);
+            party = look(std::chrono::seconds(5), [&](const CandyScreen& screen){
+                if (screen.message){
+                    return std::chrono::milliseconds(200);
+                }
+                return screen.cursor && !is_same_place(*screen.cursor, menu_cursor) ? std::chrono::milliseconds(400) : REFUSE;
+            });
+        }
         if (!party){
             m_stream.log("The party did not open.", COLOR_ORANGE);
             continue;

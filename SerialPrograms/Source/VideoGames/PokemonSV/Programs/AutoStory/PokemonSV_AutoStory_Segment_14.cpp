@@ -244,11 +244,11 @@ void checkpoint_30(
         confirm_titan_battle(env, context);
 
         env.console.log("Battle Bombirdier Titan phase 1.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::BOMBIRDIER_1, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 30, {CallbackEnum::BATTLE});
         // round 2 of battle 
         env.console.log("Battle Bombirdier Titan phase 2.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::BOMBIRDIER_2, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
         // get ride upgrade
         mash_button_till_overworld(env.console, context, BUTTON_A);
 

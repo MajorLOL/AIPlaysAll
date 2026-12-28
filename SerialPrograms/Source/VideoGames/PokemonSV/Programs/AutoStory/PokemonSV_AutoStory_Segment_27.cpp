@@ -120,7 +120,7 @@ void checkpoint_65(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 
         move_from_glaseado_mountain_to_casseroya_watchtower3(env, context, attempt_number);
 
-        move_from_casseroya_watchtower3_to_dondozo_titan(env, context);
+        move_from_casseroya_watchtower3_to_dondozo_titan(env, context, stats);
         
     }); 
 }
@@ -129,7 +129,7 @@ void checkpoint_66(SingleSwitchProgramEnvironment& env, ProControllerContext& co
     checkpoint_reattempt_loop(env, context, notif_status_update, notif_error_recoverable, stats, checkpoint_text,
     [&](size_t attempt_number){
         context.wait_for_all_requests();
-        move_from_dondozo_titan_phase1_to_phase2(env, context);
+        move_from_dondozo_titan_phase1_to_phase2(env, context, stats);
         
     }); 
 }
@@ -211,7 +211,7 @@ void move_from_glaseado_mountain_to_casseroya_watchtower3(SingleSwitchProgramEnv
 }
 
 
-void move_from_casseroya_watchtower3_to_dondozo_titan(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+void move_from_casseroya_watchtower3_to_dondozo_titan(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AutoStoryStats& stats){
     context.wait_for_all_requests();
     fly_to_overlapping_flypoint(env.program_info(), env.console, context); 
     
@@ -262,12 +262,12 @@ void move_from_casseroya_watchtower3_to_dondozo_titan(SingleSwitchProgramEnviron
     confirm_titan_battle(env, context);
 
     env.console.log("Battle Dondozo/Tatsugiri Titan phase 1.");
-    run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_OVERWORLD);
+    run_story_battle(env.console, context, stats.m_team, StoryBattle::DONDOZO_1, BattleStopCondition::STOP_OVERWORLD);
 
 
 }
 
-void move_from_dondozo_titan_phase1_to_phase2(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+void move_from_dondozo_titan_phase1_to_phase2(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AutoStoryStats& stats){
     context.wait_for_all_requests();
     
     // marker 1      x=0.832292, y=0.54537
@@ -309,11 +309,11 @@ void move_from_dondozo_titan_phase1_to_phase2(SingleSwitchProgramEnvironment& en
     confirm_titan_battle(env, context);
     
     env.console.log("Battle Dondozo/Tatsugiri Titan phase 2.");
-    run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+    run_story_battle(env.console, context, stats.m_team, StoryBattle::DONDOZO_2, BattleStopCondition::STOP_DIALOG);
     clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE});
     
     env.console.log("Battle Dondozo/Tatsugiri Titan phase 3.");
-    run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
+    run_story_battle(env.console, context, stats.m_team, StoryBattle::TATSUGIRI, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
     mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
 }

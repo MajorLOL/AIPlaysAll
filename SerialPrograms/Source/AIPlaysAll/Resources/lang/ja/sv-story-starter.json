@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll：スカーレット・バイオレットのAuto Storyが、最初のポケモンでメインストーリーを進める。",
+ "<b>Go on with the Main Story: (experimental)</b><br>After the tutorial the program flies to the west of Mesagoza by itself and plays the main story too, so the whole story takes one run. Off: it stops after the tutorial.": "<b>続けてメインストーリーを進める：（実験的）</b><br>チュートリアルが終わると、プログラムが自動でテーブルシティの西側へ飛び、メインストーリーも進めます。ストーリー全体が1回の実行で終わります。オフ：チュートリアルが終わると停止します。",
+ "<b>Team for the Main Story:</b><br>Your starter is trained on the way, and the program chooses a move for each opponent. The Gardevoir you train yourself, and it wins with its first move.": "<b>メインストーリーで使うポケモン：</b><br>最初のポケモン（My starter）は途中で自動的に育てられ、相手ごとにプログラムがわざを選びます。サーナイト（Gardevoir）は自分で育てておくポケモンで、1番目のわざで勝ちます。",
+ "<b>Extra Levels:</b><br>Train your starter so many levels higher than planned, at each place where it trains. For when it keeps losing.": "<b>追加レベル：</b><br>レベル上げをするそれぞれの場所で、最初のポケモンを予定よりこのレベル数だけ高く育てます。何度も負けるときに使ってください。",
+ "Your starter has to be the first Pokémon of your party, and the right one has to be chosen at \"Starter Pokémon\". Keep at least one other Pokémon with it. The program trains it at eight places in the story, heals it at the Pokémon Centers and sets its moves. The training takes an estimated 15 to 40 hours in all, on top of the story. Sprigatito needs the most.": "最初のポケモンは手持ちの先頭に入れ、「最初のポケモン」で正しいものを選んでおいてください。ほかのポケモンも1匹以上、手持ちに入れておいてください。プログラムはストーリーの途中の8か所でレベルを上げ、ポケモンセンターで回復し、わざを整えます。レベル上げには、ストーリーとは別に、合計で約15～40時間（推定）かかります。最も時間がかかるのはニャオハ（Sprigatito）です。"
+}

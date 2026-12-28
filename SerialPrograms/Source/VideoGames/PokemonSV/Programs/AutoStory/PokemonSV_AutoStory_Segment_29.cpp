@@ -171,15 +171,15 @@ void checkpoint_72(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
 
         env.console.log("Battle trainer 1 in the Gym challenge.");
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::MONTENEVERA_TRAINER_1, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
         
         env.console.log("Battle trainer 2 in the Gym challenge.");
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::MONTENEVERA_TRAINER_2, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
 
         env.console.log("Battle MC Sledge in the Gym challenge.");
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::MONTENEVERA_TRAINER_3, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::OVERWORLD});
 
     });  
@@ -206,7 +206,7 @@ void checkpoint_73(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         //  AIPlaysAll: This checkpoint only passes if the battle was seen, and not lost.
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 120, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
         env.console.log("Battle Ghost Gym leader.");
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::RYME, BattleStopCondition::STOP_DIALOG);
         //  There is a dialog in the middle of the battle too.
         mash_button_till_overworld(env.console, context, BUTTON_A, 420);
 

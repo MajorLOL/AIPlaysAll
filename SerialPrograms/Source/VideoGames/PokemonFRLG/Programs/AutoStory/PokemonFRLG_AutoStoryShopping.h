@@ -51,11 +51,14 @@ size_t mart_money_above(size_t money, int keep);
 //  game (menu_helpers.c AdjustQuantityAccordingToDPadInput): UP +1, past
 //  the most round to 1; DOWN -1, below 1 round to the most; RIGHT +10,
 //  stopping at the most; LEFT -10, stopping at 1.
-//  With `target` the most: one DOWN, which the game takes to the most
-//  whatever the money is. Otherwise the fewest presses that never go round
-//  or stop at an end, so that a most lower than `most` (the money read too
-//  high) ends below `target`, never above it.
-std::string mart_quantity_presses(int target, int most);
+//  The fewest presses that never go round or stop at an end, so that the money
+//  read wrong never buys more than `target`: read too high (a most lower than
+//  `most`) ends below it, read too low still ends at it.
+//  `all_the_money`: as many as the money allows are wanted. Then, with
+//  `target` the most: one DOWN, which the game takes to the most whatever the
+//  money is. Never for a wanted number: 5 POKE BALLs with 1087 read and about
+//  8700 there were about 43 (a tester's Spanish FireRed, 28 Dec 2026).
+std::string mart_quantity_presses(int target, int most, bool all_the_money);
 
 //  Where `presses` take the quantity from 1, the most being `most`.
 int mart_quantity_after(const std::string& presses, int most);
@@ -63,6 +66,11 @@ int mart_quantity_after(const std::string& presses, int most);
 //  How many a purchase bought, from the money before and after it; -1 if
 //  the two don't fit a purchase of 0 to `asked` at `price`.
 int mart_bought(size_t before, size_t after, int price, int asked);
+
+//  How many to buy in a second purchase, after one that was to buy `asked`
+//  and bought `bought` (as mart_bought() gives it): the rest, as far as the
+//  `money` that is left allows. 0 if all were bought, or if it isn't known.
+int mart_missing(size_t money, int price, int asked, int bought);
 
 
 //  Registers the unit tests of the above.
