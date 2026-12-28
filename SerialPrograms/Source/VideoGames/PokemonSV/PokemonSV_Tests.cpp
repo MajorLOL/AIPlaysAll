@@ -10,6 +10,7 @@
 #include "Inference/Boxes/PokemonSV_BoxEggDetector.h"
 #include "Inference/Boxes/PokemonSV_BoxInfoReader.h"
 #include "Inference/Map/PokemonSV_MapDetector.h"
+#include "Inference/Overworld/PokemonSV_DirectionDetector.h"
 #include "Inference/Overworld/PokemonSV_OverworldDetector.h"
 #include "Inference/Picnics/PokemonSV_PicnicDetector.h"
 #include "Inference/Battles/PokemonSV_NormalBattleMenus.h"
@@ -84,6 +85,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_OutbreakFinder(database);
     add_tests_ShinyHuntMassOutbreak(database);
     add_tests_OverworldDetector(database);
+    add_tests_DirectionDetector(database);
     add_tests_PicnicDetector(database);
     add_tests_SandwichIngredientDetector(database);
     add_tests_SandwichPlateDetector(database);

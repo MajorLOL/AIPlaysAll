@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: 朱／紫的 Auto Story 会自行关闭 Switch 的时间同步。",
+ "<b>Pre-check: Ensure time unsynced:</b><br>This is to ensure the Switch has time unsynced from the internet, so it can be changed. If it is synced, the program turns that off. This is run prior to the main story.": "<b>预先检查：确保时间未同步：</b><br>确保 Switch 的时间没有与互联网同步，这样才能更改时间。如果已同步，程序会将其关闭。此检查在主线剧情之前运行。"
+}

@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Auto Story für Karmesin und Purpur schaltet die Zeitsynchronisierung der Switch selbst aus.",
+ "<b>Pre-check: Ensure time unsynced:</b><br>This is to ensure the Switch has time unsynced from the internet, so it can be changed. If it is synced, the program turns that off. This is run prior to the main story.": "<b>Vorprüfung: Zeit nicht synchronisiert:</b><br>Damit ist die Zeit der Switch nicht mit dem Internet synchronisiert und kann geändert werden. Ist die Synchronisierung an, schaltet das Programm sie aus. Läuft vor der Hauptgeschichte."
+}
