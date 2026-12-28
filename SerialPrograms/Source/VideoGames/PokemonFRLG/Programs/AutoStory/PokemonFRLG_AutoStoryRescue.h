@@ -526,6 +526,10 @@ std::vector<std::string> test_places_on_runs(size_t& runs);
 //  of the boxes and a team member in front of the party.
 std::vector<std::string> test_training_slots(size_t& boxes, size_t& members);
 
+//  For the test: the fossil that "Automatic" takes, for a start at every step of
+//  the three stories. What is wrong, a line each; "starts": how many there are.
+std::vector<std::string> test_automatic_fossil(size_t& starts);
+
 
 }
 }

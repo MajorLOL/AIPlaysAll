@@ -887,6 +887,31 @@ public:
 
 
 
+//  "Fossil at Mt. Moon" on Automatic: the DOME FOSSIL with Squirtle too since 28
+//  December 2026, and a game that took its fossil before goes on with that one.
+class Test_AutomaticFossil : public UnitTest{
+public:
+    Test_AutomaticFossil()
+        : UnitTest("PokemonFRLG::AutoStory the fossil of Mt. Moon by the starter, or the one the game took")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        size_t starts = 0;
+        std::string failures;
+        for (const std::string& line : test_automatic_fossil(starts)){
+            failures += line + "; ";
+        }
+        if (starts < 1000){
+            failures += "only " + std::to_string(starts) + " starts";
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
+
 //  A video that stood still while the player walked on: the longest time
 //  between two pictures, and how old the last one is.
 class Test_VideoGap : public UnitTest{
@@ -1154,6 +1179,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_RefusedMoves>();
     database.add<Test_PlacesOnRuns>();
     database.add<Test_TrainingSlots>();
+    database.add<Test_AutomaticFossil>();
     database.add<Test_VideoGap>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
