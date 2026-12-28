@@ -11,16 +11,11 @@
 #include <memory>
 #include <random>
 #include <thread>
-#include <QByteArray>
 #include <QDate>
-#include <QFile>
 #include <QImage>
 #include <QRegularExpression>
-#include <QSoundEffect>
 #include <QString>
 #include <QStringList>
-#include <QTemporaryDir>
-#include <QUrl>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
@@ -37,6 +32,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "ComputerPrograms/ComputerProgram.h"
 #include "AIPlaysAll_3DSLink.h"
+#include "AIPlaysAll_ShortSounds.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_PokemonDS.h"
 
@@ -561,85 +557,44 @@ std::unique_ptr<ComputerProgramInstance> SeedFinder_Descriptor::make_instance() 
 //  Timed Start
 //
 
-//  A short tone, as a .wav file.
-QByteArray tone(double hertz, int msec){
-    constexpr int RATE = 44100;
-    const int samples = RATE * msec / 1000;
-    QByteArray data;
-    const auto number = [&](uint32_t value, int bytes){
-        for (int c = 0; c < bytes; c++){
-            data.append((char)(value >> (8 * c) & 0xff));
-        }
-    };
-    data.append("RIFF");
-    number((uint32_t)(36 + 2 * samples), 4);
-    data.append("WAVEfmt ");
-    number(16, 4);
-    number(1, 2);               //  PCM, one channel, 16 bits.
-    number(1, 2);
-    number(RATE, 4);
-    number(RATE * 2, 4);
-    number(2, 2);
-    number(16, 2);
-    data.append("data");
-    number((uint32_t)(2 * samples), 4);
+//  A short tone.
+std::vector<float> tone(double hertz, int msec){
+    const int samples = ShortSounds::RATE * msec / 1000;
+    std::vector<float> ret;
     for (int c = 0; c < samples; c++){
         //  The end fades, or it clicks. The beginning is what counts: at once.
-        const double fade = std::min(1., (samples - c) / (0.01 * RATE));
-        const double value = 0.5 * fade * sin(2 * 3.14159265358979 * hertz * c / RATE);
-        number((uint32_t)(uint16_t)(int16_t)lround(value * 32767), 2);
+        const double fade = std::min(1., (samples - c) / (0.01 * ShortSounds::RATE));
+        ret.push_back((float)(0.5 * fade * sin(2 * 3.14159265358979 * hertz * c / ShortSounds::RATE)));
     }
-    return data;
+    return ret;
 }
 
-//  Beeps, through the speakers of the computer. The sounds live on the main
-//  thread.
+//  Beeps, through the speakers of the computer. Those are opened on the main
+//  thread, but a beep does not wait for it: a busy window does not delay it.
 class Beeper{
-    struct Sounds{
-        QTemporaryDir folder;
-        std::unique_ptr<QSoundEffect> ready;
-        std::unique_ptr<QSoundEffect> now;
-    };
-
 public:
     Beeper()
-        : m_sounds(std::make_shared<Sounds>())
+        : m_sounds(std::make_shared<ShortSounds>(std::vector<std::vector<float>>{tone(660, 70), tone(1320, 180)}))
+        , m_speakers(std::make_shared<std::unique_ptr<Speakers>>())
     {
-        queue_on_main_thread([sounds = m_sounds]{
-            const auto load = [&](const char* name, double hertz, int msec){
-                const QString path = sounds->folder.filePath(name);
-                QFile file(path);
-                if (file.open(QIODevice::WriteOnly)){
-                    file.write(tone(hertz, msec));
-                    file.close();
-                }
-                auto sound = std::make_unique<QSoundEffect>();
-                sound->setSource(QUrl::fromLocalFile(path));
-                return sound;
-            };
-            sounds->ready = load("ready.wav", 660, 70);
-            sounds->now = load("now.wav", 1320, 180);
+        queue_on_main_thread([sounds = m_sounds, speakers = m_speakers]{
+            *speakers = std::make_unique<Speakers>(sounds);
         });
     }
     ~Beeper(){
         //  Not on this thread.
-        queue_on_main_thread([sounds = std::move(m_sounds)]{
-            sounds->ready.reset();
-            sounds->now.reset();
+        queue_on_main_thread([speakers = std::move(m_speakers)]{
+            speakers->reset();
         });
     }
 
     void beep(bool now){
-        queue_on_main_thread([sounds = m_sounds, now]{
-            QSoundEffect* const sound = now ? sounds->now.get() : sounds->ready.get();
-            if (sound != nullptr){
-                sound->play();
-            }
-        });
+        m_sounds->play(now ? 1 : 0);
     }
 
 private:
-    std::shared_ptr<Sounds> m_sounds;
+    std::shared_ptr<ShortSounds> m_sounds;
+    std::shared_ptr<std::unique_ptr<Speakers>> m_speakers;
 };
 
 enum class TimedGame{
@@ -1221,8 +1176,9 @@ public:
         check(buttons && buttons->size() == 2 && (*buttons)[0].button == "START" && (*buttons)[1].at == 8.5 && (*buttons)[1].button == "A", "buttons");
         check(parse_buttons("") && parse_buttons("")->empty() && !parse_buttons("START 6") && !parse_buttons("6 JUMP"), "wrong buttons");
 
-        const QByteArray sound = tone(660, 70);
-        check(sound.startsWith("RIFF") && sound.size() == 44 + 2 * 3087, "a tone");
+        const std::vector<float> sound = tone(660, 70);
+        const auto [low, high] = std::minmax_element(sound.begin(), sound.end());
+        check(sound.size() == 3087 && *low < -0.49 && *low >= -0.5 && *high > 0.49 && *high <= 0.5, "a tone");
 
         if (failures.empty()){
             return true;

@@ -11,17 +11,13 @@
 #include <mutex>
 #include <QApplication>
 #include <QDateTime>
-#include <QFile>
 #include <QFontMetrics>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QScreen>
-#include <QSoundEffect>
-#include <QTemporaryDir>
 #include <QTimer>
-#include <QUrl>
 #include <QWidget>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
@@ -35,6 +31,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_PcAlert.h"
+#include "AIPlaysAll_ShortSounds.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -134,16 +131,10 @@ std::vector<Note> tune(Kind kind){
     return {};
 }
 
-//  As a .wav file: one channel, 16 bits.
-QByteArray wav_of(const std::vector<Note>& notes){
-    constexpr int RATE = 44100;
+std::vector<float> sound_of(const std::vector<Note>& notes){
+    constexpr int RATE = ShortSounds::RATE;
     constexpr double PI = 3.14159265358979;
-    QByteArray sound;
-    const auto number = [](QByteArray& to, uint32_t value, int bytes){
-        for (int c = 0; c < bytes; c++){
-            to.append((char)(value >> (8 * c) & 0xff));
-        }
-    };
+    std::vector<float> sound;
     for (const Note& note : notes){
         const int samples = RATE / 1000 * note.msec;
         for (int c = 0; c < samples; c++){
@@ -151,23 +142,10 @@ QByteArray wav_of(const std::vector<Note>& notes){
             const double at = (double)c / samples;
             const double loud = std::min({1.0, c / (0.004 * RATE), (samples - c) / (0.01 * RATE)}) * std::exp(-3 * at);
             const double angle = 2 * PI * note.hertz * c / RATE;
-            const double value = 0.55 * loud * (std::sin(angle) + 0.25 * std::sin(2 * angle));
-            number(sound, (uint32_t)(uint16_t)(int16_t)std::lround(value * 32767), 2);
+            sound.push_back((float)(0.55 * loud * (std::sin(angle) + 0.25 * std::sin(2 * angle))));
         }
     }
-    QByteArray file("RIFF");
-    number(file, (uint32_t)(36 + sound.size()), 4);
-    file.append("WAVEfmt ");
-    number(file, 16, 4);
-    number(file, 1, 2);
-    number(file, 1, 2);
-    number(file, RATE, 4);
-    number(file, RATE * 2, 4);
-    number(file, 2, 2);
-    number(file, 16, 2);
-    file.append("data");
-    number(file, (uint32_t)sound.size(), 4);
-    return file + sound;
+    return sound;
 }
 
 
@@ -383,8 +361,12 @@ public:
         //  A widget has to go before the application does.
         connect(&app, &QCoreApplication::aboutToQuit, this, [this]{
             m_card.reset();
-            m_sounds.clear();
+            m_speakers.reset();
         });
+        //  Longer than any tune, also when the speakers have to wake up first.
+        m_quiet.setSingleShot(true);
+        m_quiet.setInterval(5000);
+        m_quiet.callOnTimeout(this, [this]{ m_speakers.reset(); });
     }
 
     void give(const Alert& alert, bool card, int volume){
@@ -397,31 +379,16 @@ public:
             blink_taskbar();
         }
         if (volume > 0){
-            play(alert.kind, volume);
+            const auto sounds = std::make_shared<ShortSounds>(std::vector<std::vector<float>>{sound_of(tune(alert.kind))});
+            sounds->play(0, (uint8_t)std::min(volume, 100));
+            m_speakers = std::make_unique<Speakers>(sounds);
+            m_quiet.start();
         }
     }
 
 private:
-    void play(Kind kind, int volume){
-        std::unique_ptr<QSoundEffect>& sound = m_sounds[kind];
-        if (sound == nullptr){
-            const QString path = m_folder.filePath(QString::number((int)kind) + ".wav");
-            QFile file(path);
-            if (!file.open(QIODevice::WriteOnly)){
-                return;
-            }
-            file.write(wav_of(tune(kind)));
-            file.close();
-            sound = std::make_unique<QSoundEffect>();
-            sound->setSource(QUrl::fromLocalFile(path));
-        }
-        sound->setVolume((float)volume / 100);
-        sound->play();
-    }
-
-private:
-    QTemporaryDir m_folder;
-    std::map<Kind, std::unique_ptr<QSoundEffect>> m_sounds;
+    std::unique_ptr<Speakers> m_speakers;
+    QTimer m_quiet;
     std::unique_ptr<Card> m_card;
 };
 
@@ -548,8 +515,9 @@ public:
 
         const Kind kinds[] = {Kind::FOUND, Kind::FINISHED, Kind::FAILED, Kind::ATTENTION};
         for (Kind kind : kinds){
-            const QByteArray wav = wav_of(tune(kind));
-            check(wav.startsWith("RIFF") && wav.size() > 44 + 2 * 44100 / 4, "a sound");
+            const std::vector<float> sound = sound_of(tune(kind));
+            const auto [low, high] = std::minmax_element(sound.begin(), sound.end());
+            check(sound.size() > 44100 / 4 && *low < -0.3 && *low >= -1 && *high > 0.3 && *high <= 1, "a sound");
         }
 
         if (failures.empty()){

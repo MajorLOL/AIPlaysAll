@@ -1414,7 +1414,8 @@ Not counted in the table above.
 
 ## Messages with a sound on this computer (27 December 2026)
 
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PcAlert.cpp`, `AIPlaysAll_PcAlert.h` (the card, the sounds, the settings and the unit test)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PcAlert.cpp`, `AIPlaysAll_PcAlert.h` (the card, the tunes, the settings and the unit test)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShortSounds.cpp`, `AIPlaysAll_ShortSounds.h` (28 December 2026: short sounds without Qt's `QSoundEffect`, also for the beeps of `AIPlaysAll_PokemonDS.cpp`)
 - M `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp` (`send_raw_notification()`: a message that pings)
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Discord.cpp`, `AIPlaysAll_Discord.h` (the end of a program and AIPlaysAll's own messages; `this_installation()` for others)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (`PC_ALERTS`), `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SettingsSearch.cpp` (its group)
