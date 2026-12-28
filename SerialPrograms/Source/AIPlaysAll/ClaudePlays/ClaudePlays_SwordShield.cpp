@@ -81,6 +81,12 @@ struct Look{
 
 Look look_at(VideoOverlay& overlay, const ImageViewRGB32& frame){
     Look ret;
+    //  The choices of a new game first: the grey bar below them can look like a
+    //  text box, and all of it like a white fade on a card with a high contrast.
+    const SwSh::StoryNewGameScreen new_game = SwSh::read_new_game_screen(frame);
+    if (new_game.language || new_game.look || new_game.confirm_yes){
+        return ret;
+    }
     //  Before the battles: the main menu can look like a list of Pokemon to
     //  their reader, and white ground around the player like a text box.
     const SwSh::StoryScreen screen = SwSh::read_story_screen(frame);

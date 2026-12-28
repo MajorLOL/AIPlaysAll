@@ -186,7 +186,7 @@ void add_tests_SwordShield(UnitTestDatabase& database){
         {"RetrieveEggArrowFinder/macOS_bright/Take_Egg_True.png", Shows::QUESTION, false},
         {"AutoStoryScreens/menus/save-prompt.jpg", Shows::OTHER, false},
         {"AutoStoryScreens/menus/saving.jpg", Shows::OTHER, false},
-        {"AutoStoryScreens/menus/new_game_confirm.jpg", Shows::TEXT, false},
+        {"AutoStoryScreens/menus/new_game_confirm.jpg", Shows::OTHER, false},
 
         //  Menus.
         {"AutoStoryScreens/menus/main-menu.jpg", Shows::MAIN_MENU, false},
