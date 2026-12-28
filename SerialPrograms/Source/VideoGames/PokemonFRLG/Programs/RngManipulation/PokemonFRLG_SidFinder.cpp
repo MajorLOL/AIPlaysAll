@@ -9,6 +9,7 @@
 #include <optional>
 #include <set>
 #include "Common/Cpp/Exceptions.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -23,6 +24,7 @@
 #include "PokemonFRLG_RngNavigation.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
 #include "PokemonFRLG_RngTargetSearch.h"
+#include "PokemonFRLG_SidHelper.h"
 #include "PokemonFRLG_SidSearch.h"
 #include "PokemonFRLG_SidFinder.h"
 
@@ -38,7 +40,8 @@ SidFinder_Descriptor::SidFinder_Descriptor()
         "PokemonFRLG:SidFinder",
         STRING_POKEMON + " FRLG", "SID Finder",
         "Programs/PokemonFRLG/SidFinder.html",
-        "Find the Secret ID of the save you already have, from one shiny that you caught in it.",
+        "Find the Secret ID of the save you already have, from one shiny that you caught in it. "
+        "Or that of a friend, from a shiny that they caught and traded to you.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,
@@ -69,8 +72,9 @@ SidFinder::SidFinder()
     : HOW_TO(
         "<b>What you need:</b><br>A shiny that you caught in this save, as the last one in your party. "
         "Stand still in the game with no menu open."
-        "<br>It must not have battled since you caught it. A shiny from an egg or a trade does not work. "
-        "Raikou, Entei and Suicune do not work either."
+        "<br>It must not have battled since you caught it. A shiny from an egg does not work. "
+        "Raikou, Entei and Suicune do not work either. A shiny from a trade gives the SID of the trainer who "
+        "caught it, not yours."
         "<br>The higher its level, the more its stats tell. Below level 70 you usually need some Rare Candies: "
         "about 10 to 15 for level 5, 5 to 10 for level 20, 3 for level 50."
         "<br>Save the game before you start. The program itself does not save: reset the game afterwards and you have "
@@ -78,6 +82,16 @@ SidFinder::SidFinder()
         "<br>Always 8 SIDs give exactly the same shinies. The program shows the likeliest of the 8: use that one in "
         "the other RNG programs."
         "<br>Not tested on a console yet."
+    )
+    , OF_A_FRIEND(
+        "<b>The SID of a friend:</b><br>A friend who wants to know their own SID can trade you a shiny that they caught "
+        "in their own FireRed or LeafGreen and that has not battled. It keeps the Trainer ID of your friend, so the SID "
+        "that comes out is your friend's."
+        "<br>Do the trade yourselves; the program does not trade. The shiny comes in the place of the Pokémon that you "
+        "gave: move it to the end of your party and save. The Rare Candies come out of your bag."
+        "<br>Below, choose the friend's SID, and choose where your friend got the shiny. Ask if it hatched from an egg: "
+        "the game does not show that of a traded Pokémon, and the SIDs would be wrong."
+        "<br>Afterwards, reset the game and trade the shiny back. A second shiny must be from the same friend."
     )
     , WITHOUT_SHINY(
         "<b>No such shiny?</b><br>The game itself can show the SID with a box name code, a known glitch. That takes a "
@@ -99,6 +113,16 @@ SidFinder::SidFinder()
         },
         LockMode::LOCK_WHILE_RUNNING,
         true
+    )
+    , WHOSE_SID(
+        "<b>Whose SID:</b><br>"
+        "The program also looks at your Trainer Card, and stops when the shiny is not from the trainer you chose.",
+        {
+            {WhoseSid::PLAYER,  "player",   "Mine: I caught the shiny in this save"},
+            {WhoseSid::FRIEND,  "friend",   "A friend's: they caught the shiny and traded it to me"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        WhoseSid::PLAYER
     )
     , ORIGIN(
         "<b>Where the shiny comes from:</b>",
@@ -132,10 +156,12 @@ SidFinder::SidFinder()
     })
 {
     PA_ADD_STATIC(HOW_TO);
+    PA_ADD_STATIC(OF_A_FRIEND);
     PA_ADD_STATIC(WITHOUT_SHINY);
     PA_ADD_OPTION(SIDS_DISPLAY);
     PA_ADD_OPTION(SHINY_DISPLAY);
     PA_ADD_OPTION(LANGUAGE);
+    PA_ADD_OPTION(WHOSE_SID);
     PA_ADD_OPTION(ORIGIN);
     PA_ADD_OPTION(MAX_RARE_CANDIES);
     PA_ADD_OPTION(EARLIER_SIDS);
@@ -173,6 +199,30 @@ struct ShinySummary{
             && experience == other.experience;
     }
 };
+
+//  The Trainer ID of the player, from the Trainer Card. It only tells who caught the shiny, so go
+//  on without it when it can't be read. Starts anywhere and ends in the overworld.
+//  Do this after a summary was read and before the first Rare Candy: the START menu has SAVE right
+//  below the player, and in the place of the player as long as there is no Pokedex.
+std::optional<uint16_t> read_player_id(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, Language language
+){
+    pbf_mash_button(context, BUTTON_B, 5000ms); // return to overworld
+    std::optional<uint16_t> tid;
+    try{
+        navigate_to_trainer_card(env, context, SelectionArrowPositionStartMenu::TRAINER);
+        tid = read_tid(env, context, language);
+    }catch (OperationFailedException&){
+        env.log(
+            "Your Trainer Card could not be read, so the program can't check who caught the shiny. "
+            "Compare the Trainer ID that it shows with the one on the Trainer Card.",
+            COLOR_RED
+        );
+    }
+    pbf_mash_button(context, BUTTON_B, 5000ms); // return to overworld
+    context.wait_for_all_requests();
+    return tid;
+}
 
 //  Read both pages of the summary once. Starts on page 1 and ends on page 2.
 //  Returns std::nullopt if something could not be read.
@@ -349,6 +399,7 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     SidFinder_Descriptor::Stats& stats = env.current_stats<SidFinder_Descriptor::Stats>();
     ConsoleHandle& console = env.console;
     const Language language = LANGUAGE;
+    const bool of_a_friend = WHOSE_SID == WhoseSid::FRIEND;
 
     std::set<uint16_t> earlier_sids;
     if (const std::string text = EARLIER_SIDS; text.find_first_not_of(" \t\r\n") != std::string::npos){
@@ -387,6 +438,24 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             "with which its level starts. The effort values of a battle change its stats, so they don't give the SID. "
             "Take a shiny that has not battled, or see \"No such shiny?\" on the page of this program. If its summary shows another level or other experience points than "
             "these, the program read them wrong: check the option Game Language, and that the picture is sharp."
+        );
+    }
+
+    const std::optional<uint16_t> player_id = read_player_id(env, context, language);
+    if (player_id && (*player_id != shiny.tid) != of_a_friend){
+        const std::string ids =
+            "The Trainer ID on its summary is " + std::to_string(shiny.tid) +
+            ", and the one on your Trainer Card is " + std::to_string(*player_id) + ". ";
+        throw UserSetupError(
+            console,
+            (of_a_friend
+                ? "You caught this shiny yourself, so it does not give the SID of a friend. " + ids +
+                  "For your own SID, set the option Whose SID to yours."
+                : "Another trainer caught this shiny, so it does not give your SID. " + ids +
+                  "Take a shiny that you caught in this save. For the SID of the friend who traded it to you, set the "
+                  "option Whose SID to the friend's.") +
+            " If one of these numbers is not what the game shows, check that Game Language is the language of the game, "
+            "and that the picture is sharp."
         );
     }
 
@@ -498,19 +567,22 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         throw UserSetupError(
             console,
             earlier_sids.empty()
-                ? "No SID fits this shiny. Check the option Where the shiny comes from. It can also be a shiny from an egg or "
-                  "a trade, or one that battled or got vitamins before it got Rare Candies: those can't be used."
-                : "None of the SIDs from the earlier shiny fits this one. Both must be caught in this save, and neither may "
+                ? "No SID fits this shiny. Check the option Where the shiny comes from. It can also be a shiny from an egg, "
+                  "or one that battled or got vitamins before it got Rare Candies: those can't be used."
+                : "None of the SIDs from the earlier shiny fits this one. Both must be caught in the same save, and neither may "
                   "have battled. Check the option Where the shiny comes from, or empty the list to use this shiny alone."
         );
     }
 
+    const std::string trainer = of_a_friend
+        ? " of your friend (Trainer ID " + std::to_string(shiny.tid) + ")"
+        : "";
     if (result.sids.size() == 1){
         const std::string sid = std::to_string(result.sids[0].sid);
-        console.log("The SID is " + sid + ", or one of the 7 others that give the same shinies.", COLOR_BLUE);
+        console.log("The SID" + trainer + " is " + sid + ", or one of the 7 others that give the same shinies.", COLOR_BLUE);
     }else{
         console.log(
-            std::to_string(result.sids.size()) + " SIDs fit, the likeliest one is first. " +
+            std::to_string(result.sids.size()) + " SIDs" + trainer + " fit, the likeliest one is first. " +
             (all_ivs_known(known.ivs) ? "A second shiny leaves fewer." : "More Rare Candies or a second shiny leave fewer."),
             COLOR_BLUE
         );
@@ -526,7 +598,7 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         messages.resize(MAX_MESSAGES);
         messages.emplace_back("And more", std::to_string(more));
     }
-    send_program_notification(env, NOTIFICATION_SIDS, COLOR_BLUE, "Possible SIDs:", messages, "");
+    send_program_notification(env, NOTIFICATION_SIDS, COLOR_BLUE, "Possible SIDs" + trainer + ":", messages, "");
 
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
     GO_HOME_WHEN_DONE.run_end_of_program(context);
