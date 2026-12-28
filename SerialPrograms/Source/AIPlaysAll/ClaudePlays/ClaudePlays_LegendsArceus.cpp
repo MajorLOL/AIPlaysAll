@@ -173,9 +173,11 @@ int selected_move(const ImageViewRGB32& frame){
 
 bool item_in_hand(const ImageViewRGB32& frame){
     //  An item has its number on a cream band, a Pokemon its level on a dark
-    //  one.
+    //  one. The cream one is (205, 204, 178) on a card with true colors, and
+    //  down to (169, 166, 149) on the ones that make it darker; the dark one
+    //  stays below 115 in red.
     const ImageStats band = image_stats(extract_box_reference(frame, ImageFloatBox(0.849, 0.884, 0.010, 0.012)));
-    return band.average.r > 200 && band.average.g > 200 && band.average.b > 150 &&
+    return band.average.r > 150 && band.average.g > 150 && band.average.b > 135 &&
         band.average.r > band.average.b && band.stddev.sum() < 60;
 }
 
