@@ -92,6 +92,7 @@ struct State{
     SameScreen same_screen;
     Opening opening;
     bool grunt_left = false;            //  (only in C++) a battle with Team GO Rocket did not work out, and the map was not seen since: the same grunt
+    bool fight_left = false;            //  ... the same, also when the phone gave no answer: the page after a lost fight can still be there
     std::optional<double> away_since;   //  away['since']: since when it has not been on the map, the catch screen or a stop
 };
 

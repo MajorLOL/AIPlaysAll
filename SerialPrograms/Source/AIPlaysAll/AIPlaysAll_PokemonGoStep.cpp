@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <stdexcept>
 #include "AIPlaysAll_PokemonGoCards.h"
+#include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoThrow.h"
 #include "AIPlaysAll_PokemonGoSight.h"
@@ -295,8 +296,9 @@ double step(Host& host, Map::State& map, State& state){
         map.rotation.fired.reset();
         map.rotation.armed.reset();
     }
-    if (state.grunt_left && (name == "mapScreen" || host.on_map(img))){
+    if (state.fight_left && (name == "mapScreen" || host.on_map(img))){
         state.grunt_left = false;
+        state.fight_left = false;
     }
     state.health.ok = is_home(name);
     if (state.same_screen.name.has_value() && *state.same_screen.name == name){
@@ -396,7 +398,11 @@ double step(Host& host, Map::State& map, State& state){
     const bool filters = host.setting("sight_filters", false);
     const bool fights = host.setting("rocket_fight", true);
     bool no_fight = fights && filters && (map.storage_full || host.wall() < map.rocket_rest_until);
-    if ((name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))) && fights && !no_fight && !state.grunt_left){
+    //  (the page after a lost fight, when the battle did not get away from it: see below)
+    const auto lost_done = [&]{
+        return state.fight_left ? Rocket::lost_done(img, host.ocr_lines(img, 100, 2150, 0.6)) : std::nullopt;
+    };
+    if ((name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))) && fights && !no_fight && !state.grunt_left && !lost_done().has_value()){
         host.log("Team GO Rocket at the stop - battling");
         host.save_picture("g_rocket.png", img);
         //  Where the tap was that brought this grunt (after the spin of a PokéStop the last tap is forgotten).
@@ -435,7 +441,8 @@ double step(Host& host, Map::State& map, State& state){
             img = host.unlock_game(host.screenshot());
             seen = host.screen_class(img);
             name = seen.second < Catch::TH_CLASS ? QString("onbekend") : seen.first;
-            state.grunt_left = !broken && name != "mapScreen" && !host.on_map(img);
+            state.fight_left = name != "mapScreen" && !host.on_map(img);
+            state.grunt_left = !broken && state.fight_left;
         }else{
             if (last.kind.has_value() && *last.kind == "stop"){     //  (it went wrong: leave that stop alone for a while)
                 const Point xy = *last.xy;
@@ -443,6 +450,21 @@ double step(Host& host, Map::State& map, State& state){
             }
             name = host.screen_class(host.screenshot()).first;
         }
+    }
+    //  The page after a lost fight is still there.  Its green button is REMATCH, and what is done below with a screen that is not known taps such a button
+    //  (28 December 2026, 18:22:54: three fainted Pokémon, and the game was started again).
+    if (const std::optional<Rocket::LostDone> done = lost_done()){
+        const bool back = state.same_screen.count % 2 != 0;
+        host.log(QString("the page after the lost fight with Team GO Rocket is still there - %1, never REMATCH").arg(back ? "BACK" : "DONE"));
+        if (back){
+            host.back();
+        }else{
+            host.tap(done->x, done->y);
+        }
+        last.kind.reset();
+        last.xy.reset();
+        last.alt.reset();
+        return 3;
     }
     if (name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))){
         if (no_fight){

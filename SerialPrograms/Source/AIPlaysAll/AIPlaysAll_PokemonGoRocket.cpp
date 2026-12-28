@@ -95,6 +95,27 @@ QString text_of(const Nav::Lines& lines){
     return texts.join(' ').toUpper();
 }
 
+//  How much of a piece of the picture (x0, y0, x1, y1 in fractions of it) has the colour that `wanted` takes (hue, saturation and brightness of OpenCV).
+template <typename Wanted>
+double share_of(const cv::Mat& shot, const std::array<double, 4>& piece, const Wanted& wanted){
+    const cv::Point from((int)(piece[0] * shot.cols), (int)(piece[1] * shot.rows));
+    const cv::Point to((int)(piece[2] * shot.cols), (int)(piece[3] * shot.rows));
+    const cv::Rect part = cv::Rect(from, to) & cv::Rect(0, 0, shot.cols, shot.rows);
+    if (part.empty()){
+        return 0;
+    }
+    cv::Mat hsv;
+    cv::cvtColor(shot(part), hsv, cv::COLOR_BGR2HSV);
+    int count = 0;
+    for (int y = 0; y < hsv.rows; y++){
+        const cv::Vec3b* row = hsv.ptr<cv::Vec3b>(y);
+        for (int x = 0; x < hsv.cols; x++){
+            count += wanted(row[x][0], row[x][1], row[x][2]) ? 1 : 0;
+        }
+    }
+    return (double)count / part.area();
+}
+
 //  _canvas(img, x, y): a place on the picture as a place on the canvas.
 void tap_canvas(Host& host, const cv::Mat& img, double x, double y){
     host.tap((int)(x * CANVAS_W / img.cols), (int)(y * CANVAS_H / img.rows));
@@ -177,10 +198,54 @@ bool is_team_page(const QString& text){
     return text.contains("USE THIS PARTY") || text.contains("RECOMMENDED") || text.contains("CHOOSE YOUR PARTY");
 }
 
+bool lost_page(const cv::Mat& shot){
+    if (shot.empty()){
+        return false;
+    }
+    const auto green = [](int hue, int saturation, int brightness){ return 50 <= hue && hue <= 95 && saturation >= 60 && brightness >= 150; };
+    const auto white = [](int, int saturation, int brightness){ return saturation < 60 && brightness >= 170; };
+    const auto dark = [](int, int, int brightness){ return brightness < 110; };
+    //  (measured from its left to its right end: hue 59 to 83, saturation 82 to 201, brightness 218 to 203; its letters and round ends take a tenth)
+    if (share_of(shot, REMATCH_BOX, green) < 0.7){
+        return false;
+    }
+    const double letters = share_of(shot, LOST_DONE_BOX, white);
+    const double y0 = LOST_DONE_BOX[1];
+    const double y1 = LOST_DONE_BOX[3];
+    return 0.1 <= letters && letters <= 0.8 && share_of(shot, {0.30, 0.765, 0.70, 0.810}, dark) >= 0.85        //  between the two ...
+        && share_of(shot, {0.30, y0, 0.42, y1}, dark) >= 0.85 && share_of(shot, {0.58, y0, 0.70, y1}, dark) >= 0.85;        //  ... and beside DONE
+}
+
+std::optional<LostDone> lost_done(const cv::Mat& shot, const Nav::Lines& lines){
+    const QString text = text_of(lines);
+    if (shot.empty() || text.contains("CANCEL") || text.contains("SUMMARY")){
+        return std::nullopt;
+    }
+    //  (alone: what the one in front of you says after the fight can have that word in it)
+    static const QRegularExpression no_letter("[^A-Z]");
+    for (const Nav::Line& line : lines){
+        if (line.text.toUpper().remove(no_letter) != "DONE"){
+            continue;
+        }
+        for (const Nav::Word& word : line.words){
+            if (word.text.toUpper().contains("DONE")){
+                return LostDone{(int)((double)word.x * CANVAS_W / shot.cols), (int)((double)word.y * CANVAS_H / shot.rows), true};
+            }
+        }
+    }
+    if (lost_page(shot)){
+        return LostDone{(int)(LOST_DONE_X * CANVAS_W), (int)(LOST_DONE_Y * CANVAS_H), false};
+    }
+    return std::nullopt;
+}
+
 
 QString rocket_battle(Host& host){
     bool picked = false;
     bool fought = false;
+    bool lost = false;                                      //  the page after a lost fight was seen ...
+    int lost_looks = 0;                                     //  ... so many looks at it, its DONE not read ...
+    int done_taps = 0;                                      //  ... and so many taps on that DONE
     int unknown = 0;
     int used = 0;                                           //  taps on the green USE THIS PARTY
     int party_looks = 0;                                    //  looks at the team page and its list, when their buttons are seen
@@ -208,6 +273,10 @@ QString rocket_battle(Host& host){
         const int h = shot.rows;
         const int w = shot.cols;
         if (host.on_map(shot)){
+            if (lost){
+                host.log("rocket: the fight was lost - back on the map");
+                return "failed";
+            }
             host.log("rocket: back on the map");
             return "map";
         }
@@ -265,6 +334,25 @@ QString rocket_battle(Host& host){
         const std::optional<Vision::Button> green = team ? green_button(shot, USE_X) : list ? green_button(shot, DONE_X) : std::nullopt;
         if (team && fought){                                //  (after a lost fight: a second one would go the same way)
             return give_up("a party is asked for again after the fight - no second fight, leaving");
+        }
+        //  The page after a lost fight.  28 December 2026, 18:20:39 to 18:23:13: it was not known, so 25 blind taps went to an empty place of it, the step
+        //  tapped its green REMATCH, three fainted Pokémon stood there, and the game was started again.
+        if (const std::optional<LostDone> done = fought && !team && !list ? lost_done(shot, lines) : std::nullopt){
+            if (!done->read && lost_looks < LOST_LOOKS){    //  (it can be read a look later)
+                lost_looks++;
+            }else if (done_taps >= DONE_TRIES){
+                host.log("rocket: the fight was lost, and DONE does not close its page - stopping");
+                return "failed";
+            }else{
+                if (!lost){
+                    host.log(QString("rocket: the fight was lost - DONE%1, never REMATCH (the Pokémon have fainted)").arg(done->read ? "" : " by its place"));
+                }
+                lost = true;
+                done_taps++;
+                host.tap(done->x, done->y);
+            }
+            host.sleep(LOOK_EVERY);
+            continue;
         }
         if ((green.has_value() || picker || opening) && ++party_looks > PARTY_LOOKS){
             return give_up(QString("the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS));

@@ -26,6 +26,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoRocketParty.h"
@@ -498,6 +499,147 @@ int run_storage_checks(QStringList& report){
 }
 
 
+//  ---- the pretend game with a lost fight: GOOD EFFORT! over your own trainer, and then the page with REMATCH and DONE
+//  (28 December 2026: the places and the colours of that page on a real phone.  DONE is to be tapped, never REMATCH.)
+
+class LostGame : public Pretend::Game, public Rocket::Host{
+public:
+    enum class Page{FIGHT, EFFORT, LOST, SPEECH, TEAM, OTHER, POKEMON};
+    Page page = Page::FIGHT;
+    Page after_done = Page::POKEMON;                    //  what DONE brings; POKEMON: the map
+    Page after_fight = Page::EFFORT;
+    bool read = true;                                   //  the reader gives DONE (REMATCH it never gives)
+    bool closes = true;                                 //  DONE does something
+    int late = 0;                                       //  so many pictures of the page without the letters of DONE: they still come
+    int fights = 0;                                     //  what happened
+    int rematches = 0;
+    int dones = 0;
+    int others = 0;                                     //  taps on the page beside its two buttons
+    double fought_at = 0;                               //  when the fight was over
+
+    cv::Mat picture() override{
+        if (page == Page::EFFORT && t > fought_at + 5){
+            page = Page::LOST;
+        }
+        if (page == Page::LOST){
+            return Pretend::lost_fight(late-- <= 0);
+        }
+        cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3, cv::Scalar(128, 101, 59));
+        if (page == Page::EFFORT){
+            cv::putText(img, "GOOD EFFORT!", cv::Point(138, 1183), cv::FONT_HERSHEY_SIMPLEX, 6, cv::Scalar(255, 255, 255), 30, cv::LINE_AA);
+        }else if (page == Page::OTHER){                 //  (a page that nobody has seen: a green button at the same place, and no DONE)
+            cv::rectangle(img, box(0.300, 0.950, 0.050, 0.945), cv::Scalar(248, 253, 248), cv::FILLED);
+            green_pill(img, box(REMATCH_BOX[1], REMATCH_BOX[3], REMATCH_BOX[0], REMATCH_BOX[2]), "");
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        switch (page){
+        case Page::EFFORT:
+            return {line_of(0.503, {{"EFFORT!", 0.650}})};
+        case Page::LOST:
+            return read && late < 0 ? Nav::Lines{line_of(0.836, {{"DONE", 0.500}})} : Nav::Lines();
+        case Page::SPEECH:                              //  (its words are of this check: with the one that the button has)
+            return {line_of(0.727, {{"WE", 0.160}, {"ARE", 0.230}, {"DONE", 0.310}, {"HERE.", 0.400}})};
+        default:
+            return {};
+        }
+    }
+    void touch(int x, int y) override{
+        const cv::Point at(x, y);
+        if (page == Page::LOST){
+            if (Pretend::REMATCH_AT.contains(at)){
+                rematches++;
+                page = Page::TEAM;
+            }else if (box(0.810, 0.860, 0.400, 0.600).contains(at)){
+                dones++;
+                page = closes ? after_done : page;
+                map = closes && after_done == Page::POKEMON;
+            }else{
+                others++;
+            }
+        }else if (page == Page::SPEECH){
+            map = after_fight != Page::SPEECH;
+            page = Page::POKEMON;
+        }else if (page == Page::OTHER){
+            others++;
+            page = others >= 3 ? Page::POKEMON : page;
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{}
+    std::pair<QString, double> screen_class(const cv::Mat&) override{
+        return page == Page::POKEMON ? std::pair<QString, double>{"encounterScreen", 0.9} : std::pair<QString, double>{"onbekend", 0.0};
+    }
+    QString screen_state(const cv::Mat&) override{ return page == Page::FIGHT ? "fight" : "other"; }
+    void rocket_fight() override{
+        fights++;
+        t += 99;
+        fought_at = t;
+        page = after_fight;
+    }
+};
+
+int run_lost_checks(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto walk = [&](const QString& what, const std::function<void(LostGame&)>& set, const QString& result, const QString& why, const std::function<bool(const LostGame&)>& good){
+        LostGame game;
+        set(game);
+        const QString got = rocket_battle(game);
+        const Parts::Result part = Parts::rocket_result(got, game.fights > 0, game.told);
+        const double took = game.t - game.fought_at;
+        played++;
+        //  (Whatever is on the way: one fight, no rematch, and it does not take the two and a half minutes of 28 December 2026.)
+        if (got != result || part.why != why.toStdString() || game.fights != 1 || game.rematches > 0 || took > 40 || !good(game)){
+            report << QString("FAILED: Team GO Rocket, %1: the walk ends with '%2' (%3) %4 s after the fight, %5 on the map, %6 fights, %7 taps on REMATCH, %8 on DONE and "
+                              "%9 beside them: ").arg(what, got, QString::fromStdString(part.why)).arg(took, 0, 'f', 0).arg(game.map ? "" : "not").arg(game.fights)
+                .arg(game.rematches).arg(game.dones).arg(game.others) + game.told.mid(0, 12).join(" | ");
+            failed++;
+        }
+    };
+    using Page = LostGame::Page;
+    const QString lost = "the fight was lost";
+    const auto left = [](const LostGame& g){ return g.map && g.dones == 1 && g.others == 0; };
+    walk("a lost fight on a real phone", [](LostGame&){}, "failed", lost, left);
+    walk("a lost fight, and DONE is not read", [](LostGame& g){ g.read = false; }, "failed", lost, left);
+    walk("a lost fight, and DONE comes later than REMATCH", [](LostGame& g){ g.late = 2; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
+    walk("a lost fight, and DONE comes later and is not read", [](LostGame& g){ g.late = 2; g.read = false; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
+    walk("a lost fight, and something is said before the map", [](LostGame& g){ g.after_done = Page::SPEECH; }, "failed", lost, left);
+    //  Its DONE does nothing.
+    const auto stays = [](const LostGame& g){ return !g.map && g.page == Page::LOST && g.dones == DONE_TRIES; };
+    walk("a lost fight whose DONE does nothing", [](LostGame& g){ g.closes = false; }, "failed", "the fight was lost, and DONE did not close its page", stays);
+    walk("a lost fight whose DONE is not read and does nothing", [](LostGame& g){ g.closes = false; g.read = false; }, "failed",
+        "the fight was lost, and DONE did not close its page", stays);
+    //  Not lost: what is said can have that word, and a green button at that place without DONE under it is another page (tapped on as before).
+    const auto won = [&](const LostGame& g){ return g.dones == 0 && g.told.filter(lost).isEmpty(); };
+    walk("a won fight, and what is said has the word DONE", [](LostGame& g){ g.after_fight = Page::SPEECH; }, "catch", "", won);
+    walk("a won fight, and a page with a green button", [](LostGame& g){ g.after_fight = Page::OTHER; }, "catch", "", won);
+
+    const auto is = [&](const cv::Mat& shot, bool right, const char* what){
+        played++;
+        if (lost_page(shot) != right){
+            report << QString("FAILED: Team GO Rocket, the page after a lost fight by its picture: ") + what;
+            failed++;
+        }
+    };
+    is(Pretend::lost_fight(), true, "it is not known");
+    cv::Mat half;
+    cv::resize(Pretend::lost_fight(), half, cv::Size(), 0.5, 0.5, cv::INTER_AREA);
+    is(half, true, "it is not known on a smaller picture");
+    is(Pretend::lost_fight(false), false, "it is seen without DONE");
+    is(cv::Mat(), false, "it is seen on no picture");
+    is(PartyGame().picture(), false, "the team page is taken for it");
+    FullGame full;
+    for (const FullGame::Page page : {FullGame::Page::GRUNT, FullGame::Page::NOTICE, FullGame::Page::POKEMON}){
+        full.page = page;
+        is(full.picture(), false, "a page with another green button is taken for it");
+    }
+    report << QString("rocket: %1 checks of a lost fight, %2 went wrong").arg(played).arg(failed);
+    return failed;
+}
+
+
 //  ---- the pretend game where the best three against this Grunt are put in the party: what it says, the team page with the HP of the three, and the list
 //  with its search
 
@@ -815,7 +957,7 @@ int run_rocket_checks(const QString& golden, QStringList& report, bool stop_at_f
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = 0;
+    int failed = run_lost_checks(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();
