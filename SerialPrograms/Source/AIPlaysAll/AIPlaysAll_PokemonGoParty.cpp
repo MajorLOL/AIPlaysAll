@@ -113,7 +113,8 @@ QString folded(const QString& text){
 }
 
 //  The search field shows the name and the CP: "< PALKIA&CP4654 C)" is what the reader made of it on 28 December 2026 (the arrow and the cross are next
-//  to the field).  Every digit has to be there: with one less the list shows nothing either.
+//  to the field).  Every digit has to be there: with one less the list shows nothing either.  And nothing else is in the field: when the keyboard was not
+//  open yet for the keys that empty it, the last search is still there ("DIALGA&CP4100PALKIA&CP4654"), and the list shows nothing for the two of them.
 bool shows_search(const Nav::Lines& lines, const QString& name, int cp, int h, int search_y){
     std::vector<std::pair<int, QString>> words;
     for (const Nav::Line& line : lines){
@@ -132,7 +133,8 @@ bool shows_search(const Nav::Lines& lines, const QString& name, int cp, int h, i
     for (const QChar ch : folded(name)){
         want += QString(ch) + " ?";
     }
-    const QRegularExpression typed(want + ".? ?C ?P ?" + QString::number(cp) + "(?![0-9])");       //  (the & can be read as a letter)
+    //  (the & can be read as a letter, and the arrow and the cross as one or two)
+    const QRegularExpression typed("^(?:[A-Z0-9]{0,2} )*" + want + ".? ?C ?P ?" + QString::number(cp) + "[A-Z]{0,2}(?: [A-Z0-9]{0,2})*$");
     return typed.match(read.join(' ')).hasMatch();
 }
 

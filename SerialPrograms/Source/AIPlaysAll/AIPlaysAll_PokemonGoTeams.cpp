@@ -1793,6 +1793,18 @@ std::optional<Nav::PartyCard> party_card(
     }
 }
 
+//  An empty card says 'Select your Pokémon!' over its slots.  One that only has no CPs can be a party of the player whose CPs were not read, and that is not
+//  to be filled.
+bool asks_for_pokemon(const Nav::Line& line){
+    return like(Nav::plain(line.text), "SELECTYOURPOKEMON");
+}
+bool asks_for_pokemon(const Nav::Lines& lines, const Nav::PartyCard& card, int h){
+    return std::any_of(lines.begin(), lines.end(), [&](const Nav::Line& line){
+        const int below = line.y - card.y;
+        return below >= Nav::PARTY_CP_BELOW[0] * h && below <= Nav::PARTY_CP_BELOW[1] * h && asks_for_pokemon(line);
+    });
+}
+
 //  The tile of this CP in the list of the Pokémon.  `any`: a tile alone can have another number (the search was for the name and the CP: it is misread).
 std::optional<Nav::Spot> tile_of(const Nav::Lines& lines, int cp, int w, int h, int search_y, bool any){
     const std::vector<Party::Tile> tiles = Party::picker_tiles(lines, w, h, search_y);
@@ -1802,6 +1814,14 @@ std::optional<Nav::Spot> tile_of(const Nav::Lines& lines, int cp, int w, int h, 
         }
     }
     return any && tiles.size() == 1 ? std::optional<Nav::Spot>(tiles[0].at) : std::nullopt;
+}
+
+//  What is typed of a name to search for it: up to the first sign that the phone does not type.  The list shows no Farfetchd (type_text() leaves the ' of
+//  Farfetch'd out), and one that is there would be taken for one that is gone; the start of the name is enough.
+QString typed_name(const QString& name){
+    static const QRegularExpression rest("[^A-Za-z0-9 .:-].*$");
+    const QString start = QString(name).remove(rest).trimmed();
+    return start.isEmpty() ? name : start;
 }
 
 const int SEARCHES = 2;                 //  a search that shows no Pokémon and is not sure (Party::not_sure()) is done once more
@@ -1814,6 +1834,7 @@ Fill party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
     std::optional<std::pair<int, int>> field;           //  the search field: after the first search the word Search is not in it any more
     for (size_t i = 0; i < members.size(); i++){
         const QString& name = members[i].first;
+        const QString typed = typed_name(name);
         const int cp = members[i].second;
         const cv::Mat shot = host.screenshot();
         const Nav::Lines lines = host.ocr_lines(shot, 0, std::nullopt);
@@ -1823,6 +1844,18 @@ Fill party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
             field = {word->x, word->y};
         }else if (!field.has_value()){
             field = xy(shot, Nav::PICKER_SEARCH[0], h < 1.5 * w ? Nav::PICKER_SEARCH_WIDE : Nav::PICKER_SEARCH[1]);
+        }
+        //  The list closed by itself: no tap here, a slot of a party of the player can be where the search field or the tile was.
+        const auto closed = [&](const cv::Mat& screen, const Nav::Lines& on_it){
+            if (!on_party_tab(on_it, h)){
+                return false;
+            }
+            host.save_picture("g_party_search.png", screen);
+            host.log(QString("party: the list of the Pokémon closed before %1 CP %2 was chosen - see debug/g_party_search.png").arg(name).arg(cp));
+            return true;
+        };
+        if (closed(shot, lines)){
+            return Fill::FAILED;
         }
         cv::Mat res;
         Nav::Lines rl;
@@ -1834,15 +1867,18 @@ Fill party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
             }
             tap_at(host, *field);
             host.sleep(1.2);
-            party_clear_and_type(host, QString("%1&cp%2").arg(name).arg(cp));
+            party_clear_and_type(host, QString("%1&cp%2").arg(typed).arg(cp));
             host.shell({"shell", "input", "keyevent", "66"});
             res = Flow::settled(host, 2.0);
             rl = host.ocr_lines(res, 0, std::nullopt);
+            if (closed(res, rl)){
+                return Fill::FAILED;
+            }
             spot = tile_of(rl, cp, w, h, field->second, false);
             if (!spot.has_value()){
                 const Nav::Lines letters = host.ocr_lines(Party::letters_only(res), 0, std::nullopt);
                 spot = tile_of(letters, cp, w, h, field->second, true);
-                unsure = spot.has_value() ? QString() : Party::not_sure(res, {rl, letters}, name, cp, field->second);
+                unsure = spot.has_value() ? QString() : Party::not_sure(res, {rl, letters}, typed, cp, field->second);
             }
             if (beat){
                 beat();
@@ -2279,7 +2315,8 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                 std::optional<Nav::PartyCard> card = party_card(host, p.section, shot, lines, *sec, moved, [&](const Nav::PartyCard& c){
                     theirs = theirs || (c.cps.empty() && !Nav::is_own_party(c.name));
                     //  (without a name an empty one is that of the last try: there was no other one, else it was not filled)
-                    return attempt == 0 ? Nav::is_own_party(c.name) || (c.cps.empty() && unnamed.contains(p.section)) : holds(c) && (!ours || Nav::is_own_party(c.name));
+                    return attempt == 0 ? Nav::is_own_party(c.name) || (unnamed.contains(p.section) && c.cps.empty() && asks_for_pokemon(lines, c, h))
+                        : holds(c) && (!ours || Nav::is_own_party(c.name));
                 }, beat);
                 if (card.has_value() && attempt > 0){
                     for (const Nav::PartyCard& c : Nav::party_cards(lines, sec->top, sec->bottom, h, w)){
@@ -2314,6 +2351,12 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                     slot = Nav::slot_spots(card->y, w, h)[0];
                     tap_at(host, slot);
                 }else{
+                    if (unnamed.contains(p.section)){   //  (no second one)
+                        host.save_picture("g_party_tab.png", shot);
+                        host.log(QString("party: %1: the empty party of the last try is not found (%2) - see debug/g_party_tab.png").arg(p.section, reads_of(lines, 100)));
+                        lost = !on_party_tab(lines, h);
+                        break;
+                    }
                     if (!sec->ends){                    //  (27 December: seven empty parties of ours, one more on every run)
                         host.save_picture("g_party_tab.png", shot);
                         host.log(QString("party: %1: the end of the section is not found, so no new party (%2) - see debug/g_party_tab.png").arg(p.section, reads_of(lines, 100)));
@@ -2365,8 +2408,10 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                                 break;
                             }
                         }
-                        const std::optional<Nav::PartyCard> empty = party_card(host, p.section, nxt, nl, view, moved,
-                            [&](const Nav::PartyCard& c){ return c.cps.empty() && ours == Nav::is_own_party(c.name); }, beat);
+                        const std::optional<Nav::PartyCard> empty = party_card(host, p.section, nxt, nl, view, moved, [&](const Nav::PartyCard& c){
+                            const bool sure = ours || asks_for_pokemon(nl, c, h) || std::none_of(nl.begin(), nl.end(), [](const Nav::Line& line){ return asks_for_pokemon(line); });
+                            return c.cps.empty() && ours == Nav::is_own_party(c.name) && sure;
+                        }, beat);
                         if (!empty.has_value()){
                             host.save_picture("g_party_plus.png", nxt);
                             host.log(QString("party: %1: the + made no empty card (%2) - see debug/g_party_plus.png").arg(p.section, reads_of(nl, 100)));

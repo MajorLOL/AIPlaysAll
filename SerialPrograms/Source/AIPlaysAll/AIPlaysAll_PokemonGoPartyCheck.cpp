@@ -401,9 +401,14 @@ public:
     int typos = 0;                              //  so many searches lose their last digit
     bool counts = true;                         //  how many Pokémon the list shows is read
     QString blind;                              //  the reader sees nothing of the tile of this Pokémon
+    int late_keys = 0;                          //  so many searches do not empty the field first (the keyboard was not open yet)
+    bool says_empty = true;                     //  'Select your Pokémon!' on an empty card is read
+    QString blinks;                             //  the CPs on the cards are not read in the first look after this: "cancel" (of the list) or "plus"
     int remade = 0;                             //  the teams were made again this often
     int battle_teams = 0;                       //  ... and the team of the battles written
     double roll = 1.7;                          //  how much further than the finger a swipe rolls
+    int searches = -1;                          //  the list closes by itself at ENTER after so many searches (-1: never)
+    int strangers = 0;                          //  the list was opened for a party of the player
     int trash = 0;
     int wrong_plus = 0;                         //  a + of a section that no party was to be made in
     int opened = 0;                             //  how often the way from the map to this page was gone
@@ -525,9 +530,9 @@ public:
             const Card& card = sections[s.section].cards[(size_t)s.card];
             //  (what the reader made of these on 27 December: the pencil is a 7 or nothing, the trash can UI, UII or UNG)
             out.push_back(line_of({{card.name.toUpper().replace("AIP", "ALP"), 0.5}, {"7", PENCIL_X}, {s.card % 2 == 0 ? "UI" : "UNG", TRASH_X}}, s.y));
-            if (card.party.empty() && s.y + 0.067 < 0.99){
+            if (card.party.empty() && s.y + 0.067 < 0.99 && says_empty){
                 out.push_back(line_of({{"SELECT", 0.247}, {"YOUR", 0.349}, {"POKEMON!", 0.480}}, s.y + 0.067));
-            }else if (!card.party.empty() && s.y + 0.09 < 0.99){
+            }else if (!card.party.empty() && s.y + 0.09 < 0.99 && !m_blink){
                 std::vector<Said> numbers;
                 for (size_t i = 0; i < card.party.size(); i++){
                     numbers.push_back(Said{"CP", SLOT_X[i] - 0.05});
@@ -536,6 +541,7 @@ public:
                 out.push_back(line_of(numbers, s.y + 0.09));
             }
         }
+        m_blink = false;
         return out;
     }
     Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double threshold) override{
@@ -611,6 +617,7 @@ public:
                 dialog.clear();
             }else if (in(x, y, 0.848, 0.908, 0.15, 0.40)){
                 dialog.clear();
+                m_blink = blinks == "cancel";
             }
             return;
         }
@@ -628,6 +635,7 @@ public:
                     sections[s.section].cards.push_back(Card{"New Party", {}});
                     m_section = s.section;
                     m_card = (int)sections[s.section].cards.size() - 1;
+                    m_blink = blinks == "plus";
                     if (asks_name){
                         open_name();
                         m_new = true;
@@ -647,6 +655,8 @@ public:
                 if (in(x, y, s.y + SLOT_Y[0], s.y + SLOT_Y[1], slot - SLOT_HALF, slot + SLOT_HALF)){
                     m_section = s.section;
                     m_card = s.card;
+                    const Card& chosen = sections[s.section].cards[(size_t)s.card];
+                    strangers += !chosen.party.empty() && chosen.name != Nav::PARTY_NAME ? 1 : 0;
                     m_picked.clear();
                     m_field.clear();
                     m_typing = false;
@@ -680,8 +690,12 @@ public:
                 typos--;
                 m_field.chop(1);
             }
+        }else if (line.startsWith("input keyevent 123") && m_typing && dialog == "list" && !m_field.isEmpty() && late_keys > 0){
+            late_keys--;
         }else if (line.startsWith("input keyevent 123") && m_typing){
             m_field.chop(line.count(" 67"));
+        }else if (line == "input keyevent 66" && dialog == "list" && searches >= 0 && searches-- == 0){
+            dialog.clear();
         }else if (line == "input keyevent 66" && dialog == "name"){
             if (enter_closes){
                 name_done();
@@ -723,14 +737,11 @@ private:
     //  The list shows what is searched for ("Lapras&cp1489").
     std::vector<Pokemon> found() const{
         std::vector<Pokemon> out;
-        for (const Pokemon& p : owns){
-            if (m_field.isEmpty() || m_field.compare(QString("%1&cp%2").arg(p.name).arg(p.cp), Qt::CaseInsensitive) == 0){
-                out.push_back(p);
-            }
-        }
+        std::copy_if(owns.begin(), owns.end(), std::back_inserter(out), [&](const Pokemon& one){ return shows(m_field, one); });
         return out;
     }
     QString m_field;
+    bool m_blink = false;
     bool m_keys = false;
     bool m_typing = false;                      //  the field has the focus
     bool m_new = false;                         //  the name is that of a new party
@@ -1453,6 +1464,47 @@ int run_party_checks(QStringList& report){
               && !tab.told.filter("searching once more").isEmpty() && Teams::parties_due(tab) == (typos == 2),
               QString("a search that loses a digit %1 times (%2 made): %3").arg(typos).arg(made).arg(tab.told.join(" / ")));
     }
+    {   //  The keyboard comes late: what was typed for the first Pokémon stays in front of the second one, and that shows none.
+        Tab tab;
+        start(tab, big, {});
+        tab.late_keys = 1;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 2 && holds(tab, 0, great) && holds(tab, 2, master) && untouched(tab) && gone_ones(tab).isEmpty() && tab.remade == 0,
+              "a search behind the last one is taken for a Pokémon that is gone: " + gone_ones(tab).join("+") + ": " + tab.told.join(" / "));
+    }
+    {   //  A name with a sign that the phone cannot type (the ' of Farfetch'd): it is there all the same.
+        Tab tab;
+        start(tab, {big[0], scanned("Sirfetch'd", 4050), big[1], big[2]}, {});
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 2 && holds(tab, 2, {"Dialga", "Sirfetch'd", "Zacian"}) && untouched(tab) && gone_ones(tab).isEmpty(),
+              "a name that cannot be typed is taken for a Pokémon that is gone: " + gone_ones(tab).join("+") + ": " + tab.told.join(" / "));
+    }
+    for (const char* when : {"cancel", "plus"}){        //  The party of the player is still called New Party, and its CPs are not read when the empty one is looked for.
+        Tab tab;
+        start(tab, big, {"Dialga"});
+        tab.asks_name = false;
+        tab.blinks = when;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 2 && holds(tab, 2, {"Zacian", "Lugia", "Groudon"}) && untouched(tab), QString("a party of the player is filled after %1: %2").arg(when, tab.told.join(" / ")));
+    }
+    {   //  The empty one of the last try is not seen to be empty: it is left alone, and no second one is made.
+        Tab tab;
+        start(tab, big, {"Dialga"});
+        tab.asks_name = false;
+        tab.says_empty = false;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 1 && holds(tab, 0, great) && untouched(tab) && !tab.told.filter("the empty party of the last try is not found").isEmpty(),
+              "an empty party that is not found: " + tab.told.join(" / "));
+    }
+    for (const std::pair<int, double>& when : {std::pair(0, 1.0), std::pair(1, 1.7), std::pair(2, 2.0), std::pair(4, 1.7)}){
+        Tab tab;                                    //  The list closes by itself: where its search field was is a slot of a party of the player.
+        start(tab, big, {});
+        tab.searches = when.first;
+        tab.roll = when.second;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 1 && tab.strangers == 0 && untouched(tab) && gone_ones(tab).isEmpty(), QString("a list that closes after %1 searches: %2 made, the list opened %3 times for a party of the player: %4")
+            .arg(when.first).arg(made).arg(tab.strangers).arg(tab.told.join(" / ")));
+    }
     for (const bool counts : {true, false}){
         Tab tab;
         start(tab, big, {});
@@ -1513,6 +1565,8 @@ int run_party_checks(QStringList& report){
               && why(nothing, "PALKIA8CP 4654", "").isEmpty(), "an empty list is not sure: " + why(nothing, "< PALKIA&CP4654 C)", "Q (0)"));
         check(!why(nothing, "< PALKIA&CP465 C)", "Q (0)").isEmpty() && !why(nothing, "< PALKIA&CP46540 C)", "Q (0)").isEmpty() && !why(nothing, "< PALKI&CP4654 C)", "Q (0)").isEmpty()
               && !why(nothing, "Q SEARCH", "2342/2350").isEmpty(), "a search that was not typed is taken for an empty list");
+        check(!why(nothing, "< DIALGA&CP4100PALKIA&CP4654 C)", "Q (0)").isEmpty() && !why(nothing, "< DIALGA&CP4100 PALKIA&CP4654 C)", "Q (0)").isEmpty()
+              && !why(nothing, "< DIALPALKIA&CP4654 C)", "Q (0)").isEmpty(), "a search behind what is left of the last one is taken for an empty list");
         check(!why(one, "< PALKIA&CP4654 C)", "Q (1)").isEmpty() && !why(one, "< PALKIA&CP4654 C)", "").isEmpty() && !why(cv::Mat(), "< PALKIA&CP4654 C)", "").isEmpty(),
               "a list that is not empty is sure");
         check(not_sure(one, {look("PALKIA&CP4654", ""), fold_lines({{"Palkia", 4654}}, "PALKIA&CP4654")}, "Palkia", 4654, py(FOLD_FIELD)) == "it shows CP 4654", "a tile is not seen");
