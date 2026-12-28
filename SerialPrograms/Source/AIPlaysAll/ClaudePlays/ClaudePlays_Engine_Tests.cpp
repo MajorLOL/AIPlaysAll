@@ -302,6 +302,120 @@ public:
 };
 
 
+class Test_EngineLastAction : public UnitTest{
+public:
+    Test_EngineLastAction()
+        : UnitTest("AIPlaysAll::ClaudePlays Engine - after the last action the AI may still say whether the goal is reached")
+    {}
+
+    //  A host that sees by itself that the goal is not reached.
+    struct SeeingHost : public TestHost{
+        virtual std::string before_done(bool, uint64_t) override{ return "The battle is still on."; }
+    };
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Failures failures;
+        const std::string SAYS_REACHED = R"({"reached":true,"summary":"There."})";
+        const std::string SAYS_NOT = R"({"reached":false,"summary":"The door is shut."})";
+        const std::string LEFT = "call it now, and say whether the goal is reached.";
+        Limits limits;
+        limits.max_actions = 2;
+
+        //  The program's own conversation with an AI, and calls from another AI
+        //  program: the same.
+        for (const bool outside : {false, true}){
+            const std::string who = outside ? "from outside: " : "own: ";
+            const auto session = [&](TestHost& host, WrittenGame& game, WrittenAi& ai){
+                return outside
+                    ? serve_external(host, game, static_cast<CallsFromOutside&>(ai), limits, std::chrono::seconds(1))
+                    : play(host, game, ai, "A goal.", limits);
+            };
+            const auto pressed = [](const WrittenGame& game){
+                return std::count(game.did.begin(), game.did.end(), "press");
+            };
+
+            {
+                //  The last action was the one that reached it.
+                TestHost host;
+                host.checks = true;
+                WrittenGame game;
+                WrittenAi ai;
+                ai.calls("press");
+                ai.calls("press");
+                ai.calls("done", SAYS_REACHED);
+                const Ending ending = session(host, game, ai);
+                failures.check(
+                    ending.reached && !ending.unknown && ending.actions == 2 && ending.cause == Ending::Cause::ACTIONS &&
+                    holds(ending.summary, "The AI says the goal is reached. There."),
+                    who + "reached with the last action: " + ending.summary
+                );
+                failures.check(ai.results.size() >= 2 && holds(ai.results[1].text, LEFT), who + "it is told that done is left");
+            }
+            {
+                //  Not reached: its reason is in the summary.
+                TestHost host;
+                WrittenGame game;
+                WrittenAi ai;
+                ai.calls("press");
+                ai.calls("press");
+                ai.calls("done", SAYS_NOT);
+                const Ending ending = session(host, game, ai);
+                failures.check(
+                    !ending.reached && !ending.unknown && holds(ending.summary, "The door is shut."),
+                    who + "not reached: " + ending.summary
+                );
+            }
+            {
+                //  The host sees that it is not.
+                SeeingHost host;
+                WrittenGame game;
+                WrittenAi ai;
+                ai.calls("press");
+                ai.calls("press");
+                ai.calls("done", SAYS_REACHED);
+                const Ending ending = session(host, game, ai);
+                failures.check(
+                    !ending.reached && !ending.unknown && holds(ending.summary, "the program does not see that: The battle is still on."),
+                    who + "the host's word counts: " + ending.summary
+                );
+            }
+            {
+                //  It goes on instead: nothing is run any more, and it ends.
+                TestHost host;
+                WrittenGame game;
+                WrittenAi ai;
+                for (int c = 0; c < 4; c++){
+                    ai.calls("press");
+                }
+                const Ending ending = session(host, game, ai);
+                failures.check(
+                    pressed(game) == 2 && ending.actions == 2 && !ending.reached && ending.unknown == outside &&
+                    ending.summary.rfind("Stopped after 2 actions, the most this session may take.", 0) == 0,
+                    who + "it goes on: " + ending.summary + " (" + joined(game.did) + ")"
+                );
+            }
+        }
+        {
+            //  Another AI program sends several calls at once: "done" still counts.
+            TestHost host;
+            WrittenGame game;
+            WrittenAi ai;
+            for (int c = 0; c < 3; c++){
+                ai.calls("press");
+            }
+            ai.calls("done", SAYS_REACHED);
+            const Ending ending = serve_external(host, game, static_cast<CallsFromOutside&>(ai), limits, std::chrono::seconds(1));
+            failures.check(ending.reached && ending.actions == 2, "calls at once: " + ending.summary);
+            failures.check(
+                ai.results.size() == 4 && ai.results[2].is_error && holds(ai.results[2].text, "Only \"done\" is left"),
+                "the call after the last one is refused"
+            );
+        }
+        return failures.result();
+    }
+};
+
+
 
 //  A made-up emulator with a made-up game: the player is a white bar on a dark
 //  screen, that goes to the right while RIGHT is held, a pixel a frame, and
@@ -624,6 +738,7 @@ public:
 
 void add_tests_Engine(UnitTestDatabase& database){
     database.add<Test_EngineWords>();
+    database.add<Test_EngineLastAction>();
     database.add<Test_EngineStandsStill>();
 }
 
