@@ -71,6 +71,7 @@
 #include "PokemonFRLG_AutoStoryRescue.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryShort.h"
+#include "PokemonFRLG_AutoStoryShown.h"
 #include "PokemonFRLG_AutoStoryBirds.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
@@ -234,44 +235,6 @@ const IntegerEnumDropdownDatabase& segment_database(){
 
 std::string segment_name(const StorySegment& segment){
     return std::string(segment.id) + " (" + segment.title + ")";
-}
-
-//  What a step does, for the overlay on the stream. Many names are the
-//  route data's ("LabToViridianMart_1", "Heal at ViridianCity_PokemonCenter_1F"),
-//  not for viewers: only a name with spaces and without "_" is shown.
-std::string step_for_viewers(const StoryStep& step){
-    const std::string label = step.label == nullptr ? std::string() : std::string(step.label);
-    const bool readable = label.find(' ') != std::string::npos && label.find('_') == std::string::npos;
-    switch (step.type){
-    case StepType::WALK:
-    case StepType::WAIT:
-    case StepType::OSCILLATE:
-        return "On the way";
-    case StepType::SAVE:
-        return "Saving the game";
-    case StepType::HEAL:
-        return "Healing at the Pokemon Center";
-    case StepType::BATTLE:
-    case StepType::SCRIPTED_BATTLE:
-        return readable ? "Battle: " + label : "Battle";
-    case StepType::GRIND:
-        return "Training";
-    case StepType::CATCH:
-        return "Catching Pokemon";
-    case StepType::PUSH:
-        return "Pushing a boulder";
-    case StepType::TALK:
-    case StepType::TALK_YES:
-    case StepType::TALK_NO:
-        if (label.rfind("Pick up item", 0) == 0){
-            return "Picking up an item";
-        }
-        return readable ? label : "Talking";
-    case StepType::CUTSCENE:
-        return readable ? label : "Cutscene";
-    default:
-        return readable ? label : "";
-    }
 }
 
 }   //  namespace
@@ -1659,17 +1622,11 @@ void AutoStory::run_segment(
             std::to_string(segment.step_count) + ": " + label
         );
         AIPlaysAll::story_progress_step(i + 1, segment.step_count, step_for_viewers(step));
-        if (step.type == StepType::CUTSCENE){
-            //  The leader hands over the badge ("Boulder Badge + TM39"): the
-            //  battle is won. The stream shows the badge now, and its clip
-            //  holds the end of the battle, not the walk out of the gym
-            //  minutes later (the next part). Only the badge of this part:
-            //  the guards of Route 23 name badges that were had long ago.
-            const std::string badge = AIPlaysAll::badge_of_title(label);
-            if (!badge.empty() && badge == AIPlaysAll::badge_of_title(segment.title)){
-                AIPlaysAll::story_progress_badge(badge);
-            }
-        }
+        //  The leader hands over the badge ("Boulder Badge + TM39"): the
+        //  battle is won. The stream shows the badge now, and its clip
+        //  holds the end of the battle, not the walk out of the gym
+        //  minutes later (the next part).
+        AIPlaysAll::story_progress_badge(badge_won_in(segment, step));
         if (step.type != StepType::WALK && step.type != StepType::WAIT){
             //  Only right after the warp is the facing the game's.
             rt.arrived_by_warp = false;
@@ -4475,19 +4432,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  Where the program is, for the overlay on the stream
     //  (AIPlaysAll_StoryProgress.h): the part, the step, the last save and
     //  the badges. Without the chat the overlay is served for that alone.
-    //  The badges in the order of the story: the parts that win one.
-    std::vector<std::string> badge_names;
-    std::vector<size_t> badge_segments;
-    for (size_t i = 0; i < script.segment_count; i++){
-        const std::string badge = AIPlaysAll::badge_of_title(script.segments[i].title);
-        if (!badge.empty() && std::find(badge_names.begin(), badge_names.end(), badge) == badge_names.end()){
-            badge_names.push_back(badge);
-            badge_segments.push_back(i);
-        }
-    }
+    const StoryBadges badges = story_badges(script);
     AIPlaysAll::StoryProgressScope progress_scope(
         std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory",
-        badge_names
+        badges.names
     );
     //  The Twitch channel itself (AIPlaysAll_TwitchChannel.h): the category
     //  and title of the stream at the start, a marker and a clip at each
@@ -4541,7 +4489,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const bool first = !memory_start_checked;
         memory_start_checked = true;
         //  The count is only known when the story names all eight badges.
-        if (!snapshot->progress || badge_names.size() != 8){
+        if (!snapshot->progress || badges.names.size() != 8){
             return;
         }
         const size_t badges = (size_t)std::popcount((unsigned)snapshot->progress->badges);
@@ -5029,10 +4977,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         {
             //  The badges of the parts before this one.
-            size_t badges_had = 0;
-            while (badges_had < badge_segments.size() && badge_segments[badges_had] < current_segment){
-                badges_had++;
-            }
+            const size_t badges_had = badges.before(current_segment);
             AIPlaysAll::story_progress_part(
                 segment.chapter, segment.id, segment.title,
                 current_segment + 1, script.segment_count, badges_had

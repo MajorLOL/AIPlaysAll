@@ -6,7 +6,9 @@
 
 #include <iostream>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Kernels/Waterfill/Kernels_Waterfill_Session.h"
+#include "CommonFramework/Globals.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
@@ -497,13 +499,13 @@ MountState MountDetector::detect(const ImageViewRGB32& screen) const{
 
 #if 1
         candidates.add_button_crop(MountWyrdeerMatcherButtons    ::off().rmsd(cropped), MountState::WYRDEER_OFF);
-//        candidates.add_button_crop(MountBasculegionMatcherButtons::off().rmsd(cropped), MountState::URSALUNA_OFF);
-        candidates.add_button_crop(MountUrsalunaMatcherButtons   ::off().rmsd(cropped), MountState::BASCULEGION_OFF);
+        candidates.add_button_crop(MountUrsalunaMatcherButtons   ::off().rmsd(cropped), MountState::URSALUNA_OFF);
+//        candidates.add_button_crop(MountBasculegionMatcherButtons::off().rmsd(cropped), MountState::BASCULEGION_OFF);
         candidates.add_button_crop(MountSneaslerMatcherButtons   ::off().rmsd(cropped), MountState::SNEASLER_OFF);
         candidates.add_button_crop(MountBraviaryMatcherButtons   ::off().rmsd(cropped), MountState::BRAVIARY_OFF);
         candidates.add_button_crop(MountWyrdeerMatcherButtons    ::on().rmsd(cropped), MountState::WYRDEER_ON);
-        candidates.add_button_crop(MountBasculegionMatcherButtons::on().rmsd(cropped), MountState::URSALUNA_ON);
-        candidates.add_button_crop(MountUrsalunaMatcherButtons   ::on().rmsd(cropped), MountState::BASCULEGION_ON);
+        candidates.add_button_crop(MountUrsalunaMatcherButtons   ::on().rmsd(cropped), MountState::URSALUNA_ON);
+        candidates.add_button_crop(MountBasculegionMatcherButtons::on().rmsd(cropped), MountState::BASCULEGION_ON);
         candidates.add_button_crop(MountSneaslerMatcherButtons   ::on().rmsd(cropped), MountState::SNEASLER_ON);
         candidates.add_button_crop(MountBraviaryMatcherButtons   ::on().rmsd(cropped), MountState::BRAVIARY_ON);
 #endif
@@ -667,6 +669,65 @@ void make_mount_template(){
     }
 
     image.save("MountOn-Braviary-Template.png");
+}
+
+
+
+//  The game's own symbols (the pictures that the templates are made from), as
+//  a capture card with some noise shows them.
+class Test_MountDetector : public UnitTest{
+public:
+    Test_MountDetector(const std::string& symbol, MountState expected)
+        : UnitTest("PokemonLA::MountDetector - " + symbol)
+        , m_symbol(symbol)
+        , m_expected(expected)
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const ImageRGB32 symbol(RESOURCE_PATH() + "PokemonLA/Mounts/" + m_symbol + "-Original.png");
+        const MountDetector detector;
+        for (uint32_t noise : {0, 40, 80, 120}){
+            ImageRGB32 screen(1920, 1080);
+            screen.fill(0xff304040);
+            uint32_t random = 1;
+            for (size_t r = 0; r < symbol.height(); r++){
+                for (size_t c = 0; c < symbol.width(); c++){
+                    const Color pixel(symbol.pixel(c, r));
+                    const auto shown = [&](uint8_t value){
+                        random = random * 1103515245 + 12345;
+                        const int off = noise == 0 ? 0 : (int)((random >> 16) % noise) - (int)noise / 2;
+                        return (uint8_t)std::min(std::max((int)value + off, 0), 255);
+                    };
+                    const uint8_t red = shown(pixel.red());
+                    const uint8_t green = shown(pixel.green());
+                    const uint8_t blue = shown(pixel.blue());
+                    screen.pixel(1753 + c, 718 + r) = (uint32_t)Color(red, green, blue);
+                }
+            }
+            const MountState state = detector.detect(screen);
+            if (state != m_expected){
+                return m_symbol + " with noise " + std::to_string(noise) + " was read as " + MOUNT_STATE_STRINGS[(int)state];
+            }
+        }
+        return true;
+    }
+
+private:
+    std::string m_symbol;
+    MountState m_expected;
+};
+
+void add_tests_MountDetector(UnitTestDatabase& database){
+    database.add<Test_MountDetector>("MountOff-Wyrdeer", MountState::WYRDEER_OFF);
+    database.add<Test_MountDetector>("MountOn-Wyrdeer", MountState::WYRDEER_ON);
+    database.add<Test_MountDetector>("MountOff-Ursaluna", MountState::URSALUNA_OFF);
+    database.add<Test_MountDetector>("MountOn-Ursaluna", MountState::URSALUNA_ON);
+    database.add<Test_MountDetector>("MountOff-Basculegion", MountState::BASCULEGION_OFF);
+    database.add<Test_MountDetector>("MountOn-Basculegion", MountState::BASCULEGION_ON);
+    database.add<Test_MountDetector>("MountOff-Sneasler", MountState::SNEASLER_OFF);
+    database.add<Test_MountDetector>("MountOn-Sneasler", MountState::SNEASLER_ON);
+    database.add<Test_MountDetector>("MountOff-Braviary", MountState::BRAVIARY_OFF);
+    database.add<Test_MountDetector>("MountOn-Braviary", MountState::BRAVIARY_ON);
 }
 
 

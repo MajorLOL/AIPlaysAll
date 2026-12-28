@@ -19,6 +19,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
@@ -137,9 +138,13 @@ int chapter_of(const std::string& checkpoint_id){
     return std::atoi(checkpoint_id.c_str());
 }
 
-//  The overlay of a stream shows the checkpoint, its step and the badges. The last step that
-//  failed goes to "failed_step", for when the save cannot be loaded after it.
-void tell_steps(std::vector<StoryCheckpoint>& checkpoints, std::string& failed_step){
+//  The checkpoint that is played, for "What failed" (AIPlaysAll_PartCounts.h).
+using CheckpointGo = std::optional<AIPlaysAll::PartCounts::Go>;
+
+//  The overlay of a stream shows the checkpoint, its step and the badges, and "go" counts how each
+//  try at a checkpoint ends. The last step that failed goes to "failed_step", for when the save
+//  cannot be loaded after it.
+void tell_steps(std::vector<StoryCheckpoint>& checkpoints, std::string& failed_step, CheckpointGo& go){
     for (size_t index = 0; index < checkpoints.size(); index++){
         StoryCheckpoint& checkpoint = checkpoints[index];
         for (size_t c = 0; c < checkpoint.steps.size(); c++){
@@ -147,17 +152,36 @@ void tell_steps(std::vector<StoryCheckpoint>& checkpoints, std::string& failed_s
             step.run = [
                 id = checkpoint.id, title = checkpoint.title, number = index + 1, total = checkpoints.size(),
                 c, steps = checkpoint.steps.size(), doing = step_for_viewers(step.name),
-                &failed_step, run = std::move(step.run)
+                &failed_step, &go, run = std::move(step.run)
             ](StoryBackend& backend, RunState& state) mutable -> std::optional<StoryFailure>{
                 if (c == 0){
+                    go.emplace(std::format("{} {}", id, title));
                     AIPlaysAll::story_progress_part(chapter_of(id), id, title, number, total, badges_before(id));
                 }
                 AIPlaysAll::story_progress_step(c + 1, steps, doing);
-                std::optional<StoryFailure> failure = run(backend, state);
+                std::optional<StoryFailure> failure;
+                try{
+                    failure = run(backend, state);
+                }catch (OperationFailedException& e){
+                    if (go){
+                        go->failed(std::format("{}: {}", doing, e.message()));
+                        go.reset();
+                    }
+                    throw;
+                }
                 if (failure){
                     failed_step = std::format("{}, step {} {}: {}", id, c + 1, doing, *failure);
+                    //  (Not when the checkpoint goes on at a later step.)
+                    if (go && !failure->resume_at_action){
+                        go->failed(std::format("{}: {}", doing, *failure));
+                        go.reset();
+                    }
                 }else if (c + 1 == steps){
                     AIPlaysAll::story_progress_badge(badge_of(id));
+                    if (go){
+                        go->worked();
+                        go.reset();
+                    }
                 }
                 return failure;
             };
@@ -318,6 +342,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     ConsoleHandle& console = env.console;
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
+    AIPlaysAll::PartCounts::tells_its_parts();
     AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
 
     SwShConsoleBackend backend(console, context, GAME_LANGUAGE == StoryLanguage::ENGLISH);
@@ -329,8 +354,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         },
     };
     std::string failed_step;
+    CheckpointGo go;
     std::vector<StoryCheckpoint> checkpoints = load_swsh_story(hooks);
-    tell_steps(checkpoints, failed_step);
+    tell_steps(checkpoints, failed_step, go);
 
     if (const std::string missing = RANGE.missing_checkpoint(); !missing.empty()){
         throw UserSetupError(console, std::format("There is no checkpoint {}. Choose the start and end checkpoints again.", missing));
@@ -392,7 +418,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         return index;
     };
     auto save_after = [&](size_t index) -> std::optional<StoryFailure>{
-        return save_story(backend, [&, index]{
+        AIPlaysAll::PartCounts::Go saving("Saving the game");
+        const std::optional<StoryFailure> failure = save_story(backend, [&, index]{
             save_at = index + 1;
             if (index + 1 < checkpoints.size()){
                 RANGE.START_CHECKPOINT.set_by_index(index + 1);
@@ -406,6 +433,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             stats.saves++;
             env.update_stats();
         });
+        if (failure){
+            saving.failed(std::format("{}", *failure));
+        }else{
+            saving.worked();
+        }
+        return failure;
     };
     //  Back to the save, or to HOME for another new game. Returns the
     //  checkpoint that the game is at.

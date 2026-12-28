@@ -452,6 +452,7 @@ SwitchPi_Connection::Times quick(){
     times.retry = milliseconds(100);
     times.retry_unlikely = milliseconds(100);
     times.silence = PATIENCE;
+    times.goodbye = PATIENCE;
     return times;
 }
 
@@ -599,6 +600,36 @@ public:
             }
         }
         return "The page of the program can not close before the Pi answers.";
+    }
+};
+
+class Test_Goodbye : public UnitTest{
+public:
+    Test_Goodbye()
+        : UnitTest("AIPlaysAll::SwitchPi - connection - the Pi has heard the goodbye once it is closed")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        FakePi pi;
+        if (!pi.start()){
+            return NO_PORT;
+        }
+        //  A few times: it is about which of the two is first.
+        for (int attempt = 0; attempt < 5; attempt++){
+            {
+                SwitchPi_Connection connection(logger, pi.address(), TOKEN, quick());
+                if (!wait_until_true([&]{ return connection.is_ready(); })){
+                    return "It does not connect: " + connection.raw_status_text();
+                }
+                //  The Pi answers this while the page of the program closes.
+                connection.cancel_all();
+            }
+            const std::vector<std::string> lines = pi.lines();
+            if (lines != std::vector<std::string>{"|", "CANCEL", "BYE"}){
+                return "got " + joined(lines) + ", not [|, CANCEL, BYE]";
+            }
+            pi.forget();
+        }
+        return true;
     }
 };
 
@@ -980,6 +1011,7 @@ void add_tests_SwitchPi(UnitTestDatabase& database){
     database.add<Test_ComesLater>();
     database.add<Test_Silence>();
     database.add<Test_CloseEarly>();
+    database.add<Test_Goodbye>();
     database.add<Test_Program>();
     database.add<Test_FullLine>();
     database.add<Test_Lost>();

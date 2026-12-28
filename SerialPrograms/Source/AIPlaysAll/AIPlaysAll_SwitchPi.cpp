@@ -342,6 +342,13 @@ bool Talk::send(const std::string& line){
     }
     return true;
 }
+void Talk::say_goodbye(std::chrono::milliseconds timeout){
+    if (!send("BYE")){
+        return;
+    }
+    std::unique_lock<Mutex> lg(m_lock);
+    wait_for(lg, nullptr, timeout, [this]{ return m_closed.has_value(); });
+}
 std::optional<std::string> Talk::next_line(Cancellable* cancellable, std::chrono::milliseconds timeout){
     std::unique_lock<Mutex> lg(m_lock);
     wait_for(lg, cancellable, timeout, [this]{ return !m_lines.empty() || m_closed; });
@@ -447,7 +454,7 @@ Answer ask(ThreadPool& thread_pool, Cancellable* cancellable, const Address& add
         //  The Pi says this at once.
         const std::optional<std::string> line = talk.next_line(cancellable, ANSWER_TIMEOUT);
         answer.console = read_console(line.value_or("")).value_or(Console::STARTING);
-        talk.send("BYE");
+        talk.say_goodbye();
     }
     return answer;
 }

@@ -25,7 +25,10 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_StoryEngine.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -229,20 +232,64 @@ std::string failure_for_people(const CheckpointFailure& failed, const FailedStep
     return std::format("{}, step {} {}: {}", failed.checkpoint_id, step.number, step.name, step.failure);
 }
 
-//  Each step tells the stream's overlay what it does, and `failed` how it failed.
-void tell_steps(std::vector<StoryCheckpoint>& checkpoints, FailedStep& failed){
+//  The checkpoint that is played, for "What failed" (AIPlaysAll_PartCounts.h).
+using CheckpointGo = std::optional<AIPlaysAll::PartCounts::Go>;
+
+//  `failure` ended this try at the checkpoint `title`. A lost battle is bad luck, and the commentator
+//  of the stream may say something about it.
+void tell_failure(CheckpointGo& go, const std::string& title, const std::string& doing, const Pokemon::StoryFailure& failure){
+    const bool lost = failure.code == "battle_lost";
+    if (lost){
+        AIPlaysAll::Commentary::comment_on(
+            AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(title)
+        );
+    }
+    if (!go){
+        return;
+    }
+    const std::string why = std::format("{}: {}", doing, failure);
+    if (lost){
+        go->failed_by_luck(why);
+    }else{
+        go->failed(why);
+    }
+    go.reset();
+}
+
+//  Each step tells the stream's overlay what it does, `failed` how it failed, and `go` how each try
+//  at a checkpoint ends.
+void tell_steps(std::vector<StoryCheckpoint>& checkpoints, FailedStep& failed, CheckpointGo& go){
     for (StoryCheckpoint& checkpoint : checkpoints){
         const size_t count = checkpoint.steps.size();
         for (size_t c = 0; c < count; c++){
             StoryStep& step = checkpoint.steps[c];
-            step.run = [&failed, number = c + 1, count, name = step.name, doing = step_for_viewers(step.name), run = std::move(step.run)](
+            step.run = [
+                &failed, &go, id = checkpoint.id, title = checkpoint.title, number = c + 1, count,
+                name = step.name, doing = step_for_viewers(step.name), run = std::move(step.run)
+            ](
                 PlzaBackend& backend, Pokemon::RunState& state
             ) mutable -> std::optional<Pokemon::StoryFailure>{
+                if (number == 1){
+                    go.emplace(std::format("{} {}", id, title));
+                }
                 AIPlaysAll::story_progress_step(number, count, doing);
                 failed = FailedStep{};
-                std::optional<Pokemon::StoryFailure> failure = run(backend, state);
+                std::optional<Pokemon::StoryFailure> failure;
+                try{
+                    failure = run(backend, state);
+                }catch (OperationFailedException& e){
+                    if (go){
+                        go->failed(std::format("{}: {}", doing, e.message()));
+                        go.reset();
+                    }
+                    throw;
+                }
                 if (failure && !failure->resume_at_action){
                     failed = FailedStep{.number = number, .name = name, .failure = std::format("{}", *failure)};
+                    tell_failure(go, title, doing, *failure);
+                }else if (!failure && number == count && go){
+                    go->worked();
+                    go.reset();
                 }
                 return failure;
             };
@@ -562,6 +609,7 @@ void AutoStory::allow_restart(bool new_game_unsaved, std::string problem) const{
 void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
+    AIPlaysAll::PartCounts::tells_its_parts();
     AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
     const NewGameChoices new_game{.language = GAME_LANGUAGE, .look = PLAYER_LOOK, .name = PLAYER_NAME};
     StoryEnv story{.env = env, .context = context, .battle_ai = BATTLE_AI, .new_game = new_game};
@@ -573,7 +621,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     check_same_checkpoints(env.console, RANGE, checkpoints);
     walk_before(checkpoints, RUN_FROM, story);
     FailedStep failed_step;
-    tell_steps(checkpoints, failed_step);
+    CheckpointGo go;
+    tell_steps(checkpoints, failed_step, go);
     size_t first = RANGE.start_index();
     const size_t last = RANGE.end_index();
     check_checkpoint_range(env.console, first, last, checkpoints.size());

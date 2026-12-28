@@ -255,7 +255,7 @@ void SwitchPi_Connection::thread_loop(){
         m_cv.notify_all();
         if (cancelled()){
             //  The Pi lets go of everything. (Without this too, but later.)
-            talk->send("BYE");
+            talk->say_goodbye(m_times.goodbye);
             return;
         }
         show_problem({SwitchPi::Problem::LOST, talk->why_closed()});
