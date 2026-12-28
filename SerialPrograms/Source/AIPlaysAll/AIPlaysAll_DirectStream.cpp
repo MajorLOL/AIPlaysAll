@@ -50,7 +50,7 @@
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_Usage.h"
 
-//  FFmpeg 7.1 (the headers of 3rdParty/FFmpeg-7.1; the libraries are the
+//  FFmpeg 9.0 (the headers of 3rdParty/FFmpeg-9.0; the libraries are the
 //  ones of Qt Multimedia, loaded when they are needed).
 #include "AIPlaysAll_FFmpeg.h"
 #include "AIPlaysAll_OpenH264.h"

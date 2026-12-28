@@ -1894,6 +1894,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MegaMan.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
+    Source/AIPlaysAll/AIPlaysAll_QtFaults.cpp
+    Source/AIPlaysAll/AIPlaysAll_QtFaults.h
     Source/AIPlaysAll/AIPlaysAll_Recognition.cpp
     Source/AIPlaysAll/AIPlaysAll_Recognition.h
     Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.cpp

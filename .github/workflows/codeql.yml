@@ -75,8 +75,8 @@ jobs:
   cpp:
     name: scan (${{ matrix.part }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    #  (Ubuntu 26.04 since December 2026, with Qt 6.10.2, the version that
-    #  AIPlaysAll is built with. Names of the packages below can change with
+    #  (Ubuntu 26.04 since December 2026, with Qt 6.10.2; AIPlaysAll is
+    #  built with 6.12.1. Names of the packages below can change with
     #  the next Ubuntu.)
     runs-on: ubuntu-latest
     #  Reading the C++ files takes over an hour on four cores.

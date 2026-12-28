@@ -101,7 +101,7 @@ All of it public; none of it needs a secret. The full list of libraries, with ve
 | What | Where from | Pinned by |
 |---|---|---|
 | Resources, firmware and scripts | `PokemonAutomation/Packages` | A commit (in the workflow: "move it on purpose"). The zip has only the list of these files with their hashes; the program downloads them at its first start. |
-| Qt 6.10.2 | `jurplel/install-qt-action`, with `aqtinstall` | The commit of both. |
+| Qt 6.12.1 | `jurplel/install-qt-action`, with `aqtinstall` | The commit of both. |
 | esptool | Espressif's release | Its version and SHA-256. |
 | mGBA, libdatachannel and Mbed TLS | Their repositories on GitHub | A tag. |
 | The screen models for Pokémon GO | [RegiBot](https://github.com/Juancavr6/RegiBot), by the workflow `aiplaysall-go-models.yml` | The SHA-256 of each file. |

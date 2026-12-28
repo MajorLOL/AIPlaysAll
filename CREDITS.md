@@ -158,7 +158,7 @@ The name in the last column is the file with the full license text, in the folde
 | **Library** | **License** | **License text** |
 | --- | --- | --- |
 | [Qt 6](https://www.qt.io/) (unmodified, as separate libraries that can be replaced by other builds of the same version; [its source](https://download.qt.io/official_releases/qt/)) | LGPL 3.0 | `Qt-LGPL-3.0.txt`, `Qt-GPL-3.0.txt` |
-| [FFmpeg](https://ffmpeg.org/) 7.1 (the libraries that come with Qt Multimedia, unmodified and separate; also used by "Stream without OBS"; its source: [releases](https://ffmpeg.org/releases/), and [Qt's build steps](https://code.qt.io/cgit/qt/qtmultimedia.git)) | LGPL 2.1 or later | `FFmpeg-LGPL-2.1.txt` |
+| [FFmpeg](https://ffmpeg.org/) 9.0 (the libraries that come with Qt Multimedia, unmodified and separate; also used by "Stream without OBS"; its source: [releases](https://ffmpeg.org/releases/), and [Qt's build steps](https://code.qt.io/cgit/qt/qtmultimedia.git)) | LGPL 2.1 or later | `FFmpeg-LGPL-2.1.txt` |
 | [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) (its pictures: QDarkStyle (c) 2013-2019 Colin Duquesnoy, (c) 2019 Daniel Cosmo Pizetta, with small changes by Pokémon Automation) | MIT (code), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (pictures) | `QDarkStyleSheet-MIT-CC-BY-4.0.txt` |
 | [Qt Wav Reader](https://code.qt.io/cgit/qt/qtmultimedia.git/tree/examples/multimedia/spectrum/app/wavfile.cpp?h=5.15) | BSD | `QtWavFile-BSD.txt` |
 | [nlohmann json](https://github.com/nlohmann/json) | MIT | `nlohmann-json-MIT.txt` |

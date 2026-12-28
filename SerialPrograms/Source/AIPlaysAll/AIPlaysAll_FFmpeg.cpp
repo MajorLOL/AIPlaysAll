@@ -19,7 +19,7 @@ namespace{
 
 void set_library(QLibrary& library, const char* name, int major){
 #if defined(_WIN32)
-    //  As Qt brings them: "avcodec-61.dll" next to the program.
+    //  As Qt brings them: "avcodec-63.dll" next to the program.
     library.setFileName(QString("%1-%2").arg(name).arg(major));
 #else
     //  Linux and macOS: the copies that came with Qt first, wherever the
@@ -70,7 +70,7 @@ FFmpegLibrary* load_ffmpeg(){
     AIPA_FFMPEG_FUNCTIONS(AIPA_FFMPEG_RESOLVE)
 #undef AIPA_FFMPEG_RESOLVE
 
-    //  The headers are of FFmpeg 7.1: the libraries must be of the same
+    //  The headers are of FFmpeg 9.0: the libraries must be of the same
     //  major versions, or the structures do not match.
     const unsigned codec = ff->avcodec_version();
     const unsigned format = ff->avformat_version();
@@ -80,7 +80,7 @@ FFmpegLibrary* load_ffmpeg(){
         .arg(format >> 16).arg((format >> 8) & 0xff).arg(format & 0xff)
         .arg(util >> 16).arg((util >> 8) & 0xff).arg(util & 0xff);
     if ((int)(codec >> 16) != LIBAVCODEC_VERSION_MAJOR || (int)(format >> 16) != LIBAVFORMAT_VERSION_MAJOR || (int)(util >> 16) != LIBAVUTIL_VERSION_MAJOR){
-        ff->error = "FFmpeg is of another version (" + ff->version + ") than this program was built for (FFmpeg 7.1).";
+        ff->error = "FFmpeg is of another version (" + ff->version + ") than this program was built for (FFmpeg 9.0).";
         return ff;
     }
     ff->avformat_network_init();

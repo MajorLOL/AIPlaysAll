@@ -63,6 +63,7 @@
 #include "AIPlaysAll/AIPlaysAll_Mobile.h"
 #include "AIPlaysAll/AIPlaysAll_Checkup.h"
 #include "AIPlaysAll/AIPlaysAll_CrashReport.h"
+#include "AIPlaysAll/AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll/AIPlaysAll_Resume.h"
 #include "AIPlaysAll/AIPlaysAll_Rollback.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
@@ -1000,6 +1001,9 @@ int main(int argc, char *argv[]){
         }
         AIPlaysAll::read_embed_options(argc, argv);
     }
+
+    //  What Qt 6.12.1 does wrong and can be told not to.
+    AIPlaysAll::work_around_qt_faults();
 
 #if defined(__linux__)
     // Qt multimedia, default to gstreamer to prevent flickering

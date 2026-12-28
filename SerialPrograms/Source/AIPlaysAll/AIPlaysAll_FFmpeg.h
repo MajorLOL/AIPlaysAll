@@ -3,12 +3,12 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  avcodec-61.dll, avformat-61.dll, avutil-59.dll, swscale-8.dll and
- *  swresample-5.dll come with Qt Multimedia (FFmpeg 7.1, LGPL), next to the
+ *  avcodec-63.dll, avformat-63.dll, avutil-61.dll, swscale-10.dll and
+ *  swresample-7.dll come with Qt Multimedia (FFmpeg 9.0, LGPL), next to the
  *  program on Windows and in the package on Linux and macOS. AIPlaysAll uses
  *  them for the stream to Twitch without OBS (AIPlaysAll_DirectStream) and
  *  to unpack the live picture of the phone (AIPlaysAll_PhoneH264). Only the
- *  headers are in the source (3rdParty/FFmpeg-7.1); the libraries are loaded
+ *  headers are in the source (3rdParty/FFmpeg-9.0); the libraries are loaded
  *  the first time they are needed (QLibrary), so a program without them only
  *  says so.
  *
@@ -20,7 +20,7 @@
 #include <QLibrary>
 #include <QString>
 
-//  FFmpeg 7.1 (the headers of 3rdParty/FFmpeg-7.1).
+//  FFmpeg 9.0 (the headers of 3rdParty/FFmpeg-9.0).
 #if defined(_MSC_VER)
 #pragma warning(push, 0)
 #endif
