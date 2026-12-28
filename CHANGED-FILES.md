@@ -1788,6 +1788,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 - M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_screen_size_border()`, with its tests)
 
+## The Auto Story of Scarlet and Violet opens a closed game (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp`, `PokemonSV_OpenClosedGame.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory_Segment_00.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
