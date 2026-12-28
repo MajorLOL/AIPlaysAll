@@ -50,6 +50,12 @@ inline bool between(double value, double low, double high){
 //  How much of the box passes the test, 0 to 1.
 double share(const ImageViewRGB32& frame, const Box& box, const std::function<bool(Color pixel)>& test);
 
+//  How light something has to be to be white in this frame: "usual", or less when nothing in the
+//  frame is that light: then a "fraction" of the lightest grey there is. The game's white is 253
+//  of 255, 225 to 227 on a dark capture card (MYPIN), and 193 to 195 there when the picture was
+//  cut off at 215 before. It is never less than 185.
+double white_limit(const ImageViewRGB32& frame, double usual, double fraction = 0.95);
+
 
 //  Pixels of one color that touch each other (left, right, up and down).
 struct Blob{

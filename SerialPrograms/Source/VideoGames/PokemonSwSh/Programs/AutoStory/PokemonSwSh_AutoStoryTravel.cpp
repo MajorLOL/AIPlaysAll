@@ -63,16 +63,17 @@ constexpr double MIN_INK = 120;
 bool is_pill(const ImageStats& color){
     return color.stddev.sum() <= MAX_SPREAD && all_at_most(color.average, MAX_PILL);
 }
-bool is_card(const ImageStats& color){
-    return color.stddev.sum() <= MAX_SPREAD && all_at_least(color.average, MIN_CARD);
+//  "white" is what white_limit() says of the frame.
+bool is_card(const ImageStats& color, double white){
+    return color.stddev.sum() <= MAX_SPREAD && all_at_least(color.average, white);
 }
 
 //  Where the card starts, seen along its bottom.
-int find_card_left(const ImageViewRGB32& frame){
+int find_card_left(const ImageViewRGB32& frame, double white){
     constexpr int STEP = 4;
     constexpr int FARTHEST = 800;
     int left = CARD_X;
-    while (left > FARTHEST && is_card(stats(frame, {left - STEP, CARD_BOTTOM - 18, STEP, 10}))){
+    while (left > FARTHEST && is_card(stats(frame, {left - STEP, CARD_BOTTOM - 18, STEP, 10}), white)){
         left -= STEP;
     }
     return left;
@@ -95,10 +96,11 @@ bool has_text(const ImageViewRGB32& frame, int left, int row_y, bool highlighted
 std::optional<size_t> read_answers(const ImageViewRGB32& frame, size_t rows){
     const int first_row = LAST_ROW - ROW_HEIGHT * ((int)rows - 1);
     const int top = first_row - CARD_TOP_MARGIN;
-    if (!is_card(stats(frame, {CARD_X, top + 8, CARD_W, 12})) ||
-        !is_card(stats(frame, {CARD_X, CARD_BOTTOM - 20, CARD_W, 14})) ||
+    const double white = white_limit(frame, MIN_CARD);
+    if (!is_card(stats(frame, {CARD_X, top + 8, CARD_W, 12}), white) ||
+        !is_card(stats(frame, {CARD_X, CARD_BOTTOM - 20, CARD_W, 14}), white) ||
         //  A card with more rows goes on there.
-        is_card(stats(frame, {ROW_END_X, top - 34, ROW_END_W, 20}))
+        is_card(stats(frame, {ROW_END_X, top - 34, ROW_END_W, 20}), white)
     ){
         return std::nullopt;
     }
@@ -107,14 +109,14 @@ std::optional<size_t> read_answers(const ImageViewRGB32& frame, size_t rows){
         const ImageStats end = stats(frame, {ROW_END_X, first_row + ROW_HEIGHT * (int)row - 10, ROW_END_W, 20});
         if (is_pill(end) && !highlighted){
             highlighted = row;
-        }else if (!is_card(end)){
+        }else if (!is_card(end, white)){
             return std::nullopt;
         }
     }
     if (!highlighted){
         return std::nullopt;
     }
-    const int left = find_card_left(frame);
+    const int left = find_card_left(frame, white);
     for (size_t row = 0; row < rows; row++){
         if (!has_text(frame, left, first_row + ROW_HEIGHT * (int)row, row == *highlighted)){
             return std::nullopt;

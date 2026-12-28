@@ -22,10 +22,12 @@ bool map_header_shows(const ImageViewRGB32& screen){
     const auto at = [&](int x, int y){
         return Color(screen.pixel((size_t)x * screen.width() / 1920, (size_t)y * screen.height() / 1080));
     };
-    //  The green stripe before the title.
+    //  The green stripe before the title. The blue in it is at most 0.65 of the green in the colors
+    //  of the measured capture cards. On a dark one the two differ by only 80 at the soft edge of a
+    //  720p picture.
     for (int y = 34; y < 70; y += 5){
         const Color color = at(63, y);
-        if (color.green() <= 150 || color.green() <= color.blue() + 80 || color.green() + 10 <= color.red() || color.red() <= 100){
+        if (color.green() <= 150 || 10*color.blue() >= 7*color.green() || color.green() + 10 <= color.red() || color.red() <= 100){
             return false;
         }
     }

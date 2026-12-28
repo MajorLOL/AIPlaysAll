@@ -59,8 +59,23 @@ const ImageFloatBox DATA_LINE_RIGHT     (0.53, 0.675, 0.24, 0.027);
 bool is_flat(const ImageStats& stats){
     return stats.stddev.sum() <= 10;
 }
+//  The most that the averages of two columns of pixels differ, in one of the colors.
+double column_contrast(const ImageViewRGB32& image){
+    FloatPixel low(255, 255, 255);
+    FloatPixel high(0, 0, 0);
+    for (size_t x = 0; x < image.width(); x++){
+        const FloatPixel column = image_stats(image.sub_image(x, 0, 1, image.height())).average;
+        low = FloatPixel(std::min(low.r, column.r), std::min(low.g, column.g), std::min(low.b, column.b));
+        high = FloatPixel(std::max(high.r, column.r), std::max(high.g, column.g), std::max(high.b, column.b));
+    }
+    return std::max({high.r - low.r, high.g - low.g, high.b - low.b});
+}
+//  Whether an upright line goes through the box: the side of a button, or of the frame of
+//  the cursor. The light part of that frame is nearly as white as the window on a capture
+//  card that burns light colors out. Then only its columns still differ.
 bool has_edge(const ImageViewRGB32& screen, const ImageFloatBox& box){
-    return image_stats(extract_box_reference(screen, box)).stddev.sum() >= 12;
+    const ImageViewRGB32 image = extract_box_reference(screen, box);
+    return image_stats(image).stddev.sum() >= 12 || column_contrast(image) >= 8;
 }
 bool is_flat_like(const ImageViewRGB32& screen, const ImageFloatBox& box, const ImageStats& window){
     const ImageStats stats = image_stats(extract_box_reference(screen, box));
