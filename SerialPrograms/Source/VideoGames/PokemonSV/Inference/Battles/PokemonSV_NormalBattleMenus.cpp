@@ -12,9 +12,11 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/Images/SolidColorTest.h"
 #include "Tests/ImageUnitTest.h"
+#include "Tests/TestUtils.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "PokemonSV_NormalBattleMenus.h"
+#include "PokemonSV_TeraBattleMenus.h"
 
 
 // #include <iostream>
@@ -207,13 +209,13 @@ bool MoveSelectDetector::detect(const ImageViewRGB32& screen){
 int8_t MoveSelectDetector::detect_slot(const ImageViewRGB32& screen){
     if (!m_info_button.detect(screen)){
 //        cout << "status" << endl;
-        return false;
+        return -1;
     }
 
     ImageFloatBox box;
     if (!m_arrow.detect(box, screen)){
 //        cout << "arrow" << endl;
-        return false;
+        return -1;
     }
 
     double y = box.y + box.height * 0.5;
@@ -227,16 +229,19 @@ bool MoveSelectDetector::move_to_slot(VideoStream& stream, ProControllerContext&
         return false;
     }
     for (size_t attempts = 0;; attempts++){
+        if (attempts > 10){
+            stream.log("MoveSelectDetector::move_to_slot(): Failed to move slot after 10 attempts.", COLOR_RED);
+            return false;
+        }
+
         context.wait_for_all_requests();
         VideoSnapshot screen = stream.video().snapshot();
         int8_t current_slot = detect_slot(screen);
         if (current_slot < 0 || current_slot > 3){
+            //  The menu may still be opening: some programs call this right after pressing A.
             stream.log("MoveSelectDetector::move_to_slot(): Unable to detect slot.", COLOR_RED);
-            return false;
-        }
-        if (attempts > 10){
-            stream.log("MoveSelectDetector::move_to_slot(): Failed to move slot after 10 attempts.", COLOR_RED);
-            return false;
+            context.wait_for(std::chrono::milliseconds(500));
+            continue;
         }
 
         uint8_t diff = (4 + slot - (uint8_t)current_slot) % 4;
@@ -427,10 +432,68 @@ private:
     bool m_expected;
 };
 
+class Test_MoveSelectDetector : public ImageUnitTest{
+public:
+    Test_MoveSelectDetector(
+        const std::string& image,
+        int8_t expected
+    )
+        : ImageUnitTest("PokemonSV::MoveSelectDetector - " + image, {image})
+        , m_expected(expected)
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        MoveSelectDetector detector(COLOR_RED);
+        const int8_t slot = detector.detect_slot(images[0]);
+        TEST_RESULT_EQUAL_STR((int)slot, (int)m_expected);
+        return true;
+    };
+
+private:
+    int8_t m_expected;
+};
+
+//  A screen without the menu has no slot. 0 would be the first one.
+class Test_MenuSlots_NoMenu : public UnitTest{
+public:
+    Test_MenuSlots_NoMenu()
+        : UnitTest("PokemonSV::BattleMenus - no slot without a menu")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        ImageRGB32 screen(1920, 1080);
+        screen.fill(0xff000000);
+
+        std::string failed;
+        const auto check = [&](const char* menu, int8_t slot){
+            if (slot != -1){
+                failed += std::string(failed.empty() ? "" : ", ") + menu + " = " + std::to_string(slot);
+            }
+        };
+        check("NormalBattleMenuDetector", NormalBattleMenuDetector(COLOR_RED).detect_slot(screen));
+        check("MoveSelectDetector", MoveSelectDetector(COLOR_RED).detect_slot(screen));
+        check("SwapMenuDetector", SwapMenuDetector(COLOR_RED).detect_slot(screen));
+        check("TeraBattleMenuDetector", TeraBattleMenuDetector(COLOR_RED).detect_slot(screen));
+        check("CheerSelectDetector", CheerSelectDetector(COLOR_RED).detect_slot(screen));
+        check("TeraTargetSelectDetector", TeraTargetSelectDetector(COLOR_RED).detect_slot(screen));
+        if (failed.empty()){
+            return true;
+        }
+        return failed;
+    }
+};
+
 
 
 
 void add_tests_NormalBattleMenus(UnitTestDatabase& database){
+    database.add<Test_MenuSlots_NoMenu>();
+    //  (Pictures of the test of the Tera icon: the list of moves is on them.)
+    database.add<Test_MoveSelectDetector>("PokemonSV/TerastallizingDetector/French_True.jpg", (int8_t)0);
+    database.add<Test_MoveSelectDetector>("PokemonSV/TerastallizingDetector/tera_eleTerrainOverlap1_False.png", (int8_t)3);
     database.add<Test_TerastallizingDetector>("PokemonSV/TerastallizingDetector/720p_tera_eleTerrainOverlap2_True.png", true);
     database.add<Test_TerastallizingDetector>("PokemonSV/TerastallizingDetector/French_Already_Did_False.jpg", false);
     database.add<Test_TerastallizingDetector>("PokemonSV/TerastallizingDetector/French_Not_Ready_False.jpg", false);
