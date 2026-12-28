@@ -760,6 +760,8 @@ struct Shade{
 };
 const std::array<Shade, 8> SHADES = {{{388, {163, 221, 149}}, {500, {161, 220, 150}}, {700, {140, 217, 153}}, {884, {114, 214, 157}}, {1100, {84, 210, 163}},
     {1260, {64, 207, 166}}, {1320, {36, 204, 171}}, {1380, {36, 204, 171}}}};
+const int DULL_TO = 512;                                        //  the left end of such a button in other pictures of that phone, up to this column: just not
+const cv::Scalar DULL(148, 218, 162);                           //  green any more for Vision::wide_buttons()
 
 class LeaderGame : public PickGame{
 public:
@@ -769,6 +771,8 @@ public:
     bool reads_yes = false;                             //  the reader sees the words
     bool reads_no = false;
     bool green = true;                                  //  YES is a green button, else one of a colour that nobody knows
+    bool dull = false;                                  //  ... with a left end that is not green enough
+    double slow = 0;                                    //  so many seconds after the tap on YES the team page comes
     int moved = 0;                                      //  the question stands so many pixels lower
     bool yes_works = true;
     bool no_works = true;
@@ -783,6 +787,10 @@ public:
     }
 
     cv::Mat picture() override{
+        if (asking && m_taken.has_value() && t >= *m_taken){
+            asking = false;
+            page = Page::TEAM;
+        }
         if (asking){
             return question();
         }
@@ -835,6 +843,10 @@ public:
         const cv::Rect around(NO.x - 60, NO.y - 40 + moved, NO.width + 120, NO.height + 80);
         if ((YES + cv::Point(0, moved)).contains(at)){
             yes++;
+            if (slow > 0){
+                m_taken = m_taken.value_or(t + slow);
+                return;
+            }
             asking = !yes_works;
             page = yes_works ? Page::TEAM : page;
         }else if (around.contains(at)){
@@ -871,7 +883,7 @@ private:
             for (int x = SHADES[i - 1].x; x <= SHADES[i].x; x++){
                 const double part = (double)(x - SHADES[i - 1].x) / (SHADES[i].x - SHADES[i - 1].x);
                 const cv::Vec3d colour = SHADES[i - 1].colour * (1 - part) + SHADES[i].colour * part;
-                button.col(x - YES.x).setTo(cv::Scalar(colour[2], colour[1], colour[0]));
+                button.col(x - YES.x).setTo(dull && x < DULL_TO ? DULL : cv::Scalar(colour[2], colour[1], colour[0]));
             }
         }
         button.copyTo(img(YES + cv::Point(0, moved)), shape);
@@ -879,6 +891,8 @@ private:
         cv::putText(img, "NO", cv::Point(NO.x, NO.y + NO.height + moved), cv::FONT_HERSHEY_SIMPLEX, 2.0, cv::Scalar(151, 197, 72), 8, cv::LINE_AA);
         return img;
     }
+
+    std::optional<double> m_taken;                      //  the moment that YES is taken
 };
 
 int run_leader_checks(QStringList& report){
@@ -916,6 +930,10 @@ int run_leader_checks(QStringList& report){
     for (const int moved : {-60, -21, 34}){
         walk(QString("the question stands %1 pixels lower").arg(moved), [&](LeaderGame& g){ g.moved = moved; }, "map", 60, straight);
     }
+    walk("the left end of YES is not green enough", [](LeaderGame& g){ g.dull = true; }, "map", 60, [&](const LeaderGame& g){
+        return straight(g) && told(g, "Radar?' - YES, the green button (");
+    });
+    walk("the team page comes 3 seconds after YES", [](LeaderGame& g){ g.slow = 3; }, "map", 60, [](const LeaderGame& g){ return g.fights == 1 && g.no + g.backs + g.beside == 0; });
     //  YES is not seen either: the places where it can be, one after the other.  (One of them can be NO there: then BATTLE is tapped again.)
     for (const int moved : {-350, -110, 0, 110}){
         walk(QString("YES is not green, and %1 pixels lower").arg(moved), [&](LeaderGame& g){ g.green = false; g.moved = moved; }, "map", 60,
@@ -943,6 +961,11 @@ int run_leader_checks(QStringList& report){
     walk("nothing is seen of YES and it does nothing", [](LeaderGame& g){ g.green = g.yes_works = false; }, "failed", 20, [&](const LeaderGame& g){
         return g.fights == 0 && !g.asking && g.yes + g.beside == RADAR_LOOKS && g.no == 0 && g.backs == 1 && g.told.last() == why;
     });
+    //  YES is taken after all, when the question is given up: the walk does not end on the team page, where BACK does nothing.
+    for (const double slow : {7.4, 8.5, 10.5}){
+        walk(QString("the team page comes %1 seconds after YES").arg(slow), [&](LeaderGame& g){ g.slow = slow; g.no_works = g.back_works = false; }, "failed", 25,
+            [&](const LeaderGame& g){ return g.fights == 0 && g.map && g.told.last() == why; });
+    }
     report << QString("rocket: %1 walks played to a leader, %2 went wrong").arg(played).arg(failed);
     return failed;
 }

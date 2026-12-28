@@ -169,46 +169,20 @@ bool is_card(const cv::Mat& shot, double x, double y){
 }
 
 //  YES of that question, seen in the picture: the reader does not see its white letters on green (a real phone, 28 December 2026).  The upper one of the
-//  green buttons over the middle that have the white card around them: what is behind the card is green too.  (NO is a word without a button.)
+//  green buttons over the middle that have the white card around them: what is behind the card is green too.  (NO is a word without a button.)  Its left
+//  edge is that of the mirror: five pictures of such windows from that phone have (162, 218, 148) at the left end, which is no green for wide_buttons()
+//  (hue 54), and the button began 0.06 of the width too late there.
 std::optional<Vision::Button> radar_yes(const cv::Mat& shot){
     std::optional<Vision::Button> out;
     for (const Vision::Button& button : Vision::wide_buttons(shot, RADAR_FROM)){
         const double y = (button.y0 + button.y1) / 2;
-        if (button.color == "green" && button.x0 < USE_X && USE_X < button.x1 && is_card(shot, button.x0 - CARD_BESIDE, y)
+        const double left = std::min(button.x0, 2 * USE_X - button.x1);
+        if (button.color == "green" && button.x0 < USE_X && USE_X < button.x1 && is_card(shot, left - CARD_BESIDE, y)
             && is_card(shot, button.x1 + CARD_BESIDE, y) && is_card(shot, USE_X, button.y1 + CARD_BESIDE)){
             out = button;                                   //  (the list goes from below to above)
         }
     }
     return out;
-}
-
-//  Closes that question without the battle: with NO, else with BACK.
-void close_radar(Host& host){
-    bool answered = false;
-    for (int i = 0; i < LEAVE_LOOKS; i++){
-        const cv::Mat shot = host.screenshot();
-        if (host.on_map(shot)){
-            return;
-        }
-        const Nav::Lines lines = host.ocr_lines(shot, 100, 2150, 0.6);
-        if (!asks_radar(text_of(lines))){
-            return;
-        }
-        const std::optional<Spot> no = find_word(words_of(lines), "NO");
-        const std::optional<Vision::Button> yes = radar_yes(shot);
-        if (!answered && (no.has_value() || yes.has_value())){
-            //  (NO is not read either on that phone, but it stands so far under YES)
-            const double x = no.has_value() ? no->x : USE_X * shot.cols;
-            const double y = no.has_value() ? no->y : (yes->y1 + RADAR_NO_BELOW) * shot.rows;
-            host.log("rocket: closing the question with NO " + place_text(x * CANVAS_W / shot.cols, y * CANVAS_H / shot.rows));
-            tap_canvas(host, shot, x, y);
-        }else{
-            host.log("rocket: closing the question with BACK");
-            host.back();
-        }
-        answered = !answered;                               //  (what did not help is not done twice in a row)
-        host.sleep(LOOK_EVERY);
-    }
 }
 
 //  The name plate of a leader, read on its own: the line over TEAM GO ROCKET LEADER, its white letters black on white.  In the reading of the whole screen the
@@ -246,6 +220,36 @@ void leave_party(Host& host){
         }else{
             return;                                         //  (another screen: the step goes back from it)
         }
+        host.sleep(LOOK_EVERY);
+    }
+}
+
+//  Closes that question without the battle: with NO, else with BACK.  (YES can be taken late: then it is the team page or its list that is left.)
+void close_radar(Host& host){
+    bool answered = false;
+    for (int i = 0; i < LEAVE_LOOKS; i++){
+        const cv::Mat shot = host.screenshot();
+        if (host.on_map(shot)){
+            return;
+        }
+        const Nav::Lines lines = host.ocr_lines(shot, 100, 2150, 0.6);
+        if (!asks_radar(text_of(lines))){
+            leave_party(host);
+            return;
+        }
+        const std::optional<Spot> no = find_word(words_of(lines), "NO");
+        const std::optional<Vision::Button> yes = radar_yes(shot);
+        if (!answered && (no.has_value() || yes.has_value())){
+            //  (NO is not read either on that phone, but it stands so far under YES)
+            const double x = no.has_value() ? no->x : USE_X * shot.cols;
+            const double y = no.has_value() ? no->y : (yes->y1 + RADAR_NO_BELOW) * shot.rows;
+            host.log("rocket: closing the question with NO " + place_text(x * CANVAS_W / shot.cols, y * CANVAS_H / shot.rows));
+            tap_canvas(host, shot, x, y);
+        }else{
+            host.log("rocket: closing the question with BACK");
+            host.back();
+        }
+        answered = !answered;                               //  (what did not help is not done twice in a row)
         host.sleep(LOOK_EVERY);
     }
 }
