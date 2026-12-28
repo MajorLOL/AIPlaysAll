@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : l'Auto Story d'Écarlate et Violet s'arrête quand la même chose échoue sans cesse.",
+ "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error. 0: never. With other errors in between, it stops after 100 tries.": "<b>Arrêter après la même erreur :</b><br>Arrêter quand un checkpoint échoue ce nombre de fois de suite avec la même erreur. 0 : jamais. Avec d'autres erreurs entre-temps, il s'arrête après 100 essais."
+}

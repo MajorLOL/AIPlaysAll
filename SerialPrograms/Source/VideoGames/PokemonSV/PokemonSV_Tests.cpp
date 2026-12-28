@@ -37,6 +37,7 @@
 #include "Options/PokemonSV_TeraRewardTable.h"
 #include "Programs/AutoStory/PokemonSV_AutoStory.h"
 #include "Programs/AutoStory/PokemonSV_AutoStoryNewGame.h"
+#include "Programs/AutoStory/PokemonSV_AutoStoryRun.h"
 #include "Programs/AutoStory/PokemonSV_MenuOptionPath.h"
 #include "Programs/Boxes/PokemonSV_BoxSortPlan.h"
 #include "Programs/Boxes/PokemonSV_CandyRoutines.h"
@@ -104,6 +105,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_NewGameScreens(database);
     add_tests_AutoStoryNewGame(database);
     add_tests_AutoStoryStart(database);
+    add_tests_AutoStoryRun(database);
     add_tests_BBQ(database);
     add_tests_BlueberryQuestPlan(database);
 }

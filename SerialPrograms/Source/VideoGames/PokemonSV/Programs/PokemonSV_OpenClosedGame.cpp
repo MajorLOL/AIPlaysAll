@@ -287,9 +287,10 @@ bool start_game_if_closed(ConsoleHandle& console, ProControllerContext& context)
 }
 
 
-void enter_game_if_closed(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context){
-    if (go_to_game(console, context) == GameState::OPEN){
-        return;
+bool enter_game_if_closed(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context){
+    const GameState state = go_to_game(console, context);
+    if (state == GameState::OPEN){
+        return false;
     }
     if (!finish_start_of_game(info, console, context)){
         OperationFailedExceptionWithScreenshot::fire(
@@ -300,6 +301,7 @@ void enter_game_if_closed(const ProgramInfo& info, ConsoleHandle& console, ProCo
         );
     }
     console.log("The game is open, at its last save.", COLOR_BLUE);
+    return state == GameState::STARTED;
 }
 
 

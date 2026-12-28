@@ -4279,6 +4279,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_40.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp

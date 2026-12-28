@@ -80,6 +80,7 @@ struct State{
     std::string not_allowed;
     bool board_lost = false;        //  note_board_lost() was called in this run
     std::string board;
+    bool by_itself = false;         //  note_start()
     RestartDecision last;
     std::string last_program;
     bool pending = false;           //  decided, the page has not taken it yet
@@ -132,6 +133,7 @@ RestartDecision note_program_end(const std::string& program, RunEnd end){
     s.told = false;
     s.allowed = false;
     s.not_allowed.clear();
+    s.by_itself = false;
     s.last = s.rules.decide(input);
     s.last_program = program;
     if (s.open){
@@ -177,6 +179,18 @@ void restart_started(){
     std::lock_guard<std::mutex> lg(s.lock);
     s.pending = false;
     s.open = false;
+}
+
+void note_start(bool by_itself){
+    State& s = state();
+    std::lock_guard<std::mutex> lg(s.lock);
+    s.by_itself = by_itself;
+}
+
+bool started_by_itself(){
+    State& s = state();
+    std::lock_guard<std::mutex> lg(s.lock);
+    return s.by_itself;
 }
 
 
