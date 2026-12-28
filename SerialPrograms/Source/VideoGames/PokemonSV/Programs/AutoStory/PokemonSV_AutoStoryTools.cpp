@@ -1478,6 +1478,9 @@ void checkpoint_reattempt_loop(
         }
     );
     stats.saved_at_start_of(checkpoint_text);
+    if (stats.m_prepare_checkpoint){
+        stats.m_prepare_checkpoint(checkpoint_text);
+    }
     //  AIPlaysAll: The save of this checkpoint can have a lead that is already low on HP.
     bool heal_first = false;
     for (size_t i = 0;;i++){

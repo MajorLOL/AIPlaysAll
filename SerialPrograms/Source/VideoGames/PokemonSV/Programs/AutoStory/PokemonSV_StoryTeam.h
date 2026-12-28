@@ -1,0 +1,88 @@
+/*  Story Team
+ *
+ *  AIPlaysAll's own.
+ *
+ *  Keeps your starter ready for the main story of the Auto Story, as the first Pokemon of the
+ *  party: which level it needs where, training it there, its moves, and healing at the Pokemon
+ *  Centers on the way.
+ *
+ *  Experimental: tried in a made-up game only, not on a console.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonSV_StoryTeam_H
+#define PokemonAutomation_PokemonSV_StoryTeam_H
+
+#include <stddef.h>
+#include <array>
+#include <optional>
+#include <string>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
+#include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "PokemonSV_StoryMoves.h"
+
+namespace PokemonAutomation{
+    class EventNotificationOption;
+namespace NintendoSwitch{
+namespace PokemonSV{
+
+struct AutoStoryStats;
+
+
+enum class MainStoryTeam{
+    MY_STARTER,
+    GARDEVOIR,      //  Level 100, as in Pokemon Automation's guide.
+};
+
+
+//  The level to which this lead is trained at the start of this checkpoint. 0: no training there.
+//  Always 0 for the Gardevoir.
+int story_training_goal(StoryLead lead, size_t checkpoint, int extra_levels = 0);
+
+//  The `before` for has_new_story_move(), after its moves were set at this level. Lower if it does
+//  not have the best move of the level yet, so that the next checkpoint tries again.
+int moves_level(StoryLead lead, const std::array<std::string, 4>& moves, int level);
+//  Whether a lead whose moves were set at `before` can have a better one at `now`. 0: never set.
+bool has_new_story_move(StoryLead lead, int before, int now);
+
+
+class StoryTeamKeeper{
+public:
+    StoryTeamKeeper(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+        AutoStoryStats& stats, EventNotificationOption& notif_status_update,
+        int extra_levels
+    );
+
+    //  For the start of a checkpoint, after its save. Starts and ends where the player stands
+    //  after a flight to this Pokemon Center, and saves there again. Only if the story is at a
+    //  Pokemon Center. Does nothing with the Gardevoir.
+    //  Throws a FatalProgramException if you have to do something by hand.
+    void prepare(size_t checkpoint);
+
+private:
+    void prepare_once(size_t checkpoint);
+    //  True if it was needed: then the player is healed too.
+    bool train(size_t checkpoint, std::optional<int>& level);
+    void set_moves(std::optional<int> level);
+    void heal();
+
+private:
+    SingleSwitchProgramEnvironment& m_env;
+    ProControllerContext& m_context;
+    AutoStoryStats& m_stats;
+    EventNotificationOption& m_notif_status_update;
+    const int m_extra_levels;
+
+    int m_moves_level = 0;      //  The level at which the moves were set in this run.
+};
+
+
+void add_tests_StoryTeam(UnitTestDatabase& database);
+
+
+}
+}
+}
+#endif

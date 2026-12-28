@@ -96,9 +96,9 @@ void checkpoint_82(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 void move_from_north_province_area_one_to_north_province_area_two(SingleSwitchProgramEnvironment& env, ProControllerContext& context, size_t attempt_number);
 
 
-void beat_team_star_fighting1(SingleSwitchProgramEnvironment& env, ProControllerContext& context, size_t attempt_number);
+void beat_team_star_fighting1(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AutoStoryStats& stats, size_t attempt_number);
 
-void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+void beat_team_star_fighting2(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AutoStoryStats& stats);
 
 void move_from_fighting_base_to_north_province_area_two(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 

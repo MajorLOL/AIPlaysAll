@@ -4349,6 +4349,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryLead.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryLead.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionDatabase.cpp

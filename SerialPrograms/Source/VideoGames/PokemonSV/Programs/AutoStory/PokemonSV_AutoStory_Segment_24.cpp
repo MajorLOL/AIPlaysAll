@@ -406,7 +406,7 @@ void checkpoint_55(
 
         confirm_titan_battle(env, context);
         env.console.log("Battle Orthworm Titan phase 1.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_OVERWORLD);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ORTHWORM_1, BattleStopCondition::STOP_OVERWORLD);
 
 
         do_action_and_monitor_for_battles(env.program_info(), env.console, context,
@@ -464,7 +464,7 @@ void checkpoint_55(
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE});  
         confirm_titan_battle(env, context);
         env.console.log("Battle Orthworm Titan phase 2.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ORTHWORM_2, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
     });    

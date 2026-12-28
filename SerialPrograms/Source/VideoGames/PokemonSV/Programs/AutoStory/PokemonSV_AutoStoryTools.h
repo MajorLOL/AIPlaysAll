@@ -17,6 +17,7 @@
 #include "ML/Inference/ML_YOLONavigation.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
+#include "PokemonSV_StoryMoves.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -51,8 +52,13 @@ struct AutoStoryStats : public StatsTracker{
     //  The same when a checkpoint starts, before its save, and when it is done.
     std::function<void(const std::string& checkpoint_text)> m_on_checkpoint;
     std::function<void(const std::string& checkpoint_text)> m_on_checkpoint_passed;
+    //  After the save at the start of a checkpoint, before its first try. It ends in the same place.
+    std::function<void(const std::string& checkpoint_text)> m_prepare_checkpoint;
     //  Stop when a checkpoint fails this often in a row with the same error. 0: never.
     size_t m_same_failure_limit = 0;
+
+    //  The first Pokemon in the main story, for run_story_battle().
+    StoryTeam m_team;
 };    
 
 

@@ -133,7 +133,7 @@ void checkpoint_28(
 
         // battle Katy
         env.console.log("Battle Bug Gym.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::KATY, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
         // leave gym building

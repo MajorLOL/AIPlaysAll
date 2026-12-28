@@ -17,6 +17,7 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_AutoStory_Segment_33.h"
 #include "PokemonSV_AutoStory_Segment_40.h"
 
 //#include <iostream>
@@ -136,6 +137,15 @@ void checkpoint_104(SingleSwitchProgramEnvironment& env, ProControllerContext& c
     checkpoint_reattempt_loop(env, context, notif_status_update, notif_error_recoverable, stats, checkpoint_text,
     [&](size_t attempt_number){
 
+        //  The Gardevoir uses the same moves in both games.
+        StoryBattle ai_professor = StoryBattle::AI_SADA;
+        if (stats.m_team.lead != StoryLead::GARDEVOIR){
+            if (get_game_title(env, context) == GameTitle::VIOLET){
+                ai_professor = StoryBattle::AI_TURO;
+            }
+            press_Bs_to_back_to_overworld(env.program_info(), env.console, context);
+        }
+
         pbf_press_button(context, BUTTON_L, 240ms, 80ms);
         pbf_move_left_joystick(context, {0, +1}, 3200ms, 400ms);
         pbf_move_left_joystick(context, {-1, 0}, 1040ms, 400ms);
@@ -159,21 +169,7 @@ void checkpoint_104(SingleSwitchProgramEnvironment& env, ProControllerContext& c
 
 
         env.console.log("Battle AI Professor.");
-        SinglesMoveEntry move1{SinglesMoveType::Move1, false};  // Moonblast
-        SinglesMoveEntry move3{SinglesMoveType::Move3, false}; // Psychic
-        
-
-        std::vector<SinglesMoveEntry> move_table1 = {move3, move1};
-        bool terastallized = false;
-        // start with Psychic to defeat Iron Moth for Violet, which quad resists Moonblast.
-        bool is_won = run_pokemon(env.console, context, move_table1, true, terastallized);
-        if (!is_won){// throw exception if we lose
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "Failed to beat the AI Professor. Reset.",
-                env.console
-            );
-        }
+        run_story_battle(env.console, context, stats.m_team, ai_professor, BattleStopCondition::STOP_DIALOG);
 
         
         clear_dialog_until_ride_battle(env.console, context);
@@ -189,7 +185,8 @@ void checkpoint_104(SingleSwitchProgramEnvironment& env, ProControllerContext& c
         SinglesMoveEntry move4{SinglesMoveType::Move4, false}; // Koraidon/Miraidon: Tera Blast
         SinglesMoveEntry move4_tera{SinglesMoveType::Move4, true}; // Koraidon/Miraidon: Tera Blast
         std::vector<SinglesMoveEntry> move_table2 = {move4, move4, move4, move4, move4, move4_tera};
-        is_won = run_pokemon(env.console, context, move_table2, true, terastallized);
+        bool terastallized = false;
+        bool is_won = run_pokemon(env.console, context, move_table2, true, terastallized);
         if (!is_won){// throw exception if we lose
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
