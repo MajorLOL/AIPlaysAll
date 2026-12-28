@@ -45,6 +45,11 @@ double steady_ms(){
 constexpr size_t MOST_BYTES = 512;
 
 constexpr int ANSWER_MS = 5000;
+//  The same while it is in a game. A network that is gone for a while comes back by
+//  itself, and a second connection could not get into a game that the first is in.
+constexpr int PATIENT_MS = 20000;
+//  A reading that took longer says too little about when it was.
+constexpr double LATE_MS = 1500;
 
 }
 
@@ -132,9 +137,14 @@ bool Debugger::connected() const{
 }
 
 bool Debugger::connect(CancellableScope& scope){
+    //  What each of the ports said.
+    std::string reasons;
     QString why;
     for (int port = m_first_port; port < m_first_port + DEBUGGER_PORTS; port++){
         scope.throw_if_cancelled();
+        if (!why.isEmpty()){
+            reasons += "port " + std::to_string(port - 1) + ": " + why.toStdString() + "; ";
+        }
         QTcpSocket& socket = m_socket->socket;
         socket.abort();
         m_received.clear();
@@ -164,8 +174,10 @@ bool Debugger::connect(CancellableScope& scope){
             why = "no answer";
             continue;
         }
-        if (!answer.startsWith('W')){
-            why = "it is in another process: choose no process in the list of processes of the Rosalina menu";
+        //  ("W": in none. "X" as well: the last one that it was in was closed by force, and
+        //  Luma3DS says so until it gets into another.)
+        if (!answer.startsWith('W') && !answer.startsWith('X')){
+            why = "it is in another process";
             continue;
         }
         if (!ask(&scope, "QStartNoAckMode", answer, ANSWER_MS)){
@@ -178,9 +190,10 @@ bool Debugger::connect(CancellableScope& scope){
         return true;
     }
     fail(
-        "The debugger of Luma3DS does not answer at " + m_host.toStdString() + ", port " + std::to_string(m_first_port) + " to " +
-        std::to_string(m_first_port + DEBUGGER_PORTS - 1) + " (" + why.toStdString() + "). Turn it on in the Rosalina menu of the 3DS: "
-        "L, DOWN and SELECT, then Debugger options, \"Enable debugger\". It is off again after a restart."
+        "The debugger of Luma3DS does not let the program in at " + m_host.toStdString() + " (" + reasons + "port " +
+        std::to_string(m_first_port + DEBUGGER_PORTS - 1) + ": " + why.toStdString() + "). Turn it on in the Rosalina menu of the 3DS: "
+        "L, DOWN and SELECT, then Debugger options, \"Enable debugger\". Is it on already? Then choose \"Disable debugger\" and "
+        "\"Enable debugger\" again. It is off after a restart, and an older 3DS or 2DS restarts when a big game opens or closes."
     );
     m_socket->socket.abort();
     return false;
@@ -253,8 +266,7 @@ bool Debugger::about_the_process(const QByteArray& text){
 
 bool Debugger::ask(CancellableScope* scope, const QByteArray& text, QByteArray& answer, int msec){
     if (!connected()){
-        fail("The connection with the debugger of Luma3DS is gone.");
-        m_attached = false;
+        give_up("The connection with the debugger of Luma3DS is gone.");
         return false;
     }
     hear();
@@ -270,16 +282,7 @@ bool Debugger::ask(CancellableScope* scope, const QByteArray& text, QByteArray& 
             return true;
         }
     }
-    if (!connected()){
-        m_attached = false;
-        fail("The connection with the debugger of Luma3DS is gone.");
-    }else{
-        //  (Its answer can still come, and would be taken for that of the next
-        //  question.)
-        m_socket->socket.abort();
-        m_attached = false;
-        fail("The debugger of Luma3DS did not answer.");
-    }
+    give_up(connected() ? "The debugger of Luma3DS did not answer." : "The connection with the debugger of Luma3DS is gone.");
     return false;
 }
 void Debugger::hear(){
@@ -300,7 +303,11 @@ std::string Debugger::document(CancellableScope& scope, const char* name){
     while (ret.size() < 100000){
         QByteArray answer;
         const QByteArray from = QByteArray::number(ret.size(), 16);
-        if (!ask(&scope, "qXfer:osdata:read:" + QByteArray(name) + ":" + from + ",300", answer, ANSWER_MS) || answer.isEmpty()){
+        if (!ask(&scope, "qXfer:osdata:read:" + QByteArray(name) + ":" + from + ",300", answer, ANSWER_MS)){
+            //  (Half of it would say that something is not there.)
+            return std::string();
+        }
+        if (answer.isEmpty()){
             break;
         }
         if (answer[0] != 'm' && answer[0] != 'l'){
@@ -371,6 +378,17 @@ void Debugger::detach(){
     m_running = false;
 }
 
+//  Its answer can still come, and would be taken for that of the next question. (Luma3DS
+//  lets the game go on when the connection closes.)
+void Debugger::give_up(const std::string& why){
+    m_socket->socket.abort();
+    if (m_attached && !m_running){
+        m_held_ms += steady_ms() - m_held_since;
+    }
+    m_attached = false;
+    fail(why);
+}
+
 bool Debugger::hold(CancellableScope& scope){
     hear();
     if (!m_attached){
@@ -384,7 +402,7 @@ bool Debugger::hold(CancellableScope& scope){
     QByteArray text;
     QElapsedTimer timer;
     timer.start();
-    while (m_attached && m_running && timer.elapsed() < ANSWER_MS && receive(&scope, text, ANSWER_MS - (int)timer.elapsed())){
+    while (m_attached && m_running && timer.elapsed() < PATIENT_MS && receive(&scope, text, PATIENT_MS - (int)timer.elapsed())){
         (void)about_the_process(text);
     }
     if (!m_attached){
@@ -393,7 +411,7 @@ bool Debugger::hold(CancellableScope& scope){
     }
     if (m_running){
         m_holding = false;
-        fail("The game could not be held to read its memory.");
+        give_up("The game could not be held to read its memory.");
         return false;
     }
     return true;
@@ -405,7 +423,7 @@ bool Debugger::read_once(
     refused = false;
     const double sent = game_ms();
     QByteArray answer;
-    if (!ask(&scope, "m" + QByteArray::number(address, 16) + "," + QByteArray::number((qulonglong)size, 16), answer, ANSWER_MS)){
+    if (!ask(&scope, "m" + QByteArray::number(address, 16) + "," + QByteArray::number((qulonglong)size, 16), answer, PATIENT_MS)){
         return false;
     }
     if (!m_attached){
@@ -434,9 +452,17 @@ bool Debugger::read(CancellableScope& scope, uint32_t address, size_t size, std:
     }
     bool refused = false;
     if (!m_holds){
-        const bool ok = read_once(scope, address, size, bytes, ms, refused);
-        const bool stopped = m_stopped;
-        go_on();
+        bool ok = false;
+        bool stopped = false;
+        for (int tries = 0; tries < 3; tries++){
+            const double sent = steady_ms();
+            ok = read_once(scope, address, size, bytes, ms, refused);
+            stopped = m_stopped;
+            go_on();
+            if (!ok || steady_ms() - sent < LATE_MS){
+                break;
+            }
+        }
         if (ok){
             m_read_running = m_read_running || !stopped;
             return true;
@@ -486,7 +512,10 @@ public:
     int port() const{ return m_port; }
 
     //  The game is reset: it ends, and comes back with another number.
-    void reset_the_game(){ m_reset = true; }
+    void reset_the_game(bool by_force){
+        m_by_force = by_force;
+        m_reset = true;
+    }
     std::atomic<int> held{0};
     std::atomic<bool> let_go{false};
 
@@ -516,13 +545,13 @@ private:
         bool attached = false;
         bool running = false;
         bool said = false;
-        int pid = 41;
         while (!m_stop && client.state() == QAbstractSocket::ConnectedState){
             if (m_reset && attached && running){
                 m_reset = false;
                 attached = false;
-                pid++;
-                send(client, "W00");
+                m_pid++;
+                m_ended = m_by_force ? "X0f" : "W00";
+                send(client, m_ended);
             }
             if (client.bytesAvailable() == 0 && !client.waitForReadyRead(10)){
                 continue;
@@ -561,7 +590,8 @@ private:
                 if (text == "!" || text.startsWith("Hc")){
                     send(client, "OK");
                 }else if (text == "?"){
-                    send(client, attached ? "T05thread:1;" : "W00");
+                    //  (How the last one ended: also on another connection.)
+                    send(client, attached ? "T05thread:1;" : m_ended);
                 }else if (text == "QStartNoAckMode"){
                     send(client, "OK");
                     soon_without = true;
@@ -569,13 +599,16 @@ private:
                     const QByteArray xml =
                         "<?xml version=\"1.0\"?><!DOCTYPE target SYSTEM \"osdata.dtd\"><osdata type=\"processes\">"
                         "<item><column name=\"pid\">12</column><column name=\"command\">menu</column></item>"
-                        "<item><column name=\"pid\">" + QByteArray::number(pid) + "</column><column name=\"command\">momiji</column></item></osdata>";
+                        "<item><column name=\"pid\">" + QByteArray::number(m_pid) + "</column><column name=\"command\">momiji</column></item></osdata>";
                     //  In two pieces, as a long one comes.
                     const int from = text.mid(28, text.indexOf(',') - 28).toInt(nullptr, 16);
                     send(client, from == 0 ? "m" + xml.left(120) : "l" + xml.mid(from));
                 }else if (text.startsWith("vAttach;")){
-                    attached = text.mid(8).toInt(nullptr, 16) == pid;
+                    attached = text.mid(8).toInt(nullptr, 16) == m_pid;
                     running = false;
+                    if (attached){
+                        m_ended = "W00";
+                    }
                     send(client, attached ? "T05thread:1;" : "E01");
                 }else if (text == "c"){
                     running = true;
@@ -613,6 +646,10 @@ private:
     std::atomic<int> m_port{0};
     std::atomic<bool> m_stop{false};
     std::atomic<bool> m_reset{false};
+    std::atomic<bool> m_by_force{false};
+    //  (Of the thread.)
+    int m_pid = 41;
+    QByteArray m_ended = "W00";
     std::thread m_thread;
 };
 
@@ -661,12 +698,21 @@ public:
                 check(!debugger.read(scope, 0x10, 4, bytes, first) && debugger.attached(), "a place that cannot be read" + which);
                 check(debugger.read(scope, 0x33000000, 4, bytes, first), "goes on after that" + which);
 
-                luma.reset_the_game();
+                luma.reset_the_game(false);
                 std::this_thread::sleep_for(std::chrono::milliseconds(60));
                 check(!debugger.read(scope, 0x33000000, 4, bytes, first) && !debugger.attached(), "the game is gone after a reset" + which);
                 processes = debugger.processes(scope);
                 check(processes.size() == 2 && processes.back().pid == 42, "it is back with another number" + which);
                 check(debugger.attach(scope, 42) && debugger.read(scope, 0x33000000, 4, bytes, first), "into it again" + which);
+                luma.reset_the_game(true);
+                std::this_thread::sleep_for(std::chrono::milliseconds(60));
+                check(!debugger.read(scope, 0x33000000, 4, bytes, first) && !debugger.attached(), "the game was closed by force" + which);
+            }
+            {
+                Debugger debugger(logger, "127.0.0.1", luma.port());
+                check(debugger.connect(scope), "connects after a game that was closed by force" + which + ": " + debugger.error());
+                check(debugger.attach(scope, 43), "into the next one" + which + ": " + debugger.error());
+                luma.let_go = false;
             }
             for (int c = 0; c < 200 && !luma.let_go; c++){
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));

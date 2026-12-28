@@ -455,7 +455,7 @@ const std::string EXPERIMENTAL =
 const char* const WIFI_NEEDS =
     "<b>What it needs, over Wi-Fi:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
     "at a few frames a second). For the buttons, turn on InputRedirection in the Rosalina menu (L, DOWN and "
-    "SELECT, then Misc. settings). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
+    "SELECT, then Miscellaneous options). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
     "(GPL-2.0, a separate project), started with BootNTR Selector. Then the 3DS's address in the setup (Settings, "
     "\"Open the setup\"). The 3DS and the computer on the same home network, and the firewall of this "
     "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
@@ -611,13 +611,14 @@ private:
                 report.say(line, memory.connected ? COLOR_BLUE : COLOR_ORANGE);
             }
             if (!memory.connected && TEST_PICTURE){
-                env.log("Only Shiny RNG and Trainer ID RNG need the debugger. On to the picture...");
+                env.log("Only Shiny RNG and Trainer ID RNG need the debugger.");
             }
         }
         if (!TEST_PICTURE){
             report.say("The picture was not tested: \"Test the picture\" is off.");
             return;
         }
+        env.log("Testing the picture... (Only for Shiny RNG and Trainer ID RNG? Turn \"Test the picture\" off: they need none.)");
         const std::unique_ptr<Pad> link_pad = LINK.open_pad(env.logger(), scope);
         const std::unique_ptr<Stream> link_stream = LINK.make_stream(env.logger(), (int)(uint32_t)QUALITY, true);
         Pad& pad = *link_pad;
@@ -684,7 +685,7 @@ private:
             " of the lower screen were different";
         const std::string redirection = LINK.route() == LinkOption::Route::BOARD
             ? "The port and the kind of control board in the options have to be those of the board in the 3DS"
-            : "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Misc. settings), and it can be "
+            : "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Miscellaneous options), and it can be "
               "off again after a restart of the 3DS";
         switch (test){
         case ButtonTest::WORKS:
@@ -1413,7 +1414,7 @@ private:
                     ErrorReportMode::NO_ERROR_REPORT,
                     "The battle's menu is still on the lower screen after two resets (L + R + START + SELECT): the buttons do not "
                     "arrive at the 3DS. Over Wi-Fi: turn InputRedirection off and on again in the Rosalina menu (L, DOWN and "
-                    "SELECT, then Misc. settings), and start the hunt again. With a control board: look at its port and its "
+                    "SELECT, then Miscellaneous options), and start the hunt again. With a control board: look at its port and its "
                     "kind in the options.",
                     nullptr, QImage_to_ImageRGB32(now.both())
                 );

@@ -282,6 +282,13 @@ struct MadeUp{
     int stalls = 0;
     //  What comes has nothing to do with the random numbers.
     bool strange = false;
+    //  The save takes 3 to 9 seconds to load, another time each time.
+    bool slow_loading = false;
+    //  The connection is lost for good after the press, or after so many readings.
+    bool lost_after_the_press = false;
+    int lost_after = 0;
+    //  One reading in this many finds the game gone.
+    int gone = 0;
 };
 
 class MadeUpGame : public Console{
@@ -324,7 +331,14 @@ public:
         return m_attached;
     }
     virtual bool read(uint32_t address, size_t size, std::vector<uint8_t>& bytes, double& ms) override{
-        const bool stalls = m.stalls != 0 && ++m_readings % m.stalls == 0;
+        m_readings++;
+        if ((m.lost_after_the_press && m_screen == Screen::AFTER) || (m.lost_after != 0 && m_readings > m.lost_after)){
+            throw ConnectionLost{{"The connection was lost."}};
+        }
+        if (m.gone != 0 && m_readings % m.gone == 0){
+            return false;
+        }
+        const bool stalls = m.stalls != 0 && m_readings % m.stalls == 0;
         const double there = 3 + 5 * any() + (any() < 0.03 ? 40 : 0) + (stalls ? 700 : 0);
         const double back = 3 + 5 * any();
         const double sent = m_now;
@@ -463,7 +477,7 @@ private:
         case Screen::CONTINUE:
             if (a){
                 m_screen = Screen::LOADING;
-                m_screen_ms = m_now + 3500;
+                m_screen_ms = m_now + (m.slow_loading ? 3000 + 6000 * any() : 3500);
             }
             break;
         case Screen::WORLD:
@@ -687,6 +701,8 @@ public:
             {"with the Shiny Charm", "Rayquaza", [](MadeUp& game, ShinySettings& hunt){ game.shiny_charm = hunt.shiny_charm = true; }, 4},
             {"readings that take long now and then", "Ho-Oh", [](MadeUp& game, ShinySettings&){ game.stalls = 23; }, 5},
             {"from the title", "Raikou", [](MadeUp& game, ShinySettings& hunt){ game.at_the_save = false; hunt.reset_first = true; }, 5},
+            {"the option says Shiny Charm, and there is none", "Rayquaza", [](MadeUp&, ShinySettings& hunt){ hunt.shiny_charm = true; }, 5},
+            {"a Shiny Charm that the option does not know of", "Rayquaza", [](MadeUp& game, ShinySettings&){ game.shiny_charm = true; }, 5},
         };
         uint32_t seed = 0x1234;
         for (const Case& test : CASES){
@@ -775,6 +791,60 @@ public:
         check(trouble_of(game, settings).find("can never be") != std::string::npos, "a gift with another nature than that of Synchronize");
         settings.synchronize = settings.nature = -1;
 
+        //  Loading that takes another time each time: an A that comes when the world begins
+        //  starts the battle. That costs a reset, and not the hunt.
+        MadeUp loads;
+        loads.encounter = find_encounter("Nihilego (met before)");
+        loads.at_the_save = false;
+        loads.slow_loading = true;
+        loads.latency_ms = 120;
+        ShinySettings one_nature;
+        one_nature.encounter = loads.encounter;
+        one_nature.reset_first = true;
+        one_nature.nature = 5;
+        one_nature.longest_wait_s = 60;
+        one_nature.most_resets = 150;
+        int came_too_late = 0;
+        for (uint32_t c = 0; c < 3; c++){
+            loads.seed = 0x5a5a + 977 * c;
+            MadeUpGame console(loads);
+            try{
+                (void)ShinyHunt(console, one_nature).run();
+            }catch (Trouble& trouble){
+                check(false, "a hunt with slow loading: " + trouble.message);
+            }
+            for (size_t at = 0; (at = console.text().find("came just too late", at)) != std::string::npos; at++){
+                came_too_late++;
+            }
+        }
+        check(came_too_late > 0, "no A came too late, so that was not tested");
+
+        //  The game is gone now and then, hours apart: not "three times in a row".
+        loads.slow_loading = false;
+        loads.gone = 9000;
+        {
+            MadeUpGame console(loads);
+            try{
+                (void)ShinyHunt(console, one_nature).run();
+            }catch (Trouble& trouble){
+                check(false, "gone now and then: " + trouble.message);
+            }
+            check(console.text().find("was closed or started again") != std::string::npos, "it was never gone, so that was not tested");
+        }
+
+        //  The connection is lost for good.
+        loads.gone = 0;
+        loads.at_the_save = true;
+        loads.lost_after_the_press = true;
+        settings = ShinySettings();
+        settings.encounter = loads.encounter;
+        check(trouble_of(loads, settings).starts_with("Look at the 3DS before you reset"), "lost after the press");
+        loads.lost_after_the_press = false;
+        loads.lost_after = 200;
+        check(trouble_of(loads, settings) == "The connection was lost.", "lost before the press");
+        settings = ShinySettings();
+        settings.encounter = game.encounter;
+
         //  Who presses A by hand: the program presses nothing at all.
         settings.press_it = false;
         settings.reset_first = true;
@@ -844,6 +914,19 @@ public:
                 message = trouble.message;
             }
             check(message.find("stand still") != std::string::npos, "the wrong keyboard");
+        }
+        {
+            MadeUp game;
+            game.keyboard = true;
+            game.lost_after = 12;
+            MadeUpGame console(game);
+            std::string message;
+            try{
+                (void)TrainerIdHunt(console, settings).run();
+            }catch (Trouble& trouble){
+                message = trouble.message;
+            }
+            check(message.find("The keyboard for the name is still on the 3DS") != std::string::npos, "the connection is lost: " + message);
         }
         return check;
     }

@@ -207,13 +207,16 @@ std::vector<std::string> look_at_the_game(Console& console, bool press_home){
     std::vector<double> took;
     std::vector<uint8_t> bytes;
     double ms = 0;
-    for (int c = 0; c < 25; c++){
-        const double before = console.now();
+    for (int c = 0; c < 26; c++){
+        const double before = console.real_ms();
         if (!console.read(Address::SEED, 4, bytes, ms)){
             ret.emplace_back("Memory: it cannot be read.");
             return ret;
         }
-        took.push_back(console.now() - before);
+        //  (The first one finds out how to read, and can take two tries.)
+        if (c > 0){
+            took.push_back(console.real_ms() - before);
+        }
         console.wait(20);
     }
     std::sort(took.begin(), took.end());
@@ -382,6 +385,7 @@ ShinyHunt::ShinyHunt(Console& console, const ShinySettings& settings)
     , m_settings(settings)
     , m_game(console)
     , m_step(settings.encounter->delay_type == 4)
+    , m_shiny_charm(settings.shiny_charm)
     , m_lead_ms(settings.lead_ms)
 {}
 
@@ -399,7 +403,7 @@ void ShinyHunt::reset(){
         if (tries >= 2){
             throw Trouble{
                 "The game was not reset by L + R + START + SELECT: the buttons do not arrive at the 3DS. Turn InputRedirection "
-                "off and on again in the Rosalina menu (L, DOWN and SELECT, then Misc. settings), and start again."
+                "off and on again in the Rosalina menu (L, DOWN and SELECT, then Miscellaneous options), and start again."
             };
         }
     }
@@ -409,8 +413,9 @@ void ShinyHunt::reset(){
 
 //  From the title to the world. The random numbers begin to run there, and from
 //  then on nothing may be pressed any more: that A would be one at the Pokemon. So A
-//  is only pressed when they have stood still for a while.
-void ShinyHunt::walk_in(){
+//  is only pressed when they have stood still for a while. (One that is on its way
+//  when the world begins can still do it. Then the numbers stop: false.)
+bool ShinyHunt::walk_in(){
     double ms = 0;
     size_t last = m_game.place(ms);
     for (int presses = 0; presses < 20; presses++){
@@ -424,15 +429,12 @@ void ShinyHunt::walk_in(){
                 last = place;
                 moved = m_console.now();
                 if (m_game.numbers_run()){
-                    return;
+                    return true;
                 }
             }
         }
     }
-    throw Trouble{
-        "The player did not get into the world: after 20 presses of A the random numbers still stand still. Is there a "
-        "save, and does the 3DS take the buttons?"
-    };
+    return false;
 }
 
 std::vector<uint32_t> ShinyHunt::pokemon_now(){
@@ -568,6 +570,7 @@ bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Momen
                 if (press_at < m_console.now() - TICK_MS / 2){
                     //  (A reading took so long. A press now would only teach us a wrong delay.)
                     say("The connection was too slow just then, and the moment is over: on to the next one.", Say::BAD);
+                    m_skipped = true;
                     const int64_t over = target->tick;
                     std::erase_if(found, [&](const Moment& next){ return next.tick <= over; });
                     target.reset();
@@ -633,7 +636,7 @@ ShinyHunt::Outcome ShinyHunt::one_round(SeenPokemon& seen){
     Trainer trainer;
     trainer.tsv = id.tsv;
     trainer.trv = id.trv;
-    trainer.shiny_charm = m_settings.shiny_charm;
+    trainer.shiny_charm = m_shiny_charm;
     trainer.synchronize = m_settings.synchronize;
 
     //  (Who presses the last one also presses these.)
@@ -648,6 +651,7 @@ ShinyHunt::Outcome ShinyHunt::one_round(SeenPokemon& seen){
 
     Follower follower(m_game.numbers(), !player.girl);
     Moment moment;
+    m_skipped = false;
     if (!wait_and_press(follower, trainer, moment)){
         return Outcome::NO_SHINY_NEAR;
     }
@@ -657,6 +661,8 @@ ShinyHunt::Outcome ShinyHunt::one_round(SeenPokemon& seen){
     }catch (RunningGame::Gone&){
         //  (Not "the game is gone, so reset it": the shiny can be on the screen.)
         return Outcome::NOTHING_CAME;
+    }catch (ConnectionLost& lost){
+        throw ConnectionLost{{"Look at the 3DS before you reset the game: the Pokemon can be there, and it can be the shiny. " + lost.message}};
     }
     if (!came){
         return Outcome::NOTHING_CAME;
@@ -678,11 +684,12 @@ ShinyHunt::Outcome ShinyHunt::one_round(SeenPokemon& seen){
         );
         return Outcome::STRANGE;
     }
+    //  (After the last tick that gives it, or before the first. In between it was right, and
+    //  which of them it was cannot always be seen.)
+    const int64_t late = why->late > 0 ? std::max<int64_t>(why->late - moment.more_ticks, 0) : why->late;
     if (m_settings.press_it){
-        learn((double)why->late - moment.more_ticks / 2.0);
+        learn(late == 0 ? 0.0 : (double)why->late - moment.more_ticks / 2.0);
     }
-    //  (After the last tick that gives it, or before the first.)
-    const int64_t late = why->late > 0 ? std::max<int64_t>(why->late - moment.more_ticks, 1) : why->late;
     std::string text = what;
     text += late == 0
         ? "It came from the right moment"
@@ -691,7 +698,9 @@ ShinyHunt::Outcome ShinyHunt::one_round(SeenPokemon& seen){
         text += ", and took " + counted(std::abs(why->correction), "tick", "ticks") + (why->correction < 0 ? " less" : " more") + " than the list says (tell us)";
     }
     if (why->other_charm){
-        text += std::string(", and the option about the Shiny Charm is wrong: you ") + (m_settings.shiny_charm ? "do not have it" : "have it");
+        text += std::string(", and the option about the Shiny Charm is wrong: you ") + (m_shiny_charm ? "do not have it" : "have it") +
+            (m_settings.press_it ? ". The program goes on with that, but change the option too" : ". Change the option");
+        m_shiny_charm = !m_shiny_charm;
     }
     text += ".";
     if (m_settings.press_it && late != 0){
@@ -717,6 +726,7 @@ std::optional<SeenPokemon> ShinyHunt::run(){
     }
     int nothing = 0;
     int strange = 0;
+    int not_in = 0;
     for (int resets = 0;;){
         Outcome outcome = Outcome::GONE;
         SeenPokemon seen;
@@ -727,10 +737,15 @@ std::optional<SeenPokemon> ShinyHunt::run(){
                 resets++;
                 m_console.count(Console::Count::RESET);
                 reset();
-                walk_in();
+                if (!walk_in()){
+                    outcome = Outcome::NOT_IN;
+                }
             }
-            say("The seed of this start of the game is " + std::to_string(m_game.numbers().seed()) + ".");
-            outcome = one_round(seen);
+            if (outcome != Outcome::NOT_IN){
+                not_in = 0;
+                say("The seed of this start of the game is " + std::to_string(m_game.numbers().seed()) + ".");
+                outcome = one_round(seen);
+            }
         }catch (RunningGame::Gone&){}
 
         switch (outcome){
@@ -755,7 +770,22 @@ std::optional<SeenPokemon> ShinyHunt::run(){
             }
             break;
         case Outcome::NO_SHINY_NEAR:
-            say("No shiny in the next " + time_text(m_settings.longest_wait_s * 1000.0) + " with this seed: on to another one.");
+            nothing = 0;
+            say(
+                std::string(m_skipped ? "No other shiny" : "No shiny") + " in the next " + time_text(m_settings.longest_wait_s * 1000.0) +
+                " with this seed: on to another one."
+            );
+            break;
+        case Outcome::NOT_IN:
+            nothing = 0;
+            not_in++;
+            if (not_in >= 3){
+                throw Trouble{
+                    "The player did not get into the world, three times in a row: after 20 presses of A the random numbers still stand "
+                    "still. Is there a save, and does the 3DS take the buttons?"
+                };
+            }
+            say("The player did not get into the world, or a press of A came just too late and began the battle: the game is reset again.", Say::BAD);
             break;
         case Outcome::NOTHING_CAME:
             //  (No reset: it can be there, shiny, without being seen.)
@@ -899,6 +929,11 @@ std::optional<TrainerId> TrainerIdHunt::run(){
         return id_from(m_target);
     }catch (RunningGame::Gone&){
         throw Trouble{"The game was closed or started again while the program was reading it."};
+    }catch (ConnectionLost& lost){
+        throw ConnectionLost{{
+            lost.message + " The keyboard for the name is still on the 3DS: do not close the game. When the connection is back, make the "
+            "name empty and start the program again: it goes on from there."
+        }};
     }
 }
 
@@ -934,6 +969,9 @@ std::optional<TrainerId> TrainerIdHunt::look_at_the_id(const TrainerId& wanted, 
         }
     }catch (RunningGame::Gone&){
         m_console.log("The game was closed, so the ID could not be checked.", Say::BAD);
+        return std::nullopt;
+    }catch (ConnectionLost& lost){
+        m_console.log(lost.message + " So the ID could not be checked: look at it in the Trainer Passport of the game.", Say::BAD);
         return std::nullopt;
     }
     m_console.log("No ID came in " + std::to_string(minutes) + " minutes, so it was not checked.", Say::BAD);

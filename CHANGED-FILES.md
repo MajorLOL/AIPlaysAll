@@ -1883,7 +1883,8 @@ AIPlaysAll's own:
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UsumRng.cpp`, `AIPlaysAll_UsumRng.h`, `AIPlaysAll_UsumGame.cpp`, `AIPlaysAll_UsumGame.h`, `AIPlaysAll_UsumRngPrograms.cpp`, `AIPlaysAll_UsumRngPrograms.h`, `AIPlaysAll_UsumRng_Tests.cpp`, `AIPlaysAll_3DSMemory.cpp`, `AIPlaysAll_3DSMemory.h`
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/3DSRNGTool-MIT.txt`, `Resources/lang/*/3ds-usum-rng.json`, `docs/3DS-TESTING.md`
-- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NetConsoles.cpp` (the test of the connection takes the debugger of Luma3DS too)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_ConsoleGuide.cpp`, `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (where the address of the 3DS stands)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Shiny Jirachi, the Celebi of Colosseum, and a 3DS or DS with boards built in (27 December 2026)

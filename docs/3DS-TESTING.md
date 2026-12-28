@@ -17,7 +17,7 @@
 
 ## Turn on two things on the 3DS
 
-Do this again after every restart of the 3DS: both are off then.
+**Open the game first, and then do this.** Both are off after every restart of the 3DS, and an older 3DS or 2DS (not a "New" one) also restarts when a big game such as Ultra Sun or Ultra Moon opens or closes. So do it again each time after you opened the game.
 
 1. Open the Rosalina menu: hold **L**, press **DOWN on the D-pad** and **SELECT** together.
 2. **Miscellaneous options**, then **Start InputRedirection**. This lets the computer press the buttons. The address of the 3DS, such as `192.168.1.23`, now stands at the top right of the menu.
@@ -28,8 +28,8 @@ Do this again after every restart of the 3DS: both are off then.
 
 ## Test 1: Connect the 3DS
 
-1. In AIPlaysAll, open the setup, choose **Nintendo 3DS** and type the address of the 3DS.
-2. On the 3DS, open Ultra Sun or Ultra Moon (another game is fine too, then only the connection is tested), load your save and let the player stand still.
+1. On the 3DS, open Ultra Sun or Ultra Moon (another game is fine too, then only the connection is tested), load your save and let the player stand still. Then turn on the two things above.
+2. In AIPlaysAll, open the setup, choose **Nintendo 3DS** and type the address of the 3DS. **Test the connection** there looks for NTR-HR first. Without it, it should say that Luma3DS answers. **Continue** keeps the address, whatever the test says.
 3. In the list **Nintendo 3DS**, choose **Connect the 3DS**. No NTR-HR? Turn **Test the picture** off.
 4. Press **Start**. The program connects, looks at the game for a few seconds, and presses HOME twice: the HOME menu opens and goes away again.
 
@@ -51,7 +51,7 @@ Buttons: HOME stopped the game and HOME let it go on, so they arrive.
 Start with something quick: an Ultra Beast in its world, or a legendary in an Ultra Wormhole.
 
 1. Stand **right in front of the Pokémon**, so that the next A starts its battle, and save. For a **legendary in an Ultra Wormhole**: stand as close as you can, looking at it, so that a small step forward starts the battle.
-2. Close the game and open it again, load the save, and touch nothing more. (Or turn on **Reset the game first** and the program does it.)
+2. Reset the game with **L + R + START + SELECT**, load the save, and touch nothing more. (Or turn on **Reset the game first** and the program does it.) An older 3DS or 2DS: look in the Rosalina menu whether the two things are still on.
 3. In the list **Pokémon Ultra Sun and Ultra Moon**, choose **Shiny RNG**, and set:
    - **Pokémon**: the one in front of you.
    - **You have the Shiny Charm**: this has to be right, or the calculation is wrong.
@@ -71,7 +71,7 @@ Tell us: which Pokémon, how many resets it took, whether the Pokémon that the 
 
 1. Begin a new game and go on to the **keyboard for your name**. Leave the name empty.
 2. In the list **Pokémon Ultra Sun and Ultra Moon**, choose **Trainer ID RNG**. In **Trainer ID No.** write what you want: `777***` is any ID that begins with 777. For a first test, one or two digits are enough: `**7***` comes within a few minutes.
-3. Press **Start**. The program types a letter, touches the key for done and presses B, again and again. A round takes about 6 seconds, so an ID with 3 wanted digits takes about 2 hours.
+3. Press **Start**. The program types a letter, touches the key for done and presses B, again and again. Leave the 3DS open and near the router, and do not let the computer go to sleep. A round takes about 6 seconds, so an ID with 3 wanted digits takes about 2 hours.
 4. When it says so, type your name, touch the key for done and say yes. Do not go back any more.
 5. The program looks which ID you got. Another one than you wanted? Then it says what to put in **Correction** for the next time.
 
@@ -81,9 +81,10 @@ Tell us: the ID that was expected, the ID that you got, and what the program sai
 
 | What you see | What to try |
 |---|---|
-| *The debugger of Luma3DS does not answer* | Is *Enable debugger* on? It is off after a restart. Is the address right? (It is in the Rosalina menu, at the top right.) Are the computer and the 3DS on the same network, and not on a guest network? |
+| *The debugger of Luma3DS does not let the program in* | Is *Enable debugger* on? It is off after a restart, and an older 3DS or 2DS restarts when the game opens. Is the address right? (It is in the Rosalina menu, at the top right.) Are the computer and the 3DS on the same network, and not on a guest network? |
 | *Luma3DS does not let the program into it*, or the game stands still after the program lost the connection | In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. That lets the game go on too. |
-| *It is in another process* | In the Rosalina menu, **Process list**: choose the one with an *(x)* in front of it, so that none has one. |
+| *It is in another process* | Press **Start** again: the program has let go of it. The same again? In the Rosalina menu, **Debugger options**: choose *Disable debugger* and then *Enable debugger*. |
+| *No answer from NTR-HR*, on the page of the setup | These programs do not need NTR-HR. Press **Continue**: the address is kept. |
 | *Buttons: HOME did not stop the game* | Turn *Start InputRedirection* on again. Another program on your computer that sends buttons to the 3DS must be closed. |
 | *Memory: not as expected* | Is the game version 1.2? Send us the report: the numbers in it tell us what is different. |
 | *It is not clear who blinks when* | Move the player to a quieter place, save there and start again, and tell us where you were. |
@@ -104,5 +105,6 @@ Send the report of *Connect the 3DS*, the log (**Copy for AI** under the log), a
 - How long a press takes over Wi-Fi, and how much that changes. A 3DS close to the router is best.
 - By how many places the trainer ID is off.
 - Whether the debugger, InputRedirection and NTR-HR work together at the same time.
+- Whether an older 3DS or 2DS also restarts when the game is **reset** with L + R + START + SELECT. Then *Shiny RNG* cannot go on after its first try there. Tell us what you see.
 
 The other programs for the 3DS, such as *Shiny Hunt - Soft Reset* and *AI Plays*, do need the picture of NTR-HR: [CONSOLES.md](CONSOLES.md). All tests for the 3DS are in section 4 of [HARDWARE-TESTS.md](HARDWARE-TESTS.md).

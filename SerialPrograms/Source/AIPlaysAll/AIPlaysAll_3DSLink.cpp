@@ -449,7 +449,7 @@ QString wifi_host(Logger& logger){
         throw UserSetupError(
             logger,
             "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it "
-            "asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection)."
+            "asks for the address (it is at the top right of the Rosalina menu of Luma3DS while InputRedirection is on)."
         );
     }
     if (QHostAddress(host).isNull()){

@@ -94,6 +94,8 @@ public:
 
     //  A clock in milliseconds, which stands still while the game does.
     virtual double now() = 0;
+    //  One that never stands still, for how long something took.
+    virtual double real_ms(){ return now(); }
     //  (Throws when the program is stopped.)
     virtual void wait(double ms) = 0;
     //  The same, to the millisecond. (It can cost a processor core.)
@@ -104,7 +106,7 @@ public:
     //  Looks for the game and gets into its memory. False: it does not run.
     virtual bool find_game() = 0;
     //  False: the game is gone (it was closed, or was reset). "ms": when it was
-    //  read, on the clock of now().
+    //  read, on the clock of now(). Gives ConnectionLost when it cannot get back to it.
     virtual bool read(uint32_t address, size_t size, std::vector<uint8_t>& bytes, double& ms) = 0;
 
     enum class Say{ PLAIN, STEP, GOOD, BAD };
@@ -123,6 +125,8 @@ std::vector<std::string> look_at_the_game(Console& console, bool press_home);
 struct Trouble{
     std::string message;
 };
+//  The game may go on, but the program cannot see it any more.
+struct ConnectionLost : public Trouble{};
 
 
 //  The game that runs: its seed, and its place in the row.
@@ -216,11 +220,12 @@ public:
     double lead_ms() const{ return m_lead_ms; }
 
 private:
-    //  STRANGE: another one, that does not come out of the numbers.
-    enum class Outcome{ SHINY, OTHER, STRANGE, NOTHING_CAME, NO_SHINY_NEAR, GONE };
+    //  STRANGE: another one, that does not come out of the numbers. NOT_IN: the player
+    //  did not get into the world.
+    enum class Outcome{ SHINY, OTHER, STRANGE, NOTHING_CAME, NO_SHINY_NEAR, NOT_IN, GONE };
 
     void reset();
-    void walk_in();
+    bool walk_in();
     Outcome one_round(SeenPokemon& seen);
     //  Follows the game up to the moment of a shiny, and presses. False: there is
     //  none to wait for.
@@ -236,6 +241,8 @@ private:
     const ShinySettings m_settings;
     RunningGame m_game;
     bool m_step;                    //  A step makes it come, instead of A.
+    bool m_shiny_charm;             //  As a Pokemon that came has shown, when it did.
+    bool m_skipped = false;         //  A shiny of this round went by: a reading took too long.
     double m_lead_ms;
     std::vector<double> m_leads;    //  what the lead should have been, each time
     bool m_said_people = false;

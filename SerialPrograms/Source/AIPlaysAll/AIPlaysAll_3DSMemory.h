@@ -104,6 +104,8 @@ private:
     bool hold(CancellableScope& scope);
     void go_on();
     void fail(const std::string& why);
+    //  The same, and closes the connection.
+    void give_up(const std::string& why);
 
 private:
     struct Socket;

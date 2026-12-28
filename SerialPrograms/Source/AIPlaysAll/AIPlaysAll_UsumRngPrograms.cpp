@@ -48,6 +48,10 @@ namespace{
 
 //  ---- The 3DS, for the hunts
 
+double steady_ms(){
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 class LumaConsole final : public UsumRng::Console{
 public:
     LumaConsole(Logger& logger, CancellableScope& scope, std::function<void(Count)> count)
@@ -62,6 +66,9 @@ public:
 
     virtual double now() override{
         return m_debugger.game_ms();
+    }
+    virtual double real_ms() override{
+        return steady_ms();
     }
     virtual void wait(double ms) override{
         m_scope.wait_for(std::chrono::milliseconds(std::max<int64_t>(std::llround(ms), 0)));
@@ -87,36 +94,7 @@ public:
     }
 
     virtual bool find_game() override{
-        if (!m_debugger.connected() && !m_debugger.connect(m_scope)){
-            throw Trouble{m_debugger.error()};
-        }
-        bool refused = false;
-        for (const Process& process : m_debugger.processes(m_scope)){
-            if (process.name != PROCESS_NAME){
-                continue;
-            }
-            if (m_debugger.attached() && process.pid == m_pid){
-                return true;
-            }
-            if (!m_debugger.attach(m_scope, process.pid)){
-                //  (One that has ended can still be in the list.)
-                log(m_debugger.error(), Say::BAD);
-                refused = true;
-                continue;
-            }
-            m_pid = process.pid;
-            m_refused = 0;
-            return true;
-        }
-        m_refused = refused ? m_refused + 1 : 0;
-        if (m_refused >= 5){
-            throw Trouble{
-                "The game runs, but Luma3DS does not let the program into it. Another connection may still be in it, such as one that broke "
-                "off. In the Rosalina menu, Debugger options, choose \"Disable debugger\" and then \"Enable debugger\", and start again. A game "
-                "that stands still goes on then too."
-            };
-        }
-        return false;
+        return get_in(false);
     }
     virtual bool read(uint32_t address, size_t size, std::vector<uint8_t>& bytes, double& ms) override{
         for (int tries = 0; tries < 3; tries++){
@@ -129,19 +107,16 @@ public:
             //  Only the connection is gone. In again, when it is still the same start
             //  of the game.
             log("The connection with the 3DS was lost: " + m_debugger.error() + " The program connects again.", Say::BAD);
-            const uint32_t before = m_pid;
             try{
-                if (!find_game() || m_pid != before){
+                if (!get_in(true)){
                     return false;
                 }
             }catch (Trouble& trouble){
-                throw Trouble{
-                    "The connection with the 3DS was lost. Look at the 3DS before you reset the game: the Pokemon can be there. " +
-                    trouble.message
-                };
+                throw ConnectionLost{{"The connection with the 3DS was lost. " + trouble.message}};
             }
+            log("The program is in the game again.", Say::STEP);
         }
-        return false;
+        throw ConnectionLost{{"The connection with the 3DS was lost, time after time. " + m_debugger.error()}};
     }
 
     virtual void log(const std::string& text, Say how) override{
@@ -154,13 +129,71 @@ public:
     }
 
 private:
+    //  Into the game. False: it does not run ("same": or it was started anew since the
+    //  program was in it). Else it tries for a while: a network that was gone comes
+    //  back, and Luma3DS can take some time to see that the old connection is gone,
+    //  and refuses a second one until then.
+    bool get_in(bool same){
+        const double until = steady_ms() + 30000;
+        bool said = false;
+        for (;; m_scope.wait_for(std::chrono::seconds(1))){
+            const bool last = steady_ms() >= until;
+            if (!m_debugger.connected() && !m_debugger.connect(m_scope)){
+                //  (Who starts the program wants to know it at once.)
+                if (last || !m_was_in){
+                    throw Trouble{m_debugger.error()};
+                }
+                continue;
+            }
+            const std::vector<Process> processes = m_debugger.processes(m_scope);
+            if (processes.empty()){
+                if (last){
+                    throw Trouble{"Luma3DS does not say what runs on the 3DS. " + m_debugger.error()};
+                }
+                continue;
+            }
+            bool refused = false;
+            for (const Process& process : processes){
+                if (process.name != PROCESS_NAME || (same && process.pid != m_pid)){
+                    continue;
+                }
+                if (m_debugger.attached() && process.pid == m_pid){
+                    return true;
+                }
+                if (m_debugger.attach(m_scope, process.pid)){
+                    m_pid = process.pid;
+                    m_was_in = true;
+                    return true;
+                }
+                //  (One that has ended can still be in the list.)
+                refused = true;
+                if (!said){
+                    said = true;
+                    log(m_debugger.error() + " The program goes on trying for half a minute.", Say::BAD);
+                }
+            }
+            if (!refused){
+                return false;
+            }
+            if (last){
+                throw Trouble{
+                    !m_debugger.connected() ? m_debugger.error() :
+                    "The game runs, but Luma3DS does not let the program into it. Another connection may still be in it, such as one that broke "
+                    "off. In the Rosalina menu, Debugger options, choose \"Disable debugger\" and then \"Enable debugger\", and start again. A game "
+                    "that stands still goes on then too."
+                };
+            }
+        }
+    }
+
+private:
     Logger& m_logger;
     CancellableScope& m_scope;
     const std::function<void(Count)> m_count;
     Debugger m_debugger;
     const std::unique_ptr<Pad> m_pad;
     uint32_t m_pid = 0;
-    int m_refused = 0;              //  times in a row that Luma3DS did not let it in
+    bool m_was_in = false;
 };
 
 
@@ -172,7 +205,8 @@ const std::string RNG_EXPERIMENTAL =
 const char* const RNG_NEEDS =
     "<b>What it needs:</b> a 3DS or 2DS of any model with Luma3DS, on the same home network as this computer, and version 1.2 of "
     "the game. In the Rosalina menu (L, DOWN and SELECT) turn on two things: Miscellaneous options, \"Start InputRedirection\", "
-    "and Debugger options, \"Enable debugger\". Both are off again after a restart of the 3DS. Then the address of the 3DS in "
+    "and Debugger options, \"Enable debugger\". Do that after you open the game: both are off after a restart of the 3DS, and an older 3DS "
+    "or 2DS restarts when this game opens or closes. Then the address of the 3DS in "
     "the setup (Settings, \"Open the setup\"). No capture card, no board and no NTR-HR: the program gets no picture, so watch the "
     "3DS itself. \"Connect the 3DS\" (in the list Nintendo 3DS) tests it.<br>"
     "<b>When you are done:</b> turn both off again. The 3DS can freeze when its Wi-Fi stops while they are on.";
@@ -606,7 +640,7 @@ MemoryTest test_the_memory(Logger& logger, CancellableScope& scope, bool press_h
     LumaConsole console(logger, scope, nullptr);
     Debugger& debugger = console.debugger();
     if (!debugger.connect(scope)){
-        ret.lines.emplace_back("Debugger of Luma3DS: no answer (is it on in the Rosalina menu, Debugger options, \"Enable debugger\"?).");
+        ret.lines.emplace_back(debugger.error());
         return ret;
     }
     ret.connected = true;

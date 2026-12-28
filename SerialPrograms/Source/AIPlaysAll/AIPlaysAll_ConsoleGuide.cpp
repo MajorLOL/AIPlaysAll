@@ -745,7 +745,7 @@ const std::vector<Guide>& guides(){
                 {"3DS with NTR-HR", "Wi-Fi (both screens)", "Computer"},
             },
             {
-                "On the 3DS, open the Rosalina menu (L, DOWN and SELECT), turn on InputRedirection under Misc. settings and note the address it shows.",
+                "On the 3DS, open the Rosalina menu (L, DOWN and SELECT), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu.",
                 "Start NTR-HR with BootNTR Selector.",
                 "Type the address under Nintendo 3DS, address in the settings.",
                 "Run Connect the 3DS: it saves a picture of both screens. Let Windows allow the program on the network when it asks.",
