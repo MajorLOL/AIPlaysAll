@@ -12,6 +12,7 @@
 #include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "PokemonBDSP/PokemonBDSP_Settings.h"
 #include "PokemonBDSP/Inference/Sounds/PokemonBDSP_ShinySoundDetector.h"
 #include "PokemonBDSP_ShinyEncounterDetector.h"
@@ -271,6 +272,8 @@ void detect_shiny_battle(
     std::chrono::seconds timeout,
     bool use_shiny_sound
 ){
+    //  AIPlaysAll: the sparkles, for a clip.
+    AIPlaysAll::ShinyClipScope shiny_clip(stream.history());
     BattleType battle_type = type.full_battle_menu ? BattleType::STANDARD : BattleType::STARTER;
     ShinyEncounterTracker tracker(stream.logger(), stream.overlay(), battle_type);
 

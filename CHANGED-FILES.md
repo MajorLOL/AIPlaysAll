@@ -1654,6 +1654,14 @@ AIPlaysAll's own:
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-*.json` (ten for each language)
 
+## Clips of a shiny in the games on the Switch (28 December 2026)
+
+- M `SerialPrograms/Source/Pokemon/Pokemon_Notification.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/Inference/ShinyDetection/PokemonBDSP_ShinyEncounterDetector.cpp`, `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/ShinyDetection/PokemonSwSh_ShinyEncounterDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Sounds/PokemonLA_ShinySoundDetector.cpp`, `PokemonLA_ShinySoundDetector.h`; `SerialPrograms/Source/VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Options/PokemonLZA_ShinyDetectedAction.cpp`, `PokemonLZA_ShinyDetectedAction.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldSensors.h`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.cpp`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)

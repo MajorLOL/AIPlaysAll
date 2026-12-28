@@ -4,8 +4,10 @@
  *
  */
 
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonTools/Audio/SpectrogramMatcher.h"
 #include "CommonTools/Audio/AudioTemplateCache.h"
+#include "CommonFramework/Recording/StreamHistorySession.h"
 #include "Tests/TestUtils.h"
 #include "GameConsole/Framework/ConsoleSystemSession.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
@@ -27,6 +29,11 @@ ShinySoundDetector::ShinySoundDetector(Logger& logger, DetectedCallback detected
         detected_callback
     )
 {}
+ShinySoundDetector::ShinySoundDetector(VideoStream& stream, DetectedCallback detected_callback)
+    : ShinySoundDetector(stream.logger(), std::move(detected_callback))
+{
+    m_shiny_clip.emplace(stream.history());
+}
 
 
 float ShinySoundDetector::get_score_threshold() const{
@@ -72,8 +79,34 @@ private:
 };
 
 
-void add_tests_ShinySoundDetector(UnitTestDatabase& database){
+//  AIPlaysAll: the video is kept for a clip as long as it listens.
+class Test_ShinySoundDetectorClip : public UnitTest{
+public:
+    Test_ShinySoundDetectorClip()
+        : UnitTest("PokemonLA::ShinySoundDetector - keeps the video for a clip")
+    {}
 
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        const auto ignore = [](float) -> bool{ return false; };
+        DummyAudioFeed audio;
+        DummyVideoFeed video;
+        DummyVideoOverlay overlay;
+        const StreamHistorySession history(logger);
+        VideoStream stream(logger, audio, video, history, overlay);
+        {
+            ShinySoundDetector detector(stream, ignore);
+            TEST_RESULT_COMPONENT_EQUAL_STR(history.clip_users(), (size_t)1, "while it listens");
+            ShinySoundDetector without(logger, ignore);
+            TEST_RESULT_COMPONENT_EQUAL_STR(history.clip_users(), (size_t)1, "with only a logger");
+        }
+        TEST_RESULT_COMPONENT_EQUAL_STR(history.clip_users(), (size_t)0, "after it");
+        return true;
+    }
+};
+
+
+void add_tests_ShinySoundDetector(UnitTestDatabase& database){
+    database.add<Test_ShinySoundDetectorClip>();
 }
 
 

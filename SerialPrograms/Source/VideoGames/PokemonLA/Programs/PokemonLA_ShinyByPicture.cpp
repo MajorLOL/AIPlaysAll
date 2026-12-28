@@ -22,6 +22,7 @@
 #include "CommonTools/Images/ImageFilter.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Notification.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonLA/PokemonLA_Settings.h"
 #include "VideoGames/PokemonLA/Inference/PokemonLA_MountDetector.h"
 #include "VideoGames/PokemonLA/Inference/PokemonLA_WildPokemonFocusDetector.h"
@@ -304,6 +305,7 @@ void ShinySignOption::look_at_destination(
         return;
     }
     stream.log("Looking for a shiny by picture...");
+    AIPlaysAll::ShinyClipScope shiny_clip(stream.history());
     get_on_foot(stream, context);
     const LookAroundResult result = look_around_on_foot(
         stream, context, DIRECTIONS, PER_DIRECTION,
@@ -359,11 +361,13 @@ void on_shiny_picture(
     case OverworldShinyDetectedAction::STOP_PROGRAM:
         pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY0);
         context.wait_for_all_requests();
+        AIPlaysAll::send_shiny_clip_once(env, stream, options.NOTIFICATIONS);
         throw ProgramFinishedException();
     case OverworldShinyDetectedAction::TAKE_VIDEO_STOP_PROGRAM:
         pbf_press_button(context, BUTTON_CAPTURE, 2000ms, 0ms);
         pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY0);
         context.wait_for_all_requests();
+        AIPlaysAll::send_shiny_clip_once(env, stream, options.NOTIFICATIONS);
         throw ProgramFinishedException();
     }
 }

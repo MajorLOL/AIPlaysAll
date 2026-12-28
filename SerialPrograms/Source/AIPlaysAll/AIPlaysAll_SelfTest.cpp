@@ -3960,6 +3960,20 @@ int check_shiny_clip(Logger& logger){
     check(clip_can_be_sent(1) && clip_can_be_sent(CLIP_SEND_LIMIT), "a small clip is sent, also at the limit");
     check(!clip_can_be_sent(CLIP_SEND_LIMIT + 1), "a clip over the limit is not");
 
+    //  A shiny that is told in more than one place.
+    {
+        OneClipPerShiny clips;
+        const int video = 0;
+        const int other = 0;
+        const WallClock now = current_time();
+        check(clips.first(&video, now), "a shiny gets a clip");
+        check(!clips.first(&video, now + std::chrono::seconds(5)), "told once more: no second clip");
+        check(clips.first(&other, now + std::chrono::seconds(5)), "a shiny on another console gets its own");
+        check(clips.first(&video, now + SAME_SHINY), "the next shiny gets a clip");
+        check(clips.first(&video, now - std::chrono::hours(1)), "also with the computer's clock set back");
+    }
+    check(clip_program_name("PokemonSwSh:StatsReset") == "PokemonSwSh-StatsReset", "the name of a program in the name of its clip");
+
     //  The species in the message "Shiny found".
     check(shiny_species_text("") == "not read", "no species read");
     check(shiny_species_text("pidgey") == "Pidgey", "a slug by its name");
