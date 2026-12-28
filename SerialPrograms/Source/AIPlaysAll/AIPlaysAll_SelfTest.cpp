@@ -7347,7 +7347,9 @@ int check_spare_hp(Logger& logger){
         check(found, starter + ": the story goes through Mt. Moon");
 
         //  Three POTIONs of the Mart in Pewter City (its second item), after
-        //  BROCK and before the first trainers on the way to Mt. Moon.
+        //  BROCK and before the first trainers on the way to Mt. Moon, and
+        //  three SUPER POTIONs of the one in Cerulean City (its second item
+        //  too) before the rival there.
         std::string potions;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
@@ -7355,13 +7357,17 @@ int check_spare_hp(Logger& logger){
             for (size_t k = 0; k < segment.step_count; k++){
                 const StoryStep& step = script.step(segment, k);
                 battles |= step.type == StepType::BATTLE;
-                if (step.type == StepType::BUY && std::string(step.label) == "BuyPotions"){
-                    potions += std::string(segment.id) + " " + std::to_string(step.p0) + " " + std::to_string(step.p1) +
-                        (battles ? " late;" : ";");
+                const std::string label = step.label == nullptr ? "" : step.label;
+                if (step.type == StepType::BUY && (label == "BuyPotions" || label == "BuySuperPotions")){
+                    potions += std::string(segment.id) + " " + label + " " + std::to_string(step.p0) + " " +
+                        std::to_string(step.p1) + (battles ? " late;" : ";");
                 }
             }
         }
-        check(potions == "C2_01_RUNNING_SHOES_ROUTE3 1 3;", starter + ": the POTIONs for Mt. Moon: " + potions);
+        check(
+            potions == "C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;",
+            starter + ": the POTIONs for Mt. Moon and the rival: " + potions
+        );
     }
 
     StoryLostBattle lost;
