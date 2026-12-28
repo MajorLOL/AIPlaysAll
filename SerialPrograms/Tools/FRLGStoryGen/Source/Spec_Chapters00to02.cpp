@@ -255,7 +255,14 @@ Json CHAPTER2(){
         obj({
             {"id", "C2_04_RIVAL_NUGGET_BRIDGE"}, {"chapter", 2},
             {"title", "Rival in Cerulean, Nugget Bridge and the Rocket"},
-            {"steps", {
+            //  Three SUPER POTIONs (2100) for the rival: his PIDGEOTTO (GUST) and
+            //  CHARMANDER (EMBER) take IVYSAUR's HP in five hits. At the level the
+            //  story trains to, with the moves the program picks and the foe's as
+            //  the game's scripts do, it wins 84 of 100 with them, 53 without
+            //  (WARTORTLE 70 and 51, CHARMELEON 93 and 58). A tester's IVYSAUR lost
+            //  three in a row without (27 December 2026). POTIONs do not help: one
+            //  hit takes as much as they give back.
+            {"steps", buy("MAP_CERULEAN_CITY_MART", {2, 3}, 1, 3, "BuySuperPotions") + Json{
                 //  CeruleanCity_EventScript_RivalTriggerMid (VAR_MAP_SCENE_CERULEAN_CITY_RIVAL == 0).
                 go("MAP_CERULEAN_CITY", {{23, 6}}, "ToCeruleanRival", {.trigger = true}),
                 battle("Rival (Cerulean)", 40000),
