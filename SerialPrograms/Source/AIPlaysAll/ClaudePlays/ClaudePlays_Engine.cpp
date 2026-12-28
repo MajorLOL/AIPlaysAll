@@ -293,6 +293,27 @@ const int MAX_NUDGES = 3;
 //  that costs nothing.
 const double EXTERNAL_WAIT_SECONDS = 20;
 
+//  How long another AI program has for its "done" after the last action, at
+//  most (its user waits for the program to stop).
+const std::chrono::seconds LAST_TURN_SECONDS(120);
+const std::string SESSION_OVER = "The session is over: the program stops listening. Start it again for another goal.";
+
+//  After the last action of a session only "done" is left.
+std::string used_up_words(uint64_t actions){
+    return "Stopped after " + std::to_string(actions) + " actions, the most this session may take.";
+}
+const std::string LAST_ACTION_DONE =
+    "\nThe program: that was the last action of this session. Nothing more is done but \"done\": call "
+    "it now, and say whether the goal is reached.";
+PlayResult only_done_is_left(){
+    PlayResult result;
+    result.is_error = true;
+    result.text =
+        "Not done: this session may do no more. Only \"done\" is left: call it, and say whether the goal "
+        "is reached.";
+    return result;
+}
+
 //  Waits until the player gives the controller back: by the program's
 //  button, or by itself (auto return). False when "max_seconds" (< 0: no
 //  limit) went by first.
@@ -583,9 +604,7 @@ Ending play(
     uint64_t last_request = 0;
     uint64_t takeovers_seen = host.takeover() == nullptr ? 0 : host.takeover()->takeovers();
     DoneChecks checks(game);
-    const auto actions_used_up = [&]{
-        return "Stopped after " + std::to_string(kept.actions) + " actions, the most this session may take.";
-    };
+    const auto actions_used_up = [&]{ return used_up_words(kept.actions); };
     while (summary.empty()){
         //  The request went out just before (start, say or finish).
         const Clock::time_point asked = Clock::now();
@@ -619,12 +638,7 @@ Ending play(
                 (event.calls_left > 0 || (last_turn && usage.requests == last_request && !cost_used_up));
             if (more){
                 host.log("AI Plays: " + call_words(event.call) + " (not done: this session may do no more)", COLOR_ORANGE);
-                PlayResult result;
-                result.is_error = true;
-                result.text =
-                    "Not done: this session may do no more. Only \"done\" is left: call it, and say whether the goal "
-                    "is reached.";
-                claude.finish(event.call, std::move(result));
+                claude.finish(event.call, only_done_is_left());
                 continue;
             }
             summary = cost_used_up ? cost_words : actions_used_up();
@@ -788,9 +802,7 @@ Ending play(
             //  to say so.
             last_turn = true;
             last_request = usage.requests;
-            result.text +=
-                "\nThe program: that was the last action of this session. Nothing more is done but \"done\": call "
-                "it now, and say whether the goal is reached.";
+            result.text += LAST_ACTION_DONE;
             claude.finish(call, std::move(result));
             continue;
         }
@@ -879,6 +891,10 @@ Ending serve_external(
     bool waiting_for_turn = false;
     uint64_t takeovers_seen = host.takeover() == nullptr ? 0 : host.takeover()->takeovers();
     DoneChecks checks(game);
+    //  The last action is done: only "done" is left, and it has to come soon.
+    bool last_turn = false;
+    const std::chrono::seconds last_turn_idle =
+        idle.count() > 0 ? std::min(idle, LAST_TURN_SECONDS) : LAST_TURN_SECONDS;
     ending.unknown = true;
     //  (Only for the log: that AI keeps its own conversation.)
     std::deque<std::string> words;
@@ -903,13 +919,24 @@ Ending serve_external(
                 COLOR_ORANGE
             );
         }
+        if (last_turn && Clock::now() - last >= last_turn_idle){
+            summary = used_up_words(actions);
+            break;
+        }
         PlayCall call;
         if (!mcp.wait(host.scope(), std::chrono::milliseconds(250), call)){
-            if (idle.count() > 0 && Clock::now() - last >= idle){
+            if (!last_turn && idle.count() > 0 && Clock::now() - last >= idle){
                 const int64_t minutes = (idle.count() + 59) / 60;
                 summary = std::string(called ? "No call came for " : "No call came in ") + std::to_string(minutes) +
                     (minutes == 1 ? " minute" : " minutes") + ": the program stopped listening.";
             }
+            continue;
+        }
+        if (last_turn && call.name != "done"){
+            //  (An AI program may send several calls at once. The time for "done"
+            //  runs on.)
+            host.log("AI Plays: " + call_words(call) + " (not done: this session may do no more)", COLOR_ORANGE);
+            mcp.finish(call, only_done_is_left());
             continue;
         }
         last = Clock::now();
@@ -929,6 +956,16 @@ Ending serve_external(
             if (!go_on.empty()){
                 host.log("AI Plays: done is not taken yet: " + one_line(go_on, 300), COLOR_ORANGE);
                 PlayResult result;
+                if (last_turn){
+                    //  Nothing is left to go on with. A goal that the host does
+                    //  not take for reached is not reached.
+                    ending.unknown = false;
+                    summary = used_up_words(actions) + " The AI said that the goal is " +
+                        (reached ? "reached, but the program does not see that: " + one_line(go_on, 400) : "not reached: " + said);
+                    result.text = SESSION_OVER;
+                    mcp.finish(call, std::move(result));
+                    break;
+                }
                 result.is_error = true;
                 result.text = std::move(go_on) + word_for_ai(host, words);
                 mcp.finish(call, std::move(result));
@@ -938,7 +975,8 @@ Ending serve_external(
                 last = answered;
                 continue;
             }
-            if (checks.asks(host, reached, said)){
+            //  (With nothing left to go on with, its word is taken.)
+            if (!last_turn && checks.asks(host, reached, said)){
                 host.log("AI Plays: the AI says that the goal is reached: asked to check it.", COLOR_BLUE);
                 PlayResult result = DoneChecks::question(game, "");
                 host.log("AI Plays:   " + one_line(result.text, 500) + (result.image.empty() ? "" : " [with a picture]"));
@@ -955,7 +993,7 @@ Ending serve_external(
             summary = std::string(ending.reached ? "The AI says the goal is reached. " : "The AI says the goal is not reached. ") +
                 said;
             PlayResult result;
-            result.text = "The session is over: the program stops listening. Start it again for another goal.";
+            result.text = SESSION_OVER;
             mcp.finish(call, std::move(result));
             break;
         }
@@ -988,10 +1026,10 @@ Ending serve_external(
 
         result.text += word_for_ai(host, words);
         if (actions >= limits.max_actions){
-            summary = "Stopped after " + std::to_string(actions) + " actions, the most this session may take.";
-            //  The client is told, so that it does not call into nothing.
-            result.text += "\nThe program stops here: the most actions for this session (" +
-                std::to_string(limits.max_actions) + ") is reached. Nothing more will be done.";
+            //  It may have been the one that reached the goal: one more turn, to
+            //  say so.
+            last_turn = true;
+            result.text += LAST_ACTION_DONE;
         }
         mcp.finish(call, std::move(result));
         let_it_think(host, game);
@@ -1004,6 +1042,9 @@ Ending serve_external(
     checks.settle(ending, summary);
     ending.unknown = ending.unknown && !ending.reached;
     ending.actions = actions;
+    if (last_turn){
+        ending.cause = Ending::Cause::ACTIONS;
+    }
     summary += " " + std::to_string(actions) + (actions == 1 ? " action." : " actions.");
     const std::string timed = timing_line(ending.timing, "the AI program");
     if (!timed.empty()){

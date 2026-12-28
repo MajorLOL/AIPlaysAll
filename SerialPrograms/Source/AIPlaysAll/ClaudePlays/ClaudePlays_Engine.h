@@ -314,9 +314,10 @@ public:
 
 //  Runs the calls that come in on "mcp" (already listening) until the client
 //  calls done, the limit on actions is reached ("max_cost" does not apply:
-//  the program pays for nothing), or no call comes for "idle" (counted from
-//  the start for the first call; 0: waits for ever). Throws as the host's
-//  scope does once the program is stopped.
+//  the program pays for nothing; the client then has two minutes to call
+//  done), or no call comes for "idle" (counted from the start for the first
+//  call; 0: waits for ever). Throws as the host's scope does once the
+//  program is stopped.
 Ending serve_external(
     Host& host, Game& game, CallsFromOutside& mcp,
     const Limits& limits, std::chrono::seconds idle
