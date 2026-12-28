@@ -670,6 +670,23 @@ public:
             uses(unknown, {"SOLARBEAM", "CUT", "SWEET SCENT", "VINE WHIP"}, foe, "SOLARBEAM");
         }
         turns(unknown, GRASS, "machoke", -1);
+        //  Whoever came in for one that fainted: VOLTORB against the last
+        //  trainer of Rock Tunnel (28 December 2026), and GYARADOS.
+        StoryBattleSettings newcomer = unknown;
+        newcomer.lead_type1 = AutoStoryDex::Type::MYSTERY;
+        newcomer.lead_type2 = AutoStoryDex::Type::MYSTERY;
+        const std::vector<std::string> VOLTORB{"CHARGE", "TACKLE", "SCREECH", "SONICBOOM"};
+        for (const char* foe : {"", "pidgey", "oddish", "meowth"}){
+            uses(newcomer, VOLTORB, foe, "SONICBOOM");
+            uses(fighter("voltorb", 16, 20), VOLTORB, foe, "SONICBOOM");
+            uses(newcomer, {"BITE", "DRAGON RAGE", "LEER", "TACKLE"}, foe, "DRAGON RAGE");
+        }
+        //  Not where it does nothing, nor before a move that does more.
+        uses(newcomer, {"SPARK", "TACKLE", "SCREECH", "SONICBOOM"}, "pidgey", "SPARK");
+        uses(newcomer, {"FLAMETHROWER", "DRAGON RAGE", "SMOKESCREEN", "SCRATCH"}, "", "FLAMETHROWER");
+        uses(newcomer, {"SPARK", "SONICBOOM", "SCREECH", "TACKLE"}, "gastly", "SPARK");
+        //  A foe that was not read, the one that fights known: by its level.
+        uses(fighter("electrode", 100, 0), VOLTORB, "", "TACKLE");
         //  Of two that win in one hit the one that does not miss, and the
         //  stronger one where it saves a hit.
         const std::vector<std::string> WATER{"HYDRO PUMP", "SURF", "BITE", "SKULL BASH"};

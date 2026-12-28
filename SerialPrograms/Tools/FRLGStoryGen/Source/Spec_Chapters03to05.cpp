@@ -139,7 +139,16 @@ Json CHAPTER4(){
         obj({
             {"id", "C4_01_ROUTE9"}, {"chapter", 4},
             {"title", "Back to Cerulean, Route 9 (Cut) to the Pokemon Center at Rock Tunnel"},
-            {"steps", candy("MAP_ROUTE9", {63, 2}, "FLAG_HIDDEN_ITEM_ROUTE9_RARE_CANDY", "RareCandyRoute9") + Json{
+            //  Three SUPER POTIONs for Rock Tunnel: nine trainers in a row and
+            //  no nurse before Lavender Town, and until then the story bought
+            //  none. A tester's VENUSAUR fell to the last of the nine with an
+            //  empty bag (28 December 2026). In a simulation of the nine
+            //  battles VENUSAUR (level 34) gets through 99 times in 100 with
+            //  them and 94 without, CHARMELEON (35) 95 and 54, BLASTOISE (37)
+            //  77 and 73 (what stops it is poison). The trainers there pay
+            //  about 6900.
+            {"steps", buy("MAP_VERMILION_CITY_MART", {2, 3}, 1, 3, "BuySuperPotionsForRockTunnel")
+                    + candy("MAP_ROUTE9", {63, 2}, "FLAG_HIDDEN_ITEM_ROUTE9_RARE_CANDY", "RareCandyRoute9") + Json{
                 heal(PC("ROUTE10"), "VermilionToRoute10PC"),
                 save(),
             }},

@@ -1020,6 +1020,17 @@ double move_score(int move, const StoryBattleSettings& settings, const SpeciesIn
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     double score = base_damage(info);
+    if (info.move_class == MoveClass::FIXED_20 || info.move_class == MoveClass::FIXED_40){
+        //  SONICBOOM (20 HP) and DRAGON RAGE (40): the power that does as much
+        //  between two Pokemon with the same stats, at the level of the one
+        //  that fights. Not known (whoever came in for one that fainted): 50,
+        //  so that a strong move goes before them. VOLTORB (level 14 to 17)
+        //  used TACKLE, 5 or 6 HP a turn, ten times in Rock Tunnel and lost
+        //  (debug report, 28 December 2026).
+        const int level = settings.lead_level > 0 ? settings.lead_level : 50;
+        const int damage = info.move_class == MoveClass::FIXED_20 ? 20 : 40;
+        score = (damage - 2) * 50 / (2.0 * level / 5 + 2);
+    }
     if (score <= 0){
         return 0;
     }
