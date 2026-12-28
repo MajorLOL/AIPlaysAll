@@ -46,6 +46,14 @@ bool game_has_readers(GameId game);
 //  a blue message box". Empty: nothing they know, or the game has no readers.
 std::string game_sees(GameId game, const ImageViewRGB32& frame);
 
+//  The game's readers see a screen on which A cannot say yes to anything that
+//  matters: the player walks around, picks a move, looks at the map. False: it
+//  can, or nobody knows.
+bool game_asks_nothing(GameId game, const ImageViewRGB32& frame);
+//  They see the main menu. (Not said in game_sees() where the reader also
+//  answers on other lists.)
+bool game_shows_main_menu(GameId game, const ImageViewRGB32& frame);
+
 //  {"the X menu", "a dialog box"} -> "the X menu and a dialog box".
 std::string seen_words(const std::vector<std::string>& found);
 

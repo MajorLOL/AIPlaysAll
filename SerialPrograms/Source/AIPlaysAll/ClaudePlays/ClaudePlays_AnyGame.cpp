@@ -1095,6 +1095,24 @@ bool direction_to_stick(const std::string& button, PadInput& input){
     return true;
 }
 
+//  Why the console may not press "button" on the screen as it is now
+//  (PlayConsole::why_not()), as an error for the AI. "done": what was done
+//  before it in the same call. Empty: it may be pressed.
+std::string refusal(PlayConsole& console, const AnyGameOptions& options, const std::string& button, const std::string& done){
+    if (!console.checks_button(button)){
+        return "";
+    }
+    if (options.timing.video_delay_ms > 0){
+        console.wait(milliseconds(options.timing.video_delay_ms));
+    }
+    const std::string why = console.why_not(button);
+    if (why.empty()){
+        return "";
+    }
+    return "Not pressed: " + button + ", because " + why + ". " +
+        (done.empty() ? std::string("Nothing was pressed.") : done) + " Press B to back out of this screen.";
+}
+
 Outcome press_buttons(PlayConsole& console, const AnyGameOptions& options, const QJsonObject& input){
     const PadLayout& layout = console.layout();
     const QJsonArray given = button_list(input.value("buttons"));
@@ -1115,7 +1133,18 @@ Outcome press_buttons(PlayConsole& console, const AnyGameOptions& options, const
     const milliseconds gap(integer_between(input, "gap_ms", timing.gap_ms, 100, 5000));
     Outcome outcome;
     size_t left = buttons.size();
+    std::vector<std::string> pressed;
     for (const std::string& button : buttons){
+        const std::string why = refusal(
+            console, options, button,
+            pressed.empty() ? std::string() : "Pressed before it: " + spoken_list(pressed) + "."
+        );
+        if (!why.empty()){
+            outcome = Outcome::error(why);
+            outcome.acted = !pressed.empty();
+            return outcome;
+        }
+        pressed.push_back(button);
         left--;
         PadInput pad;
         if (is_direction(button) && layout.directions_are_stick){
@@ -1220,6 +1249,12 @@ Outcome hold_inputs(PlayConsole& console, const AnyGameOptions& options, const Q
     if (held.empty()){
         return Outcome::error("Nothing to hold: give buttons, a stick's direction, or both.");
     }
+    for (const std::string& button : buttons){
+        const std::string why = refusal(console, options, button, "");
+        if (!why.empty()){
+            return Outcome::error(why);
+        }
+    }
     //  (A game that stands still: exactly that long, down to one frame, and
     //  nothing after it.)
     const milliseconds duration(integer_between(input, "ms", 500, options.stand_still ? 17 : 50, 10000));
@@ -1247,8 +1282,32 @@ Outcome mash_button(PlayConsole& console, const AnyGameOptions& options, const Q
         return Outcome::error("mash is for a button like A or B. Nothing was pressed.");
     }
     const int64_t seconds = integer_between(input, "seconds", 3, 1, 60);
-    console.mash(buttons[0], milliseconds(seconds * 1000));
     Outcome outcome;
+    if (console.checks_button(buttons[0])){
+        //  One press at a time, each after a look at the screen: a question can
+        //  come up in between.
+        const milliseconds press(options.timing.press_ms);
+        const milliseconds gap(options.timing.gap_ms);
+        const int64_t presses = std::max<int64_t>(seconds * 1000 / std::max<int64_t>((press + gap).count(), 1), 1);
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+        for (int64_t c = 0; c < presses && (c == 0 || std::chrono::steady_clock::now() < end); c++){
+            const std::string why = refusal(
+                console, options, buttons[0],
+                c == 0 ? std::string() : "Pressed " + buttons[0] + " " + std::to_string(c) + " times before that."
+            );
+            if (!why.empty()){
+                outcome = Outcome::error(why);
+                outcome.acted = c > 0;
+                return outcome;
+            }
+            PadInput pad;
+            pad.buttons.push_back(buttons[0]);
+            console.hold(pad, press);
+            console.wait(gap);
+        }
+    }else{
+        console.mash(buttons[0], milliseconds(seconds * 1000));
+    }
     if (options.stand_still){
         outcome.rest = milliseconds(options.timing.settle_ms + 50);
     }else{
@@ -1568,7 +1627,7 @@ std::string any_game_instructions(
     text +=
         "- Never start a new game over a save, delete save data, or give away, release or sell what the "
         "user has in the game, unless the goal says so. Never buy anything for real money, and stay out of "
-        "the console's settings and its shop.\n";
+        "the console's settings and its shop.\n" + options.rules;
     if (options.allow_home && layout.has_home){
         text +=
             "- HOME leaves the game for the console's menu. Press it only when the goal needs that.\n";
@@ -1604,6 +1663,14 @@ std::string done_words(const std::string& text){
     return words;
 }
 }
+
+PlayResult PlayConsole::run_routine(std::chrono::milliseconds, const std::function<PlayResult(RoutineTools&)>&){
+    PlayResult result;
+    result.is_error = true;
+    result.text = "The program cannot run this on this console. Nothing was done.";
+    return result;
+}
+
 
 AnyGame::AnyGame(
     PlayConsole& console, GameFacts facts, AnyGameOptions options, std::shared_ptr<GameExpert> expert

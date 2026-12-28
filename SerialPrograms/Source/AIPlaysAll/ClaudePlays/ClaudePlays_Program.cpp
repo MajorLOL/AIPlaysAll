@@ -17,6 +17,7 @@
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/UnexpectedBattleException.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
@@ -48,6 +49,7 @@
 #include "ClaudePlays_Expert.h"
 #include "ClaudePlays_External.h"
 #include "ClaudePlays_GameCard.h"
+#include "ClaudePlays_GameRules.h"
 #include "ClaudePlays_KnownGames.h"
 #include "ClaudePlays_Measure.h"
 #include "ClaudePlays_Orders.h"
@@ -111,6 +113,12 @@ std::string description_of(const GameProfile& profile){
         return
             "An AI plays Balatro toward a goal you write down. The program works out for it what each hand scores with your "
             "jokers, and which cards are best to throw away. Experimental: it was never tried with the game itself.";
+    }
+    if (profile.id == GameId::SCARLET_VIOLET){
+        return
+            "An AI plays " + profile.title + " toward a goal you write down. It knows the menus, the battles and the order "
+            "of the story, and has the program fight, catch, heal, fly and read on for it. Experimental: these tools were "
+            "only tried with made-up screens.";
     }
     return
         "An AI plays " + profile.title + " toward a goal you write down, through the AI Assistant or an AI program of your own (such as"
@@ -316,13 +324,17 @@ bool show_picture(VideoFeed& video, const std::function<void(const ImageViewRGB3
 //  The console with a Pro Controller.
 class ProConsole : public PlayConsole{
 public:
-    ProConsole(SingleSwitchProgramEnvironment& env, ProControllerContext& context, GameId game, Language language, Takeover* takeover)
+    ProConsole(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context, GameId game, Language language, Takeover* takeover,
+        GameRules rules = GameRules()
+    )
         : m_env(env)
         , m_context(context, takeover)
         , m_emulator(EmulatorSide::of(context.controller()))
         , m_takeover(takeover)
         , m_game(game)
         , m_language(language)
+        , m_rules(rules)
     {}
 
     virtual const PadLayout& layout() const override{
@@ -502,6 +514,65 @@ public:
         return result;
     }
 
+    virtual PlayResult run_routine(
+        std::chrono::milliseconds limit, const std::function<PlayResult(RoutineTools&)>& routine
+    ) override{
+        ProControllerContext& context = m_context.now();
+        context.wait_for_all_requests();
+        PlayResult result;
+        const auto gave_up = [&](const std::string& why){
+            m_env.log("AI Plays: a routine gave up: " + why, COLOR_ORANGE);
+            result = PlayResult();
+            result.is_error = true;
+            result.text = why + " The game is as that left it: look before you go on.";
+        };
+        {
+            //  A context of its own, that ends with its time.
+            ProControllerContext sub(context);
+            Twitch::DeviationWatch watch(sub, limit.count(), []{ return false; }, limit.count());
+            try{
+                RoutineTools tools{m_env.program_info(), m_env.console, sub, m_language};
+                result = routine(tools);
+                sub.wait_for_all_requests();
+            }catch (OperationCancelledException&){
+                //  (The player took the controller, or pressed Stop.)
+                if (context.cancelled()){
+                    throw;
+                }
+                gave_up("The program stopped this: it took more than " + std::to_string(limit.count() / 1000) + " seconds.");
+            }catch (UnexpectedBattleException&){
+                gave_up("A battle began in the middle of this.");
+            }catch (OperationFailedException& e){
+                gave_up("The program's routine gave up: " + one_line(e.message(), 300));
+            }catch (FileException& e){
+                gave_up("The program misses a file for this: " + one_line(e.message(), 200));
+            }
+        }
+        context.wait_for_all_requests();
+        return result;
+    }
+
+    virtual bool checks_button(const std::string& button) const override{
+        return m_rules.any() && rules_check_button(button);
+    }
+    virtual std::string why_not(const std::string& button) override{
+        m_context.now().wait_for_all_requests();
+        const VideoSnapshot snapshot = m_env.console.video().snapshot();
+        std::string why;
+        if (!snapshot){
+            why = "the program has no picture of the screen to check it by";
+        }else if (!game_asks_nothing(m_game, snapshot)){
+            why = game_rule_refusal(
+                m_game, m_rules, read_text(snapshot), m_language, game_shows_main_menu(m_game, snapshot)
+            );
+        }
+        if (!why.empty()){
+            m_env.log("AI Plays: a press of " + button + " refused: " + why, COLOR_ORANGE);
+            m_env.console.overlay().add_log("Not allowed: " + one_line(why, 90), COLOR_ORANGE);
+        }
+        return why;
+    }
+
     virtual bool interruptible(const std::function<void()>& action) override{
         return m_context.run(action);
     }
@@ -519,6 +590,8 @@ private:
     bool m_new_picture = true;
     const GameId m_game;
     const Language m_language;
+    //  What the AI may not do in this game.
+    const GameRules m_rules;
 };
 
 
@@ -1308,6 +1381,9 @@ GameRescueResult play_game_rescue(
     }
     AnyGameOptions options;
     options.readers = game_has_readers(game_id);
+    //  Nobody watches: nothing of what cannot be undone.
+    const GameRules rules = GameRules::all(game_id);
+    options.rules = game_rule_instructions(rules);
     const ConsoleTraits& traits = console_traits(profile.console);
     options.picture_aspects = traits.picture_aspects;
     //  Kept for this console with this kind of controller (wired or wireless).
@@ -1322,7 +1398,7 @@ GameRescueResult play_game_rescue(
 
     //  A scope of its own, that ends with its time.
     ProControllerContext sub(context);
-    ProConsole console(env, sub, game_id, text_language, nullptr);
+    ProConsole console(env, sub, game_id, text_language, nullptr, rules);
     AnyGame game(console, facts, options);
     RescueHost host(env, sub);
     PlaySession claude(make_setup(game, Model::HAIKU));
@@ -1470,6 +1546,7 @@ GameProgram::GameProgram(GameId game, GameConsole::ConsoleSystemSession& system)
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , RULES()
     , ALLOW_HOME(
         "<b>The AI may press HOME:</b><br>HOME leaves the game for the console's menu, where other games, "
         "the settings and the shop are. Off: the program does not press it, whatever the AI asks for.",
@@ -1553,6 +1630,9 @@ GameProgram::GameProgram(GameId game, GameConsole::ConsoleSystemSession& system)
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(PICTURE);
     PA_ADD_OPTION(ALLOW_SAVE);
+    if (game_has_rules(m_game)){
+        PA_ADD_OPTION(RULES);
+    }
     //  The emulator has no HOME, and its timing is known to the frame. (Nor has a
     //  Nintendo DS.)
     if (!EASY_START && !two_screens){
@@ -1635,6 +1715,14 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     options.allow_home = ALLOW_HOME;
     options.external = external;
     options.readers = profile.pad == PadKind::PRO_CONTROLLER && game_has_readers(selected);
+    //  What the program does not let the AI do.
+    GameRules rules;
+    if (game_has_rules(selected)){
+        rules = RULES.rules(options.allow_save);
+    }else if (game_has_save_rule(selected)){
+        rules.no_save = !options.allow_save;
+    }
+    options.rules = game_rule_instructions(rules);
     //  What differs on this console: how presses are played, how late the
     //  picture comes, and what part of the capture is the game.
     const std::string traits_of = traits_code(profile);
@@ -1967,7 +2055,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         if (!context->is_ready()){
             throw UserSetupError(context->logger(), "Controller is not ready.");
         }
-        ProConsole console(env, context, selected, text_language, &takeover);
+        ProConsole console(env, context, selected, text_language, &takeover, rules);
         session(console, context);
     }
 }

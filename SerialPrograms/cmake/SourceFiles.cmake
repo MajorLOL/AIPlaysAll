@@ -1688,6 +1688,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_External.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameRules.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameRules.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.cpp
@@ -1705,6 +1707,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees.cpp

@@ -1764,6 +1764,13 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.*`, `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/StaticRegistrationQt.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `mGBA/bridge.lua` (bridge-0.4), `mGBA/bridge_test.lua`, `mGBA/PROTOCOL.md`, `mGBA/README.md`
 
+## AI Plays of Scarlet and Violet: what the AI knows, its tools and its rules (28 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_GameRules.*`, `ClaudePlays_ScarletViolet.*`, `ClaudePlays_ScarletViolet_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/sv-ai-plays.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_AnyGame.*`, `ClaudePlays_Expert.*`, `ClaudePlays_Program.*`, `ClaudePlays_ScreenExperts.h`, `ClaudePlays_Sees.*`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## AI Comparison: which AI plays best (26 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp`, `ClaudePlays_Trials.h`, `ClaudePlays_TrialsTable.cpp`, `ClaudePlays_TrialsTable.h`

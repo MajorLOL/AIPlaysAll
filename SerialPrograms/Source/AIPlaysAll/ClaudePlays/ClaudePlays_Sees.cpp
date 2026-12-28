@@ -30,6 +30,8 @@
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_MapMenuDetector.h"
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldDetector.h"
 #include "VideoGames/PokemonSV/Inference/Picnics/PokemonSV_PicnicDetector.h"
+#include "VideoGames/PokemonSV/Inference/PokemonSV_MainMenuDetector.h"
+#include "VideoGames/PokemonSV/Inference/PokemonSV_TutorialDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.h"
@@ -181,8 +183,14 @@ Seen scarlet_violet_sees(const ImageViewRGB32& frame){
                 : "the moves of a battle"
         );
     }
+    if (NormalBattleMenuDetector(COLOR_RED).detect(frame)){
+        found.emplace_back("the battle menu");
+    }
+    if (TutorialDetector(COLOR_RED).detect(frame)){
+        found.emplace_back("a page that explains something");
+    }
     if (DialogBoxDetector().detect(frame)){
-        found.emplace_back("a dialog box");
+        found.emplace_back(PromptDialogDetector(COLOR_RED).detect(frame) ? "a dialog box with a question" : "a dialog box");
     }
     return found;
 }
@@ -277,6 +285,51 @@ std::string game_sees(GameId game, const ImageViewRGB32& frame){
         //  A picture a detector compares with is not there: the detectors
         //  are a hint, and play does not stop for a hint.
         return std::string();
+    }
+}
+
+
+bool game_asks_nothing(GameId game, const ImageViewRGB32& frame){
+    try{
+        switch (game){
+        case GameId::SWORD_SHIELD:
+            return NintendoSwitch::PokemonSwSh::read_story_screen(frame).y_comm;
+        case GameId::SCARLET_VIOLET:{
+            using namespace NintendoSwitch::PokemonSV;
+            if (MoveSelectDetector(COLOR_RED).detect(frame) || NormalBattleMenuDetector(COLOR_RED).detect(frame)){
+                return true;
+            }
+            if (AdvanceDialogDetector(COLOR_RED).detect(frame)){
+                //  Somebody speaks, and A only goes on.
+                return !PromptDialogDetector(COLOR_RED).detect(frame);
+            }
+            return
+                OverworldDetector().detect(frame) ||
+                MapFixedViewDetector().detect(frame) || MapRotatedViewDetector().detect(frame);
+        }
+        default:
+            return false;
+        }
+    }catch (FileException&){
+        return false;
+    }
+}
+bool game_shows_main_menu(GameId game, const ImageViewRGB32& frame){
+    try{
+        switch (game){
+        case GameId::SWORD_SHIELD:
+            return NintendoSwitch::PokemonSwSh::read_story_screen(frame).main_menu;
+        case GameId::BRILLIANT_DIAMOND_SHINING_PEARL:
+            return NintendoSwitch::PokemonBDSP::MenuDetector().detect(frame);
+        case GameId::SCARLET_VIOLET:
+            return NintendoSwitch::PokemonSV::MainMenuDetector(COLOR_RED).detect(frame);
+        case GameId::LEGENDS_ZA:
+            return legends_za_findings(frame).main_menu;
+        default:
+            return false;
+        }
+    }catch (FileException&){
+        return false;
     }
 }
 
