@@ -15,7 +15,10 @@
 
 #if defined(_WIN32)
 #include <atomic>
+#include <chrono>
 #include <cwchar>
+#include <utility>
+#include <QMediaPlayer>
 #include <Windows.h>
 #endif
 
@@ -60,6 +63,44 @@ void work_around_qt_faults(){
     }
 #endif
 }
+
+
+#if defined(_WIN32)
+
+namespace{
+
+//  How far steady_clock, the clock of Qt's player, is ahead of the one that
+//  stands still while the computer sleeps. Only a change of it says something.
+std::chrono::milliseconds time_asleep(){
+    ULONGLONG awake = 0;    //  In 100 ns.
+    QueryUnbiasedInterruptTime(&awake);
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()
+    ) - std::chrono::milliseconds(awake / 10000);
+}
+
+}
+
+void keep_film_in_time(QMediaPlayer& player){
+    //  The player says every 50 ms where it is, and only while it plays.
+    QObject::connect(
+        &player, &QMediaPlayer::positionChanged, &player,
+        [&player, asleep = time_asleep(), position = qint64(0)](qint64 now) mutable{
+            const std::chrono::milliseconds asleep_before = std::exchange(asleep, time_asleep());
+            const qint64 position_before = std::exchange(position, now);
+            if (asleep - asleep_before > std::chrono::seconds(1)){
+                //  (Pause and play would not do: Qt keeps the time that it is ahead.)
+                player.setPosition(position_before);
+            }
+        }
+    );
+}
+
+#else
+
+void keep_film_in_time(QMediaPlayer&){}
+
+#endif
 
 
 #if defined(_WIN32)

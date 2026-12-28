@@ -124,6 +124,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_Panel.h"
+#include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_RemotePlay.h"
@@ -16723,6 +16724,7 @@ void Canvas::play_video(const QString& board){
             close_video();
         });
     });
+    keep_film_in_time(*m_player);
     m_player->setSource(QUrl::fromLocalFile(path));
     m_overlay->show();
     m_overlay->raise();
