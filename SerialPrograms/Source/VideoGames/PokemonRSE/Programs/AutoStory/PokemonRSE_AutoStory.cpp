@@ -35,8 +35,12 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll/AIPlaysAll_Twitch.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShown.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Navigation.h"
 #include "PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_AutoStoryData.h"
@@ -108,9 +112,7 @@ std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
 
 
 
-namespace{
-
-const StoryScript& story_for(AutoStory::Starter starter){
+const StoryScript& autostory_routes(AutoStory::Starter starter){
     switch (starter){
     case AutoStory::Starter::TREECKO:   return AutoStoryData::story_TREECKO();
     case AutoStory::Starter::TORCHIC:   return AutoStoryData::story_TORCHIC();
@@ -118,6 +120,9 @@ const StoryScript& story_for(AutoStory::Starter starter){
     }
     return AutoStoryData::story_TREECKO();
 }
+
+
+namespace{
 
 //  The segments are the same for every starter.
 const IntegerEnumDropdownDatabase& segment_database(){
@@ -290,6 +295,14 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         20, 0, 100
     )
+    , RESTART_AFTER_ERROR(
+        "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
+        "went wrong, the programs page presses Start again after a minute and the story goes on from the save. "
+        "At most 3 times an hour. Never after Stop, or in a new game before its first save. When the board comes "
+        "loose from this computer in the middle of a run, it starts again once the board is back.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , GO_HOME_WHEN_DONE(false)
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
@@ -308,6 +321,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(EXTRA_LEVELS);
     PA_ADD_OPTION(RETRIES);
     PA_ADD_OPTION(BATTLE_TRIES);
+    PA_ADD_OPTION(RESTART_AFTER_ERROR);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -318,7 +332,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     AIPlaysAll::PartCounts::tells_its_parts();
     const Starter starter = STARTER;
-    const StoryScript& script = story_for(starter);
+    const StoryScript& script = autostory_routes(starter);
     env.log(std::string("Emerald AutoStory, story data ") + AutoStoryData::DATA_ID + ".");
     //  The resets back to the save and the option "Retries", next to "Copy
     //  for Claude" on the programs page (AIPlaysAll_StoryProgress.h).
@@ -419,6 +433,23 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     }
     const size_t last_segment = std::max<size_t>(at.segment, std::min<size_t>(END_SEGMENT.current_value(), script.segment_count - 1));
 
+    //  Where the program is, for the overlay on the stream
+    //  (AIPlaysAll_StoryProgress.h).
+    const PokemonFRLG::StoryBadges badges = PokemonFRLG::story_badges(script);
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Emerald: AutoStory", badges.names);
+    //  May the programs page start it again after a failure? Not a new game
+    //  before its first save: there is nothing to go on from.
+    AIPlaysAll::allow_restart(
+        RESTART_AFTER_ERROR && !new_run,
+        RESTART_AFTER_ERROR ? "The new game had not saved yet, so there is no save to go on from." : ""
+    );
+    auto tell_saved = [&](const Checkpoint& checkpoint){
+        AIPlaysAll::story_progress_saved(
+            std::string(script.segments[checkpoint.segment].title) + ", step " + std::to_string(checkpoint.step + 1)
+        );
+        AIPlaysAll::allow_restart(RESTART_AFTER_ERROR);
+    };
+
     //  After a save: the step after it is where to go on from.
     auto saved = [&](const Checkpoint& checkpoint){
         Checkpoint next = checkpoint;
@@ -451,6 +482,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         //  In the file as well: after a crash the next start must not delete
         //  this save, nor begin at an older one.
         request_panel_settings_save();
+        tell_saved(checkpoint);
     };
 
     if (!new_run){
@@ -475,6 +507,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     while (at.segment <= last_segment){
         const StorySegment& segment = script.segments[at.segment];
         const WallClock segment_start = current_time();
+        AIPlaysAll::story_progress_part(
+            segment.chapter, segment.id, segment.title,
+            at.segment + 1, script.segment_count, badges.before(at.segment)
+        );
         try{
             if (begin == Begin::START_OVER){
                 new_game(story);
@@ -490,6 +526,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 const StoryStep* next = at.step + 1 < segment.step_count ? &script.step(segment, at.step + 1) : nullptr;
                 stats.steps++;
                 env.update_stats();
+                AIPlaysAll::story_progress_step(at.step + 1, segment.step_count, PokemonFRLG::step_for_viewers(step));
+                AIPlaysAll::story_progress_badge(PokemonFRLG::badge_won_in(segment, step));
                 switch (step.type){
                 case StepType::WALK:
                     walk_leg(story, step.leg);
@@ -594,6 +632,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         env.log("Saved while training. Checkpoint: segment " + segment_name(segment) +
                             ", step " + std::to_string(here.step + 1) + ".", COLOR_BLUE);
                         request_panel_settings_save();
+                        tell_saved(here);
                     });
                     break;
                 }
@@ -646,6 +685,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             story.battle_lost = false;
             if (lost){
                 stats.losses++;
+                AIPlaysAll::Commentary::comment_on(
+                    AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
+                );
             }else{
                 stats.errors++;
             }
@@ -656,6 +698,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 lost ? AIPlaysAll::PartCounts::Kind::LUCK : AIPlaysAll::PartCounts::Kind::NORMAL
             );
             uint16_t& left = lost ? battle_tries_left : tries_left;
+            const uint16_t tries = lost ? BATTLE_TRIES : RETRIES;
             if (left == 0){
                 throw;
             }
@@ -674,6 +717,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             stats.resets++;
             env.update_stats();
             AIPlaysAll::run_resets_count();
+            AIPlaysAll::story_progress_note(
+                std::string(lost ? "Lost a battle: " : "Something went wrong: ") +
+                (has_save ? "back to the last save" : "the new game starts over") +
+                " (retry " + std::to_string(tries - left) + " of " + std::to_string(tries) + ")"
+            );
             //  The levels gained since the save are gone with the reset.
             story.level = checkpoint_level;
             memory = checkpoint_memory;

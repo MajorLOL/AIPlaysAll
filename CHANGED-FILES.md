@@ -2038,6 +2038,14 @@ Not counted in the table above.
 - M `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`
 
+## The Auto Story of Emerald, Sword and Shield and Legends: Z-A tells more (28 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShown.cpp`, `PokemonFRLG_AutoStoryShown.h` (with their tests)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp`, `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`, `PokemonRSE_AutoStory.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory.cpp`, `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PartCounts.h`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Ruby and Sapphire: training places for the Level Trainer (27 December 2026)
 
 - A `SerialPrograms/Tools/FRLGStoryGen/Source/Spec_Ruby.cpp`, `SpecRuby.h`
