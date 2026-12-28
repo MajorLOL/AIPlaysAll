@@ -387,8 +387,12 @@ void StoryCollectionTable::counts_summary(size_t& registered, size_t& total, siz
         if (row == nullptr){
             continue;
         }
-        total++;
         const int have = shiny_only() ? row->shiny.current_value() : row->caught.current_value();
+        //  The fossil that was not taken: only by a trade, and then it counts.
+        if (have <= 0 && story_fossil_excluded(row->slug(), fossil())){
+            continue;
+        }
+        total++;
         if (have > 0){
             registered++;
         }

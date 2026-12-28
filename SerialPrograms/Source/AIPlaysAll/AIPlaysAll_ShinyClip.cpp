@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <mutex>
 #include <vector>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
@@ -16,8 +17,10 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/Recording/StreamHistorySession.h"
+#include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "CommonFramework/Tools/VideoStream.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "GameConsole/ConsoleProgram.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_ShinyClip.h"
@@ -142,6 +145,49 @@ void send_shiny_clip(
         "",
         path
     );
+}
+
+
+bool OneClipPerShiny::first(const void* video, WallClock now){
+    const auto iter = m_last.find(video);
+    //  (Later than now: the computer's clock was set back.)
+    if (iter != m_last.end() && iter->second <= now && now - iter->second < SAME_SHINY){
+        return false;
+    }
+    m_last[video] = now;
+    return true;
+}
+
+std::string clip_program_name(const std::string& identifier){
+    std::string name = identifier;
+    for (char& c : name){
+        if (c == ':'){
+            c = '-';
+        }
+    }
+    return name;
+}
+
+void send_shiny_clip_once(
+    ProgramEnvironment& env, VideoStream& stream,
+    EventNotificationOption& settings
+){
+    {
+        static std::mutex lock;
+        static OneClipPerShiny clips;
+        std::lock_guard<std::mutex> lg(lock);
+        if (!clips.first(&stream.history(), current_time())){
+            stream.log("No second clip of the same shiny.");
+            return;
+        }
+    }
+    send_shiny_clip(env, stream, settings, clip_program_name(env.program_info().program_id));
+}
+void send_shiny_clip_once(ProgramEnvironment& env, EventNotificationOption& settings){
+    GameConsole::ConsoleProgramEnvironment* const one = dynamic_cast<GameConsole::ConsoleProgramEnvironment*>(&env);
+    if (one != nullptr){
+        send_shiny_clip_once(env, one->console(), settings);
+    }
 }
 
 

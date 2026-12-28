@@ -11,6 +11,7 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "PokemonSV_AutoStoryNewGame.h"
+#include "PokemonSV_AutoStoryRun.h"
 #include "PokemonSV_AutoStoryTools.h"
 #include "PokemonSV_AutoStory_Segment_00.h"
 #include "PokemonSV_AutoStory_Segment_01.h"
@@ -101,18 +102,22 @@ void checkpoint_00_new_game(
     if (start_game_if_closed(env.console, context)){
         progress.restarted = true;
     }
+    CheckpointTries tries(stats, AutoStory_Checkpoint_00().checkpoint_text());
     for (size_t attempt = 1;; attempt++){
         try{
+            tries.start();
             play_new_game_screens(env.console, context, choices, progress);
             checkpoint_00(env, context);
             save_game_tutorial(env.program_info(), env.console, context);
             stats.saved_at_start_of(AutoStory_Checkpoint_01().checkpoint_text());
+            tries.passed();
             return;
         }catch (OperationFailedException& e){
             env.console.log(
                 "New game: attempt " + std::to_string(attempt) + " of " + std::to_string(MAX_ATTEMPTS) + " failed. " + e.message(),
                 COLOR_RED
             );
+            tries.failed(env.console, e.message());
             if (attempt >= MAX_ATTEMPTS || progress.started_by_hand){
                 throw;
             }
@@ -120,6 +125,7 @@ void checkpoint_00_new_game(
         }
         stats.m_reset++;
         env.update_stats();
+        tries.went_back("the start of the new game");
         restart_new_game(env.console, context);
         progress.restarted = true;
     }

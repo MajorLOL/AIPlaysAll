@@ -34,6 +34,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_OpenCV.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "Integrations/ProgramTracker.h"
+#include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_Scrub.h"
 #include "McpServerTools.h"
 
@@ -335,8 +336,8 @@ std::string describe_panel(uint64_t panel_id, const ProgramTrackingState& panel)
 
 
 //  Return the get_status text: SerialPrograms' version, the open panel with
-//  its program's state and stats if it has a program, and each console's
-//  video size.
+//  its program's state and stats if it has a program, how its run goes, and
+//  each console's video size.
 std::string describe_status(){
     const std::map<uint64_t, ProgramTrackingState> panels = ProgramTracker::instance().all_panels();
     const std::map<uint64_t, uint64_t> console_to_panel = panel_consoles(panels);
@@ -351,6 +352,8 @@ std::string describe_status(){
             status += "  Stats: " + panel.stats + "\n";
         }
     }
+    //  AIPlaysAll: where a story is, its badges, the resets and what failed.
+    status += AIPlaysAll::pa_mcp_run_text();
 
     status += "\nConsoles:\n";
     if (console_to_panel.empty()){
@@ -392,7 +395,8 @@ void register_mcp_tools(
     tools.add_tool(
         "get_status",
         "Name the open program panels in SerialPrograms, give their states and stats, "
-        "and list its consoles with their video sizes.",
+        "and list its consoles with their video sizes. For a run that has them also the part "
+        "of the story, the badges, the resets back to the last save and what failed.",
         parse_json(no_arguments_schema),
         [](const JsonValue&){
             return McpToolResult::text(describe_status());

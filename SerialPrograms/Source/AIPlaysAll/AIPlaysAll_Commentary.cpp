@@ -472,9 +472,8 @@ public:
             waiting.what = what;
             waiting.when = now_ms();
             m_waiting.push_back(std::move(waiting));
-            //  For the summary.
+            //  For the summary. (The badges: tick().)
             switch (event){
-            case Event::BADGE:          m_tally.badges.push_back(what); break;
             case Event::BATTLE_LOST:    m_tally.battles_lost++; break;
             case Event::DETOUR_REACHED: m_tally.detours++; break;
             case Event::SHINY:          m_tally.shinies++; break;
@@ -617,6 +616,8 @@ public:
     }
 
     bool line_now(Line& out, int64_t now){
+        //  (The stream asks this for its pictures.)
+        follow();
         std::lock_guard<std::mutex> lg(m_lock);
         if (m_line.serial == 0 || now - m_line.when > SHOW_MS || now < m_line.when - 1000){
             return false;
@@ -653,10 +654,14 @@ public:
     }
 
     uint64_t add_sink(std::function<void(const std::string&)> sink){
-        std::lock_guard<std::mutex> lg(m_sink_lock);
-        const uint64_t id = ++m_sink_ids;
-        m_sinks[id] = std::move(sink);
-        m_sink_count.store(m_sinks.size());
+        uint64_t id;
+        {
+            std::lock_guard<std::mutex> lg(m_sink_lock);
+            id = ++m_sink_ids;
+            m_sinks[id] = std::move(sink);
+            m_sink_count.store(m_sinks.size());
+        }
+        follow();
         return id;
     }
     void remove_sink(uint64_t id){
@@ -689,6 +694,22 @@ private:
     };
 
     Commentator() = default;
+
+    //  The commentator is there from the moment someone can see him: the story
+    //  goes on (its badges, its chapters) without a word of anyone.
+    void follow(){
+        if (m_follows.load() || !Twitch::global_twitch_settings().COMMENTARY || !audience()){
+            return;
+        }
+        std::lock_guard<std::mutex> lg(m_lock);
+        if (m_stopping){
+            return;
+        }
+        if (!m_thread.joinable()){
+            m_thread = std::thread([this]{ run(); });
+        }
+        m_follows.store(true);
+    }
 
     //  Someone can see a line: a stream without OBS runs, or a program
     //  answers in the chat. Without m_sink_lock: a Stream calls add() under
@@ -772,6 +793,42 @@ private:
             return;
         }
 
+        if ((story.running || run.running) && !m_run_on){
+            m_run_on = true;
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_tally = RunTally();
+            m_tally.started = story.running && story.started_when > 0 ? story.started_when : now;
+            m_tally.first_chapter = story.chapter;
+            m_summary_when = now;
+        }
+        //  The badges of the story, whatever the game. (Also the last one of a
+        //  run that is over now.)
+        if (m_run_on){
+            int64_t since;
+            {
+                std::lock_guard<std::mutex> lg(m_lock);
+                since = m_tally.started;
+            }
+            const std::vector<BadgesWon::Badge> badges = m_badges.take(last_story_progress(), since);
+            for (const BadgesWon::Badge& won : badges){
+                {
+                    std::lock_guard<std::mutex> lg(m_lock);
+                    //  (Won once more after a reset to the save before it.)
+                    if (std::find(m_tally.badges.begin(), m_tally.badges.end(), won.name) == m_tally.badges.end()){
+                        m_tally.badges.push_back(won.name);
+                    }
+                }
+                Waiting badge;
+                badge.event = Event::BADGE;
+                badge.what = won.name;
+                badge.when = won.when;
+                handle(badge);
+            }
+            if (!badges.empty()){
+                return;
+            }
+        }
+
         if (!story.running && !run.running){
             m_quiet_since = now;
             m_chapter = 0;
@@ -795,14 +852,6 @@ private:
             }
             m_run_on = false;
             return;
-        }
-        if (!m_run_on){
-            m_run_on = true;
-            std::lock_guard<std::mutex> lg(m_lock);
-            m_tally = RunTally();
-            m_tally.started = story.running && story.started_when > 0 ? story.started_when : now;
-            m_tally.first_chapter = story.chapter;
-            m_summary_when = now;
         }
         {
             std::lock_guard<std::mutex> lg(m_lock);
@@ -920,6 +969,33 @@ private:
     }
 
     void handle(const Waiting& next){
+        say(next);
+        //  A badge or a lost battle ends the chat's bet on the gym, also when
+        //  there was no line about it (those of this hour are used up).
+        if (next.event == Event::BADGE || next.event == Event::BATTLE_LOST){
+            Waiting result;
+            {
+                std::lock_guard<std::mutex> lg(m_lock);
+                //  (Not something of before this bet.)
+                if (m_prediction.waiting() && next.when >= m_prediction.opened()){
+                    const bool won = next.event == Event::BADGE;
+                    const size_t bets = m_prediction.bets();
+                    const std::string about = m_prediction.about();
+                    load_points_locked();
+                    const size_t right = m_prediction.resolve(won, m_points);
+                    save_points_locked();
+                    result.event = Event::PREDICTION_RESULT;
+                    result.what = prediction_line(about, won, right, bets, m_points, m_names);
+                    result.when = now_ms();
+                }
+            }
+            if (!result.what.empty()){
+                say(result);
+            }
+        }
+    }
+
+    void say(const Waiting& next){
         Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
         const int64_t now = now_ms();
         if (!settings.COMMENTARY || now - next.when > STALE_MS || !audience()){
@@ -1031,27 +1107,6 @@ private:
         if (next.event == Event::SUMMARY){
             Discord::send_message("Stream: " + line, 0x2f7dff, {}, {"Stream"});
             Twitch::channel_marker("Summary");
-        }
-        //  A badge or a lost battle ends the chat's bet on the gym.
-        if (next.event == Event::BADGE || next.event == Event::BATTLE_LOST){
-            Waiting result;
-            {
-                std::lock_guard<std::mutex> lg(m_lock);
-                if (m_prediction.waiting()){
-                    const bool won = next.event == Event::BADGE;
-                    const size_t bets = m_prediction.bets();
-                    const std::string about = m_prediction.about();
-                    load_points_locked();
-                    const size_t right = m_prediction.resolve(won, m_points);
-                    save_points_locked();
-                    result.event = Event::PREDICTION_RESULT;
-                    result.what = prediction_line(about, won, right, bets, m_points, m_names);
-                    result.when = now_ms();
-                }
-            }
-            if (!result.what.empty()){
-                handle(result);
-            }
         }
         {
             std::lock_guard<std::mutex> lg(m_sink_lock);
@@ -1174,6 +1229,7 @@ private:
     Line m_line;
     CancellableScope* m_asking = nullptr;
     std::thread m_thread;
+    std::atomic<bool> m_follows{false};
 
     //  The chat (under m_lock): who was greeted on which day (Julian), the
     //  names that wait for a welcome, and when each viewer was answered.
@@ -1203,6 +1259,7 @@ private:
     std::atomic<int64_t> m_startled{0};
 
     //  Part 3. (On the thread.)
+    BadgesWon m_badges;
     bool m_run_on = false;
     int64_t m_summary_when = 0;
     int64_t m_level_up_when = 0;
@@ -1658,6 +1715,19 @@ std::string prediction_line(
     return line;
 }
 
+std::vector<BadgesWon::Badge> BadgesWon::take(StoryProgress story, int64_t since){
+    //  (A story that just ended counts to its end.)
+    story.running = story.started_when > 0;
+    std::vector<Badge> out;
+    for (size_t i : m_watch.new_badges(story)){
+        const int64_t when = i < story.badges_won_when.size() ? story.badges_won_when[i] : 0;
+        if (when >= since){
+            out.push_back(Badge{story.badges[i] + " Badge", when});
+        }
+    }
+    return out;
+}
+
 std::string summary_text(const RunTally& tally, int64_t now, bool end){
     const std::string time = short_duration(tally.started > 0 && now > tally.started ? now - tally.started : 0);
     std::string out = end ? "run over after " + time : time + " in";
@@ -1864,6 +1934,47 @@ std::string commentary_test_failures(){
         const std::string summary = summary_text(tally, 1000 + 65 * 60 * 1000, false);
         check(summary == "1h 5m in: chapter 2 to 4, 2 badges (Boulder Badge, Cascade Badge), 1 lost battle, 3 detours", "the summary: " + summary);
         check(summary_text(RunTally(), 0, true) == "run over after 0s: steady going", "an empty run's summary");
+    }
+    //  The badges of a story, whatever the game.
+    {
+        BadgesWon badges;
+        const auto names = [&](const StoryProgress& story, int64_t since){
+            std::vector<std::string> out;
+            for (const BadgesWon::Badge& badge : badges.take(story, since)){
+                out.push_back(badge.name);
+            }
+            return names_together(out);
+        };
+        check(names(StoryProgress(), 0).empty(), "no story: no badge");
+        StoryProgress story;
+        story.running = true;
+        story.game = "Pokemon Sword and Shield: AutoStory";
+        story.started_when = 1000;
+        story.part_number = 1;
+        story.badges = {"Grass", "Water", "Fire"};
+        story.badges_had = {true, false, false};
+        story.badges_won_when = {0, 0, 0};
+        story.badges_at_start = 1;
+        check(names(story, 1000).empty(), "a badge of before the run is not won now");
+        story.badges_had[1] = true;
+        story.badges_won_when[1] = 5000;
+        check(names(story, 1000) == "Water Badge", "a badge that is won");
+        check(names(story, 1000).empty(), "a badge comes once");
+        //  Back to the save before it, and won once more.
+        story.badges_had[1] = false;
+        story.badges_won_when[1] = 0;
+        check(names(story, 1000).empty(), "a badge that is lost with a reset");
+        story.badges_had[1] = true;
+        story.badges_won_when[1] = 9000;
+        check(names(story, 1000) == "Water Badge", "won again after a reset");
+        //  The run ends right after its last badge.
+        story.badges_had[2] = true;
+        story.badges_won_when[2] = 12000;
+        story.running = false;
+        check(names(story, 1000) == "Fire Badge", "the badge that a run ended with");
+        check(names(story, 1000).empty(), "that one once too");
+        BadgesWon later;
+        check(later.take(story, 20000).empty(), "not the badges of a run that was over before");
     }
     check(evolution_for_viewers("Congratulations! Your CHARMANDER evolved into CHARMELEON!") == "CHARMANDER evolved into CHARMELEON", "an evolution: " + evolution_for_viewers("Congratulations! Your CHARMANDER evolved into CHARMELEON!"));
     check(evolution_for_viewers("ODDISH evolved into GLOOM!") == "ODDISH evolved into GLOOM", "an evolution without 'your'");

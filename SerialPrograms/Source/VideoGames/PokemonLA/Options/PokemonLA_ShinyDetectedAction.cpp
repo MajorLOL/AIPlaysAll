@@ -11,6 +11,7 @@
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Notification.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonLA/PokemonLA_Settings.h"
 #include "PokemonLA_ShinyDetectedAction.h"
 
@@ -144,6 +145,9 @@ void on_shiny_sound(
     OverworldShinyDetectedActionOption& options,
     float error_coefficient
 ){
+    //  AIPlaysAll: the camera's turn to the shiny is part of its clip.
+    AIPlaysAll::ShinyClipScope shiny_clip(stream.history());
+
     std::vector<std::pair<std::string, std::string>> embeds;
 
     std::ostringstream ss;
@@ -170,11 +174,14 @@ void on_shiny_sound(
     case OverworldShinyDetectedAction::STOP_PROGRAM:
         pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY0);
         context.wait_for_all_requests();
+        //  (Once the game stands still: the shiny does not run away meanwhile.)
+        AIPlaysAll::send_shiny_clip_once(env, stream, options.NOTIFICATIONS);
         throw ProgramFinishedException();
     case OverworldShinyDetectedAction::TAKE_VIDEO_STOP_PROGRAM:
         pbf_press_button(context, BUTTON_CAPTURE, 2000ms, 0ms);
         pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY0);
         context.wait_for_all_requests();
+        AIPlaysAll::send_shiny_clip_once(env, stream, options.NOTIFICATIONS);
         throw ProgramFinishedException();
     }
 }

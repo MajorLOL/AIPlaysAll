@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Auto Story van Scarlet en Violet stopt als steeds hetzelfde misgaat.",
+ "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error. 0: never. With other errors in between, it stops after 100 tries.": "<b>Stoppen na dezelfde fout:</b><br>Stop als een checkpoint zo vaak achter elkaar met dezelfde fout mislukt. 0: nooit. Met andere fouten ertussen stopt het na 100 pogingen."
+}

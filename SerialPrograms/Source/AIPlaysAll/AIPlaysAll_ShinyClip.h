@@ -13,7 +13,13 @@
  *
  *    - a program that can meet a shiny has a ShinyClipScope: while it runs, the
  *      last 12 seconds are kept at 15 pictures a second (the history's own 2 do
- *      not show the sparkles; AIPlaysAll_ClipRate.h);
+ *      not show the sparkles; AIPlaysAll_ClipRate.h). For Sword/Shield,
+ *      Brilliant Diamond/Shining Pearl, Scarlet/Violet, Legends: Arceus and
+ *      Legends: Z-A it is in what looks or listens for the shiny, not in each
+ *      program;
+ *    - for those games the clip is made where they tell of a shiny together
+ *      (Pokemon_Notification.cpp and the two ShinyDetectedAction.cpp), with
+ *      send_shiny_clip_once();
  *    - the clip is those 12 seconds, without sound (the history has none), in a
  *      size that Discord takes: about 768 x 432;
  *    - the clip is saved in Screenshots/ShinyClips, with the program and the
@@ -34,10 +40,13 @@
 #define PokemonAutomation_AIPlaysAll_ShinyClip_H
 
 #include <stdint.h>
+#include <chrono>
 #include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
+#include "Common/Cpp/Time.h"
 
 namespace PokemonAutomation{
 
@@ -99,6 +108,31 @@ void send_shiny_clip(
     EventNotificationOption& settings,
     const std::string& program
 );
+
+//  A shiny may be told in more than one place: whether this is the first. Not
+//  when it is told again within SAME_SHINY of the last clip of that video.
+const std::chrono::seconds SAME_SHINY{30};
+class OneClipPerShiny{
+public:
+    bool first(const void* video, WallClock now);
+private:
+    std::map<const void*, WallClock> m_last;
+};
+
+//  The name of a program for the file of its clip: "PokemonSwSh-StatsReset" of
+//  the identifier "PokemonSwSh:StatsReset".
+std::string clip_program_name(const std::string& identifier);
+
+//  For the places that many programs share: send_shiny_clip() with the name of
+//  the program that runs, and one clip per shiny. It waits for the clip, so on
+//  the thread of the program, where the game can wait too.
+void send_shiny_clip_once(
+    ProgramEnvironment& env, VideoStream& stream,
+    EventNotificationOption& settings
+);
+//  The same where only the program is known: the video of its one console. No
+//  clip for a program with several (nothing says which of them it was).
+void send_shiny_clip_once(ProgramEnvironment& env, EventNotificationOption& settings);
 
 //  The name of a species as it is read: a slug of Pokemon Automation
 //  ("nidoran-f", "mr-mime") by its display name ("Nidoran\u2640", "Mr. Mime"),

@@ -7,8 +7,10 @@
 #include "Common/Cpp/PrettyPrint.h"
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/Tools/VideoStream.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "PokemonSwSh_ShinyEncounterDetector.h"
 
@@ -132,6 +134,8 @@ ShinyDetectionResult detect_shiny_battle(
     const ShinyDetectionBattle& battle_settings,
     std::chrono::seconds timeout
 ){
+    //  AIPlaysAll: the sparkles, for a clip.
+    AIPlaysAll::ShinyClipScope shiny_clip(stream.history());
     ShinyEncounterTracker tracker(stream.logger(), stream.overlay(), battle_settings);
     int result = wait_until(
         stream, scope, timeout,

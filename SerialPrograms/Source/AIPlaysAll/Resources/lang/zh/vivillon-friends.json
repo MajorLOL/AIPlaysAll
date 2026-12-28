@@ -1,0 +1,14 @@
+{
+    "Vivillon friends": "彩粉蝶好友",
+    "Friend Requests": "好友申请",
+    "Postcards Pinned": "已收藏的明信片",
+    "Helps you to the pattern of Vivillon that you want, for example Ocean. Which pattern you get depends on where the postcards come from that you pin, so you need friends in that part of the world. You paste friend codes that other players gave out for this, with the country or the flag next to each code; AIPlaysAll does not look for codes itself. It sends a friend request to the players from a place that gives the pattern. Then it opens the gifts of your friends and first pins the postcards of that pattern: 3 for the first Scatterbug, 9 more for the second, 15 more for each one after that. Run it again on other days, because friends must accept first. Pokémon GO must be on the map and in English. AIPlaysAll itself plays (the picture and the taps go over USB; Tesseract must be installed on this computer). Experimental: not tried on a real phone yet.": "帮你得到想要的彩粉蝶花纹，例如 Ocean。花纹取决于你收藏的明信片来自哪里，所以你需要那个地区的好友。请粘贴其他玩家为此公开的好友编号，并在每个编号旁边写上国家或国旗；AIPlaysAll 不会自己寻找编号。它会向来自能给出该花纹的地区的玩家发送好友申请。然后打开好友送的礼物，并在打开之前先收藏该花纹的明信片：第一只粉蝶虫需要 3 张，第二只再需要 9 张，之后每只再需要 15 张。好友需要先接受申请，所以请在其他日子再次运行。Pokémon GO 必须停在地图画面，并且使用英语。由 AIPlaysAll 自己来玩（画面和点击通过 USB 传输；这台电脑上必须安装 Tesseract）。实验性：尚未在真实手机上试过。",
+    "<b>Vivillon:</b><br>Pin the postcards of this pattern to the Postcard Book before a gift is opened (experimental). None: no postcards are pinned.": "<b>彩粉蝶：</b><br>在打开礼物之前，把这种花纹的明信片收藏到 Postcard Book（实验性）。None：不收藏明信片。",
+    "<b>Pattern:</b><br>The pattern of Vivillon that you want.": "<b>花纹：</b><br>你想要的彩粉蝶花纹。",
+    "<b>Friend codes:</b><br>Paste them here with the country, its flag or the name of the pattern next to each code, for example from a list on which players offer their own code. The rest of the text does no harm. Empty: no friend requests are sent, only the postcards are pinned.": "<b>好友编号：</b><br>粘贴到这里，并在每个编号旁边写上国家、国旗或花纹的名称，例如来自玩家公开自己编号的列表。其余文字没有影响。留空：不发送好友申请，只收藏明信片。",
+    "Also ask the codes without a country next to them": "旁边没有国家的编号也发送申请",
+    "<b>Friend requests in one run:</b><br>At most this many. A code that was asked before is passed over.": "<b>每次运行的好友申请：</b><br>最多这么多。以前申请过的编号会跳过。",
+    "Open the gifts of my friends, and pin the postcards of the pattern first": "打开好友送的礼物，并先收藏该花纹的明信片",
+    "Open only the gifts with a postcard of the pattern (the game opens a limited number of gifts a day)": "只打开带有该花纹明信片的礼物（游戏每天能打开的礼物数量有限）",
+    "Keep the postcards in the Postcard Book (off: each one is taken out again right after, so that the book does not fill up)": "把明信片保留在 Postcard Book 里（关闭：收藏后马上取出，以免收藏册装满）"
+}

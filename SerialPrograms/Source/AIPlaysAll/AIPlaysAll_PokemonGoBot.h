@@ -72,6 +72,7 @@
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
+#include "AIPlaysAll_PokemonGoVivillon.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -227,6 +228,11 @@ public:
     //  The memory of the day is a file in the folder of the bot (in the memory of the program when there is no folder).
     std::optional<QByteArray> gift_state_read(const QString& file) override;
     void gift_state_write(const QString& file, const QByteArray& json) override;
+    //  The postcard of a gift is pinned first when it gives the pattern of Vivillon that is wanted (set_vivillon(); nothing without it).
+    Gifts::Card gift_card(const cv::Mat& img, const QString& name, const Gifts::Button& open) override{
+        return m_vivillon.has_value() ? m_vivillon->gift(*this, img, name, open) : Gifts::Card::OPEN;
+    }
+    void set_vivillon(const Vivillon::Wish& wish){ m_vivillon.emplace(wish); }
 
     //  ---- Catch::Host
     std::vector<Detection> buttons(const cv::Mat& img) override{ return m_phone.buttons(img); }
@@ -489,6 +495,7 @@ private:
     Daily::State m_daily;                               //  what the daily run remembers between two calls
     Events::Calendar* m_events = nullptr;               //  the calendar of the events of the game (owned by the program)
     Teams::PvPoke* m_pvpoke = nullptr;                  //  PvPoke's species, formats and rankings (owned by the program)
+    std::optional<Vivillon::Pins> m_vivillon;           //  the postcards to pin (nothing: none)
     //  A JSON object kept in the folder of the bot (in the memory of the program when there is no folder).
     QJsonObject read_json(const QString& file);
     void write_json(const QString& file, const QJsonObject& object);

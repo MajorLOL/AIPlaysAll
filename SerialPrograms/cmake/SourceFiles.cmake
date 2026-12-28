@@ -1688,6 +1688,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_External.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameRules.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameRules.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.cpp
@@ -1705,6 +1707,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScarletViolet_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees.cpp
@@ -2106,6 +2111,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlayCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoVivillon.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoVivillon.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoVivillonCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoVivillonPlaces.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonAgetoCelebi.h
     Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp
@@ -4275,6 +4284,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_40.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp

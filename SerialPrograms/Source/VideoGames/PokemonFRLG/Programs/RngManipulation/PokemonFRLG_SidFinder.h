@@ -31,6 +31,8 @@ public:
 
 //  Finds the Secret ID of a save from one shiny that was caught in it. SID Helper gives the SID
 //  of a new game that is being started, this one the SID of a game that was started long ago.
+//  With a shiny that a friend caught and traded it is the SID of the friend: a Pokemon keeps
+//  the IDs of the trainer who caught it, and a trade changes nothing that the search looks at.
 //  The search itself is in PokemonFRLG_SidSearch.
 class SidFinder : public SingleSwitchProgramInstance{
 public:
@@ -43,18 +45,24 @@ public:
     ) override {}
 
 private:
+    enum class WhoseSid{
+        PLAYER,
+        FRIEND,
+    };
     enum class Origin{
         WILD,
         STATIC,
     };
 
     StaticTextOption HOW_TO;
+    StaticTextOption OF_A_FRIEND;
     StaticTextOption WITHOUT_SHINY;
 
     SidHelperDisplay SIDS_DISPLAY;
     RngFilterDisplay SHINY_DISPLAY;
 
     OCR::LanguageOCROption LANGUAGE;
+    EnumDropdownOption<WhoseSid> WHOSE_SID;
     EnumDropdownOption<Origin> ORIGIN;
     SimpleIntegerOption<uint8_t> MAX_RARE_CANDIES;
     TextEditOption EARLIER_SIDS;

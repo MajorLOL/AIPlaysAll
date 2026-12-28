@@ -101,6 +101,7 @@
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
 #include "AIPlaysAll_PokemonGoVision.h"
+#include "AIPlaysAll_PokemonGoVivillon.h"
 #include "AIPlaysAll_RunHealth.h"
 
 namespace PokemonAutomation{
@@ -2735,6 +2736,17 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(differ == 0, gifts_report.isEmpty() ? QString("the gifts are handled as gamebot.py handles them") : gifts_report.last());
     }
+    //  Friends for a pattern of Vivillon and their postcards (only in C++), on a pretend game.
+    {
+        QStringList vivillon_report;
+        const int vivillon_failed = PokemonGo::Vivillon::run_vivillon_checks(vivillon_report);
+        for (const QString& line : vivillon_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(vivillon_failed == 0, vivillon_report.isEmpty() ? QString("Vivillon friends") : vivillon_report.last());
+    }
     //  The quests of the GO Pass, ported to C++ (issue #31): the check whether the quest button on the map is gold, whether it is time to look at it,
     //  and the visit (the tab GO PASS, its pages, VIEW REWARDS, CLAIM ALL, a Pokémon that comes as a reward, the X that closes it), held to what the
     //  Python code did on the little stories of tests/fixtures/quests_golden.json.qz.
@@ -4800,7 +4812,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
 
     //  The programs of the game "Pokémon GO": presets of the bot. What each asks for must be what it is called.
     {
-        check(PokemonGo::pokemon_go_program_count() == 4, "the game has its four programs (Auto play does what the separate ones did)");
+        check(PokemonGo::pokemon_go_program_count() == 5, "the game has its five programs (Auto play does what the separate ones did)");
         auto asks = [&](const std::string& program, const std::string& key){
             for (const std::pair<std::string, bool>& option : PokemonGo::pokemon_go_switches(program)){
                 if (option.first == key){
@@ -4812,6 +4824,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         const std::string battles = "GO Battle League";
         const std::string teams = "Your Pok\xc3\xa9mon and teams";
         const std::string part = "One part of the bot";
+        const std::string vivillon = "Vivillon friends";
         const std::string autoplay = "Auto play";
         check(asks(autoplay, "spin") && asks(autoplay, "catch") && asks(autoplay, "gifts_open") && asks(autoplay, "gifts_send")
               && !asks(autoplay, "rocket_fight") && !asks(autoplay, "quests"),
@@ -4824,8 +4837,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(asks(battles, "battle") && asks(battles, "battle_give_up") && !asks(battles, "spin") && !asks(battles, "catch"), "GO Battle League only fights");
         check(!asks(teams, "spin") && !asks(teams, "battle") && PokemonGo::pokemon_go_switches(teams).size() == 2, "Your Pokemon and teams changes next to nothing of the bot");
         check(!asks(part, "spin") && !asks(part, "daily_cycle"), "One part of the bot leaves what it does to the part");
+        check(asks(vivillon, "gifts_open") && !asks(vivillon, "spin") && !asks(vivillon, "battle") && !asks(vivillon, "bag_clean"), "Vivillon friends does the gifts and nothing else of the bot");
         check(PokemonGo::pokemon_go_switches("Not a program").empty(), "a program that is not there asks nothing");
-        for (const std::string& program : {autoplay, battles, teams, part}){
+        for (const std::string& program : {autoplay, battles, teams, part, vivillon}){
             const std::vector<std::pair<std::string, bool>> switches = PokemonGo::pokemon_go_switches(program);
             const bool service = program == autoplay;
             check(service ? switches.size() == 18 : !switches.empty(), "each program says what it asks of the bot's switches (" + QString::fromStdString(program) + ")");

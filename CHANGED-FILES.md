@@ -1286,7 +1286,7 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
-- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026)
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
 
 ## An own JPEG encoder (23 December 2026)
 
@@ -1602,6 +1602,7 @@ Not counted in the table above.
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.cpp`, `PokemonFRLG_SidSearch.h`, `PokemonFRLG_SidSearch_Tests.cpp`, `PokemonFRLG_SidSearch_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.cpp`, `PokemonFRLG_SummaryNumberReader.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_SidHelper.h` (28 December 2026: the Trainer Card in a game that has a Pokédex)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Ruby, Sapphire and Emerald: RNG, IDs, eggs, the lottery and the Berry Blender (27 December 2026)
@@ -1652,6 +1653,14 @@ AIPlaysAll's own:
 - M `PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`, `Programs/Eggs/PokemonBDSP_EggAutonomous.*`, `PokemonBDSP_EggAutonomousState.*`, `Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`, `PokemonBDSP_StaticEncounters.h`, `PokemonBDSP_StaticRng.*`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-*.json` (ten for each language)
+
+## Clips of a shiny in the games on the Switch (28 December 2026)
+
+- M `SerialPrograms/Source/Pokemon/Pokemon_Notification.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/Inference/ShinyDetection/PokemonBDSP_ShinyEncounterDetector.cpp`, `SerialPrograms/Source/VideoGames/PokemonSwSh/Inference/ShinyDetection/PokemonSwSh_ShinyEncounterDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Sounds/PokemonLA_ShinySoundDetector.cpp`, `PokemonLA_ShinySoundDetector.h`; `SerialPrograms/Source/VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Options/PokemonLZA_ShinyDetectedAction.cpp`, `PokemonLZA_ShinyDetectedAction.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldSensors.h`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.cpp`
 
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
@@ -1775,6 +1784,13 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.*`, `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/StaticRegistrationQt.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `mGBA/bridge.lua` (bridge-0.4), `mGBA/bridge_test.lua`, `mGBA/PROTOCOL.md`, `mGBA/README.md`
 
+## AI Plays of Scarlet and Violet: what the AI knows, its tools and its rules (28 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_GameRules.*`, `ClaudePlays_ScarletViolet.*`, `ClaudePlays_ScarletViolet_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/sv-ai-plays.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_AnyGame.*`, `ClaudePlays_Expert.*`, `ClaudePlays_Program.*`, `ClaudePlays_ScreenExperts.h`, `ClaudePlays_Sees.*`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## AI Comparison: which AI plays best (26 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp`, `ClaudePlays_Trials.h`, `ClaudePlays_TrialsTable.cpp`, `ClaudePlays_TrialsTable.h`
@@ -1786,6 +1802,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h` (no crash when another Video Input is picked while a program reads the memory of mGBA)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/ai-comparison.json`
+
+## Scarlet/Violet: no slot without the menu of moves (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.cpp`, `PokemonSV_TeraBattleMenus.cpp`
 
 ## Scarlet/Violet Stats Reset checks the Attack with Strength Sap (26 December 2026)
 
@@ -1828,6 +1848,15 @@ AIPlaysAll's own:
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp`, `PokemonSV_OpenClosedGame.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory_Segment_00.cpp`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The Auto Story of Scarlet and Violet tells where it is, and stops at the same error (28 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryRun.h` (with their test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`, `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h`, `PokemonSV_AutoStory_Segment_00.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp`, `PokemonSV_OpenClosedGame.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp`, `AIPlaysAll_AutoRestart.h` (`started_by_itself()`), `AIPlaysAll_Setup.cpp`, `AIPlaysAll_DirectStreamScene.cpp` (two rows of badges)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
 
 ## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
 

@@ -63,6 +63,12 @@ public:
     size_t get_start_checkpoint_in_segment();
     //  Sets the start point to a save: the start of the checkpoint with this checkpoint_text().
     void set_start_to_save(const std::string& checkpoint_text);
+    //  The checkpoint to start with, in both modes.
+    size_t get_first_checkpoint_index();
+    //  Whether that is where the program last saved.
+    bool starts_at_last_save();
+    //  Whether the programs page may start it again after an error: it needs a save to go on from.
+    void allow_restart(bool saved) const;
 
     void run_autostory(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
@@ -138,6 +144,10 @@ private:
     BooleanCheckBoxOption ENSURE_TIME_UNSYNCED;
     BooleanCheckBoxOption ENSURE_CORRECT_MOVES;
     BooleanCheckBoxOption ENSURE_MINIMAP_UNLOCKED;
+
+    //  AIPlaysAll
+    SimpleIntegerOption<uint16_t> SAME_FAILURE_LIMIT;
+    BooleanCheckBoxOption RESTART_AFTER_ERROR;
 
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 

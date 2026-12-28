@@ -592,7 +592,11 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
         if (!btn.has_value() && is_gift_screen(img)){
             btn = Button{OPEN_BTN.x, OPEN_BTN.y, std::nullopt};
         }
-        if (want_open && btn.has_value()){
+        const Card card = want_open && btn.has_value() ? host.gift_card(img, name, *btn) : Card::LEAVE;
+        if (card == Card::LOST){
+            went_wrong();
+            closed = img;
+        }else if (card == Card::OPEN){
             host.tap(btn->x, btn->y);                   //  OPEN
             host.sleep(6);
             img = host.screenshot();
@@ -811,7 +815,8 @@ void scroll_list(Host& host){
     host.swipe(884, 1800, 884, 900, 700);
 }
 
-//  From the map through the avatar and the FRIENDS tab to the friend list.  Returns the last picture: is_friend_list() says whether it is there.
+}
+
 cv::Mat open_friend_list(Host& host){
     host.tap(AVATAR.x, AVATAR.y);
     host.sleep(3);
@@ -836,6 +841,8 @@ cv::Mat open_friend_list(Host& host){
     }
     return img;
 }
+
+namespace{
 
 //  What is on the screen, for the log: the map, or the first words that can be read.
 QString seen_on_screen(Host& host, const cv::Mat& img){

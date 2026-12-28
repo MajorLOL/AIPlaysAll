@@ -29,6 +29,7 @@
 #include "VideoGames/PokemonSV/Inference/PokemonSV_PokemonMovesReader.h"
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_DestinationMarkerDetector.h"
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_MapPokeCenterIconDetector.h"
+#include "PokemonSV_AutoStoryRun.h"
 #include "PokemonSV_AutoStoryTools.h"
 
 //#include <iostream>
@@ -1439,13 +1440,22 @@ void checkpoint_reattempt_loop(
     bool day_skip
 ){
     size_t max_attempts = 100;
+    CheckpointTries tries(stats, checkpoint_text);
+    //  AIPlaysAll: not in the loop, where a save that failed led to a reset, and so to this
+    //  checkpoint from the save of the one before it.
+    save_with_retries(
+        env.console, checkpoint_text,
+        [&]{
+            checkpoint_save(env, context, notif_status_update, stats);
+        },
+        [&]{
+            return back_to_overworld_to_save(env.program_info(), env.console, context);
+        }
+    );
+    stats.saved_at_start_of(checkpoint_text);
     for (size_t i = 0;;i++){
     try{
-        if (i==0){
-            checkpoint_save(env, context, notif_status_update, stats);
-            stats.saved_at_start_of(checkpoint_text);
-        }
-
+        tries.start();
         if (day_skip && (i > 0 || ENABLE_TEST)){
             day_skip_from_overworld(env.console, context);
             save_game_from_overworld(env.program_info(), env.console, context);
@@ -1458,8 +1468,10 @@ void checkpoint_reattempt_loop(
 
         enter_menu_from_overworld(env.program_info(), env.console, context, -1);
        
+        tries.passed();
         break;
     }catch (OperationFailedException& e){
+        tries.failed(env.console, e.message());
         if (i == 10){  // send an error report for debugging if 10 failed attempts for a given checkpoint.
             auto snapshot = env.console.video().snapshot().frame;
             std::string message = "10 failed attempts. " + checkpoint_text;
@@ -1489,6 +1501,7 @@ void checkpoint_reattempt_loop(
         reset_game(env.program_info(), env.console, context);
         stats.m_reset++;
         env.update_stats();
+        tries.went_back();
     }         
     }
 
@@ -1504,23 +1517,34 @@ void checkpoint_reattempt_loop_tutorial(
     std::function<void(size_t attempt_number)>&& action
 ){
     size_t max_attempts = 100;
-    for (size_t i = 0;;i++){
-    try{
-        if(i==0){
+    CheckpointTries tries(stats, checkpoint_text);
+    save_with_retries(
+        env.console, checkpoint_text,
+        [&]{
             save_game_tutorial(env.program_info(), env.console, context);
-            stats.saved_at_start_of(checkpoint_text);
             stats.m_checkpoint++;
             env.update_stats();
             send_program_status_notification(env, notif_status_update, "Saved at checkpoint.");     
+        },
+        [&]{
+            //  There is no minimap yet to know the overworld by, and no wild battle.
+            pbf_mash_button(context, BUTTON_B, 5000ms);
+            return true;
         }
-        
+    );
+    stats.saved_at_start_of(checkpoint_text);
+    for (size_t i = 0;;i++){
+    try{
+        tries.start();
         env.console.log(checkpoint_text + " Num attempts: " + std::to_string(i));
 
         context.wait_for_all_requests();
         action(i);
 
+        tries.passed();
         break;  
     }catch (OperationFailedException& e){
+        tries.failed(env.console, e.message());
         if (i == 10){  // send an error report for debugging if 10 failed attempts for a given checkpoint.
             auto snapshot = env.console.video().snapshot().frame;
             std::string message = "10 failed attempts. " + checkpoint_text;
@@ -1549,6 +1573,7 @@ void checkpoint_reattempt_loop_tutorial(
         reset_game(env.program_info(), env.console, context);
         stats.m_reset++;
         env.update_stats();
+        tries.went_back();
     }
     }    
 }

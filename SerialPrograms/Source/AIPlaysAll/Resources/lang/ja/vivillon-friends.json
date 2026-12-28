@@ -1,0 +1,14 @@
+{
+    "Vivillon friends": "ビビヨンのフレンド",
+    "Friend Requests": "フレンド申請",
+    "Postcards Pinned": "ピン留めしたポストカード",
+    "Helps you to the pattern of Vivillon that you want, for example Ocean. Which pattern you get depends on where the postcards come from that you pin, so you need friends in that part of the world. You paste friend codes that other players gave out for this, with the country or the flag next to each code; AIPlaysAll does not look for codes itself. It sends a friend request to the players from a place that gives the pattern. Then it opens the gifts of your friends and first pins the postcards of that pattern: 3 for the first Scatterbug, 9 more for the second, 15 more for each one after that. Run it again on other days, because friends must accept first. Pokémon GO must be on the map and in English. AIPlaysAll itself plays (the picture and the taps go over USB; Tesseract must be installed on this computer). Experimental: not tried on a real phone yet.": "ほしい模様のビビヨン（たとえば Ocean）を手に入れるのを手伝います。どの模様になるかは、ピン留めするポストカードがどこから来たかで決まるので、その地域のフレンドが必要です。ほかのプレイヤーがこのために公開したフレンドコードを、国名か国旗を横に付けて貼り付けてください。AIPlaysAll が自分でコードを探すことはありません。その模様が出る場所のプレイヤーにフレンド申請を送ります。そのあとフレンドからのギフトを開け、その前にその模様のポストカードをピン留めします。最初のコフキムシに3枚、2匹目にさらに9枚、それ以降は1匹ごとにさらに15枚必要です。フレンドが先に承認する必要があるので、別の日にもう一度実行してください。Pokémon GO はマップ画面で、言語は英語にしてください。AIPlaysAll が自分でプレイします（映像とタップは USB 経由です。このコンピューターに Tesseract が必要です）。実験的：実際のスマートフォンではまだ試していません。",
+    "<b>Vivillon:</b><br>Pin the postcards of this pattern to the Postcard Book before a gift is opened (experimental). None: no postcards are pinned.": "<b>ビビヨン：</b><br>ギフトを開ける前に、この模様のポストカードを Postcard Book にピン留めします（実験的）。None：ポストカードをピン留めしません。",
+    "<b>Pattern:</b><br>The pattern of Vivillon that you want.": "<b>模様：</b><br>ほしいビビヨンの模様です。",
+    "<b>Friend codes:</b><br>Paste them here with the country, its flag or the name of the pattern next to each code, for example from a list on which players offer their own code. The rest of the text does no harm. Empty: no friend requests are sent, only the postcards are pinned.": "<b>フレンドコード：</b><br>国名、国旗、または模様の名前をそれぞれのコードの横に付けて、ここに貼り付けてください。たとえば、プレイヤーが自分のコードを公開している一覧からです。ほかの文章が混ざっていても問題ありません。空欄：フレンド申請は送らず、ポストカードのピン留めだけを行います。",
+    "Also ask the codes without a country next to them": "横に国名がないコードにも申請する",
+    "<b>Friend requests in one run:</b><br>At most this many. A code that was asked before is passed over.": "<b>1回の実行で送るフレンド申請：</b><br>多くてもこの数です。以前に申請したコードは飛ばします。",
+    "Open the gifts of my friends, and pin the postcards of the pattern first": "フレンドのギフトを開け、その前に模様のポストカードをピン留めする",
+    "Open only the gifts with a postcard of the pattern (the game opens a limited number of gifts a day)": "その模様のポストカードが付いたギフトだけを開ける（1日に開けられるギフトの数には限りがあります）",
+    "Keep the postcards in the Postcard Book (off: each one is taken out again right after, so that the book does not fill up)": "ポストカードを Postcard Book に残す（オフ：いっぱいにならないように、ピン留めのすぐあとに外します）"
+}

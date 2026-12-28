@@ -9,9 +9,11 @@
 
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
+#include "CommonFramework/Tools/VideoStream.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceSession.h"
 #include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonSV/Inference/Battles/PokemonSV_StartBattleYellowBar.h"
 #include "VideoGames/PokemonSV/Inference/Battles/PokemonSV_ShinySoundDetector.h"
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_LetsGoHpReader.h"
@@ -68,6 +70,7 @@ public:
         , lets_go_kill(logger)
         , start_battle(COLOR_RED)
         , shiny_sound(logger)
+        , m_shiny_clip(stream.history())
         , m_session(
             scope, stream,
             {
@@ -96,6 +99,8 @@ public:
 
 
 private:
+    //  AIPlaysAll: the sparkles, for a clip.
+    AIPlaysAll::ShinyClipScope m_shiny_clip;
     InferenceSession m_session;
 };
 

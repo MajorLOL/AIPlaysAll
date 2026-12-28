@@ -112,13 +112,13 @@ bool CheerSelectDetector::detect(const ImageViewRGB32& screen){
 int8_t CheerSelectDetector::detect_slot(const ImageViewRGB32& screen){
     if (m_info_button.detect(screen)){
 //        cout << "status" << endl;
-        return false;
+        return -1;
     }
 
     ImageFloatBox box;
     if (!m_arrow.detect(box, screen)){
 //        cout << "arrow" << endl;
-        return false;
+        return -1;
     }
 
     double y = box.y + box.height * 0.5;
@@ -132,16 +132,18 @@ bool CheerSelectDetector::move_to_slot(VideoStream& stream, ProControllerContext
         return false;
     }
     for (size_t attempts = 0;; attempts++){
+        if (attempts > 10){
+            stream.log("CheerSelectDetector::move_to_slot(): Failed to move slot after 10 attempts.", COLOR_RED);
+            return false;
+        }
+
         context.wait_for_all_requests();
         VideoSnapshot screen = stream.video().snapshot();
         int8_t current_slot = detect_slot(screen);
         if (current_slot < 0 || current_slot > 2){
             stream.log("CheerSelectDetector::move_to_slot(): Unable to detect slot.", COLOR_RED);
-            return false;
-        }
-        if (attempts > 10){
-            stream.log("CheerSelectDetector::move_to_slot(): Failed to move slot after 10 attempts.", COLOR_RED);
-            return false;
+            context.wait_for(std::chrono::milliseconds(500));
+            continue;
         }
 
         uint8_t diff = (3 + slot - (uint8_t)current_slot) % 3;

@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Auto Story von Karmesin und Purpur hält an, wenn immer dasselbe schiefgeht.",
+ "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error. 0: never. With other errors in between, it stops after 100 tries.": "<b>Anhalten nach demselben Fehler:</b><br>Anhalten, wenn ein Checkpoint so oft hintereinander mit demselben Fehler fehlschlägt. 0: nie. Mit anderen Fehlern dazwischen hält es nach 100 Versuchen an."
+}
