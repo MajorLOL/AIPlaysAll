@@ -1405,6 +1405,15 @@ Not counted in the table above.
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::use_wired_controller_if_refused()`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Messages with a sound on this computer (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PcAlert.cpp`, `AIPlaysAll_PcAlert.h` (the card, the sounds, the settings and the unit test)
+- M `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp` (`send_raw_notification()`: a message that pings)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Discord.cpp`, `AIPlaysAll_Discord.h` (the end of a program and AIPlaysAll's own messages; `this_installation()` for others)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (`PC_ALERTS`), `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SettingsSearch.cpp` (its group)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pc-alert.json`
+
 ## The board lets go of the console after Stop (27 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h` (`let_go_of_consoles()`, when the panel of a stopped program is closed)

@@ -1,0 +1,11 @@
+{
+ "<b>Show a message in the corner of the screen:</b><br>When a program finds a shiny, is done, stops by an error or needs you. Not after Stop. It is also shown without Discord.": "<b>Toon een bericht in de hoek van het scherm:</b><br>Als een programma een shiny vindt, klaar is, door een fout stopt of jou nodig heeft. Niet na Stop. Het werkt ook zonder Discord.",
+ "<b>Sound with it, how loud (0 to 100):</b><br>A shiny, a program that is done and an error each have their own sound. 0: no sound.": "<b>Geluid erbij, hoe hard (0 tot 100):</b><br>Een shiny, een programma dat klaar is en een fout hebben elk een eigen geluid. 0: geen geluid.",
+ "<b>Try it:</b>": "<b>Uitproberen:</b>",
+ "Messages on this Computer": "Berichten op deze computer",
+ "Shiny found!": "Shiny gevonden!",
+ "Show a message": "Bericht tonen",
+ "The program is done": "Het programma is klaar",
+ "The program stopped by an error": "Het programma is door een fout gestopt",
+ "This is an example. Click a message to go to AIPlaysAll.": "Dit is een voorbeeld. Klik op een bericht om naar AIPlaysAll te gaan."
+}

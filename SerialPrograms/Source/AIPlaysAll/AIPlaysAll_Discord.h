@@ -201,6 +201,10 @@ QString story_status(const StoryProgress& progress, const RunResets& resets);
 
 //  ---- The messages
 
+//  The name of this installation, when there is more than one; empty for
+//  installation 1.
+QString this_installation();
+
 //  A message to every webhook that has one of "tags" (and Notifs), with the
 //  line "Powered By" at the end, as the programs' notifications have.
 void send_message(

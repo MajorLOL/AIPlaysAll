@@ -1,0 +1,11 @@
+{
+ "<b>Show a message in the corner of the screen:</b><br>When a program finds a shiny, is done, stops by an error or needs you. Not after Stop. It is also shown without Discord.": "<b>在屏幕角落显示消息：</b><br>程序发现异色、完成、因错误停止或需要你操作时显示。按下“停止”后不显示。没有 Discord 也会显示。",
+ "<b>Sound with it, how loud (0 to 100):</b><br>A shiny, a program that is done and an error each have their own sound. 0: no sound.": "<b>消息的提示音音量（0 到 100）：</b><br>异色、程序完成和错误各有不同的声音。0：没有声音。",
+ "<b>Try it:</b>": "<b>试一试：</b>",
+ "Messages on this Computer": "此电脑上的消息",
+ "Shiny found!": "发现异色！",
+ "Show a message": "显示消息",
+ "The program is done": "程序已完成",
+ "The program stopped by an error": "程序因错误停止",
+ "This is an example. Click a message to go to AIPlaysAll.": "这是一个示例。点击消息即可打开 AIPlaysAll。"
+}

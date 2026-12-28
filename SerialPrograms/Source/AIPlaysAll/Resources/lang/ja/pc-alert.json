@@ -1,0 +1,11 @@
+{
+ "<b>Show a message in the corner of the screen:</b><br>When a program finds a shiny, is done, stops by an error or needs you. Not after Stop. It is also shown without Discord.": "<b>画面の隅にメッセージを表示する：</b><br>プログラムが色違いを見つけたとき、終わったとき、エラーで停止したとき、操作が必要なときに表示します。「停止」を押した後は表示しません。Discordがなくても表示します。",
+ "<b>Sound with it, how loud (0 to 100):</b><br>A shiny, a program that is done and an error each have their own sound. 0: no sound.": "<b>メッセージの音の大きさ（0～100）：</b><br>色違い、プログラムの終了、エラーで音が違います。0：音を鳴らしません。",
+ "<b>Try it:</b>": "<b>試す：</b>",
+ "Messages on this Computer": "このパソコンでのメッセージ",
+ "Shiny found!": "色違いを発見！",
+ "Show a message": "メッセージを表示",
+ "The program is done": "プログラムが終わりました",
+ "The program stopped by an error": "プログラムがエラーで停止しました",
+ "This is an example. Click a message to go to AIPlaysAll.": "これは例です。メッセージをクリックするとAIPlaysAllが開きます。"
+}
