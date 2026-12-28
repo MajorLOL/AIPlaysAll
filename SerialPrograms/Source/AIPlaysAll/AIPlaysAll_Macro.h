@@ -167,9 +167,10 @@ std::string macro_steps_problem(const std::vector<MacroStep>& steps);
 //  (ConsoleTuner's GPC2, for Gtuner IV): one combo with the steps, played
 //  "rounds" times (0: until it is stopped) with "pause_ms" between two,
 //  started and stopped on the Titan Two itself by holding ZL (LT, L2) and
-//  pressing MINUS (VIEW, SHARE). The Titan Two then plays it on any console
-//  without the computer, by the places of the buttons. Empty when no step
-//  has a button, the d-pad or a stick (a keyboard macro).
+//  pressing MINUS (VIEW, SHARE). The Titan Two then plays it on a PS4, Xbox
+//  One, Series or Switch without the computer, by the places of the buttons
+//  (PS5 games need a P5General adapter as well). Empty when no step has a
+//  button, the d-pad or a stick (a keyboard macro).
 std::string titan_two_script(
     const std::string& name, const JsonArray& steps,
     uint32_t speed_percent, uint32_t rounds, uint32_t pause_ms

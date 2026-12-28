@@ -1,7 +1,7 @@
 {
  "@what": "AIPlaysAll : le Titan Two sur la page Other controllers de l'installation.",
  "@quality": "machine translation",
- "A bought adapter for every console that passes a real controller's check. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.": "Un adaptateur acheté pour toutes les consoles, qui passe la vérification d'une vraie manette. Un programme ne peut pas le piloter en direct, mais Macro écrit une macro enregistrée sous forme de script que le Titan Two joue tout seul, sans l'ordinateur.",
- "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine on any console: Macro, then the Titan Two.": "PS4, PS5, Xbox One et Series : un Brook Wingman, ou Remote Play. Une routine fixe sur n'importe quelle console : Macro, puis le Titan Two.",
+ "A bought adapter for PS4, Xbox One, Series and Switch: a controller of the console, plugged into it, passes the check. PS5 games need a P5General adapter as well. A program cannot drive it live, but Macro writes a recorded macro as a script that the Titan Two plays by itself, without the computer.": "Un adaptateur acheté pour PS4, Xbox One, Series et Switch : une manette de la console, branchée dessus, passe la vérification. Les jeux PS5 demandent en plus un adaptateur P5General. Un programme ne peut pas le piloter en direct, mais Macro écrit une macro enregistrée sous forme de script que le Titan Two joue tout seul, sans l'ordinateur.",
+ "PS4, PS5, Xbox One and Series: a Brook Wingman, or Remote Play. A fixed routine: Macro, then the Titan Two (not tested yet).": "PS4, PS5, Xbox One et Series : un Brook Wingman, ou Remote Play. Une routine fixe : Macro, puis le Titan Two (pas encore testé).",
  "Macros only": "Macros seulement"
 }
