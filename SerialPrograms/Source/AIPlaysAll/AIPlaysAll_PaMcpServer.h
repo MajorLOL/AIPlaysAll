@@ -27,7 +27,15 @@
 #include <string>
 
 namespace PokemonAutomation{
+    class UnitTestDatabase;
 namespace AIPlaysAll{
+
+struct ProgramRun;
+struct RunResets;
+struct StoryProgress;
+namespace PartCounts{
+    struct RunParts;
+}
 
 
 //  The port of this installation when the option is left at Pokemon
@@ -43,6 +51,19 @@ void start_pa_mcp_server(bool command_line_on, std::optional<uint16_t> command_l
 //  Before the main window and its pages go away: no agent reaches a console
 //  that is closing. Safe to call twice.
 void stop_pa_mcp_server();
+
+//  What its get_status adds about the program that runs, or the last one: the
+//  part of the story, the badges and the last save (the AutoStories), the
+//  resets back to that save, and the parts that failed. Empty when there is
+//  nothing to say, else "\nThis run of ...:\n- ...\n". "now" in ms since 1970.
+std::string pa_mcp_run_text(
+    const ProgramRun& run, const StoryProgress& story,
+    const RunResets& resets, const PartCounts::RunParts& parts, int64_t now
+);
+//  Of this process, now, without what is private (AIPlaysAll_Scrub.h).
+std::string pa_mcp_run_text();
+
+void add_tests_PaMcpServer(UnitTestDatabase& database);
 
 
 }
