@@ -8156,6 +8156,7 @@ private:
                 m_input.keep_if_none();
             }
             m_by_itself = !by_hand;
+            note_start(m_by_itself);
             run_here(canvas);
             return;
         }
@@ -8342,6 +8343,7 @@ private:
             return;
         }
         take_keys_after_run();      //  (of an earlier run)
+        note_start(false);
         canvas.app().start_program();
         m_by_itself = false;
         m_run = RunState::STARTING;

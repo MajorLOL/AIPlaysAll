@@ -399,9 +399,12 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
             next = c;
         }
     }
+    //  (Two rows for the 18 of Scarlet and Violet: in one, no letter fits.)
     const int medal_gap = m.px(5);
+    const size_t badge_rows = badge_count > 10 ? 2 : 1;
+    const size_t in_row = (badge_count + badge_rows - 1) / badge_rows;
     const int medal = badge_count == 0 ? 0
-        : std::max(4, std::min(m.px(24), (inner - (int)(badge_count - 1) * medal_gap) / (int)badge_count));
+        : std::max(4, std::min(m.px(24), (inner - (int)(in_row - 1) * medal_gap) / (int)in_row));
     QString badge_label;
     if (badge_count > 0){
         badge_label = QString("Badges %1/%2").arg(had).arg(badge_count);
@@ -410,7 +413,8 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         }
     }
     const int badge_label_h = badge_label.isEmpty() ? 0 : QFontMetrics(badge_label_font).height();
-    const int badges_h = badge_count == 0 ? 0 : badge_label_h + m.px(4) + medal;
+    const int badges_h = badge_count == 0 ? 0
+        : badge_label_h + m.px(4) + (int)badge_rows * (medal + medal_gap) - medal_gap;
 
     const int title_h = wrapped_height(title_font, inner, title);
     const int where_h = wrapped_height(small_font, inner, where);
@@ -475,16 +479,16 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
         painter.drawText(QRect(x, y, inner, badge_label_h), Qt::AlignLeft | Qt::AlignVCenter, badge_label);
         y += badge_label_h + m.px(4);
         //  The medals spread over the whole width.
-        const int spread = badge_count > 1
-            ? std::max(medal_gap, (inner - (int)badge_count * medal) / (int)(badge_count - 1))
+        const int spread = in_row > 1
+            ? std::max(medal_gap, (inner - (int)in_row * medal) / (int)(in_row - 1))
             : 0;
         QFont letter_font = font_of(medal * 0.62, QFont::Bold);
         for (size_t c = 0; c < badge_count; c++){
-            const int dx = x + (int)c * (medal + spread);
+            const int dx = x + (int)(c % in_row) * (medal + spread);
             if (dx + medal > x + inner + 1){
-                break;
+                continue;
             }
-            const QRect circle(dx, y, medal, medal);
+            const QRect circle(dx, y + (int)(c / in_row) * (medal + medal_gap), medal, medal);
             const bool got = c < p.badges_had.size() && p.badges_had[c];
             if (got){
                 painter.setPen(QPen(QColor(0xb3, 0x80, 0x00), std::max(1, m.px(1.5))));
@@ -503,7 +507,7 @@ QImage draw_progress(const StoryProgress& p, const QSize& size, double scale, bo
                 painter.drawText(circle, Qt::AlignCenter, QString(QChar(p.badges[c][0])).toUpper());
             }
         }
-        y += medal;
+        y += (int)badge_rows * (medal + medal_gap) - medal_gap;
     }
     text(small_font, CARD_SOFT, timing, timing_h);
     text(small_font, CARD_SOFT, doing, doing_h);
@@ -1821,6 +1825,14 @@ int run_scene_self_check(QString& log){
         check(card.size() == QSize(300, 400) && qAlpha(card.pixel(30, 20)) == 255, "the progress card is drawn");
         check(qAlpha(card.pixel(150, 395)) == 0, "the progress card is transparent under it");
         check(!draw_progress(progress, QSize(4, 4), 1.0).isNull(), "a tiny progress card does not fail");
+        int one_row = 0;
+        draw_progress(progress, QSize(300, 400), 1.0, false, &one_row);
+        StoryProgress many = progress;
+        many.badges.assign(18, "Boulder");
+        many.badges_had.assign(18, true);
+        int two_rows = 0;
+        draw_progress(many, QSize(300, 400), 1.0, false, &two_rows);
+        check(two_rows > one_row, "18 badges take two rows");
 
         //  With the chat: the story (and its badges) under the chat's card.
         Twitch::StreamStatus status;

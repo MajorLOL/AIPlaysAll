@@ -40,7 +40,11 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
+#include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 
+#include "PokemonSV_AutoStoryRun.h"
 #include "PokemonSV_AutoStory_Segment_00.h"
 #include "PokemonSV_AutoStory_Segment_01.h"
 #include "PokemonSV_AutoStory_Segment_02.h"
@@ -357,6 +361,43 @@ static size_t segment_of_checkpoint(size_t checkpoint_index){
     return segments.at(checkpoint_index);
 }
 
+static size_t index_of_checkpoint(const std::string& checkpoint_text){
+    const std::vector<std::unique_ptr<AutoStory_Checkpoint>>& checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST();
+    for (size_t index = 0; index < checkpoints.size(); index++){
+        if (checkpoints[index]->checkpoint_text() == checkpoint_text){
+            return index;
+        }
+    }
+    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "There is no checkpoint with this text: " + checkpoint_text);
+}
+
+//  For the overlay and Discord: the segment is the part of the story, the checkpoint a step of it.
+static void tell_checkpoint(size_t checkpoint_index){
+    const size_t checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST().size();
+    const size_t segment = segment_of_checkpoint(checkpoint_index);
+    size_t begin = checkpoint_index;
+    while (begin > 0 && segment_of_checkpoint(begin - 1) == segment){
+        begin--;
+    }
+    size_t end = checkpoint_index + 1;
+    while (end < checkpoints && segment_of_checkpoint(end) == segment){
+        end++;
+    }
+
+    const std::string id = std::to_string(segment);
+    if (AIPlaysAll::story_progress().part_id != id){
+        AIPlaysAll::story_progress_part(
+            0, id, ALL_AUTO_STORY_SEGMENT_LIST()[segment]->name(),
+            segment + 1, ALL_AUTO_STORY_SEGMENT_LIST().size(),
+            badges_before_checkpoint(checkpoint_index)
+        );
+    }
+    AIPlaysAll::story_progress_step(
+        checkpoint_index - begin + 1, end - begin,
+        "Goal: " + ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->end_text()
+    );
+}
+
 AutoStory_Descriptor::AutoStory_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonSV:AutoStory",
@@ -560,6 +601,23 @@ AutoStory::AutoStory()
         "This is to ensure the minimap is unlocked. We use it to detect our direction.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
+    )
+    //  FireRed and LeafGreen stop after 3. Here some checkpoints fail often by themselves (012
+    //  one time in four), and most go on after a reset. 10 in a row are then no bad luck any more.
+    , SAME_FAILURE_LIMIT(
+        "<b>Stop after the Same Error:</b><br>"
+        "Stop when a checkpoint fails this many times in a row with the same error. 0: never. "
+        "With other errors in between, it stops after 100 tries.",
+        LockMode::LOCK_WHILE_RUNNING,
+        10, 0, 100
+    )
+    , RESTART_AFTER_ERROR(
+        "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
+        "went wrong, the programs page presses Start again after a minute and the story goes on from the save. "
+        "At most 3 times an hour. Never after Stop, or in a new game before its first save. When the board comes "
+        "loose from this computer in the middle of a run, it starts again once the board is back.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
     )
     , GO_HOME_WHEN_DONE(true)
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(30))
@@ -798,6 +856,8 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(PLAYER_NAME);
     PA_ADD_OPTION(STARTERCHOICE);
 
+    PA_ADD_OPTION(SAME_FAILURE_LIMIT);
+    PA_ADD_OPTION(RESTART_AFTER_ERROR);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
 
     PA_ADD_OPTION(ENABLE_ADVANCED_MODE);
@@ -1190,24 +1250,43 @@ size_t AutoStory::get_start_checkpoint_in_segment(){
 }
 
 void AutoStory::set_start_to_save(const std::string& checkpoint_text){
-    const std::vector<std::unique_ptr<AutoStory_Checkpoint>>& checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST();
-    for (size_t index = 1; index < checkpoints.size(); index++){
-        if (checkpoints[index]->checkpoint_text() != checkpoint_text){
-            continue;
-        }
-        const size_t segment = segment_of_checkpoint(index);
-        LAST_SAVE.set((uint16_t)index);
-        START_AT_LAST_SAVE = true;
-        if (index <= INDEX_OF_LAST_TUTORIAL_CHECKPOINT){
-            STARTPOINT_TUTORIAL.set_by_index(segment);
-            START_CHECKPOINT_TUTORIAL.set_by_index(index);
-        }else{
-            STARTPOINT_MAINSTORY.set_by_index(segment - (INDEX_OF_LAST_TUTORIAL_SEGMENT + 1));
-            START_CHECKPOINT_MAINSTORY.set_by_index(index - (INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1));
-        }
-        return;
+    const size_t index = index_of_checkpoint(checkpoint_text);
+    const size_t segment = segment_of_checkpoint(index);
+    LAST_SAVE.set((uint16_t)index);
+    START_AT_LAST_SAVE = true;
+    if (index <= INDEX_OF_LAST_TUTORIAL_CHECKPOINT){
+        STARTPOINT_TUTORIAL.set_by_index(segment);
+        START_CHECKPOINT_TUTORIAL.set_by_index(index);
+    }else{
+        STARTPOINT_MAINSTORY.set_by_index(segment - (INDEX_OF_LAST_TUTORIAL_SEGMENT + 1));
+        START_CHECKPOINT_MAINSTORY.set_by_index(index - (INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1));
     }
-    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "There is no checkpoint with this text: " + checkpoint_text);
+}
+
+size_t AutoStory::get_first_checkpoint_index(){
+    if (ENABLE_ADVANCED_MODE){
+        return get_start_checkpoint_index();
+    }
+    size_t index = get_start_checkpoint_in_segment();
+    if (index == 0){
+        while (segment_of_checkpoint(index) != get_start_segment_index()){
+            index++;
+        }
+    }
+    return index;
+}
+
+bool AutoStory::starts_at_last_save(){
+    const size_t index = get_first_checkpoint_index();
+    return index != 0 && index == LAST_SAVE;
+}
+
+void AutoStory::allow_restart(bool saved) const{
+    const bool restart = RESTART_AFTER_ERROR;
+    AIPlaysAll::allow_restart(
+        restart && saved,
+        restart && !saved ? "The program had not saved yet, so there is no save to go on from." : ""
+    );
 }
 
 
@@ -1231,15 +1310,37 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
     //  last one.
     const size_t start_segment = get_start_segment_index();
     const size_t start_in_segment = get_start_checkpoint_in_segment();
+    const size_t first_checkpoint = get_first_checkpoint_index();
+    const bool from_last_save = starts_at_last_save();
     std::string last_save;
+    stats.m_same_failure_limit = SAME_FAILURE_LIMIT;
     stats.m_on_saved = [&](const std::string& checkpoint_text){
         set_start_to_save(checkpoint_text);
         last_save = checkpoint_text;
         //  Also in the settings file, in case the program does not end by itself.
         request_panel_settings_save();
+        allow_restart(true);
+        //  The save that the run started from, saved again, is no step forward. Without one, a
+        //  restart that stops with an error again is the last one.
+        if (!from_last_save || index_of_checkpoint(checkpoint_text) != first_checkpoint){
+            AIPlaysAll::story_progress_saved(checkpoint_name_in(checkpoint_text));
+        }
+    };
+    stats.m_on_checkpoint = [](const std::string& checkpoint_text){
+        tell_checkpoint(index_of_checkpoint(checkpoint_text));
+    };
+    stats.m_on_checkpoint_passed = [](const std::string& checkpoint_text){
+        const size_t checkpoint_index = index_of_checkpoint(checkpoint_text);
+        for (const StoryBadge& badge : story_badges()){
+            if (badge.checkpoint == checkpoint_index){
+                AIPlaysAll::story_progress_badge(badge.name);
+            }
+        }
     };
     ScopeExit report_last_save([&]{
         stats.m_on_saved = nullptr;
+        stats.m_on_checkpoint = nullptr;
+        stats.m_on_checkpoint_passed = nullptr;
         if (!last_save.empty()){
             env.log(
                 "The start point is set to the last save of this run. To go on from there: close the game and start "
@@ -1398,6 +1499,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
 
+    //  AIPlaysAll: for the overlay, Discord, "What failed" and the programs page.
+    const bool from_last_save = starts_at_last_save();
+    allow_restart(from_last_save);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", -1);
+    AIPlaysAll::PartCounts::tells_its_parts();
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Scarlet/Violet: Auto Story", story_badge_names());
+    tell_checkpoint(get_first_checkpoint_index());
+
     //  Connect the controller.
     require_player(env.console, context, BUTTON_L);
 
@@ -1416,7 +1525,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     //  AIPlaysAll: a new game does this itself, since it has no save to load.
     if ((ENABLE_ADVANCED_MODE ? get_start_checkpoint_index() : get_start_segment_index()) != 0){
-        enter_game_if_closed(env.program_info(), env.console, context);
+        const bool loaded = enter_game_if_closed(env.program_info(), env.console, context);
+        //  Nobody looked where the game is, and after an error it is past the save.
+        if (!loaded && from_last_save && AIPlaysAll::started_by_itself()){
+            env.console.log("The program was started again by itself. Going back to the last save first.", COLOR_ORANGE);
+            reset_game(env.program_info(), env.console, context);
+        }
     }
 
     // Set settings. to ensure autosave is off.
@@ -1546,9 +1660,12 @@ public:
             if (program.get_start_checkpoint_in_segment() != (segment == before ? index : 0)){
                 return "The start in the segment is wrong: " + name;
             }
+            if (program.get_first_checkpoint_index() != index || !program.starts_at_last_save()){
+                return "It does not start at the save: " + name;
+            }
             options["ENABLE_ADVANCED_MODE"] = true;
             program.load_json(saved);
-            if (program.get_start_checkpoint_index() != index){
+            if (program.get_start_checkpoint_index() != index || !program.starts_at_last_save()){
                 return "The start checkpoint is wrong: " + name;
             }
 
@@ -1563,12 +1680,38 @@ public:
             options[main_story ? "STARTPOINT_MAINSTORY" : "STARTPOINT_TUTORIAL"] =
                 std::to_string(segment == INDEX_OF_LAST_TUTORIAL_SEGMENT || segment + 1 == segments.size() ? segment - 1 : segment + 1);
             program.load_json(saved);
-            if (program.get_start_checkpoint_in_segment() != 0){
+            if (program.get_start_checkpoint_in_segment() != 0 || program.starts_at_last_save()){
                 return "The last save is used for another segment: " + name;
             }
         }
         AutoStory program;
-        return program.get_start_segment_index() == 0 && program.get_start_checkpoint_in_segment() == 0;
+        return program.get_start_segment_index() == 0 && program.get_start_checkpoint_in_segment() == 0 && !program.starts_at_last_save();
+    }
+};
+
+//  Each badge is told at a checkpoint of its own gym, Titan or base.
+class Test_AutoStoryBadges : public UnitTest{
+public:
+    Test_AutoStoryBadges() : UnitTest("PokemonSV::AutoStory - the badges of the story") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::vector<StoryBadge>& badges = story_badges();
+        if (badges.size() != 18){
+            return "There are 8 gyms, 5 Titans and 5 bases.";
+        }
+        for (size_t c = 0; c < badges.size(); c++){
+            const StoryBadge& badge = badges[c];
+            if (badges_before_checkpoint(badge.checkpoint) != c || badges_before_checkpoint(badge.checkpoint + 1) != c + 1){
+                return "Not in the order of the story: " + badge.name;
+            }
+            const std::string segment = ALL_AUTO_STORY_SEGMENT_LIST()[segment_of_checkpoint(badge.checkpoint)]->name();
+            const bool titan = badge.name.ends_with(" Titan");
+            const std::string last_word = badge.name.substr(badge.name.rfind(' ') + 1);
+            if (segment.find(titan ? "itan" : "(" + last_word + ")") == std::string::npos){
+                return badge.name + " is not won in this segment: " + segment;
+            }
+        }
+        return true;
     }
 };
 
@@ -1576,6 +1719,7 @@ public:
 
 void add_tests_AutoStoryStart(UnitTestDatabase& database){
     database.add<Test_AutoStoryStart>();
+    database.add<Test_AutoStoryBadges>();
 }
 
 

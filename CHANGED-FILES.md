@@ -1818,6 +1818,15 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory_Segment_00.cpp`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The Auto Story of Scarlet and Violet tells where it is, and stops at the same error (28 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryRun.h` (with their test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`, `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h`, `PokemonSV_AutoStory_Segment_00.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp`, `PokemonSV_OpenClosedGame.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp`, `AIPlaysAll_AutoRestart.h` (`started_by_itself()`), `AIPlaysAll_Setup.cpp`, `AIPlaysAll_DirectStreamScene.cpp` (two rows of badges)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
+
 ## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`

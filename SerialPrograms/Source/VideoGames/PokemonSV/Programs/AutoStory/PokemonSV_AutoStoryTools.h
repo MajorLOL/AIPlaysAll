@@ -48,6 +48,11 @@ struct AutoStoryStats : public StatsTracker{
             m_on_saved(checkpoint_text);
         }
     }
+    //  The same when a checkpoint starts, before its save, and when it is done.
+    std::function<void(const std::string& checkpoint_text)> m_on_checkpoint;
+    std::function<void(const std::string& checkpoint_text)> m_on_checkpoint_passed;
+    //  Stop when a checkpoint fails this often in a row with the same error. 0: never.
+    size_t m_same_failure_limit = 0;
 };    
 
 

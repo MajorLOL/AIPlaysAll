@@ -27,7 +27,9 @@ bool start_game_if_closed(ConsoleHandle& console, ProControllerContext& context)
 
 //  As start_game_if_closed(), and loads the save, also of a game that starts already.
 //  Throws if it does not get into the game.
-void enter_game_if_closed(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context);
+//  Returns true if it started the game, which is then at its last save. A game that was open, or
+//  that started already, can be anywhere.
+bool enter_game_if_closed(const ProgramInfo& info, ConsoleHandle& console, ProControllerContext& context);
 
 
 }

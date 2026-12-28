@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: スカーレット・バイオレットのAuto Storyを、同じ失敗が続くときに停止する。",
+ "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error. 0: never. With other errors in between, it stops after 100 tries.": "<b>同じエラーが続いたら停止：</b><br>チェックポイントが同じエラーでこの回数続けて失敗したら停止します。0：停止しません。間に別のエラーが入る場合は、100回で停止します。"
+}
