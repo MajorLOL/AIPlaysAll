@@ -509,6 +509,8 @@ public:
     Page after_done = Page::POKEMON;                    //  what DONE brings; POKEMON: the map
     Page after_fight = Page::EFFORT;
     bool read = true;                                   //  the reader gives DONE (REMATCH it never gives)
+    const char* word = "DONE";                          //  ... and what it makes of it
+    bool won = false;                                   //  the same two places with other buttons: a few taps beside them bring the Shadow Pokémon
     bool closes = true;                                 //  DONE does something
     int late = 0;                                       //  so many pictures of the page without the letters of DONE: they still come
     int fights = 0;                                     //  what happened
@@ -538,7 +540,7 @@ public:
         case Page::EFFORT:
             return {line_of(0.503, {{"EFFORT!", 0.650}})};
         case Page::LOST:
-            return read && late < 0 ? Nav::Lines{line_of(0.836, {{"DONE", 0.500}})} : Nav::Lines();
+            return read && late < 0 ? Nav::Lines{line_of(0.836, {{word, 0.500}})} : Nav::Lines();
         case Page::SPEECH:                              //  (its words are of this check: with the one that the button has)
             return {line_of(0.727, {{"WE", 0.160}, {"ARE", 0.230}, {"DONE", 0.310}, {"HERE.", 0.400}})};
         default:
@@ -557,6 +559,7 @@ public:
                 map = closes && after_done == Page::POKEMON;
             }else{
                 others++;
+                page = won && others >= 3 ? Page::POKEMON : page;
             }
         }else if (page == Page::SPEECH){
             map = after_fight != Page::SPEECH;
@@ -603,6 +606,7 @@ int run_lost_checks(QStringList& report){
     const auto left = [](const LostGame& g){ return g.map && g.dones == 1 && g.others == 0; };
     walk("a lost fight on a real phone", [](LostGame&){}, "failed", lost, left);
     walk("a lost fight, and DONE is not read", [](LostGame& g){ g.read = false; }, "failed", lost, left);
+    walk("a lost fight, and DONE is misread", [](LostGame& g){ g.word = "OONE"; }, "failed", lost, left);
     walk("a lost fight, and DONE comes later than REMATCH", [](LostGame& g){ g.late = 2; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
     walk("a lost fight, and DONE comes later and is not read", [](LostGame& g){ g.late = 2; g.read = false; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
     walk("a lost fight, and something is said before the map", [](LostGame& g){ g.after_done = Page::SPEECH; }, "failed", lost, left);
@@ -615,6 +619,8 @@ int run_lost_checks(QStringList& report){
     const auto won = [&](const LostGame& g){ return g.dones == 0 && g.told.filter(lost).isEmpty(); };
     walk("a won fight, and what is said has the word DONE", [](LostGame& g){ g.after_fight = Page::SPEECH; }, "catch", "", won);
     walk("a won fight, and a page with a green button", [](LostGame& g){ g.after_fight = Page::OTHER; }, "catch", "", won);
+    //  ... and so is one with another word under it: its second button could leave the Shadow Pokémon.
+    walk("a won fight, and a page with two other buttons at the same places", [](LostGame& g){ g.after_fight = Page::LOST; g.word = "LATER"; g.won = true; }, "catch", "", won);
 
     const auto is = [&](const cv::Mat& shot, bool right, const char* what){
         played++;

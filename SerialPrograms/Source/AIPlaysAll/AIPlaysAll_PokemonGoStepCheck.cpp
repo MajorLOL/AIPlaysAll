@@ -751,6 +751,7 @@ public:
 
     bool closed = false;                            //  the battle got away from the page itself
     bool light = false;                             //  the page is not as dark as on the phone where it was measured, but its DONE is read
+    bool flickers = false;                          //  the classifier says something else of the page with every look
     int rematches = 0;
     int others = 0;
 
@@ -767,6 +768,15 @@ public:
         return m_lost && light ? Nav::Lines{Nav::Line{"DONE", x, y, {Nav::Word{"DONE", x, y}}}} : Nav::Lines();
     }
     QString ocr_line(const cv::Mat&, int) override{ return QString(); }
+    std::pair<QString, double> screen_class(const cv::Mat& img) override{
+        m_looks++;
+        return flickers && m_lost && !map && m_looks % 2 == 0 ? std::pair<QString, double>{"rewardScreen", 0.9} : RocketStop::screen_class(img);
+    }
+    //  The run starts on that page: the person stopped the bot in the fight, and started it again.
+    void starts_on_it(){
+        m_lost = true;
+        show(after);
+    }
     std::vector<Detection> buttons(const cv::Mat&) override{
         Detection green;
         green.label = "clickable";
@@ -821,13 +831,14 @@ private:
     bool m_done;
     bool m_back;
     bool m_lost = false;
+    int m_looks = 0;
 };
 
 int check_lost_fight(QStringList& report){
     int failed = 0;
     int played = 0;
     const auto check = [&](LostFight& game, bool restarts, const QString& what){
-        game.play(29 * 60);
+        game.play(4 * 60);                          //  (the battle takes 140 s; every minute more costs the check a second for each of these games)
         played++;
         if (game.battles != 1 || game.rematches != 0 || game.others != 0 || !game.map || game.told.contains("RESTARTED") != restarts){
             report << QString("FAILED: the page after a lost fight with Team GO Rocket, %1: %2 battles, %3 taps on REMATCH and %4 beside the buttons, %5 on the map (%6)")
@@ -853,6 +864,12 @@ int check_lost_fight(QStringList& report){
     LostFight light(true, false);
     light.light = true;
     check(light, false, "it looks different, and DONE is read");
+    LostFight flickers(true, false);
+    flickers.flickers = true;
+    check(flickers, false, "DONE closes it, and the classifier changes its mind with every look");
+    LostFight started(true, false);
+    started.starts_on_it();
+    check(started, false, "a run starts on it");
     LostFight stays(false, false);
     check(stays, true, "nothing closes it");
     report << QString("step of the bot: the page after a lost fight with Team GO Rocket played %1 times, %2 went another way").arg(played).arg(failed);

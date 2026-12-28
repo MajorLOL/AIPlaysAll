@@ -233,6 +233,18 @@ std::optional<LostDone> lost_done(const cv::Mat& shot, const Nav::Lines& lines){
             }
         }
     }
+    //  (another word at its place is another page.  What comes after a won fight nobody has seen yet: a second button there can be one that leaves the
+    //  Shadow Pokémon, and it is not to be tapped.  A misread DONE stays DONE.)
+    const auto another = [&](const Nav::Word& word){
+        const QString name = Nav::plain(word.text.toUpper());
+        return std::abs((double)word.x / shot.cols - LOST_DONE_X) < LOST_DONE_NEAR_X && std::abs((double)word.y / shot.rows - LOST_DONE_Y) < LOST_DONE_NEAR_Y
+            && name.size() > 2 && !Nav::like(name, "DONE", 0.6);
+    };
+    for (const Nav::Line& line : lines){
+        if (std::any_of(line.words.begin(), line.words.end(), another)){
+            return std::nullopt;
+        }
+    }
     if (lost_page(shot)){
         return LostDone{(int)(LOST_DONE_X * CANVAS_W), (int)(LOST_DONE_Y * CANVAS_H), false};
     }

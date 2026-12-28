@@ -90,6 +90,8 @@ inline constexpr std::array<double, 4> REMATCH_BOX = {0.2370, 0.6390, 0.7624, 0.
 inline constexpr std::array<double, 4> LOST_DONE_BOX = {0.4383, 0.8256, 0.5622, 0.8465};    //  only its white letters, on dark blue
 inline constexpr double LOST_DONE_X = 0.50;             //  the middle of that DONE
 inline constexpr double LOST_DONE_Y = 0.836;
+inline constexpr double LOST_DONE_NEAR_X = 0.15;        //  a word this close to it is what stands on that button
+inline constexpr double LOST_DONE_NEAR_Y = 0.02;
 inline constexpr int LOST_LOOKS = 3;                    //  so many looks at that page for its DONE to be read, then its place is tapped
 inline constexpr int DONE_TRIES = 5;                    //  so many taps on that DONE: more do not help
 inline constexpr double BLIND_X = 0.50;                 //  the tap on a screen that is not known (speech bubbles, the rewards, the VS screen)
@@ -127,7 +129,8 @@ bool is_team_page(const QString& text);
 //  The page after a lost fight, by its picture: the green REMATCH and the white letters of DONE on dark under it, each at its place.
 bool lost_page(const cv::Mat& shot);
 //  Where DONE of that page is, on the canvas; nothing: it is another page.  Known by DONE as the only word of its line (`read`; no CANCEL or SUMMARY on the
-//  page), else by the picture.  The green button of that page is never to be tapped: the Pokémon have fainted.  (The reader does not see REMATCH.)
+//  page), else by the picture, when no other word is read at the place of DONE.  The green button of that page is never to be tapped: the Pokémon have
+//  fainted.  (The reader does not see REMATCH.)
 struct LostDone{
     int x = 0;
     int y = 0;

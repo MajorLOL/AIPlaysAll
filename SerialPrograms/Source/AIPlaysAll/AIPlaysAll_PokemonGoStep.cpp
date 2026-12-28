@@ -398,9 +398,10 @@ double step(Host& host, Map::State& map, State& state){
     const bool filters = host.setting("sight_filters", false);
     const bool fights = host.setting("rocket_fight", true);
     bool no_fight = fights && filters && (map.storage_full || host.wall() < map.rocket_rest_until);
-    //  (the page after a lost fight, when the battle did not get away from it: see below)
+    //  (the page after a lost fight, when the battle did not get away from it, or a run starts on it: see below.  Without a battle of this run its picture
+    //  has to say so first: the reader takes long.)
     const auto lost_done = [&]{
-        return state.fight_left ? Rocket::lost_done(img, host.ocr_lines(img, 100, 2150, 0.6)) : std::nullopt;
+        return state.fight_left || (!is_home(name) && Rocket::lost_page(img)) ? Rocket::lost_done(img, host.ocr_lines(img, 100, 2150, 0.6)) : std::nullopt;
     };
     if ((name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))) && fights && !no_fight && !state.grunt_left && !lost_done().has_value()){
         host.log("Team GO Rocket at the stop - battling");
@@ -442,6 +443,7 @@ double step(Host& host, Map::State& map, State& state){
             seen = host.screen_class(img);
             name = seen.second < Catch::TH_CLASS ? QString("onbekend") : seen.first;
             state.fight_left = name != "mapScreen" && !host.on_map(img);
+            state.lost_looks = 0;
             state.grunt_left = !broken && state.fight_left;
         }else{
             if (last.kind.has_value() && *last.kind == "stop"){     //  (it went wrong: leave that stop alone for a while)
@@ -454,7 +456,7 @@ double step(Host& host, Map::State& map, State& state){
     //  The page after a lost fight is still there.  Its green button is REMATCH, and what is done below with a screen that is not known taps such a button
     //  (28 December 2026, 18:22:54: three fainted Pokémon, and the game was started again).
     if (const std::optional<Rocket::LostDone> done = lost_done()){
-        const bool back = state.same_screen.count % 2 != 0;
+        const bool back = state.lost_looks++ % 2 == 0;      //  (not by same_screen: the classifier can say something else of it with every look)
         host.log(QString("the page after the lost fight with Team GO Rocket is still there - %1, never REMATCH").arg(back ? "BACK" : "DONE"));
         if (back){
             host.back();
