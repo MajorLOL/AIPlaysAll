@@ -127,9 +127,9 @@ void checkpoint_06(
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, 
             {CallbackEnum::WHITE_A_BUTTON, CallbackEnum::TUTORIAL, CallbackEnum::BATTLE});
         
-        // can die in catch tutorial, and the story will continue. so need to detect wipeout
+        // can die in catch tutorial, and the story will continue. so no need to detect wipeout
         env.console.log("Battle Lechonk in catch tutorial. Stop when detect dialog.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {}, false);
 
         env.console.log("clear_dialog: Talk with Nemona to finish catch tutorial. Stop when detect overworld.");
         clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, 

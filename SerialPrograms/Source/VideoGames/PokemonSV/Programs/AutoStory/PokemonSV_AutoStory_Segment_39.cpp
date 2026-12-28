@@ -70,7 +70,7 @@ void AutoStory_Checkpoint_102::run_checkpoint(SingleSwitchProgramEnvironment& en
 
 std::string AutoStory_Checkpoint_103::name() const{ return "103 - " + AutoStory_Segment_39().name(); }
 std::string AutoStory_Checkpoint_103::start_text() const{ return AutoStory_Checkpoint_102().end_text();}
-std::string AutoStory_Checkpoint_103::end_text() const{ return "";}
+std::string AutoStory_Checkpoint_103::end_text() const{ return "Entered Zero Lab. Spoke to AI Professor.";}
 void AutoStory_Checkpoint_103::run_checkpoint(SingleSwitchProgramEnvironment& env, ProControllerContext& context, AutoStoryOptions options, AutoStoryStats& stats) const{
     checkpoint_103(env, context, options.notif_status_update, options.notif_error_recoverable, stats, checkpoint_text());
 }

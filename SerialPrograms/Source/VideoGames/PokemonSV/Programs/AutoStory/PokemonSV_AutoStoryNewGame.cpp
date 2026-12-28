@@ -13,6 +13,7 @@
 #include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
+#include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
@@ -20,6 +21,8 @@
 #include "NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldDetector.h"
+#include "VideoGames/PokemonSV/Inference/PokemonSV_MainMenuDetector.h"
 #include "PokemonSV_AutoStoryNewGame.h"
 
 namespace PokemonAutomation{
@@ -67,6 +70,14 @@ VideoSnapshot snapshot(ConsoleHandle& console, ProControllerContext& context){
 NewGameScreen current_screen(ConsoleHandle& console, ProControllerContext& context){
     const VideoSnapshot frame = snapshot(console, context);
     return frame ? detect_new_game_screen(frame) : NewGameScreen::NONE;
+}
+
+//  A game that is past its beginning: that one has no minimap and no menu yet.
+bool a_game_goes_on(ConsoleHandle& console, ProControllerContext& context){
+    OverworldWatcher overworld(console.logger(), COLOR_CYAN);
+    MainMenuWatcher main_menu(COLOR_RED);
+    context.wait_for_all_requests();
+    return wait_until(console, context, std::chrono::seconds(8), {overworld, main_menu}) >= 0;
 }
 
 //  Returns false if it still shows after "timeout". One look is not enough:
@@ -455,6 +466,13 @@ void play_new_game_screens(
             const VideoSnapshot frame = snapshot(console, context);
             if (frame && HomeMenuDetector(console, COLOR_RED).detect_only(frame)){
                 stop(console, "the console shows its Home menu. Open Scarlet or Violet, and start the program again.");
+            }
+            if (a_game_goes_on(console, context)){
+                stop(
+                    console,
+                    "a game that was started already is open. A new game needs a user of the console without a save. "
+                    "To go on with this game, choose the start point where it is."
+                );
             }
             console.log("New game: none of its screens shows, so its choices are taken to be made already.");
             progress.started_by_hand = true;

@@ -245,6 +245,7 @@ void checkpoint_19(
         pbf_move_left_joystick(context, {0, -1}, 1600ms, 800ms);
 
         env.console.log("Talk to Nemona and go to dorm.");
+        press_A_until_no_minimap(env.console, context);   // AIPlaysAll: else this passes if it never got to the door
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
         // walk forward
@@ -253,6 +254,7 @@ void checkpoint_19(
         pbf_move_left_joystick(context, {-1, 0}, 800ms, 800ms);
 
         env.console.log("Go to bed. Time passes until treasure hunt.");
+        press_A_until_no_minimap(env.console, context);
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
        

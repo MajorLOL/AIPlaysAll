@@ -5,10 +5,14 @@
  */
 
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_SinglesBattler.h"
+#include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_DialogArrowDetector.h"
+#include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_DialogDetector.h"
+#include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_GradientArrowDetector.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_TutorialDetector.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
@@ -74,6 +78,60 @@ void AutoStory_Checkpoint_104::run_checkpoint(SingleSwitchProgramEnvironment& en
 //     checkpoint_105(env, context, options.notif_status_update, options.notif_error_recoverable, stats, checkpoint_text());
 // }
 
+//  AIPlaysAll: From the end of the battle with the AI Professor to the battle menu for Koraidon/Miraidon.
+//  The last text before that menu has a small arrow instead of the usual button. It was waited for,
+//  but a bright background hides it (a white crystal in Scarlet), and the checkpoint failed each
+//  time. So if nothing shows for a while, press A without it.
+static void clear_dialog_until_ride_battle(VideoStream& stream, ProControllerContext& context){
+    const ImageFloatBox MENU_BOX{0.75, 0.62, 0.05, 0.35};
+    //  The menu can only open after a press on that last text.
+    bool menu_can_be_open = false;
+    WallClock start = current_time();
+    while (current_time() - start < std::chrono::minutes(5)){
+        AdvanceDialogWatcher advance_dialog(COLOR_RED);
+        DialogArrowWatcher dialog_arrow(COLOR_RED, stream.overlay(), {0.850, 0.820, 0.020, 0.050}, 0.8365, 0.846);
+        GradientArrowWatcher menu(COLOR_RED, GradientArrowType::RIGHT, MENU_BOX);
+        std::vector<PeriodicInferenceCallback> callbacks{advance_dialog, dialog_arrow};
+        if (menu_can_be_open){
+            callbacks.emplace_back(menu);
+        }
+        context.wait_for_all_requests();
+        int ret = wait_until(stream, context, std::chrono::seconds(30), callbacks);
+        context.wait_for(std::chrono::milliseconds(100));
+
+        //  An A in the menu would choose "Fight".
+        if (menu_can_be_open){
+            VideoSnapshot screen = stream.video().snapshot();
+            if (ret == 2 || (screen && GradientArrowDetector(COLOR_RED, GradientArrowType::RIGHT, MENU_BOX).detect(screen))){
+                stream.log("Detected the battle menu.");
+                return;
+            }
+        }
+
+        switch (ret){
+        case 0:
+            stream.log("Detected advance dialog.");
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            break;
+        case 1:
+            stream.log("Detected dialog arrow.");
+            pbf_mash_button(context, BUTTON_A, 400ms);
+            menu_can_be_open = true;
+            break;
+        default:
+            stream.log("No text and no menu for 30 seconds. Pressing A, in case the arrow of the text is hard to see.", COLOR_ORANGE);
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            menu_can_be_open = true;
+            break;
+        }
+    }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "The battle menu for Koraidon/Miraidon did not open within 5 minutes after the battle with the AI Professor.",
+        stream
+    );
+}
+
 void checkpoint_104(SingleSwitchProgramEnvironment& env, ProControllerContext& context, EventNotificationOption& notif_status_update, EventNotificationOption& notif_error_recoverable, AutoStoryStats& stats, const std::string& checkpoint_text){
     checkpoint_reattempt_loop(env, context, notif_status_update, notif_error_recoverable, stats, checkpoint_text,
     [&](size_t attempt_number){
@@ -118,12 +176,7 @@ void checkpoint_104(SingleSwitchProgramEnvironment& env, ProControllerContext& c
         }
 
         
-        clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE_DIALOG_ARROW, 120, {CallbackEnum::DIALOG_ARROW}, false);
-
-        pbf_mash_button(context, BUTTON_A, 400ms);
-
-
-        wait_for_gradient_arrow(env.program_info(), env.console, context, {0.75, 0.62, 0.05, 0.35}, 30);
+        clear_dialog_until_ride_battle(env.console, context);
 
         pbf_press_dpad(context, DPAD_DOWN, 104ms, 160ms);
         pbf_mash_button(context, BUTTON_A, 160ms);

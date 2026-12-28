@@ -34,7 +34,7 @@ std::string AutoStory_Segment_32::name() const{
 }
 
 std::string AutoStory_Segment_32::start_text() const{
-    return "Start: Beat Team Star (Fighting). At North Province Area Two Pokecenter.";
+    return "Start: Beat Team Star (Fighting). At Alfornada Pokecenter.";
 }
 
 std::string AutoStory_Segment_32::end_text() const{

@@ -190,7 +190,7 @@ void run_trainer_double_battle_press_A(
     ProControllerContext& context,
     BattleStopCondition stop_condition,
     std::unordered_set<CallbackEnum> enum_optional_callbacks = {},
-    bool detect_wipeout = false
+    bool detect_wipeout = true      //  AIPlaysAll: was false. False where the story goes on after a loss.
 );
 
 
@@ -202,7 +202,7 @@ void run_trainer_battle_press_A(
     ProControllerContext& context,
     BattleStopCondition stop_condition,
     std::unordered_set<CallbackEnum> enum_optional_callbacks = {},
-    bool detect_wipeout = false
+    bool detect_wipeout = true      //  AIPlaysAll: was false. False where the story goes on after a loss.
 );
 
 // spam A button to choose the first move for wild battles
@@ -213,7 +213,7 @@ void run_wild_battle_press_A(
     ProControllerContext& context,
     BattleStopCondition stop_condition,
     std::unordered_set<CallbackEnum> enum_optional_callbacks = {},
-    bool detect_wipeout = false
+    bool detect_wipeout = true      //  AIPlaysAll: was false. False where the story goes on after a loss.
 );
 
 void select_top_move(VideoStream& stream, ProControllerContext& context, size_t consecutive_move_select);

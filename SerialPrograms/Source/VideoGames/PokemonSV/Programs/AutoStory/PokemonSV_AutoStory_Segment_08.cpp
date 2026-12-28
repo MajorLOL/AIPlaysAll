@@ -116,7 +116,7 @@ void checkpoint_13(
         
         env.console.log("Battle with Nemona at Mesagoza gate. Stop when detect dialog.");
         // story continues even if you lose, no need to detect wipeout
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {}, false);
         
         env.console.log("clear_dialog: Talk with Nemona within Mesagoza. Stop when detect overworld.");
         clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, 

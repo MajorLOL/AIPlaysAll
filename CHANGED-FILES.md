@@ -1877,6 +1877,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp`, `AIPlaysAll_AutoRestart.h` (`started_by_itself()`), `AIPlaysAll_Setup.cpp`, `AIPlaysAll_DirectStreamScene.cpp` (two rows of badges)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
 
+## Seven faults in the main story of the Auto Story of Scarlet and Violet (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.cpp`, `PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryRun.h` (with a test), `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_03.cpp`, and those of segments 08, 09, 10, 12, 22, 29, 31, 32, 33, 38, 39 and 40
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
+
 ## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`

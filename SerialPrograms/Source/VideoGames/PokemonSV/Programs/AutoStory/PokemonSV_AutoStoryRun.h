@@ -86,6 +86,13 @@ void save_with_retries(
 //  Closes what is open, and wins a wild battle that is in the way. False if that is not won.
 bool back_to_overworld_to_save(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
 
+//  If this failure of a checkpoint is a battle that was lost, from its message.
+bool is_lost_battle(const std::string& message);
+
+//  Heals the lead with items, from the menu: the player stays where they are. False if that
+//  fails, so another try of the checkpoint need not do it again.
+bool heal_lead_with_items(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
+
 
 void add_tests_AutoStoryRun(UnitTestDatabase& database);
 
