@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <mutex>
+#include <utility>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>

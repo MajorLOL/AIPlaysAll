@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>

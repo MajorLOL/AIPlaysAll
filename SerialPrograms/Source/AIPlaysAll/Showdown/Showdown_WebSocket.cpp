@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <utility>
 #include <QByteArray>
 #include <QCryptographicHash>
 #include <QElapsedTimer>

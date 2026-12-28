@@ -6,6 +6,7 @@
  */
 
 #include <atomic>
+#include <utility>
 #include <QImage>
 #include <QString>
 #include <QStringList>

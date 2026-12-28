@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <QByteArray>
 #include <QJsonDocument>
 #include <QJsonObject>

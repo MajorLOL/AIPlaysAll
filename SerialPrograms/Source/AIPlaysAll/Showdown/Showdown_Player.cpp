@@ -6,9 +6,11 @@
  */
 
 #include <algorithm>
+#include <initializer_list>
 #include <random>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include "Showdown_Dex.h"
 #include "Showdown_Search.h"
 #include "Showdown_Tracker.h"

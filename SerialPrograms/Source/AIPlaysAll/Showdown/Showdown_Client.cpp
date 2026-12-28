@@ -10,11 +10,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <deque>
+#include <exception>
 #include <map>
 #include <optional>
 #include <set>
+#include <utility>
 #include <QByteArray>
 #include <QElapsedTimer>
 #include <QEventLoop>

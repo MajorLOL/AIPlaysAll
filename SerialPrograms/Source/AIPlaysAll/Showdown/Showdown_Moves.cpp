@@ -9,6 +9,7 @@
  */
 
 #include <algorithm>
+#include <utility>
 #include "Showdown_Battle.h"
 
 namespace PokemonAutomation{

@@ -8,9 +8,11 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include "Showdown_Search.h"
 
 namespace PokemonAutomation{
