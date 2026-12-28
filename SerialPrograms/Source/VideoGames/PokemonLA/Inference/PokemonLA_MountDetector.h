@@ -18,6 +18,9 @@
 #include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
 
 namespace PokemonAutomation{
+
+class UnitTestDatabase;
+
 namespace NintendoSwitch{
 namespace PokemonLA{
 
@@ -104,6 +107,10 @@ private:
     std::deque<Sample> m_history;
     std::map<MountState, size_t> m_counts;
 };
+
+
+
+void add_tests_MountDetector(UnitTestDatabase& database);
 
 
 
