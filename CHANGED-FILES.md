@@ -1070,6 +1070,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
+## Legends: Arceus: which ride is which (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Inference/PokemonLA_MountDetector.cpp`, `PokemonLA_MountDetector.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/PokemonLA_RegionNavigation.cpp`, `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Tests.cpp`
+
 ## The AutoStory of Legends: Z-A (experimental, 23 December 2026)
 
 Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #644 there](https://github.com/dayfine/Arduino-Source/pull/644)); see [CREDITS.md](CREDITS.md).
@@ -2044,6 +2049,14 @@ Not counted in the table above.
 - M `SerialPrograms/Tools/FRLGStoryGen/Source/Engine.*`, `MapShades.cpp`, `Render.*`, `Sim.*`, `Spec_Emerald.cpp`, `Story.*`, `Story_Steps.cpp`, `main.cpp`, `CMakeLists.txt`, `README.md`
 - M `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`
+
+## The Auto Story of Emerald, Sword and Shield and Legends: Z-A tells more (28 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShown.cpp`, `PokemonFRLG_AutoStoryShown.h` (with their tests)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp`, `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`, `PokemonRSE_AutoStory.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory.cpp`, `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PartCounts.h`, `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Ruby and Sapphire: training places for the Level Trainer (27 December 2026)
 

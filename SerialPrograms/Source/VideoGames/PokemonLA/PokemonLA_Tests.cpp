@@ -14,6 +14,7 @@
 #include "Inference/PokemonLA_StatusInfoScreenDetector.h"
 #include "Inference/PokemonLA_WildPokemonFocusDetector.h"
 #include "Inference/PokemonLA_BerryTreeDetector.h"
+#include "Inference/PokemonLA_MountDetector.h"
 #include "Inference/Objects/PokemonLA_DialogYellowArrowDetector.h"
 #include "Inference/Objects/PokemonLA_FlagTracker.h"
 #include "Inference/Objects/PokemonLA_MMOQuestionMarkDetector.h"
@@ -49,6 +50,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_StatusInfoScreenDetector(database);
     add_tests_WildPokemonFocusDetector(database);
     add_tests_BerryTreeDetector(database);
+    add_tests_MountDetector(database);
 
     add_tests_DialogYellowArrowDetector(database);
     add_tests_FlagTracker(database);

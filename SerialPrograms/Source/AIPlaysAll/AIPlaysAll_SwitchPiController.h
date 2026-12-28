@@ -81,7 +81,7 @@ public:
     //  Longer waits for the Pi than this many states on their way. (It takes 256.)
     static constexpr uint64_t QUEUE_SIZE = 64;
 
-    //  "silence" and "away" are shorter for the tests.
+    //  "silence" and "away" are shorter for the tests, "goodbye" is longer.
     struct Times{
         //  A Pi that says nothing for this long is gone.
         std::chrono::milliseconds silence{5000};
@@ -92,6 +92,8 @@ public:
         //  Between two tries, and when only the user can solve it.
         std::chrono::milliseconds retry{2000};
         std::chrono::milliseconds retry_unlikely{30000};
+        //  For the Pi to hear that we are leaving.
+        std::chrono::milliseconds goodbye = SwitchPi::Talk::GOODBYE_TIMEOUT;
     };
 
     SwitchPi_Connection(Logger& logger, const std::string& address, std::string token);

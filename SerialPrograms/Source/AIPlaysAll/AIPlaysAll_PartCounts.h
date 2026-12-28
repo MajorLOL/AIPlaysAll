@@ -248,6 +248,8 @@ public:
 
     void worked(){ m_outcome = Outcome::WORKED; }
     void failed(const std::string& why){ m_outcome = Outcome::FAILED; m_why = why; }
+    //  Failed by Kind::LUCK, whatever the kind of the part (a lost battle).
+    void failed_by_luck(const std::string& why){ m_kind = Kind::LUCK; failed(why); }
     void nothing(){ m_outcome = Outcome::NOTHING; }
 
 private:

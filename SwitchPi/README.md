@@ -122,7 +122,7 @@ TCP, port 51220, lines of ASCII text that end with a line feed, at most 200 char
 | `NOW <seq> <ms> <buttons> <lx> <ly> <rx> <ry>` | PC | The same, but in place of everything that plays and waits, without a gap. |
 | `CANCEL` | PC | Forget the queue and release everything, now. |
 | `PING <n>` | PC | Answered with `PONG <n>`. The PC sends one every second; after 5 seconds of silence the Pi releases everything and closes the connection. |
-| `BYE` | PC | The end. |
+| `BYE` | PC | The end. The Pi releases everything, and then closes the connection: the PC waits for that. |
 | `DONE <seq>` | Pi | This state and all before it are over: played, or dropped by `NOW` or `CANCEL`. |
 | `CONSOLE <state> <text>` | Pi | After `OK`, and at every change. `starting`, `looking` (waits for *Change Grip/Order*), `calling` (calls a Switch that it knows), `connected`, or `failed` with the reason. |
 | `ERR <text>` | Pi | A line that the Pi does not understand; the connection closes. |

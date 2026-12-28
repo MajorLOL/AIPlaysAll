@@ -28,6 +28,7 @@
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
+namespace PokemonFRLG{ struct StoryScript; }
 namespace PokemonRSE{
 
 
@@ -68,11 +69,16 @@ private:
     SimpleIntegerOption<uint8_t> EXTRA_LEVELS;
     SimpleIntegerOption<uint8_t> RETRIES;
     SimpleIntegerOption<uint8_t> BATTLE_TRIES;
+    BooleanCheckBoxOption RESTART_AFTER_ERROR;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;
 };
+
+
+//  The generated story (its data is compiled into PokemonRSE_AutoStory.cpp).
+const PokemonFRLG::StoryScript& autostory_routes(AutoStory::Starter starter);
 
 
 
