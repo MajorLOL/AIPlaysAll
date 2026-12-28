@@ -1453,6 +1453,16 @@ Not counted in the table above.
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the pin of CommandLineTests, and the flag in the Linux build)
 
+## Readers for the colors of more capture cards (28 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_DialogArrowDetector.cpp` (`DialogArrowMatcher::rmsd_original()`)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TrainerCardDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryImage.cpp`, `PokemonSwSh_AutoStoryImage.h` (`white_limit()`), `PokemonSwSh_AutoStoryScreens.cpp`, `PokemonSwSh_AutoStoryTravel.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_TrackedMissionReader.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.cpp`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the pin of CommandLineTests)
+
 ## Closing the part that keeps the last video frames (23 December 2026)
 
 - A `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_Tests.cpp`, `StreamHistoryTracker_Tests.h`

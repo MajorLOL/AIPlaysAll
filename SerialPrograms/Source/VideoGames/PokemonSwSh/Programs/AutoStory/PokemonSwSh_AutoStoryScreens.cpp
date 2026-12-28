@@ -21,10 +21,12 @@ namespace{
 
 
 //  The game's white is 253 of 255, and 225 to 227 on a dark capture card (MYPIN).
-//  Next below it is the edge of the new game's screens: 203, 210, 208 there.
-bool is_white(const FloatPixel& color){
-    return all_at_least(color, 215) &&
-        std::max({color.r, color.g, color.b}) - std::min({color.r, color.g, color.b}) <= 12;
+//  Next below it is the edge of the new game's screens: 203, 210, 208 there. That is 0.89 of
+//  the white next to it, so it is not white either where white_limit() is lower.
+bool is_white(const ImageViewRGB32& frame, const FloatPixel& color){
+    return std::max({color.r, color.g, color.b}) - std::min({color.r, color.g, color.b}) <= 12 &&
+        all_at_least(color, 185) &&
+        (all_at_least(color, 215) || all_at_least(color, white_limit(frame, 215)));
 }
 
 
@@ -69,7 +71,7 @@ std::optional<size_t> read_battle_slot(const ImageViewRGB32& frame){
                 return std::nullopt;
             }
             selected = c;
-        }else if (!is_white(pill.average)){
+        }else if (!is_white(frame, pill.average)){
             return std::nullopt;
         }
     }
@@ -81,7 +83,7 @@ StoryDialog read_dialog(const ImageViewRGB32& frame){
     if (box.stddev.sum() > 12){
         return StoryDialog::NONE;
     }
-    if (is_white(box.average)){
+    if (is_white(frame, box.average)){
         return StoryDialog::WHITE;
     }
     if (all_at_least(box.average, 20) && all_at_most(box.average, 75)){
@@ -103,7 +105,9 @@ StoryFade read_fade(const ImageViewRGB32& frame){
         return StoryFade::BLACK;
     }
     //  As white at the top as at the bottom: not a dialog under a light sky.
-    if (is_white(top.average) && is_white(bottom.average) && std::abs(top.average.sum() - bottom.average.sum()) <= 30){
+    if (std::abs(top.average.sum() - bottom.average.sum()) <= 30 &&
+        is_white(frame, top.average) && is_white(frame, bottom.average)
+    ){
         return StoryFade::WHITE;
     }
     return StoryFade::NONE;
@@ -122,14 +126,19 @@ StorySaveScreen read_save_screen(const ImageViewRGB32& frame){
 }
 
 bool y_comm_shows(const ImageViewRGB32& frame){
+    const ImageStats stem = stats(frame, {43, 1057, 5, 9});
+    if (stem.average.b < 140 || stem.average.r > 130 || stem.average.g > 175){
+        return false;
+    }
+    //  Less of the lightest grey than for a dialog, as the edges of the icon can be in the box.
+    const double white_at_least = white_limit(frame, 205, 0.9);
     for (const Box& box : {Box{6, 1050, 18, 21}, Box{63, 1050, 18, 18}}){
         const ImageStats white = stats(frame, box);
-        if (!all_at_least(white.average, 205) || white.stddev.sum() > 45){
+        if (!all_at_least(white.average, white_at_least) || white.stddev.sum() > 45){
             return false;
         }
     }
-    const ImageStats stem = stats(frame, {43, 1057, 5, 9});
-    return stem.average.b >= 140 && stem.average.r <= 130 && stem.average.g <= 175;
+    return true;
 }
 
 
@@ -179,7 +188,7 @@ std::optional<StoryOptionsColumn> read_options_column(const ImageViewRGB32& fram
 
 bool new_game_background(const ImageViewRGB32& frame){
     const ImageStats corner = stats(frame, {96, 32, 192, 32});
-    return is_white(corner.average) && all_at_most(corner.stddev, 10);
+    return all_at_most(corner.stddev, 10) && is_white(frame, corner.average);
 }
 
 //  The mint green of what is highlighted.

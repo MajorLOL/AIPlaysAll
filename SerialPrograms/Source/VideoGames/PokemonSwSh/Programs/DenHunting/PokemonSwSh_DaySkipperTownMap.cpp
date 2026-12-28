@@ -80,8 +80,9 @@ int find_town_map_app(const ImageViewRGB32& screen){
                 const int min = std::min({r, g, b});
                 total++;
 
-                //  White, or black for the app under the cursor.
-                if (max - min < 50 && (min > 170 || max < 80)){
+                //  White, or black for the app under the cursor. White is 151 to 255: the least on
+                //  a dark capture card (MYPIN) that also washes the colors out.
+                if (max - min < 50 && (min > 140 || max < 80)){
                     background++;
                     continue;
                 }

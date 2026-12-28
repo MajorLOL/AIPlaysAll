@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include "Kernels/Waterfill/Kernels_Waterfill_Session.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
@@ -39,6 +40,49 @@ public:
         m_area_ratio_lower = 0.8;
         m_area_ratio_upper = 1.3;
 
+    }
+
+    //  AIPlaysAll: a light line behind the arrow can touch it, and is as white as the arrow on a
+    //  capture card that burns light colors out. So this also looks without the rows above the
+    //  arrow, which starts with rows that are white from the left to the right.
+    virtual double rmsd_original(
+        Resolution input_resolution,
+        const ImageViewRGB32& original_image,
+        const WaterfillObject& object
+    ) const override{
+        const double rmsd = WaterfillTemplateMatcher::rmsd_original(input_resolution, original_image, object);
+
+        //  The arrow is 22 to 24 pixels wide at 1080p.
+        const double width_1080p = (double)object.width() * 1080. / (double)input_resolution.height;
+        if (width_1080p < 20 || width_1080p > 28){
+            return rmsd;
+        }
+
+        const ImageViewRGB32 image = extract_box_reference(original_image, object);
+        size_t top = 0;     //  How many rows are above the arrow.
+        size_t area = 0;    //  How many pixels are white in the rows below them.
+        for (size_t y = 0; y < image.height(); y++){
+            size_t white = 0;
+            for (size_t x = 0; x < image.width(); x++){
+                const Color pixel(image.pixel(x, y));
+                if (std::min({pixel.red(), pixel.green(), pixel.blue()}) >= 200){
+                    white++;
+                }
+            }
+            if (area == 0 && white * 4 < image.width() * 3){
+                top++;
+            }else{
+                area += white;
+            }
+        }
+        const size_t height = image.height() - top;
+        if (top == 0 || height == 0 ||
+            !check_aspect_ratio(image.width(), height) ||
+            !check_area_ratio((double)area / (double)(image.width() * height))
+        ){
+            return rmsd;
+        }
+        return std::min(rmsd, this->rmsd(input_resolution, image.sub_image(0, top, image.width(), height)));
     }
 
     static const ImageMatch::WaterfillTemplateMatcher& instance(){

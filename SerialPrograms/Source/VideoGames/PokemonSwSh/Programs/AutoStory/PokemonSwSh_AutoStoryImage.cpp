@@ -6,6 +6,8 @@
  */
 
 #include <stddef.h>
+#include <algorithm>
+#include <array>
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 #include "CommonFramework/ImageTools/ImageBoxes.h"
@@ -40,6 +42,24 @@ double share(const ImageViewRGB32& frame, const Box& box, const std::function<bo
     }
     const size_t total = image.width() * image.height();
     return total == 0 ? 0 : (double)passed / (double)total;
+}
+
+double white_limit(const ImageViewRGB32& frame, double usual, double fraction){
+    //  A few light pixels alone do not count: 10 of the 130,000 looked at.
+    constexpr size_t ENOUGH = 10;
+    std::array<size_t, 256> counts{};
+    const size_t step = std::max<size_t>(frame.height() / 270, 1);
+    for (size_t y = 0; y < frame.height(); y += step){
+        for (size_t x = 0; x < frame.width(); x += step){
+            const Color pixel(frame.pixel(x, y));
+            counts[std::min({pixel.red(), pixel.green(), pixel.blue()})]++;
+        }
+    }
+    size_t lightest = counts.size() - 1;
+    for (size_t seen = counts[lightest]; lightest > 0 && seen < ENOUGH; seen += counts[lightest]){
+        lightest--;
+    }
+    return std::min(usual, std::max(185., fraction * (double)lightest));
 }
 
 

@@ -50,8 +50,10 @@ bool TrainerCardDetector::detect(const ImageViewRGB32& screen){
         && is_solid(image_tid_right, { 0.308, 0.346, 0.346 })
         && is_solid(image_stripe_top, { 0.179, 0.337, 0.485 })
         && is_solid(image_stripe_right, { 0.179, 0.337, 0.485 })
-        && is_solid(image_border_top, { 0.313, 0.313, 0.375 })
-        && is_solid(image_border_right, { 0.313, 0.313, 0.375 })
+        //  AIPlaysAll: a capture card with a high contrast makes the unevenness of the border 1.5 times as strong
+        //  too: 10.6 in place of 6.6. The next screen that has these colors measures 45.
+        && is_solid(image_border_top, { 0.313, 0.313, 0.375 }, 0.15, 15)
+        && is_solid(image_border_right, { 0.313, 0.313, 0.375 }, 0.15, 15)
     ){
         return true;
     }
