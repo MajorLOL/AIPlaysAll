@@ -10,6 +10,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_NoMinimapDetector.h"
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_DirectionDetector.h"
+#include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
@@ -167,8 +168,12 @@ void checkpoint_33(
         // battle team star grunts
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::PROMPT_DIALOG, CallbackEnum::DIALOG_ARROW});
         env.console.log("Battle Team star grunt.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::STAR_DARK_GUARD, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, {CallbackEnum::OVERWORLD, CallbackEnum::BLACK_DIALOG_BOX});
+        if (stats.m_team.lead != StoryLead::GARDEVOIR){
+            //  The next chance to heal is after the boss.
+            auto_heal_from_menu_or_overworld(env.program_info(), env.console, context, 0, true);
+        }
 
 
         // enter the base
@@ -184,7 +189,8 @@ void checkpoint_33(
             [&](ProControllerContext& context){
 
                 DirectionDetector direction;
-                Milliseconds wait = 6000ms;
+                //  The other two of the party are no help to a starter: more time at each stop.
+                Milliseconds wait = stats.m_team.lead == StoryLead::GARDEVOIR ? 6000ms : 12000ms;
 
                 pbf_move_left_joystick(context, {0, +1}, 2000ms, 800ms);
                 direction.change_direction(env.program_info(), env.console, context, 3);
@@ -260,6 +266,14 @@ void checkpoint_33(
                     pbf_wait(context, 20000ms);
                 }
 
+                //  Not 30 yet with a starter: go on at this stop. The whole takes about 8 of the 10 minutes.
+                if (stats.m_team.lead != StoryLead::GARDEVOIR){
+                    for (int i = 0; i < 15; i++){
+                        pbf_press_button(context, BUTTON_R, 160ms, 160ms);
+                        pbf_wait(context, 8000ms);
+                    }
+                }
+
             },
             {no_minimap}
         );
@@ -273,7 +287,7 @@ void checkpoint_33(
         }
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
         env.console.log("Battle the Team Star (Dark) boss.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::GIACOMO, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
 

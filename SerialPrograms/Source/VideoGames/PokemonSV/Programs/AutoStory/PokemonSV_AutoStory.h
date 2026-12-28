@@ -18,6 +18,7 @@
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_StoryTeam.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -74,10 +75,21 @@ public:
 
     bool is_main_story_start_point_indoors();
 
+    //  AIPlaysAll: whether a run of the tutorial plays the main story after it.
+    bool goes_on_with_main_story();
+    //  The last ones of the run, with the main story if it goes on with that.
+    size_t get_last_segment_index();
+    size_t get_last_checkpoint_index();
+
     AutoStoryOptions story_options();
 
 private:
     virtual void on_config_value_changed(void* object) override;
+
+    //  The checks before the main story.
+    void check_main_story(SingleSwitchProgramEnvironment& env, ProControllerContext& context, bool indoors);
+    //  From the end of the tutorial to where the main story starts.
+    void go_to_main_story(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
     bool start_point_has_last_save();
     size_t last_save_in_start_segment();
@@ -113,6 +125,12 @@ private:
     //  last saved, or 0.
     BooleanCheckBoxOption START_AT_LAST_SAVE;
     SimpleIntegerOption<uint16_t> LAST_SAVE;
+
+    //  AIPlaysAll
+    BooleanCheckBoxOption GO_ON_WITH_MAIN_STORY;
+    EnumDropdownOption<MainStoryTeam> MAIN_STORY_TEAM;
+    SimpleIntegerOption<uint8_t> EXTRA_LEVELS;
+    StaticTextOption STARTER_NOTE;
 
     StaticTextOption SETUP_NOTE;
     StaticTextOption MAINSTORY_NOTE;

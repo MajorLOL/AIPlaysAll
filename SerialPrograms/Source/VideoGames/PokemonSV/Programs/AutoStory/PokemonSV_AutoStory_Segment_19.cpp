@@ -266,7 +266,7 @@ void checkpoint_41(
         confirm_titan_battle(env, context);
 
         env.console.log("Battle Klawf Titan phase 1.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_OVERWORLD);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::KLAWF_1, BattleStopCondition::STOP_OVERWORLD);
         do_action_and_monitor_for_battles(env.program_info(), env.console, context,
             [&](const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
                 direction.change_direction(env.program_info(), env.console, context, 2.83);
@@ -280,7 +280,7 @@ void checkpoint_41(
         // Klawf battle phase 2
         confirm_titan_battle(env, context);
         env.console.log("Battle Klawf Titan phase 2.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::KLAWF_2, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
         // get ride upgrade
         mash_button_till_overworld(env.console, context, BUTTON_A);        
 

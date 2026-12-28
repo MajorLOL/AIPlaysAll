@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll：朱／紫的 Auto Story 用你自己的初始宝可梦推进主线剧情。",
+ "<b>Go on with the Main Story: (experimental)</b><br>After the tutorial the program flies to the west of Mesagoza by itself and plays the main story too, so the whole story takes one run. Off: it stops after the tutorial.": "<b>继续主线剧情：（实验性）</b><br>教程结束后，程序会自己飞到桌台市西侧，接着推进主线剧情，这样一次运行就能完成整个剧情。关闭：教程结束后停止。",
+ "<b>Team for the Main Story:</b><br>Your starter is trained on the way, and the program chooses a move for each opponent. The Gardevoir you train yourself, and it wins with its first move.": "<b>主线剧情的队伍：</b><br>初始宝可梦（My starter）会在途中自动训练，程序会针对每个对手选择招式。沙奈朵（Gardevoir）需要你自己训练，它用第一个招式取胜。",
+ "<b>Extra Levels:</b><br>Train your starter so many levels higher than planned, at each place where it trains. For when it keeps losing.": "<b>额外等级：</b><br>在每个训练地点，让初始宝可梦比计划多练这么多级。适合总是输的时候。",
+ "Your starter has to be the first Pokémon of your party, and the right one has to be chosen at \"Starter Pokémon\". Keep at least one other Pokémon with it. The program trains it at eight places in the story, heals it at the Pokémon Centers and sets its moves. The training takes an estimated 15 to 40 hours in all, on top of the story. Sprigatito needs the most.": "初始宝可梦必须是队伍的第一只宝可梦，并且要在“初始宝可梦”处选对。队伍里至少还要有另一只宝可梦。程序会在剧情中的八个地点训练它，在宝可梦中心为它回复，并调整它的招式。训练总共大约需要 15 到 40 小时（估计），剧情的时间另算。新叶喵（Sprigatito）需要的时间最多。"
+}

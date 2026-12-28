@@ -254,8 +254,10 @@ MgbaBuiltIn::Lock::Lock(const MgbaBuiltIn& emulator)
     : m_lock(emulator.m_lock, std::defer_lock)
 {
     emulator.m_waiting++;
+    const uint64_t before = emulator.m_driven_frames.load();
     m_lock.lock();
     emulator.m_waiting--;
+    emulator.m_longest_wait = std::max(emulator.m_longest_wait, emulator.m_driven_frames.load() - before);
 }
 
 MgbaBuiltIn::Frame MgbaBuiltIn::latest_frame() const{
@@ -265,6 +267,10 @@ MgbaBuiltIn::Frame MgbaBuiltIn::latest_frame() const{
 uint64_t MgbaBuiltIn::frames_run() const{
     const Lock lg(*this);
     return m_frames_run;
+}
+uint64_t MgbaBuiltIn::longest_wait() const{
+    const Lock lg(*this);
+    return m_longest_wait;
 }
 void MgbaBuiltIn::set_speed(double speed){
     {
@@ -380,6 +386,7 @@ void MgbaBuiltIn::Drive::run(uint16_t keys, uint32_t frames){
         core.set_keys(keys);
         core.run_frame();
         emulator.m_frames_run++;
+        emulator.m_driven_frames++;
         const uint64_t now = number();
         core.count_from(now);
         Frame& latest = emulator.m_latest;
@@ -1407,8 +1414,9 @@ public:
                 drive->run(0, 50);
             }
         });
+        //  (Long: only for a client that never gets in.)
         auto wait_for = [](auto&& condition){
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            const WallClock deadline = current_time() + std::chrono::seconds(60);
             while (!condition()){
                 if (current_time() > deadline){
                     return false;
@@ -1443,11 +1451,14 @@ public:
         }
         const double seconds = std::chrono::duration<double>(current_time() - start).count();
         const uint64_t frames = emulator.frames_run() - before;
+        const uint64_t longest_wait = emulator.longest_wait();
         done = true;
         player.join();
-        logger.log(std::format("{} rounds in {:.3f} s, {} frames", ROUNDS, seconds, frames));
-        //  (Each has to wait for a frame at the most: far less than this.)
-        check(seconds < 10, std::format("nobody waits long: {:.3f} s", seconds));
+        logger.log(std::format("{} rounds in {:.3f} s, {} frames, the longest wait {} frames", ROUNDS, seconds, frames, longest_wait));
+        //  Not in seconds: on a computer with something else to do on every
+        //  core, each thread here waits for its turn on the processor again
+        //  and again, and that says nothing about who gets the game.
+        check(longest_wait <= 1, std::format("nobody waits for more than the frame that runs: {} frames", longest_wait));
         check(frames > 0, "the game goes on meanwhile");
         return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
     }

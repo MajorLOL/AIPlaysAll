@@ -142,7 +142,7 @@ void checkpoint_75(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
 
         env.console.log("Battle Nemona.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::NEMONA_GLASEADO, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
         // speak to gym receptionist
@@ -268,7 +268,7 @@ void checkpoint_76(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         // speak to receptionist. if we fail to detect a battle, then we know we failed the Gym test. we then reset.
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
         env.console.log("Battle Ice Gym leader.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::GRUSHA, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
     });   

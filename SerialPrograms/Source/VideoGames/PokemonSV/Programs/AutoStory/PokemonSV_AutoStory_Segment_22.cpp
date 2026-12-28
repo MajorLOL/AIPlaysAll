@@ -280,7 +280,7 @@ void checkpoint_52(
             );
         }        
 
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::LEVINCIA_TRAINER_1, BattleStopCondition::STOP_DIALOG);
 
         // mash B until detect top right white triangle 2
         ret = run_until<ProControllerContext>(
@@ -323,7 +323,7 @@ void checkpoint_52(
             );
         }        
 
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);        
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::LEVINCIA_TRAINER_2, BattleStopCondition::STOP_DIALOG);        
 
         // mash B until detect top right white triangle 3
         ret = run_until<ProControllerContext>(
@@ -378,7 +378,7 @@ void checkpoint_53(
 
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
         env.console.log("Battle Electric Gym leader.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::IONO, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
         // Gym leader defeated. Standing in Gym building
