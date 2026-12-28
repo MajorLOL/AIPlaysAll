@@ -1883,6 +1883,15 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_03.cpp`, and those of segments 08, 09, 10, 12, 22, 29, 31, 32, 33, 38, 39 and 40
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
 
+## Your own starter plays the main story in the Auto Story of Scarlet and Violet (28 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h` (with their tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`, `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_10.cpp`, and those of segments 11, 12, 14, 15, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39 and 40 (their battles go through `run_story_battle()`; with the Gardevoir nothing changes; also the headers of 10, 27 and 31)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_CandyRoutines.cpp` (a candy that opens the party at once, without a menu)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-story-starter.json`
+
 ## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`

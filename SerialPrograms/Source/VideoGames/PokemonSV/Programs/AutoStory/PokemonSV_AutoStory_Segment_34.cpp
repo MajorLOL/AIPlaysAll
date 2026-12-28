@@ -107,7 +107,7 @@ void checkpoint_90(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 120, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
 
         env.console.log("Battle Nemona.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_OVERWORLD);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::NEMONA_CHAMPION, BattleStopCondition::STOP_OVERWORLD);
 
 
     });   
@@ -135,17 +135,7 @@ void checkpoint_91(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         // pbf_mash_button(context, BUTTON_A, 1000ms);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW, CallbackEnum::PROMPT_DIALOG});
         env.console.log("Battle Penny.");
-        SinglesMoveEntry move1{SinglesMoveType::Move1, true};  // Moonblast
-        std::vector<SinglesMoveEntry> move_table1 = {move1};
-        bool terastallized = false;
-        bool is_won = run_pokemon(env.console, context, move_table1, true, terastallized);
-        if (!is_won){// throw exception if we lose
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "Failed to beat the Penny. Reset.",
-                env.console
-            );
-        }
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::PENNY, BattleStopCondition::STOP_DIALOG);
         
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
@@ -235,7 +225,7 @@ void checkpoint_92(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW, CallbackEnum::PROMPT_DIALOG});
         env.console.log("Battle Arven.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ARVEN, BattleStopCondition::STOP_DIALOG);
 
         mash_button_till_overworld(env.console, context, BUTTON_A);
 

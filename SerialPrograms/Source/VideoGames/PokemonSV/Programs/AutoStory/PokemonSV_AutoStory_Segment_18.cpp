@@ -213,7 +213,7 @@ void checkpoint_39(
         confirm_titan_battle(env, context);
 
         env.console.log("Battle Great Tusk/Iron Treads Titan phase 1.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_OVERWORLD);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::QUAKING_EARTH_1, BattleStopCondition::STOP_OVERWORLD);
 
         // section 5
         realign_player_from_landmark(
@@ -242,7 +242,7 @@ void checkpoint_39(
         confirm_titan_battle(env, context);
         
         env.console.log("Battle Great Tusk/Iron Treads Titan phase 2.");
-        run_wild_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::QUAKING_EARTH_2, BattleStopCondition::STOP_DIALOG, {CallbackEnum::DIALOG_ARROW});
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
        
     });

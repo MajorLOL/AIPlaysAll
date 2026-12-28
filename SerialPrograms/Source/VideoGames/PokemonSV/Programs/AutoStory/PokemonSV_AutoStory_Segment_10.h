@@ -53,7 +53,7 @@ public:
 
 
 
-// start: After the break, with level 100 Gardevoir. At Mesagoza West pokecenter.
+// start: After the break, with your team for the main story. At Mesagoza West pokecenter.
 // end: At Mesagoza West gate flypoint
 void checkpoint_21(
     SingleSwitchProgramEnvironment& env,

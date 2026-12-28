@@ -273,7 +273,7 @@ void checkpoint_96(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         );
 
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE});
-        run_trainer_double_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::AREA_ZERO_STATION_2, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
         YOLODetector yolo_detector2(DOWNLOADED_RESOURCE_PATH() + "PokemonSV/AreaZero/station-door-1.onnx");  // we can reuse the detector for station door 1.

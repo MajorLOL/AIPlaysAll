@@ -189,7 +189,7 @@ void checkpoint_84(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
 
         env.console.log("Battle Gym Trainer 1.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ALFORNADA_TRAINER_1, BattleStopCondition::STOP_DIALOG);
 
 
         clear_dialog(env.console, context, ClearDialogMode::STOP_TIMEOUT, 5);
@@ -209,7 +209,7 @@ void checkpoint_84(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW});
 
         env.console.log("Battle Gym Trainer 2.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::ALFORNADA_TRAINER_2, BattleStopCondition::STOP_DIALOG);
         clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, {CallbackEnum::OVERWORLD});
 
         // Gym challenge now done
@@ -234,7 +234,7 @@ void checkpoint_84(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         // speak to receptionist. if we fail to detect a battle, then we know we failed the Gym test. we then reset.
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
         env.console.log("Battle Psychic Gym leader.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::TULIP, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
 

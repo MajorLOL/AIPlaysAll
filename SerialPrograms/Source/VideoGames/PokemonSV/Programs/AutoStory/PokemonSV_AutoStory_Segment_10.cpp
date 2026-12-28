@@ -33,7 +33,7 @@ std::string AutoStory_Segment_10::name() const{
 }
 
 std::string AutoStory_Segment_10::start_text() const{
-    return "Start: After the break, with level 100 Gardevoir. At Mesagoza West pokecenter.";
+    return "Start: After the break, with your team for the main story. At Mesagoza West pokecenter.";
 }
 
 std::string AutoStory_Segment_10::end_text() const{
@@ -63,7 +63,7 @@ void AutoStory_Segment_10::run_segment(
 }
 
 std::string AutoStory_Checkpoint_21::name() const{ return "021 - " + AutoStory_Segment_10().name(); }
-std::string AutoStory_Checkpoint_21::start_text() const{ return "After the break, with level 100 Gardevoir. At Mesagoza West pokecenter.";}
+std::string AutoStory_Checkpoint_21::start_text() const{ return "After the break, with your team for the main story. At Mesagoza West pokecenter.";}
 std::string AutoStory_Checkpoint_21::end_text() const{ return "At Mesagoza West gate flypoint.";}
 void AutoStory_Checkpoint_21::run_checkpoint(SingleSwitchProgramEnvironment& env, ProControllerContext& context, AutoStoryOptions options, AutoStoryStats& stats) const{
     checkpoint_21(env, context, options.notif_status_update, options.notif_error_recoverable, stats, checkpoint_text());

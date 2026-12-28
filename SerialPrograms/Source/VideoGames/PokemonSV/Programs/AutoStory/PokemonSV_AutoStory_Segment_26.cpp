@@ -254,16 +254,19 @@ void checkpoint_62(
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
 
         env.console.log("Battle Normal Gym leader.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
-        // We see Dialog right before the final pokemon terastalizes, but after you select your move. So, technically, we see dialog before the battle officially ends.
-        // it's fine as long as you OHKO Larry's final Pokemon. If you can't OHKO the final Staraptor, they you probably won't be able to beat the Elite Four.
-        clear_dialog(env.console, context, ClearDialogMode::STOP_TIMEOUT, 60);
-        pbf_mash_button(context, BUTTON_A, 1000ms);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::LARRY, BattleStopCondition::STOP_DIALOG);
+        if (stats.m_team.lead == StoryLead::GARDEVOIR){
+            // We see Dialog right before the final pokemon terastalizes, but after you select your move. So, technically, we see dialog before the battle officially ends.
+            // it's fine as long as you OHKO Larry's final Pokemon. If you can't OHKO the final Staraptor, they you probably won't be able to beat the Elite Four.
+            clear_dialog(env.console, context, ClearDialogMode::STOP_TIMEOUT, 60);
+            pbf_mash_button(context, BUTTON_A, 1000ms);
+        }
+        // With a starter the battle is over here, and maybe the first part of the conversation too.
 
         env.console.log("Finish up with Larry, then speak to Geeta and Nemona.");
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::WHITE_A_BUTTON, CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
         env.console.log("Battle Nemona.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::NEMONA_MEDALI, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
         
 

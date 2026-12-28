@@ -125,7 +125,7 @@ void checkpoint_85(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::PROMPT_DIALOG, CallbackEnum::BATTLE, CallbackEnum:: DIALOG_ARROW});
 
         env.console.log("Battle Clavell.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::CLAVELL, BattleStopCondition::STOP_DIALOG);
         mash_button_till_overworld(env.console, context, BUTTON_A);
 
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_IN, -1, +1, 0ms}, FlyPoint::FAST_TRAVEL);
@@ -358,24 +358,7 @@ void checkpoint_88(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 
 
         env.console.log("Battle Elite Four 1.");
-        SinglesMoveEntry move1{SinglesMoveType::Move1, false};  // Moonblast
-        SinglesMoveEntry move2{SinglesMoveType::Move2, false}; // Mystical Fire
-        SinglesMoveEntry move4{SinglesMoveType::Move4, false}; // Misty Terrain
-        std::vector<SinglesMoveEntry> move_table1 = {move1, move4, move1};
-        bool terastallized = false;
-        // use Moonblast to KO the Whiscash. Then setup Misty Terrain on the second pokemon, Camerupt.
-        // Then spam Moonblast to finish off the rest of the team.
-        // We setup Misty Terrain to prevent getting poisoned by the Donphan's Poison Jab, since it survives with Sturdy.
-        // Getting poisoned will cause us to fail the Elite Four since we have no easy way to heal off poison.
-        // We don't setup Misty Terrain on the Whiscash since Muddy Water can lower our accuracy.
-        bool is_won = run_pokemon(env.console, context, move_table1, true, terastallized);
-        if (!is_won){// throw exception if we lose
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "Failed to beat the Ground trainer. Reset.",
-                env.console
-            );
-        }
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::RIKA, BattleStopCondition::STOP_DIALOG);
 
         // finished battle
         mash_button_till_overworld(env.console, context, BUTTON_A);
@@ -387,16 +370,8 @@ void checkpoint_88(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         walk_forward_until_dialog(env.program_info(), env.console, context, NavigationMovementMode::DIRECTIONAL_ONLY, 60000ms);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW, CallbackEnum::PROMPT_DIALOG});
 
-        env.console.log("Battle Elite Four 2.");  // select move 2, which should be a fire move. to battle the steel trainer
-        std::vector<SinglesMoveEntry> move_table2 = {move2};
-        is_won = run_pokemon(env.console, context, move_table2, true, terastallized);
-        if (!is_won){// throw exception if we lose
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "Failed to beat the Steel trainer. Reset.",
-                env.console
-            );
-        }
+        env.console.log("Battle Elite Four 2.");
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::POPPY, BattleStopCondition::STOP_DIALOG);
 
         // finished battle
         mash_button_till_overworld(env.console, context, BUTTON_A);
@@ -409,20 +384,30 @@ void checkpoint_88(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW, CallbackEnum::PROMPT_DIALOG});
 
         env.console.log("Battle Elite Four 3.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::LARRY_ELITE_FOUR, BattleStopCondition::STOP_DIALOG);
 
         // finished battle
         mash_button_till_overworld(env.console, context, BUTTON_A);
+
+        if (stats.m_team.lead != StoryLead::GARDEVOIR){
+            //  Not needed with the Gardevoir.
+            auto_heal_from_menu_or_overworld(env.program_info(), env.console, context, 0, true);
+        }
 
         // engage next battle
         walk_forward_until_dialog(env.program_info(), env.console, context, NavigationMovementMode::DIRECTIONAL_ONLY, 60000ms);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW, CallbackEnum::PROMPT_DIALOG});
 
         env.console.log("Battle Elite Four 4.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::HASSEL, BattleStopCondition::STOP_DIALOG);
 
         // finished battle
-        clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, {CallbackEnum::OVERWORLD});
+        if (stats.m_team.lead == StoryLead::GARDEVOIR){
+            clear_dialog(env.console, context, ClearDialogMode::STOP_OVERWORLD, 60, {CallbackEnum::OVERWORLD});
+        }else{
+            //  The battle with a starter can end after the conversation, and clear_dialog() has to see one.
+            mash_button_till_overworld(env.console, context, BUTTON_A);
+        }
 
     });     
 }
@@ -430,11 +415,16 @@ void checkpoint_88(SingleSwitchProgramEnvironment& env, ProControllerContext& co
 void checkpoint_89(SingleSwitchProgramEnvironment& env, ProControllerContext& context, EventNotificationOption& notif_status_update, EventNotificationOption& notif_error_recoverable, AutoStoryStats& stats, const std::string& checkpoint_text){
     checkpoint_reattempt_loop(env, context, notif_status_update, notif_error_recoverable, stats, checkpoint_text,
     [&](size_t attempt_number){
+        if (stats.m_team.lead != StoryLead::GARDEVOIR){
+            //  Not needed with the Gardevoir.
+            auto_heal_from_menu_or_overworld(env.program_info(), env.console, context, 0, true);
+        }
+
         walk_forward_until_dialog(env.program_info(), env.console, context, NavigationMovementMode::DIRECTIONAL_ONLY, 60000ms);
         clear_dialog(env.console, context, ClearDialogMode::STOP_BATTLE, 60, {CallbackEnum::BATTLE, CallbackEnum::DIALOG_ARROW, CallbackEnum::PROMPT_DIALOG});
 
         env.console.log("Battle Geeta.");
-        run_trainer_battle_press_A(env.console, context, BattleStopCondition::STOP_DIALOG);
+        run_story_battle(env.console, context, stats.m_team, StoryBattle::GEETA, BattleStopCondition::STOP_DIALOG);
 
         // finished battle
         mash_button_till_overworld(env.console, context, BUTTON_A);
