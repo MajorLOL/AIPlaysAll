@@ -196,8 +196,11 @@ public:
             if (eggs.size() != 1 || eggs[0].pid_low != (known.pid & 0xffff)){
                 return name + "its low half is another one";
             }
+            //  Not a copy of "eggs" for each plan: about that, g++ 13 for ARM gives a wrong -Warray-bounds, which is an
+            //  error in our builds.
+            const HeldEgg& egg = eggs[0];
             const uint16_t sid = uint16_t((known.pid >> 16) ^ (known.pid & 0xffff) ^ TID ^ 5);
-            const std::optional<ShinyEggTarget> target = ShinyEggPlan(eggs, TID, {{sid, 1}})
+            const std::optional<ShinyEggTarget> target = ShinyEggPlan({egg}, TID, {{sid, 1}})
                 .best_target({seed_entry(SEED, 35000)}, filters);
             if (!target){
                 return name + "no pickup makes it shiny";
@@ -210,13 +213,13 @@ public:
             if (target->probability != 1 || target->sid != sid || target->egg.advances != known.held){
                 return name + "it is not sure of the only possibility";
             }
-            if (ShinyEggPlan(eggs, TID, {{uint16_t(sid ^ 8), 1}}).best_target({seed_entry(SEED, 35000)}, filters)){
+            if (ShinyEggPlan({egg}, TID, {{uint16_t(sid ^ 8), 1}}).best_target({seed_entry(SEED, 35000)}, filters)){
                 return name + "it is shiny with a SID that is 8 off as well";
             }
             ShinyEggFilters before = filters;
             before.min_advances = known.pickup - 3;
             before.max_advances = known.pickup - 1;
-            if (ShinyEggPlan(eggs, TID, {{sid, 1}}).best_target({seed_entry(SEED, 35000)}, before)){
+            if (ShinyEggPlan({egg}, TID, {{sid, 1}}).best_target({seed_entry(SEED, 35000)}, before)){
                 return name + "a target after the highest advance";
             }
         }
