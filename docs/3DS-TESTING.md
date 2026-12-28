@@ -44,19 +44,19 @@ Who blinks when was clear after 6 seconds (147 readings): the player and 1 more.
 Buttons: HOME stopped the game and HOME let it go on, so they arrive.
 ```
 
-**Send us the report**, whatever it says. It is a text file in the folder `3DS` of the program's user files; the last line of the log says where. Your trainer ID and the address of the 3DS are not in it.
+**Send us the report**, whatever it says. It is a text file in the folder `3DS` of the program's user files; the line *The report is saved* near the end of the log says where. Your trainer ID and the address of the 3DS are not in it.
 
 ## Test 2: Shiny RNG
 
 Start with something quick: an Ultra Beast in its world, or a legendary in an Ultra Wormhole.
 
-1. Stand **right in front of the Pokémon**, so that the next A starts its battle, and save. For a **legendary in an Ultra Wormhole**: stand as close as you can, looking at it, so that a small step forward starts the battle.
+1. Stand **right in front of the Pokémon**, so that the next A starts its battle, and save. For a **legendary in an Ultra Wormhole**: stand as close as you can, looking at it, so that a small step forward starts the battle. For a **gift** or a **fossil**: after you saved, count once by hand how many presses of A it takes until *You received ...!* is on the screen (for one of the first partners that is *You chose ...!*). Have a free place in the party.
 2. Reset the game with **L + R + START + SELECT**, load the save, and touch nothing more. (Or turn on **Reset the game first** and the program does it.) An older 3DS or 2DS: look in the Rosalina menu whether the two things are still on.
 3. In the list **Pokémon Ultra Sun and Ultra Moon**, choose **Shiny RNG**, and set:
    - **Pokémon**: the one in front of you.
    - **You have the Shiny Charm**: this has to be right, or the calculation is wrong.
    - **Synchronize**: the nature of the first Pokémon in your party, only when its ability is Synchronize.
-   - **Presses of A before the last one**: 0 when the next A starts the battle. For a **gift** or a **fossil**, count them once by hand: the presses until *You received ...!* is on the screen. For one of the first partners that is *You chose ...!*. Have a free place in the party.
+   - **Presses of A before the last one**: 0 when the next A starts the battle. For a **gift** or a **fossil**: the number that you counted. The game has to be reset after the counting, so that you stand at the save again.
 4. Press **Start**, and touch nothing on the 3DS.
 
 The log says which shiny comes and in how many minutes. The program **presses A by itself** at that moment. Rather press yourself? Turn **Press A at the moment** off, and go on to the last text before the battle or the gift by hand before you press **Start**: the program then only counts down in the log.
@@ -87,8 +87,9 @@ Tell us: the ID that was expected, the ID that you got, and what the program sai
 | *No answer from NTR-HR*, on the page of the setup | These programs do not need NTR-HR. Press **Continue**: the address is kept. |
 | *Buttons: HOME did not stop the game* | Turn *Start InputRedirection* on again. Another program on your computer that sends buttons to the 3DS must be closed. |
 | *Memory: not as expected* | Is the game version 1.2? Send us the report: the numbers in it tell us what is different. |
-| *It is not clear who blinks when* | Move the player to a quieter place, save there and start again, and tell us where you were. |
+| *The program could not find out who blinks on the screen*, or *Who blinks when was not clear* in the report | Move the player to a quieter place, save there and start again, and tell us where you were. |
 | *The program saw no Pokemon come* | Look at the 3DS first: it can be the shiny. Did the A do nothing? Then this Pokémon may start its battle with a step forward and not with A (we do not know that for an Ultra Beast that you meet for the first time). Tell us which one it was. |
+| *It came before the moment* | Now and then this is normal: a press of A on the way into the world came just too late. The program looks whether that one is a shiny, and tries again. Every time? Then the number of presses of A is probably too high. |
 | The shiny does not come, time after time | Is the Shiny Charm set right? For a gift: is the number of presses of A right? Send the log. |
 | The 3DS freezes | Hold POWER until it goes off. Tell us what was on: InputRedirection, the debugger, NTR-HR. |
 

@@ -282,8 +282,11 @@ struct MadeUp{
     int stalls = 0;
     //  What comes has nothing to do with the random numbers.
     bool strange = false;
-    //  The save takes 3 to 9 seconds to load, another time each time.
-    bool slow_loading = false;
+    //  The save takes so long to load, another time each time.
+    double loads_from_ms = 3500;
+    double loads_until_ms = 3500;
+    //  A Pokemon that comes within so many places after the world began is a shiny.
+    size_t shiny_at_once = 0;
     //  The connection is lost for good after the press, or after so many readings.
     bool lost_after_the_press = false;
     int lost_after = 0;
@@ -386,6 +389,7 @@ private:
         }
         m_models.fidget = 30 + (int)(any() * 400);
         m_next_tick = m_now + any() * TICK_MS;
+        m_began = m_place;
         m_texts_left = m.texts;
         m_both = TID | ((uint32_t)SID << 16);
     }
@@ -407,7 +411,7 @@ private:
             //  What comes first.
             double next = ms;
             enum class What{ END, TICK, PRESS, SCREEN, POKEMON } what = What::END;
-            if (m_screen == Screen::WORLD && m_next_tick < next){
+            if ((m_screen == Screen::WORLD || (m_screen == Screen::AFTER && m_ticks_left != 0)) && m_next_tick < next){
                 next = m_next_tick;
                 what = What::TICK;
             }
@@ -432,6 +436,9 @@ private:
             case What::TICK:
                 m_place = tick(m_numbers, m_place, m_models);
                 m_next_tick += TICK_MS;
+                if (m_screen == Screen::AFTER && m_ticks_left > 0){
+                    m_ticks_left--;
+                }
                 break;
             case What::PRESS:{
                 const auto first = std::min_element(m_waiting.begin(), m_waiting.end(), [](const Waiting& a, const Waiting& b){ return a.ms < b.ms; });
@@ -477,7 +484,7 @@ private:
         case Screen::CONTINUE:
             if (a){
                 m_screen = Screen::LOADING;
-                m_screen_ms = m_now + (m.slow_loading ? 3000 + 6000 * any() : 3500);
+                m_screen_ms = m_now + m.loads_from_ms + (m.loads_until_ms - m.loads_from_ms) * any();
             }
             break;
         case Screen::WORLD:
@@ -496,8 +503,13 @@ private:
                     pokemon.ec = (uint32_t)m_random();
                     pokemon.pid = 0x00010001;
                 }
+                if (m_place < m_began + m.shiny_at_once){
+                    pokemon.pid = ((uint32_t)(TID ^ SID) << 16);
+                }
                 m_coming = scramble(m.encounter->species, TID, SID, pokemon);
-                m_comes = m_now + 4000;
+                //  (The numbers run on until the Pokemon is made. After a gift they never stop.)
+                m_ticks_left = m.encounter->gift ? -1 : m.encounter->delay / 2 + 2;
+                m_comes = m_now + 4000 + m.encounter->delay / 2 * TICK_MS;
                 m_screen = Screen::AFTER;
             }
             break;
@@ -578,6 +590,8 @@ private:
     Screen m_screen = Screen::TITLE;
     double m_screen_ms = -1;
     int m_texts_left = 0;
+    int m_ticks_left = 0;       //  that the numbers still run after the press, -1: for ever
+    size_t m_began = 0;         //  the place where the world began
     bool m_letter = false;
     uint32_t m_both = 0;
     std::vector<Waiting> m_waiting;
@@ -794,33 +808,71 @@ public:
         //  Loading that takes another time each time: an A that comes when the world begins
         //  starts the battle. That costs a reset, and not the hunt.
         MadeUp loads;
-        loads.encounter = find_encounter("Nihilego (met before)");
         loads.at_the_save = false;
-        loads.slow_loading = true;
         loads.latency_ms = 120;
         ShinySettings one_nature;
-        one_nature.encounter = loads.encounter;
         one_nature.reset_first = true;
         one_nature.nature = 5;
         one_nature.longest_wait_s = 60;
         one_nature.most_resets = 150;
-        int came_too_late = 0;
-        for (uint32_t c = 0; c < 3; c++){
-            loads.seed = 0x5a5a + 977 * c;
+        struct Loading{
+            const char* name;
+            int texts;
+            double from_ms;
+            double until_ms;
+        };
+        for (const Loading& loading : {
+            Loading{"Nihilego (met before)", 0, 3000, 9000},
+            Loading{"Kartana (first time)", 0, 3000, 9000},
+            Loading{"Type: Null", 3, 3000, 9000},
+            Loading{"Type: Null", 0, 3000, 9000},
+            Loading{"Nihilego (met before)", 0, 6200, 6300},
+            Loading{"Type: Null", 3, 6200, 6300},
+        }){
+            const std::string what = std::string(loading.name) + ", which loads in " + time_text(loading.from_ms) + " to " + time_text(loading.until_ms);
+            loads.encounter = one_nature.encounter = find_encounter(loading.name);
+            loads.people = loads.encounter->others + 1u;
+            loads.texts = one_nature.talk_presses = loading.texts;
+            loads.loads_from_ms = loading.from_ms;
+            loads.loads_until_ms = loading.until_ms;
+            int came_too_late = 0;
+            for (uint32_t c = 0; c < 3; c++){
+                loads.seed = 0x5a5a + 977 * c;
+                MadeUpGame console(loads);
+                try{
+                    const std::optional<SeenPokemon> shiny = ShinyHunt(console, one_nature).run();
+                    check(!shiny || is_shiny(shiny->pid, (MadeUpGame::TID ^ MadeUpGame::SID) >> 4), "not a shiny: " + what);
+                }catch (Trouble& trouble){
+                    check(false, "a hunt for " + what + ": " + trouble.message + "\n" + console.text());
+                }
+                for (size_t at = 0; (at = console.text().find("came just too late", at)) != std::string::npos; at++){
+                    came_too_late++;
+                }
+            }
+            check(came_too_late > 0, "no A came too late, so that was not tested: " + what);
+        }
+        //  And when that one is a shiny, it is not thrown away.
+        for (const char* name : {"Nihilego (met before)", "Kartana (first time)", "Type: Null"}){
+            loads.encounter = one_nature.encounter = find_encounter(name);
+            loads.people = loads.encounter->others + 1u;
+            loads.texts = one_nature.talk_presses = 0;
+            loads.loads_from_ms = 6200;
+            loads.loads_until_ms = 6300;
+            loads.shiny_at_once = 60;
             MadeUpGame console(loads);
             try{
-                (void)ShinyHunt(console, one_nature).run();
+                const std::optional<SeenPokemon> shiny = ShinyHunt(console, one_nature).run();
+                check(shiny && shiny->pid == ((uint32_t)(MadeUpGame::TID ^ MadeUpGame::SID) << 16), std::string("the shiny that came by itself: ") + name + "\n" + console.text());
             }catch (Trouble& trouble){
-                check(false, "a hunt with slow loading: " + trouble.message);
-            }
-            for (size_t at = 0; (at = console.text().find("came just too late", at)) != std::string::npos; at++){
-                came_too_late++;
+                check(false, std::string("a shiny that came by itself: ") + name + ": " + trouble.message + "\n" + console.text());
             }
         }
-        check(came_too_late > 0, "no A came too late, so that was not tested");
+        loads.shiny_at_once = 0;
+        loads.loads_from_ms = loads.loads_until_ms = 3500;
+        loads.encounter = one_nature.encounter = find_encounter("Nihilego (met before)");
+        loads.people = 2;
 
         //  The game is gone now and then, hours apart: not "three times in a row".
-        loads.slow_loading = false;
         loads.gone = 9000;
         {
             MadeUpGame console(loads);

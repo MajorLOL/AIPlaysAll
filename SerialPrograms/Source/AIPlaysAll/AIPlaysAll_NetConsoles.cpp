@@ -155,7 +155,7 @@ bool check_3ds(const QString& host, QString& message){
         debugger.connectToHost(address, (quint16)ThreeDS::DEBUGGER_PORT);
         if (debugger.waitForConnected(WAIT_MS)){
             debugger.disconnectFromHost();
-            message = tr_ui("Luma3DS answers on the 3DS: its debugger is on. That is enough for Shiny RNG and Trainer ID RNG. NTR-HR does not answer: the other programs need it for the picture.");
+            message = tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need NTR-HR too, and that does not answer.");
             return true;
         }
         message = tr_ui("No answer from NTR-HR on the 3DS at %1.").arg(host) + lines({
@@ -397,7 +397,7 @@ int net_consoles_self_test(QStringList& report){
         QTcpServer debugger;
         if (debugger.listen(QHostAddress::LocalHost, (quint16)ThreeDS::DEBUGGER_PORT)){
             check(
-                check_net_console("3ds", "127.0.0.1", "", message) && message.startsWith(tr_ui("Luma3DS answers on the 3DS: its debugger is on. That is enough for Shiny RNG and Trainer ID RNG. NTR-HR does not answer: the other programs need it for the picture.")),
+                check_net_console("3ds", "127.0.0.1", "", message) && message.startsWith(tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need NTR-HR too, and that does not answer.")),
                 "a 3DS without NTR-HR, with the debugger of Luma3DS on (" + message + ")"
             );
         }

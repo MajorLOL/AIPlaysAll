@@ -314,6 +314,10 @@ constexpr int64_t SOON_TICKS = 45;
 constexpr int64_t TICKS_AT_ONCE = 600;
 constexpr double WHO_BLINKS_MS = 90000;
 constexpr double POKEMON_COMES_MS = 60000;
+//  How often the program looks whether one came by itself, and how long before the
+//  press it stops doing that.
+constexpr double LOOK_EVERY_MS = 2000;
+constexpr double NO_LOOK_MS = 1500;
 
 double median(std::vector<double> values){
     std::sort(values.begin(), values.end());
@@ -414,27 +418,35 @@ void ShinyHunt::reset(){
 //  From the title to the world. The random numbers begin to run there, and from
 //  then on nothing may be pressed any more: that A would be one at the Pokemon. So A
 //  is only pressed when they have stood still for a while. (One that is on its way
-//  when the world begins can still do it. Then the numbers stop: false.)
-bool ShinyHunt::walk_in(){
+//  when the world begins can still do it, and the numbers can run on for half a minute
+//  then: came_by_itself() sees it. Loading can take as long each time, so after that A
+//  comes at another moment.)
+std::optional<ShinyHunt::Outcome> ShinyHunt::walk_in(SeenPokemon& seen){
+    const double again_ms = 3000 + 450 * (m_came_early % 4);
     double ms = 0;
     size_t last = m_game.place(ms);
     for (int presses = 0; presses < 20; presses++){
+        if (!m_settings.encounter->gift){
+            if (const std::optional<Outcome> came = came_by_itself(seen)){
+                return came;
+            }
+        }
         m_console.press({{"A"}}, 100);
         const double pressed = m_console.now();
         double moved = pressed;
-        while (m_console.now() - pressed < 3000 || (m_console.now() - moved < 2000 && m_console.now() - pressed < 20000)){
+        while (m_console.now() - pressed < again_ms || (m_console.now() - moved < 2000 && m_console.now() - pressed < 20000)){
             m_console.wait(100);
             const size_t place = m_game.place(ms);
             if (place != last){
                 last = place;
                 moved = m_console.now();
                 if (m_game.numbers_run()){
-                    return true;
+                    return std::nullopt;
                 }
             }
         }
     }
-    return false;
+    return Outcome::NOT_IN;
 }
 
 std::vector<uint32_t> ShinyHunt::pokemon_now(){
@@ -450,18 +462,34 @@ std::vector<uint32_t> ShinyHunt::pokemon_now(){
     return ret;
 }
 
+std::optional<SeenPokemon> ShinyHunt::new_pokemon(const std::vector<uint32_t>& before){
+    for (size_t c = 0; c < before.size(); c++){
+        const uint32_t address = m_settings.encounter->gift
+            ? Address::PARTY + (uint32_t)c * Address::PARTY_NEXT
+            : Address::WILD;
+        const std::optional<SeenPokemon> seen = m_game.pokemon(address);
+        if (seen && seen->species == m_settings.encounter->species && seen->ec != before[c]){
+            return seen;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<ShinyHunt::Outcome> ShinyHunt::came_by_itself(SeenPokemon& seen){
+    const std::optional<SeenPokemon> came = new_pokemon(m_at_start);
+    if (!came){
+        return std::nullopt;
+    }
+    seen = *came;
+    return is_shiny(seen.pid, trainer_id(m_game.player().both()).tsv) ? Outcome::SHINY : Outcome::TOO_EARLY;
+}
+
 std::optional<SeenPokemon> ShinyHunt::wait_for_pokemon(const std::vector<uint32_t>& before){
     const double started = m_console.now();
     double pressed = started + 1500;
     while (m_console.now() - started < POKEMON_COMES_MS){
-        for (size_t c = 0; c < before.size(); c++){
-            const uint32_t address = m_settings.encounter->gift
-                ? Address::PARTY + (uint32_t)c * Address::PARTY_NEXT
-                : Address::WILD;
-            const std::optional<SeenPokemon> seen = m_game.pokemon(address);
-            if (seen && seen->species == m_settings.encounter->species && seen->ec != before[c]){
-                return seen;
-            }
+        if (const std::optional<SeenPokemon> seen = new_pokemon(before)){
+            return seen;
         }
         m_console.wait(250);
         //  Through the texts of a gift. (B says no to a nickname.)
@@ -473,7 +501,9 @@ std::optional<SeenPokemon> ShinyHunt::wait_for_pokemon(const std::vector<uint32_
     return std::nullopt;
 }
 
-bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Moment& moment){
+std::optional<ShinyHunt::Outcome> ShinyHunt::wait_and_press(
+    Follower& follower, const Trainer& trainer, Moment& moment, SeenPokemon& seen
+){
     const Encounter& encounter = *m_settings.encounter;
     const bool still = m_settings.talk_presses > 0 || !encounter.can_walk;
     const double give_up = m_console.now() + m_settings.longest_wait_s * 1000.0;
@@ -485,8 +515,22 @@ bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Momen
     std::optional<Moment> target;
     uint32_t said = 0;          //  the PID of the shiny that was told
     int64_t countdown = 1000;   //  seconds
+    double looked = m_console.now();
+    //  (The middle of all its ticks.)
+    const auto time_of = [&](const Moment& next){
+        return follower.middle_of(next.tick) + next.more_ticks * TICK_MS / 2;
+    };
 
     for (;;){
+        if (
+            m_console.now() - looked >= LOOK_EVERY_MS &&
+            (!target || time_of(*target) - m_lead_ms - m_console.now() > NO_LOOK_MS)
+        ){
+            if (const std::optional<Outcome> came = came_by_itself(seen)){
+                return came;
+            }
+            looked = m_console.now();
+        }
         double ms = 0;
         const size_t advance = m_game.place(ms);
         follower.read(ms, advance);
@@ -495,11 +539,7 @@ bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Momen
             searching = false;
             target.reset();
             if (now - unknown_since > WHO_BLINKS_MS){
-                throw Trouble{
-                    "The program could not find out who blinks on the screen in " +
-                    std::to_string((int)(WHO_BLINKS_MS / 1000)) + " seconds. Is a menu open, or is somebody walking about? The "
-                    "player has to stand in front of the Pokemon."
-                };
+                return Outcome::UNCLEAR;
             }
             m_console.wait(READ_EVERY_MS);
             continue;
@@ -549,12 +589,11 @@ bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Momen
             }
         }
         if (!target && (searched >= last || last <= tick_now)){
-            return false;
+            return Outcome::NO_SHINY_NEAR;
         }
 
         if (target){
-            //  (The middle of all its ticks.)
-            const double moment_ms = follower.middle_of(target->tick) + target->more_ticks * TICK_MS / 2;
+            const double moment_ms = time_of(*target);
             if (said != target->pokemon.pid){
                 said = target->pokemon.pid;
                 countdown = 1000;
@@ -585,7 +624,7 @@ bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Momen
                         m_console.press({{"A"}}, 100);
                     }
                     moment = *target;
-                    return true;
+                    return std::nullopt;
                 }
             }else{
                 const int64_t left = (int64_t)std::ceil((moment_ms - now) / 1000);
@@ -602,7 +641,7 @@ bool ShinyHunt::wait_and_press(Follower& follower, const Trainer& trainer, Momen
                 if (now >= moment_ms){
                     say(m_step ? "NOW: take the step." : "NOW: press A.", Say::STEP);
                     moment = *target;
-                    return true;
+                    return std::nullopt;
                 }
             }
         }
@@ -652,8 +691,8 @@ ShinyHunt::Outcome ShinyHunt::one_round(SeenPokemon& seen){
     Follower follower(m_game.numbers(), !player.girl);
     Moment moment;
     m_skipped = false;
-    if (!wait_and_press(follower, trainer, moment)){
-        return Outcome::NO_SHINY_NEAR;
+    if (const std::optional<Outcome> not_pressed = wait_and_press(follower, trainer, moment, seen)){
+        return *not_pressed;
     }
     std::optional<SeenPokemon> came;
     try{
@@ -727,26 +766,37 @@ std::optional<SeenPokemon> ShinyHunt::run(){
     int nothing = 0;
     int strange = 0;
     int not_in = 0;
+    int too_early = 0;
+    int unclear = 0;
     for (int resets = 0;;){
         Outcome outcome = Outcome::GONE;
         SeenPokemon seen;
         try{
+            std::optional<Outcome> not_there;
             if (from_here){
                 m_game.open(15000);
+                m_at_start = pokemon_now();
             }else{
                 resets++;
                 m_console.count(Console::Count::RESET);
                 reset();
-                if (!walk_in()){
-                    outcome = Outcome::NOT_IN;
+                m_at_start = pokemon_now();
+                not_there = walk_in(seen);
+                if (!not_there && m_settings.encounter->gift){
+                    //  (The party comes with the save.)
+                    m_at_start = pokemon_now();
                 }
             }
-            if (outcome != Outcome::NOT_IN){
-                not_in = 0;
+            if (!not_there){
                 say("The seed of this start of the game is " + std::to_string(m_game.numbers().seed()) + ".");
-                outcome = one_round(seen);
             }
+            outcome = not_there ? *not_there : one_round(seen);
         }catch (RunningGame::Gone&){}
+        if (outcome == Outcome::OTHER || outcome == Outcome::STRANGE || outcome == Outcome::NO_SHINY_NEAR){
+            not_in = 0;
+            too_early = 0;
+            unclear = 0;
+        }
 
         switch (outcome){
         case Outcome::SHINY:
@@ -785,7 +835,39 @@ std::optional<SeenPokemon> ShinyHunt::run(){
                     "still. Is there a save, and does the 3DS take the buttons?"
                 };
             }
-            say("The player did not get into the world, or a press of A came just too late and began the battle: the game is reset again.", Say::BAD);
+            say("The player did not get into the world: the game is reset again.", Say::BAD);
+            break;
+        case Outcome::TOO_EARLY:
+            m_console.count(Console::Count::OTHER);
+            nothing = 0;
+            too_early++;
+            m_came_early++;
+            say(
+                "Not shiny: " + std::string(nature_name(seen.nature)) + ", IVs " + ivs_text(seen.ivs) + ". It came before the moment" +
+                (from_here
+                    ? "."
+                    : ": a press of A on the way into the world came just too late, and was one at the Pokemon."),
+                Say::BAD
+            );
+            if (too_early >= 5){
+                throw Trouble{
+                    "Five times in a row the Pokemon came before the moment that the program waited for. Is the number of presses of A "
+                    "before the last one right, and is nobody else pressing buttons? If so, tell us, with this log."
+                };
+            }
+            break;
+        case Outcome::UNCLEAR:
+            nothing = 0;
+            unclear++;
+            //  (After a reset by the program itself another try can help: something else can have been pressed.)
+            if (from_here || unclear >= 3){
+                throw Trouble{
+                    "The program could not find out who blinks on the screen in " +
+                    std::to_string((int)(WHO_BLINKS_MS / 1000)) + " seconds. Is a menu open, or is somebody walking about? The "
+                    "player has to stand in front of the Pokemon."
+                };
+            }
+            say("It is not clear who blinks on the screen: the game is reset again.", Say::BAD);
             break;
         case Outcome::NOTHING_CAME:
             //  (No reset: it can be there, shiny, without being seen.)

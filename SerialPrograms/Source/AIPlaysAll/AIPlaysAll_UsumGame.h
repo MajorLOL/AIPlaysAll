@@ -221,16 +221,20 @@ public:
 
 private:
     //  STRANGE: another one, that does not come out of the numbers. NOT_IN: the player
-    //  did not get into the world.
-    enum class Outcome{ SHINY, OTHER, STRANGE, NOTHING_CAME, NO_SHINY_NEAR, NOT_IN, GONE };
+    //  did not get into the world. TOO_EARLY: one came before the program pressed.
+    //  UNCLEAR: it is not clear who blinks.
+    enum class Outcome{ SHINY, OTHER, STRANGE, NOTHING_CAME, NO_SHINY_NEAR, NOT_IN, TOO_EARLY, UNCLEAR, GONE };
 
     void reset();
-    bool walk_in();
+    //  std::nullopt: the player stands in the world.
+    std::optional<Outcome> walk_in(SeenPokemon& seen);
     Outcome one_round(SeenPokemon& seen);
-    //  Follows the game up to the moment of a shiny, and presses. False: there is
-    //  none to wait for.
-    bool wait_and_press(Follower& follower, const Trainer& trainer, Moment& moment);
+    //  Follows the game up to the moment of a shiny, and presses. Else why not.
+    std::optional<Outcome> wait_and_press(Follower& follower, const Trainer& trainer, Moment& moment, SeenPokemon& seen);
     std::optional<SeenPokemon> wait_for_pokemon(const std::vector<uint32_t>& before);
+    //  Did one come that the program did not press for? SHINY or TOO_EARLY.
+    std::optional<Outcome> came_by_itself(SeenPokemon& seen);
+    std::optional<SeenPokemon> new_pokemon(const std::vector<uint32_t>& before);
     std::vector<uint32_t> pokemon_now();
     void learn(double late);
 
@@ -246,6 +250,10 @@ private:
     double m_lead_ms;
     std::vector<double> m_leads;    //  what the lead should have been, each time
     bool m_said_people = false;
+    //  Those that were there when this round began.
+    std::vector<uint32_t> m_at_start;
+    //  How often one came too early, in all.
+    int m_came_early = 0;
 };
 
 
