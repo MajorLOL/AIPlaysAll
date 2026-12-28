@@ -15,15 +15,20 @@
  *    almost every time; late/early shows up as a consistent one-position error).
  *  - Targets come from a policy solved offline: press reel 1 at n0, then reel 2 at n1[d0], then reel 3 at
  *    n2[d0][d1], where d0/d1 are where the earlier reels stopped.
+ *  - RNG mode: the spins are also used to work out the game's RNG state (see SlotMachineRng). Once it is known,
+ *    the program bets 2 coins and times the third bet, which starts the spin, for a frame that can be a jackpot.
  */
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <future>
 #include <utility>
 #include <vector>
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotReelReader.h"
 #include "PokemonFRLG_SlotMachineLogic.h"
+#include "PokemonFRLG_SlotMachineRng.h"
 #include "PokemonFRLG_SlotMachineSession.h"
 
 namespace PokemonAutomation{
@@ -56,6 +61,36 @@ int read_rest_state(SlotIO& io, const SlotReelReader& reader){
     );
 }
 
+//  Runs the search in the background so that the program can still be stopped.
+bool solve_rng(SlotIO& io, SlotRngTracker& tracker, double offset_ms){
+    io.log(
+        "RNG mode: searching for the RNG state (" + itos((int64_t)tracker.spins()) + " spins seen)...",
+        SlotLogLevel::INFO
+    );
+    const double start = io.now();
+    std::string report;
+    std::atomic<bool> cancel(false);
+    std::future<bool> search = std::async(std::launch::async, [&]{
+        return tracker.solve(offset_ms, cancel, report);
+    });
+    try{
+        while (search.wait_for(std::chrono::seconds(0)) != std::future_status::ready){
+            io.wait(0.05);
+        }
+    }catch (...){
+        cancel = true;
+        search.wait();
+        throw;
+    }
+    const bool found = search.get();
+    io.log(
+        std::string("RNG mode: ") + (found ? "found it" : "not found yet") + ", " + report + ", " +
+        itos(std::lround(io.now() - start)) + " s.",
+        found ? SlotLogLevel::CALIBRATION : SlotLogLevel::INFO
+    );
+    return found;
+}
+
 }   //  anonymous namespace
 
 
@@ -67,10 +102,24 @@ SlotSessionResult run_slot_session(
     SlotStats& stats = result.stats;
     OffsetCalibrator calibrator;
     FrameRateEstimate frame_rate;
+    SlotRngTracker rng_tracker;
 
     //  Rest states of the reels (3 * stop position). Reel 1 is read directly; reels 2/3 are identified during
     //  each spin.
     int rest[3] = {read_rest_state(io, reader), -1, -1};
+
+    {
+        double normalized = normalize_offset_ms(offset_ms, INITIAL_FPS);
+        if (std::lround(normalized) != std::lround(offset_ms)){
+            io.log(
+                "Press offset " + itos(std::lround(offset_ms)) + " ms is one or more reel turns away from the "
+                "equivalent " + itos(std::lround(normalized)) + " ms; using that.",
+                SlotLogLevel::CALIBRATION
+            );
+            offset_ms = normalized;
+            io.offset_changed((int)std::lround(offset_ms));
+        }
+    }
 
     int64_t coins_estimate = config.start_coins;
     uint32_t consecutive_errors = 0;
@@ -94,8 +143,32 @@ SlotSessionResult run_slot_session(
         PhaseFit fit(frame_rate.fps());
         std::vector<std::pair<double, SlotReelReader::Scores>> history[3];
         bool started = false;
+        double planned_bet = 0;
+        double bet_time = 0;
+        double jackpot_chance = -1;
+        if (config.rng_mode){
+            //  Bet 2 first: the game then waits for the third bet.
+            for (int c = 0; c < 2; c++){
+                io.press(SlotButton::DOWN, 80);
+                io.wait(0.35);
+            }
+            if (rng_tracker.ready_to_solve()){
+                solve_rng(io, rng_tracker, offset_ms);
+            }
+            if (rng_tracker.locked()){
+                SlotRngPlan plan = rng_tracker.plan(io.now());
+                planned_bet = plan.bet_time;
+                jackpot_chance = plan.jackpot_chance;
+            }
+        }
         for (int attempt = 0; attempt < 12 && !started; attempt++){
-            io.press(SlotButton::DOWN, 80);
+            if (attempt == 0 && planned_bet > io.now()){
+                bet_time = planned_bet;
+                io.press_at(SlotButton::DOWN, planned_bet, 80);
+            }else{
+                bet_time = io.now();
+                io.press(SlotButton::DOWN, 80);
+            }
             double until = io.now() + 0.4;
             while (io.now() < until){
                 double t = io.next_frame();
@@ -157,6 +230,8 @@ SlotSessionResult run_slot_session(
         //  ---- Stop the reels one by one. ----
         int target[3] = {0, 0, 0};
         int stop[3] = {0, 0, 0};
+        const int rest1_before = rest[0];
+        double press1_time = 0;
         bool spin_failed = false;
         for (int r = 0; r < 3 && !spin_failed; r++){
             if (r == 0){
@@ -170,11 +245,15 @@ SlotSessionResult run_slot_session(
 
             bool stopped = false;
             for (int attempt = 0; attempt < 4 && !stopped; attempt++){
-                //  Schedule the press for the next time the reel passes the target state, at least 0.3 s away.
+                //  Schedule the press for the next time the reel passes the target state, with the press itself
+                //  (offset included) at least 0.3 s away.
                 double now = io.now();
-                int f_min = (int)std::ceil(fit.frames_at(now) + 0.30 * fit.fps());
+                int f_min = (int)std::ceil(fit.frames_at(now + 0.30 - offset_ms / 1000.0)) - aim;
                 int f_target = f_min + slot_state_wrap((rest[r] - want_state) - f_min);
                 double t_press = fit.time_of(f_target + aim) + offset_ms / 1000.0;
+                if (r == 0){
+                    press1_time = t_press;
+                }
                 io.press_at(SlotButton::A, t_press, 40);
 
                 //  Watch the reel until it is at rest. A moving reel shows the predicted state rest - F(t); once
@@ -292,6 +371,7 @@ SlotSessionResult run_slot_session(
             io.wait(2.0);
             rest[0] = read_rest_state(io, reader);
             rest[1] = rest[2] = -1;
+            rng_tracker.reset();
             continue;
         }
         consecutive_errors = 0;
@@ -310,9 +390,32 @@ SlotSessionResult run_slot_session(
             "Spin " + itos((int64_t)spin + 1) + ": targets " + itos(target[0]) + "/" + itos(target[1]) + "/" +
             itos(target[2]) + ", stops " + itos(stop[0]) + "/" + itos(stop[1]) + "/" + itos(stop[2]) +
             ", reel2 k=" + itos(k1) + ", reel3 k=" + itos(k2) + ", payout " + itos(coins) + ", offset " +
-            itos(std::lround(offset_ms)) + " ms" + (aim != 0 ? ", aim " + itos(aim) : ""),
+            itos(std::lround(offset_ms)) + " ms" + (aim != 0 ? ", aim " + itos(aim) : "") +
+            (jackpot_chance >= 0 ? ", predicted jackpot chance " + itos(std::lround(jackpot_chance * 100)) + "%" : ""),
             coins > 0 ? SlotLogLevel::WIN : SlotLogLevel::RESULT
         );
+        if (config.rng_mode){
+            SlotRngObservation seen;
+            seen.start_time = fit.t0();
+            seen.press1_time = press1_time;
+            seen.bet_time = bet_time;
+            seen.rest1 = rest1_before;
+            for (int r = 0; r < 3; r++){
+                seen.target[r] = target[r];
+                seen.stop[r] = stop[r];
+            }
+            seen.payout = coins;
+            seen.offset_ms = offset_ms;
+            seen.aim_frames = aim;
+            io.log(
+                "RNG mode: start " + std::to_string(seen.start_time) + ", bet " + std::to_string(seen.bet_time) +
+                ", press " + std::to_string(seen.press1_time) + ", rest " + itos(rest1_before) + ", aim " + itos(aim),
+                SlotLogLevel::INFO
+            );
+            if (!rng_tracker.observe(seen, offset_ms)){
+                io.log("RNG mode: lost track of the RNG state. Watching more spins.", SlotLogLevel::WARNING);
+            }
+        }
         if (coins > 0){
             stats.wins++;
             stats.coins_won += (uint64_t)coins;
@@ -324,7 +427,7 @@ SlotSessionResult run_slot_session(
         if (calibrate){
             int correction_frames = calibrator.report(k1);
             if (correction_frames != 0){
-                offset_ms += correction_frames * 1000.0 / fit.fps();
+                offset_ms = normalize_offset_ms(offset_ms + correction_frames * 1000.0 / fit.fps(), fit.fps());
                 io.log("Calibration: offset now " + itos(std::lround(offset_ms)) + " ms.", SlotLogLevel::CALIBRATION);
                 io.offset_changed((int)std::lround(offset_ms));
             }
@@ -333,13 +436,16 @@ SlotSessionResult run_slot_session(
 
         //  ---- Payout animation. ----
         if (coins > 0 && config.fast_payout){
-            //  Holding A counts coins 4x faster; START adds the rest at once after the fanfare.
-            double until = io.now() + (coins >= 100 ? 7.0 : 3.0);
+            //  START pays out everything at once, but only after the win fanfare (250 frames for the two big wins,
+            //  150 for the others). Tap it from just before the fanfare ends; bets are accepted right after.
+            const double fanfare = coins >= 100 ? 4.17 : 2.50;
+            io.wait(fanfare - 0.15);
+            double until = io.now() + 0.75;
             while (io.now() < until){
-                io.press(SlotButton::A_PLUS, 80);
-                io.press(SlotButton::A, 320);
+                io.press(SlotButton::A_PLUS, 50);
+                io.wait(0.05);
             }
-            io.wait(0.8);
+            io.wait(0.25);
         }else if (coins > 0){
             io.wait(coins >= 100 ? 50.0 : 4.0);
         }else{

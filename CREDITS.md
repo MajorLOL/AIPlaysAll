@@ -38,7 +38,7 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
 - **RidoKilos**: the Slot Machine Farmer for LeafGreen
 
-  From [RidoKilos/Arduino-Source](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer), a fork of Pokémon Automation, branch `frlg-slot-machine-farmer`, commit `63db798d`. MIT, the same license text as Pokémon Automation's. The files: `PokemonFRLG_SlotMachine*` and `PokemonFRLG_SlotReelReader.*`; AIPlaysAll added the tests, the translations and a change to the coin target.
+  From [RidoKilos/Arduino-Source](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-rng-experimental), a fork of Pokémon Automation, branches `frlg-slot-machine-farmer-pr` (commit `8e3bc675`) and `frlg-slot-machine-rng-experimental` (commit `ed67f3f5`). MIT, the same license text as Pokémon Automation's. The files: `PokemonFRLG_SlotMachine*` and `PokemonFRLG_SlotReelReader.*`; AIPlaysAll added the tests, the translations and a change to the coin target.
 
 - **RegiBot**: the models that find things on the screen of Pokémon GO
 
