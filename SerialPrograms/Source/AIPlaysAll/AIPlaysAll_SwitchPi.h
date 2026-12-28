@@ -136,6 +136,11 @@ ProblemText console_text(Console console);
 //  One connection to the Pi. Lines may go out from any thread.
 class Talk final : private AbstractClientSocket::Listener{
 public:
+    //  A Pi that is there needs a few milliseconds. One that is just gone does
+    //  not hold up the page that closes for long.
+    static constexpr std::chrono::milliseconds GOODBYE_TIMEOUT{500};
+
+public:
     explicit Talk(ThreadPool& thread_pool);
     ~Talk();
 
@@ -148,6 +153,11 @@ public:
     //  False: it did not go out. (The connection is closed then: half a line
     //  would spoil the next one.)
     bool send(const std::string& line);
+    //  The end: says so, and waits until the Pi closes the connection, but not
+    //  longer than this. It has let go of everything then, and is free for the
+    //  next one. (Do not close at once instead: an answer that still comes in
+    //  breaks the connection off then, and the Pi may never read the goodbye.)
+    void say_goodbye(std::chrono::milliseconds timeout = GOODBYE_TIMEOUT);
 
     //  The next line that came in. Nothing: none in that time, or it is over.
     std::optional<std::string> next_line(Cancellable* cancellable, std::chrono::milliseconds timeout);
