@@ -39,6 +39,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | Other Switch games with programs of their own: Splatoon 3 and Splatoon Raiders, Animal Crossing: New Horizons, Monster Hunter Rise and XX, Dragon Quest Monsters 4, Inazuma Eleven: Victory Road, Mega Man Battle Network 5 and Star Force, Zelda: Breath of the Wild, and Pokémon XD and Colosseum |
 | ⬜ | **Arknights** and **Azur Lane** on the same phone (English version): the daily round, and a stage again and again; for Arknights also battles by your own script, a start of Integrated Strategies with 2 Plans, and AI Plays for its events and Integrated Strategies; **Arknights: Endfield** with AI Plays |
 | ⬜ | **Fate/Grand Order** on the same phone: a quest again and again, Friend Point summons and event lotteries |
+| ⬜ | **Pokémon Showdown**: an AI that battles you in your browser, on a server of your own, or on the official site with an account that is registered there as a bot. No console needed ([how](docs/SHOWDOWN.md)) |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
 | 🧪 | **AI Plays** (an AI plays toward a goal: Claude, GPT with a key or on your ChatGPT plan, nearly every other AI through OpenRouter, a model on your own computer, or an AI program you already use such as Claude Code or Codex) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
@@ -94,6 +95,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
 | [A calculated shiny](docs/SWSH-SHINY-RNG.md) | Sword and Shield: a shiny worked out instead of waited for, on a Switch without changes |
+| [Pokémon Showdown](docs/SHOWDOWN.md) | The Battle AI: a server of your own, the rules of the official site, and what it can play |
 | [The emulator](mGBA/README.md) | The built-in mGBA, mGBA on its own, and AI Comparison (which AI plays FireRed best) |
 | [A wireless Switch 2 board](Switch2Wireless/README.md) and [waking a Switch 2](SwitchWake/README.md) | The two small firmwares of AIPlaysAll's own |
 | [A Raspberry Pi as the controller of a Switch](SwitchPi/README.md) | For who has a Pi and no board (experimental) |

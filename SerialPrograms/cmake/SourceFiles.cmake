@@ -1768,6 +1768,32 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.cpp
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.h
+    Source/AIPlaysAll/Showdown/Showdown.cpp
+    Source/AIPlaysAll/Showdown/Showdown.h
+    Source/AIPlaysAll/Showdown/Showdown_Battle.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Battle.h
+    Source/AIPlaysAll/Showdown/Showdown_Client.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Client.h
+    Source/AIPlaysAll/Showdown/Showdown_Damage.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Dex.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Dex.h
+    Source/AIPlaysAll/Showdown/Showdown_Helper.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Helper.h
+    Source/AIPlaysAll/Showdown/Showdown_Moves.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Names.h
+    Source/AIPlaysAll/Showdown/Showdown_Player.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Player.h
+    Source/AIPlaysAll/Showdown/Showdown_PlayerTests.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Search.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Search.h
+    Source/AIPlaysAll/Showdown/Showdown_Team.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Team.h
+    Source/AIPlaysAll/Showdown/Showdown_Tests.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Tests.h
+    Source/AIPlaysAll/Showdown/Showdown_Tracker.cpp
+    Source/AIPlaysAll/Showdown/Showdown_Tracker.h
+    Source/AIPlaysAll/Showdown/Showdown_WebSocket.cpp
+    Source/AIPlaysAll/Showdown/Showdown_WebSocket.h
     Source/AIPlaysAll/AIPlaysAll_About.cpp
     Source/AIPlaysAll/AIPlaysAll_About.h
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.cpp

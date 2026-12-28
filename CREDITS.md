@@ -110,6 +110,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) (`data/v2/csv`), BSD 3-Clause, Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors (`PokeAPI-BSD-3-Clause.txt`); the numbers of 258 species and forms of Hisui are in the table of `AIPlaysAll_LASeedCrack.cpp`.
 
+- **Pokémon Showdown**: how a battle goes, the numbers of the Pokémon, moves, items and abilities, and the sets of its random battles, for the Battle AI
+
+  From [smogon/pokemon-showdown](https://github.com/smogon/pokemon-showdown), commit `3d04c82`, MIT, Copyright (c) 2011-2026 Guangcong Luo and other contributors (`Pokemon-Showdown-MIT.txt`). The data was made from its folder `data` by `SerialPrograms/Tools/ShowdownData`; the battles that the program plays ahead, the reading of a team and the talking to a server are written anew in C++ in `AIPlaysAll/Showdown/`, after its `sim` folder, `sim/teams.ts`, `PROTOCOL.md` and `sim/SIM-PROTOCOL.md`. The server itself is not here: you download it from its own page.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:

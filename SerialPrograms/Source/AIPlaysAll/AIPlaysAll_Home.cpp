@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QString>
 #include "ClaudePlays/ClaudePlays_Games.h"
+#include "Showdown/Showdown.h"
 #include "AIPlaysAll_Home.h"
 #include "AIPlaysAll_WiiU.h"
 #include "AIPlaysAll_Vita.h"
@@ -47,6 +48,11 @@ QStringList consoles_of_game(const QString& name){
     //  The list of the Nintendo 3DS (AIPlaysAll_3DS.h): over the network.
     if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME || name == ThreeDS::XY_LIST_NAME || name == PokemonDS::LIST_NAME){
         return QStringList{"3ds"};
+    }
+    //  Pokemon Showdown needs no console. So it is there for who plays Pokemon on one, for the PC, and
+    //  for who has nothing but this computer ("mgba").
+    if (name == QString::fromStdString(Showdown::list_name())){
+        return QStringList{"switch", "switch2", "steam", "mgba"};
     }
     //  The list of another console (the AI Plays of the PlayStation 3 and
     //  of the original Xbox).
@@ -106,6 +112,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Z-A",             0xff27a587, 0xff27a587},
         {"Pokopia",         0xffe2875c, 0xffe2875c},
         {"Champions",       0xff5a4be0, 0xffc81e50},
+        {"Showdown",        0xff3a4f88, 0xff7d92c8},
         {"Home",            0xff2c9c93, 0xff2c9c93},
         {"Zelda",           0xff4c8c68, 0xff4c8c68},
         {"Splatoon Raiders", 0xff12a08e, 0xffe8572c},

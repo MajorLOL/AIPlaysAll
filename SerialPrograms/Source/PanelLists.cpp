@@ -52,6 +52,7 @@
 #include "AIPlaysAll/AIPlaysAll_AzurLane.h"
 #include "AIPlaysAll/AIPlaysAll_Endfield.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder.h"
+#include "AIPlaysAll/Showdown/Showdown.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneView.h"
 #include "PanelLists.h"
 
@@ -209,6 +210,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  emulator, or on a real DS or 3DS (ClaudePlays_DualScreen.h). Shown for the
     //  3DS and for "Steam Deck and PC".
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::NINTENDO_DS));
+
+    //  AIPlaysAll: battles on Pokemon Showdown, over the network: no console, no board.
+    lists.emplace_back(std::make_unique<AIPlaysAll::Showdown::ShowdownList>());
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         lists.emplace_back(std::make_unique<ML::PanelListFactory>());
