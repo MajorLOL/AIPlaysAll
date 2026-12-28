@@ -1,5 +1,5 @@
 {
- "Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.": "インターネット接続を確認してください。初回は、AIPlaysAllがadb（約7 MB）とscrcpyのサーバーをダウンロードします。",
+ "Check the internet connection: the first time, AIPlaysAll downloads adb (about 12 MB) and scrcpy's server.": "インターネット接続を確認してください。初回は、AIPlaysAllがadb（約12 MB）とscrcpyのサーバーをダウンロードします。",
  "Or download adb yourself in the browser: %1": "または、ブラウザーで自分でadbをダウンロードしてください：%1",
  "Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).": "次に「adbまたはそのzipを選択」を押し、そのzipを選んでください（ダウンロードフォルダーに置いたままでもかまいません）。",
  "Choose adb or its zip": "adbまたはそのzipを選択",

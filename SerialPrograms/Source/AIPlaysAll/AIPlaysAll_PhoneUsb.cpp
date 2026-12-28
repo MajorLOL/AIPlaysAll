@@ -78,8 +78,8 @@ constexpr qint64 IN_USE_MSEC = 30000;
 //  What the agent of this computer says of itself (GET /v1/ping): the version of the agent whose protocol it speaks.
 //  (0.7.0 added TLS on the network; on this computer's own 127.0.0.1 there is nothing to encrypt, so it has no "tls".)
 const char* const VERSION = "0.7.0";
-const char* const SCRCPY_VERSION = "3.3.3";
-const char* const SCRCPY_SHA256 = "7e70323ba7f259649dd4acce97ac4fefbae8102b2c6d91e2e7be613fd5354be0";
+const char* const SCRCPY_VERSION = "5.2";
+const char* const SCRCPY_SHA256 = "24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56";
 const char* const SCRCPY_DEVICE_PATH = "/data/local/tmp/aiplaysall-scrcpy-server.jar";
 constexpr int SCRCPY_CONNECT_MSEC = 10000;
 constexpr int ADB_TIMEOUT_MSEC = 30000;
@@ -295,7 +295,7 @@ QString google_url(){
 
 #if defined(_WIN32)
 //  scrcpy for Windows (GitHub, checked by its SHA-256): adb.exe with its two DLLs, and scrcpy's server.
-const char* const SCRCPY_WIN64_SHA256 = "4b458d33d0436688c69875cd267cae6fa8be08aa3c17772edf3a940a3dc4b17e";
+const char* const SCRCPY_WIN64_SHA256 = "f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa";
 QString scrcpy_win64_url(){
     return QString("https://github.com/Genymobile/scrcpy/releases/download/v%1/scrcpy-win64-v%1.zip").arg(SCRCPY_VERSION);
 }
@@ -449,7 +449,7 @@ QString find_adb(QString& error){
     QStringList errors;
 #if defined(_WIN32)
     {
-        //  First from GitHub (where the updates of AIPlaysAll come from too): one zip of 7 MB, checked by its SHA-256.
+        //  First from GitHub (where the updates of AIPlaysAll come from too): one zip of 12 MB, checked by its SHA-256.
         const QString url = scrcpy_win64_url();
         log("adb is not on this computer: it comes with scrcpy for Windows, downloaded from GitHub (" + url + ").");
         QByteArray zip;
@@ -1546,11 +1546,10 @@ private:
         return std::clamp(size * size * 6, 3000000, 8000000);
     }
     QStringList video_options(int fps, int size) const{
-        //  The last one asks the phone's video chip for real-time priority, and to give each picture as soon as it has it
-        //  instead of keeping a few. scrcpy asks both itself since 4.0 (SurfaceEncoder.createFormat()).
-        return {"audio=false", "control=false", "send_device_meta=false", "send_codec_meta=true", "send_frame_meta=true",
-                "video_codec=h264", QString("video_bit_rate=%1").arg(video_bit_rate(size)), QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps),
-                "video_codec_options=priority=0,latency=1"};
+        //  (The phone's video chip has real-time priority and gives each picture as soon as it has it: scrcpy asks that itself
+        //  since 4.0, SurfaceEncoder.createFormat().)
+        return {"audio=false", "control=false", "send_device_meta=false", "send_stream_meta=true", "send_frame_meta=true",
+                "video_codec=h264", QString("video_bit_rate=%1").arg(video_bit_rate(size)), QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps)};
     }
 
     //  Waits for the first bytes of the server's stream; false: none came (the error is sent).
@@ -1608,7 +1607,7 @@ private:
         if (!first_bytes(socket, link, first)){
             return;
         }
-        stream_head(socket, "application/octet-stream", {{"X-Video-Format", "scrcpy;codec=h264;meta=codec,frame"}});
+        stream_head(socket, "application/octet-stream", {{"X-Video-Format", "scrcpy;codec=h264;meta=codec,session,frame"}});
         pass_on(socket, link, first);
     }
 

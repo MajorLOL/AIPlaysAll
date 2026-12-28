@@ -15,12 +15,12 @@
  *      the places where Android Studio, scrcpy (zip, winget, Scoop, Chocolatey)
  *      or Homebrew put it, a zip of the platform-tools or of scrcpy for Windows
  *      downloaded by hand into PhoneUsb or Downloads. Else downloaded once
- *      into PhoneUsb: on Windows first scrcpy for Windows from GitHub (7 MB,
+ *      into PhoneUsb: on Windows first scrcpy for Windows from GitHub (12 MB,
  *      checked by its SHA-256, it has adb.exe), then Google's platform-tools.
  *      A download says in the log how far it got, stops after 30 s without
  *      data and is tried twice; a start that failed is not made again by
  *      itself for 2 minutes (the setup's test tries at once).
- *    - scrcpy's server (3.3.3, Apache 2.0, checked by its SHA-256), the same
+ *    - scrcpy's server (5.2, Apache 2.0, checked by its SHA-256), the same
  *      file Mobile/agent uses: from the zip of scrcpy for Windows when that is
  *      there, else downloaded from scrcpy's release into PhoneUsb.
  *    - The picture: GET /v1/video.h264 straight from scrcpy's server (what
@@ -65,7 +65,7 @@ struct Tools{
     QStringList adb_args;       //  before adb's own arguments (a test puts a script there)
     QString serial;             //  the phone, when more than one is connected
     QString server;             //  the file scrcpy-server
-    QString version;            //  its version ("3.3.3")
+    QString version;            //  its version ("5.2")
     QString token;              //  what a request must carry (empty: the token of the settings)
     QString folder;             //  where the display record is kept (empty: the settings folder)
 };

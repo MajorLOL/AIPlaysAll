@@ -22,9 +22,11 @@ namespace AIPlaysAll{
 namespace{
 
 constexpr uint32_t CODEC_H264 = 0x68323634;     //  "h264"
-constexpr uint64_t FLAG_CONFIG = uint64_t(1) << 63;
-constexpr uint64_t FLAG_KEY = uint64_t(1) << 62;
+constexpr uint64_t FLAG_SESSION = uint64_t(1) << 63;
+constexpr uint64_t FLAG_CONFIG = uint64_t(1) << 62;
+constexpr uint64_t FLAG_KEY = uint64_t(1) << 61;
 constexpr qsizetype MAX_PACKET = 16 * 1024 * 1024;
+constexpr uint32_t MAX_SIDE = 16384;            //  of a video: more is not one
 
 uint32_t read32(const char* p){
     const unsigned char* u = reinterpret_cast<const unsigned char*>(p);
@@ -521,7 +523,7 @@ bool ScrcpyH264Decoder::feed(const char* data, qsizetype size, const PictureFn& 
     m_buffer.append(data, size);
     qsizetype at = 0;
     if (!m_header){
-        if (m_buffer.size() < 12){
+        if (m_buffer.size() < 4){
             return true;
         }
         const uint32_t codec = read32(m_buffer.constData());
@@ -529,13 +531,23 @@ bool ScrcpyH264Decoder::feed(const char* data, qsizetype size, const PictureFn& 
             error = QString("the video is not H.264 (codec 0x%1)").arg(codec, 8, 16, QChar('0'));
             return false;
         }
-        m_video_width = (int)read32(m_buffer.constData() + 4);
-        m_video_height = (int)read32(m_buffer.constData() + 8);
         m_header = true;
-        at = 12;
+        at = 4;
     }
     while (m_buffer.size() - at >= 12){
         const uint64_t flags = read64(m_buffer.constData() + at);
+        if (flags & FLAG_SESSION){
+            const uint32_t width = read32(m_buffer.constData() + at + 4);
+            const uint32_t height = read32(m_buffer.constData() + at + 8);
+            if (width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE){
+                error = QString("the video says that it is %1 x %2").arg(width).arg(height);
+                return false;
+            }
+            m_video_width = (int)width;
+            m_video_height = (int)height;
+            at += 12;
+            continue;
+        }
         const qsizetype length = (qsizetype)read32(m_buffer.constData() + at + 8);
         if (length <= 0 || length > MAX_PACKET){
             error = QString("a packet of the video has a length of %1 bytes").arg(length);

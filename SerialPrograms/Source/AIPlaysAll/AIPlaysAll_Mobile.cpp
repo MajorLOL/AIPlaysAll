@@ -1279,7 +1279,7 @@ bool check_usb_phone(const QString& token, QString& message){
     QString why;
     if (PhoneUsb::local_port(&why, true) <= 0){
         message = tr_ui("AIPlaysAll could not start its connection to the phone: %1.").arg(why.isEmpty() ? QString("unknown") : why);
-        message += "\n" + tr_ui("Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.");
+        message += "\n" + tr_ui("Check the internet connection: the first time, AIPlaysAll downloads adb (about 12 MB) and scrcpy's server.");
         message += "\n" + tr_ui("Or download adb yourself in the browser: %1").arg(PhoneUsb::download_url());
         message += "\n" + tr_ui("Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).");
         message += "\n" + tr_ui("Press Test the connection again.");
@@ -2033,17 +2033,18 @@ private:
     }
     static QByteArray make_scrcpy(const QByteArray& file, int most){
         static const QByteArray START("\0\0\0\1", 4);
-        QByteArray out = QByteArray("h264") + QByteArray("\0\0\1\xb0\0\0\2\x1c", 8);     //  432 x 540
+        //  The codec, and that a video of 432 x 540 starts.
+        QByteArray out = QByteArray("h264") + QByteArray("\x80\0\0\0\0\0\1\xb0\0\0\2\x1c", 12);
         QByteArray config;
         QByteArray picture;
         bool key = false;
         int pictures = 0;
         const auto finish = [&]{
             if (!config.isEmpty()){
-                add_packet(out, uint64_t(1) << 63, config);
+                add_packet(out, uint64_t(1) << 62, config);
             }
             if (!picture.isEmpty()){
-                add_packet(out, (uint64_t)(pictures * 33333) | (key ? uint64_t(1) << 62 : 0), picture);
+                add_packet(out, (uint64_t)(pictures * 33333) | (key ? uint64_t(1) << 61 : 0), picture);
                 pictures++;
             }
             config.clear();
@@ -2233,12 +2234,12 @@ void check_graphics_chip(const QString& h264_file, const std::function<void(bool
     };
     //  The phone is turned: another video on the same connection. (Its SPS and
     //  PPS have a zero behind them, which says nothing.)
-    QByteArray turned;
-    for (qsizetype at = 12; at + 12 <= stream.size();){
+    QByteArray turned("\x80\0\0\0\0\0\2\x1c\0\0\1\xb0", 12);        //  540 x 432, it says
+    for (qsizetype at = 16; at + 12 <= stream.size();){
         const uint32_t length = qFromBigEndian<uint32_t>(stream.constData() + at + 8);
         QByteArray header = stream.mid(at, 12);
         QByteArray packet = stream.mid(at + 12, length);
-        if ((uchar)header[0] & 0x80){
+        if ((uchar)header[0] & 0x40){
             packet += '\0';
             qToBigEndian<uint32_t>(length + 1, header.data() + 8);
         }
@@ -2254,9 +2255,11 @@ void check_graphics_chip(const QString& h264_file, const std::function<void(bool
             "a graphics chip whose first pictures are the processor's goes on alone");
         check(decoder.graphics_pictures() == most - SAME && pictures.size() == most && same_as_right(pictures),
             "and no picture is missing or another one (" + QString::number(decoder.graphics_pictures()) + " of " + QString::number(most) + " are its own)");
+        check(decoder.video_width() == 432 && decoder.video_height() == 540, "the size of the video is what the phone says");
 
         pictures.clear();
         const bool again = play(decoder, turned, pictures);
+        check(decoder.video_width() == 540 && decoder.video_height() == 432, "also after the phone was turned");
         check(again && decoder.on_graphics() && plan.trusted == 2 && plan.opened == 2 && plan.given_up.isEmpty() &&
             decoder.graphics_pictures() == 2 * (most - SAME) && pictures.size() == most && same_as_right(pictures),
             "another video on the same connection is compared again (" + QString::number(pictures.size()) + " pictures) " + plan.given_up.join(", "));
@@ -4967,7 +4970,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         tools.adb = python;
         tools.adb_args = QStringList{fake};
         tools.server = usb_folder + "/scrcpy-server";
-        tools.version = "3.3.3";
+        tools.version = "5.2";
         tools.token = "usb-test-token";
         tools.folder = usb_folder;
         {

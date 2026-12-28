@@ -1,6 +1,6 @@
 {
  "@what": "AIPlaysAll: adb für das Handy über USB (Download mit Fortschritt, selbst wählen), in dieser Sprache.",
- "Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.": "Prüfe die Internetverbindung: Beim ersten Mal lädt AIPlaysAll adb (etwa 7 MB) und den Server von scrcpy herunter.",
+ "Check the internet connection: the first time, AIPlaysAll downloads adb (about 12 MB) and scrcpy's server.": "Prüfe die Internetverbindung: Beim ersten Mal lädt AIPlaysAll adb (etwa 12 MB) und den Server von scrcpy herunter.",
  "Or download adb yourself in the browser: %1": "Oder lade adb selbst im Browser herunter: %1",
  "Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).": "Drücke dann 'adb oder seine Zip wählen' und wähle diese Zip (oder lass sie im Ordner Downloads).",
  "Choose adb or its zip": "adb oder seine Zip wählen",
