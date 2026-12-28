@@ -1778,6 +1778,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 - M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_screen_size_border()`, with its tests)
 
+## Flying from the map of Scarlet/Violet at any zoom level (27 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
+
 ## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`
