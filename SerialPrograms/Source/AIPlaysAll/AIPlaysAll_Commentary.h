@@ -52,7 +52,7 @@ namespace Commentary{
 
 
 enum class Event{
-    BADGE,              //  "Boulder Badge"
+    BADGE,              //  "Boulder Badge": not for comment_on(), see BadgesWon
     BATTLE_LOST,        //  where (may be empty)
     SHINY,              //  "a shiny Pidgey"
     VOTE_WON,           //  the idea that won the chat's vote
@@ -182,6 +182,22 @@ std::string prediction_line(
     const std::string& about, bool won, size_t right, size_t bets,
     const std::map<std::string, int64_t>& points, const std::map<std::string, std::string>& names
 );
+
+//  The badges a story program of any game wins (AIPlaysAll_StoryProgress.h):
+//  the commentator looks for them himself, so a program only tells its story
+//  progress. Each badge comes once, also the one that a run ended with.
+class BadgesWon{
+public:
+    struct Badge{
+        std::string name;           //  "Boulder Badge"
+        int64_t when = 0;           //  ms since 1970
+    };
+    //  Those won since the last call. "story": last_story_progress(). Not
+    //  the badges from before "since" (another run).
+    std::vector<Badge> take(StoryProgress story, int64_t since);
+private:
+    BadgeWatch m_watch;
+};
 
 //  What a run did, for the summary.
 struct RunTally{

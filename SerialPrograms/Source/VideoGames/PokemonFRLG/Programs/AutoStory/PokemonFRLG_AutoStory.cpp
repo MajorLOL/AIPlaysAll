@@ -1667,7 +1667,6 @@ void AutoStory::run_segment(
             const std::string badge = AIPlaysAll::badge_of_title(label);
             if (!badge.empty() && badge == AIPlaysAll::badge_of_title(segment.title)){
                 AIPlaysAll::story_progress_badge(badge);
-                AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::BADGE, badge + " Badge");
             }
         }
         if (step.type != StepType::WALK && step.type != StepType::WAIT){
