@@ -1958,6 +1958,7 @@ AIPlaysAll's own:
 Not counted in the table above.
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QtFaults.cpp`, `AIPlaysAll_QtFaults.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (`Qt::Desktop` is deprecated)
 - M `3rdParty/FFmpeg-9.0/` (was `3rdParty/FFmpeg-7.1/`)
 

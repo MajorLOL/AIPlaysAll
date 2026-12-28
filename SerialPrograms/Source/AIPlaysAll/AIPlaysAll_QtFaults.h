@@ -3,7 +3,7 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Three faults of Qt 6.12.1, kept away here until Qt's own repair is in. The
+ *  Four faults of Qt 6.12.1, kept away here until Qt's own repair is in. The
  *  first two would close the program. All are repaired in Qt 6.12.2 (planned for
  *  14 January 2027): take this file out when the builds use that version.
  *
@@ -23,6 +23,14 @@
  *      invalid for this operation". Qt only gets to that second question when
  *      the first answer was "no proxy", so that is the answer here too.
  *
+ *    - Windows (QTBUG-151812, also in Qt 6.10.2): the clock of a film goes on
+ *      while the computer sleeps. A film that was playing is far behind when it
+ *      wakes up, and shows its pictures as fast as it can: to its end on a
+ *      computer without sound, and otherwise some 4 seconds ahead, where it
+ *      stands still until the sound is there too. Qt 6.12.2 has a clock that
+ *      stops during the sleep; here the film goes back to where it was, which
+ *      starts its clock again.
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_QtFaults_H
@@ -32,12 +40,20 @@
 struct _EXCEPTION_POINTERS;
 #endif
 
+class QMediaPlayer;
+
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 
 
 //  Before the QApplication is made: what has to be set for it.
 void work_around_qt_faults();
+
+
+//  Before the film plays: after a sleep of the computer it goes on where it was.
+//  Only Windows needs it, and only the films of the setup: the intro ends by
+//  itself when it takes too long.
+void keep_film_in_time(QMediaPlayer& player);
 
 
 #if defined(_WIN32)
