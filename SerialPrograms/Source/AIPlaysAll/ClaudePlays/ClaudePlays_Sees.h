@@ -19,7 +19,8 @@
  *  used here only when it was held to stored pictures of its game: the ones it
  *  has to recognize, and every other picture of that game in the test
  *  repository, on which it has to stay silent (ClaudePlays_Sees_Tests.cpp).
- *  The other games' readers have too few stored pictures for that.
+ *  Ruby, Sapphire and Emerald have readers too, but those were held to drawn
+ *  screens only: there are too few stored pictures of these games.
  *
  */
 
