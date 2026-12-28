@@ -13,6 +13,11 @@
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoVivillon.h"
 
+#ifdef _MSC_VER
+//  "inherits via dominance": that is what the pretend game is for (see AIPlaysAll_PokemonGoStory.h).
+#pragma warning(disable: 4250)
+#endif
+
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace PokemonGo{
