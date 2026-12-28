@@ -36,6 +36,7 @@
 #include "ClaudePlays_EasyStart.h"
 #include "ClaudePlays_Engine.h"
 #include "ClaudePlays_External.h"
+#include "ClaudePlays_GameRules.h"
 #include "ClaudePlays_Games.h"
 #include "ClaudePlays_KeyboardTakeover.h"
 #include "ClaudePlays_Orders.h"
@@ -147,6 +148,9 @@ private:
     FloatingPointOption MAX_COST;
     EnumDropdownOption<Picture> PICTURE;
     BooleanCheckBoxOption ALLOW_SAVE;
+    //  Only shown for a game whose words the program knows
+    //  (ClaudePlays_GameRules.h): what the AI may not do there.
+    GameRulesOption RULES;
     BooleanCheckBoxOption ALLOW_HOME;
     //  Only shown for the games of the built-in mGBA: what an emulator can do
     //  and a console cannot (ClaudePlays_Emulator.h).

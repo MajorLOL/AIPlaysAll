@@ -21,6 +21,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_Expert.h"
+#include "ClaudePlays_ScarletViolet.h"
 #include "ClaudePlays_ScreenExperts.h"
 #include "GameBoy/ClaudePlays_GoldSilverCrystal.h"
 #include "GameBoy/ClaudePlays_LinksAwakening.h"
@@ -59,6 +60,7 @@ struct ScreenExpert{
 const ScreenExpert SCREEN_EXPERTS[] = {
     {GameId::SUIKA_GAME, &make_suika_expert},
     {GameId::BALATRO, &make_balatro_expert},
+    {GameId::SCARLET_VIOLET, &make_scarlet_violet_expert},
 };
 
 }   //  namespace

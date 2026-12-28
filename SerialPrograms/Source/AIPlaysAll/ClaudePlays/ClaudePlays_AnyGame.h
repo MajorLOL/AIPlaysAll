@@ -49,6 +49,13 @@
 namespace PokemonAutomation{
 
 class ImageViewRGB32;
+struct ProgramInfo;
+class VideoStream;
+enum class Language;
+template <typename ControllerType> class ControllerContext;
+namespace NintendoSwitch{
+    class ProController;
+}
 
 namespace AIPlaysAll{
 namespace ClaudePlays{
@@ -142,6 +149,17 @@ struct PadInput{
 };
 
 
+//  What the routines of a game's other programs work with, on a console with a
+//  Pro Controller (PlayConsole::run_routine()).
+struct RoutineTools{
+    const ProgramInfo& info;
+    VideoStream& stream;
+    ControllerContext<NintendoSwitch::ProController>& context;
+    //  Of the text on the screen.
+    Language language;
+};
+
+
 //  The console of a session.
 class PlayConsole{
 public:
@@ -190,6 +208,21 @@ public:
     virtual bool can_save() const{ return false; }
     //  Saves the game with it, and says what came of it.
     virtual PlayResult save_game(){ return PlayResult(); }
+
+    //  Runs "routine", which works the controller by itself and watches the
+    //  screen: a battle, a flight (ClaudePlays_ScarletViolet.h). It is stopped
+    //  after "limit". A routine that gives up, or that takes too long, is an
+    //  error result that says so. Here: this console has none.
+    virtual PlayResult run_routine(
+        std::chrono::milliseconds limit, const std::function<PlayResult(RoutineTools&)>& routine
+    );
+
+    //  What the AI may not do in this game (ClaudePlays_GameRules.h). Whether
+    //  the screen has to be read before "button" is pressed, and then why it
+    //  may not be pressed on the screen as it is now, as the end of "because
+    //  ..." (empty: it may).
+    virtual bool checks_button(const std::string& button) const{ (void)button; return false; }
+    virtual std::string why_not(const std::string& button){ (void)button; return std::string(); }
 
     //  Runs "action" (presses, holds, waits, looks) so that the player can
     //  stop it by taking the controller (ClaudePlays_Takeover.h). False
@@ -271,6 +304,9 @@ struct AnyGameOptions{
     //  The AI may take its last actions back: before each of them the program
     //  keeps the place (PlayConsole::can_go_back()).
     bool go_back = false;
+    //  What the AI may not do, as lines of its instructions
+    //  (game_rule_instructions()). Empty: nothing in particular.
+    std::string rules;
     //  How presses are played on the console, and how late its picture
     //  comes (ClaudePlays_Consoles.h).
     InputTiming timing;
