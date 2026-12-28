@@ -328,7 +328,7 @@ private:
 };
 
 
-//  Any phone of AIPlaysAll_PhoneGame.h, for the tests.
+//  Any phone of AIPlaysAll_PhoneGame.h (make_phone_play_game()).
 class HostConsole : public TouchConsole{
 public:
     explicit HostConsole(PhoneGame::Host& phone)
@@ -627,7 +627,7 @@ AnyGameOptions game_options(bool large){
 }
 
 
-//  A game on a phone of the tests, with all that it needs.
+//  A game on any phone, with all that it needs.
 class HostGame : public Game{
 public:
     HostGame(

@@ -123,7 +123,8 @@ std::unique_ptr<PanelDescriptor> make_phone_play(const PhonePreset& preset);
 std::string phone_play_goal(const PlayTopic* topic, const std::string& written);
 
 //  The game as the AI plays it, on any phone: for the tests, with a phone that is
-//  only made up (AIPlaysAll_PhoneGamePretend.h).
+//  only made up (AIPlaysAll_PhoneGamePretend.h), and for a program of the game that
+//  has an AI play a part of it.
 std::unique_ptr<ClaudePlays::Game> make_phone_play_game(
     Logger& logger, PhoneGame::Host& phone, const PhonePreset& preset, const PlayTopic* topic, const PhoneRules& rules
 );

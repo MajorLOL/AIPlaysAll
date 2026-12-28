@@ -10,16 +10,22 @@
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Options/EditableTableOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
+#include "Common/Cpp/Options/FloatingPointOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/TextEditOption.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/Notifications/EventNotificationsTable.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "CommonTools/Options/StringSelectOption.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_ArknightsAI.h"
 #include "AIPlaysAll_ArknightsBattle.h"
 #include "AIPlaysAll_ArknightsOperators.h"
 #include "AIPlaysAll_ArknightsProgram.h"
+#include "AIPlaysAll_ArknightsStrategies.h"
 #include "AIPlaysAll_ArknightsWorkshop.h"
 #include "AIPlaysAll_Arknights.h"
 
@@ -444,6 +450,173 @@ private:
 };
 
 
+//  ---- Integrated Strategies: a start with 2 Plans
+
+enum class FloorsBy{
+    PLAYER,
+    AI,
+};
+
+class StartWithPlans : public ArknightsProgram{
+public:
+    StartWithPlans()
+        : ArknightsProgram(
+            "<b>What it does:</b> looks for a run of Integrated Strategies, <b>Sarkaz's Furnaceside Fables</b>, that begins with the "
+            "support reward \"Ready your mind\" (Gain 2 Plans). It begins a run, chooses the squad and reads the three rewards. With "
+            "this one among them it takes it and stops: the run is yours.<br>"
+            "<b>Why each try takes a while:</b> the game offers these rewards only when the run before it cleared two floors. So after "
+            "other rewards that run has to reach floor 3 (Ashforged Ruins). There the program gives it up by itself, and begins the next one.<br>"
+            "<b>First</b> open the page of the theme on the phone, with Regular Operations and the difficulty you want. "
+            "<b>A run under way that is on floor 3 or later is given up at once</b>; one before that is played on."
+        )
+        , SQUAD(
+            "<b>Squad:</b><br>For every run. It has to be unlocked.",
+            strategy_squad_database(), LockMode::LOCK_WHILE_RUNNING, "Leader Squad"
+        )
+        , FLOORS_BY(
+            "<b>Who plays the first two floors:</b><br>You: the program only watches the screen meanwhile, touches nothing, and takes over at "
+            "floor 3. An AI: that of the panel \"AI Assistant\", whose service bills you for each request. It is slow and loses "
+            "runs, and nobody has tried yet how far it gets.",
+            {
+                {FloorsBy::PLAYER, "player", "I play them"},
+                {FloorsBy::AI, "ai", "An AI plays them (costs money)"},
+            },
+            LockMode::LOCK_WHILE_RUNNING,
+            FloorsBy::PLAYER
+        )
+        , MOST_RUNS(
+            "<b>Stop after this many runs:</b><br>0: no limit.",
+            LockMode::LOCK_WHILE_RUNNING, 20, 0, 9999
+        )
+        , PAUSE(
+            "<b>Seconds before the next run:</b><br>On the page of the theme, so that you can change the difficulty there: an easy one for "
+            "the two floors, say, and your own for the run you look for. The program does not change it.",
+            LockMode::LOCK_WHILE_RUNNING, 20, 0, 600
+        )
+        , MODEL(
+            "<b>Model:</b><br>(Only when the program's AI plays.) The smallest model is the fastest and by far the "
+            "cheapest, and enough for simple goals. A larger one finds its way better, and costs many times more.",
+            {
+                {ClaudePlays::Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
+                {ClaudePlays::Model::SONNET, "sonnet",   "Claude Sonnet 5.6 (about 20 times the price)"},
+                {ClaudePlays::Model::OPUS,   "opus",     "Claude Opus 5.6 (about 40 times the price)"},
+                {ClaudePlays::Model::FABLE,  "fable",    "Claude Fable 5.2 (about 80 times the price)"},
+            },
+            LockMode::LOCK_WHILE_RUNNING,
+            ClaudePlays::Model::HAIKU
+        )
+        , MAX_ACTIONS(
+            "<b>Stop after actions, for each run:</b><br>(Only when an AI plays.) An action is one thing the AI has the program do: a look, "
+            "a touch, a swipe, a wait.",
+            LockMode::LOCK_WHILE_RUNNING, 600, 1, 100000
+        )
+        , MAX_COST(
+            "<b>Stop at a cost of (US dollars), for all runs together:</b><br>(Only when an AI plays.) Estimated from the public prices; "
+            "the invoice is what counts. 0: no limit.",
+            LockMode::LOCK_WHILE_RUNNING, 2.00, 0, 1000
+        )
+        , NOTIFICATION_FOUND("2 Plans found", true, true)
+        , NOTIFICATION_YOUR_TURN("Your turn", true, false)
+        , NOTIFICATIONS({
+            &NOTIFICATION_FOUND,
+            &NOTIFICATION_YOUR_TURN,
+            &NOTIFICATION_PROGRAM_FINISH,
+            &NOTIFICATION_ERROR_FATAL,
+        })
+    {
+        PA_ADD_OPTION(SQUAD);
+        PA_ADD_OPTION(FLOORS_BY);
+        PA_ADD_OPTION(MOST_RUNS);
+        PA_ADD_OPTION(PAUSE);
+        PA_ADD_OPTION(MODEL);
+        PA_ADD_OPTION(MAX_ACTIONS);
+        PA_ADD_OPTION(MAX_COST);
+        PA_ADD_OPTION(DOWNLOAD);
+        PA_ADD_OPTION(NOTIFICATIONS);
+    }
+
+    virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
+        const bool ai = FLOORS_BY == FloorsBy::AI;
+        if (ai){
+            const std::string unavailable = ClaudePlays::PlaySession::why_unavailable(scope);
+            if (!unavailable.empty()){
+                throw UserSetupError(env.logger(), unavailable);
+            }
+        }
+        play(env, scope, [&](Host& phone, ArknightsPlayer& player){
+            PlansOptions options;
+            options.squad = SQUAD.slug();
+            options.most_runs = (int)MOST_RUNS;
+            options.pause_seconds = (int)PAUSE;
+            options.your_turn = [&](const QString& what){
+                send_program_notification(env, NOTIFICATION_YOUR_TURN, COLOR_PURPLE, "Your turn", {{"Arknights:", what.toStdString()}}, "");
+            };
+            double spent = 0;
+            if (ai){
+                options.play_two_floors = [&]{ let_ai_play(env, scope, phone, spent); };
+            }
+            const PlansResult result = player.look_for_plans(options);
+            if (result.found){
+                const std::string what = result.chosen
+                    ? "The run on the phone begins with 2 Plans: go on with it yourself."
+                    : "\"Ready your mind\" (2 Plans) is on the phone: choose it yourself, and go on with that run.";
+                env.log(what, COLOR_GREEN);
+                send_program_notification(env, NOTIFICATION_FOUND, COLOR_GREEN, "2 Plans found", {{"Arknights:", what}}, "");
+            }else{
+                phone.log(
+                    QString("No start with 2 Plans. Runs: %1, with rewards to choose from: %2.").arg(result.runs).arg(result.looked),
+                    COLOR_ORANGE
+                );
+            }
+        });
+        send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    }
+
+private:
+    void let_ai_play(ProgramEnvironment& env, CancellableScope& scope, Host& phone, double& spent) const{
+        const double most = MAX_COST;
+        ClaudePlays::Limits limits;
+        limits.max_actions = (uint64_t)(uint32_t)MAX_ACTIONS;
+        limits.max_cost = most > 0 ? most - spent : 0;
+        if (most > 0 && limits.max_cost <= 0){
+            throw GameStopped{"The AI has cost what it may. The run is still there: play it on yourself, or raise the limit."};
+        }
+        const ClaudePlays::Model model = MODEL;
+        const std::unique_ptr<ClaudePlays::Game> game = make_two_floors_game(env.logger(), phone);
+        TwoFloorsHost host(phone, scope);
+        ClaudePlays::PlaySession session(ClaudePlays::make_setup(*game, model));
+        env.log(
+            "The AI plays the first two floors: " + ClaudePlays::PlaySession::who_answers(scope, ClaudePlays::model_id(model)) + ", at most "
+                + std::to_string(limits.max_actions) + " actions"
+                + (limits.max_cost > 0 ? ", at most about " + ClaudePlays::money(limits.max_cost) : std::string(", no cost limit")) + ".",
+            COLOR_BLUE
+        );
+        const ClaudePlays::Ending ending = ClaudePlays::play(host, *game, session, TWO_FLOORS_GOAL, limits);
+        spent += ending.usage.for_budget(limits.max_cost);
+        if (ending.failed){
+            throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
+        }
+        env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+        if (host.look() == TwoFloorsHost::Run::UNDER_WAY){
+            throw GameStopped{
+                "The AI stopped before floor 3. The run is still there: play it on yourself, or press Start again. " + QString::fromStdString(ending.words)
+            };
+        }
+    }
+
+    StringSelectOption SQUAD;
+    EnumDropdownOption<FloorsBy> FLOORS_BY;
+    SimpleIntegerOption<uint32_t> MOST_RUNS;
+    SimpleIntegerOption<uint32_t> PAUSE;
+    EnumDropdownOption<ClaudePlays::Model> MODEL;
+    SimpleIntegerOption<uint32_t> MAX_ACTIONS;
+    FloatingPointOption MAX_COST;
+    EventNotificationOption NOTIFICATION_FOUND;
+    EventNotificationOption NOTIFICATION_YOUR_TURN;
+    EventNotificationsOption NOTIFICATIONS;
+};
+
+
 }   //  namespace
 
 
@@ -480,6 +653,11 @@ std::vector<PanelEntry> ArknightsList::make_panels() const{
         "AIPlaysAll:ArknightsOperatorList", "Operator List",
         "Writes down the operators you have, in a file on this computer.",
         make<WriteOperatorList>
+    ));
+    ret.emplace_back(std::make_unique<ArknightsDescriptor>(
+        "AIPlaysAll:ArknightsStartWithPlans", "Start with 2 Plans",
+        "Integrated Strategies, Sarkaz's Furnaceside Fables: begins runs until one starts with 2 Plans. Two floors of each run are played by you or an AI.",
+        make<StartWithPlans>
     ));
     ret.emplace_back(Android::make_phone_play(ai_preset()));
     return ret;

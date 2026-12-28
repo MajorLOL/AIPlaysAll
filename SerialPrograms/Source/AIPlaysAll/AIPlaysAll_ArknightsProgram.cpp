@@ -30,6 +30,7 @@ ArknightsStats::ArknightsStats()
     , potions(m_stats["Potions"])
     , crafted(m_stats["Crafted"])
     , operators(m_stats["Operators"])
+    , starts(m_stats["Starts"])
 {
     m_display_order.emplace_back("Battles");
     m_display_order.emplace_back("Lost", HIDDEN_IF_ZERO);
@@ -39,6 +40,7 @@ ArknightsStats::ArknightsStats()
     m_display_order.emplace_back("Potions", HIDDEN_IF_ZERO);
     m_display_order.emplace_back("Crafted", HIDDEN_IF_ZERO);
     m_display_order.emplace_back("Operators", HIDDEN_IF_ZERO);
+    m_display_order.emplace_back("Starts", HIDDEN_IF_ZERO);
 }
 
 
@@ -78,6 +80,7 @@ void count(ProgramEnvironment& env, Event event){
     case Event::POTION:         stats.potions++;    break;
     case Event::CRAFTED:        stats.crafted++;    break;
     case Event::OPERATOR:       stats.operators++;  break;
+    case Event::START_SEEN:     stats.starts++;     break;
     case Event::STILL_BUSY:
         //  A battle takes minutes: not stuck.
         note_run_progress();

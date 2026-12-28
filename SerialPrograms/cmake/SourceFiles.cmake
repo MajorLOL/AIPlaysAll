@@ -1795,6 +1795,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h
     Source/AIPlaysAll/AIPlaysAll_ArknightsScript.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsScript.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsStrategies.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsStrategies.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsStrategiesCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.h
     Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshopCheck.cpp

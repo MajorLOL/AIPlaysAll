@@ -570,6 +570,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/Resources/tutorial-pico.mp4`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/widgets.qss`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/arknights-maps.txt`, `Resources/lang/*/arknights-ai.json`, `arknights-operators.json`, `arknights-script.json`, `arknights-workshop.json`, `discord-live-log.json`, `endfield.json`, `phone-game-window.json`, `docs/ARKNIGHTS-SCRIPTS.md` (27 December 2026)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/arknights-plans.json` (28 December 2026)
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/Arknights-Tile-Pos-MIT.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/TutorialFilms.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Tools/make_films.sh`
@@ -1901,6 +1902,9 @@ AIPlaysAll's own:
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsProgram.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsScript.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsScript.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsStrategies.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsStrategies.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsStrategiesCheck.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshop.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsWorkshopCheck.cpp`

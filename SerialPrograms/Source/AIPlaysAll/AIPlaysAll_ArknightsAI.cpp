@@ -9,6 +9,7 @@
  *
  */
 
+#include <algorithm>
 #include <QImage>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
@@ -16,6 +17,7 @@
 #include "AIPlaysAll_ArknightsBattleTools.h"
 #include "AIPlaysAll_ArknightsPlay.h"
 #include "AIPlaysAll_ArknightsProgram.h"
+#include "AIPlaysAll_ArknightsStrategies.h"
 #include "AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll_ArknightsAI.h"
 
@@ -321,6 +323,76 @@ const PhonePreset& ai_preset(){
     static const PhonePreset preset = make_preset();
     return preset;
 }
+
+
+//  ---- A run past its first two floors
+
+const char* const TWO_FLOORS_GOAL =
+    "Get the run of Sarkaz's Furnaceside Fables that is on the screen past its first two floors, Furnace Origin and Wrought "
+    "Ironroots. The goal is reached as soon as the map of floor 3, Ashforged Ruins, is there (the name of the floor is in the "
+    "middle at the top); the program ends the session then. Nothing after that counts, so save nothing for later: spend the "
+    "Originium Ingots and the Hope, and take the safest way over the map.\n"
+    "If the run is still at its start, finish that: choose the reward, the recruitment set and the operators that help most to "
+    "survive. On the page of the theme touch Continue, and never Abandon.\n"
+    "When the run is lost, touch through its results until the page of the theme is back, and call done with reached false. Do not begin "
+    "another run: the program does that.";
+
+std::unique_ptr<ClaudePlays::Game> make_two_floors_game(Logger& logger, PhoneGame::Host& phone){
+    const std::vector<PlayTopic>& topics = ai_preset().topics;
+    const auto topic = std::find_if(topics.begin(), topics.end(), [](const PlayTopic& one){
+        return std::string(one.slug) == "integrated-strategies";
+    });
+    return make_phone_play_game(logger, phone, ai_preset(), topic == topics.end() ? nullptr : &*topic, PhoneRules::all(false));
+}
+
+TwoFloorsHost::TwoFloorsHost(PhoneGame::Host& phone, CancellableScope& scope)
+    : m_phone(phone)
+    , m_scope(scope)
+{}
+void TwoFloorsHost::log(const std::string& text, Color color){
+    m_phone.log(QString::fromStdString(text), color);
+}
+void TwoFloorsHost::show(const std::string&, Color){}
+void TwoFloorsHost::count(uint64_t, const ClaudePlays::PlayUsage&){}
+
+TwoFloorsHost::Run TwoFloorsHost::look(){
+    const auto now = [&]{
+        const PhoneGame::Screen screen = m_phone.look();
+        const std::optional<StrategyTheme> theme = strategy_theme(m_phone, screen);
+        if (theme && !theme->under_way){
+            return Run::OVER;
+        }
+        const int floor = theme ? theme->floor.value_or(0) : strategy_floor(screen).value_or(0);
+        return floor > 2 ? Run::PASSED : Run::UNDER_WAY;
+    };
+    //  (Only what two looks agree on ends anything.)
+    const Run first = now();
+    if (first == Run::UNDER_WAY){
+        return first;
+    }
+    m_phone.wait(1000);
+    return now() == first ? first : Run::UNDER_WAY;
+}
+
+std::string TwoFloorsHost::before_done(bool, uint64_t){
+    if (look() != Run::UNDER_WAY || ++m_sent_back > 3){
+        return std::string();
+    }
+    return
+        "The program sees neither the map of floor 3 (Ashforged Ruins) nor the page of the theme without a run. If the run goes on, play "
+        "on. If it is over, touch through its results until the page of the theme is back. Then call done again.";
+}
+
+std::string TwoFloorsHost::after_action(uint64_t actions, bool& reached){
+    //  (A look takes a second or more on a phone: not after every action.)
+    if (actions % 4 != 0){
+        return std::string();
+    }
+    const Run run = look();
+    reached = run == Run::PASSED;
+    return run == Run::PASSED ? "The run is on floor 3." : run == Run::OVER ? "The run is over before floor 3." : std::string();
+}
+
 
 void add_tests_ArknightsAI(UnitTestDatabase& database){
     database.add<Test_ArknightsAI>();
