@@ -3056,6 +3056,13 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallengeSession.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallengeSession.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge_Data.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineFarmer.cpp

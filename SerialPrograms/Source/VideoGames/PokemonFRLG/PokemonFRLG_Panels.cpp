@@ -26,6 +26,7 @@
 #include "Programs/Farming/PokemonFRLG_EvTrainer.h"
 #include "Programs/Farming/PokemonFRLG_LevelTrainer.h"
 #include "Programs/Farming/PokemonFRLG_VsSeekerTrainer.h"
+#include "Programs/Farming/PokemonFRLG_OakChallenge.h"
 #include "Programs/ShinyHunting/PokemonFRLG_GiftReset.h"
 #include "Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h"
 #include "Programs/ShinyHunting/PokemonFRLG_LegendaryReset.h"
@@ -96,6 +97,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<LevelTrainer>());
     //  AIPlaysAll: the same trainers again and again, for money and levels.
     ret.emplace_back(make_SingleSwitchProgram<VsSeekerTrainer>());
+    //  AIPlaysAll: before Brock, every Pokemon that can be had by then.
+    ret.emplace_back(make_SingleSwitchProgram<OakChallenge>());
     ret.emplace_back(make_SingleSwitchProgram<EggBreeder>());
     ret.emplace_back(make_SingleSwitchProgram<BoxNamer>());
     ret.emplace_back(make_SingleSwitchProgram<InputTimingTest>());

@@ -20,6 +20,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge_Data.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
@@ -35,6 +36,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge_Data.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
@@ -143,6 +145,14 @@ jobs:
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" gen-maps --decomp pokefirered --out maps.h
           cmp maps.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h
+
+      - name: The walks of the Professor Oak Challenge
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" gen-oak-challenge --decomp pokefirered --out oak.h
+          cmp oak.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_OakChallenge_Data.h
 
       - name: Emerald
         shell: bash

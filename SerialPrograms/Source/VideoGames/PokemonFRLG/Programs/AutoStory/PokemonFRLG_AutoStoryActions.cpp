@@ -3259,7 +3259,7 @@ void grind_front(
 
 void story_grind(
     StoryRuntime& rt, const StoryScript& script, const StoryStep& step,
-    int extra_levels
+    int extra_levels, uint64_t most_battles
 ){
     if (story_training(step, rt.short_story, rt.x_items, birds_count(rt)).skip){
         const bool by_short = story_training(step, rt.short_story, rt.x_items).skip;
@@ -3282,7 +3282,7 @@ void story_grind(
     if (slot == 0){
         //  The lead trains: make sure it is the starter.
         story_check_lead(rt);
-        grind_front(rt, script, step, extra_levels, false);
+        grind_front(rt, script, step, extra_levels, false, 0, most_battles > 0 ? most_battles : 400);
         return;
     }
     ConsoleHandle& console = rt.console;
@@ -3339,7 +3339,10 @@ void story_grind(
 
     //  ("Short story": LAPRAS trains once, from level 25 to 54, half of it with
     //  half of the experience: some 480 battles.)
-    grind_front(rt, script, step, extra_levels, true, slot - 1, rt.short_story ? 800 : 400);
+    grind_front(
+        rt, script, step, extra_levels, true, slot - 1,
+        most_battles > 0 ? most_battles : rt.short_story ? 800 : 400
+    );
     story_training_over(rt);
     rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
@@ -3630,14 +3633,16 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
 }
 
 
-void story_train_at(StoryRuntime& rt, const StoryScript& script, const StoryStep& place, int level){
+void story_train_at(
+    StoryRuntime& rt, const StoryScript& script, const StoryStep& place, int level, uint64_t most_battles
+){
     StoryStep step = place;
     step.p0 = level;
     step.p2 = -1;                   //  Party slot 1 as it is: no team member.
     step.p3 = 0;
     step.p4 = place.p4 & 0xff;      //  The grass line only: no Rare Candies.
     step.text = "";
-    grind_front(rt, script, step, 0, false);
+    grind_front(rt, script, step, 0, false, 0, most_battles > 0 ? most_battles : 400);
 }
 
 
@@ -4654,12 +4659,14 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
                 console.log(label + ": a shiny Pokemon is caught: back to the nurse to save it.", COLOR_BLUE);
                 break;
             }
-            if (collect && !safari && any_looked_for() &&
-                (rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35))
+            if ((collect || rt.standalone) && !safari && any_looked_for() &&
+                (rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < (rt.standalone ? 0.5 : 0.35)))
             ){
                 //  Catching at full HP lets the wild Pokemon hit back (Cerulean
                 //  Cave: level 46 to 67). The visit ends at the nurse; the next
-                //  visit of the place goes on with what is still wanted.
+                //  visit of the place goes on with what is still wanted. (Not in a
+                //  run of the story: the Professor Oak Challenge, a starter at
+                //  level 8 or 9, alone in the party at first.)
                 console.log(
                     label + ": the lead is " + (rt.lead_fainted ? std::string("fainted") :
                         "at " + std::to_string((int)(rt.memory.player_hp * 100 + 0.5)) + "% HP") +
