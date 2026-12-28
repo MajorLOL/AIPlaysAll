@@ -5,12 +5,12 @@ as `ffmpeg ... -x264-params aud=1 -f h264` writes it). Instead of the relay of s
 
     python fake_h264.py <file.h264>
 
-First the codec header (b"h264", width, height), then the SPS and PPS as a config packet (bit 63), then each
-picture as a packet (bit 62 on a key frame), again and again from the start.
+First the codec (b"h264"), then that a video starts (12 bytes: bit 63, width, height), then the SPS and PPS as a
+config packet (bit 62), then each picture as a packet (bit 61 on a key frame), again and again from the start.
 
 FAKE_H264_DELAY     seconds between the pictures (0.033)
 FAKE_H264_LOOPS     how often the file is sent (0: go on)
-FAKE_H264_SIZE      "WxH" of the codec header (432x540)
+FAKE_H264_SIZE      "WxH" that the video says it is (432x540)
 FAKE_H264_FAIL      say this on the error output and end at once
 FAKE_H264_LOG       a line is added to this file each time it starts
 """
@@ -20,8 +20,14 @@ import struct
 import sys
 import time
 
-CONFIG = 1 << 63
-KEY = 1 << 62
+SESSION = 1 << 31               #  (of the first 32 bits)
+CONFIG = 1 << 62
+KEY = 1 << 61
+
+
+def start_of_video(width, height):
+    """What scrcpy's server sends before the packets: the codec, and that a video of this size starts."""
+    return b"h264" + struct.pack(">III", SESSION, width, height)
 
 
 def nal_units(data):
@@ -82,7 +88,7 @@ def main(argv):
     delay = float(os.environ.get("FAKE_H264_DELAY", "0.033"))
     loops = int(os.environ.get("FAKE_H264_LOOPS", "0"))
     out = sys.stdout.buffer
-    out.write(b"h264" + struct.pack(">II", width, height))
+    out.write(start_of_video(width, height))
     pts = 0
     loop = 0
     #  Paced by the clock, not by the sleeps: a sleep can take longer than asked (macOS in CI, 12 December 2026:

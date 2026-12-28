@@ -116,11 +116,11 @@ def scrcpy_server(folder, args):
             import fake_h264
             with open(os.environ["FAKE_SCRCPY_H264"], "rb") as handle:
                 stream = fake_h264.packets(handle.read())
-            connection.sendall(b"h264" + struct.pack(">II", 432, 540))
+            connection.sendall(fake_h264.start_of_video(432, 540))
             pts = 0
             while True:
                 for config, key, data in stream:
-                    flags = (1 << 63) if config else (pts | ((1 << 62) if key else 0))
+                    flags = fake_h264.CONFIG if config else (pts | (fake_h264.KEY if key else 0))
                     connection.sendall(struct.pack(">QI", flags, len(data)) + data)
                     if not config:
                         pts += 33333

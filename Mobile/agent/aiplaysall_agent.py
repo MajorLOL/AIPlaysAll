@@ -123,7 +123,7 @@ VIDEO_FIRST_PICTURE_SECONDS = 12
 VIDEO_REPEAT_SECONDS = 1.0  #  a screen that does not change gives no new picture: the last one is sent again
 VIDEO_SCRCPY_TRIES = 2      #  runs of scrcpy's server without a picture before the pipeline goes back to screenrecord
 
-#  scrcpy's server as the live picture (--video-source scrcpy): the server of scrcpy 2.0 or newer, the same file
+#  scrcpy's server as the live picture (--video-source scrcpy): the server of scrcpy 4.0 or newer, the same file
 #  and version as its release (scrcpy-server-vX.Y), pushed to the phone and started there with app_process. It
 #  gives H.264 without the 180 s limit of `screenrecord` and with less delay; the agent reads it over an adb
 #  forward and gives it to ffmpeg as screenrecord's video. No window and no control: the touches stay `input`.
@@ -140,7 +140,7 @@ H264_FPS = (1, 60, 60)              #  lowest, highest, default: scrcpy's max_fp
 H264_SIZE = (200, 2400, 1360)       #  the longest side of the video (scrcpy's max_size)
 H264_BIT_RATE = 8000000
 H264_FIRST_SECONDS = 12             #  how long the first bytes may take (the server starts on the phone)
-H264_FORMAT = "scrcpy;codec=h264;meta=codec,frame"
+H264_FORMAT = "scrcpy;codec=h264;meta=codec,session,frame"
 
 #  The touches through scrcpy's server (agent 0.6.0): one server with control only stays on the phone, and a tap is a
 #  few bytes on its socket, put in by the server as the touches of scrcpy itself (InputManager, as `input` does it),
@@ -405,7 +405,7 @@ def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False, 
     if framed:
         args = ["CLASSPATH=" + SCRCPY_DEVICE_PATH, "app_process", "/", "com.genymobile.scrcpy.Server", version,
                 "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
-                "cleanup=false", "send_device_meta=false", "send_codec_meta=true", "send_frame_meta=true",
+                "cleanup=false", "send_device_meta=false", "send_stream_meta=true", "send_frame_meta=true",
                 "send_dummy_byte=true", "video_codec=h264", "video_bit_rate=%d" % H264_BIT_RATE,
                 "max_size=%d" % max_size, "max_fps=%d" % fps]
     else:
@@ -413,8 +413,6 @@ def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False, 
                 "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
                 "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
                 "video_bit_rate=%d" % SCRCPY_BIT_RATE, "max_size=%d" % max_size, "max_fps=%d" % fps]
-    #  Real-time priority for the phone's encoder, and each picture as soon as it has it (scrcpy asks both itself since 4.0).
-    args.append("video_codec_options=priority=0,latency=1")
     if display:
         args.append("display_id=%d" % int(display))
     return args
@@ -463,7 +461,7 @@ def scrcpy_relay(adb, server_file, version, max_size, fps, display=None, out=Non
     `audio`: the sound of the phone (raw PCM) in place of the video."""
     out = out if out is not None else sys.stdout.buffer
     if not SCRCPY_VERSION.match(str(version)):
-        print("the version of scrcpy's server must be like 3.3.1, not %r" % version, file=sys.stderr)
+        print("the version of scrcpy's server must be like 5.2, not %r" % version, file=sys.stderr)
         return 1
     if not os.path.isfile(server_file):
         print("scrcpy's server is not at %s (--scrcpy-server)" % server_file, file=sys.stderr)
@@ -2166,11 +2164,11 @@ def main(argv=None):
     parser.add_argument("--video-cmd", default=None, help="a program that writes JPEG pictures to its output, in place of screenrecord and ffmpeg (for tests)")
     parser.add_argument("--video-arg", action="append", default=[], help="an argument of --video-cmd")
     parser.add_argument("--video-source", choices=("auto", "screenrecord", "scrcpy"), default="auto",
-                        help="where the live picture comes from: Android's screenrecord, or scrcpy's server (2.0 or newer: quicker, "
+                        help="where the live picture comes from: Android's screenrecord, or scrcpy's server (4.0 or newer: quicker, "
                              "no 3-minute limit, the phone makes it small). auto (the default): scrcpy's server when it is there "
                              "(--scrcpy-server and --scrcpy-version), with screenrecord when it fails")
     parser.add_argument("--scrcpy-server", default=SCRCPY_SERVER_FILE, help="the file scrcpy-server of the scrcpy release")
-    parser.add_argument("--scrcpy-version", default=None, help="the version of that file, like 3.3.1 (it must be exact)")
+    parser.add_argument("--scrcpy-version", default=None, help="the version of that file, like 5.2 (it must be exact)")
     parser.add_argument("--scrcpy-relay", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--relay-audio", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--relay-framed", action="store_true", help=argparse.SUPPRESS)
@@ -2206,7 +2204,7 @@ def main(argv=None):
     scrcpy = sound if args.video_source == "auto" else None
     if args.video_source == "scrcpy":
         if not args.scrcpy_version or not SCRCPY_VERSION.match(args.scrcpy_version):
-            parser.error("--video-source scrcpy needs --scrcpy-version, the exact version of the server file (like 3.3.1)")
+            parser.error("--video-source scrcpy needs --scrcpy-version, the exact version of the server file (like 5.2)")
         if not os.path.isfile(args.scrcpy_server):
             parser.error("scrcpy's server is not at %s (--scrcpy-server)" % args.scrcpy_server)
         scrcpy = (args.scrcpy_server, args.scrcpy_version)

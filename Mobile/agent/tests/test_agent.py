@@ -840,7 +840,7 @@ class VideoTest(unittest.TestCase):
         #  tried VIDEO_SCRCPY_TRIES times, then screenrecord gives the picture.
         running = Running()
         running.phone.video.command = None
-        running.phone.video.scrcpy = ("/no/such/scrcpy-server", "3.3.3")
+        running.phone.video.scrcpy = ("/no/such/scrcpy-server", "5.2")
         self.addCleanup(running.close)
         self.assertEqual(running.phone.video.source, "scrcpy")
         watching = running.watch("?fps=8&width=135")
@@ -877,9 +877,9 @@ class ScrcpyTest(unittest.TestCase):
     server and passes its video on (with a made-up adb and a made-up server on a local port)."""
 
     def test_the_server_gets_a_raw_stream_with_the_dummy_byte(self):
-        args = agent.scrcpy_server_args("3.3.1", 0x1234abcd, 1760, 10, display="2")
+        args = agent.scrcpy_server_args("5.2", 0x1234abcd, 1760, 10, display="2")
         self.assertEqual(args[:5], ["CLASSPATH=" + agent.SCRCPY_DEVICE_PATH, "app_process", "/",
-                                    "com.genymobile.scrcpy.Server", "3.3.1"])
+                                    "com.genymobile.scrcpy.Server", "5.2"])
         self.assertIn("scid=1234abcd", args)
         self.assertIn("display_id=2", args)
         for wanted in ("tunnel_forward=true", "audio=false", "control=false", "video_codec=h264",
@@ -890,11 +890,11 @@ class ScrcpyTest(unittest.TestCase):
         self.assertEqual(agent.scrcpy_socket_name(0x1234abcd), "scrcpy_1234abcd")
 
     def test_the_pipeline_starts_the_relay_in_place_of_screenrecord(self):
-        pipeline = agent.VideoPipeline(agent.Adb(["adb", "-H", "host"], serial="R5"), "3", scrcpy=("/tmp/server", "3.3.1"))
+        pipeline = agent.VideoPipeline(agent.Adb(["adb", "-H", "host"], serial="R5"), "3", scrcpy=("/tmp/server", "5.2"))
         relay, decode = pipeline._commands(10, 704)
         self.assertNotIn("screenrecord", relay)
         self.assertIn("--scrcpy-relay", relay)
-        self.assertEqual(relay[relay.index("--scrcpy-version") + 1], "3.3.1")
+        self.assertEqual(relay[relay.index("--scrcpy-version") + 1], "5.2")
         self.assertEqual(relay[relay.index("--relay-size") + 1], "1760")
         self.assertIn("--adb-arg=-H", relay)
         self.assertEqual(relay[relay.index("--serial") + 1], "R5")
@@ -936,18 +936,18 @@ class ScrcpyTest(unittest.TestCase):
                 "time.sleep(3) if 'shell' in sys.argv else None\n") % calls
         adb = agent.Adb([sys.executable, "-c", fake])
         out = io.BytesIO()
-        self.assertEqual(agent.scrcpy_relay(adb, server_file, "3.3.1", 1760, 10, out=out, port=port, connect_seconds=5), 0)
+        self.assertEqual(agent.scrcpy_relay(adb, server_file, "5.2", 1760, 10, out=out, port=port, connect_seconds=5), 0)
         self.assertEqual(out.getvalue(), b"H264" * 1000, "the dummy byte is not part of the video")
         with open(calls) as f:
             lines = f.read().splitlines()
         self.assertTrue(lines[0].startswith("push " + server_file + " " + agent.SCRCPY_DEVICE_PATH))
         self.assertRegex(lines[1], r"^forward tcp:%d localabstract:scrcpy_[0-9a-f]{8}$" % port)
-        self.assertIn("com.genymobile.scrcpy.Server 3.3.1", lines[2])
+        self.assertIn("com.genymobile.scrcpy.Server 5.2", lines[2])
         self.assertEqual(lines[-1], "forward --remove tcp:%d" % port, "the forward is taken away again")
 
     def test_the_relay_says_what_is_missing(self):
         out = io.BytesIO()
-        self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "3.3.1", 1760, 10, out=out), 1)
+        self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "5.2", 1760, 10, out=out), 1)
         self.assertEqual(agent.scrcpy_relay(agent.Adb(), "/no/such/server", "latest", 1760, 10, out=out), 1)
         self.assertEqual(out.getvalue(), b"")
 
@@ -1041,7 +1041,7 @@ class FingerTest(unittest.TestCase):
 
             def close(self):
                 self.s.close()
-        finger = agent.Finger(FakeAdb(), ("/tmp/server", "3.3.3"), connect=lambda port, deadline, alive=None: Wrapped(here),
+        finger = agent.Finger(FakeAdb(), ("/tmp/server", "5.2"), connect=lambda port, deadline, alive=None: Wrapped(here),
                               sleep=lambda s: None)
         answer = finger.gesture([["DOWN", 884, 1500], ["MOVE", 884, 900, 16], ["UP", 884, 900]], 1768, 2208)
         self.assertEqual(answer, {"reports": 4})
@@ -1057,8 +1057,8 @@ class FingerTest(unittest.TestCase):
         self.assertEqual(len(sent) - len(create), 4 * (5 + 5))
         self.assertEqual(commands[0][0], "push")
         self.assertEqual(commands[1][0], "forward")
-        self.assertIn("control=true", agent.finger_server_args("3.3.3", 1))
-        self.assertIn("video=false", agent.finger_server_args("3.3.3", 1))
+        self.assertIn("control=true", agent.finger_server_args("5.2", 1))
+        self.assertIn("video=false", agent.finger_server_args("5.2", 1))
         self.assertEqual(commands[-1][:2], ("forward", "--remove"))
 
 
@@ -1082,17 +1082,17 @@ class AudioTest(unittest.TestCase):
         return response
 
     def test_the_server_gets_the_sound_only_as_raw_pcm(self):
-        args = agent.scrcpy_server_args("3.3.3", 0x1234abcd, 1760, 10, audio=True)
+        args = agent.scrcpy_server_args("5.2", 0x1234abcd, 1760, 10, audio=True)
         for wanted in ("video=false", "audio=true", "audio_codec=raw", "control=false", "tunnel_forward=true"):
             self.assertIn(wanted, args)
         self.assertNotIn("video_codec=h264", args)
         self.assertGreater(args.index("send_dummy_byte=true"), args.index("raw_stream=true"))
 
     def test_the_relay_is_this_agent_with_the_sound(self):
-        relay = agent.AudioRelay(agent.Adb(["adb", "-H", "host"], serial="R5"), ("/tmp/server", "3.3.3")).command_line()
+        relay = agent.AudioRelay(agent.Adb(["adb", "-H", "host"], serial="R5"), ("/tmp/server", "5.2")).command_line()
         self.assertIn("--scrcpy-relay", relay)
         self.assertIn("--relay-audio", relay)
-        self.assertEqual(relay[relay.index("--scrcpy-version") + 1], "3.3.3")
+        self.assertEqual(relay[relay.index("--scrcpy-version") + 1], "5.2")
         self.assertEqual(relay[relay.index("--serial") + 1], "R5")
 
     def test_the_sound_is_passed_on_as_it_comes(self):
@@ -1156,15 +1156,14 @@ class H264Test(unittest.TestCase):
         return response
 
     def test_the_server_sends_its_own_framing(self):
-        args = agent.scrcpy_server_args("3.3.3", 0x1234abcd, 1360, 60, framed=True)
-        for wanted in ("send_codec_meta=true", "send_frame_meta=true", "send_device_meta=false", "video_codec=h264",
-                       "max_size=1360", "max_fps=60", "control=false", "audio=false",
-                       "video_codec_options=priority=0,latency=1"):
+        args = agent.scrcpy_server_args("5.2", 0x1234abcd, 1360, 60, framed=True)
+        for wanted in ("send_stream_meta=true", "send_frame_meta=true", "send_device_meta=false", "video_codec=h264",
+                       "max_size=1360", "max_fps=60", "control=false", "audio=false"):
             self.assertIn(wanted, args)
         self.assertNotIn("raw_stream=true", args)
 
     def test_the_relay_is_this_agent_framed(self):
-        relay = agent.H264Relay(agent.Adb(["adb", "-H", "host"], serial="R5"), ("/tmp/server", "3.3.3"), "2").command_line(60, 1360)
+        relay = agent.H264Relay(agent.Adb(["adb", "-H", "host"], serial="R5"), ("/tmp/server", "5.2"), "2").command_line(60, 1360)
         self.assertIn("--relay-framed", relay)
         self.assertEqual(relay[relay.index("--relay-size") + 1], "1360")
         self.assertEqual(relay[relay.index("--relay-fps") + 1], "60")
@@ -1182,14 +1181,14 @@ class H264Test(unittest.TestCase):
         self.assertEqual(response.getheader("X-Video-Format"), agent.H264_FORMAT)
         data = response.read()
         self.assertEqual(data[:4], b"h264")
-        self.assertEqual(struct.unpack(">II", data[4:12]), (432, 540))
-        at, frames, keys = 12, 0, 0
+        self.assertEqual(struct.unpack(">III", data[4:16]), (1 << 31, 432, 540))
+        at, frames, keys = 16, 0, 0
         while at < len(data):
             flags, length = struct.unpack(">QI", data[at:at + 12])
             at += 12 + length
-            if not flags >> 63:
+            if not flags >> 62:
                 frames += 1
-                keys += (flags >> 62) & 1
+                keys += (flags >> 61) & 1
         self.assertEqual(at, len(data), "whole packets only")
         self.assertEqual((frames, keys), (30, 1))
 
@@ -1270,7 +1269,7 @@ class ScrcpyControlTest(unittest.TestCase):
 
         def connect(port, deadline, alive=None):
             return None if connect_none else self.Wrapped(here, fail_after)
-        control = agent.ScrcpyControl(adb, ("/tmp/server", "3.3.3"), connect=connect, sleep=lambda s: None, background=False)
+        control = agent.ScrcpyControl(adb, ("/tmp/server", "5.2"), connect=connect, sleep=lambda s: None, background=False)
         self.addCleanup(control.close)
         return agent.Phone(adb, control=control), adb, there
 
@@ -1289,7 +1288,7 @@ class ScrcpyControlTest(unittest.TestCase):
         self.assertEqual(struct.unpack(">BBqiiHHHii", agent.touch_message(agent.MOTION_UP, 1, 2, False))[7], 0)
         self.assertEqual(agent.key_message(agent.KEY_DOWN, 4), struct.pack(">BBiii", 0, 0, 4, 0, 0))
         self.assertEqual(agent.text_message("Lapras&cp1745"), b"\x01\x00\x00\x00\x0dLapras&cp1745")
-        args = agent.control_server_args("3.3.3", 0x1234abcd, "2")
+        args = agent.control_server_args("5.2", 0x1234abcd, "2")
         for wanted in ("control=true", "video=false", "audio=false", "clipboard_autosync=false", "power_on=false",
                        "send_device_meta=false", "display_id=2"):
             self.assertIn(wanted, args)
@@ -1376,7 +1375,7 @@ class ScrcpyControlTest(unittest.TestCase):
         def connect(port, deadline, alive=None):
             started.wait(5)
             return None
-        control = agent.ScrcpyControl(adb, ("/tmp/server", "3.3.3"), connect=connect)
+        control = agent.ScrcpyControl(adb, ("/tmp/server", "5.2"), connect=connect)
         phone = agent.Phone(adb, control=control)
         began = time.monotonic()
         phone.tap({"x": 1, "y": 2, "kind": "tap"})
@@ -1412,7 +1411,7 @@ class FakeScrcpyServerTest(unittest.TestCase):
         self.adb = agent.Adb([sys.executable, FAKE])
 
     def test_a_tap_reaches_the_server(self):
-        control = agent.ScrcpyControl(self.adb, (self.server_file, "3.3.3"), background=False)
+        control = agent.ScrcpyControl(self.adb, (self.server_file, "5.2"), background=False)
         self.addCleanup(control.close)
         phone = agent.Phone(self.adb, control=control)
         phone.tap({"x": 500, "y": 900, "kind": "tap"})
@@ -1444,11 +1443,11 @@ class FakeScrcpyServerTest(unittest.TestCase):
 
             def flush(self):
                 pass
-        self.assertEqual(agent.scrcpy_relay(self.adb, self.server_file, "3.3.3", 1360, 60, out=Writer(), framed=True), 0)
+        self.assertEqual(agent.scrcpy_relay(self.adb, self.server_file, "5.2", 1360, 60, out=Writer(), framed=True), 0)
         data = out.getvalue()
         self.assertEqual(data[:4], b"h264")
-        flags, length = struct.unpack(">QI", data[12:24])
-        self.assertTrue(flags >> 63, "the SPS and PPS first")
+        flags, length = struct.unpack(">QI", data[16:28])
+        self.assertEqual(flags >> 62, 1, "the SPS and PPS first")
 
 
 class ShellSessionTest(unittest.TestCase):
@@ -1576,7 +1575,7 @@ class ChecksTest(unittest.TestCase):
     def test_checks_take_no_newline_at_the_end(self):
         for check in (agent.TEXT_ALLOWED, agent.APP_PACKAGE, agent.OTHER_GAMES, agent.SCRCPY_VERSION):
             good = {agent.TEXT_ALLOWED: "abc", agent.APP_PACKAGE: GAME, agent.OTHER_GAMES: "com.YoStarEN.AzurLane",
-                    agent.SCRCPY_VERSION: "3.3.3"}[check]
+                    agent.SCRCPY_VERSION: "5.2"}[check]
             self.assertTrue(check.match(good), good)
             self.assertFalse(check.match(good + "\n"), check.pattern)
 

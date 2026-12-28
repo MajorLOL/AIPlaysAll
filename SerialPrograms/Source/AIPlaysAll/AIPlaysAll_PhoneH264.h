@@ -11,10 +11,14 @@
  *  Qt Multimedia brings along (AIPlaysAll_FFmpeg): as many pictures as the
  *  screen changes (up to 30 a second here), sooner, and without the blur of JPEG.
  *
- *  The framing (scrcpy's demuxer.c): 12 bytes first, the codec ("h264") and
- *  the width and height (big-endian 32-bit); then each packet as 8 bytes of
- *  PTS and flags (bit 63: SPS/PPS, bit 62: key frame), 4 bytes of length and
- *  its bytes. Every packet is one picture, so a picture is unpacked the moment
+ *  The framing (scrcpy's demuxer.c, since scrcpy 4.0): 4 bytes first, the codec
+ *  ("h264"); then packets that start with 12 bytes. When the first bit of those
+ *  is 1 they are all of it: a new video starts here (the first one, and again
+ *  when the phone was turned), with its width and height in the last 8 bytes
+ *  (big-endian 32-bit). Else they are 8 bytes of PTS and flags (bit 62:
+ *  SPS/PPS, bit 61: key frame) and 4 bytes of length, and its bytes come after
+ *  them. (Until 28 December 2026 this was scrcpy 3.3.3: the width and height
+ *  behind the codec, and the flags one bit higher.) Every packet is one picture, so a picture is unpacked the moment
  *  it is complete (plain H.264 would wait for the next one to know where it ends).
  *
  *  Unpacking twenty pictures a second took 4.5% of a 6-core PC (22 December
