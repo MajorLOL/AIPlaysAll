@@ -115,11 +115,11 @@ size_t mart_money_above(size_t money, int keep){
     return keep <= 0 ? money : money <= (size_t)keep ? 0 : money - (size_t)keep;
 }
 
-std::string mart_quantity_presses(int target, int most){
+std::string mart_quantity_presses(int target, int most, bool all_the_money){
     if (target <= 1 || most <= 1 || target > most){
         return "";
     }
-    if (target == most){
+    if (all_the_money && target == most){
         return "D";
     }
     //  The fewest presses from 1 to the target with exact steps only: none
@@ -187,6 +187,11 @@ int mart_bought(size_t before, size_t after, int price, int asked){
         return -1;
     }
     return (int)bought;
+}
+
+int mart_missing(size_t money, int price, int asked, int bought){
+    //  (mart_count() takes 0 wanted for as many as the money allows.)
+    return bought < 0 || bought >= asked ? 0 : mart_count(money, price, asked - bought);
 }
 
 
@@ -289,39 +294,40 @@ public:
         //  more than the old way (RIGHT for the tens, then UP).
         for (int most = 1; most <= MART_MOST_PER_PURCHASE; most++){
             for (int target = 1; target <= most; target++){
-                const std::string presses = mart_quantity_presses(target, most);
+                const std::string presses = mart_quantity_presses(target, most, false);
                 const int got = mart_quantity_after(presses, most);
                 if (got != target){
                     return std::format("target {}, most {}: \"{}\" gives {}.", target, most, presses, got);
                 }
                 const size_t old_way = (size_t)((target - 1) / 10 + (target - 1) % 10);
-                if (presses.size() > old_way && !(target == most && presses == "D")){
+                if (presses.size() > old_way){
                     return std::format("target {}, most {}: \"{}\" is longer than before.", target, most, presses);
                 }
                 //  Money read too high: the real most is lower. Never more
-                //  than the target.
-                if (target != most){
-                    for (int real = 1; real < most; real++){
-                        if (mart_quantity_after(presses, real) > target){
-                            return std::format(
-                                "target {}, most read {}, real most {}: \"{}\" buys more than the target.",
-                                target, most, real, presses
-                            );
-                        }
+                //  than the target. Read too low: the target all the same.
+                for (int real = 1; real <= MART_MOST_PER_PURCHASE; real++){
+                    const int bought = mart_quantity_after(presses, real);
+                    if (bought > target || (real > most && bought != target)){
+                        return std::format(
+                            "target {}, most read {}, real most {}: \"{}\" buys {}.",
+                            target, most, real, presses, bought
+                        );
                     }
                 }
             }
         }
         //  Examples a person can follow.
-        for (const auto& [target, most, expected] : {
-            std::tuple<int, int, std::string_view>{1, 99, ""},
-            {7, 99, "RDDDD"},
-            {9, 99, "RDD"},
-            {15, 99, "RUUUU"},
-            {7, 7, "D"},
-            {25, 99, "RRUUUU"},
+        for (const auto& [target, most, all_the_money, expected] : {
+            std::tuple<int, int, bool, std::string_view>{1, 99, false, ""},
+            {7, 99, false, "RDDDD"},
+            {9, 99, false, "RDD"},
+            {15, 99, false, "RUUUU"},
+            {5, 5, false, "UUUU"},
+            {7, 7, true, "D"},
+            {7, 9, true, "UUUUUU"},     //  no more room in the bag
+            {25, 99, false, "RRUUUU"},
         }){
-            const std::string presses = mart_quantity_presses(target, most);
+            const std::string presses = mart_quantity_presses(target, most, all_the_money);
             if (presses != expected){
                 return std::format("target {}, most {}: expected \"{}\", got \"{}\".", target, most, expected, presses);
             }
@@ -357,6 +363,33 @@ public:
     }
 };
 
+class Test_ShoppingMissing : public UnitTest{
+public:
+    Test_ShoppingMissing()
+        : UnitTest("PokemonFRLG::AutoStoryShopping - the rest in a second purchase")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        struct Case{ size_t money; int price; int asked; int bought; int expected; };
+        for (const Case& c : {
+            Case{4520, 700, 3, 1, 2},
+            Case{5220, 700, 3, 0, 3},
+            Case{1300, 700, 3, 1, 1},           //  money for one more
+            Case{600, 700, 3, 1, 0},
+            Case{3120, 700, 3, 3, 0},           //  all bought: not "as many as the money allows"
+            Case{3120, 700, 3, -1, 0},          //  not known how many were
+        }){
+            const int got = mart_missing(c.money, c.price, c.asked, c.bought);
+            if (got != c.expected){
+                return std::format(
+                    "money {}, price {}, asked {}, bought {}: expected {}, got {}.",
+                    c.money, c.price, c.asked, c.bought, c.expected, got
+                );
+            }
+        }
+        return true;
+    }
+};
+
 } // namespace
 
 
@@ -365,6 +398,7 @@ void add_tests_AutoStoryShopping(UnitTestDatabase& database){
     database.add<Test_ShoppingCount>();
     database.add<Test_ShoppingPresses>();
     database.add<Test_ShoppingBought>();
+    database.add<Test_ShoppingMissing>();
 }
 
 
