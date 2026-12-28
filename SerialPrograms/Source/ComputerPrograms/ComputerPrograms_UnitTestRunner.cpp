@@ -130,6 +130,7 @@
 #include "AIPlaysAll/AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
+#include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchPi.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchRaidVote.h"
@@ -297,6 +298,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_SameButtons(ret);
     AIPlaysAll::add_tests_MacroSeveral(ret);
     AIPlaysAll::add_tests_Packages(ret);
+    AIPlaysAll::add_tests_PaMcpServer(ret);
     AIPlaysAll::add_tests_Switch2Wireless(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
