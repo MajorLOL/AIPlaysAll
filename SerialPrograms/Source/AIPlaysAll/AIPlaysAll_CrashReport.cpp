@@ -31,6 +31,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_CrashReport.h"
 
@@ -568,6 +569,9 @@ void write_crash(const char* kind, EXCEPTION_POINTERS* pointers, const char* mes
 }
 
 LONG WINAPI on_unhandled_exception(EXCEPTION_POINTERS* pointers){
+    if (skip_crashed_sound_question(pointers)){
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
     write_crash("Unhandled exception", pointers, nullptr);
     //  Windows goes on as it would without this: the program closes (and
     //  Windows Error Reporting gets it).
@@ -1094,6 +1098,11 @@ int run_crash_child(int argc, char* argv[]){
     }else if (kind == "abort"){
         std::abort();
     }
+#if defined(_WIN32)
+    if (kind == "sound"){
+        return survives_crashed_sound_question() ? 0 : 1;
+    }
+#endif
     return 1;
 }
 
@@ -1179,6 +1188,25 @@ int run_crash_test(int argc, char* argv[]){
             report << crash_text;
         }
     }
+#if defined(_WIN32)
+    {
+        //  Not a crash: a question of Qt to a sound device that fails.
+        const QString folder = QDir(root).filePath("sound");
+        QDir(folder).removeRecursively();
+        QDir().mkpath(folder);
+        QProcess child;
+        child.setProcessChannelMode(QProcess::MergedChannels);
+        child.start(QCoreApplication::applicationFilePath(), {CRASH_CHILD_OPTION, "sound", QDir::toNativeSeparators(folder)});
+        const bool finished = child.waitForStarted(30000) && child.waitForFinished(60000);
+        if (!finished){
+            child.kill();
+            child.waitForFinished(10000);
+        }
+        check(finished && child.exitStatus() == QProcess::NormalExit && child.exitCode() == 0,
+            "sound: the program goes on when a sound device crashes on a question of Qt (exit code " + QString::number(child.exitCode()) + ")");
+        check(pending_crashes(folder).isEmpty(), "sound: no folder Crash-<time>");
+    }
+#endif
     report << (failed == 0 ? "The crash test passed." : QString::number(failed) + " checks of the crash test FAILED.");
     QFile file(QDir(root).filePath("crash-test.txt"));
     if (file.open(QIODevice::WriteOnly | QIODevice::Text)){

@@ -9,10 +9,10 @@
  *  the card open already, so it can send the stream to Twitch itself.
  *
  *  It does that with the FFmpeg that Qt Multimedia already brings along
- *  (avcodec-61.dll, avformat-61.dll, avutil-59.dll, swscale-8.dll and
- *  swresample-5.dll next to the program, FFmpeg 7.1, LGPL): nothing is
+ *  (avcodec-63.dll, avformat-63.dll, avutil-61.dll, swscale-10.dll and
+ *  swresample-7.dll next to the program, FFmpeg 9.0, LGPL): nothing is
  *  added to the release but the headers of those libraries at build time
- *  (3rdParty/FFmpeg-7.1). The libraries are loaded when a stream starts
+ *  (3rdParty/FFmpeg-9.0). The libraries are loaded when a stream starts
  *  (QLibrary), so a program without them only says so.
  *
  *    - The picture: each frame of the capture card that CardFeed::offer()

@@ -431,11 +431,14 @@ int run_sound_self_check(QString& log){
         const std::vector<QByteArray> messages = encoder.push(samples.data(), 2400);
         bool ok = messages.size() == 2;
         for (size_t c = 0; ok && c < messages.size(); c++){
+            ok = messages[c].size() == (qsizetype)(SOUND_HEADER + SOUND_PIECE * 2 * 2);
+            if (!ok){
+                break;
+            }
             const uint8_t* m = reinterpret_cast<const uint8_t*>(messages[c].constData());
             int16_t first;
             memcpy(&first, m + SOUND_HEADER, 2);
-            ok = messages[c].size() == (qsizetype)(SOUND_HEADER + SOUND_PIECE * 2 * 2)
-                && m[0] == 'A' && m[1] == SOUND_PCM && m[2] == c && first == 16384;
+            ok = m[0] == 'A' && m[1] == SOUND_PCM && m[2] == c && first == 16384;
         }
         check(ok, "50 ms of sound gives two PCM pieces of 20 ms, numbered, with their samples");
         const std::vector<QByteArray> more = encoder.push(samples.data(), 480);

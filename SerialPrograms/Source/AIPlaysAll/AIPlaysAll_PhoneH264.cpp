@@ -643,7 +643,7 @@ void ScrcpyH264Decoder::compare(
         AVFramePtr read;
         if (its[c]->hw_frames_ctx != nullptr){
             //  (It has to be this thread that reads back the first picture of a
-            //  video: FFmpeg 7.1 makes its copy in memory then, and keeps the
+            //  video: FFmpeg makes its copy in memory then, and keeps the
             //  chip locked for all other threads when that fails.)
             read = read_back(its[c].get());
             if (!read){

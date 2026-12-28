@@ -6,7 +6,7 @@ Source code for the "Computer Control" programs.
 
 ## How to Build
 
-Currently, we build with Qt 6.10.2.
+Currently, we build with Qt 6.12.1.
 
 Qt versions newer than 6.8.3 have a thread bug on Windows that the code works around. See: https://github.com/PokemonAutomation/Arduino-Source/issues/570
 

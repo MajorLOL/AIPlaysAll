@@ -12,7 +12,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `.azure-pipelines` | 0 | 2 | 0 |
 | `.github` | 24 | 2 | 8 |
 | `3rdParty-Core` | 2 | 0 | 2 |
-| `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
+| `3rdParty/FFmpeg-9.0` | 41 | 0 | 0 |
 | `3rdParty/Monocypher-4.0.3` | 5 | 0 | 0 |
 | `3rdParty/OpenH264-2.6` | 6 | 0 | 0 |
 | `3rdParty/qdarkstyle` | 0 | 1 | 0 |
@@ -88,9 +88,9 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `.github/workflows/aiplaysall-windows.yml`
 - A `.github/workflows/aiplaysall-linux-mac.yml`
 
-## `3rdParty/FFmpeg-7.1`
+## `3rdParty/FFmpeg-9.0`
 
-- A `3rdParty/FFmpeg-7.1/` (39 public headers of FFmpeg 7.1, `README.md`, `COPYING.LGPLv2.1`: to compile against the FFmpeg that Qt Multimedia ships, for the stream without OBS)
+- A `3rdParty/FFmpeg-9.0/` (39 public headers of FFmpeg 9.0, `README.md`, `COPYING.LGPLv2.1`: to compile against the FFmpeg that Qt Multimedia ships, for the stream without OBS)
 
 ## `Common/Cpp`
 
@@ -1952,6 +1952,14 @@ AIPlaysAll's own:
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/swsh-shiny-rng.json`
 - A `docs/SWSH-SHINY-RNG.md`
+
+## Qt 6.12.1 (28 December 2026)
+
+Not counted in the table above.
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QtFaults.cpp`, `AIPlaysAll_QtFaults.h`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (`Qt::Desktop` is deprecated)
+- M `3rdParty/FFmpeg-9.0/` (was `3rdParty/FFmpeg-7.1/`)
 
 ## The Emerald AutoStory up to Norman (26 December 2026)
 

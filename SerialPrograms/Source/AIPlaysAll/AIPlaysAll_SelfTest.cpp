@@ -3445,7 +3445,7 @@ int check_text_colors(Logger& logger){
 int other_windows(const QWidget& window){
     int count = 0;
     for (QWidget* widget : QApplication::topLevelWidgets()){
-        if (widget != &window && widget->isVisible() && widget->windowType() != Qt::Desktop && widget->windowType() != Qt::ToolTip){
+        if (widget != &window && widget->isVisible() && widget->windowType() != Qt::ToolTip){
             count++;
         }
     }

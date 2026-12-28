@@ -116,7 +116,8 @@ private:
 //  first picture that has another size than the one before it, or than the
 //  window with its unseen borders (QTBUG-135601). There would be no picture of
 //  such a window, or the one from before it changed its size, until something
-//  moves in it.
+//  moves in it. (Qt 6.12 keeps the very first picture, so only the one after
+//  another size is left.)
 class StillWindow{
 public:
     static constexpr std::chrono::milliseconds ASK_EVERY{500};

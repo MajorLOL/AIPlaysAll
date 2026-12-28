@@ -52,7 +52,7 @@ on:
       qt_version:
         description: 'The version of Qt to build with (6.8.3 to try the one of the build guide; then do not publish)'
         type: string
-        default: '6.10.2'
+        default: '6.12.1'
 
 permissions:
   contents: read
@@ -264,7 +264,7 @@ jobs:
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06  # v4.5.0
         with:
           aqtsource: 'git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4'
-          version: ${{ inputs.qt_version || '6.10.2' }}
+          version: ${{ inputs.qt_version || '6.12.1' }}
           modules: 'qtmultimedia qtserialport'
           cache: true
 
@@ -403,7 +403,7 @@ jobs:
           #  That icuuc.dll only passes on to icu.dll, which Windows has since
           #  version 1903. Windows 10 1809 has a whole icuuc.dll of its own, but
           #  the one next to the program goes first: AIPlaysAll did not start
-          #  there. Every Windows that Qt 6.10 runs on (1809 and newer) has it.
+          #  there. Every Windows that Qt 6.12 runs on (1809 and newer) has it.
           Remove-Item "$out/icu.dll", "$out/icuuc.dll", "$out/icuin.dll" -ErrorAction SilentlyContinue
           if (Test-Path "$out/icuuc.dll") {
             throw "The icuuc.dll of this machine's Windows is still in the package."

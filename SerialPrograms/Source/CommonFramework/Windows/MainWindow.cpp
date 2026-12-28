@@ -739,7 +739,7 @@ void MainWindow::closeEvent(QCloseEvent* event){
         m_panel->hide_panel();
     }
     for (QWidget* widget : QApplication::topLevelWidgets()){
-        if (widget != this && widget->isVisible() && !widget->isAncestorOf(this) && widget->windowType() != Qt::Desktop){
+        if (widget != this && widget->isVisible() && !widget->isAncestorOf(this)){
             widget->close();
         }
     }
