@@ -6425,6 +6425,21 @@ public:
     bool borrowed() const{
         return (bool)m_borrowed;
     }
+    //  A program that plays on behind this page has the card open (the page
+    //  of the link trade while a story plays): opening it here would take it
+    //  from that program, and from the stream (29 December 2026: five seconds
+    //  without a picture). This page shows the picture of the program's page,
+    //  and opens the card a second after the program let go of it (not at
+    //  once: a program that starts its video again lets go of it for a moment).
+    void wait_for_program(const QByteArray& card){
+        m_program_card = card;
+        m_card_free = 0;
+        m_program_serial = 0;
+        global_logger_tagged().log("Capture card: a program that plays here has it: this page shows its picture.", COLOR_BLUE);
+    }
+    bool waits_for_program() const{
+        return !m_program_card.isEmpty();
+    }
     //  A touch of the person on the phone's picture: a tap at "from" (held
     //  "ms"), or a swipe from "from" to "to" over "ms". The places are parts
     //  of the picture (0 to 1). Sent from a thread of its own, one after the
@@ -6476,7 +6491,7 @@ public:
         }
         //  (Not on the screen, a program's picture is asked for once a second:
         //  see step_borrowed().)
-        const double patience = m_borrowed && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
+        const double patience = (m_borrowed || waits_for_program()) && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
         return m_has_picture && (
             (double)m_clock.elapsed() / 1000.0 - m_last_frame < patience ||
             (m_phone_mode && m_phone_video != nullptr && m_phone_video->follows_screen())
@@ -6564,6 +6579,9 @@ public:
         poll_audio(dt);
         if (m_shared != nullptr){
             step_shared(dt);
+        }
+        if (!m_program_card.isEmpty()){
+            step_program_card(dt);
         }
         if (m_since_devices >= 3.0){
             m_since_devices = 0;
@@ -6883,6 +6901,30 @@ private:
         m_shared_serial = 0;
         m_holder = CardClaim::Holder();
         m_notice.clear();
+        m_program_card.clear();
+    }
+
+    //  (See wait_for_program().)
+    void step_program_card(double dt){
+        for (const LiveInput* input : inputs()){
+            if (input == this || !input->m_borrowed || input->m_no_card || !input->m_has_picture){
+                continue;
+            }
+            m_fps = input->m_fps;
+            if (input->m_picture_serial != m_program_serial){
+                m_program_serial = input->m_picture_serial;
+                m_last_frame = (double)m_clock.elapsed() / 1000.0;
+                m_size = input->m_size;
+                m_picture = input->m_picture;
+                m_picture_serial++;
+                m_has_picture = true;
+            }
+            break;
+        }
+        m_card_free = CardClaim::used_by_program_here(m_program_card) ? 0 : m_card_free + dt;
+        if (m_card_free >= 1.0){
+            select_video(m_video_index, false);
+        }
     }
 
     //  The card is open in another installation (Windows gives it to one
@@ -7007,6 +7049,13 @@ private:
         if (keep_off_devices()){
             log_kept_off("the capture card");
             m_error = "A test does not open the card.";
+            return;
+        }
+        //  A program of this window has it.
+        if (CardClaim::used_by_program_here(device.id())){
+            m_advice = capture_advice(device.description(), capture_modes(device));
+            m_has_advice = true;
+            wait_for_program(device.id());
             return;
         }
         //  Open in another installation: not opened here (AIPlaysAll_CardClaim.h).
@@ -7245,6 +7294,11 @@ private:
     QString m_notice;
     bool m_bars = false;
     double m_since_holder = 0;
+    //  A program that plays behind this page has the card (see
+    //  wait_for_program()); empty: none.
+    QByteArray m_program_card;
+    double m_card_free = 0;
+    quint64 m_program_serial = 0;
     uint64_t m_let_go = 0;
     QImage m_picture;
     int m_preview_w = 640;
@@ -20292,6 +20346,39 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         checker.check(asked == 4 && input.picture_serial() == serial + 3 && widest == 640 && input.live() && input.fps() == 60,
             "and a small one each second while it is not on the screen: " + QString::number(asked - 1) + " in 3.25 seconds, " + QString::number(widest) + " wide");
         g_window_on_screen.store(before);
+    }
+    //  A page that is opened while a program plays behind it leaves that
+    //  program its card, and shows its picture.
+    {
+        const QByteArray card = "a card of the test";
+        LiveInput playing(false);
+        playing.borrow([](double& fps, int, QSize& size) -> QImage{
+            fps = 60;
+            size = QSize(1920, 1080);
+            QImage image(640, 360, QImage::Format_ARGB32);
+            image.fill(Qt::darkGreen);
+            return image;
+        });
+        checker.check(CardClaim::claim(card, true), "a program has the card");
+        LiveInput page(false);
+        page.wait_for_program(card);
+        for (int c = 0; c < 20; c++){
+            playing.step(0.1);
+            page.step(0.1);
+        }
+        checker.check(page.waits_for_program() && page.live() && page.fps() == 60 && page.picture_size() == QSize(1920, 1080) &&
+            page.picture().pixelColor(100, 100) == QColor(Qt::darkGreen),
+            "a page that is opened while a program plays behind it shows the picture of that program");
+        CardClaim::release(card, true);
+        page.step(0.5);
+        checker.check(page.waits_for_program(), "it leaves the card alone when the program lets go of it for a moment");
+        CardClaim::claim(card, true);
+        page.step(0.6);
+        CardClaim::release(card, true);
+        page.step(0.6);
+        checker.check(page.waits_for_program(), "also a second time");
+        page.step(0.6);
+        checker.check(!page.waits_for_program(), "and takes it back once the program is closed");
     }
 
     //  ---- the first start of a new copy: the setup, then a game and a program

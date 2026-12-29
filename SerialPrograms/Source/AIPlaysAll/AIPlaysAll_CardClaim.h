@@ -64,6 +64,11 @@ Holder other_holder(const QByteArray& card);
 bool claim(const QByteArray& card, bool program);
 void release(const QByteArray& card, bool program);
 
+//  A program of this process has the card open. A page does not open it then:
+//  Windows gives the card to the one that opens it last, and the program
+//  would be without a picture.
+bool used_by_program_here(const QByteArray& card);
+
 //  This process has a capture card open (not counting boards, which are
 //  claimed as "board-port:COMx"). An installation that runs nothing but has
 //  a card open, after a program of another installation took its card,

@@ -2144,6 +2144,14 @@ Not counted in the table above.
 - M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`, `PokemonLA_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/la-autostory.json`, `docs/LA-AUTOSTORY.md`, `.github/scripts/la_story_guide.py`
 
+## A steady picture on the stream (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamFrames.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_DirectStreamScene.cpp`, `AIPlaysAll_DirectStreamScene.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardClaim.cpp`, `AIPlaysAll_CardClaim.h`, `AIPlaysAll_Setup.cpp` (`LiveInput`)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/STREAMING.md`
+
 ## The window with the cross (29 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
