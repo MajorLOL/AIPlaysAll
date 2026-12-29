@@ -2589,6 +2589,9 @@ StoryBattleResult run_story_battle(
     //  open now may be its doing (A on FIGHT), not a pick that did not go
     //  through.
     bool pressed_blind = false;
+    //  The last press was an A on a text box without the arrow, or a blind
+    //  one: the battle menu may have come up under it, on FIGHT.
+    bool list_may_open = false;
     //  A battle for sure: its menu, a move list, a level-up window, a
     //  question or the party menu was seen. (The battle text detectors
     //  also take a plain white area at the bottom of the overworld, like
@@ -2858,6 +2861,18 @@ StoryBattleResult run_story_battle(
             bag_index = (int)callbacks.size();
             callbacks.emplace_back(stray_bag);
         }
+        //  The same with the move list, which that A opens when the menu
+        //  comes up on FIGHT. None of the above sees it either, and the wait
+        //  ran out first, six seconds each time: some 200 times in 16 hours
+        //  of story (FireRed in the built-in mGBA, 29 December 2026). Only
+        //  right after such an A.
+        BattleSelectionArrowWatcher stray_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
+        int list_index = -1;
+        if (list_may_open && battle_confirmed && !lost){
+            list_index = (int)callbacks.size();
+            callbacks.emplace_back(stray_list);
+        }
+        list_may_open = false;
         context.wait_for_all_requests();
         const bool exp_look = settings.fast_end && exp_read && exp_looks < 2 && !lost &&
             balls_thrown == 0 && !shiny_catching && !shiny_caught && !legendary;
@@ -2897,6 +2912,14 @@ StoryBattleResult run_story_battle(
                 COLOR_ORANGE
             );
             continue;
+        }
+        if (list_index >= 0 && ret == list_index){
+            if (!move_names_readable(console)){
+                //  Only the look of it: the whole wait again, without it.
+                continue;
+            }
+            //  As when the wait ran out: the move list is looked for there.
+            ret = -1;
         }
         if (ret == level_up_index){
             seen_battle = true;
@@ -4318,6 +4341,7 @@ StoryBattleResult run_story_battle(
                 }
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);
                 context.wait_for_all_requests();
+                list_may_open = true;
                 break;
             }
             //  Overworld text (the trainer's words before or after the battle).
@@ -4389,6 +4413,7 @@ StoryBattleResult run_story_battle(
             }else{
                 console.log("Nothing recognized. Pressing A.", COLOR_ORANGE);
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                list_may_open = true;
             }
             context.wait_for_all_requests();
             pressed_blind = true;
