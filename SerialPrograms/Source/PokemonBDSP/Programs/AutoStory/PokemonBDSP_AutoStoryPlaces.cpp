@@ -9,6 +9,7 @@
 #include <set>
 #include "Common/Cpp/Exceptions.h"
 #include "Data/PokemonBDSP_AutoStoryMaps.h"
+#include "Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "Data/PokemonBDSP_AutoStoryStoryMaps.h"
 #include "Data/PokemonBDSP_AutoStoryTrainers.h"
 #include "Data/PokemonBDSP_AutoStoryTrainerSight.h"
@@ -48,12 +49,14 @@ const std::string& banner_name(const std::string& map){
     if (auto iter = names.find(map); iter != names.end()){
         return iter->second;
     }
-    return map;
+    //  The rest of Sinnoh; a building has no banner and keeps its map's name.
+    const SinnohMap* sinnoh = sinnoh_map(map);
+    return sinnoh != nullptr && sinnoh->has_banner() ? sinnoh->place : map;
 }
 
 //  `maps` (JSON names) in one world, each with its tile (0,0) at the corner
-//  of its decomp rectangle (devtools/maps/bdsp_maps.py), so maps that meet
-//  in the game meet here.
+//  of its rectangle in Diamond's world (sinnoh_storygen story-json, "maps"),
+//  so maps that meet in the game meet here.
 StoryWorld joined(const std::vector<std::pair<std::string_view, TilePos>>& maps){
     StoryWorld world;
     for (const auto& [map, corner] : maps){
@@ -244,8 +247,11 @@ std::string story_arrival_banner(const std::string& from, const std::string& to)
         if (banner_names().contains(map)){
             return banner_name(map);
         }
-        const auto cave = caves.find(map);
-        return cave == caves.end() ? "" : cave->second;
+        if (const auto cave = caves.find(map); cave != caves.end()){
+            return cave->second;
+        }
+        const SinnohMap* sinnoh = sinnoh_map(map);
+        return sinnoh != nullptr && sinnoh->has_banner() ? sinnoh->place : "";
     };
     const std::string there = place(to);
     return there.empty() || there == place(from) ? "" : story_banner_name(to);
@@ -261,10 +267,17 @@ const StoryWorld* story_plan_world(const std::string& from, const std::string& t
 }
 
 TilePos story_to_world(const StoryWorld& world, const std::string& map, const TilePos& local){
+    if (const SinnohGround* ground = sinnoh_ground_of(world)){
+        return ground->to_world(map, local);
+    }
     return world.to_world(banner_name(map), local);
 }
 
 std::optional<TilePos> story_to_local(const StoryWorld& world, const std::string& map, const TilePos& pos){
+    if (const SinnohGround* ground = sinnoh_ground_of(world)){
+        const std::optional<MapTile> at = ground->to_local(pos);
+        return at && at->map == map ? std::optional<TilePos>(at->pos) : std::nullopt;
+    }
     const std::optional<MapTile> tile = world.to_local(pos);
     if (!tile || tile->map != banner_name(map)){
         return std::nullopt;
@@ -273,6 +286,9 @@ std::optional<TilePos> story_to_local(const StoryWorld& world, const std::string
 }
 
 std::optional<MapTile> story_to_local(const StoryWorld& world, const TilePos& pos){
+    if (const SinnohGround* ground = sinnoh_ground_of(world)){
+        return ground->to_local(pos);
+    }
     const std::optional<MapTile> tile = world.to_local(pos);
     if (!tile){
         return std::nullopt;
@@ -291,6 +307,9 @@ std::optional<MapTile> story_to_local(const StoryWorld& world, const TilePos& po
 }
 
 std::vector<TrainerSight> story_trainers(const StoryWorld& world){
+    if (const SinnohGround* ground = sinnoh_ground_of(world)){
+        return ground->sights();
+    }
     std::vector<TrainerSight> sights;
     for (const PlanWorld& plan : plan_worlds()){
         if (plan.world != &world){

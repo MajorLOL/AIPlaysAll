@@ -10,6 +10,12 @@
  *  that a row failing clean is not swept, the comparison of a variant's
  *  run with the clean one, and the result's log lines and message.
  *
+ *  The tests of every build try an even spread of the places that are much
+ *  alike (swept_indexes()): every kind of fault at every step stays, and the
+ *  sweeps take a fraction of the time. After a change to the walks or to the
+ *  story, run the tests once with PA_FULL_SWEEPS=1 in the environment: then
+ *  they try every place.
+ *
  */
 
 #ifndef PokemonAutomation_Pokemon_SimSweep_H
@@ -53,6 +59,13 @@ struct SweepVariant{
     std::string label = {};
     std::function<std::optional<std::string>()> run = {};
 };
+
+//  Whether PA_FULL_SWEEPS=1 is in the environment.
+bool full_sweeps();
+
+//  Which of `count` places that are much alike a sweep tries: all of them if
+//  `full`, else at most `most`, evenly spread, with the first and the last.
+std::vector<size_t> swept_indexes(size_t count, size_t most, bool full = full_sweeps());
 
 //  Runs every variant of class `fault` over row `row`; sweep_result() of
 //  those that failed.

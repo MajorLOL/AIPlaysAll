@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "PokemonBDSP/PokemonBDSP_Navigation.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -19,11 +20,12 @@ namespace PokemonBDSP{
 
 //  Pocket positions 1-8: Medicine, Balls, Battle Items, Berries, Other Items,
 //  TMs, Treasures, Key Items. Zero means the selected tab is uncertain.
-int bag_pocket_position(const ImageViewRGB32& frame);
+//  AIPlaysAll: bag_pocket_position(), and the cursor's row, 1-7 or 0 if
+//  unknown, bag_cursor_position(), are PokemonBDSP_Navigation.h's: the same
+//  code was here.
+
 //  Whether the open pocket shows no item.
 bool bag_list_is_empty(const ImageViewRGB32& frame);
-//  The cursor's row, 1-7, or 0 if unknown.
-int bag_cursor_position(const ImageViewRGB32& frame);
 
 //  Navigation action between bag pocket tabs.
 enum class BagPocketAction{

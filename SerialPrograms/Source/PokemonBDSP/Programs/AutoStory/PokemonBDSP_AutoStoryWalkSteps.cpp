@@ -17,6 +17,7 @@
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRobustRoute.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRoutePlanner.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTrainerSight.h"
+#include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWalkRules.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWallRecovery.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryCountedWallLeg.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocation.h"
@@ -158,7 +159,14 @@ std::optional<GridPose> measured_ends(const GridPose& from, const BdspStep& step
 }
 
 void StoryWalkSteps::begin_attempt(const std::string& row, const std::vector<BdspStep>& steps){
+    //  The same row again starts from its save, with the trainers of then.
+    (row == m_row ? m_sinnoh : m_sinnoh_before) = row == m_row ? m_sinnoh_before : m_sinnoh;
     m_row = row;
+    m_ground = nullptr;
+    m_numbers.clear();
+    for (size_t c = 0; sinnoh_row(row) && c < steps.size(); c++){
+        m_numbers[steps[c].name] = c;
+    }
     //  A row starts from its save: after the shoes' row, the save has them.
     m_can_run = row > std::string(RUNNING_SHOES_ROW);
     m_trainers.clear();
@@ -199,6 +207,30 @@ void StoryWalkSteps::begin_step(const BdspStep& step){
     if (step.action != "route" && step.action != "legs" && step.action != "step" && step.action != "talk"){
         m_actual_facing.reset();
     }
+    if (step.action != "step"){
+        m_scene_open = false;
+    }
+    const auto number = m_numbers.find(step.name);
+    m_ground = number == m_numbers.end() ? nullptr : sinnoh_ground(m_row, number->second);
+    if (step.action == "battle"){
+        m_sinnoh.beaten(std::get<BattleStepArgs>(step.args).foe.value_or(""));
+    }
+}
+
+//  A step to another map does, and so does one within a map that does not end
+//  on the next tile: stairs and holes between the floors of one cave.
+bool StoryWalkSteps::through_door(const GridPose& from, const BdspStep& step) const{
+    if (!step.pose_after){
+        return false;
+    }
+    if (step.pose_after->map != from.map){
+        return true;
+    }
+    const Direction direction = std::get<StepMoveArgs>(step.args).direction;
+    return m_ground != nullptr && std::none_of(from.tiles.begin(), from.tiles.end(), [&](const TilePos& pos){
+        const std::vector<TilePos>& ends = step.pose_after->tiles;
+        return std::find(ends.begin(), ends.end(), pos.next(direction)) != ends.end();
+    });
 }
 
 void begin_walk_step(StoryWalkSteps& walks, const BdspStep& step){
@@ -216,7 +248,8 @@ void StoryWalkSteps::log(const std::string& text){
 }
 
 GridPose StoryWalkSteps::walk_to(const GridPose& from, const GridPose& goal, const BdspStep& step, const std::string& variant){
-    const StoryWorld* maps = story_plan_world(from.map, goal.map);
+    const bool on_ground = m_ground != nullptr && m_ground->holds(from.map) && m_ground->holds(goal.map);
+    const StoryWorld* maps = on_ground ? &m_ground->world() : story_plan_world(from.map, goal.map);
     if (maps == nullptr){
         fail(m_route, std::format("{}: no maps join {} and {}.", step.name, from.map, goal.map));
     }
@@ -233,14 +266,23 @@ GridPose StoryWalkSteps::walk_to(const GridPose& from, const GridPose& goal, con
         targets.push_back(story_to_world(*maps, goal.map, pos));
     }
     //  The ones fought stay off m_trainers until the next attempt.
-    std::vector<TrainerSight>& sights = m_trainers.try_emplace(maps, row_trainers(*maps, m_row)).first->second;
+    std::vector<TrainerSight>& sights = on_ground
+        ? m_trainers[maps] = m_sinnoh.on(*m_ground)
+        : m_trainers.try_emplace(maps, row_trainers(*maps, m_row)).first->second;
+    //  The way goes around the trainers whom the story does not need, where it can.
+    std::vector<TilePos> avoid = on_ground ? m_ground->avoid() : std::vector<TilePos>();
+    std::erase_if(avoid, [&](const TilePos& pos){ return std::find(targets.begin(), targets.end(), pos) != targets.end(); });
     RouteTrainers trainers{
         sights,
-        [this](const std::string& trainer){ m_io.fight(trainer); }
+        [this](const std::string& trainer){
+            m_io.fight(trainer);
+            m_sinnoh.beaten(trainer);
+        }
     };
     const RouteWalkPlan plan{
         [&](const TilePos& pos){ return std::find(targets.begin(), targets.end(), pos) != targets.end(); },
-        label_of(step), {}, *costs, m_can_run ? MoveSpeed::RUN : MoveSpeed::WALK, m_scene_next.contains(step.name),
+        label_of(step), std::move(avoid), *costs, m_can_run ? MoveSpeed::RUN : MoveSpeed::WALK,
+        m_scene_next.contains(step.name) || (on_ground && variant == ROUTE_ONTO_TRIGGER),
         variant == ROUTE_ONTO_TRIGGER, m_actual_facing ? m_actual_facing : from.facing,
     };
     RouteEnd end = walk_route_to_warp(m_route, *maps, start, trainers, plan);
@@ -549,15 +591,38 @@ void BdspCenterVisit::line_up_and_walk_in(){
 }
 
 namespace{
+//  How many tiles on the door is; 1 where none is drawn: we stand before it, or
+//  on the mat that we leave by.
+size_t tiles_to_door(const StoryWorld& world, TilePos pos, Direction direction){
+    for (size_t tiles = 1;; tiles++){
+        if (world.tile(pos.next(direction)) == Pokemon::TileKind::DOOR){
+            return tiles;
+        }
+        const std::optional<TilePos> next = PokemonBDSP::step(world, pos, direction);
+        if (!next){
+            return 1;
+        }
+        pos = *next;
+    }
+}
 //  The run through a door from `pose`: timed from the tiles to the door on
 //  the story map, or from the step's door_tiles on a map with none (an
 //  interior). With neither, the long fallback hold, which ran on past the
 //  door onto the far map once the fade's cancel came late (00.05's exit
 //  from the Trainers' School, lab-B 2026-11-22: one tile past (40, 41)).
-Pokemon::DoorApproachPlan door_run(const std::string& map_name, const GridPose& pose, Direction direction, bool can_run, size_t door_tiles){
+Pokemon::DoorApproachPlan door_run(
+    const std::string& map_name, const GridPose& pose, Direction direction, bool can_run, size_t door_tiles, const SinnohGround* ground
+){
     const BdspDoorApproachOptions options{.can_run = can_run, .ignore_early_dark = true};
     if (door_tiles > 0){
         return bdsp_door_approach_plan({door_tiles}, direction, options);
+    }
+    if (ground != nullptr && ground->holds(map_name)){
+        std::vector<size_t> distances;
+        for (const TilePos& tile : pose.tiles){
+            distances.push_back(tiles_to_door(ground->world(), ground->to_world(map_name, tile), direction));
+        }
+        return bdsp_door_approach_plan(distances, direction, options);
     }
     try{
         const Pokemon::MapData& map = story_map(map_name);
@@ -824,14 +889,14 @@ std::optional<StoryFailure> StoryWalkSteps::step(BdspRunState& state, const Bdsp
     //  from the door, a 50 ms turn tap can step in before run_into_door() watches.
     //  A fade or the far map's banner is the way through, either one (#268
     //  slice 1); with neither yet, settle() waits for one.
-    if (step.pose_after && step.pose_after->map != state.pose.map){
+    if (through_door(state.pose, step)){
         m_actual_facing.reset();
         if (through_already(step)){
             m_previous_settle_saw_dialogue = m_io.settle(BUTTON_B, label_of(step), door_settle_kind(step), "");
             return std::nullopt;
         }
         const std::string banner = story_arrival_banner(state.pose.map, step.pose_after->map);
-        const Pokemon::DoorApproachPlan door = door_run(state.pose.map, state.pose, direction, m_can_run, args.door_tiles);
+        const Pokemon::DoorApproachPlan door = door_run(state.pose.map, state.pose, direction, m_can_run, args.door_tiles, m_ground);
         WarpSeen seen = m_io.run_into_door(direction, m_can_run, door, banner);
         log(std::format("[{}] {}: {} through the door (drive {} ms, timeout {} ms, dark from {} ms): {}.", m_row, step.name,
             direction_name(direction), door.drive_hold.count(), door.fade_timeout.count(), door.dark_from.count(),
@@ -907,7 +972,7 @@ std::optional<StoryFailure> StoryWalkSteps::mash(BdspRunState& state, const Bdsp
     const SceneStepArgs& args = std::get<SceneStepArgs>(step.args);
     const bool already_played = std::exchange(m_scene_start_already_played, false);
     const bool cross_world_warp = step.pose_after && step.pose_after->map != state.pose.map &&
-        story_plan_world(state.pose.map, step.pose_after->map) == nullptr;
+        (!m_numbers.empty() || story_plan_world(state.pose.map, step.pose_after->map) == nullptr);
     if (already_played){
         m_route.note(std::format(
             "{}: dialogue was played by the previous step; skipping the opening-line wait.", label_of(step)

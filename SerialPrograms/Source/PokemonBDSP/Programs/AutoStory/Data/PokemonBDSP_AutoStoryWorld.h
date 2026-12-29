@@ -9,7 +9,8 @@
  *  person or an item standing still blocks their tile; a wanderer does not
  *  (the walker waits for them). Tiles no map covers are off the maps: a
  *  plan may not end there, but walking into one is not a wall, since it may
- *  be an exit.
+ *  be an exit. An edge between two tiles can hold the player too: a cliff
+ *  that the tiles do not show, or a way that a walk must not take (the ice).
  *
  *  The same maps are also kept as connected maps (Pokemon::ConnectedMaps),
  *  joined where they meet on the world grid, for planning on a map and a
@@ -20,6 +21,7 @@
 #ifndef PokemonAutomation_PokemonBDSP_AutoStoryWorld_H
 #define PokemonAutomation_PokemonBDSP_AutoStoryWorld_H
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -48,8 +50,10 @@ public:
     //  where both are walls with nobody on them; the map placed first holds
     //  those tiles. Throws InternalProgramError if the name is taken or the
     //  maps conflict. World tile (0,0) is the top-left corner of all the
-    //  maps together.
-    void add(std::string name, const Pokemon::MapData& map, const Pokemon::TilePos& offset);
+    //  maps together. A map cut out of a larger one says with `corner` which
+    //  tile of that one its (0,0) is: to_world() and to_local() then use the
+    //  larger one's tiles. Tiles that are OUTSIDE are not on the map.
+    void add(std::string name, const Pokemon::MapData& map, const Pokemon::TilePos& offset, const Pokemon::TilePos& corner = {});
 
     //  The tile, or nothing off the maps.
     std::optional<Pokemon::TileKind> tile(const Pokemon::TilePos& pos) const;
@@ -71,6 +75,16 @@ public:
     //  that the game lets us walk (a trainer's line of sight).
     void uncover(const Pokemon::TilePos& pos);
 
+    //  What becomes of a step that leaves a tile over one of its sides.
+    enum class Edge{
+        OPEN = 0,
+        WALL,       //  It stops the player, as a wall does.
+        KEEP_OFF,   //  The game takes it, but not to the next tile (a slide, a
+                    //  lift): no walk may take it, nor lean on it.
+    };
+    void set_edge(const Pokemon::TilePos& pos, Pokemon::Direction direction, Edge edge);
+    Edge edge(const Pokemon::TilePos& pos, Pokemon::Direction direction) const;
+
     //  Throws InternalProgramError for a map name it does not have.
     Pokemon::TilePos to_world(const std::string& map, const Pokemon::TilePos& local) const;
     //  The map that holds a world tile, or nothing between maps.
@@ -89,6 +103,7 @@ private:
         std::vector<Pokemon::TileBox> wander;       //  recovery hazards, not terrain
         std::vector<Pokemon::TilePos> warps;
         Pokemon::TilePos offset;
+        Pokemon::TilePos corner;
     };
     struct Cell{
         bool covered = false;
@@ -96,6 +111,12 @@ private:
         Occupant occupant = NOBODY;
         bool recovery_hazard = false;
         bool wander_hazard = false;
+        std::array<Edge, 4> edges{};                //  by Pokemon::Direction
+    };
+    struct EdgeSet{
+        Pokemon::TilePos pos;
+        Pokemon::Direction direction;
+        Edge edge;
     };
 
     void check_overlap(const Placed& map) const;
@@ -113,6 +134,7 @@ private:
     Pokemon::Grid<Cell> m_cells;
     std::vector<Pokemon::TilePos> m_blocked;    //  world tiles, kept across add()
     std::vector<Pokemon::TilePos> m_uncovered;
+    std::vector<EdgeSet> m_edges;
 };
 
 

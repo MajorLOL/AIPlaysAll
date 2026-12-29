@@ -227,12 +227,17 @@ BdspStepArgs parse_action_step_args(std::string_view action, const JsonObject& a
         return AnswerStepArgs{.yes = args.get_boolean_throw("yes")};
     }
     if (action == "train"){
-        Pokemon::reject_unknown_keys(args, {"battles", "pose_after"});
-        const int64_t battles = args.get_integer_throw("battles");
-        if (battles <= 0){
-            throw ParseException("train \"battles\" must be positive");
+        Pokemon::reject_unknown_keys(args, {"battles", "level", "pose_after"});
+        TrainStepArgs parsed;
+        const bool to_level = args.get_value("level") != nullptr;
+        if (to_level == (args.get_value("battles") != nullptr)){
+            throw ParseException("train needs \"battles\" or \"level\", not both");
         }
-        return TrainStepArgs{.battles = battles};
+        (to_level ? parsed.level : parsed.battles) = args.get_integer_throw(to_level ? "level" : "battles");
+        if (parsed.battles < 0 || parsed.level < 0 || parsed.battles + parsed.level == 0 || parsed.level > 100){
+            throw ParseException("train \"battles\" must be positive, \"level\" from 1 to 100");
+        }
+        return parsed;
     }
     if (action == "save"){
         Pokemon::reject_unknown_keys(args, {"saves_in", "pose_after"});
@@ -245,6 +250,9 @@ BdspStepArgs parse_action_step_args(std::string_view action, const JsonObject& a
     if (action == "sandgem_potions"){
         Pokemon::reject_unknown_keys(args, {"items", "pose_after"});
         return ShopStepArgs{.items = Pokemon::read_story_items(args.get_value_throw("items"), "items")};
+    }
+    if (std::optional<JourneyStepArgs> journey = parse_journey_args(action, args)){
+        return std::move(*journey);
     }
     if (action == "options" || action == "talk" || action == "heal" || story_events().contains(std::string(action))){
         Pokemon::reject_unknown_keys(args, {"pose_after"});

@@ -27,6 +27,7 @@
 #include "Pokemon/AutoStory/Types/Pokemon_GridPose.h"
 #include "PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryNewGame.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRobustRoute.h"
+#include "PokemonBDSP_AutoStoryJourney.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -94,6 +95,9 @@ struct AnswerStepArgs{
 
 struct TrainStepArgs{
     int64_t battles = 0;
+    //  Battles until our strongest Pokemon is at this level, instead of a number of
+    //  them. 0: `battles`.
+    int64_t level = 0;
 };
 
 struct SaveStepArgs{
@@ -119,7 +123,8 @@ using BdspStepArgs = std::variant<
     TrainStepArgs,
     SaveStepArgs,
     NewGameStepArgs,
-    ShopStepArgs
+    ShopStepArgs,
+    JourneyStepArgs
 >;
 
 //  One parsed step of a BDSP story checkpoint.

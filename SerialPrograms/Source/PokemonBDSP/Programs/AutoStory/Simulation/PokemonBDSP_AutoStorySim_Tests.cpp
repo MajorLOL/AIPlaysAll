@@ -17,6 +17,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Pokemon/AutoStory/Types/Pokemon_GridPose.h"
+#include "Pokemon/Navigation/Simulation/Pokemon_SimSweep.h"
 #include "PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEvents.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryCoordEvents.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMaps.h"
@@ -116,6 +117,11 @@ std::string miss(Logger& logger, const SimRun& clean, bool fade, size_t index){
     return std::format("{} missed in {}, failed later in {}: {}", what, run.missed_step, run.failed_step, run.error);
 }
 
+//  That a row gets over each miss is in the SimFailureCases tests; this one
+//  is about what comes after it, on a spread of them (all: PA_FULL_SWEEPS=1).
+constexpr size_t FADES_MISSED = 16;
+constexpr size_t BANNERS_MISSED = 12;
+
 UnitTestResult test_story_sim_misses(Logger& logger){
     SimRunRange range{.from = "00.00", .to = "01.11"};
     SimExecutor clean(logger);
@@ -124,12 +130,16 @@ UnitTestResult test_story_sim_misses(Logger& logger){
     }
     logger.log(std::format("{} fades and {} banners to miss.", clean.misses().fades, clean.misses().banners));
     std::vector<std::string> unseen;
-    for (size_t i = 0; i < clean.misses().fades + clean.misses().banners; i++){
-        const std::string line = miss(logger, clean.result(), i < clean.misses().fades, i < clean.misses().fades ? i : i - clean.misses().fades);
-        if (!line.empty()){
-            unseen.push_back(line);
+    const auto miss_some = [&](bool fade, size_t count, size_t most){
+        for (size_t i : Pokemon::swept_indexes(count, most)){
+            const std::string line = miss(logger, clean.result(), fade, i);
+            if (!line.empty()){
+                unseen.push_back(line);
+            }
         }
-    }
+    };
+    miss_some(true, clean.misses().fades, FADES_MISSED);
+    miss_some(false, clean.misses().banners, BANNERS_MISSED);
     std::string out = "Misses that went unseen:";
     for (const std::string& line : unseen){
         out += "\n  " + line;

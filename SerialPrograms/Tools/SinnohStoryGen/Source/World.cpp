@@ -135,6 +135,12 @@ bool World::blocked_tile(int x, int z) const{
     if (land < 0){
         return true;
     }
+    if (m_measured){
+        auto found = m_measured->find({m_matrix, x, z});
+        if (found != m_measured->end()){
+            return found->second;
+        }
+    }
     return (m_decomp->land(land).tiles[static_cast<size_t>((z % CELL_TILES) * CELL_TILES + x % CELL_TILES)] & 0x8000) != 0;
 }
 
@@ -262,6 +268,7 @@ Happening& World::happened(Happening::Kind kind, int value, int count, int who){
     add.who = who;
     add.value = value;
     add.count = count;
+    add.place = m_place;
     return m_happenings.emplace_back(add);
 }
 
@@ -363,6 +370,9 @@ static const FlyPlace FLY_PLACES[] = {
 };
 
 void World::fly(int map){
+    if (m_watch){
+        m_watch(*this);
+    }
     if (item_count(HM01 + 1) == 0 || !badge(2)){
         throw WorldError(where() + ": cannot Fly yet");
     }

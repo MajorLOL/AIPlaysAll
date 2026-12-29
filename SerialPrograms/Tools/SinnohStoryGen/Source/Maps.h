@@ -30,6 +30,9 @@ struct MapBox{
     int width = 0, length = 0;
 };
 MapBox map_box(const Decomp& decomp, int map);
+//  One of the first 22 maps, whose files are not written here.
+bool known_map(const Decomp& decomp, int map);
+std::vector<int> known_maps(const Decomp& decomp);
 
 //  "Route 201", the name on the sign when the player enters.
 std::string place_name(const Decomp& decomp, int map);

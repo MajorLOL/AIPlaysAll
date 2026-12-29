@@ -26,6 +26,11 @@ const std::vector<std::string>& bdsp_story_badges();
 size_t bdsp_badges_before(const std::string& checkpoint_id);
 //  The badge that the checkpoint wins, or empty.
 std::string bdsp_badge_of(const std::string& checkpoint_id);
+//  The last checkpoint: it ends in the Hall of Fame, where the game saves by
+//  itself.
+bool bdsp_ends_in_hall_of_fame(const std::string& checkpoint_id);
+//  "01.04 Oreburgh Gym - Coal Badge", for the lists of the start and the end.
+std::string bdsp_checkpoint_label(const std::string& checkpoint_id, const std::string& title);
 
 //  "01.04" -> 1.
 int bdsp_chapter_of(const std::string& checkpoint_id);

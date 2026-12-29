@@ -20,31 +20,7 @@ namespace NintendoSwitch{
 namespace PokemonBDSP{
 
 
-std::string menu_cursor_to_string(MenuCursorPosition pos){
-    switch (pos){
-    case MenuCursorPosition::POKEDEX:
-        return "POKEDEX";
-    case MenuCursorPosition::POKEMON:
-        return "POKEMON";
-    case MenuCursorPosition::BAG:
-        return "BAG";
-    case MenuCursorPosition::CARD:
-        return "CARD";
-    case MenuCursorPosition::OPTIONS:
-        return "OPTIONS";
-    case MenuCursorPosition::MAP:
-        return "MAP";
-    case MenuCursorPosition::CAPSULES:
-        return "CAPSULES";
-    case MenuCursorPosition::MYSTERYGIFT:
-        return "MYSTERYGIFT";
-    default:
-        return "UNKNOWN";
-    }
-}
-
-
-MenuCursorDetector::MenuCursorDetector(Color color) :
+StoryMenuCursorDetector::StoryMenuCursorDetector(Color color) :
     m_color(color)
     //  Top row, left to right.
     , m_pokedex_box{
@@ -63,7 +39,7 @@ MenuCursorDetector::MenuCursorDetector(Color color) :
     //  5-icon layout: OPTIONS is the only bottom icon (far-left position).
     //  8-icon layout: MAP, CAPSULES, OPTIONS, MYSTERYGIFT from left to right.
     //  OPTIONS sits at a different x-position in each layout — use a separate
-    //  MenuCursorDetector instance if you need to detect OPTIONS in both.
+    //  StoryMenuCursorDetector instance if you need to detect OPTIONS in both.
     , m_options_box{
         ImageFloatBox(0.515000, 0.364000, 0.135000, 0.195000),
     },
@@ -91,7 +67,7 @@ MenuCursorDetector::MenuCursorDetector(Color color) :
 }
 
 
-void MenuCursorDetector::make_overlays(VideoOverlaySet& items) const {
+void StoryMenuCursorDetector::make_overlays(VideoOverlaySet& items) const {
     for (const ImageFloatBox* icon_boxes : {
         m_pokedex_box,
         m_pokemon_box,
@@ -121,7 +97,7 @@ namespace{
 // Count how many of `n` boxes contain >= MIN_DARK_PIXEL_COUNT pixels with
 // R, G, B all <= BLACK_CHANNEL_MAX. Boxes with zero width are skipped.
 int count_dark_boxes(const ImageViewRGB32& screen, const ImageFloatBox* boxes, int n){
-    const uint32_t ch = uint32_t(MenuCursorDetector::BLACK_CHANNEL_MAX);
+    const uint32_t ch = uint32_t(StoryMenuCursorDetector::BLACK_CHANNEL_MAX);
     const uint32_t maxs = 0xff000000u | (ch << 16) | (ch << 8) | ch;
 
     int count = 0;
@@ -136,7 +112,7 @@ int count_dark_boxes(const ImageViewRGB32& screen, const ImageFloatBox* boxes, i
             maxs,
             Color(0xffffffff),
             false);
-        if (dark_pixels >= MenuCursorDetector::MIN_DARK_PIXEL_COUNT){
+        if (dark_pixels >= StoryMenuCursorDetector::MIN_DARK_PIXEL_COUNT){
             count++;
         }
     }
@@ -188,7 +164,7 @@ double template_match_rmsd(const ImageViewRGB32& screen, const ImageFloatBox& bo
 } // namespace
 
 
-MenuCursorPosition MenuCursorDetector::detect_dark_pixels(const ImageViewRGB32& screen) const {
+MenuCursorPosition StoryMenuCursorDetector::detect_dark_pixels(const ImageViewRGB32& screen) const {
     struct IconEntry {
         MenuCursorPosition position;
         const ImageFloatBox* boxes;
@@ -219,7 +195,7 @@ MenuCursorPosition MenuCursorDetector::detect_dark_pixels(const ImageViewRGB32& 
 }
 
 
-MenuCursorPosition MenuCursorDetector::detect_image_match(const ImageViewRGB32& screen) const {
+MenuCursorPosition StoryMenuCursorDetector::detect_image_match(const ImageViewRGB32& screen) const {
     MenuCursorPosition best_pos = MenuCursorPosition::UNKNOWN;
     double best_rmsd = MATCH_RMSD_THRESHOLD; // must exceed this
 
@@ -240,7 +216,7 @@ MenuCursorPosition MenuCursorDetector::detect_image_match(const ImageViewRGB32& 
 }
 
 
-MenuCursorPosition MenuCursorDetector::detect(const ImageViewRGB32& screen) const {
+MenuCursorPosition StoryMenuCursorDetector::detect(const ImageViewRGB32& screen) const {
     MenuCursorPosition p1 = detect_dark_pixels(screen);
     MenuCursorPosition p2 = detect_image_match(screen);
 
@@ -257,12 +233,12 @@ MenuCursorPosition MenuCursorDetector::detect(const ImageViewRGB32& screen) cons
 }
 
 
-void MenuCursorDetector::set_icon_reference(MenuCursorPosition icon, ImageRGB32 reference){
+void StoryMenuCursorDetector::set_icon_reference(MenuCursorPosition icon, ImageRGB32 reference){
     m_icon_references[static_cast<int>(icon)].emplace(std::move(reference));
 }
 
 
-double MenuCursorDetector::icon_rmsd(const ImageViewRGB32& screen, MenuCursorPosition icon) const {
+double StoryMenuCursorDetector::icon_rmsd(const ImageViewRGB32& screen, MenuCursorPosition icon) const {
     int idx = static_cast<int>(icon);
     if (!m_icon_references[idx].has_value() || m_icon_match_box[idx].width == 0.0){
         return -1.0;
@@ -276,7 +252,7 @@ MenuCursorPosition detect_menu_cursor(VideoStream& stream, ProControllerContext&
     if (!screen){
         return MenuCursorPosition::UNKNOWN;
     }
-    MenuCursorDetector detector;
+    StoryMenuCursorDetector detector;
     return detector.detect(screen);
 }
 

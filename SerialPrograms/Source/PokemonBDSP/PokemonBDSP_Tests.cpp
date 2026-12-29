@@ -14,7 +14,9 @@
 #include "Inference/PokemonBDSP_SummaryReader.h"
 #include "Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions_Tests.h"
 #include "Programs/AutoStory/Actions/PokemonBDSP_AutoStorySettings_Tests.h"
+#include "Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTeams_Tests.h"
 #include "Programs/AutoStory/PokemonBDSP_AutoStoryFiles_Tests.h"
+#include "Programs/AutoStory/PokemonBDSP_AutoStoryJourney_Tests.h"
 #include "Programs/AutoStory/PokemonBDSP_AutoStoryLaunch_Tests.h"
 #include "Programs/AutoStory/PokemonBDSP_AutoStoryMaps_Tests.h"
 #include "Programs/AutoStory/PokemonBDSP_AutoStoryPlannedRoute_Tests.h"
@@ -31,6 +33,7 @@
 #include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryActions_Tests.h"
 #include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryFaultSweep_Tests.h"
 #include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim_Tests.h"
+#include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryJourneySim_Tests.h"
 #include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimFailureCases_Tests.h"
 #include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySim_Tests.h"
 #include "Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimulation_Tests.h"
@@ -58,6 +61,8 @@ void add_tests(UnitTestDatabase& database){
     add_tests_DialogDetector(database);
     add_tests_AutoStory_Actions(database);
     add_tests_AutoStory_Settings(database);
+    add_tests_AutoStory_Teams(database);
+    add_tests_AutoStory_Journey(database);
     add_tests_AutoStory_Launch(database);
     add_tests_AutoStory_Maps(database);
     add_tests_AutoStory_StoryWorld(database);
@@ -80,6 +85,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AutoStoryResources(database);
     add_tests_AutoStory_SimFailureCases(database);
     add_tests_AutoStory_FaultSweep(database);
+    add_tests_AutoStory_JourneySim(database);
     add_tests_AutoStory_StoryActions(database);
     add_tests_ItemWheelDetector(database);
     add_tests_MenuCursorDetector(database);

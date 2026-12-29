@@ -33,6 +33,7 @@
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalkScreen.h"
 #include "PokemonBDSP_AutoStoryWalks.h"
 #include "Actions/PokemonBDSP_AutoStoryWildBattle.h"
+#include "Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP_AutoStoryPlaces.h"
 #include "PokemonBDSP_AutoStoryStepIO.h"
 
@@ -333,7 +334,7 @@ ConsoleStoryStepIO::ConsoleStoryStepIO(VideoStream& stream, ProControllerContext
 {}
 
 void ConsoleStoryStepIO::fight(const std::string& trainer){
-    if (trainer.find("Twins") != std::string::npos){
+    if (trainer.find("Twins") != std::string::npos || sinnoh_trainer_doubles(trainer)){
         talk_or_fight(m_stream, m_context, trainer, TalkExpect::BATTLE, BattleFormat::DOUBLES);
         return;
     }

@@ -3,8 +3,8 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  The leg records (Pokemon_LegTrace.h) the story's walks write when a row
- *  runs on the simulation are the route the console should walk too:
- *  devtools/maps/leg_trace.py compares a console log's records with them.
+ *  runs on the simulation are the route the console should walk too: the
+ *  log of a run on a console has the same records, to compare with these.
  *  The golden copy is checked in beside this file, so a change to the
  *  route shows as its diff in review.
  *
@@ -55,8 +55,7 @@ SimTrace sim_leg_trace(Logger& logger, const std::string& row){
     return out;
 }
 
-//  The trace file's text, a leg a line, as devtools/maps/leg_trace.py reads
-//  it ({"about", "legs"}).
+//  The trace file's text, a leg a line ({"about", "legs"}).
 std::string trace_text(const std::string& row, const std::vector<std::string>& legs){
     std::string out = "{\n";
     out += std::format("  \"about\": \"Leg records of BDSP AutoStory row {} run on the grid simulation "

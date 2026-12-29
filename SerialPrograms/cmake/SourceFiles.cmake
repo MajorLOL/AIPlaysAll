@@ -2857,22 +2857,39 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattle.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattleMoves.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattleMoves.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattler.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattler.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBicycle.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBicycle.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryCenter.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryCenter.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEvents.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEvents.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsJourney.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsJubilife.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsLake.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsOreburgh.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsRoute204.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsSandgem.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryFieldMoves.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryFieldMoves.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryFly.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryFly.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryHallOfFame.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryHallOfFame.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryIntroProbe.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryIntroSteps.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryLearning.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryLearning.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryLitDoorway.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMart.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMart.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions_Tests.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuSteps.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuSteps.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryNewGame.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryNewGame.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryScreenMachine.cpp
@@ -2887,6 +2904,10 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalkOver.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalks.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalks.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTeams_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTeams_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTraining.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTraining.h
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryWildBattle.cpp
     Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryWildBattle.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryCoordEvents.cpp
@@ -2903,9 +2924,17 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRouteRecords.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySegment00Lines.cpp
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySegment00Lines.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySinnoh.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySinnoh.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySpots.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryStoryMaps.cpp
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryStoryMaps.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeamCases.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeams.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeams.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeamTables.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTownMap.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTownMap.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTrainers.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTrainerSight.h
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWalkRules.h
@@ -2915,8 +2944,12 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWorld.h
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryBattleMenuReader.cpp
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryBattleMenuReader.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryChoiceMenu.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryChoiceMenu.h
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryIntroMenuDetector.cpp
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryIntroMenuDetector.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryJourneyScreens.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryJourneyScreens.h
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryMenuCursorDetector.cpp
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryMenuCursorDetector.h
     Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryNameLimitReader.cpp
@@ -2941,6 +2974,10 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryFiles_Tests.h
     Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryInterrupts.cpp
     Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryInterrupts.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryJourney.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryJourney.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryJourney_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryJourney_Tests.h
     Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch.cpp
     Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch.h
     Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch_Tests.cpp
@@ -2994,6 +3031,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim.h
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim_Tests.cpp
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryJourneySim_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryJourneySim_Tests.h
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegacySteps.cpp
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegacySteps.h
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegTrace_Tests.cpp
@@ -3004,6 +3043,7 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySim_Tests.h
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimFailureCases_Tests.cpp
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimFailureCases_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimJourney.cpp
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimScene.cpp
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimTriggers.cpp
     Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimulation_Tests.cpp

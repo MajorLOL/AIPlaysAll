@@ -3,9 +3,10 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  The maps the story walks, as JSON files in the shared map schema
- *  (Pokemon_MapData.h): PokemonBDSP/Programs/AutoStory/Maps, written by
- *  devtools/maps/bdsp_maps.py from the Diamond decompilation and built into
- *  the program by CMake. Each is named as its file ("Route202").
+ *  (Pokemon_MapData.h): PokemonBDSP/Programs/AutoStory/MapData, from the
+ *  Diamond decompilation and built into the program by CMake. The maps up to
+ *  01.11 were made by dayfine's tools, the rest by "gen-maps" of
+ *  Tools/SinnohStoryGen. Each is named as its file ("Route202").
  *
  *  A map's named tiles are its points. A region, a list of tiles, is the
  *  points "<region>.1", "<region>.2", ... in order: the schema has
@@ -30,7 +31,7 @@ namespace NintendoSwitch{
 namespace PokemonBDSP{
 
 
-//  (name, JSON text) of each map in PokemonBDSP/Programs/AutoStory/Maps/,
+//  (name, JSON text) of each map in PokemonBDSP/Programs/AutoStory/MapData/,
 //  built into the program by pa_embed_text_files() (cmake/EmbedTextFiles.cmake).
 const std::vector<std::pair<std::string, std::string>>& bdsp_map_json();
 

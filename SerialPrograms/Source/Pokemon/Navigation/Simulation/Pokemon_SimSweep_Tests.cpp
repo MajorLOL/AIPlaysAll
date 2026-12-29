@@ -3,7 +3,8 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  The sweep runner on fake rows: the result's text and log lines, the
- *  clean-first rule, and a variant's comparison with the clean run.
+ *  clean-first rule, a variant's comparison with the clean run, and which
+ *  places a short sweep tries.
  *
  */
 
@@ -267,6 +268,68 @@ private:
 };
 
 
+struct SweptIndexesCase{
+    struct Input{
+        size_t count = 0;
+        size_t most = 0;
+        bool full = false;
+    };
+    struct Expectation{
+        std::vector<size_t> indexes = {};
+    };
+
+    std::string name = {};
+    Input input = {};
+    Expectation expectation = {};
+};
+
+const SweptIndexesCase SWEPT_INDEXES_CASES[] = {
+    {
+        .name = "no more than the sweep tries: every one",
+        .input = {.count = 3, .most = 3, .full = false},
+        .expectation = {.indexes = {0, 1, 2}},
+    },
+    {
+        .name = "an even spread, with the first and the last",
+        .input = {.count = 11, .most = 4, .full = false},
+        .expectation = {.indexes = {0, 3, 6, 10}},
+    },
+    {
+        .name = "one of many",
+        .input = {.count = 5, .most = 1, .full = false},
+        .expectation = {.indexes = {0}},
+    },
+    {
+        .name = "a full sweep tries every one",
+        .input = {.count = 5, .most = 2, .full = true},
+        .expectation = {.indexes = {0, 1, 2, 3, 4}},
+    },
+    {
+        .name = "nothing to try",
+        .input = {.count = 0, .most = 4, .full = false},
+        .expectation = {.indexes = {}},
+    },
+};
+
+class Test_SweptIndexes : public UnitTest{
+public:
+    explicit Test_SweptIndexes(SweptIndexesCase test_case)
+        : UnitTest(std::format("Pokemon::Navigation - Sim sweep places: {}", test_case.name))
+        , m_case(std::move(test_case))
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const SweptIndexesCase::Input& input = m_case.input;
+        if (swept_indexes(input.count, input.most, input.full) != m_case.expectation.indexes){
+            return "other places than expected.";
+        }
+        return true;
+    }
+
+private:
+    SweptIndexesCase m_case;
+};
+
+
 } // namespace
 
 
@@ -279,6 +342,9 @@ void add_tests_SimSweep(UnitTestDatabase& database){
     }
     for (const VariantFailureCase& item : VARIANT_FAILURE_CASES){
         database.add<Test_VariantFailure>(item);
+    }
+    for (const SweptIndexesCase& item : SWEPT_INDEXES_CASES){
+        database.add<Test_SweptIndexes>(item);
     }
 }
 

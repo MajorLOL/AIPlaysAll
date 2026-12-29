@@ -429,6 +429,80 @@ World::Step World::next_step(const Plan& plan, const Place& from, Dir dir) const
 }
 
 
+World::Around::Around(const World& world, const std::function<bool(const Object&)>& gone)
+    : m_world(world)
+    , m_plan(std::make_unique<Plan>())
+{
+    world.prepare_plan(*m_plan, Goal());
+    if (!gone){
+        return;
+    }
+    for (auto iter = m_plan->objects.begin(); iter != m_plan->objects.end();){
+        const int index = iter->second.index;
+        if (index >= 0 && gone(world.m_objects[static_cast<size_t>(index)])){
+            iter = m_plan->objects.erase(iter);
+        }else{
+            ++iter;
+        }
+    }
+}
+World::Around::~Around() = default;
+
+World::Around::Press World::Around::press(const Place& from, Dir dir) const{
+    const Step step = m_world.next_step(*m_plan, from, dir);
+    Press ret;
+    ret.to = step.to;
+    ret.length = step.length;
+    switch (step.kind){
+    case Step::None:    ret.kind = Press::None; break;
+    case Step::Walk:    ret.kind = Press::Walk; break;
+    case Step::Jump:    ret.kind = Press::Jump; break;
+    case Step::Talk:    ret.kind = Press::Talk; break;
+    case Step::Push:
+    case Step::Boulder: ret.kind = Press::Push; break;
+    }
+    return ret;
+}
+bool World::Around::trigger_at(int x, int z) const{
+    auto found = m_plan->cost.find({x, z});
+    return found != m_plan->cost.end() && found->second >= COST_TRIGGER;
+}
+bool World::Around::warp_at(int x, int z) const{
+    return m_plan->warps.count({x, z}) != 0;
+}
+
+std::vector<World::Watcher> World::watchers() const{
+    std::vector<Watcher> ret;
+    for (const Object& object : m_objects){
+        const int trainer = trainer_of(object);
+        if (object.event.trainer_type < 1 || object.event.trainer_type > 8 || trainer == 0 || trainer_beaten(trainer)){
+            continue;
+        }
+        Watcher add;
+        add.trainer = trainer;
+        add.object = object.event.id;
+        add.x = object.x;
+        add.z = object.z;
+        add.range = object.event.data0;
+        add.looks = looks(object);
+        add.sees = sight_of(object);
+        ret.emplace_back(std::move(add));
+    }
+    return ret;
+}
+
+void World::forget_past(){
+    m_watch = nullptr;
+    m_happenings.clear();
+    m_happenings.shrink_to_fit();
+    m_footsteps.clear();
+    m_footsteps.shrink_to_fit();
+    m_battles.clear();
+    m_battles.shrink_to_fit();
+    m_journal = Journal();
+}
+
+
 struct PlaceKey{
     uint64_t place;
     uint32_t parts;
@@ -781,6 +855,9 @@ bool World::settle(){
 
 
 World::Moved World::press(Dir dir){
+    if (m_watch){
+        m_watch(*this);
+    }
     m_facing = dir;
     const int dx = DIR_DX[static_cast<int>(dir)];
     const int dz = DIR_DZ[static_cast<int>(dir)];
@@ -850,12 +927,14 @@ World::Moved World::press(Dir dir){
             m_happenings[slide].count++;
             m_happenings[slide].x = m_place.x;
             m_happenings[slide].z = m_place.z;
+            m_happenings[slide].place = m_place;
             int map = m_map;
             if (after_step()){
                 return map == m_map ? Moved::Event : Moved::Warped;
             }
         }
         m_place = end;
+        m_happenings[slide].place = m_place;
         return Moved::Walked;
     }
     followers_to(m_place);
@@ -871,6 +950,9 @@ World::Moved World::press(Dir dir){
 
 
 int World::interact(){
+    if (m_watch){
+        m_watch(*this);
+    }
     const int d = static_cast<int>(m_facing);
     int x = m_place.x + DIR_DX[d];
     int z = m_place.z + DIR_DZ[d];

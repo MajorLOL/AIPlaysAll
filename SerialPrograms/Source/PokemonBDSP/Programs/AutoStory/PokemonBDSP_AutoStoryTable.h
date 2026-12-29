@@ -2,8 +2,8 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The story from a new game to Floaroma, 00.00 to 01.11, loaded from the
- *  embedded S10/S11 authored plans. Under E9, each checkpoint saves at its
+ *  The story from a new game to the Hall of Fame, 00.00 to 09.04, loaded from
+ *  the embedded authored plans (StoryData/README.md). Under E9, each checkpoint saves at its
  *  end for the next checkpoint's start (checked against the next row's
  *  saves_in map).
  *
@@ -22,8 +22,9 @@ namespace NintendoSwitch{
 namespace PokemonBDSP{
 
 
-//  Checkpoints 00.00 to 01.11, in order: segment 00 (the intro to the
-//  Poketch) and segment 01 (Jubilife to Floaroma).
+//  Checkpoints 00.00 to 09.04, in order: segment 00 (the intro to the
+//  Poketch), segment 01 (Jubilife to Floaroma), and 02 (Floaroma) to 09 (the
+//  Pokemon League), which end with a Gym or a place of the story.
 const std::vector<StoryCheckpoint>& story_checkpoints();
 
 //  Mom gives the Running Shoes in this row's step: from then on, B held

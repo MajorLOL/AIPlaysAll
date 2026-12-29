@@ -52,6 +52,13 @@ void wait_for_dialogue(
     Milliseconds timeout = std::chrono::seconds(60)
 );
 
+//  AIPlaysAll: X from the overworld, and the menu on the screen. Fails when it
+//  does not come.
+void open_menu_from_overworld(VideoStream& stream, ProControllerContext& context);
+//  AIPlaysAll: as open_menu() below, for a menu with any number of icons (it
+//  grows from 2 to 8 in the story): the cursor is read again after each move.
+void open_menu_icon(VideoStream& stream, ProControllerContext& context, MenuCursorPosition target);
+
 //  Opens the X-menu from the overworld, navigates the cursor to `target`, and presses A.
 //  num_icons: 5 (early-game layout) or 8 (late-game layout).
 void open_menu(VideoStream& stream, ProControllerContext& context, MenuCursorPosition target, int num_icons);

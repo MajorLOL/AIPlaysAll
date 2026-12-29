@@ -62,6 +62,11 @@ void fight_trainer(VideoStream& stream, ProControllerContext& context, const std
 //  returns false so training can heal instead of fighting with the backup.
 bool fight_wild_battle(VideoStream& stream, ProControllerContext& context, const std::string& label);
 
+//  AIPlaysAll: Dialga or Palkia on the Spear Pillar, from the scene before it: the
+//  Master Ball at the first menu, and to the overworld. Without that ball, or
+//  when it is not read, the battle is fought, which the story takes as well.
+void catch_legendary(VideoStream& stream, ProControllerContext& context, const std::string& label, const FoeTeam& foe);
+
 
 
 } // namespace PokemonBDSP

@@ -32,7 +32,7 @@
  *    8-icon (late game):   POKEDEX  POKEMON  BAG  CARD  /  MAP  CAPSULES  OPTIONS  MYSTERYGIFT
  *
  *  Note: OPTIONS sits at a different screen position in each layout.
- *  Use separate MenuCursorDetector instances with different box coordinates
+ *  Use separate StoryMenuCursorDetector instances with different box coordinates
  *  if you need to detect OPTIONS reliably in both layouts.
  */
 
@@ -52,34 +52,21 @@
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
+//  The menu's icons (MenuCursorPosition) are the same as for the rest of BDSP.
+//  AIPlaysAll: and this class has another name than the one there, which reads
+//  every number of icons.
+#include "PokemonBDSP/Inference/PokemonBDSP_MenuCursorDetector.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonBDSP{
 
 
-//  Possible icon positions for the BDSP pause/X menu cursor.
-enum class MenuCursorPosition {
-    UNKNOWN = -1,
-    POKEDEX = 0,
-    POKEMON = 1,
-    BAG = 2,
-    CARD = 3,
-    OPTIONS = 4,
-    MAP = 5,
-    CAPSULES = 6,
-    MYSTERYGIFT = 7,
-};
-
 //  Total number of icons in the pause menu layout.
 static constexpr int MENU_CURSOR_NUM_ICONS = 8;
 
-//  Returns the debug name of a MenuCursorPosition.
-std::string menu_cursor_to_string(MenuCursorPosition pos);
-
-
 //  Detects which icon in the BDSP pause menu is currently focused by the cursor.
-class MenuCursorDetector {
+class StoryMenuCursorDetector {
 public:
     // ── Approach 1: dark pixel detection ─────────────────────────────────────
     static constexpr int BOXES_PER_ICON = 3;
@@ -94,7 +81,7 @@ public:
     // Tune upward to reduce false positives; downward if the correct icon is missed.
     static constexpr double MATCH_RMSD_THRESHOLD = 53.0;
 
-    MenuCursorDetector(Color color = COLOR_RED);
+    StoryMenuCursorDetector(Color color = COLOR_RED);
 
     void make_overlays(VideoOverlaySet& items) const;
 

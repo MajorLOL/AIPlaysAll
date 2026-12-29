@@ -262,7 +262,7 @@ Pokemon::RobustLegCosts robust_leg_costs(const RobustPlanCosts& costs){
     ret.per_open_tile = costs.per_open_tile;
     ret.hold_open_legs = costs.hold_open_legs;
     ret.per_open_wild_tile = costs.per_open_grass_tile;
-    ret.forbid_along_wander = true;
+    ret.forbid_along_wander = costs.forbid_along_wander;
     ret.max_open_tiles = costs.max_open_tiles;
     ret.max_spread = costs.max_spread;
     ret.max_searched = costs.max_searched;

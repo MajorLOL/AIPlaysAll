@@ -33,6 +33,7 @@
 #include "PokemonBDSP/Inference/PokemonBDSP_ReceivePokemonDetector.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteWalk.h"
 #include "PokemonBDSP_AutoStoryBattle.h"
+#include "PokemonBDSP_AutoStoryBattler.h"
 #include "PokemonBDSP_AutoStoryWildBattle.h"
 
 namespace PokemonAutomation{
@@ -46,6 +47,9 @@ namespace{
 
 // Two grass rows at 240 ms each, with room to spare: the wall stops us.
 constexpr Milliseconds CATCH_GRASS_WALK = 900ms;
+//  AIPlaysAll: the grass of a training only needs a wall on its south side: back there
+//  from as far as a walk north gets, wherever a battle stopped us.
+constexpr Milliseconds TRAINING_WALK_BACK = 1500ms;
 
 //  Whether a wild battle has started: its black screen, menu or text.
 bool wild_battle_started(VideoStream& stream, ProControllerContext& context){
@@ -69,7 +73,9 @@ bool wild_battle_started(VideoStream& stream, ProControllerContext& context){
 //  battle started.
 bool walk_catch_grass(VideoStream& stream, ProControllerContext& context, Pokemon::Direction direction){
     route_turn(stream, context, direction);
-    pbf_move_left_joystick(context, {0, direction == Pokemon::Direction::NORTH ? 1.0 : -1.0}, CATCH_GRASS_WALK, 200ms);
+    const bool north = direction == Pokemon::Direction::NORTH;
+    const Milliseconds hold = !north && story_battler().journey() ? TRAINING_WALK_BACK : CATCH_GRASS_WALK;
+    pbf_move_left_joystick(context, {0, north ? 1.0 : -1.0}, hold, 200ms);
     context.wait_for_all_requests();
     return wild_battle_started(stream, context);
 }
@@ -85,6 +91,10 @@ void encounter_one_wild_pokemon(VideoStream& stream, ProControllerContext& conte
     // sit between tree walls, so each walk ends at a wall, on the same tile
     // every time, after two new grass tiles. Short sideways steps drift and
     // can rock across one tile edge without entering new grass.
+    //  AIPlaysAll: from Floaroma Town on the way south comes first.
+    if (story_battler().journey()){
+        encounter_found = walk_catch_grass(stream, context, Pokemon::Direction::SOUTH);
+    }
     while (!encounter_found && std::chrono::steady_clock::now() < deadline){
         encounter_found = walk_catch_grass(stream, context, Pokemon::Direction::NORTH) ||
             walk_catch_grass(stream, context, Pokemon::Direction::SOUTH);
@@ -346,13 +356,29 @@ void fight_starly(VideoStream& stream, ProControllerContext& context){
     }
 }
 
-void battle_1_pokemon(VideoStream& stream, ProControllerContext& context){
+bool battle_1_pokemon(VideoStream& stream, ProControllerContext& context){
     stream.log("[Training] Finding one wild Pokemon using the catch encounter wiggle.", COLOR_BLUE);
     encounter_one_wild_pokemon(stream, context);
     // The best move on the menu, whatever the starter.
-    fight_wild_battle(stream, context, "Training");
+    const bool stood = fight_wild_battle(stream, context, "Training");
     context.wait_for_all_requests();
     stream.log("[Training] One wild battle completed.", COLOR_GREEN);
+    return stood;
+}
+
+void end_on_south_tile(VideoStream& stream, ProControllerContext& context){
+    for (size_t tries = 0; tries < 6; tries++){
+        if (!walk_catch_grass(stream, context, Pokemon::Direction::SOUTH)){
+            return;
+        }
+        BattleMenuWatcher menu(BattleType::STANDARD);
+        if (wait_until(stream, context, 20s, {{menu}}) < 0){
+            break;
+        }
+        run_from_wild_battle(stream, context);
+    }
+    OperationFailedExceptionWithScreenshot::fire(ErrorReportMode::SEND_ERROR_REPORT,
+        "Training: wild battles kept us from the end of the grass.", stream);
 }
 
 namespace{

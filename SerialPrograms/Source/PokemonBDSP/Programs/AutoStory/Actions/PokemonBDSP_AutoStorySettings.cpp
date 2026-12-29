@@ -22,6 +22,7 @@
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLanguage.h"
 #include "PokemonBDSP_AutoStoryBag.h"
 #include "PokemonBDSP_AutoStoryBagScreen.h"
+#include "PokemonBDSP_AutoStoryMenuActions.h"
 #include "PokemonBDSP_AutoStorySettings.h"
 
 namespace PokemonAutomation{
@@ -441,17 +442,22 @@ void check_saved_autosave(
     stream.log("[Tutorial settings] Autosave = Off: confirmed after reopening saved Options (3 frames).");
 }
 
-void verify_tutorial_settings_once(VideoStream& stream, ProControllerContext& context){
-    open_main_menu(stream, context);
-    OptionsScreen screen;
-    open_options(stream, context, screen.options_screen);
-    const OptionsLayout layout = detail::options_layout(story_language());
+//  In Options: every row of the layout, from the top.
+void set_options(VideoStream& stream, ProControllerContext& context, const OptionsLayout& layout, const OptionsScreen& screen){
     for (size_t row = 0; row < layout.rows.size(); row++){
         set_option(stream, context, layout.rows[row], screen);
         if (row + 1 < layout.rows.size()){
             pbf_press_dpad(context, DPAD_DOWN, 80ms, 350ms);
         }
     }
+}
+
+void verify_tutorial_settings_once(VideoStream& stream, ProControllerContext& context){
+    open_main_menu(stream, context);
+    OptionsScreen screen;
+    open_options(stream, context, screen.options_screen);
+    const OptionsLayout layout = detail::options_layout(story_language());
+    set_options(stream, context, layout, screen);
     save_options(stream, context, "Settings checkpoint: Did not return to the overworld after saving options.");
     // Reopen the saved Options screen and independently verify Autosave.
     // No route movement is permitted until this persisted-value check passes.
@@ -527,6 +533,33 @@ void verify_tutorial_settings(VideoStream& stream, ProControllerContext& context
             }
             back_to_overworld(stream, context);
         }
+    }
+}
+
+bool verify_story_settings(VideoStream& stream, ProControllerContext& context){
+    OptionsScreen screen;
+    const OptionsLayout layout = detail::options_layout(story_language());
+    auto open = [&]{
+        open_menu_icon(stream, context, MenuCursorPosition::OPTIONS);
+        if (!wait_for_options_screen(stream, context, screen.options_screen, 5s)){
+            OperationFailedExceptionWithScreenshot::fire(ErrorReportMode::SEND_ERROR_REPORT,
+                "Options screen not detected.", stream);
+        }
+        pbf_wait(context, 500ms);
+    };
+    try{
+        open();
+        set_options(stream, context, layout, screen);
+        save_options(stream, context, "Did not return to the overworld after saving options.");
+        open();
+        check_saved_autosave(stream, context, layout, screen.options_screen, screen.position);
+        save_options(stream, context, "Did not return to the overworld after looking at the options.");
+        stream.log("The game's options are set for the story.", COLOR_BLUE);
+        return true;
+    }catch (OperationFailedException& error){
+        stream.log("The game's options could not be set: " + error.message(), COLOR_ORANGE);
+        back_to_overworld(stream, context);
+        return false;
     }
 }
 

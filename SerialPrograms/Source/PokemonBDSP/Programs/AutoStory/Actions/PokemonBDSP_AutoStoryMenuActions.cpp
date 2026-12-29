@@ -20,6 +20,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "PokemonBDSP/Inference/PokemonBDSP_DialogDetector.h"
 #include "PokemonBDSP/Inference/PokemonBDSP_MenuDetector.h"
+#include "PokemonBDSP/PokemonBDSP_Navigation.h"
 #include "PokemonBDSP/Programs/PokemonBDSP_GameNavigation.h"
 #include "PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryOverworldDetector.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocation.h"
@@ -31,8 +32,6 @@ namespace PokemonBDSP{
 
 using namespace std::chrono_literals;
 
-
-namespace{
 
 //  X from the overworld, then waits up to 10 s for the menu. Reads it with
 //  the NEW tags allowed: overworld_to_menu() reads it with the tags' columns,
@@ -47,6 +46,9 @@ void open_menu_from_overworld(VideoStream& stream, ProControllerContext& context
             "Menu not detected after 10 seconds.", stream);
     }
 }
+
+
+namespace{
 
 //  Opens the save prompt from the overworld and keeps a screenshot of it: it
 //  shows the play time and badges, a record of where each checkpoint save
@@ -167,7 +169,7 @@ SaveAttempt save_once(
 
 //  The X menu's icons as hovered, where packaged: the cursor detector's
 //  template match. Without them the dark-pixel detector still works.
-void load_menu_icon_references(MenuCursorDetector& detector){
+void load_menu_icon_references(StoryMenuCursorDetector& detector){
     static const std::string ICON_NAMES[MENU_CURSOR_NUM_ICONS] = {
         "POKEDEX",
         "POKEMON",
@@ -192,7 +194,7 @@ void load_menu_icon_references(MenuCursorDetector& detector){
 }
 
 //  The cursor on the open menu, from up to ten frames; UNKNOWN if none reads.
-MenuCursorPosition read_menu_cursor(VideoStream& stream, ProControllerContext& context, const MenuCursorDetector& detector){
+MenuCursorPosition read_menu_cursor(VideoStream& stream, ProControllerContext& context, const StoryMenuCursorDetector& detector){
     MenuCursorPosition cur = MenuCursorPosition::UNKNOWN;
     for (int frame = 0; frame < 10 && cur == MenuCursorPosition::UNKNOWN; frame++){
         context.wait_for(50ms);
@@ -217,7 +219,7 @@ void open_menu_unless_open(VideoStream& stream, ProControllerContext& context){
 
 //  Opens the menu and reads its cursor, in three attempts. Once the menu
 //  is confirmed open, retries only look: no input that could close it.
-MenuCursorPosition open_menu_and_find_cursor(VideoStream& stream, ProControllerContext& context, const MenuCursorDetector& detector){
+MenuCursorPosition open_menu_and_find_cursor(VideoStream& stream, ProControllerContext& context, const StoryMenuCursorDetector& detector){
     MenuCursorPosition cur = MenuCursorPosition::UNKNOWN;
     bool menu_confirmed_open = false;
     for (size_t attempt = 1; attempt <= 3 && cur == MenuCursorPosition::UNKNOWN; attempt++){
@@ -340,9 +342,20 @@ void wait_for_dialogue(VideoStream& stream,
         stream);
 }
 
+void open_menu_icon(VideoStream& stream, ProControllerContext& context, MenuCursorPosition target){
+    context.wait_for_all_requests();
+    open_menu_unless_open(stream, context);
+    pbf_wait(context, 700ms);
+    if (!move_menu_cursor_to(stream, context, target)){
+        OperationFailedExceptionWithScreenshot::fire(ErrorReportMode::SEND_ERROR_REPORT,
+            "The menu's cursor did not get to " + menu_cursor_to_string(target) + ".", stream);
+    }
+    pbf_press_button(context, BUTTON_A, 80ms, 200ms);
+}
+
 void open_menu(VideoStream& stream, ProControllerContext& context, MenuCursorPosition target, int num_icons){
     context.wait_for_all_requests();
-    MenuCursorDetector detector;
+    StoryMenuCursorDetector detector;
     load_menu_icon_references(detector);
     const MenuCursorPosition cur = open_menu_and_find_cursor(stream, context, detector);
     move_menu_cursor(stream, context, cur, target, num_icons);

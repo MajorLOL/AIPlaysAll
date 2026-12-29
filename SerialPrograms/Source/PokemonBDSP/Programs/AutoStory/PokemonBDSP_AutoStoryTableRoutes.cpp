@@ -13,6 +13,7 @@
 #include "Utils/PokemonBDSP_AutoStoryRouteChoice.h"
 #include "PokemonBDSP_AutoStoryTable.h"
 #include "PokemonBDSP_AutoStoryWalkSteps.h"
+#include "Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP_AutoStoryTableRoutes.h"
 
 namespace PokemonAutomation{
@@ -53,13 +54,15 @@ std::vector<TableRoute> table_routes(){
     for (const StoryCheckpoint& row : story_checkpoints()){
         std::optional<GridPose> at = row.start;
         bool measured = false;
-        for (const BdspStep& step : row.steps){
+        for (size_t number = 0; number < row.steps.size(); number++){
+            const BdspStep& step = row.steps[number];
             const bool known = at && !at->tiles.empty();
             if (step.action == "route" && known && std::exchange(measured, false)){
                 add_measured_routes(routes, row.id, step, *at);
             }else if (step.action == "route"){
                 const GridPose& target = std::get<RouteStepArgs>(step.args).target;
-                routes.push_back({row.id, &step, at, known ? story_plan_world(at->map, target.map) : nullptr});
+                const SinnohGround* ground = sinnoh_ground(row.id, number);
+                routes.push_back({row.id, &step, at, !known ? nullptr : ground != nullptr ? &ground->world() : story_plan_world(at->map, target.map)});
             }
             measured = false;
             if (step.action == "legs" && std::get<LegsStepArgs>(step.args).variant == "measured" && known && !step.pose_after){

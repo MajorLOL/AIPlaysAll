@@ -5,7 +5,9 @@
  */
 
 #include "Decomp.h"
+#include "Guide.h"
 #include "Maps.h"
+#include "Plans.h"
 #include "Script.h"
 #include "Story.h"
 #include "StoryJson.h"
@@ -243,6 +245,8 @@ int run(const std::vector<std::string>& args){
             << "    play [until]                 plays the story; exit code 1 when something stops it\n"
             << "    story-json <file> [until]    writes the story for the program\n"
             << "    gen-maps <folder> [map...]   writes the maps for the program (default: all of the story)\n"
+            << "    gen-plans <AutoStory> [from] writes the checkpoints for the program, their maps and grounds (default: from 02.01)\n"
+            << "    chapter-guide <page> <plans> writes docs/BDSP-AUTOSTORY.md and its plans (docs/images/bdsp-autostory)\n"
             << "    check-maps <folder>          compares with the first 22 maps of the program\n"
             << "    explore [until | -]          steps from the keyboard after that checkpoint\n"
             << "    maps, map <map>, script <map> <number>, check-scripts\n";
@@ -331,6 +335,28 @@ int run(const std::vector<std::string>& args){
         }
         std::cout << rest[0] << ": " << maps.size() << " maps\n";
         return 0;
+    }
+    if (command == "chapter-guide" && rest.size() >= 2){
+        World world(decomp);
+        world.set_starter(starter);
+        std::ostringstream report;
+        Story story(world, report);
+        if (!play_story(story, "", report)){
+            std::cerr << report.str();
+            return 1;
+        }
+        const std::filesystem::path folder(rest[1]);
+        const Guide guide = chapter_guide(story, "images/" + folder.filename().string());
+        write_file(rest[0], guide.text);
+        std::filesystem::create_directories(folder);
+        for (const auto& plan : guide.plans){
+            write_file((folder / plan.first).string(), plan.second);
+        }
+        std::cout << rest[0] << ": " << story.checkpoints().size() << " checkpoints, " << guide.plans.size() << " plans\n";
+        return 0;
+    }
+    if (command == "gen-plans" && !rest.empty()){
+        return write_plans(decomp, starter, rest[0], rest.size() > 1 ? rest[1] : "02.01", std::cout) ? 0 : 1;
     }
     if (command == "check-maps" && !rest.empty()){
         return check_maps(std::cout, decomp, rest[0]) == 0 ? 0 : 1;

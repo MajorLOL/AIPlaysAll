@@ -10,9 +10,9 @@ There is no decompilation of Brilliant Diamond and Shining Pearl. They are
 remakes that keep the maps, the people and the story of Diamond and Pearl, so the
 tool reads a checkout of [pret/pokediamond](https://github.com/pret/pokediamond)
 (revision `b623abe`) and, only for names, of
-[pret/pokeplatinum](https://github.com/pret/pokeplatinum). Neither needs to be
-built, and nothing of the game (no graphics, no texts of scenes) is written to
-the output.
+[pret/pokeplatinum](https://github.com/pret/pokeplatinum) (revision `458f659`).
+Neither needs to be built, and nothing of the game (no graphics, no texts of
+scenes) is written to the output.
 
 Plain C++20, no Qt and no libraries.
 
@@ -34,6 +34,8 @@ the walks are the same.
 | `play [until]` | Plays the story and prints a report per checkpoint. `until`: a chapter (`04`) or a checkpoint (`04.02`). Exit code 1 when a step or a check fails. |
 | `story-json <file> [until]` | Writes the story as one JSON file (below) |
 | `gen-maps <folder> [map...]` | Writes maps as `pokesim-runtime-map/2`, by default the 155 maps that the story enters |
+| `gen-plans <AutoStory folder> [from]` | Writes into the program's folder what it plays, by default from 02.01 on: `StoryData/bdsp-<id>.plan.json`, the maps that are not there yet and `SinnohIndex/sinnoh.json` (the ground of each walk) |
+| `chapter-guide <page> <plans folder>` | Writes [docs/BDSP-AUTOSTORY.md](../../../docs/BDSP-AUTOSTORY.md) and its small plans (`docs/images/bdsp-autostory`) |
 | `check-maps <folder>` | Compares with the 22 maps that the program already had |
 | `explore [until \| -]` | Reads steps from the keyboard, after that checkpoint (`-`: from the new game). To work out a new part: `go`, `warp`, `talk`, `check`, `trigger`, `walk`, `item`, `heal`, `fly`, `look`, `tiles`, `undo` |
 | `maps`, `map <map>`, `script <map> <number>`, `check-scripts` | What the decompilation has |
@@ -46,12 +48,26 @@ the walks are the same.
 | `World*` | The model: walks by the shortest way, trainers who see the player, triggers, warps, ledges, field moves, boulders, the puzzles of the Gyms, and every script instruction the story meets |
 | `Story`, `StoryChapter00..09` | The story as steps ("go to", "talk to", "trigger"), split into checkpoints |
 | `StoryJson`, `Maps` | The output |
+| `Plans`, `PlanTeam` | The checkpoints for the program, with the training and shopping on the way |
+| `Guide` | The page about it: its first half is written by hand there, the list comes from the story |
 
 A step that Diamond's own maps and scripts do not allow stops the run: a door that
 is still closed, a tree without Cut and its badge, a script instruction that
 the model does not know. Each checkpoint ends where the player can save, and the
 checkpoints 00.00 to 01.11 have the ids, the titles and the start tiles of the
 program's `StoryData`.
+
+## After a change
+
+Write everything again, from the top folder of the repository:
+
+```
+sinnoh_storygen --diamond <pokediamond> --platinum <pokeplatinum> gen-plans SerialPrograms/Source/PokemonBDSP/Programs/AutoStory
+sinnoh_storygen --diamond <pokediamond> --platinum <pokeplatinum> chapter-guide docs/BDSP-AUTOSTORY.md docs/images/bdsp-autostory
+```
+
+`.github/workflows/sinnoh-storygen.yml` does the same and fails when a file in the
+repository is not what the generator writes.
 
 ## The JSON
 

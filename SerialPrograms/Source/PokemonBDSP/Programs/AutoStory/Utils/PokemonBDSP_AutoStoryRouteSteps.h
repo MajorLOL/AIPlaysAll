@@ -66,6 +66,10 @@ std::vector<Pokemon::TilePos> wanderers_along_wall_leg(
     Pokemon::Direction direction
 );
 
+//  Whether what stops a walk to the wall is a sign or a person: a press of A
+//  opens a dialog there too.
+bool wall_answers(const StoryWorld& grid, const std::vector<Pokemon::TilePos>& from, Pokemon::Direction direction);
+
 //  Tiles one step behind `zone` in the opposite direction of `ahead`.
 std::vector<Pokemon::TilePos> tiles_before_wander_zone(
     const StoryWorld& grid,

@@ -28,6 +28,7 @@
 #include "Utils/PokemonBDSP_AutoStoryRouteTiming.h"
 #include "Utils/PokemonBDSP_AutoStoryWalkResult.h"
 #include "Pokemon/AutoStory/Types/Pokemon_GridPose.h"
+#include "Pokemon/Navigation/Simulation/Pokemon_SimSweep.h"
 #include "PokemonBDSP_AutoStoryCheckpoint.h"
 #include "PokemonBDSP_AutoStoryPlaces.h"
 #include "PokemonBDSP_AutoStoryTable.h"
@@ -328,6 +329,12 @@ std::vector<StoryRoute> story_routes(){
     return routes;
 }
 
+//  A run of the tests walks a spread of the routes with the fault only, from
+//  two of the tiles where a route can start; PA_FULL_SWEEPS=1 in the
+//  environment (Pokemon_SimSweep.h): all, and without the fault too.
+constexpr size_t ROUTES_WALKED = 80;
+constexpr size_t STARTS_WALKED = 2;
+
 std::string sweep_story_route(const StoryRoute& route, bool overshoot, std::vector<size_t>& walked){
     const StoryWorld* world = story_plan_world(route.from.map, route.goal.map);
     const std::optional<RobustPlanCosts> costs = story_route_costs(route.costs);
@@ -342,7 +349,8 @@ std::string sweep_story_route(const StoryRoute& route, bool overshoot, std::vect
     for (const TilePos& pos : route.from.tiles){
         start.push_back(story_to_world(*world, route.from.map, pos));
     }
-    for (const TilePos& from : start){
+    for (size_t index : Pokemon::swept_indexes(start.size(), STARTS_WALKED)){
+        const TilePos& from = start[index];
         std::vector<std::string> notes;
         SimulatedRouteIO io(*world, from, {}, MoveSpeed::WALK, notes);
         io.overshoot_timed_holds(overshoot);
@@ -372,14 +380,20 @@ std::string sweep_story_route(const StoryRoute& route, bool overshoot, std::vect
 
 //  Fault sweep: every story route, walked with every timed hold
 //  overshooting, still ends on its target. The log line per route gives the
-//  most tiles walked from any of its start tiles, without the fault and with
-//  it.
+//  most tiles walked from any of its start tiles, without the fault (in a
+//  full sweep) and with it.
 UnitTestResult test_story_routes_holds_overshoot(Logger& logger){
     std::string failures;
     const std::vector<StoryRoute> routes = story_routes();
-    for (const StoryRoute& route : routes){
+    const std::vector<size_t> swept = Pokemon::swept_indexes(routes.size(), ROUTES_WALKED);
+    for (size_t index : swept){
+        const StoryRoute& route = routes[index];
         std::string line = route.name + ":";
         for (bool overshoot : {false, true}){
+            if (!overshoot && !Pokemon::full_sweeps()){
+                line += " -";
+                continue;
+            }
             std::vector<size_t> walked;
             const std::string error = sweep_story_route(route, overshoot, walked);
             if (!error.empty()){
@@ -396,7 +410,7 @@ UnitTestResult test_story_routes_holds_overshoot(Logger& logger){
         logger.log("[timed holds overshoot: no, yes] " + line);
     }
     if (!failures.empty()){
-        return std::format("{} routes swept:{}", routes.size(), failures);
+        return std::format("{} routes swept:{}", swept.size(), failures);
     }
     return true;
 }

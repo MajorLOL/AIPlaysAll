@@ -1,16 +1,20 @@
-# BDSP authored checkpoint pilot
+# The checkpoints of the Auto Story
 
-`bdsp-mine-01.03.plan.json` is the authoritative definition of the mine/Roark checkpoint. `oreburgh_mine_to_roark()` loads it into the existing story table. Edit this file here when changing the route; PokemonSimulation consumes an explicitly pinned Arduino revision for independent analysis. Its checked-in pilot plan is a frozen regression snapshot, not a second authoring source.
+One file per checkpoint, `bdsp-<id>.plan.json`: where it starts, its steps in order, where it saves and what to do when it fails. The build puts them into the program (`SerialPrograms/CMakeLists.txt`); what the player sees of them is in [docs/BDSP-AUTOSTORY.md](../../../../../../docs/BDSP-AUTOSTORY.md).
 
-The shared `pokesim-authored-checkpoint/1` envelope contains `checkpoint.id`, `title`, `start`, `events` in that order. BDSP validates `execution.on_failure` and `execution.saves_in`. The common envelope and resource lookup live in `Pokemon/AutoStory/Pokemon_AuthoredCheckpointJson.*`. Bookkeeping defaults and game executors are unchanged.
+| Files | Where they come from |
+|---|---|
+| `00.00` to `01.11`, and `bdsp-mine-01.03` | Written and played on a Switch by [dayfine](https://github.com/dayfine) (GamePilot, MIT). Edit them here. |
+| `02.01` to the end | Written by `sinnoh_storygen gen-plans` ([Tools/SinnohStoryGen](../../../../../Tools/SinnohStoryGen/README.md)). It also writes their maps (`../MapData`) and what the ground of each walk is like at that moment (`../SinnohIndex/sinnoh.json`). Do not edit them here: change the story there and run it again. The workflow "Sinnoh generator in C++" compares them. |
 
-## Validation and iteration
+## The format
 
-1. Native registered tests run the actual JSON-backed table through the existing engine/fake game, including retry exhaustion before healing. Data tests check parsing, table wiring, event IDs/order, policy/card values, and map-derived Center/Roark anchors. The table-wiring comparison is not an independent check against the removed C++ authoring list.
-2. Linux CI pins a simulator revision reachable from its main branch and replays **this checkout's JSON** against nine independent scenario expectations. There is no byte-equality requirement against a second plan. A route change may still require revising a scenario expectation when its expected behavior intentionally changes; such failures are meaningful regression feedback, not a requirement to mirror JSON or repin simulator code for every edit.
+`pokesim-authored-checkpoint/1`: a `checkpoint` with `id`, `title`, `start` and `events`, and `execution` with `saves_in` (the place that the save screen must name) and `on_failure`. Every event has an `id`, an `action`, a `why` in words (AI Plays gets it when it rescues a checkpoint) and the `args` of that action. `PokemonBDSP_AutoStoryFiles.cpp` reads them and refuses a field or a value that it does not know; `Pokemon/AutoStory/Data` has what all stories share.
 
-A lab route edit therefore touches the Arduino plan and applicable tests/evidence. The next build re-embeds it automatically. CMake rejects malformed JSON syntax before launching the app; native tests perform full reader/policy validation. Run tests before deploying: CMake's syntax preflight alone cannot validate all semantics. The shared formatter writes authored JSON; Git normalization rules are unchanged. Whitespace and line-ending changes do not affect replay results. C++ retains the repository CRLF convention.
+Tiles are those of the maps in `../MapData`, counted from 0 at the top left.
 
-Coordinates remain literal data tied to the pinned map. The map-anchor test catches drift in the Center exit and Roark approach; it does not validate every tile or replace map review. See [the checkpoint evidence](bdsp-mine-01.03.md) for the warp columns, counted hall movement, wall choices and unresolved observations.
+## After a change
 
-The native fake uses declared scene/door fallbacks and is not a detector/timing oracle. Python uses scripted transition/dialogue/scene/heal evidence and NPC-clearance windows. Missing warp links, native planner-cost parity, queued movement and live recovery remain gaps. Python's diagnostic policy is stop/no-save; the native program retains its start-save/reload policy. No map correction, console, profile or save is part of this authoring migration.
+- The program's own tests read every file, check that a checkpoint starts where the one before it ends, plan every walk on the maps, and play `00.00` to `01.11` in a small simulation of the game with faults put in (a missed fade, a wild battle, a tap that does nothing). Rewrite the stored plans only when the new route is meant: `PA_UPDATE_ROUTE_PLANS=1`, `PA_UPDATE_ROUTE_BENCH=1` and `PA_UPDATE_LEG_TRACE=1` in the environment write them.
+- After a change to a walk, run them once with `PA_FULL_SWEEPS=1` as well.
+- The simulation does not know what the screen looks like or how long the console takes. What was seen on a console goes in a note: [bdsp-mine-01.03.md](bdsp-mine-01.03.md) is the one of the Oreburgh Mine.

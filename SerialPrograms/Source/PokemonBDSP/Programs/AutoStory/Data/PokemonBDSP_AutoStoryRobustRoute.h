@@ -60,6 +60,8 @@ struct RobustPlanCosts : TilePlanCosts{
     //  grass (00.04b to_catch_grass, 00.04d north_to_jubilife and 01.06
     //  up_jubilifes_road were scored STRAND for that).
     int per_open_grass_tile = 0;
+    //  No leg runs along a zone where someone wanders (see below).
+    bool forbid_along_wander = true;
     size_t max_spread = 5;      //  most tiles the player may be on after a leg
     //  Most sets of possible tiles to search before giving up. The search is
     //  over sets, not tiles, so it grows far faster than the map: all of

@@ -28,7 +28,12 @@ void fight_starly(VideoStream& stream, ProControllerContext& context);
 
 //  Finds one wild Pokemon in the grass by walking up and down a column
 //  between two tree walls, and fights it with the best move. Does not heal.
-void battle_1_pokemon(VideoStream& stream, ProControllerContext& context);
+//  AIPlaysAll: returns false when the lead fainted (and we ran). From Floaroma Town on the
+//  column only needs a wall on its south side.
+bool battle_1_pokemon(VideoStream& stream, ProControllerContext& context);
+
+//  AIPlaysAll: to the south tile of that column, past any wild Pokemon on the way.
+void end_on_south_tile(VideoStream& stream, ProControllerContext& context);
 
 //  Finds one wild Pokemon the same way and catches it with the first ball
 //  in the Bag, up to ten throws; ends on the overworld.

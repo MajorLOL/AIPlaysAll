@@ -24,6 +24,10 @@ namespace PokemonBDSP{
 //  "" when it is none of them.
 std::string read_bag_item_slug(Logger& logger, Language language, const ImageViewRGB32& image);
 
+//  AIPlaysAll: "TM35 Flamethrower", "CT35", "わざマシン35" -> "tm35": every language has the
+//  number. "" when there is none.
+std::string tm_slug(const std::string& text);
+
 
 } // namespace PokemonBDSP
 } // namespace NintendoSwitch

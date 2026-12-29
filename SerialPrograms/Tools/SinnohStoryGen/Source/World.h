@@ -19,14 +19,17 @@
 #include "Decomp.h"
 #include "Script.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
 #include <ostream>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace PokemonAutomation{
@@ -128,6 +131,8 @@ struct Happening{
     int who = -1;
     int value = 0;
     int count = 0;
+    //  Where the player is after it, with the height and the water.
+    Place place = {};
 };
 //  One tile of the way, for the guide and the checks.
 struct Footstep{
@@ -137,6 +142,9 @@ struct Footstep{
 
 
 class World{
+private:
+    struct Plan;
+
 public:
     explicit World(const Decomp& decomp, bool girl = false);
 
@@ -163,6 +171,8 @@ public:
     void set_party_size(int size){ m_party_size = size; }
     bool can_use(FieldMove move) const;
     bool finished() const{ return m_hall_of_fame; }
+    //  On the Bicycle, and not allowed off it.
+    bool cycling_road() const{ return m_forced_bike && m_bike; }
 
     const MapHeader& map() const{ return m_decomp->map(m_map); }
     const Place& place() const{ return m_place; }
@@ -236,6 +246,53 @@ public:
     void fly(int map);
 
 public:
+    //  What the D-pad would do from any place around here, as everyone and
+    //  everything stands now, for the plans (Plans.cpp). The world must
+    //  stay as it is, and stay there.
+    class Around{
+    public:
+        struct Press{
+            //  None: a wall. Talk: only a field move goes on from here.
+            enum Kind{ None, Walk, Jump, Talk, Push } kind = None;
+            Place to = {};
+            int length = 1;
+        };
+        //  `gone`: objects that are looked through.
+        explicit Around(const World& world, const std::function<bool(const Object&)>& gone = nullptr);
+        ~Around();
+        Around(const Around&) = delete;
+        Around& operator=(const Around&) = delete;
+
+        Press press(const Place& from, Dir dir) const;
+        //  A scene waits on this tile, or it leads away.
+        bool trigger_at(int x, int z) const;
+        bool warp_at(int x, int z) const;
+
+    private:
+        const World& m_world;
+        std::unique_ptr<Plan> m_plan;
+    };
+    //  A trainer who has not been beaten: the tiles he sees, and the ways he looks.
+    struct Watcher{
+        int trainer = 0;
+        int object = 0;
+        int x = 0, z = 0;
+        int range = 0;
+        std::vector<Dir> looks;
+        std::vector<std::pair<int, int>> sees;
+    };
+    std::vector<Watcher> watchers() const;
+    //  Called at the start of each press(), interact() and fly(), with the
+    //  world as it is then.
+    void watch(std::function<void(const World&)> before){ m_watch = std::move(before); }
+    //  Tiles that are another way on the console than in Diamond (true: a wall),
+    //  by matrix, x and z.
+    using Measured = std::map<std::array<int, 3>, bool>;
+    void measured(Measured tiles){ m_measured = std::make_shared<const Measured>(std::move(tiles)); }
+    //  Drops what has been written down (not what is so), for a copy to keep.
+    void forget_past();
+
+public:
     //  What can be done here now: people, scenes that wait, ways out.
     void describe(std::ostream& out, bool all = true) const;
 
@@ -268,7 +325,6 @@ private:
         int script;
         int gfx;
     };
-    struct Plan;
 
     //  Moving.
     bool path_free(const Place& from, Dir dir, const Object* self) const;
@@ -344,6 +400,8 @@ private:
 
 private:
     const Decomp* m_decomp;
+    std::function<void(const World&)> m_watch;
+    std::shared_ptr<const Measured> m_measured;
     std::ostream* m_trace = nullptr;
     bool m_trace_commands = false;
     bool m_girl;

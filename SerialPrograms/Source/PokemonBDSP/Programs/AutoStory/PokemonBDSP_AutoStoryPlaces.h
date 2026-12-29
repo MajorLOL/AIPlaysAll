@@ -7,7 +7,9 @@
  *  to another is planned on a story world that holds both: the outdoors
  *  from Twinleaf to Route 202, Jubilife, Oreburgh, Route 203 into Jubilife,
  *  Jubilife up Route 204's south half, Route 204's north half into
- *  Floaroma, and each interior on its own.
+ *  Floaroma, and each interior on its own. From 02.01 on each walk has a
+ *  ground of its own (Data/PokemonBDSP_AutoStorySinnoh.h), whose world the
+ *  functions below take as well.
  *
  */
 
@@ -49,7 +51,7 @@ std::optional<Pokemon::TilePos> story_to_local(const StoryWorld& world, const st
 //  it, or nothing if none does.
 std::optional<MapTile> story_to_local(const StoryWorld& world, const Pokemon::TilePos& pos);
 
-//  The trainers a walk on `world` may meet (Routes 202 to 204's), in its tiles.
+//  The trainers a walk on `world` may meet, in its tiles.
 std::vector<TrainerSight> story_trainers(const StoryWorld& world);
 
 

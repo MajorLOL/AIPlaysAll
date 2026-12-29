@@ -52,7 +52,9 @@ void play_chapter_02(Story& s){
     s.talk(0);
     s.expect_badge(1);
     s.go({"ETERNA_CITY_GYM", "ETERNA_CITY"});
-    s.trigger(1);                                       //  Cynthia gives Cut
+    if (!s.has_item("HM01")){                            //  Or on the way to the grass of Route 211
+        s.trigger(1);                                   //  Cynthia gives Cut
+    }
     s.expect_item("HM01");
     s.visit_center("ETERNA_CITY_POKECENTER_1F");
     s.expect_beaten(315);

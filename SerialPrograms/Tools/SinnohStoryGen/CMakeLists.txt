@@ -19,8 +19,13 @@ add_executable(sinnoh_storygen
     ../FRLGStoryGen/Source/Json.h
     Source/Decomp.cpp
     Source/Decomp.h
+    Source/Guide.cpp
+    Source/Guide.h
     Source/Maps.cpp
     Source/Maps.h
+    Source/PlanTeam.h
+    Source/Plans.cpp
+    Source/Plans.h
     Source/Script.cpp
     Source/Script.h
     Source/ScriptCommands.inc

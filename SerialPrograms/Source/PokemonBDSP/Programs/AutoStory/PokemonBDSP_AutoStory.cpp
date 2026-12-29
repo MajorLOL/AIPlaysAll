@@ -29,8 +29,10 @@
 #include "Pokemon/AutoStory/Pokemon_StoryPreflight.h"
 #include "Pokemon/Options/Pokemon_GameLanguages.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "Actions/PokemonBDSP_AutoStoryHallOfFame.h"
 #include "Actions/PokemonBDSP_AutoStoryMenuActions.h"
 #include "Actions/PokemonBDSP_AutoStoryNewGame.h"
+#include "Actions/PokemonBDSP_AutoStorySettings.h"
 #include "PokemonBDSP_AutoStory.h"
 #include "PokemonBDSP_AutoStoryExecutor.h"
 #include "PokemonBDSP_AutoStoryLaunch.h"
@@ -54,10 +56,12 @@ BDSPAutoStory_Descriptor::BDSPAutoStory_Descriptor()
         "PokemonBDSP:AutoStory",
         STRING_POKEMON + " BDSP", "Auto Story",
         "Programs/PokemonBDSP/AutoStory.html",
-        "Play the story of Pokemon Brilliant Diamond or Shining Pearl. "
+        "Play the story of Pokemon Brilliant Diamond or Shining Pearl, up to the Hall of Fame. "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.00 starts a new game: the game has to be running, and without a save. "
         "Any other start closes the game without saving and loads the save. "
+        "The program sets the options of the game itself: fast text, no battle effects, battle style Set, no nicknames, and Autosave off. "
+        "Experimental: up to 01.11 it was played on a console, and what comes after that only in a simulation. "
         "More in docs/BDSP-AUTOSTORY.md.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions,
@@ -96,7 +100,7 @@ namespace{
 std::shared_ptr<const StringSelectDatabase> checkpoint_database(){
     StringSelectDatabase entries;
     for (const PlanCheckpoint& checkpoint : story_checkpoints()){
-        entries.add_entry(StringSelectEntry(checkpoint.id, std::format("{} {}", checkpoint.id, checkpoint.title)));
+        entries.add_entry(StringSelectEntry(checkpoint.id, bdsp_checkpoint_label(checkpoint.id, checkpoint.title)));
     }
     return std::make_shared<const StringSelectDatabase>(std::move(entries));
 }
@@ -179,16 +183,15 @@ std::string failure_for_people(const CheckpointFailure& failure, const EngineChe
 }
 
 //  Loads the save, and checks that it is the one of the start: the save
-//  screen names the place. Nothing is saved.
+//  screen names the place. Then the options of the game: the save can be one
+//  that the player made. Nothing is saved.
 std::optional<StoryFailure> load_start(ConsoleHandle& console, ProControllerContext& context, const PlanCheckpoint& start){
     if (std::optional<StoryFailure> failure = launch_bdsp_save(console, context)){
         return failure;
     }
-    if (start.saves_in.empty()){
-        return std::nullopt;
-    }
-    const std::string read = read_location_from_save_screen(console, context);
-    if (location_banner_matches(read, start.saves_in)){
+    const std::string read = start.saves_in.empty() ? std::string() : read_location_from_save_screen(console, context);
+    if (start.saves_in.empty() || location_banner_matches(read, start.saves_in)){
+        verify_story_settings(console, context);
         return std::nullopt;
     }
     return StoryFailure{
@@ -404,10 +407,22 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
         return index;
     };
+    //  How the story ended, when this run got there.
+    std::string story_end;
     auto save_after = [&](size_t index) -> std::optional<StoryFailure>{
         const bool more = index + 1 < story.size();
+        const bool hall_of_fame = bdsp_ends_in_hall_of_fame(story[index].id);
         AIPlaysAll::PartCounts::Go saving("Saving the game");
-        const std::optional<StoryFailure> failure = executor.save_checkpoint(more ? story[index + 1].saves_in : std::string());
+        std::optional<StoryFailure> failure;
+        if (hall_of_fame){
+            //  No menu to save in: the game does it.
+            AIPlaysAll::story_progress_note("The Hall of Fame and the credits");
+            story_end = watch_hall_of_fame(console, context)
+                ? "The story is over: you are in the Hall of Fame. The game saved by itself, and shows its title screen."
+                : "The Champion is beaten, but the title screen did not come after the credits: look at the game yourself. It saves by itself in the Hall of Fame.";
+        }else{
+            failure = executor.save_checkpoint(more ? story[index + 1].saves_in : std::string());
+        }
         if (failure){
             saving.failed(std::format("{}", *failure));
             return failure;
@@ -438,6 +453,10 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         if (const std::optional<StoryFailure> failure = launch_bdsp_save(console, context)){
             env.log(std::format("The save could not be loaded: {}", *failure), COLOR_RED);
             return std::nullopt;
+        }
+        if (!new_game && *save_at == first){
+            //  Set at the start of this run, and not saved since.
+            verify_story_settings(console, context);
         }
         executor.run_state() = BdspRunState{.pose = {}, .save_loaded = true};
         return save_at;
@@ -557,7 +576,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     }
 
     env.log(std::format("AutoStory: done through {}.", story[last].id), COLOR_BLUE);
-    std::string message = not_saved;
+    std::string message = not_saved.empty() ? story_end : not_saved;
     if (!not_saved.empty() && last + 1 < story.size()){
         //  The start checkpoint is still the one of the last save.
         message += std::format(" After that, set the start checkpoint to {} and press Start.", story[last + 1].id);

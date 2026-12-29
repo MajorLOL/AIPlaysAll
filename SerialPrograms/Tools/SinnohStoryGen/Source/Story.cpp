@@ -79,6 +79,9 @@ void Story::checkpoint(const std::string& id, const std::string& title){
     add.start = stand();
     m_checkpoints.emplace_back(std::move(add));
     m_open = true;
+    if (m_started){
+        m_started(id);
+    }
 }
 
 void Story::finish(){
@@ -353,8 +356,11 @@ int Story::item_number(const std::string& name) const{
     }
     return static_cast<int>(iter - items.begin());
 }
+bool Story::has_item(const std::string& item) const{
+    return m_world.item_count(item_number(item)) > 0;
+}
 void Story::expect_item(const std::string& item){
-    if (m_world.item_count(item_number(item)) == 0){
+    if (!has_item(item)){
         fail("expected to have " + item);
     }
     checked("item " + item);

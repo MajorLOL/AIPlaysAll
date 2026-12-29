@@ -6,7 +6,10 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
+#include <set>
+#include <vector>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
@@ -17,10 +20,12 @@
 #include "PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryOverworldDetector.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocation.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLanguage.h"
+#include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalkScreen.h"
 #include "PokemonBDSP_AutoStoryMenuActions.h"
 #include "PokemonBDSP_AutoStoryBag.h"
 #include "PokemonBDSP_AutoStoryBagItemReader.h"
 #include "PokemonBDSP_AutoStoryBagScreen.h"
+#include "PokemonBDSP_AutoStoryBattler.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -130,12 +135,19 @@ double confirmed_potion_hp(VideoStream& stream, ProControllerContext& context){
 //  A walk down a pocket's list, reading the cursor's row.
 struct BagScan{
     DpadPosition direction = DPAD_DOWN;
-    std::string previous;
+    //  AIPlaysAll: the picture of the row before, and of the first one. The
+    //  Key Items have many rows in a line that the story does not know, whose
+    //  names all read as "".
+    ImageRGB32 previous;
+    ImageRGB32 first;
+    size_t moves = 0;
     size_t same = 0;
     size_t confirmed = 0;
     size_t unknown_cursor = 0;
 };
 enum class BagLook{ GO_ON, FOUND, NOT_FOUND };
+//  Another item's name changes the row's picture by far more.
+constexpr double SAME_BAG_ROW = 10.0;
 
 //  The story item's slug on the cursor's row `cursor`, in the game's
 //  language, or "" when the row is none of them.
@@ -173,8 +185,18 @@ BagLook bag_scan_step(VideoStream& stream, ProControllerContext& context, BagSca
         return BagLook::GO_ON;
     }
     scan.confirmed = 0;
-    scan.same = normalized == scan.previous ? scan.same + 1 : 0;
-    scan.previous = normalized;
+    ImageRGB32 row = extract_box_reference(*frame.frame, bag_list_name_box(cursor)).scale_to(160, 24);
+    scan.same = scan.previous && walk_screen_change(scan.previous, row) < SAME_BAG_ROW ? scan.same + 1 : 0;
+    //  Around the whole list, for a pocket that goes on at the top.
+    if (scan.same == 0 && scan.first && scan.moves >= 3 && walk_screen_change(scan.first, row) < SAME_BAG_ROW){
+        stream.log("[Bag search] " + name + " not found: around the whole pocket.", COLOR_ORANGE);
+        return BagLook::NOT_FOUND;
+    }
+    if (!scan.first){
+        scan.first = row.copy();
+    }
+    scan.previous = std::move(row);
+    scan.moves++;
     if (scan.same >= 2){
         if (scan.direction == DPAD_UP){
             stream.log("[Bag search] " + name + " not found.", COLOR_ORANGE);
@@ -182,6 +204,9 @@ BagLook bag_scan_step(VideoStream& stream, ProControllerContext& context, BagSca
         }
         scan.direction = DPAD_UP;
         scan.same = 0;
+        //  On the way back up the first row comes by again.
+        scan.moves = 0;
+        scan.first = scan.previous.copy();
     }
     pbf_press_dpad(context, scan.direction, 80ms, 300ms);
     return BagLook::GO_ON;
@@ -247,76 +272,49 @@ Dose potion_dose(VideoStream& stream, ProControllerContext& context, size_t dose
     return after >= 0.98 ? Dose::HEALED : Dose::GIVEN;
 }
 
+//  AIPlaysAll: from Floaroma Town on, by the rules of PokemonBDSP_AutoStoryBattler.h:
+//  medicine for what is missing, more of it before a battle that counts.
+void heal_lead_from_bag(VideoStream& stream, ProControllerContext& context, double heal_below){
+    const StoryBattler& battler = story_battler();
+    const double below = std::min(heal_below, care_below(battler.boss_next));
+    const OwnForm* own = own_form(battler.line(), std::max(battler.level, 1));
+    const int full = own != nullptr && battler.level > 0 ? usual_hp(*own, battler.level) : 120;
+    std::set<std::string_view> gone;
+    for (size_t dose = 0; dose < 5; dose++){
+        open_menu_icon(stream, context, MenuCursorPosition::BAG);
+        pbf_wait(context, 1000ms);
+        const double hp = confirmed_potion_hp(stream, context);
+        stream.log("[Potion] The lead's HP bar: " + std::to_string((int)(hp * 100)) + "%.");
+        if (hp >= below){
+            break;
+        }
+        const std::vector<std::string_view> items = hp <= 0.005 ? std::vector<std::string_view>{"revive"} :
+            medicine_for((int)((1 - hp) * full));
+        bool found = false;
+        for (std::string_view item : items){
+            if (gone.contains(item)){
+                continue;
+            }
+            found = find_bag_item_in_open_bag(stream, context, std::string(item), 1);
+            if (found){
+                stream.log("[Potion] Using: " + std::string(item) + ".", COLOR_BLUE);
+                break;
+            }
+            gone.insert(item);
+        }
+        if (!found){
+            stream.log("[Potion] Nothing for it in the Bag; the next Center heals.", COLOR_ORANGE);
+            break;
+        }
+        pbf_press_button(context, BUTTON_A, 80ms, 500ms);
+        pbf_press_button(context, BUTTON_A, 80ms, 500ms);
+        pbf_press_button(context, BUTTON_A, 80ms, 1000ms);
+        bag_back_to_overworld(stream, context, "Potion: Did not return to the overworld after use.");
+    }
+    bag_back_to_overworld(stream, context, "Potion: Final overworld return not confirmed.");
+}
+
 } // namespace
-
-int bag_pocket_position(const ImageViewRGB32& frame){
-    if (!frame){
-        return 0;
-    }
-    int selected = 0;
-    for (int pocket = 1; pocket <= 8; pocket++){
-        // The lower left edge of each tab is below the red NEW badge.
-        // This strip includes both the normal outline and enlarged selection.
-        const auto edge =
-            extract_box_reference(frame, ImageFloatBox(0.570 + (pocket - 1) * 0.0421, 0.098, 0.0045, 0.021));
-        size_t colored = 0;
-        for (size_t y = 0; y < edge.height(); y++){
-            for (size_t x = 0; x < edge.width(); x++){
-                const uint32_t pixel = edge.pixel(x, y);
-                const int r = (pixel >> 16) & 255;
-                const int g = (pixel >> 8) & 255;
-                const int b = pixel & 255;
-                // Red when focused, blue when the item list has focus.
-                colored += (r > 160 && r > g + 60 && r > b + 60) || (b > 160 && b > r + 40 && b > g + 20);
-            }
-        }
-        const double pixels = (double)edge.width() * edge.height();
-        if (pixels > 0 && colored / pixels >= 0.18){
-            if (selected != 0){
-                return 0;
-            }
-            selected = pocket;
-        }
-    }
-    return selected;
-}
-
-// One narrow strip on the left side of the red selection border. Divide its
-// height into the seven row bands; the item's art and NEW badge are outside it.
-int bag_cursor_position(const ImageViewRGB32& frame){
-    if (!frame){
-        return 0;
-    }
-    const ImageViewRGB32 strip = extract_box_reference(frame, ImageFloatBox(0.431, 0.229, 0.005, 0.470));
-    double best = 0.0;
-    double second = 0.0;
-    int position = 0;
-    for (int row = 0; row < 7; row++){
-        const size_t top = static_cast<size_t>(strip.height() * (row * 0.075 / 0.470));
-        const size_t bottom = static_cast<size_t>(strip.height() * ((row * 0.075 + 0.020) / 0.470));
-        size_t red = 0;
-        size_t total = 0;
-        for (size_t y = top; y < bottom && y < strip.height(); y++){
-            for (size_t x = 0; x < strip.width(); x++){
-                const uint32_t pixel = strip.pixel(x, y);
-                const unsigned r = (pixel >> 16) & 255;
-                const unsigned g = (pixel >> 8) & 255;
-                const unsigned b = pixel & 255;
-                red += r > 180 && g < 120 && b < 120;
-                total++;
-            }
-        }
-        const double score = total == 0 ? 0.0 : static_cast<double>(red) / total;
-        if (score > best){
-            second = best;
-            best = score;
-            position = row + 1;
-        }else if (score > second){
-            second = score;
-        }
-    }
-    return best >= 0.15 && best - second >= 0.10 ? position : 0;
-}
 
 bool bag_list_is_empty(const ImageViewRGB32& frame){
     if (!frame || bag_pocket_position(frame) == 0 || bag_cursor_position(frame) != 0){
@@ -385,6 +383,10 @@ bool bag_has_item(VideoStream& stream, ProControllerContext& context, const std:
 }
 
 void use_potion_first_pokemon(VideoStream& stream, ProControllerContext& context, double heal_below){
+    if (story_battler().journey()){
+        heal_lead_from_bag(stream, context, heal_below);
+        return;
+    }
     OverlayBoxScope hp_overlay(stream.overlay(), COLOR_GREEN, {0.137, 0.160, 0.202, 0.016}, "");
     bool healed = false;
     for (size_t dose = 0; dose < 3 && !healed; dose++){

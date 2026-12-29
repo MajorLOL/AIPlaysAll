@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <exception>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <ostream>
 #include <set>
@@ -87,6 +88,19 @@ static int tile_at(const Decomp& decomp, const Matrix& matrix, int x, int z){
         return -1;
     }
     return decomp.land(land).tiles[static_cast<size_t>((z % CELL_TILES) * CELL_TILES + x % CELL_TILES)];
+}
+
+bool known_map(const Decomp& decomp, int id){
+    const std::string& name = decomp.map(id).name;
+    return std::any_of(std::begin(KNOWN_MAPS), std::end(KNOWN_MAPS), [&](const KnownMap& known){ return name == known.map; });
+}
+
+std::vector<int> known_maps(const Decomp& decomp){
+    std::vector<int> ret;
+    for (const KnownMap& known : KNOWN_MAPS){
+        ret.emplace_back(decomp.map(known.map).id);
+    }
+    return ret;
 }
 
 MapBox map_box(const Decomp& decomp, int id){
@@ -267,7 +281,7 @@ Json runtime_map(const Decomp& decomp, int id){
             continue;
         }
         if (gfx == "POKEBALL"){
-            Json item = obj({{"coord", pair(x, z)}, {"source_event", static_cast<int>(i)}});
+            Json item = obj({{"name", "item_" + std::to_string(i)}, {"coord", pair(x, z)}, {"source_event", static_cast<int>(i)}});
             if (object.flag != 0){
                 item["hide_flag"] = "flag " + std::to_string(object.flag);
             }

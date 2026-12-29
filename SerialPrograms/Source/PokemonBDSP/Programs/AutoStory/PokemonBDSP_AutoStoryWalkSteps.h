@@ -22,6 +22,7 @@
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
 #include "Pokemon/AutoStory/Types/Pokemon_GridPose.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRoutePlanner.h"
+#include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTrainerSight.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLegBattle.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLegTraceIO.h"
@@ -126,6 +127,10 @@ public:
     bool can_run() const{
         return m_can_run;
     }
+    //  The ground of the step begun last, for the rows from 02.01 on; or null.
+    const SinnohGround* ground() const{
+        return m_ground;
+    }
 
     //  Walks the planned route to `target`. Variant: the plan's costs.
     //  With a leg, then runs on toward its direction until a dialogue starts,
@@ -143,6 +148,8 @@ public:
 private:
     friend void begin_walk_step(StoryWalkSteps& walks, const BdspStep& step);
     void begin_step(const BdspStep& step);
+    //  Whether the step goes through a door, stairs or the like.
+    bool through_door(const Pokemon::GridPose& from, const BdspStep& step) const;
     Pokemon::GridPose walk_to(const Pokemon::GridPose& from, const Pokemon::GridPose& goal, const BdspStep& step, const std::string& variant);
     //  After a wild battle on `leg`'s taps from `starts`: walks to one of
     //  `goals` from wherever the leg could have left us, then faces `facing`.
@@ -170,6 +177,12 @@ private:
     LegTraceRouteIO m_route;
     std::string m_row;
     bool m_can_run = false;
+    //  From 02.01 on: the numbers of the row's steps by name, the ground of the
+    //  step begun last, and the trainers left, now and as the row began.
+    std::map<std::string, size_t> m_numbers;
+    const SinnohGround* m_ground = nullptr;
+    SinnohTrainers m_sinnoh;
+    SinnohTrainers m_sinnoh_before;
     //  The trainers who can still see us on each story_plan_world() world,
     //  in its tiles, from its first walk this attempt; all of them again at
     //  each attempt.

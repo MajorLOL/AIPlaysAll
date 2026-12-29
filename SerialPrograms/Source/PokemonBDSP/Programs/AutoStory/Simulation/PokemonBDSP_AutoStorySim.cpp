@@ -58,7 +58,7 @@ bool SimStoryStepIO::settle(Button, const std::string& label, SettleKind kind, c
             m_route.note(std::format("{}: settle {}.", label, early), RouteNote::FAILURE);
         }
     }
-    const bool scene_fades = m_sim.player().dialog && m_far_side();
+    const bool scene_fades = (m_sim.player().dialog || m_misses.behind_door) && m_far_side();
     if (fade && ((!m_sim.player().warped && !scene_fades) || m_misses.fade_unseen)){
         m_route.note(label + ": no fade, so we are not where the step goes (map mismatch).", RouteNote::FAILURE);
     }
@@ -368,6 +368,10 @@ private:
 
 
 const StoryWorld* SimExecutor::sim_world(const std::string& map) const{
+    if (sinnoh_row(m_row)){
+        const SinnohGround* ground = ground_with(map, true);
+        return ground == nullptr ? nullptr : &ground->world();
+    }
     const StoryWorld* world = story_plan_world(map, map);
     std::vector<SimPerson> here;
     std::string who;
@@ -393,6 +397,18 @@ const StoryWorld* SimExecutor::sim_world(const std::string& map) const{
 }
 
 SimWorld SimExecutor::setup(const StoryWorld* world) const{
+    if (const SinnohGround* ground = sinnoh_ground_of(*world)){
+        SimWorld out{.world = world, .trainers = m_sinnoh.on(*ground), .can_run = m_walks.can_run()};
+        for (TrainerSight& trainer : out.trainers){
+            trainer.range += m_knobs.trainers_see_further;
+        }
+        if (ground->scene()){
+            const TilePos at = *ground->scene();
+            out.triggers.push_back({.name = m_row + " " + m_step + " " + Pokemon::to_string(at), .tiles = {at}});
+        }
+        out.wanderers = wanderers(*world);
+        return out;
+    }
     SimWorld out{.world = world, .trainers = row_trainers(*world, m_row), .can_run = m_walks.can_run()};
     for (const SimStairs& stairs : sim_stairs()){
         if (sim_world(stairs.map) == world){
@@ -416,6 +432,16 @@ SimWorld SimExecutor::setup(const StoryWorld* world) const{
 std::vector<SimWanderer> SimExecutor::wanderers(const StoryWorld& world) const{
     std::vector<SimWanderer> out;
     if (!m_knobs.wander_seed){
+        return out;
+    }
+    if (const SinnohGround* ground = sinnoh_ground_of(world)){
+        for (const SinnohGround::Stroller& person : ground->strollers()){
+            const uint64_t seed = *m_knobs.wander_seed * 1000003 + out.size() * 7919 + (uint64_t)(person.pos.x * 31 + person.pos.y);
+            out.push_back({
+                .name = person.name, .box = person.box, .pos = person.pos, .seed = seed,
+                .step_interval = Milliseconds(2000), .elapsed = Milliseconds(0), .time_offset = Milliseconds((int64_t)(seed % 2000)),
+            });
+        }
         return out;
     }
     for (const auto& [map, json] : bdsp_map_json()){
@@ -445,7 +471,8 @@ std::vector<SimWanderer> SimExecutor::wanderers(const StoryWorld& world) const{
 
 void SimExecutor::arm(const std::string& after){
     std::vector<RowTrigger> now;
-    for (const RowTrigger& trigger : story_triggers()){
+    static const std::vector<RowTrigger> TRIGGERS = story_triggers();
+    for (const RowTrigger& trigger : TRIGGERS){
         if (trigger.row == m_row && trigger.after == after){
             now.push_back(trigger);
         }
@@ -472,6 +499,14 @@ bool SimExecutor::sync(const GridPose& pose, const StoryWorld* on){
         return true;
     }
     const SimPlayer& player = m_sim.player();
+    //  The next ground of the same place: the player stays where they are.
+    if (m_placed && &m_sim.world() != world && sinnoh_ground_of(*world) != nullptr && on_grid(player.pos)){
+        const std::optional<TilePos> here = story_to_local(m_sim.world(), pose.map, nearest_tile(player.pos));
+        if (here && std::find(pose.tiles.begin(), pose.tiles.end(), *here) != pose.tiles.end()){
+            m_sim.place(setup(world), story_to_world(*world, pose.map, *here), pose.facing);
+            return true;
+        }
+    }
     const std::optional<TilePos> local = !m_placed || &m_sim.world() != world
         ? std::nullopt : story_to_local(*world, pose.map, nearest_tile(player.pos));
     if (local && on_grid(player.pos) && std::find(pose.tiles.begin(), pose.tiles.end(), *local) != pose.tiles.end()){
@@ -531,7 +566,8 @@ bool SimExecutor::cross(){
 }
 
 bool SimExecutor::cross_to(const GridPose& far){
-    const StoryWorld* world = sim_world(far.map);
+    const SinnohGround* ground = sinnoh_row(m_row) ? ground_with(far.map, false) : nullptr;
+    const StoryWorld* world = ground != nullptr ? &ground->world() : sim_world(far.map);
     if (world == nullptr || far.tiles.empty()){
         return false;
     }
@@ -558,6 +594,9 @@ std::optional<StoryFailure> SimExecutor::heal(BdspRunState& state, const BdspSte
     if (!sync(state.pose)){
         return std::nullopt;
     }
+    //  Trees and rocks grow again while we are inside.
+    m_obstacles.clear();
+    m_cleared.clear();
     static const SimCenterDoors PLAIN_DOORS;
     const auto doors = m_knobs.centers.find(step.name);
     SimCenterVisit visit(m_io, m_walks.can_run(), state.pose.map, m_sim, m_misses, doors == m_knobs.centers.end() ? PLAIN_DOORS : doors->second, step.name);
@@ -571,6 +610,12 @@ std::optional<StoryFailure> SimExecutor::battle(BdspRunState&, const BdspStep& s
         if (!early.empty()){
             return StoryFailure{.code = "talk_over", .detail = step.name + ": " + early};
         }
+    }
+    if (sinnoh_row(m_row)){
+        if (const std::optional<StoryFailure> failure = in_dialogue(step)){
+            return failure;
+        }
+        m_sinnoh.beaten(std::get<BattleStepArgs>(step.args).foe.value_or(""));
     }
     return stub();
 }
@@ -592,7 +637,9 @@ std::string SimExecutor::check(const BdspStep& step, const GridPose& after_pose,
         return "";
     }
     const SimPlayer& player = m_sim.player();
-    if (player.warped && !story_to_local(m_sim.world(), expected->map, nearest_tile(player.pos))){
+    //  (A panel leads to another room of the same map.)
+    const bool panel = step.action == "step" && sinnoh_row(m_row);
+    if (player.warped && (panel || !story_to_local(m_sim.world(), expected->map, nearest_tile(player.pos)))){
         return "";
     }
     return off_pose(*expected);
@@ -680,6 +727,10 @@ void SimExecutor::on_attempt_start(const StoryCheckpoint& row){
     m_row = row.id;
     m_start_mismatch = row.start ? off_pose(*row.start) : "";
     m_ran.clear();
+    m_steps = sinnoh_row(row.id) ? row.steps : std::vector<BdspStep>();
+    m_number = 0;
+    m_ground = nullptr;
+    m_action_before.clear();
     m_astray = false;
     m_result.rows.push_back({.row = row.id, .fades = m_misses.fades, .banners = m_misses.banners});
     arm("");
@@ -698,6 +749,15 @@ std::optional<StoryFailure> SimExecutor::run_sim_step(
     const GridPose* target_ptr = step.action == "route" ? &std::get<RouteStepArgs>(step.args).target : nullptr;
     const StoryWorld* on = target_ptr != nullptr && !state.pose.map.empty()
         ? story_plan_world(state.pose.map, target_ptr->map) : nullptr;
+    if (!m_steps.empty()){
+        on = nullptr;
+        if (walks && m_ground == nullptr){
+            return StoryFailure{.code = "no_ground", .detail = step.name + " walks, and the index has no ground for it"};
+        }
+        if (const std::string changed = changed_ground(); !changed.empty()){
+            return StoryFailure{.code = "ground", .detail = step.name + ": " + changed};
+        }
+    }
     if (on != nullptr && on == story_plan_world(state.pose.map, state.pose.map)){
         on = nullptr;
     }
@@ -742,7 +802,7 @@ void SimExecutor::record_step_result(const BdspStep& step, const std::optional<S
         m_result.missed_step = m_row + " " + step.name;
     }
     if (failure && m_result.error.empty()){
-        for (size_t i = m_notes.size() - std::min<size_t>(m_notes.size(), 40); i < m_notes.size(); i++){
+        for (size_t i = m_notes.size() - std::min<size_t>(m_notes.size(), 80); i < m_notes.size(); i++){
             m_logger.log(std::format("[{}] note: {}", m_row, m_notes[i]));
         }
         m_result.error = m_row + " " + std::format("{}", *failure);
@@ -767,6 +827,12 @@ std::optional<StoryFailure> SimExecutor::wrap_step(
     std::optional<StoryFailure> failure;
     m_passed_over = false;
     m_step = step.name;
+    for (size_t c = 0; c < m_steps.size(); c++){
+        if (m_steps[c].name == step.name){
+            m_number = c;
+            m_ground = sinnoh_ground(m_row, c);
+        }
+    }
     sim_forget_warp(m_sim);
     show_before(step);
     const bool pose_expected = step_computes_pose(step, state.pose);
@@ -789,6 +855,8 @@ std::optional<StoryFailure> SimExecutor::wrap_step(
     if (!failure){
         land(step.name);
     }
+    m_action_before = step.action;
+    m_misses.behind_door = step.action == "step" && !m_steps.empty();
     record_step_result(step, failure);
     return failure;
 }
@@ -800,17 +868,24 @@ BdspStoryHandlers SimExecutor::sim_handlers(){
     return BdspStoryHandlers{
         .new_game = stubbed,
         .options = stubbed,
-        .answer = stubbed,
+        .answer = [this](const BdspStep& step, BdspRunState&){
+            const std::optional<StoryFailure> failure = in_dialogue(step);
+            return failure ? failure : stub();
+        },
         .battle = [this](const BdspStep& step, BdspRunState& state){
             return battle(state, step);
         },
-        .train = stubbed,
+        .train = [this](const BdspStep& step, BdspRunState& state){
+            return train(state, step);
+        },
         .heal = [this](const BdspStep& step, BdspRunState& state){
             return heal(state, step);
         },
         .save = stubbed,
-        .event = [stubbed](const std::string&) -> BdspStepAction{
-            return stubbed;
+        .event = [this](const std::string&) -> BdspStepAction{
+            return [this](const BdspStep& step, BdspRunState& state){
+                return journey(state, step);
+            };
         },
         .on_attempt_start = [this](const StoryCheckpoint& row){
             on_attempt_start(row);
@@ -849,6 +924,9 @@ SimRunReport SimExecutor::run_range(const SimRunRange& range, const std::vector<
         };
     }
 
+    for (const StoryCheckpoint& row : slice){
+        m_row_ids.push_back(row.id);
+    }
     std::vector<Pokemon::StoryCheckpoint> checkpoints = make_bdsp_engine_checkpoints(
         slice, m_walks, m_run_state, sim_handlers()
     );

@@ -113,6 +113,11 @@ private:
     std::optional<Pokemon::StoryFailure> battle(BdspRunState& state, const BdspStep& step);
     std::optional<Pokemon::StoryFailure> train(BdspRunState& state, const BdspStep& step);
     std::optional<Pokemon::StoryFailure> heal(BdspRunState& state, const BdspStep& step);
+    //  AIPlaysAll: from the grass of the row's `step` to the nurse and back, by the row's
+    //  own walks: on to its next "heal", and then those that lead from there to the grass.
+    std::optional<Pokemon::StoryFailure> heal_trip(BdspRunState& state, const BdspStep& step);
+    //  AIPlaysAll: before `step`: what the battles go by, and at the first one the team.
+    void before_journey_step(const BdspStep& step);
     std::optional<Pokemon::StoryFailure> save(BdspRunState& state, const BdspStep& step);
 
     BdspStoryHandlers console_handlers();
@@ -123,6 +128,12 @@ private:
     StoryWalkSteps m_walks;
     BdspRunState m_run_state;
     std::string m_checkpoint;
+    //  AIPlaysAll: the row that runs now, while it does.
+    const StoryCheckpoint* m_row = nullptr;
+    //  AIPlaysAll: the lead's moves at the start of the row, for when it starts again.
+    std::vector<std::string> m_moves_at_start;
+    //  AIPlaysAll: it has trained since the row started.
+    bool m_trained = false;
     ConsoleStepGuard m_guard;
     BdspLogBackend m_backend;
     ConsoleScreenLook m_look;

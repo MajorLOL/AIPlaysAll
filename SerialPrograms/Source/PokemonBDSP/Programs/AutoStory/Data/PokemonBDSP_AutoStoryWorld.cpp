@@ -60,13 +60,13 @@ std::optional<Direction> ledge_direction(TileKind tile){
 } // namespace
 
 
-void StoryWorld::add(std::string name, const Pokemon::MapData& map, const TilePos& offset){
+void StoryWorld::add(std::string name, const Pokemon::MapData& map, const TilePos& offset, const TilePos& corner){
     for (const Placed& placed : m_maps){
         if (placed.name == name){
             throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Map placed twice: " + name);
         }
     }
-    Placed placed{.name = std::move(name), .tiles = map.tiles, .occupied = {}, .wander = {}, .warps = {}, .offset = offset};
+    Placed placed{.name = std::move(name), .tiles = map.tiles, .occupied = {}, .wander = {}, .warps = {}, .offset = offset, .corner = corner};
     for (const Pokemon::MapObject& object : map.objects){
         if (!object.wander){
             placed.occupied.push_back({object.x, object.y});
@@ -97,6 +97,9 @@ std::optional<TilePos> StoryWorld::conflict(const Placed& map, const Placed& pla
     for (int y = 0; y < map.tiles.height; y++){
         for (int x = 0; x < map.tiles.width; x++){
             const TilePos other{map.offset.x + x - placed.offset.x, map.offset.y + y - placed.offset.y};
+            if (map.tiles.at({x, y}) == TileKind::OUTSIDE || (placed.tiles.contains(other) && placed.tiles.at(other) == TileKind::OUTSIDE)){
+                continue;
+            }
             if (placed.tiles.contains(other) && (!free_wall(map, {x, y}) || !free_wall(placed, other))){
                 return TilePos{x, y};
             }
@@ -131,6 +134,9 @@ void StoryWorld::rebuild(){
             pos = {pos.x + shift.x, pos.y + shift.y};
         }
     }
+    for (EdgeSet& set : m_edges){
+        set.pos = {set.pos.x + shift.x, set.pos.y + shift.y};
+    }
     m_origin = low;
     m_cells = Pokemon::Grid<Cell>{high.x - low.x, high.y - low.y, {}};
     m_cells.cells.resize((size_t)m_cells.width * m_cells.height);
@@ -147,12 +153,19 @@ void StoryWorld::rebuild(){
             uncovered->covered = false;
         }
     }
+    for (const EdgeSet& set : m_edges){
+        if (Cell* at = cell(set.pos)){
+            at->edges[(size_t)set.direction] = set.edge;
+        }
+    }
 }
 
 void StoryWorld::paint(const Placed& placed, const TilePos& corner){
     for (int y = 0; y < placed.tiles.height; y++){
         for (int x = 0; x < placed.tiles.width; x++){
-            Pokemon::cell_at({corner.x + x, corner.y + y}, m_cells) = Cell{true, placed.tiles.at({x, y}), NOBODY};
+            if (placed.tiles.at({x, y}) != TileKind::OUTSIDE){
+                Pokemon::cell_at({corner.x + x, corner.y + y}, m_cells) = Cell{true, placed.tiles.at({x, y}), NOBODY};
+            }
         }
     }
     for (const TilePos& pos : placed.occupied){
@@ -262,11 +275,26 @@ void StoryWorld::uncover(const TilePos& pos){
     }
 }
 
+void StoryWorld::set_edge(const TilePos& pos, Direction direction, Edge edge){
+    if (Cell* found = cell(pos)){
+        found->edges[(size_t)direction] = edge;
+        m_edges.push_back({pos, direction, edge});
+    }
+}
+
+StoryWorld::Edge StoryWorld::edge(const TilePos& pos, Direction direction) const{
+    const Cell* found = cell(pos);
+    return found == nullptr ? Edge::OPEN : found->edges[(size_t)direction];
+}
+
 
 TilePos StoryWorld::to_world(const std::string& map, const TilePos& local) const{
     for (const Placed& placed : m_maps){
         if (placed.name == map){
-            return {placed.offset.x - m_origin.x + local.x, placed.offset.y - m_origin.y + local.y};
+            return {
+                placed.offset.x - m_origin.x + local.x - placed.corner.x,
+                placed.offset.y - m_origin.y + local.y - placed.corner.y,
+            };
         }
     }
     throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Unknown map: " + map);
@@ -275,8 +303,8 @@ TilePos StoryWorld::to_world(const std::string& map, const TilePos& local) const
 std::optional<MapTile> StoryWorld::to_local(const TilePos& world) const{
     for (const Placed& placed : m_maps){
         const TilePos local{world.x + m_origin.x - placed.offset.x, world.y + m_origin.y - placed.offset.y};
-        if (placed.tiles.contains(local)){
-            return MapTile{placed.name, local};
+        if (placed.tiles.contains(local) && placed.tiles.at(local) != TileKind::OUTSIDE){
+            return MapTile{placed.name, {local.x + placed.corner.x, local.y + placed.corner.y}};
         }
     }
     return std::nullopt;
@@ -298,6 +326,9 @@ bool standable(const StoryWorld& world, const TilePos& pos){
 }
 
 std::optional<TilePos> step(const StoryWorld& world, const TilePos& from, Direction direction){
+    if (world.edge(from, direction) != StoryWorld::Edge::OPEN){
+        return std::nullopt;
+    }
     const TilePos next = from.next(direction);
     if (standable(world, next)){
         return next;
@@ -347,6 +378,9 @@ bool warp_within(const StoryWorld& world, const std::vector<TilePos>& from, Dire
 //  Someone standing in the way stops us too, but is no wall to stop against:
 //  they may turn and talk, or walk off (r29 ran east into Mom, who talked).
 bool at_wall(const StoryWorld& world, const TilePos& pos, Direction direction){
+    if (world.edge(pos, direction) == StoryWorld::Edge::KEEP_OFF){
+        return false;
+    }
     const std::optional<TileKind> next = world.tile(pos.next(direction));
     return next && *next != TileKind::DOOR && world.occupied(pos.next(direction)) != StoryWorld::PERSON &&
         !step(world, pos, direction).has_value();

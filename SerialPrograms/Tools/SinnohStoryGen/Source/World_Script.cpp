@@ -692,6 +692,12 @@ void World::command(Context& context, const Instruction& instruction){
     case Op::PokeMartCommon: case Op::PokeMartSpecialties: case Op::PokeMartDecor: case Op::PokeMartSeal:
         note("a shop");
         return;
+    case Op::MysteryGiftGive:
+        //  The Poke Marts look for a gift: there is none.
+        if (args.size() > 1){
+            out(1, 0);
+        }
+        return;
     case Op::AddAccessory: case Op::AddContestBackdrop: return;
     case Op::CanFitAccessory: out(2, 1); return;
     case Op::CheckBackdrop: out(1, 0); return;

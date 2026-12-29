@@ -52,6 +52,9 @@ std::optional<size_t> wanderer_row_anchor(const Pokemon::GridPose& pose);
 void add_oreburgh_events(StoryEvents& events);
 //  Populates Route 204-area story event handlers.
 void add_route204_events(StoryEvents& events);
+//  The steps with args of their own (JourneyStepArgs): hidden moves, boulders,
+//  Fly, the Bicycle, the Poke Marts and menus.
+void add_journey_events(StoryEvents& events);
 
 
 

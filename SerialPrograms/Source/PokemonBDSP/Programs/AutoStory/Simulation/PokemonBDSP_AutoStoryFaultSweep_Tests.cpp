@@ -2,12 +2,18 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
+ *  Each class of fault, put into each row at every step where it can happen.
+ *  Of the tiles beside the end of a scene, a run of the tests tries
+ *  END_TILES_TRIED of each step; with PA_FULL_SWEEPS=1 in the environment
+ *  all of them (Pokemon_SimSweep.h).
+ *
  */
 
 #include <algorithm>
 #include <format>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -97,14 +103,12 @@ bool walks(std::string_view action){
     return action == "route" || action == "legs" || action == "step";
 }
 
-bool already_there(Logger& logger, const StoryCheckpoint& row, size_t c, const GridPose& pose){
-    StoryCheckpoint head = row;
-    head.steps.resize(c);
-    SimExecutor executor(logger, {.fade = {}, .banner = {}}, {});
-    if (!run_rows_on(executor, logger, {.from = row.id, .to = row.id}, {head}).completed || executor.result().world == nullptr){
+constexpr size_t END_TILES_TRIED = 4;
+
+bool stands_on(const SimRun& run, const GridPose& pose){
+    if (run.world == nullptr){
         return false;
     }
-    const SimRun& run = executor.result();
     for (const TilePos& tile : pose.tiles){
         try{
             if (story_to_world(*run.world, pose.map, tile) == run.end){
@@ -113,6 +117,47 @@ bool already_there(Logger& logger, const StoryCheckpoint& row, size_t c, const G
         }catch (const InternalProgramError&){}
     }
     return false;
+}
+
+//  A row without a fault: why it fails, if it does, and per step whether the
+//  player stood on the step's pose_after before the step began.
+struct CleanRow{
+    std::once_flag once;
+    std::optional<std::string> failure;
+    std::vector<bool> already_there;
+};
+
+void run_clean(Logger& logger, const StoryCheckpoint& row, CleanRow& out){
+    out.already_there.clear();
+    const SimExecutor* running = nullptr;
+    SimWorldKnobs knobs;
+    //  Only to look: it is asked before every step, and no dialog comes up.
+    knobs.dialog_before = [&](const std::string&, const std::string&){
+        const size_t c = out.already_there.size();
+        out.already_there.push_back(
+            c < row.steps.size() && row.steps[c].pose_after && stands_on(running->result(), *row.steps[c].pose_after)
+        );
+        return false;
+    };
+    SimExecutor executor(logger, {.fade = {}, .banner = {}}, std::move(knobs));
+    running = &executor;
+    if (!run_rows_on(executor, logger, {.from = row.id, .to = row.id}).completed){
+        out.failure = std::format("stopped in {}: {}", executor.result().failed_step, executor.result().error);
+    }
+    out.already_there.resize(row.steps.size());
+}
+
+//  Every class of fault needs it, so each row runs clean once.
+const CleanRow& clean_row(Logger& logger, const StoryCheckpoint& row){
+    static std::mutex lock;
+    static std::map<std::string, CleanRow> rows;
+    CleanRow* out = nullptr;
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        out = &rows[row.id];
+    }
+    std::call_once(out->once, [&]{ run_clean(logger, row, *out); });
+    return *out;
 }
 
 bool wild_or_trainers(const BdspStep& step){
@@ -209,15 +254,17 @@ SweepVariant end_pose_variant(Logger& logger, const StoryCheckpoint& row, size_t
 }
 
 UnitTestResult sweep_scene_end_pose(Logger& logger, const StoryCheckpoint& row){
+    const CleanRow& clean = clean_row(logger, row);
     std::vector<SweepVariant> variants;
     for (size_t c = 0; c < row.steps.size(); c++){
         const BdspStep& step = row.steps[c];
         if (!game_sets_end(step.action) || !step.pose_after || PROVEN_SCENE_ENDS.contains(step.name) ||
-            already_there(logger, row, c, *step.pose_after)){
+            clean.already_there[c]){
             continue;
         }
-        for (const TilePos& tile : walkable_neighbors(*step.pose_after)){
-            variants.push_back(end_pose_variant(logger, row, c, tile));
+        const std::vector<TilePos> tiles = walkable_neighbors(*step.pose_after);
+        for (size_t index : Pokemon::swept_indexes(tiles.size(), END_TILES_TRIED)){
+            variants.push_back(end_pose_variant(logger, row, c, tiles[index]));
         }
     }
     return sweep_variants(logger, row, FaultClass::SCENE_END_POSE, variants);
@@ -373,7 +420,7 @@ public:
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
         return known_failing().run(logger, name(), [&]{
-            return Pokemon::sweep_clean_first(logger, m_row.id, run_row(logger, m_row.id, {}), [&]{
+            return Pokemon::sweep_clean_first(logger, m_row.id, clean_row(logger, m_row).failure, [&]{
                 return sweep_fault(logger, m_fault, m_row);
             });
         });

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <optional>
 #include <utility>
@@ -22,9 +23,11 @@
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonTools/OCR/OCR_RawTesseractOCR.h"
+#include "CommonTools/OCR/OCR_Routines.h"
 #include "CommonTools/OCR/OCR_SmallDictionaryMatcher.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocation.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLanguage.h"
+#include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeamTables.h"
 #include "PokemonBDSP_AutoStoryBattleMoves.h"
 
 namespace PokemonAutomation{
@@ -208,16 +211,16 @@ double worst_factor(std::string_view attack, const std::vector<std::vector<std::
     return worst;
 }
 
-//  Every language's names of the known moves, from the move name dictionary.
-JsonObject known_move_names(){
+//  Every language's names of the moves `slugs`, from the move name dictionary.
+JsonObject move_names(const std::vector<std::string>& slugs){
     const JsonValue all = load_json_file(RESOURCE_PATH() + "PokemonSV/PokemonMovesOCR.json");
     JsonObject known;
     for (const auto& [language, names] : all.to_object_throw()){
         JsonObject names_known;
-        for (const KnownMove& move : KNOWN_MOVES){
-            const JsonValue* name = names.to_object_throw().get_value(move.slug);
+        for (const std::string& slug : slugs){
+            const JsonValue* name = names.to_object_throw().get_value(slug);
             if (name){
-                names_known[move.slug] = name->clone();
+                names_known[slug] = name->clone();
             }
         }
         known[language] = std::move(names_known);
@@ -225,8 +228,22 @@ JsonObject known_move_names(){
     return known;
 }
 
+std::vector<std::string> known_move_slugs(){
+    std::vector<std::string> ret;
+    for (const KnownMove& move : KNOWN_MOVES){
+        ret.push_back(move.slug);
+    }
+    return ret;
+}
+
+//  AIPlaysAll: after Floaroma Town, every move that ours can have; before it
+//  the early ones only, as it was tried.
 const OCR::SmallDictionaryMatcher& move_name_matcher(){
-    static const OCR::SmallDictionaryMatcher matcher(known_move_names());
+    if (story_battler().journey()){
+        static const OCR::SmallDictionaryMatcher all(move_names(story_move_slugs()));
+        return all;
+    }
+    static const OCR::SmallDictionaryMatcher matcher(move_names(known_move_slugs()));
     return matcher;
 }
 
@@ -418,6 +435,10 @@ void clear_remembered_moves(){
     remembered_move_cache().fill("");
 }
 
+std::array<std::string, 4> remembered_moves(){
+    return remembered_move_cache();
+}
+
 bool remembered_move_includes(std::string_view slug){
     for (const std::string& cached : remembered_move_cache()){
         if (cached == slug){
@@ -431,8 +452,8 @@ bool remembered_move_includes(std::string_view slug){
 std::string MoveSlot::describe(size_t slot) const{
     const KnownMove* known = known_move(slug);
     const KnownMove* guess = known ? nullptr : guess_unread_move(slot, pp);
-    const std::string what = known
-        ? std::string(known->slug) + " (" + known->type + ", " + std::to_string(known->power) + ")"
+    const std::string what = known || story_move(slug)
+        ? slug + (known ? " (" + known->type + ", " + std::to_string(known->power) + ")" : "")
         : guess
             ? std::string("unread, ") + (guess->power > 0 ? "an attack" : "a status move") + " by slot and PP"
             : "unread";
@@ -445,7 +466,34 @@ std::optional<FoeTeam> known_foe_team(std::string_view name){
             return team;
         }
     }
-    return std::nullopt;
+    if (name == "legendary"){
+        return FoeTeam{
+            .pokemon = {foe_species("dialga").value_or(FoeMember{}), foe_species("palkia").value_or(FoeMember{})},
+            .boss = true,
+            .legendary = true,
+        };
+    }
+    constexpr std::string_view TRAINER = "trainer:";
+    if (!name.starts_with(TRAINER)){
+        return std::nullopt;
+    }
+    name.remove_prefix(TRAINER.size());
+    FoeTeam ret;
+    while (!name.empty()){
+        int id = 0;
+        const auto [end, error] = std::from_chars(name.data(), name.data() + name.size(), id);
+        const std::optional<StoryTrainer> trainer = error == std::errc() ? story_trainer(id, story_battler().starter) : std::nullopt;
+        name.remove_prefix(static_cast<size_t>(end - name.data()));
+        if (!trainer || (!name.empty() && (name.front() != '+' || name.size() == 1))){
+            return std::nullopt;
+        }
+        ret.pokemon.insert(ret.pokemon.end(), trainer->team.begin(), trainer->team.end());
+        ret.boss = ret.boss || trainer->boss;
+        if (!name.empty()){
+            name.remove_prefix(1);
+        }
+    }
+    return ret.pokemon.empty() ? std::nullopt : std::make_optional(std::move(ret));
 }
 
 size_t choose_move(const std::vector<MoveSlot>& slots, const FoeTeam& foe){
@@ -484,13 +532,69 @@ size_t choose_move(const std::vector<MoveSlot>& slots, const FoeTeam& foe){
     return best + 1;
 }
 
+//  The rules of policy.js, which its cases hold these to (PokemonBDSP_AutoStoryTeamCases.h).
+size_t choose_move(
+    const std::vector<MoveSlot>& slots, const OwnForm* own,
+    const std::vector<FoeMember>& foes, BattleWeight weight
+){
+    size_t best = 0;
+    double best_score = -1;
+    for (size_t i = 0; i < slots.size(); i++){
+        if (slots[i].pp == 0){
+            continue;
+        }
+        const StoryMove* move = story_move(slots[i].slug);
+        double score = 0.01;
+        if (move){
+            score = move->worth;
+            if (own){
+                score *= move->type == own->type1 || move->type == own->type2 ? 1.5 : 1;
+                score *= static_cast<double>(move->physical ? own->attack : own->special_attack) / std::max(own->attack, own->special_attack);
+            }
+            double against = 0;
+            for (const FoeMember& foe : foes){
+                double factor = type_factor(move->type, foe) * 100 / (move->physical ? foe.defense : foe.special_defense);
+                if (move->weight_base > 0){
+                    factor *= static_cast<double>(foe.weight_power) / move->weight_base;
+                }
+                against += factor;
+            }
+            score *= foes.empty() ? 1 : against / static_cast<double>(foes.size());
+            //  Few uses: for the battles that count.
+            if (weight == BattleWeight::BOSS_NEXT && move->pp <= 10){
+                score *= 0.5;
+            }else if (weight != BattleWeight::BOSS && move->pp <= 5){
+                score *= 0.7;
+            }
+        }
+        if (score > best_score + 1e-9){
+            best_score = score;
+            best = i;
+        }
+    }
+    return best + 1;
+}
+
+int attack_uses(const std::vector<MoveSlot>& slots){
+    int uses = 0;
+    for (const MoveSlot& slot : slots){
+        const StoryMove* move = story_move(slot.slug);
+        if (move == nullptr || slot.pp < 0){
+            return -1;
+        }
+        uses += move->worth > 0 ? slot.pp : 0;
+    }
+    return slots.empty() ? -1 : uses;
+}
+
 std::vector<MoveSlot> read_move_menu(const ImageViewRGB32& screen, const BattleMoveMenuState& moves){
     std::vector<MoveSlot> slots;
     for (size_t i = 0; i < moves.move_count; i++){
         MoveSlot slot;
         slot.slug = read_move_name(screen, moves.buttons[i]);
         const KnownMove* known = known_move(slot.slug);
-        slot.pp = read_move_pp(screen, moves.buttons[i], known ? known->pp : 0);
+        const StoryMove* move = story_move(slot.slug);
+        slot.pp = read_move_pp(screen, moves.buttons[i], known ? known->pp : move ? move->pp : 0);
         slots.push_back(std::move(slot));
     }
     return slots;
@@ -498,7 +602,7 @@ std::vector<MoveSlot> read_move_menu(const ImageViewRGB32& screen, const BattleM
 
 size_t pick_best_move(
     VideoStream& stream, const ImageViewRGB32& screen, const BattleMoveMenuState& moves,
-    const FoeTeam& foe, const std::string& label
+    const FoeTeam& foe, const std::string& label, const OwnForm* own
 ){
     // Keep the menu as it looked, to check the reads against.
     const std::string folder = SCREENSHOTS_PATH() + "AutoStory/moves/";
@@ -509,9 +613,22 @@ size_t pick_best_move(
     for (size_t i = 0; i < slots.size(); i++){
         stream.log("[" + label + "] Move " + std::to_string(i + 1) + ": " + slots[i].describe(i) + ".");
     }
-    const size_t best = choose_move(slots, foe);
+    StoryBattler& battler = story_battler();
+    battler.attacks_left = attack_uses(slots);
+    const size_t best = battler.journey() && foe.members.empty()
+        ? choose_move(slots, own, foe.pokemon,
+            foe.boss ? BattleWeight::BOSS : battler.boss_next ? BattleWeight::BOSS_NEXT : BattleWeight::ALONE)
+        : choose_move(slots, foe);
     stream.log("[" + label + "] Best move: " + std::to_string(best) + ".");
     return best;
+}
+
+std::string read_move_in_text(Logger& logger, const ImageViewRGB32& image, const std::vector<std::string>& slugs){
+    const OCR::SmallDictionaryMatcher matcher(move_names(slugs));
+    const OCR::StringMatchResult read = matcher.match_substring_from_image_multifiltered(
+        &logger, story_language(), image, OCR::BLACK_TEXT_FILTERS(),
+        MOVE_NAME_MAX_LOG10P, MOVE_NAME_LOG10P_SPREAD, 0.01, 0.50);
+    return read.results.size() == 1 ? read.results.begin()->second.token : "";
 }
 
 

@@ -2,12 +2,16 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
+ *  Rows with people who wander run from WANDER_SEEDS seeds; with
+ *  PA_FULL_SWEEPS=1 in the environment (Pokemon_SimSweep.h) from more.
+ *
  */
 
 #include <cstdint>
 #include <cstdio>
 #include <format>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
@@ -19,6 +23,7 @@
 #include "Pokemon/AutoStory/Types/Pokemon_GridPose.h"
 #include "Pokemon/Navigation/Simulation/Pokemon_KnownFailing.h"
 #include "Pokemon/Navigation/Simulation/Pokemon_SimSeeds.h"
+#include "Pokemon/Navigation/Simulation/Pokemon_SimSweep.h"
 #include "PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryCenter.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMaps.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRobustRoute.h"
@@ -43,9 +48,9 @@ using Pokemon::TilePos;
 
 const Pokemon::KnownFailing& known_failing(){
     static const Pokemon::KnownFailing list({
-        {"01.05 through_the_gate is one run west", "planner: goal kinds and ms costs (PLANNER_DESIGN.md)"},
+        {"01.05 through_the_gate is one run west", "planner: goal kinds and ms costs"},
         {"any one missed fade or banner from 00.00 to 01.11: every row still passes",
-            "a third signal where a warp gives one (ONE_SIGNAL_STEPS): position (PLANNER_DESIGN.md 2, 4)"},
+            "a third signal where a warp gives one (ONE_SIGNAL_STEPS): position"},
     });
     return list;
 }
@@ -118,6 +123,29 @@ enum class SingleMiss{
     BANNER,
 };
 
+//  The whole story without a miss: why it fails, if it does, and which fades
+//  and banners each row has. Three tests go by it, so it runs once.
+struct CleanStory{
+    std::once_flag once;
+    std::optional<std::string> failure;
+    std::vector<SimRun::RowStart> rows;
+    size_t fades = 0;
+    size_t banners = 0;
+};
+const CleanStory& clean_story(Logger& logger){
+    static CleanStory story;
+    std::call_once(story.once, [&]{
+        SimExecutor clean(logger);
+        if (!run_rows_on(clean, logger, {.from = "00.00", .to = "01.11"}).completed){
+            story.failure = "the run fails without misses: " + clean.result().error;
+        }
+        story.rows = clean.result().rows;
+        story.fades = clean.misses().fades;
+        story.banners = clean.misses().banners;
+    });
+    return story;
+}
+
 std::optional<SimRun> run_single_miss(Logger& logger, const std::vector<SimRun::RowStart>& rows, SingleMiss kind, size_t index){
     const bool fade = kind != SingleMiss::BANNER;
     size_t k = 0;
@@ -135,26 +163,25 @@ std::optional<SimRun> run_single_miss(Logger& logger, const std::vector<SimRun::
 }
 
 UnitTestResult every_single_miss(Logger& logger, const std::set<std::string>& skip){
-    SimExecutor clean(logger);
-    if (!run_rows_on(clean, logger, {.from = "00.00", .to = "01.11"}).completed){
-        return "the run fails without misses: " + clean.result().error;
+    const CleanStory& clean = clean_story(logger);
+    if (clean.failure){
+        return *clean.failure;
     }
-    const std::vector<SimRun::RowStart>& rows = clean.result().rows;
     std::vector<std::string> failed;
     const auto miss = [&](bool fade, size_t index){
-        const std::optional<SimRun> run = run_single_miss(logger, rows, fade ? SingleMiss::FADE : SingleMiss::BANNER, index);
+        const std::optional<SimRun> run = run_single_miss(logger, clean.rows, fade ? SingleMiss::FADE : SingleMiss::BANNER, index);
         if (run && !skip.contains(run->failed_step)){
             failed.push_back(std::format("{} {} missed: stopped in {}: {}", fade ? "fade" : "banner", index,
                 run->failed_step, run->error));
         }
     };
-    for (size_t i = 0; i < clean.misses().fades; i++){
+    for (size_t i = 0; i < clean.fades; i++){
         miss(true, i);
     }
-    for (size_t i = 0; i < clean.misses().banners; i++){
+    for (size_t i = 0; i < clean.banners; i++){
         miss(false, i);
     }
-    std::string out = std::format("{} of {} single misses fail their row:", failed.size(), clean.misses().fades + clean.misses().banners);
+    std::string out = std::format("{} of {} single misses fail their row:", failed.size(), clean.fades + clean.banners);
     for (const std::string& line : failed){
         out += "\n  " + line;
     }
@@ -162,18 +189,18 @@ UnitTestResult every_single_miss(Logger& logger, const std::set<std::string>& sk
 }
 
 UnitTestResult every_single_hold_miss(Logger& logger){
-    SimExecutor clean(logger);
-    if (!run_rows_on(clean, logger, {.from = "00.00", .to = "01.11"}).completed){
-        return "the run fails without misses: " + clean.result().error;
+    const CleanStory& clean = clean_story(logger);
+    if (clean.failure){
+        return *clean.failure;
     }
     std::vector<std::string> failed;
-    for (size_t i = 0; i < clean.misses().fades; i++){
-        const std::optional<SimRun> run = run_single_miss(logger, clean.result().rows, SingleMiss::HOLD, i);
+    for (size_t i = 0; i < clean.fades; i++){
+        const std::optional<SimRun> run = run_single_miss(logger, clean.rows, SingleMiss::HOLD, i);
         if (run){
             failed.push_back(std::format("fade {}'s hold unseen: stopped in {}: {}", i, run->failed_step, run->error));
         }
     }
-    std::string out = std::format("{} of {} fades with their hold unseen fail their row:", failed.size(), clean.misses().fades);
+    std::string out = std::format("{} of {} fades with their hold unseen fail their row:", failed.size(), clean.fades);
     for (const std::string& line : failed){
         out += "\n  " + line;
     }
@@ -214,13 +241,14 @@ UnitTestResult mash_scene_speaks_late(Logger& logger){
     return true;
 }
 
-constexpr uint32_t WANDER_SEEDS = 8;
+constexpr uint32_t WANDER_SEEDS = 3;
+constexpr uint32_t WANDER_SEEDS_FULL = 8;
 
 UnitTestResult wanderers_move(Logger& logger, const std::string& row){
     const Pokemon::SeedsResult seeds = Pokemon::run_seeds(logger, std::format("{} wanderers", row), [&](uint32_t seed){
         const std::string stopped = run_case(logger, row, row, {.fade = {}, .banner = {}}, {.wander_seed = seed});
         return Pokemon::SeedRun{.failure = stopped.empty() ? std::nullopt : std::optional<std::string>(stopped)};
-    }, WANDER_SEEDS);
+    }, Pokemon::full_sweeps() ? WANDER_SEEDS_FULL : WANDER_SEEDS);
     return Pokemon::sweep_result(logger, row, "wanderers", seeds.seeds, seeds.failures);
 }
 

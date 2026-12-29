@@ -83,6 +83,13 @@ std::vector<TilePos> wanderers_along_wall_leg(
     return sorted_unique_tiles(std::move(zone));
 }
 
+bool wall_answers(const StoryWorld& grid, const std::vector<TilePos>& from, Direction direction){
+    return std::any_of(from.begin(), from.end(), [&](const TilePos& pos){
+        const TilePos wall = slide_to_wall(grid, pos, direction).stop.next(direction);
+        return grid.tile(wall) == Pokemon::TileKind::SIGN || grid.occupied(wall) == StoryWorld::PERSON;
+    });
+}
+
 std::vector<TilePos> tiles_before_wander_zone(
     const StoryWorld& grid,
     const std::vector<TilePos>& zone,

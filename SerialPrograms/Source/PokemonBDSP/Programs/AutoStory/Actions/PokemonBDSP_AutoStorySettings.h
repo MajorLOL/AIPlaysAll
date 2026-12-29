@@ -27,6 +27,12 @@ namespace PokemonBDSP{
 //  overworld between tries, and fails with a screenshot before any movement.
 void verify_tutorial_settings(VideoStream& stream, ProControllerContext& context);
 
+//  AIPlaysAll: the same options for a save from further on in the story, whose
+//  menu can have any number of icons. One try. When the options cannot be read
+//  or set, it goes back to the overworld and returns false: the story can go
+//  on without them, only slower.
+bool verify_story_settings(VideoStream& stream, ProControllerContext& context);
+
 
 namespace detail{
 

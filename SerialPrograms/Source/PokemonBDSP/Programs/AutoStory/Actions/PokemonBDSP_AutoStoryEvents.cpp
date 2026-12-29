@@ -20,6 +20,7 @@ const StoryEvents& story_events(){
         add_jubilife_events(ret);
         add_oreburgh_events(ret);
         add_route204_events(ret);
+        add_journey_events(ret);
         return ret;
     }();
     return events;

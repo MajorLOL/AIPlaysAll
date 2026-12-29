@@ -284,6 +284,14 @@ std::vector<PlannedLeg> RouteWalker::plan_legs(bool first) const{
             "; trying the default costs.", RouteNote::WARNING);
         legs = plan_recovered_route(m_grid, m_from, m_plan.goal, RobustPlanCosts());
     }
+    if (!legs){
+        //  Some joggers and strollers of Sinnoh have half a route to themselves:
+        //  there is no way that does not go along with them (Route 209).
+        m_io.note("[Route] " + m_plan.label + ": no plan clear of those who wander; trying among them.", RouteNote::WARNING);
+        RobustPlanCosts among = m_plan.costs;
+        among.forbid_along_wander = false;
+        legs = plan_recovered_route(m_grid, m_from, m_plan.goal, among);
+    }
     if (!legs && !m_plan.avoid.empty()){
         m_io.note("[Route] " + m_plan.label + ": no plan avoiding hazard tiles; trying without hazard avoidance.", RouteNote::WARNING);
         legs = plan_recovered_route(m_maps, m_from, m_plan.goal, m_plan.costs);
@@ -331,8 +339,9 @@ std::vector<TilePos> RouteWalker::arrive() const{
         return location_banner_matches(read, map_end);
     });
     //  The banner can come up after the last leg ends: Sandgem's showed about
-    //  a second later (r35). Watch for it a while before judging.
-    for (const WallClock end = current_time() + 3000ms; changed_map && !seen && current_time() < end;){
+    //  a second later (r35). Watch for it a while (3 s) before judging. Counted in
+    //  pauses, not by the clock: a simulated game has nothing to wait for.
+    for (size_t pause = 0; changed_map && !seen && pause < 12; pause++){
         m_io.look([&](const ImageViewRGB32& screen){
             seen = location_banner_matches(read_location_banner(screen), map_end);
         });
@@ -471,7 +480,11 @@ std::optional<LegNext> RouteWalker::wall_or_wanderer(LegWalk& walk, size_t walke
         return std::nullopt;
     }
     const std::vector<TilePos> zone = detail::wanderers_along_wall_leg(m_grid, m_from, walk.planned.leg.direction);
-    return zone.empty() ? std::nullopt : wait_for_wanderer(walk, zone);
+    //  (A sign answers to A as a person does: past the full count it is the sign.)
+    if (zone.empty() || (walked_tiles >= nearest && detail::wall_answers(m_grid, m_from, walk.planned.leg.direction))){
+        return std::nullopt;
+    }
+    return wait_for_wanderer(walk, zone);
 }
 
 //  At a wall stop on a wanderer's zone, probe with A and delegate wait/replan
@@ -877,7 +890,8 @@ LegNext RouteWalker::known_trainer(LegWalk& walk, const std::vector<std::vector<
     m_io.note(std::format("{}{}", ROUTE_LOG_TAG, route_trainer_line(m_plan.label, trainer.name, route_tiles(m_maps, stopped))), RouteNote::LOG);
     m_io.note("Fighting " + trainer.name + ".", RouteNote::STATUS);
     m_trainers.fight(trainer.name);
-    m_trainers.sights.erase(m_trainers.sights.begin() + watching[0]);
+    //  (One who looks about is there once for each way that they look.)
+    std::erase_if(m_trainers.sights, [&](const TrainerSight& sight){ return sight.name == trainer.name; });
     //  Their sight line only says roughly where: BDSP's trainers stand a few
     //  tiles from Platinum's (r242a). A leg to a wall walks on to its wall.
     if (walk.planned.leg.ends_at_wall){

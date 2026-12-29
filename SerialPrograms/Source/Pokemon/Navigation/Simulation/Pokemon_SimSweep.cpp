@@ -4,7 +4,9 @@
  *
  */
 
+#include <cstdlib>
 #include <format>
+#include <string>
 #include <utility>
 #include "Pokemon_SimSweep.h"
 
@@ -24,6 +26,28 @@ UnitTestResult sweep_result(
     for (const SweepFailure& failure : failures){
         logger.log(std::format("| {} | {} | {} | {} | {} |", row, failure.step, fault, failure.variant, failure.stopped));
         out += std::format("\n  {} {}: {}", failure.step, failure.variant, failure.stopped);
+    }
+    return out;
+}
+
+bool full_sweeps(){
+    static const bool full = []{
+        const char* value = std::getenv("PA_FULL_SWEEPS");
+        return value != nullptr && std::string(value) == "1";
+    }();
+    return full;
+}
+
+std::vector<size_t> swept_indexes(size_t count, size_t most, bool full){
+    std::vector<size_t> out;
+    if (full || count <= most){
+        for (size_t c = 0; c < count; c++){
+            out.push_back(c);
+        }
+        return out;
+    }
+    for (size_t c = 0; c < most; c++){
+        out.push_back(most == 1 ? 0 : c * (count - 1) / (most - 1));
     }
     return out;
 }

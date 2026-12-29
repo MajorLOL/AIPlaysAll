@@ -17,6 +17,8 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "PokemonBDSP/Inference/PokemonBDSP_DialogDetector.h"
+#include "Actions/PokemonBDSP_AutoStoryBattle.h"
+#include "Actions/PokemonBDSP_AutoStoryBattler.h"
 #include "Actions/PokemonBDSP_AutoStoryMenuActions.h"
 #include "Actions/PokemonBDSP_AutoStoryCenter.h"
 #include "Actions/PokemonBDSP_AutoStoryEvents.h"
@@ -24,6 +26,7 @@
 #include "Actions/PokemonBDSP_AutoStoryNewGame.h"
 #include "Actions/PokemonBDSP_AutoStorySettings.h"
 #include "Actions/PokemonBDSP_AutoStoryTalks.h"
+#include "Actions/PokemonBDSP_AutoStoryTraining.h"
 #include "Actions/PokemonBDSP_AutoStoryWildBattle.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryIndoors.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteWalk.h"
@@ -122,6 +125,28 @@ void save_failure_screenshot(VideoStream& stream, size_t attempt){
     stream.log("Failure screenshot: " + path);
 }
 
+//  AIPlaysAll: whether a battle that counts comes at `at` or later, before the next nurse.
+bool boss_before_heal(const StoryCheckpoint& row, size_t at){
+    for (; at < row.steps.size() && row.steps[at].action != "heal"; at++){
+        const BattleStepArgs* args = std::get_if<BattleStepArgs>(&row.steps[at].args);
+        if (args != nullptr && args->foe && known_foe_team(*args->foe).value_or(FoeTeam{}).boss){
+            return true;
+        }
+    }
+    return false;
+}
+
+//  AIPlaysAll: the same tile of the same map; which way we look does not matter.
+bool same_place(const Pokemon::GridPose& a, const std::optional<Pokemon::GridPose>& b){
+    return b && a.map == b->map && !a.tiles.empty() && a.tiles == b->tiles;
+}
+
+//  AIPlaysAll: the place of the row's `step`; the number of its steps when it has none.
+size_t place_in_row(const StoryCheckpoint& row, const BdspStep& step){
+    const auto found = std::find_if(row.steps.begin(), row.steps.end(), [&](const BdspStep& other){ return &other == &step; });
+    return static_cast<size_t>(found - row.steps.begin());
+}
+
 } // namespace
 
 
@@ -191,6 +216,7 @@ std::optional<StoryFailure> ConsoleStory::run_wrapped_step(
         return record_failure(*check.failure);
     }
     try{
+        before_journey_step(step);
         std::optional<StoryFailure> failure = run_action();
         if (failure){
             return record_failure(*failure);
@@ -227,6 +253,17 @@ BdspStoryHandlers ConsoleStory::console_handlers(){
             };
         },
         .on_attempt_start = [this](const StoryCheckpoint& row){
+            //  AIPlaysAll: a row that starts again starts from its save.
+            StoryBattler& battler = story_battler();
+            m_moves_at_start = m_checkpoint == row.id ? m_moves_at_start : battler.moves;
+            const std::string_view leader = battler.leader;
+            battler = StoryBattler();
+            battler.starter = m_env.starter;
+            battler.checkpoint = row.id;
+            battler.leader = leader;
+            battler.moves = m_moves_at_start;
+            m_row = &row;
+            m_trained = false;
             m_checkpoint = row.id;
         },
         .wrap_step = [this](
@@ -307,8 +344,24 @@ std::optional<StoryFailure> ConsoleStory::answer(BdspRunState&, const BdspStep& 
     return std::nullopt;
 }
 
+void ConsoleStory::before_journey_step(const BdspStep& step){
+    StoryBattler& battler = story_battler();
+    if (m_row == nullptr || !battler.journey()){
+        return;
+    }
+    const size_t at = place_in_row(*m_row, step);
+    battler.boss_next = boss_before_heal(*m_row, at + 1);
+    if (at == 0){
+        prepare_team(stream(), context());
+    }
+}
+
 std::optional<StoryFailure> ConsoleStory::battle(BdspRunState&, const BdspStep& step){
     const BattleStepArgs& args = std::get<BattleStepArgs>(step.args);
+    if (args.foe && *args.foe == "legendary"){
+        catch_legendary(stream(), context(), label_of(step), known_foe_team(*args.foe).value_or(FoeTeam{}));
+        return std::nullopt;
+    }
     //  "starter": the Starly battle at the lake (00.02). It opens on its own,
     //  with no talk, and the starter has no Poke Balls to throw; the scene
     //  goes on whoever wins.
@@ -335,7 +388,59 @@ std::optional<StoryFailure> ConsoleStory::battle(BdspRunState&, const BdspStep& 
     return std::nullopt;
 }
 
-std::optional<StoryFailure> ConsoleStory::train(BdspRunState&, const BdspStep& step){
+std::optional<StoryFailure> ConsoleStory::heal_trip(BdspRunState& state, const BdspStep& step){
+    if (m_row == nullptr){
+        return StoryFailure{.code = "train_no_way_to_heal", .detail = "no checkpoint is running"};
+    }
+    const std::vector<BdspStep>& steps = m_row->steps;
+    const auto run = [&](size_t from, size_t to) -> std::optional<StoryFailure>{
+        for (size_t i = from; i < to; i++){
+            const std::optional<StoryFailure> failure = run_wrapped_step(steps[i], state, [&]{
+                return run_bdsp_action(m_walks, console_handlers(), steps[i], state);
+            });
+            if (failure){
+                return failure;
+            }
+        }
+        return std::nullopt;
+    };
+    const size_t grass = place_in_row(*m_row, step);
+    size_t nurse = grass;
+    while (nurse < steps.size() && steps[nurse].action != "heal"){
+        nurse++;
+    }
+    if (nurse == steps.size()){
+        return StoryFailure{.code = "train_no_way_to_heal", .detail = std::format("no Pokemon Center after {} in {}", step.name, m_row->id)};
+    }
+    if (const std::optional<StoryFailure> failure = run(grass + 1, nurse + 1)){
+        return failure;
+    }
+    //  The latest walk to the grass that starts where the Center left us.
+    size_t back = grass;
+    const auto starts_here = [&](size_t i){
+        return i == 0 ? same_place(state.pose, m_row->start) :
+            same_place(state.pose, steps[i - 1].pose_after);
+    };
+    while (back > 0 && !starts_here(back)){
+        back--;
+    }
+    if (!starts_here(back)){
+        return StoryFailure{.code = "train_no_way_back", .detail = std::format("no walk of {} starts at the Pokemon Center", m_row->id)};
+    }
+    return run(back, grass);
+}
+
+std::optional<StoryFailure> ConsoleStory::train(BdspRunState& state, const BdspStep& step){
+    if (std::get<TrainStepArgs>(step.args).level > 0){
+        const int planned = static_cast<int>(std::get<TrainStepArgs>(step.args).level);
+        const int level = train_level(m_checkpoint, m_env.starter).value_or(planned);
+        if (level == 0){
+            stream().log(std::format("[{}] No training for this starter here.", m_checkpoint));
+            return std::nullopt;
+        }
+        m_trained = true;
+        return train_to_level(stream(), context(), level, [&]{ return heal_trip(state, step); });
+    }
     const int64_t battles = std::get<TrainStepArgs>(step.args).battles;
     for (int64_t battle = 0; battle < battles; battle++){
         const std::string label = std::format("Training battle {}/{}", battle + 1, battles);
@@ -351,7 +456,16 @@ std::optional<StoryFailure> ConsoleStory::heal(BdspRunState& state, const BdspSt
     //  again to the tile below it. With no fade, the run can have gone on in
     //  to the counter (lab-B 2026-11-08, Oreburgh).
     ConsoleCenterVisit visit(stream(), context(), m_io, m_walks.can_run(), state.pose.map, label_of(step));
-    return Pokemon::run_center_visit(std::format("[{}] {}", m_checkpoint, step.name), visit);
+    const std::optional<StoryFailure> failure = Pokemon::run_center_visit(std::format("[{}] {}", m_checkpoint, step.name), visit);
+    //  AIPlaysAll: after the training, back where the row starts: saved, so that a battle
+    //  that is lost later on does not take the levels.
+    if (!failure && m_trained && m_row != nullptr && step.pose_after && same_place(*step.pose_after, m_row->start)){
+        stream().log("[Training] Saving the levels: a new try of this checkpoint starts here too.", COLOR_BLUE);
+        m_trained = false;
+        m_moves_at_start = story_battler().moves;
+        return save_checkpoint("");
+    }
+    return failure;
 }
 
 std::optional<StoryFailure> ConsoleStory::save(BdspRunState&, const BdspStep& step){

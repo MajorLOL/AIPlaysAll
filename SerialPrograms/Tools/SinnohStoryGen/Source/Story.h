@@ -14,9 +14,11 @@
 
 #include "World.h"
 
+#include <functional>
 #include <initializer_list>
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace PokemonAutomation{
@@ -73,6 +75,8 @@ public:
     //  The report of the last one, and the start of the next one.
     void checkpoint(const std::string& id, const std::string& title);
     void finish();
+    //  Called when a checkpoint has started: what goes before its own steps.
+    void on_checkpoint(std::function<void(const std::string& id)> started){ m_started = std::move(started); }
     //  The story stops when this one is done.
     void stop_after(const std::string& id){ m_until = id; }
 
@@ -106,6 +110,7 @@ public:
     //  Checks: the run stops when it is not so.
     void expect_map(const std::string& map);
     void expect_badge(int badge);
+    bool has_item(const std::string& item) const;
     void expect_item(const std::string& item);
     void expect_flag(int flag, bool on = true);
     void expect_var(int var, int value);
@@ -131,6 +136,7 @@ private:
     World& m_world;
     std::ostream& m_out;
     std::string m_until;
+    std::function<void(const std::string& id)> m_started;
     bool m_open = false;
     std::vector<int> m_given;           //  The answers for the next step
     std::vector<Checkpoint> m_checkpoints;

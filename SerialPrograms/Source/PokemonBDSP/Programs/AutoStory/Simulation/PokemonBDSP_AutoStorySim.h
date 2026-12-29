@@ -31,6 +31,7 @@
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
 #include "Pokemon/AutoStory/Types/Pokemon_GridPose.h"
 #include "PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalkOver.h"
+#include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryActions.h"
 #include "PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryCheckpoint.h"
 #include "PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryInterrupts.h"
@@ -76,6 +77,7 @@ struct SimMisses{
     bool missed = false;
     bool fade_unseen = false;
     bool fading_in = false;
+    bool behind_door = false;       //  The step before went through one: a scene may start by itself.
     bool slid = false;
     std::string banner_up = {};
     std::map<std::string, Milliseconds> dialog_waits = {};
@@ -131,6 +133,8 @@ struct SimWorldKnobs{
     std::map<std::string, double> floor = {};
     std::map<std::string, double> fade_into = {};
     std::optional<uint64_t> wander_seed = std::nullopt;
+    //  How many tiles further the trainers from 02.01 on see than the index says.
+    int trainers_see_further = 0;
     std::map<std::string, Milliseconds> first_line = {};
     std::map<std::string, detail::SimScene> scenes = {};
     std::function<bool(const std::string& row, const std::string& step)> dialog_before = nullptr;
@@ -355,6 +359,24 @@ private:
     std::optional<Pokemon::StoryFailure> heal(BdspRunState& state, const BdspStep& step);
     std::optional<Pokemon::StoryFailure> battle(BdspRunState& state, const BdspStep& step);
     std::optional<Pokemon::StoryFailure> stub();
+    //  The steps of the rows from 02.01 on that no walk is simulated for
+    //  (PokemonBDSP_AutoStorySimJourney.cpp): whether the step can be done where the
+    //  player stands, and what it does to them and to the ground. The
+    //  screens and menus of it are not simulated.
+    std::optional<Pokemon::StoryFailure> journey(BdspRunState& state, const BdspStep& step);
+    std::optional<Pokemon::StoryFailure> field_move(const BdspStep& step, const FieldMoveArgs& args);
+    std::optional<Pokemon::StoryFailure> push(const BdspStep& step, const PushArgs& args);
+    std::optional<Pokemon::StoryFailure> slide(const BdspStep& step, const SlideArgs& args);
+    std::optional<Pokemon::StoryFailure> fly(const BdspStep& step, const FlyArgs& args);
+    std::optional<Pokemon::StoryFailure> ride(const BdspStep& step, const RideArgs& args);
+    //  Something that needs an open dialogue; or `state` where the player trains.
+    std::optional<Pokemon::StoryFailure> in_dialogue(const BdspStep& step);
+    std::optional<Pokemon::StoryFailure> train(BdspRunState& state, const BdspStep& step);
+    //  A ground of the row or of those after it that has `map`: the step's own
+    //  with `now`, else the first after it, else the last before it.
+    const SinnohGround* ground_with(const std::string& map, bool now) const;
+    //  Trees, rocks and boulders do not go away by themselves.
+    std::string changed_ground();
     void on_attempt_start(const StoryCheckpoint& row);
     std::optional<Pokemon::StoryFailure> run_sim_step(
         const BdspStep& step,
@@ -407,6 +429,22 @@ private:
     mutable std::map<std::pair<const StoryWorld*, std::string>, std::unique_ptr<StoryWorld>> m_peopled;
     std::set<std::string> m_ran;
     std::string m_row;
+    //  From 02.01 on: the rows of the run, the row's steps by number, the step's
+    //  number and ground, and what the player did to the story's world.
+    std::vector<std::string> m_row_ids;
+    std::vector<BdspStep> m_steps;
+    size_t m_number = 0;
+    const SinnohGround* m_ground = nullptr;
+    mutable SinnohTrainers m_sinnoh;
+    struct Obstacle{
+        SinnohThing thing;
+        std::string map;
+        Pokemon::TilePos pos;
+    };
+    std::vector<Obstacle> m_obstacles;
+    std::vector<Obstacle> m_cleared;
+    bool m_biking = false;
+    std::string m_action_before;
     std::vector<detail::RowTrigger> m_armed;
     std::optional<Pokemon::GridPose> m_far;
     std::string m_start_mismatch;
