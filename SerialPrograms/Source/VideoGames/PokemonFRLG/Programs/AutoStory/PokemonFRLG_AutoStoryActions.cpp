@@ -2207,7 +2207,9 @@ void story_push_boulder(StoryRuntime& rt, DpadPosition direction){
     const int dy = direction == DPAD_UP ? -1 : (direction == DPAD_DOWN ? 1 : 0);
     //   - A wild battle from the last tile of the walk to the boulder comes up
     //     now. The push is lost in it, and its screen, so different from the
-    //     one before, looked like a boulder that moved.
+    //     one before, looked like a boulder that moved. The press after that
+    //     battle can be only a turn, and start the next one: it goes black
+    //     1.5 seconds after the press.
     const bool wild = rt.wild_before_talk && check;
     rt.wild_before_talk = false;
     int battles = 0;
@@ -2221,7 +2223,7 @@ void story_push_boulder(StoryRuntime& rt, DpadPosition direction){
         const bool battle = run_until<ProControllerContext>(
             rt.console, rt.context,
             [&](ProControllerContext& context){
-                pbf_press_dpad(context, direction, 80ms, 1400ms);
+                pbf_press_dpad(context, direction, 80ms, wild ? 2000ms : 1400ms);
             },
             callbacks
         ) >= 0;

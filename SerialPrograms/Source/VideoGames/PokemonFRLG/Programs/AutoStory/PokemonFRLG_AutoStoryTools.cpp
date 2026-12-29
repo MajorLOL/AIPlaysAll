@@ -2361,8 +2361,10 @@ bool walk_run(
             );
         }else if (unsure_stop){
             //  The rest of the run went on from where the player really
-            //  was: likely one too far.
-            off = -1;
+            //  was. A stop the video was not sure of was finished by one more
+            //  step: likely one too far. One it was sure of and yet wrong
+            //  about counted a step that was not made (above): one short.
+            off = a.measured ? 1 : -1;
         }
 
         if (approach){
@@ -3501,7 +3503,8 @@ void face_again(StoryRuntime& rt, const std::string& what){
 //  of the battle menu, and it took a load of the save.)
 //  "may_be_gone": no turn toward an item that may not be there. Facing that
 //  way already, it is a step onto its tile, and the next walk starts from
-//  there. (All but one of these walks end facing the item.)
+//  there. (Where the walk ended another way, the player does not face it yet:
+//  the Moon Stone in a wall of Pokemon Mansion 1F.)
 //  False: it was no battle, only a place that looks like one's text.
 bool wild_battle_before_talk(StoryRuntime& rt, const std::string& what, bool may_be_gone = false){
     rt.console.log("A wild battle from the end of the walk, before the text at " + what + ".", COLOR_ORANGE);
@@ -3510,7 +3513,7 @@ bool wild_battle_before_talk(StoryRuntime& rt, const std::string& what, bool may
         return false;
     }
     rt.facing = DPAD_NONE;
-    if (toward != DPAD_NONE && !may_be_gone){
+    if (toward != DPAD_NONE && (!may_be_gone || toward != rt.last_run_direction)){
         wait_for_still_screen(rt);
         story_face(rt, toward);
     }

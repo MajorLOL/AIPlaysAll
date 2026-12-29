@@ -158,7 +158,8 @@ struct StoryRuntime{
     //  tile off (the fog on Pokemon Tower 3F to 7F fools the video): -1 one
     //  too far likely (a battle stopped it where the video could not tell
     //  how far it got), +1 one short likely (a step back for "one too far",
-    //  or a last move taken as made), 0 not known to be off.
+    //  a last move taken as made, or a battle's first frames taken for a
+    //  step), 0 not known to be off.
     DpadPosition last_run_direction = DPAD_NONE;
     int last_run_off = 0;
     //  Where the run being walked ends by the map data (see AutoStoryPlace):
