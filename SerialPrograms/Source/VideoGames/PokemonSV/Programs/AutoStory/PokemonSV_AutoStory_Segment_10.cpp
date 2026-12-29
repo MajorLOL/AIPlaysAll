@@ -4,12 +4,21 @@
  *
  */
 
+#include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
+#include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_TutorialDetector.h"
+#include "VideoGames/PokemonSV/Inference/Map/PokemonSV_OutbreakReader.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
@@ -85,6 +94,92 @@ void AutoStory_Checkpoint_23::run_checkpoint(SingleSwitchProgramEnvironment& env
 
 
 
+MesagozaPokecenter mesagoza_pokecenter_from_map(
+    int zoom_level, const std::vector<std::pair<double, double>>& pokecenters
+){
+    //  How large the map is at each zoom level, next to level 2. Not at level 0, where the two are
+    //  one icon.
+    double scale;
+    switch (zoom_level){
+    case 1: scale = 1 / 2.32; break;
+    case 2: scale = 1; break;
+    case 3: scale = 1 / 0.543; break;
+    default: return MesagozaPokecenter::UNKNOWN;
+    }
+    //  From the west one to the east one, measured at level 2.
+    const double EAST_X = 411;
+    const double EAST_Y = 45;
+    //  The player is a few steps away from the icon.
+    const double tolerance = 40 * scale;
+
+    for (const std::pair<double, double>& icon : pokecenters){
+        if (std::hypot(icon.first - EAST_X * scale, icon.second - EAST_Y * scale) < tolerance){
+            return MesagozaPokecenter::WEST;
+        }
+        if (std::hypot(icon.first + EAST_X * scale, icon.second + EAST_Y * scale) < tolerance){
+            return MesagozaPokecenter::EAST;
+        }
+    }
+    return MesagozaPokecenter::UNKNOWN;
+}
+
+namespace{
+
+//  The map tells at which Pokemon Center of Mesagoza the player is: at the west one the east one is
+//  on its right, and the other way around.
+MesagozaPokecenter find_mesagoza_pokecenter(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    MesagozaPokecenter ret = MesagozaPokecenter::UNKNOWN;
+    handle_unexpected_battles(env.program_info(), env.console, context,
+    [&](const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+        open_map_from_overworld(info, stream, context, false);
+        const int zoom_level = read_map_zoom_level(stream.video().snapshot());
+        std::vector<std::pair<double, double>> pokecenters;
+        for (const ImageFloatBox& icon : get_flypoint_locations(info, stream, context, FlyPoint::POKECENTER)){
+            pokecenters.emplace_back(
+                (icon.x + icon.width / 2 - 0.5) * 1920,
+                (icon.y + icon.height / 2 - 0.5) * 1080
+            );
+        }
+        ret = mesagoza_pokecenter_from_map(zoom_level, pokecenters);
+        leave_phone_to_overworld(info, stream, context);
+    });
+    return ret;
+}
+
+//  The jump over the wall starts at the Pokemon Center in the west. Builds 0.3.24.18 to 0.3.25.1
+//  could fly to the one in the east after healing, and save there.
+void go_to_mesagoza_west(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    const size_t MAX_FLIGHTS = 3;
+    for (size_t flights = 0;; flights++){
+        switch (find_mesagoza_pokecenter(env, context)){
+        case MesagozaPokecenter::WEST:
+            env.console.log("This is the Pokemon Center in the west of Mesagoza.");
+            return;
+        case MesagozaPokecenter::UNKNOWN:
+            //  Such as with a save that was never at the east one, which is not on the map then.
+            env.console.log("The map does not tell which Pokemon Center this is. It should be the one in the west of Mesagoza.");
+            return;
+        case MesagozaPokecenter::EAST:
+            break;
+        }
+        if (flights >= MAX_FLIGHTS){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "checkpoint_21(): Still at the Pokemon Center in the east of Mesagoza after " + std::to_string(flights) + " flights to the west.",
+                env.console
+            );
+        }
+        env.console.log("This is the Pokemon Center in the east of Mesagoza. Flying to the one in the west.", COLOR_ORANGE);
+        move_cursor_towards_flypoint_and_go_there(
+            env.program_info(), env.console, context,
+            {ZoomChange::KEEP_ZOOM, -0.5, +0.055, 944ms}
+        );
+    }
+}
+
+}
+
+
 void checkpoint_21(
     SingleSwitchProgramEnvironment& env,
     ProControllerContext& context,
@@ -96,6 +191,7 @@ void checkpoint_21(
     
     checkpoint_reattempt_loop(env, context, notif_status_update, notif_error_recoverable, stats, checkpoint_text,
     [&](size_t attempt_number){         
+        go_to_mesagoza_west(env, context);
         fly_to_overlapping_flypoint(env.program_info(), env.console, context);
 
         context.wait_for_all_requests();
@@ -314,6 +410,53 @@ void checkpoint_23(
 
 }
 
+
+//
+//  Tests
+//
+
+namespace{
+
+class Test_MesagozaPokecenter : public UnitTest{
+public:
+    Test_MesagozaPokecenter() : UnitTest("PokemonSV::AutoStory - which Pokemon Center of Mesagoza this is") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        using Icons = std::vector<std::pair<double, double>>;
+        struct Case{ int zoom_level; Icons icons; MesagozaPokecenter expected; };
+        const std::vector<Case> cases{
+            //  From the log of a Switch: at the west one, back from the desk.
+            {2, {{405, 51}}, MesagozaPokecenter::WEST},
+            //  With its own icon next to the player.
+            {2, {{12, -20}, {423, 25}}, MesagozaPokecenter::WEST},
+            {2, {{-411, -45}}, MesagozaPokecenter::EAST},
+            {2, {{-9, 14}, {-420, -31}}, MesagozaPokecenter::EAST},
+            {1, {{-177, -19}, {-122, 178}}, MesagozaPokecenter::EAST},
+            {1, {{55, 196}, {177, 19}}, MesagozaPokecenter::WEST},
+            {3, {{-756, -83}}, MesagozaPokecenter::EAST},
+            //  At another zoom level this is another place.
+            {3, {{-411, -45}}, MesagozaPokecenter::UNKNOWN},
+            {0, {{-411, -45}}, MesagozaPokecenter::UNKNOWN},
+            {-1, {{-411, -45}}, MesagozaPokecenter::UNKNOWN},
+            {2, {}, MesagozaPokecenter::UNKNOWN},
+            {2, {{3, 2}}, MesagozaPokecenter::UNKNOWN},
+            //  In front of the Academy, between the two.
+            {2, {{12, -122}, {423, -77}}, MesagozaPokecenter::UNKNOWN},
+        };
+        for (size_t c = 0; c < cases.size(); c++){
+            if (mesagoza_pokecenter_from_map(cases[c].zoom_level, cases[c].icons) != cases[c].expected){
+                return "Case " + std::to_string(c);
+            }
+        }
+        return true;
+    }
+};
+
+}
+
+void add_tests_AutoStory_Segment_10(UnitTestDatabase& database){
+    database.add<Test_MesagozaPokecenter>();
+}
 
 
 }

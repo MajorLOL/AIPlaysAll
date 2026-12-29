@@ -76,6 +76,13 @@ struct MoveCursor{
     Milliseconds move_duration;
 };
 
+//  While on map, press ZR or ZL to zoom one step, and again if the map did not zoom.
+//  With a zoom level that can't be read, it is pressed once.
+void press_map_zoom(
+    VideoStream& stream, ProControllerContext& context,
+    Button button, Milliseconds hold = Milliseconds(160), Milliseconds release = Milliseconds(840)
+);
+
 //  From map, press A to fly to a travel spot.
 //  check_fly_menuitem == true: will detect if the "Fly" menuitem is available. Return false if no "Fly" menuitem (the game
 //    will be on the map menu opened state). Return true if the flight is successful (the game will be at the overworld).
@@ -89,6 +96,9 @@ void picnic_from_overworld(const ProgramInfo& info, VideoStream& stream, ProCont
 
 //  While in picnic, stop picnic and back to overworld.
 void leave_picnic(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
+
+// With the map open: the icons of the flypoints on it, as fractions of the screen. Empty if there are none.
+const std::vector<ImageFloatBox> get_flypoint_locations(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context, FlyPoint fly_point);
 
 void print_flypoint_location(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context, FlyPoint fly_point);
 
