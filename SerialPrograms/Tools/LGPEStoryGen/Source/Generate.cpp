@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <set>
@@ -269,6 +270,7 @@ int generate(const std::vector<MeasuredWalk>& list, const std::string& guide, co
     if (!faults.empty()){
         return 1;
     }
+    std::filesystem::create_directories(out);
     write_file(out + "/PokemonLGPE_AutoStoryData.h", data_header(list));
     write_file(out + "/LGPE-AUTOSTORY.md", read_file(guide) + "\n" + guide_of(walks));
     return 0;
