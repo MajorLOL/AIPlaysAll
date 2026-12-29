@@ -2259,7 +2259,14 @@ bool walk_run(
         //  Something stopped the run. The video saw up to that moment, but
         //  the step under way then was still finished. Now that the player
         //  stands still again, compare with the screen before the run.
-        bool unsure_stop = a.event != RunEvent::NONE && !a.measured;
+        //  (Also when the video was sure of its count: a battle's first
+        //  frames can pass for a step. Pokemon Tower 5F, 29 December 2026: two
+        //  trainers on one run, "1 of 7" counted at the second one and no
+        //  step made, both looks after the battle unclear. The run ended a
+        //  tile short, the way down was shut there, and the next trainer had
+        //  come to stand on the tile of the route itself: no way back to it,
+        //  and it took a load of the save.)
+        bool unsure_stop = a.event != RunEvent::NONE;
         //  Or the picture changed on the way and nothing came of it (a
         //  place's name sliding in after a door, a fade): the run was taken
         //  as timed, and a timed run often comes up a tile short. Look the
@@ -2364,14 +2371,10 @@ bool walk_run(
         if (trainer_came(battle)){
             return false;
         }
-        //  The look after a stop did not tell, and there is more to go: the
-        //  rest of the run would start from a tile that is a guess.
-        //  (Pokemon Tower 5F, 29 December 2026: two trainers came on one run.
-        //  The first step to the second one was counted and not made, both
-        //  looks after the battle said "(0, 0), unclear", and the run ended a
-        //  tile short. There the way down was shut, and the next trainer had
-        //  come to stand on the tile of the route itself: no way back to it,
-        //  and it took a load of the save.)
+        //  The look after a stop did not tell, and there is more to go: the map
+        //  now, before the rest of the run starts from a tile that is a guess.
+        //  Where the map does not tell either (the fog of the Tower over an even
+        //  floor), "off" stays, and it is asked again at the end of the run.
         const bool stop_not_known = unsure_stop && !timed_after_change && remaining > 0;
         if (off != 0 && (remaining == 0 || a.gap || stop_not_known)){
             //  The end of the run by a count that may be off: the map tells,
@@ -2908,6 +2911,7 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     rt.last_leg_dark = leg.dark;
     rt.trainer_battles_before_leg = rt.trainer_battles;
     rt.wild_before_talk = false;
+    rt.trainer_before_talk = false;
 
     rt.trainer_came = false;
     rt.last_run_direction = DPAD_NONE;
@@ -3159,10 +3163,21 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             break;
         }
         story_face(rt, leg.face);
-        rt.wild_before_talk = !leg.dark && !runs.empty() && (
-            runs.back().kind == RunKind::CHECKED || runs.back().kind == RunKind::SURF_CHECKED ||
-            runs.back().kind == RunKind::CHECKED_TRAINER || runs.back().kind == RunKind::APPROACH
-        );
+        if (leg.dark){
+            break;
+        }
+        if (runs.empty()){
+            //  Only a turn, and a turn in place can start a battle too (ZAPDOS
+            //  and ARTICUNO, after the save in front of them). Where no wild
+            //  Pokemon are this does no harm: nothing goes black there
+            //  before the text.
+            rt.wild_before_talk = leg.face != leg.start_facing;
+            break;
+        }
+        rt.trainer_before_talk =
+            runs.back().kind == RunKind::CHECKED_TRAINER || runs.back().kind == RunKind::APPROACH;
+        rt.wild_before_talk = rt.trainer_before_talk ||
+            runs.back().kind == RunKind::CHECKED || runs.back().kind == RunKind::SURF_CHECKED;
         break;
     }
 }
@@ -3480,23 +3495,27 @@ void face_again(StoryRuntime& rt, const std::string& what){
 
 //  A wild battle that began on the last tile of the walk (or on the turn at
 //  its end) came up instead of the text. It is fought like any other on the
-//  way. The turn was lost in it: once more. (Pokemon Mansion, 29 December
+//  way. The turn may be lost in it: once more. (Pokemon Mansion, 29 December
 //  2026: a RATICATE on the last tile in front of a statue. A was pressed
 //  three times for the switch's question, then B for the overworld in front
 //  of the battle menu, and it took a load of the save.)
-void wild_battle_before_talk(StoryRuntime& rt, const std::string& what){
+//  "may_be_gone": no turn toward an item that may not be there. Facing that
+//  way already, it is a step onto its tile, and the next walk starts from
+//  there. (All but one of these walks end facing the item.)
+//  False: it was no battle, only a place that looks like one's text.
+bool wild_battle_before_talk(StoryRuntime& rt, const std::string& what, bool may_be_gone = false){
     rt.console.log("A wild battle from the end of the walk, before the text at " + what + ".", COLOR_ORANGE);
     const DpadPosition toward = rt.facing;
-    story_battle(rt, StoryBattleKind::WILD, what + " (before the text)");
+    if (story_battle(rt, StoryBattleKind::WILD, what + " (before the text)") == StoryBattleResult::NO_BATTLE){
+        return false;
+    }
     rt.facing = DPAD_NONE;
-    if (toward != DPAD_NONE){
+    if (toward != DPAD_NONE && !may_be_gone){
         wait_for_still_screen(rt);
         story_face(rt, toward);
     }
+    return true;
 }
-
-//  How many of those one talk can have.
-constexpr int MAX_BATTLES_BEFORE_TALK = 5;
 
 //  The battle of wild_battle_before_talk(), should its black screen have been
 //  missed: its menu, with B through its texts.
@@ -3593,7 +3612,8 @@ bool story_talk_start(
             AdvanceBattleDialogWatcher battle_text(COLOR_RED);
             BlackScreenWatcher battle_starting(COLOR_RED);
             std::vector<PeriodicInferenceCallback> callbacks{dialog, battle_text};
-            if (rt.wild_before_talk && battles < MAX_BATTLES_BEFORE_TALK){
+            const bool wild = rt.wild_before_talk && battles < STORY_MAX_BATTLES_AFTER_WALK;
+            if (wild){
                 callbacks.emplace_back(battle_starting);
             }
             rt.context.wait_for_all_requests();
@@ -3606,12 +3626,16 @@ bool story_talk_start(
                 },
                 callbacks
             );
-            if (ret == 2){
+            //  (The text of a battle, and no black screen before it: the video
+            //  missed that. What is talked to says something first. Where a
+            //  trainer may have come, the step after this one sees to it.)
+            if (ret == 2 || (ret == 1 && wild && !rt.trainer_before_talk)){
                 battles++;
-                wild_battle_before_talk(rt, what);
-                //  (Not one of the tries.)
-                ret = -1;
-                attempt = -1;
+                if (wild_battle_before_talk(rt, what, may_be_gone) || ret == 2){
+                    //  (Not one of the tries.)
+                    ret = -1;
+                    attempt = -1;
+                }
             }
         }
     }
@@ -3722,7 +3746,7 @@ bool story_talk_answer(
                 WhiteDialogWatcher text(COLOR_RED);
                 BlackScreenWatcher battle_starting(COLOR_RED);
                 std::vector<PeriodicInferenceCallback> callbacks{yes_no, text};
-                if (rt.wild_before_talk && battles < MAX_BATTLES_BEFORE_TALK){
+                if (rt.wild_before_talk && battles < STORY_MAX_BATTLES_AFTER_WALK){
                     callbacks.emplace_back(battle_starting);
                 }
                 rt.context.wait_for_all_requests();

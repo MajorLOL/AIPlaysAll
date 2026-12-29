@@ -2205,10 +2205,39 @@ void story_push_boulder(StoryRuntime& rt, DpadPosition direction){
     const bool check = story_take_picture(rt, before);
     const int dx = direction == DPAD_LEFT ? -1 : (direction == DPAD_RIGHT ? 1 : 0);
     const int dy = direction == DPAD_UP ? -1 : (direction == DPAD_DOWN ? 1 : 0);
+    //   - A wild battle from the last tile of the walk to the boulder comes up
+    //     now. The push is lost in it, and its screen, so different from the
+    //     one before, looked like a boulder that moved.
+    const bool wild = rt.wild_before_talk && check;
+    rt.wild_before_talk = false;
+    int battles = 0;
     for (int attempt = 0; attempt < 3; attempt++){
-        pbf_press_dpad(rt.context, direction, 80ms, 1400ms);
+        BlackScreenWatcher battle_starting(COLOR_RED);
+        std::vector<PeriodicInferenceCallback> callbacks;
+        if (wild && battles < STORY_MAX_BATTLES_AFTER_WALK){
+            callbacks.emplace_back(battle_starting);
+        }
         rt.context.wait_for_all_requests();
+        const bool battle = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [&](ProControllerContext& context){
+                pbf_press_dpad(context, direction, 80ms, 1400ms);
+            },
+            callbacks
+        ) >= 0;
         rt.facing = direction;
+        if (battle){
+            battles++;
+            story_battle(
+                rt, StoryBattleKind::WILD, std::string("the boulder, before the push ") + push_word(direction)
+            );
+            if (!story_take_picture(rt, before)){
+                return;
+            }
+            //  (Not one of the tries.)
+            attempt--;
+            continue;
+        }
         AutoStoryScroll::Screen after;
         if (!check || !story_take_picture(rt, after)){
             return;

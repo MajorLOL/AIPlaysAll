@@ -145,6 +145,8 @@ struct StoryRuntime{
     //  is talked to next: a battle from its last tile only shows after the
     //  walk (not known on a dark map, where the screen is black anyway).
     bool wild_before_talk = false;
+    //  The same, but it can also be a trainer who saw the player there.
+    bool trainer_before_talk = false;
 
     //  The last walked leg ended early: the trainer it went to talk to saw
     //  the player and came, and the battle is over.
@@ -703,6 +705,10 @@ StoryBattleResult story_battle(
     StoryRuntime& rt, StoryBattleKind kind, const std::string& where,
     bool throw_on_loss = true
 );
+
+//  How many wild battles from the end of a walk what comes after it takes
+//  (StoryRuntime::wild_before_talk).
+constexpr int STORY_MAX_BATTLES_AFTER_WALK = 5;
 
 
 //  The species of a catch step ("a,b,c"; of a place, "a:20:5,b:10:10": the
