@@ -115,7 +115,7 @@ void CheckpointTries::failed(VideoStream& stream, const std::string& message){
     }
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
-        "Autostory checkpoint failed " + std::to_string(in_a_row) + " times in a row with the same error.\n" +
+        "Auto Story checkpoint failed " + std::to_string(in_a_row) + " times in a row with the same error.\n" +
         m_checkpoint_text + "\n"
         "Make sure you selected the correct Start Point, and your character is in the exactly correct starting position. "
         "Also, make sure you have set the correct Language.\n" + message,

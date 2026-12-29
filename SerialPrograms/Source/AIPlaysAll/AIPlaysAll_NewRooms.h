@@ -4994,7 +4994,9 @@ public:
         canvas.go_room("now");
     }
     virtual QString state() const override{
-        return "span=" + m_span + ";runs=" + QString::number(m_runs.size());
+        return "span=" + m_span + ";runs=" + QString::number(m_runs.size()) +
+            ";wrong=" + QString::number(m_scroll) + "-" + QString::number(m_wrong_end) + "/" + QString::number(m_wrong_rows) +
+            ";inside=" + (m_wrong_bottom <= WRONG.bottom() - 12 ? "1" : "0");
     }
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id.startsWith("span:")){
@@ -5010,7 +5012,7 @@ public:
         if (!wrong.contains(at)){
             return false;
         }
-        m_scroll = std::clamp(m_scroll - (delta > 0 ? 1 : -1), 0, std::max(0, m_wrong_rows - 5));
+        m_scroll = std::clamp(m_scroll - (delta > 0 ? 1 : -1), 0, m_wrong_last);
         return true;
     }
 
@@ -5076,6 +5078,13 @@ private:
             run.badges_won = badges;
             m_runs.push_back(run);
         };
+        //  (Long ones, as Scarlet and Violet gives them.)
+        const char* const LONG = "Auto Story checkpoint failed 3 times in a row with the same error.\n"
+            "Checkpoint:: 021 - 10: West of Mesagoza. Start point: Pokemon Center.\n"
+            "Make sure you selected the correct Start Point, and your character is in the exactly correct starting position.";
+        add(12.75, 0.2, "Pokemon SV: Auto Story", "West of Mesagoza", "2", RunStats::End::FAILED, LONG, 0, 0);
+        add(12.5, 0.2, "Pokemon SV: Auto Story", "West of Mesagoza", "2", RunStats::End::FAILED, LONG, 0, 0);
+        add(12.25, 0.2, "Pokemon SV: Auto Story", "West of Mesagoza", "2", RunStats::End::FAILED, LONG, 0, 0);
         add(9.2, 5.1, "Pokemon FRLG: Auto Story", "Mt. Moon", "", RunStats::End::FAILED, "The player did not reach the ladder in five minutes.", 0, 1);
         add(3.9, 5.2, "Pokemon FRLG: Auto Story", "Cerulean City", "", RunStats::End::STOPPED, "", 0, 1);
         add(6.0, 6.1, "Pokemon SV: Shiny Hunt - Area Zero Platform", "", "2", RunStats::End::FINISHED, "", 2, 0);
@@ -5194,6 +5203,15 @@ private:
         }
     }
 
+    //  Why a run stopped, as a sentence: the message of a program has lines of
+    //  its own, and Scarlet and Violet's a mark that its code looks for. (Runs
+    //  of before 29 December 2026 have the old name of the Auto Story.)
+    static QString why_of(const RunStats::Run& run){
+        QString why = QString::fromStdString(run.reason).simplified();
+        why.replace("Checkpoint:: ", "Checkpoint ").replace("Autostory ", "Auto Story ");
+        return why.isEmpty() ? T("It stopped without saying why.") : why;
+    }
+
     void paint_wrong(Kit& kit, int64_t since){
         const Skin& s = kit.s;
         kit.box(WRONG, 18, s.panel);
@@ -5214,23 +5232,49 @@ private:
             rows.push_back({
                 when.date() == QDate::currentDate() ? when.toString("HH:mm") : when.toString("d MMM HH:mm"),
                 run.where.empty() ? title.program : title.program + ", " + T(run.where.c_str()),
-                QString::fromStdString(run.reason),
+                why_of(run),
             });
         }
         m_wrong_rows = (int)rows.size();
         double y = WRONG.top() + 62;
+        m_wrong_bottom = y;
         if (rows.empty()){
+            m_scroll = m_wrong_last = m_wrong_end = 0;
             kit.icon("ok", WRONG.left() + 46, y + 26, 30, NEW_OK, 3);
             kit.text(m_span == "day" ? T("Nothing went wrong today.") : T("Nothing went wrong."), WRONG.left() + 78, y + 26, 18, 500, s.tx);
             return;
         }
-        for (size_t c = (size_t)std::min(m_scroll, std::max(0, m_wrong_rows - 1)); c < rows.size() && y < WRONG.bottom() - 46; c++){
+        //  Only what fits as a whole: the last one ran out under the panel.
+        const double TOP = y;
+        const double BOTTOM = WRONG.bottom() - 12;
+        const double ROOM = WRONG.width() - 80;
+        const double GAP = 12;
+        const auto height = [&](const Row& row){
+            return 26 + 21.0 * std::min(2, (int)wrap_text(ui_font(15.5, 500), row.why, ROOM).size());
+        };
+        //  As far as it scrolls: the oldest ones fill the panel.
+        m_wrong_last = m_wrong_rows - 1;
+        for (double filled = height(rows.back()); m_wrong_last > 0; m_wrong_last--){
+            filled += GAP + height(rows[(size_t)m_wrong_last - 1]);
+            if (TOP + filled > BOTTOM){
+                break;
+            }
+        }
+        m_scroll = std::clamp(m_scroll, 0, m_wrong_last);
+        m_wrong_end = m_scroll;
+        for (size_t c = (size_t)m_scroll; c < rows.size() && ((int)c == m_scroll || y + height(rows[c]) <= BOTTOM); c++){
             kit.p.setPen(Qt::NoPen);
             kit.p.setBrush(NEW_BAD);
             kit.p.drawEllipse(QPointF(WRONG.left() + 32, y + 12), 5, 5);
             const double w = kit.text(rows[c].when, WRONG.left() + 48, y + 12, 15, 500, s.mut);
             kit.text(rows[c].what, WRONG.left() + 60 + w, y + 12, 16.5, 600, s.tx, Qt::AlignLeft, 660 - w);
-            y = kit.para(rows[c].why.isEmpty() ? T("It stopped without saying why.") : rows[c].why, WRONG.left() + 48, y + 26, WRONG.width() - 80, 15.5, s.mut, 21, 2) + 12;
+            m_wrong_bottom = kit.para(rows[c].why, WRONG.left() + 48, y + 26, ROOM, 15.5, s.mut, 21, 2);
+            y = m_wrong_bottom + GAP;
+            m_wrong_end = (int)c + 1;
+        }
+        if (m_wrong_last > 0){
+            const double part = std::max(0.12, (double)(m_wrong_end - m_scroll) / m_wrong_rows);
+            kit.box(QRectF(WRONG.right() - 14, TOP + (BOTTOM - TOP) * (1 - part) * m_scroll / m_wrong_last, 5, (BOTTOM - TOP) * part), 2.5, s.dim);
         }
     }
 
@@ -5280,7 +5324,12 @@ private:
     std::vector<RunStats::Run> m_runs;
     double m_wait = 0;
     int m_scroll = 0;
+    //  What went wrong: how many there are, the furthest it scrolls, and what
+    //  was drawn last (up to which one, and how low).
     int m_wrong_rows = 0;
+    int m_wrong_last = 0;
+    int m_wrong_end = 0;
+    double m_wrong_bottom = 0;
 };
 
 

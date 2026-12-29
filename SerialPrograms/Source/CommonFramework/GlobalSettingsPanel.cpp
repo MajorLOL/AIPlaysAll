@@ -231,7 +231,7 @@ GlobalSettings::GlobalSettings()
     , START_WITH_WINDOWS(
         "<b>Start AIPlaysAll when Windows starts:</b><br>"
         "Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart "
-        "of the computer by itself. Set in installation 1; it is for the whole program. "
+        "of the computer by itself. It is one setting for all your consoles. "
         "For a restart without signing in, turn on automatic sign-in in Windows yourself.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false

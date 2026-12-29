@@ -63,6 +63,7 @@
 #include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_OldSettings.h"
+#include "AIPlaysAll_SharedSettings.h"
 #include "AIPlaysAll_SteadyFile.h"
 
 #ifdef _WIN32
@@ -1516,6 +1517,53 @@ int run_instances_checks(Logger& logger){
         registry.set_at_start("1", true);
         registry.set_at_start("3", false);
         registry.rename("1", QString());
+    }
+
+    //  The look, the language and "Start with Windows": the same in every one.
+    {
+        using Role = SharedSettings::Role;
+        const auto has = [](const char* look, const char* language) -> QJsonObject{
+            QJsonObject out;
+            out["look"] = look;
+            out["language"] = language;
+            return out;
+        };
+        QTemporaryDir place;
+        const QString file = place.path() + "/UserSettings/AIPlaysAll-Shared.json";
+        SharedSettings first(file, Role::FIRST);
+        SharedSettings other(file, Role::OTHER);
+        SharedSettings window(file, Role::FOLLOWS);
+        check(other.step(has("day", "nl")).isEmpty() && window.step(has("day", "nl")).isEmpty() && !QFileInfo::exists(file), "nothing is shared before installation 1 was there");
+        check(first.step(has("night", "en")).isEmpty() && first.read() == has("night", "en"), "what installation 1 has is shared first");
+        check(other.step(has("day", "nl")) == has("night", "en") && window.step(has("day", "nl")) == has("night", "en"), "the other installations and the main window take it");
+        check(other.step(has("night", "en")).isEmpty() && window.step(has("night", "en")).isEmpty() && first.step(has("night", "en")).isEmpty(), "and then nothing changes");
+        QJsonObject day;
+        day["look"] = "day";
+        check(other.step(has("day", "en")).isEmpty() && first.step(has("night", "en")) == day && window.step(has("night", "en")) == day, "a look that is picked in another installation is that of all");
+        QJsonObject french;
+        french["language"] = "fr";
+        check(first.step(has("day", "fr")).isEmpty() && other.step(has("day", "en")) == french, "and so is a language");
+        check(window.step(has("classic", "fr")) == day && first.read() == has("day", "fr"), "the main window gives none");
+        SharedSettings later(file, Role::FIRST);
+        check(later.step(has("night", "en")) == has("day", "fr"), "at the next start what is shared goes before the installation's own");
+        QJsonObject more = has("day", "fr");
+        more["start_with_windows"] = "on";
+        check(later.step(more).isEmpty() && later.read() == more, "a setting that is new in the file does not change the others");
+        SharedSettings alone(place.path() + "/alone.json", Role::OTHER);
+        check(alone.step(has("night", "en")).isEmpty() && alone.step(has("day", "en")).isEmpty() && alone.read() == day, "what is picked before installation 1 was there is shared too");
+
+        const auto settings = [&](const char* name, const char* content) -> QString{
+            const QString path = place.path() + "/" + name;
+            QFile out(path);
+            if (out.open(QIODevice::WriteOnly)){
+                out.write(content);
+            }
+            return path;
+        };
+        const QString off = settings("off.json", "{\"20-GlobalSettings\": {\"START_WITH_WINDOWS\": false}}");
+        const QString on = settings("on.json", "{\"20-GlobalSettings\": {\"START_WITH_WINDOWS\": true}}");
+        const QString broken = settings("broken.json", "{");
+        check(!any_starts_with_windows({off, broken, place.path() + "/none.json"}) && any_starts_with_windows({off, broken, on}), "Windows starts the program when one of the installations says so");
     }
 
     //  The status and the miniature.

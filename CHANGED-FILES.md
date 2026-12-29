@@ -2144,6 +2144,14 @@ Not counted in the table above.
 - M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`, `PokemonLA_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/la-autostory.json`, `docs/LA-AUTOSTORY.md`, `.github/scripts/la_story_guide.py`
 
+## A steady picture on the stream (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamFrames.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_DirectStreamScene.cpp`, `AIPlaysAll_DirectStreamScene.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardClaim.cpp`, `AIPlaysAll_CardClaim.h`, `AIPlaysAll_Setup.cpp` (`LiveInput`)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/STREAMING.md`
+
 ## The window with the cross (29 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
@@ -2153,13 +2161,7 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--new-design-pictures <folder>`), `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/Framework/ComputerProgramWidget.cpp`, `SerialPrograms/Source/GameConsole/UI/ConsoleProgramWidget.cpp`, `MultiConsoleProgramWidget.cpp` (no loose window for an error that the page shows)
 - M `.github/workflows/aiplaysall-windows.yml` (the pages test: `--new-design-pictures`)
+- The look, the language and *Start with Windows* are the same in every installation: A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SharedSettings.cpp`, `AIPlaysAll_SharedSettings.h`; M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp` (its checks), `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/resume-after-restart.json`, `SerialPrograms/cmake/SourceFiles.cmake`
 - A test, or a start with `--no-devices`, opens no board, capture card, phone or console on the network: M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_Camera.cpp`, `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `SerialPrograms/Source/NintendoSwitch/Controllers/SysbotBase/SysbotBase_Descriptor.cpp`, `SerialPrograms/Source/CommonFramework/Main.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp`, `AIPlaysAll_Firmware.cpp`, `AIPlaysAll_Mobile.cpp`, `AIPlaysAll_PhoneUsb.cpp`, `AIPlaysAll_SwitchPiController.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/newdesign.json`, M `SerialPrograms/cmake/SourceFiles.cmake`
-
-## A steady picture on the stream (29 December 2026)
-
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamFrames.h`
-- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_DirectStreamScene.cpp`, `AIPlaysAll_DirectStreamScene.h`
-- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardClaim.cpp`, `AIPlaysAll_CardClaim.h`, `AIPlaysAll_Setup.cpp` (`LiveInput`)
-- M `SerialPrograms/cmake/SourceFiles.cmake`
-- M `docs/STREAMING.md`
+- What went wrong stays inside its panel on Runs, and the card of a console whose window is not on the screen is no longer grey on Devices: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`; "Auto Story" instead of "Autostory" in three errors of Scarlet and Violet: M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryTools.cpp`
