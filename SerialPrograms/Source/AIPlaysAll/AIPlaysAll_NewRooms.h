@@ -643,11 +643,21 @@ public:
         }
         return y;
     }
+    //  A small round mark, in the colors that are set.
+    void dot(const QPointF& center, double radius){
+        p.drawEllipse(center, radius, radius);
+        if (g_ink != nullptr){
+            g_ink->add(p, QRectF(center.x() - radius, center.y() - radius, 2 * radius, 2 * radius), 1.0, QString(QChar(0x25cf)));
+        }
+    }
     double lamp(double x, double cy, const QColor& color, const QString& words, double px = 16){
         p.setPen(Qt::NoPen);
         p.setBrush(color);
-        p.drawEllipse(QPointF(x + 5, cy), 5, 5);
+        dot(QPointF(x + 5, cy), 5);
         return 17 + text(words, x + 17, cy, px, 500, s.mut);
+    }
+    static double lamp_w(const QString& words, double px = 16){
+        return 17 + text_width(ui_font(px, 500), words);
     }
     static double button_w(const QString& words, bool with_icon = false, double px = 18){
         return text_width(ui_font(px, 600), words) + 40 + (with_icon ? 28 : 0);
@@ -1105,27 +1115,39 @@ private:
         }
         //  The time, the picture, the sound, the board.
         y = r.bottom() - 26;
+        const double right = r.right() - 26;
         double at = x;
+        const auto lamp = [&](const QColor& color, const QString& words){
+            if (at + Kit::lamp_w(words) <= right){
+                at += kit.lamp(at, y, color, words) + 26;
+            }
+        };
         if (played_ms(info) > 0 && plays_now(info)){
-            at += kit.lamp(at, y, NEW_OK, T("Plays %1").arg(short_time(played_ms(info)))) + 26;
+            lamp(NEW_OK, T("Plays %1").arg(short_time(played_ms(info))));
         }
         const QString board = info.board_port;
         if (!board.isEmpty()){
-            at += kit.lamp(at, y, info.board_open ? NEW_OK : s.dim, T("Board %1").arg(board)) + 26;
+            lamp(info.board_open ? NEW_OK : s.dim, T("Board %1").arg(board));
         }
         const double fps = play_number(info, "fps", 0);
         if (fps > 0){
-            at += kit.lamp(at, y, NEW_OK, T("Picture %1 a second").arg((int)std::lround(fps))) + 26;
+            lamp(NEW_OK, T("Picture %1 a second").arg((int)std::lround(fps)));
         }
+        //  The badges get what is left: closer together when there are many (Scarlet
+        //  and Violet has 18), and as words when even that does not fit.
         const int badges = (int)play_number(info, "badges_total", 0);
         if (badges > 0){
             const int had = (int)play_number(info, "badges", 0);
-            double bx = r.right() - 26 - badges * 22;
-            for (int c = 0; c < badges; c++){
-                kit.p.setPen(QPen(c < had ? NEW_WARN : s.line, 1.6));
-                kit.p.setBrush(c < had ? NEW_WARN : s.ctl);
-                kit.p.drawEllipse(QPointF(bx + 11, y), 7, 7);
-                bx += 22;
+            const double step = std::min(22.0, (right - at) / badges);
+            const QString words = T("Badge %1 of %2").arg(had).arg(badges);
+            if (step >= 11){
+                for (int c = 0; c < badges; c++){
+                    kit.p.setPen(QPen(c < had ? NEW_WARN : s.line, 1.6));
+                    kit.p.setBrush(c < had ? NEW_WARN : s.ctl);
+                    kit.dot(QPointF(right - step * (badges - c - 0.5), y), step * 7 / 22);
+                }
+            }else if (at + text_width(ui_font(16, 500), words) <= right){
+                kit.text(words, right, y, 16, 500, s.mut, Qt::AlignRight);
             }
         }
     }
@@ -2585,12 +2607,13 @@ protected:
             paint_route(kit);
             return;
         }
-        kit.box(LOW, 20, QColor(0x15, 0x17, 0x1b));
+        kit.box(LOW, 20, kit.s.panel);
+        const OnLight day(!kit.s.dark);
         kit.p.save();
         //  (The timeline draws in the measures of the Canvas.)
         kit.p.translate(-SIDE_W, 0);
         kit.p.scale(1.0 / KIT, 1.0 / KIT);
-        paint_lanes(canvas, kit.p, 1.0);
+        paint_lanes(canvas, kit.p, 1.0, false);
         kit.p.restore();
     }
 
@@ -2640,6 +2663,9 @@ protected:
         const double part = clamp01((double)(story.part_number > 0 ? story.part_number - 1 : 0) / (double)story.part_count);
         if (count > 0){
             const double step = (x1 - x0) / (double)count;
+            //  With many of them (18 in Scarlet and Violet) there is no room for a
+            //  name each: only the one that comes next has it then.
+            const bool names = step >= 80;
             size_t had = badges_had_count(story);
             const double at = x0 + step * std::min((double)count, (double)had + 0.5);
             kit.line(x0, y, x1, y, s.ctl, 7);
@@ -2649,9 +2675,16 @@ protected:
                 //  (One that is on its way there is not there yet.)
                 const bool got = c < story.badges_had.size() && story.badges_had[c] && !(m_won_time >= 0 && c == m_won);
                 kit.badge(center, 17, got);
-                QString name = QString::fromStdString(story.badges[c]);
-                name.remove(" Badge");
-                kit.text(name, center.x(), y + 34, 13, 500, got ? s.tx : s.dim, Qt::AlignHCenter, step - 8);
+                if (names){
+                    QString name = QString::fromStdString(story.badges[c]);
+                    name.remove(" Badge");
+                    kit.text(name, center.x(), y + 34, 13, 500, got ? s.tx : s.dim, Qt::AlignHCenter, step - 8);
+                }
+            }
+            if (!names && had < count){
+                const QString next = T("Next: %1").arg(QString::fromStdString(story.badges[had]));
+                const double half = text_width(ui_font(15, 500), next) / 2;
+                kit.text(next, std::clamp(badge_place(had, count).x(), x0 + half, std::max(x0 + half, x1 - half)), y + 36, 15, 500, s.tx, Qt::AlignHCenter);
             }
             kit.p.setPen(QPen(kit.s.panel, 3));
             kit.p.setBrush(NEW_BLUE);
@@ -5577,7 +5610,11 @@ void Canvas::refresh_consoles(double dt){
     m_consoles_wait = 0;
     std::vector<InstanceInfo> fresh;
     if (m_test_mode){
-        fresh = sample_consoles();
+        //  (A test may have consoles of its own.)
+        fresh = m_request.instance_list ? m_request.instance_list() : fresh;
+        if (fresh.empty()){
+            fresh = sample_consoles();
+        }
         for (size_t c = 0; c < fresh.size(); c++){
             if (fresh[c].state == "running"){
                 fresh[c].picture = game_picture(play_title(fresh[c].title).game).toImage();
