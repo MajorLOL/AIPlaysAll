@@ -14,6 +14,7 @@
 #include <cmath>
 #include <set>
 #include <opencv2/imgproc.hpp>
+#include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoCards.h"
 #include "AIPlaysAll_PokemonGoLock.h"
@@ -219,6 +220,23 @@ cv::Mat label_picture(const cv::Mat& img, const Vision::Button& button){
     cv::Mat padded;
     cv::copyMakeBorder(text, padded, 16, 16, 16, 16, cv::BORDER_CONSTANT, cv::Scalar(255));
     return padded;
+}
+
+int cp_in(const QString& text){
+    static const QRegularExpression number("^[^0-9/|\\\\]{0,5}(?=.*[0-9])([0-9/]{2,4})$");
+    return number.match(QString(text).remove(' ')).captured(1).replace('/', '7').toInt();
+}
+
+int cut_out_cp(Loop::Host& host, const cv::Mat& cut, int whole){
+    const int digits = cut.empty() ? 0 : cp_in(host.digits_line(cut));
+    const int line = cut.empty() ? 0 : cp_in(host.ocr_line(cut));
+    if (digits < 10 && line < 10){
+        return whole >= 10 ? whole : 0;
+    }
+    if (digits < 10 || line < 10 || digits == line){
+        return std::max(digits, line);
+    }
+    return whole == digits || whole == line ? whole : 0;
 }
 
 namespace{

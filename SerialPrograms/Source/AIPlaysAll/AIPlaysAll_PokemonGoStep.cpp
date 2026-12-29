@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <stdexcept>
 #include "AIPlaysAll_PokemonGoCards.h"
+#include "AIPlaysAll_PokemonGoRevive.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoThrow.h"
@@ -332,6 +333,13 @@ double step(Host& host, Map::State& map, State& state){
         return 5;
     }
 
+    //  The list of a Revive is still open: the bot was stopped in the middle of it, or the phone was gone for a moment.  Its green button is REVIVE ALL.
+    if (Revive::is_list(host, img)){
+        host.log("the list of the Revives is still open - closing it, never REVIVE ALL");
+        Revive::close_list(host, img);
+        return 2;
+    }
+
     //  did the previous step tap a "Pokémon" without the catch screen opening (e.g. your buddy, or storage full)?  Then skip that spot for longer.
     Map::LastTap& last = map.last_tap;
     const bool tapped_pokemon = last.kind.has_value() && *last.kind == "pokemon";
@@ -464,6 +472,9 @@ double step(Host& host, Map::State& map, State& state){
     //  The page after a lost fight is still there.  Its green button is REMATCH, and what is done below with a screen that is not known taps such a button
     //  (28 December 2026, 18:22:54: three fainted Pokémon, and the game was started again).
     if (const std::optional<Rocket::LostDone> done = lost_done()){
+        if (state.lost_looks == 0){
+            host.party_lost();
+        }
         const bool back = state.lost_looks++ % 2 == 0;      //  (not by same_screen: the classifier can say something else of it with every look)
         host.log(QString("the page after the lost fight with Team GO Rocket is still there - %1, never REMATCH").arg(back ? "BACK" : "DONE"));
         if (back){

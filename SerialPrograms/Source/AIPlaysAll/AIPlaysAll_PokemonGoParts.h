@@ -30,6 +30,7 @@ namespace Parts{
 
 //  The names of the parts.
 inline constexpr const char* ROCKET = "Team GO Rocket battle";
+inline constexpr const char* REVIVES = "Revives after a lost battle";
 inline constexpr const char* BATTLES = "GO Battle League";
 inline constexpr const char* GIFTS = "Gifts of friends";
 inline constexpr const char* QUESTS = "GO Pass and research rewards";
@@ -52,6 +53,8 @@ struct Result{
 
 //  `lines`: what the bot wrote in the log during the go.  `fought`: a fight was on the screen.
 Result rocket_result(const QString& result, bool fought, const QStringList& lines);
+//  The Revives after a lost fight: so many Pokémon got one, and so many still need one.  (No CP in the reason.)
+Result revive_result(int given, int left, const QStringList& lines);
 std::optional<Result> battles_result(const Flow::Run& run, const QStringList& lines);
 std::optional<Result> gifts_result(const QStringList& lines);           //  (no name of a friend in the reason)
 Result menu_result(const QString& result, const QStringList& lines);    //  the GO Pass and the eggs: "claimed", "nothing", "failed" ...

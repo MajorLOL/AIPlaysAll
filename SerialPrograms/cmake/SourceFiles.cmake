@@ -2110,6 +2110,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRevive.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRevive.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoReviveCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp

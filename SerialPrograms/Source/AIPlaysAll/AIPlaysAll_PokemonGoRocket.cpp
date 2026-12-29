@@ -356,6 +356,20 @@ QString rocket_battle(Host& host){
     QString who;                                            //  who it is, as far as it was said
     int radar_looks = 0;                                    //  looks at 'Use your Rocket Radar?' ...
     size_t radar_blind = 0;                                 //  ... and those at which its YES was neither read nor seen
+    const bool revives = host.revives_party();              //  the party is remembered: after a lost fight it gets Revives
+    const auto lost_it = [&]{
+        if (!lost){
+            host.party_lost();
+        }
+        lost = true;
+    };
+    //  The party on the screen goes into the fight.
+    const auto goes_in = [&](const Nav::Lines& page, const cv::Mat& shot){
+        if (revives){
+            const std::array<Nav::PartyCp, 3> three = party_read(host, page, shot);
+            host.party_fights({three[0].cp, three[1].cp, three[2].cp});
+        }
+    };
     //  The battle does not work out: off the team page first, where BACK does nothing.  (The step does not come back here before it saw the map.)
     const auto give_up = [&](const QString& why){
         host.log("rocket: " + why);
@@ -432,6 +446,7 @@ QString rocket_battle(Host& host){
         }
         const std::optional<Vision::Button> green = team ? green_button(shot, USE_X) : list ? green_button(shot, DONE_X) : std::nullopt;
         if (team && fought){                                //  (after a lost fight: a second one would go the same way)
+            lost_it();
             return give_up("a party is asked for again after the fight - no second fight, leaving");
         }
         //  The page after a lost fight.  28 December 2026, 18:20:39 to 18:23:13: it was not known, so 25 blind taps went to an empty place of it, the step
@@ -446,7 +461,7 @@ QString rocket_battle(Host& host){
                 if (!lost){
                     host.log(QString("rocket: the fight was lost - DONE%1, never REMATCH (the Pokémon have fainted)").arg(done->read ? "" : " by its place"));
                 }
-                lost = true;
+                lost_it();
                 done_taps++;
                 host.tap(done->x, done->y);
             }
@@ -534,9 +549,11 @@ QString rocket_battle(Host& host){
                 tap_canvas(host, shot, PARTY_X.at(empty.front()) * w, y);
             }else if (green.has_value()){
                 used++;
+                goes_in(lines, shot);
                 host.log(QString("rocket: USE THIS PARTY, the green button (%1 Pokémon read)").arg((int)filled.size()));
                 tap_button(host, *green);
             }else if (use.has_value()){
+                goes_in(lines, shot);
                 host.log(QString("rocket: USE THIS PARTY (%1 Pokémon)").arg(filled.empty() ? QString("?") : QString::number((int)filled.size())));
                 tap_canvas(host, shot, use->x, use->y);
             }else{

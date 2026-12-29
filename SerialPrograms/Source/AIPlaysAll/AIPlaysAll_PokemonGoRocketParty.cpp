@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <opencv2/imgproc.hpp>
-#include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoLineups.h"
 #include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoRocketParty.h"
@@ -37,37 +36,12 @@ const int NOT_THERE = 3;                                //  so many Pokémon tha
 
 //  The CP number at this place, read on its own; 0: none.  (Of a real list with "CP 505", "CP 247" and "CP 128", large and dark on white, a reading of the
 //  whole screen gives one or two, another one each time.  Cut out they are all read.)
-int number_at(Host& host, const cv::Mat& shot, double x, double y){
-    static const QRegularExpression number("(\\d{2,4})\\D*$");
+int number_at(Host& host, const cv::Mat& shot, double x, double y, int whole = 0){
     const cv::Rect all(0, 0, shot.cols, shot.rows);
     const cv::Rect cut((int)(x - NUMBER_HALF[0] * shot.cols), (int)(y - NUMBER_HALF[1] * shot.rows), (int)(2 * NUMBER_HALF[0] * shot.cols),
         (int)(2 * NUMBER_HALF[1] * shot.rows));
     const cv::Rect inside = cut & all;
-    return inside.empty() ? 0 : number.match(host.ocr_line(shot(inside))).captured(1).toInt();
-}
-
-//  The three CP numbers of the team page, one for each slot.
-std::optional<std::array<Nav::PartyCp, 3>> slots_of(Host& host, const Nav::Lines& lines, const cv::Mat& shot){
-    std::array<Nav::PartyCp, 3> out;
-    std::array<bool, 3> there = {false, false, false};
-    int row = (int)(CP_Y * shot.rows);
-    for (const Nav::PartyCp& cp : Nav::party_cps(lines, shot.rows)){
-        const size_t slot = (size_t)Party::column_of(cp, shot.cols);
-        out[slot] = cp;
-        there[slot] = true;
-        row = cp.y;
-    }
-    for (size_t i = 0; i < 3; i++){
-        if (!there[i]){
-            const double x = Party::TILE_X[i] * shot.cols;
-            const int cp = number_at(host, shot, x, row);
-            if (cp < 10){
-                return std::nullopt;
-            }
-            out[i] = Nav::PartyCp{cp, (int)x, row};
-        }
-    }
-    return out;
+    return Flow::cut_out_cp(host, inside.empty() ? cv::Mat() : shot(inside), whole);
 }
 
 //  Where the Pokémon with this CP is in the list; nothing: it is not one of the first three.
@@ -176,6 +150,32 @@ QString party_text(const std::array<std::pair<QString, int>, 3>& party){
 }   //  namespace
 
 
+std::array<Nav::PartyCp, 3> party_read(Host& host, const Nav::Lines& lines, const cv::Mat& shot){
+    std::array<Nav::PartyCp, 3> out;
+    std::array<bool, 3> there = {false, false, false};
+    int row = (int)(CP_Y * shot.rows);
+    for (const Nav::PartyCp& cp : Nav::party_cps(lines, shot.rows)){
+        const size_t slot = (size_t)Party::column_of(cp, shot.cols);
+        out[slot] = cp;
+        there[slot] = true;
+        row = cp.y;
+    }
+    for (size_t i = 0; i < 3; i++){
+        //  (a number of the whole page with a 7 in it can be a part of it: 91 for 2791)
+        const double x = Party::TILE_X[i] * shot.cols;
+        out[i] = Nav::PartyCp{number_at(host, shot, x, row, there[i] ? out[i].cp : 0), there[i] ? out[i].x : (int)x, there[i] ? out[i].y : row};
+    }
+    return out;
+}
+
+std::optional<std::array<Nav::PartyCp, 3>> party_numbers(Host& host, const Nav::Lines& lines, const cv::Mat& shot){
+    const std::array<Nav::PartyCp, 3> out = party_read(host, lines, shot);
+    if (std::any_of(out.begin(), out.end(), [](const Nav::PartyCp& one){ return one.cp < 10; })){
+        return std::nullopt;
+    }
+    return out;
+}
+
 std::array<std::optional<double>, 3> party_health(const cv::Mat& shot, const std::array<Nav::PartyCp, 3>& cps){
     std::array<std::optional<double>, 3> out;
     if (shot.empty() || shot.type() != CV_8UC3){
@@ -228,11 +228,11 @@ void choose_party(Host& host, const QString& who){
     for (int lists = 0;; lists++){
         cv::Mat shot = Flow::settled(host, 0.5);
         Nav::Lines lines = host.ocr_lines(shot, 0, std::nullopt);
-        std::optional<std::array<Nav::PartyCp, 3>> cps = on_team_page(lines) ? slots_of(host, lines, shot) : std::nullopt;
+        std::optional<std::array<Nav::PartyCp, 3>> cps = on_team_page(lines) ? party_numbers(host, lines, shot) : std::nullopt;
         if (!cps.has_value()){                          //  (the page can still move)
             shot = Flow::settled(host, LOOK_EVERY);
             lines = host.ocr_lines(shot, 0, std::nullopt);
-            cps = on_team_page(lines) ? slots_of(host, lines, shot) : std::nullopt;
+            cps = on_team_page(lines) ? party_numbers(host, lines, shot) : std::nullopt;
         }
         host.beat();
         if (host.stop() || !cps.has_value()){

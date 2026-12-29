@@ -185,6 +185,8 @@ public:
     //  The text reader: the lines of a part of the picture (rows y0 to y1, scaled), or one line of text.
     virtual Nav::Lines ocr_lines(const cv::Mat& img, int y0 = 0, std::optional<int> y1 = {}, double scale = 1.0) = 0;
     virtual QString ocr_line(const cv::Mat& img, int lines = 1) = 0;
+    //  The number on this part of the picture (dark on light), read with digits only (Text::Reader::number()).
+    virtual QString digits_line(const cv::Mat& img){ return ocr_line(img); }
 
     //  The options, and what earlier fights taught.
     virtual bool give_up_enabled() = 0;                     //  'Give up a lost battle'
