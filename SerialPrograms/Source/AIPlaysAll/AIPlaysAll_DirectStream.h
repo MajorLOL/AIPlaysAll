@@ -224,6 +224,11 @@ bool start(QString& error);
 void stop();
 Status status();
 bool running();
+//  Viewers can see the stream now: it is live, or was a moment ago and
+//  connects again. Not while it starts or stops. Any thread, returns at once.
+bool on_air();
+//  The same for one state (pure, for the test).
+bool is_on_air(State state);
 
 //  Opens a connection to the server with the key, without sending a
 //  picture: whether Twitch's server answers. "done" is called in the
