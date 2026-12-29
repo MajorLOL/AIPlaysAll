@@ -5870,13 +5870,15 @@ int check_updater(const QString& out, Logger& logger){
                 };
                 const int before = panel->card_rect().height();
                 check(in_sight(), "the buttons are in sight");
+                const QString one_line = "47 / 142 MB";
+                const QString three_lines = QStringList{one_line, one_line, one_line}.join("<br>");
                 progress->show();
-                status->setText("Downloading: 47 of 142 MB<br>one more<br>and one more");
+                status->setText(three_lines);
                 let_run(100);
                 const int during = panel->card_rect().height();
                 check(during > before && in_sight(), ("the panel grows with the download: " + std::to_string(before) + ", " + std::to_string(during)).c_str());
                 host.grab().save(out + "/updater-panel-download.png");
-                status->setText("Downloading");
+                status->setText(one_line);
                 let_run(100);
                 check(panel->card_rect().height() == during, "and does not jump back while it is open");
                 host.resize(1000, 500);
