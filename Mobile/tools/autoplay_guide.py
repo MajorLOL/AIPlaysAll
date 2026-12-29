@@ -158,11 +158,16 @@ POINTS = [
                 "Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not "
                 "fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the "
                 "bag has room. The same with *Your Pokémon storage is full*: the bot does not try again in this run while the "
-                "storage is full. Without such a reward it fights with a full storage too.",
+                "storage is full. Without such a reward it fights with a full storage too. In a fight the bot changes its Pokémon by "
+                "itself: at the start when its first one loses to theirs, later when the duel goes wrong, each time only when "
+                "another one of its own does clearly better, and when one faints. It waits until the game allows it (not during the "
+                "countdown 3, 2, 1, and only some time after the last change), looks at the name box to see who is there, and taps again "
+                "when the first tap did not count.",
         "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ",
                 "battle: the list with '", "battle: taking ", "battle: putting back ", "battle: it stays in the party: ", "battle: battle ",
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
-                "battle: the reward of the last set waits for room in the Pokémon storage", "battle: could not get back to the map - restarting the game"],
+                "battle: the reward of the last set waits for room in the Pokémon storage", "battle: could not get back to the map - restarting the game",
+                "battle: switching ", " is not on the field - the tap on its tile did not count, tapping again", " did not come in after "],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
                      "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full", "g_battle_storage_full",
                      "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_swap", "g_battle_wait", "g_battle_bars",

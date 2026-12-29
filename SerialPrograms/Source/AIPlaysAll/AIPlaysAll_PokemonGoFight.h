@@ -84,7 +84,7 @@ struct Switched{
     std::optional<int> mon;                 //  the party place of the one that comes in
     QString why;
 };
-//  A switch at the start of a fight: our lead loses to the foe's lead and another one of ours fares clearly better.
+//  A switch of our own, at the start of a fight or in the middle of it: ours loses to the foe and another one of ours fares clearly better.
 struct LeadSwitch{
     int mon = 0;                            //  the party place of the one that comes in
     int tile = 0;                           //  its tile on the right of the fight: 0 the upper one, 1 the lower one
@@ -113,7 +113,9 @@ public:
     std::optional<double> threw_with() const;
     bool set_foe(const QString& name, std::optional<int> cp = {});
     std::optional<Battle::Move> foe_used(const QString& text);
-    void set_active(std::optional<int> cp);
+    //  Our name box: who is on the field.  The CP alone does not say it when two of ours are one CP apart (29 December 2026: Toxtricity 1498,
+    //  Doublade 1497, Aerodactyl 1496): then the name does, and without a name the CP to the point, read twice.
+    void set_active(std::optional<int> cp, const QString& name = QString());
     //  Our name box: the name and the CP of the one on the field, whole, where the party screen showed only the upper part of the name.  One that was
     //  not known for certain is known from here on (Battle::Mon::sure); the others are left as they are.
     void name_mine(const QString& name, std::optional<int> cp);
@@ -130,7 +132,17 @@ public:
     std::pair<bool, QString> hopeless(int foes);
     std::optional<Predicted> predict_first() const;
     std::optional<LeadSwitch> lead_switch();
-    void switched_to(int mon);
+    //  The same question later in the fight, with the HP, the energy and the shields of this moment.
+    std::optional<LeadSwitch> duel_switch();
+    //  The tile of `mon` was tapped: who is on the field is told by the name box (set_active()), and it is this one that is waited for ...
+    //  (Called again with every tap: until its name is read the HP bar on the pictures can be that of the new one already, and the one that leaves keeps
+    //  what it had at the tap.)
+    void switch_tapped(int mon);
+    void switched_to(int mon);                              //  ... it came in ...
+    void switch_missed();                                   //  ... or it did not: the one before is still there
+    Battle::Mon with_energy(int mon) const;                 //  one of ours as it is now, with about the energy it has
+    bool fainted_more() const;                              //  more Poké Balls of ours are grey than we count as fainted
+    void paid(const Battle::Move& move);                    //  an attack of ours was thrown: its price is off the energy
     //  The charged attacks of our Pokémon as their buttons show them (party place -> move ids, left to right; one id: one button in
     //  the middle), from earlier fights: known from the start, no waiting for the names under the buttons.
     void know_moves(const std::map<int, QStringList>& moves);
@@ -164,6 +176,8 @@ public:
     int throws = 0;
     bool ask_balls = true;                                  //  nobody of ours is taken for fainted while the balls say otherwise (off only for the
                                                             //  stories of the Python fight, which were told without it)
+    bool tell_apart = true;                                 //  two of ours whose CPs are one apart are told apart (off only for the same stories: those
+                                                            //  took the first one whose CP was near)
     QString held_back;                                      //  why the last throw_now() did not throw what is ready ("" when it did, or nothing is)
     int shields_back = 6;
     std::pair<int, int> tile = {0, 1};
@@ -188,6 +202,8 @@ public:
     double my_read = 1.0;
     std::optional<long long> switch_seen;
     bool lead_checked = false;                              //  lead_switch() has looked (once a fight, at its start)
+    std::optional<int> switching;                           //  the one whose tile was tapped, and that was not seen on the field yet
+    int named = 0;                                          //  how often our name box said who is on the field
     std::map<int, QStringList> own_moves;                   //  the charged attacks of ours known so far (know_moves() and the buttons)
     bool own_learned = false;                               //  ... and one of them was read in this fight
     std::map<int, QStringList> moves_before;                //  ... those of earlier fights (know_moves()): set whenever one comes in
@@ -203,8 +219,10 @@ private:
     };
 
     double believe(const QString& side, double old, std::optional<double> value);
+    std::optional<int> named_one(std::optional<int> cp, const QString& name);
+    void count_energy(const Features& feat);
+    std::optional<LeadSwitch> better_one(double mine, const std::function<double(const Battle::Mon&)>& score, bool say_stays) const;
     void see_balls(int red);
-    bool fainted_more() const;
     void see_shields(std::optional<int> sh_me, std::optional<int> sh_foe);
     double energy_at(std::optional<double> at = {}) const;
     bool apply_seen(Battle::Mon& foe_mon);
@@ -240,6 +258,16 @@ private:
     int m_came_mon = 0;                     //  who came in last, and the HP it had before that
     double m_came_hp = 0.0;
     bool m_came_hp_float = false;
+    std::map<int, double> m_energy;         //  about how much energy each of ours has (its fast attacks, its buttons): for duel_switch() only
+    bool m_box_agrees = false;              //  our name box was read since the one on the field came in, and says that it is this one
+    double m_paid_at = -1000.0;             //  when the price of the last charged attack was taken off that
+    int m_left = -1;                        //  the one that stood there when a tile was tapped, and what it had then (switch_tapped())
+    double m_left_hp = 0.0;
+    bool m_left_hp_float = false;
+    double m_left_energy = 0.0;
+    void give_back();
+    bool m_by_switch = false;               //  the one on the field came in by a switch of our own
+    std::optional<int> m_other_cp;          //  a CP without a name that is that of another one: believed when it is read twice
     long long m_entered_at = -1000000;
     double m_entered_clock = 0.0;
 

@@ -165,6 +165,22 @@ int popup_tiles_shown(const cv::Mat& img);
 std::optional<Spot> exit_yes(const cv::Mat& img);
 
 
+//  The tiles of our other Pokémon on the right of the fight: is it there (the line of its HP is), and does the game keep it shut?  It lies
+//  under a pale clock hand as long as a tap on it does nothing: while 3, 2, 1 is counted down at the start of the fight, and after a switch
+//  until the next one is allowed (measured on the pictures of 24 and 27 December 2026).
+struct SideTiles{
+    bool shown[2] = {false, false};     //  the upper one, the lower one (one Pokémon: the upper one)
+    bool shut[2] = {false, false};
+    //  At least one tile, and none of them is shut: a tap on one switches.
+    bool open() const{
+        return (shown[0] || shown[1]) && !(shown[0] && shut[0]) && !(shown[1] && shut[1]);
+    }
+};
+SideTiles side_tiles(const cv::Mat& img);
+//  The CP on a tile cut out of a real screenshot, ready to be read as one line: dark digits on white ("CP" itself is left out).
+cv::Mat side_tile_cp(const cv::Mat& canvas, int tile);
+
+
 //  Everything above in one go (for the log and the tests).
 struct Seen{
     bool white = false;
@@ -181,6 +197,7 @@ struct Seen{
     bool done = false;
     bool get_ready = false;
     std::optional<BallSlots> balls;     //  (only with the name boxes on the picture)
+    SideTiles tiles;                    //  (the same)
 };
 Seen features(const cv::Mat& img);
 
