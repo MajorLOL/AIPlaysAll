@@ -821,6 +821,10 @@ bool is_gone(const QJsonObject& mon){
     return truthy(mon.value("gone"));
 }
 
+bool is_away(const QJsonObject& mon){
+    return truthy(mon.value("away"));
+}
+
 const Eval* MonEvals::get(const QString& title) const{
     for (const std::pair<QString, Eval>& p : per){
         if (p.first == title){
@@ -1361,11 +1365,12 @@ QJsonArray leagues_json(const std::vector<League>& leagues){
 }
 
 namespace{
-std::vector<Mon> mons_of(const QJsonObject& collection){
+//  `now`: only the ones that can fight now.
+std::vector<Mon> mons_of(const QJsonObject& collection, bool now){
     std::vector<Mon> mons;
     for (const QJsonValue& v : collection.value("mons").toArray()){
         const QJsonObject raw = v.toObject();
-        if (!is_gone(raw)){
+        if (!is_gone(raw) && !(now && is_away(raw))){
             mons.push_back(mon_from(raw));
         }
     }
@@ -1374,7 +1379,7 @@ std::vector<Mon> mons_of(const QJsonObject& collection){
 }
 
 QJsonObject ready_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate){
-    const std::vector<Mon> mons = mons_of(collection);
+    const std::vector<Mon> mons = mons_of(collection, true);
     const Evals evals = evaluate_ready(mons, leagues, table, ranks);
     Teams out;
     for (const League& lg : leagues){               //  (each league on its own: a Pokémon can be in the parties of more than one)
@@ -1386,7 +1391,7 @@ QJsonObject ready_teams(const QJsonObject& collection, const std::vector<League>
 }
 
 QJsonObject make_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate){
-    const std::vector<Mon> mons = mons_of(collection);
+    const std::vector<Mon> mons = mons_of(collection, false);
     const Evals evals = evaluate(mons, leagues, table, ranks);
     std::set<QString> misread;
     for (const Mon& m : mons){

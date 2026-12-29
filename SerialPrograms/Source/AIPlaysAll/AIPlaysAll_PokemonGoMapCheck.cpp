@@ -879,6 +879,52 @@ int check_places(QStringList& report){
     return failed;
 }
 
+//  29 December 2026: ten taps on streets and houses that only the enlarged looks took for a Pokémon, and what came to stand at those places of the screen after
+//  the camera had turned was left alone for 5 to 30 minutes: Pokémon of 0.51 to 0.97.
+int check_left_alone(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto check = [&](const char* name, const std::vector<Shown>& shown, bool unclear, bool tap, bool clear, const cv::Point& place = {1080, 1328}){
+        Field game(shown, false, nullptr);
+        Brain::Eyes eyes(game);
+        State state;
+        state.bag_start = 0;
+        state.gift_last = 1;
+        state.cooldown.push_back(Cool{place.x, place.y, game.wall() + 1800, false, unclear});
+        for (int step = 0; step < 3 && !game.tapped.has_value() && !game.turned; step++){
+            game.sleep(do_map(game, state, eyes, game.screenshot()));
+        }
+        played++;
+        const bool said = !tap || (state.last_tap.clear == clear && state.cooldown.back().only_unclear == !clear);
+        if (game.tapped.has_value() != tap || !said){
+            failed++;
+            report << QString("FAILED: %1: %2 (%3)").arg(QString::fromUtf8(name), game.tapped.has_value() != tap ? (tap ? "not tapped" : "tapped") : "not kept how clear it was", game.told.join(" / "));
+        }
+    };
+    const Shown::When ALWAYS = Shown::ALWAYS;
+    const std::vector<Shown> clear{seen('w', ALWAYS, "pokemon", 0.55, 1144, 1267, 103, 111)};
+    const std::vector<Shown> both{seen('t', ALWAYS, "pokemon", 0.96, 1180, 1262, 168, 113), seen('w', ALWAYS, "pokemon", 0.92, 1180, 1266, 168, 113)};
+    const std::vector<Shown> enlarged{seen('z', ALWAYS, "pokemon", 0.93, 1144, 1267, 103, 111)};
+    const std::vector<Shown> weak{seen('w', ALWAYS, "pokemon", 0.45, 1144, 1267, 103, 111), seen('z', ALWAYS, "pokemon", 0.80, 1144, 1267, 103, 111)};
+    const std::vector<Shown> beside{seen('z', ALWAYS, "pokemon", 0.93, 1144, 1267, 103, 111), seen('w', ALWAYS, "pokemon", 0.93, 1450, 1267, 103, 111)};
+    check("a clear Pokémon where an unclear one opened nothing", clear, true, true, true);
+    check("the same, and the enlarged looks see it too", both, true, true, true);
+    check("a clear Pokémon where a clear one opened nothing", clear, false, false, false);
+    check("one that only an enlarged look sees, where an unclear one opened nothing", enlarged, true, false, false);
+    check("one that the look at the whole screen is not sure of, where an unclear one opened nothing", weak, true, false, false);
+    const std::vector<Shown> far{seen('z', ALWAYS, "pokemon", 0.93, 460, 1500, 103, 111)};
+    check("one that only an enlarged look sees, at another place", far, true, true, false);
+    check("one that only an enlarged look sees, with a clear one at another place (under the buttons on the right)", beside, true, false, false);
+    //  A weak hit next to a clear one that is not tapped itself (it is in the column of the trainer), and a sure one of an enlarged look beside both: the vote
+    //  taps that one, and its place counts for the weak hit too, else the same place is tapped at every look.
+    const std::vector<Shown> trainer{seen('w', ALWAYS, "pokemon", 0.55, 985, 1560, 103, 111), seen('z', ALWAYS, "pokemon", 0.30, 1000, 1560, 103, 111),
+        seen('z', ALWAYS, "pokemon", 0.80, 1060, 1560, 103, 111)};
+    check("a weak one next to a clear one that is not tapped, where nothing was tapped before", trainer, true, true, false);
+    check("the same, where an unclear one opened nothing", trainer, true, false, false, {1060, 1560});
+    report << QString("map: %1 Pokémon looked at where a tap opened nothing, %2 went another way").arg(played).arg(failed);
+    return failed;
+}
+
 
 //  ---- the stop: was it spun, and is the bag full? (27 December 2026)
 
@@ -1078,7 +1124,7 @@ int run_map_checks(const QString& golden, QStringList& report){
     const QJsonArray readers = root.value("readers").toArray();
     const QJsonObject constants = root.value("constants").toObject();
     const double start = root.value("start").toDouble();
-    int failed = check_places(report) + check_stops(report);
+    int failed = check_places(report) + check_left_alone(report) + check_stops(report);
 
     //  the numbers
     const auto mine = map_constants();

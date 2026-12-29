@@ -39,6 +39,7 @@ const cv::Scalar CARD(239, 253, 247);
 const cv::Scalar INK(100, 90, 55);
 const cv::Scalar GREEN(150, 205, 110);
 const cv::Scalar PALE(222, 220, 195);
+const cv::Scalar PALE_INK(192, 194, 175);       //  the CP of a pale tile in the list (29 December 2026)
 
 int px(double x){
     return (int)std::lround(x * W);
@@ -94,6 +95,7 @@ struct Pokemon{
     QString name;
     int cp = 0;
     bool allowed = true;                        //  may take part in the cup
+    bool pale = false;                          //  the list dims its CP: it cannot fight now
 };
 
 //  ---- the party screen of a cup
@@ -165,7 +167,7 @@ const size_t FOLD_TILES = 3;
 cv::Mat fold_picture(const std::vector<Pokemon>& shown, const QString& search){
     cv::Mat img(H, W, CV_8UC3, CARD);
     for (size_t i = 0; i < std::min(shown.size(), FOLD_TILES); i++){
-        text(img, QString::number(shown[i].cp), tile_place(i).x, FOLD_CP, 3.0, INK);
+        text(img, QString::number(shown[i].cp), tile_place(i).x, FOLD_CP, 3.0, shown[i].pale ? PALE_INK : INK);
         text(img, shown[i].name, tile_place(i).x, FOLD_NAME, 2.0, INK);
     }
     text(img, search, 0.5, FOLD_FIELD, 2.0, INK);
@@ -401,6 +403,11 @@ public:
     int typos = 0;                              //  so many searches lose their last digit
     bool counts = true;                         //  how many Pokémon the list shows is read
     QString blind;                              //  the reader sees nothing of the tile of this Pokémon
+    QStringList pale;                           //  these are pale in the list, and a tap does not choose them
+    bool reads_pale = false;                    //  the reader sees a pale CP too
+    double fades = 0;                           //  the list is pale for so many s after the first search: it is still coming in
+    double closes = 0;                          //  the list closes by itself so many s after the first search (0: never)
+    QString now = "2026-12-23 13:55";
     int late_keys = 0;                          //  so many searches do not empty the field first (the keyboard was not open yet)
     bool says_empty = true;                     //  'Select your Pokémon!' on an empty card is read
     QString blinks;                             //  the CPs on the cards are not read in the first look after this: "cancel" (of the list) or "plus"
@@ -445,6 +452,7 @@ public:
     }
 
     cv::Mat picture() override{
+        close_in_time();
         if (dialog == "list"){
             return fold_picture(found(), m_field.isEmpty() ? QString("Search") : m_field);
         }
@@ -497,7 +505,7 @@ public:
             //  (28 December: "TAGS POKEMON Q (0) AE < PALKIA&CP4654 C) SHOW EVOLUTIONARY LINE CANCEL")
             std::vector<Pokemon> seen = found();
             const QString number = QString("(%1)").arg(seen.size());
-            seen.erase(std::remove_if(seen.begin(), seen.end(), [&](const Pokemon& one){ return one.name == blind; }), seen.end());
+            seen.erase(std::remove_if(seen.begin(), seen.end(), [&](const Pokemon& one){ return one.name == blind || (one.pale && !reads_pale); }), seen.end());
             Nav::Lines list = fold_lines(seen, m_field.isEmpty() ? m_field : "< " + m_field + " C)");
             if (!m_field.isEmpty()){
                 if (counts){
@@ -546,7 +554,7 @@ public:
     }
     Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double threshold) override{
         Nav::Lines out = Pretend::Game::ocr_lines(img, y0, y1, threshold);
-        if (dialog == "list" && found().size() == 1){
+        if (dialog == "list" && found().size() == 1 && !found()[0].pale){
             lose_tile(out, img);
         }
         return out;
@@ -554,31 +562,44 @@ public:
     QJsonObject load_teams() override{
         return teams;
     }
-    //  The first three of each league in the collection that are there and were read well (under the cap of the Great League, or over it).
+    //  The first three of each league in the collection that are there and were read well (under the cap of the Great League, or over it).  The teams to build
+    //  up have those that cannot fight now too.
     void make_teams(const QJsonObject& from) override{
         remade++;
         QJsonObject ready;
+        QJsonObject later;
         for (const QJsonValue& league : from.value("leagues").toArray()){
             const QString title = league.toObject().value("title").toString();
             QJsonArray team;
+            QJsonArray builds;
             for (const QJsonValue& v : from.value("mons").toArray()){
                 const QJsonObject m = v.toObject();
                 const int cp = m.value("cp").toInt();
-                if (team.size() < 3 && (cp <= 1500) == title.contains("Great") && Collection::well_read(m) && !Collection::is_gone(m)){
-                    team.append(QJsonObject{{"mon", m}, {"eval", QJsonObject{{"cp", cp}, {"evolve", false}}}});
+                if ((cp <= 1500) != title.contains("Great") || !Collection::well_read(m) || Collection::is_gone(m)){
+                    continue;
+                }
+                const QJsonObject one{{"mon", m}, {"eval", QJsonObject{{"cp", cp}, {"evolve", false}}}};
+                if (builds.size() < 3){
+                    builds.append(one);
+                }
+                if (team.size() < 3 && !Collection::is_away(m)){
+                    team.append(one);
                 }
             }
             ready[title] = QJsonObject{{"team", team}};
+            later[title] = QJsonObject{{"team", builds}};
         }
         teams["leagues"] = from.value("leagues");
-        teams["teams"] = ready;
+        teams["teams"] = later;
         teams["ready"] = ready;
     }
     bool write_battle_team(const QJsonObject&) override{
         battle_teams++;
         return true;
     }
+    QString now_text() override{ return now; }
     void touch(int x, int y) override{
+        close_in_time();
         if (map){
             map = false;                        //  (the main menu and the Battle screen are not played here)
             opened++;
@@ -604,7 +625,7 @@ public:
             const std::vector<Pokemon> shown = found();
             for (size_t i = 0; i < std::min(shown.size(), FOLD_TILES); i++){
                 const double middle = tile_place(i).x;
-                if (in(x, y, FOLD_CP - 0.02, FOLD_NAME + 0.01, middle - 0.12, middle + 0.12) && m_picked.size() < 3){
+                if (in(x, y, FOLD_CP - 0.02, FOLD_NAME + 0.01, middle - 0.12, middle + 0.12) && m_picked.size() < 3 && !shown[i].pale){
                     m_picked.push_back(shown[i]);
                 }
             }
@@ -696,6 +717,11 @@ public:
             m_field.chop(line.count(" 67"));
         }else if (line == "input keyevent 66" && dialog == "list" && searches >= 0 && searches-- == 0){
             dialog.clear();
+        }else if (line == "input keyevent 66" && dialog == "list"){
+            m_pale_until = t + fades;
+            fades = 0;
+            m_closes_at = closes > 0 ? t + closes : 0;
+            closes = 0;
         }else if (line == "input keyevent 66" && dialog == "name"){
             if (enter_closes){
                 name_done();
@@ -738,8 +764,21 @@ private:
     std::vector<Pokemon> found() const{
         std::vector<Pokemon> out;
         std::copy_if(owns.begin(), owns.end(), std::back_inserter(out), [&](const Pokemon& one){ return shows(m_field, one); });
+        for (Pokemon& one : out){
+            one.pale = t < m_pale_until || pale.contains(one.name);
+        }
         return out;
     }
+    void close_in_time(){
+        if (m_closes_at > 0 && t >= m_closes_at){
+            m_closes_at = 0;
+            if (dialog == "list"){
+                dialog.clear();
+            }
+        }
+    }
+    double m_pale_until = 0;
+    double m_closes_at = 0;
     QString m_field;
     bool m_blink = false;
     bool m_keys = false;
@@ -1514,6 +1553,170 @@ int run_party_checks(QStringList& report){
         check(made == 1 && holds(tab, 0, great) && untouched(tab) && gone_ones(tab).isEmpty() && tab.remade == 0 && Teams::parties_due(tab)
               && !tab.told.filter("Zacian CP 4000 is not in the list").isEmpty() && tab.kept.contains("g_party_search.png"),
               QString("a tile that is not read is taken for a Pokémon that is gone (number read: %1): %2").arg(counts).arg(tab.told.join(" / ")));
+    }
+    //  28 December 2026, 19:09, and the day after: Metagross CP 3536 is in the list, but pale, after it lost all its HP.  The party gets the next one in the
+    //  same run, and the pale one is tried again a day later.
+    const auto away_ones = [](const Tab& tab){
+        QStringList out;
+        for (const QJsonValue& v : tab.collection.value("mons").toArray()){
+            if (Collection::is_away(v.toObject())){
+                out << v.toObject().value("name").toString();
+            }
+        }
+        return out;
+    };
+    for (const bool reads : {false, true}){
+        for (const QStringList& pale : {QStringList{"Dialga"}, QStringList{"Zacian"}, QStringList{"Lugia"}, QStringList{"Dialga", "Groudon"}}){
+            Tab tab;
+            start(tab, big, {});
+            tab.pale = pale;
+            tab.reads_pale = reads;
+            QStringList team;
+            for (const QJsonValue& v : big){
+                const QString name = v.toObject().value("name").toString();
+                if (!pale.contains(name) && team.size() < 3){
+                    team << name;
+                }
+            }
+            const int made = Teams::make_battle_parties(tab, tab.load_teams());
+            check(made == 2 && holds(tab, 0, great) && holds(tab, 2, team) && untouched(tab) && gone_ones(tab).isEmpty() && away_ones(tab) == pale && tab.remade == pale.size()
+                  && tab.told.filter(" is pale in the list").size() == pale.size() && tab.told.filter(" is replaced by ").size() == pale.size()
+                  && tab.told.filter("searching once more").isEmpty() && !Teams::parties_due(tab),
+                  QString("%1 is pale (CP read: %2): %3 made, away: %4: %5").arg(pale.join("+")).arg(reads).arg(made).arg(away_ones(tab).join("+"), tab.told.join(" / ")));
+            //  Hours later it is still left out; a day later it is tried again, and it has its HP back or not.
+            tab.now = "2026-12-24 08:00";
+            check(!Teams::renew_teams(tab) && !Teams::parties_due(tab) && away_ones(tab) == pale, "a pale one is tried again too soon: " + tab.told.join(" / "));
+            for (const bool back : {false, true}){
+                Tab later = tab;
+                later.map = true;
+                later.now = "2026-12-24 13:50";
+                later.told.clear();
+                if (back){
+                    later.pale.clear();
+                }
+                check(Teams::renew_teams(later) && away_ones(later).isEmpty() && Teams::parties_due(later) && !later.told.filter("could not fight, and is tried again").isEmpty(),
+                      "a pale one is not tried again a day later: " + later.told.join(" / "));
+                const int again = Teams::make_battle_parties(later, later.load_teams());
+                check(again == 2 && holds(later, 2, back ? QStringList{"Dialga", "Zacian", "Lugia"} : team) && untouched(later) && away_ones(later) == (back ? QStringList() : pale)
+                      && !Teams::parties_due(later), QString("%1 a day later (back: %2), %3 made: %4").arg(pale.join("+")).arg(back).arg(again).arg(later.told.join(" / ")));
+            }
+        }
+    }
+    {   //  More of them than a run replaces: a run a day.  The party is there after a few days at most, and from then on every day.
+        const QJsonArray many{big[0], big[1], big[2], big[3], big[4], scanned("Rayquaza", 3600), scanned("Palkia", 3500), scanned("Reshiram", 3400), scanned("Zekrom", 3300)};
+        for (const auto& [weak, by] : {std::pair<int, int>{3, 1}, {4, 2}, {6, 3}}){
+            Tab tab;
+            start(tab, many, {});
+            QStringList team;
+            for (qsizetype i = 0; i < many.size(); i++){
+                const QString name = many[i].toObject().value("name").toString();
+                if (i < weak){
+                    tab.pale << name;
+                }else if (team.size() < 3){
+                    team << name;
+                }
+            }
+            QStringList days;
+            bool good = true;
+            for (int day = 1; day <= 4; day++){
+                tab.now = QString("2026-12-%1 13:55").arg(22 + day);
+                tab.map = true;
+                tab.told.clear();
+                Teams::renew_teams(tab);
+                if (Teams::parties_due(tab)){
+                    Teams::make_battle_parties(tab, tab.load_teams());
+                }
+                const bool full = holds(tab, 2, team) && !Teams::parties_due(tab);
+                days << QString("%1 (%2)").arg(full ? "yes" : "no").arg(away_ones(tab).join("+"));
+                good = good && untouched(tab) && holds(tab, 0, great) && (full || day < by);
+            }
+            check(good, QString("%1 pale ones, a run a day, is the party there: %2").arg(weak).arg(days.join(", ")));
+            tab.pale.clear();                           //  All of them have their HP back: the best three are in it again.
+            for (int day = 1; day <= 1 + (weak - 1) / (int)Teams::AWAY_AGAIN; day++){
+                tab.now = QString("2027-01-%1 13:55").arg(day, 2, 10, QChar('0'));
+                tab.map = true;
+                Teams::renew_teams(tab);
+                if (Teams::parties_due(tab)){
+                    Teams::make_battle_parties(tab, tab.load_teams());
+                }
+            }
+            check(holds(tab, 2, {"Dialga", "Zacian", "Lugia"}) && away_ones(tab).isEmpty() && untouched(tab), QString("%1 that have their HP back, away: %2").arg(weak).arg(away_ones(tab).join("+")));
+        }
+    }
+    {   //  Which marks come off: those that are there the longest, two at most in that time.
+        const auto away = [](const QString& name, const QString& since){
+            QJsonObject m = scanned(name, 3000);
+            m["away"] = since;
+            return m;
+        };
+        QJsonObject c{{"mons", QJsonArray{away("Dialga", "2026-12-23 09:30"), away("Zacian", "2026-12-22 09:30"), away("Lugia", "2026-12-23 09:29"), scanned("Groudon", 3800),
+            away("Kyogre", "2026-12-23 20:00")}}};
+        QStringList back;
+        for (const char* now : {"2026-12-23 20:00", "2026-12-24 09:30", "2026-12-24 16:00", "2026-12-25 11:59", "2026-12-25 12:00", "2026-12-26 12:00"}){
+            back << Teams::away_again(c, now);
+        }
+        check(back == QStringList{"Zacian CP 3000", "", "Lugia CP 3000, Dialga CP 3000", "", "Kyogre CP 3000", ""}, "the marks that come off: " + back.join(" / "));
+        QJsonObject nonsense{{"mons", QJsonArray{away("Dialga", "yesterday"), away("Zacian", "2027-12-22 09:30")}}};
+        check(Teams::away_again(nonsense, "2026-12-23 20:00") == "Dialga CP 3000, Zacian CP 3000", "a mark with a time that says nothing stays for good");
+    }
+    for (const bool reads : {false, true}){             //  Without three others that can fight there is no party, and it is not asked for on every run.
+        Tab tab;
+        start(tab, {big[0], big[1], big[2]}, {});
+        tab.pale = QStringList{"Zacian"};
+        tab.reads_pale = reads;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 1 && holds(tab, 0, great) && untouched(tab) && away_ones(tab) == QStringList{"Zacian"} && !Teams::parties_due(tab)
+              && tab.told.filter("there are not three Pokémon left").size() == 1 && tab.told.filter("the same as before").isEmpty(),
+              "a pale one of the only three: " + tab.told.join(" / "));
+    }
+    for (const bool reads : {false, true}){             //  The list closes by itself while the pale tile is looked at a second time.
+        for (const bool stays : {false, true}){
+            for (const double closes : {3.0, 3.5, 4.0, 4.5}){
+                Tab tab;
+                start(tab, big, {});
+                tab.reads_pale = reads;
+                tab.roll = 1.0;                         //  (with it a slot of a party of the player is where the search field was)
+                tab.closes = closes;
+                tab.fades = stays ? 100 : 3;
+                Teams::make_battle_parties(tab, tab.load_teams());
+                check(tab.strangers == 0 && untouched(tab), QString("a pale list (CP read: %1, it stays: %2) that closes after %3 s: a party of the player was opened %4 times: %5")
+                    .arg(reads).arg(stays).arg(closes).arg(tab.strangers).arg(tab.told.join(" / ")));
+            }
+        }
+    }
+    for (const bool reads : {false, true}){             //  A list that is still coming in is pale for a moment.
+        Tab tab;
+        start(tab, big, {});
+        tab.fades = 4;
+        tab.reads_pale = reads;
+        const int made = Teams::make_battle_parties(tab, tab.load_teams());
+        check(made == 2 && holds(tab, 0, great) && holds(tab, 2, master) && untouched(tab) && away_ones(tab).isEmpty() && gone_ones(tab).isEmpty() && tab.remade == 0,
+              QString("a list that is still pale (CP read: %1): %2").arg(reads).arg(tab.told.join(" / ")));
+    }
+    {   //  Which tiles are pale, also on a screen that is dimmed.
+        Pokemon away{"Metagross", 3536};
+        away.pale = true;
+        const Pokemon other{"Machamp", 3088};
+        const Nav::Lines read{line_of({{"TAGS", 0.27}, {"POKEMON", 0.73}}, 0.06), line_of({{"Q", 0.68}, {"(1)", 0.727}}, 0.103), line_of({{"METAGROSS&CP3536", 0.5}}, FOLD_FIELD)};
+        const auto alone = [&](const cv::Mat& list, const Nav::Lines& lines){ return pale_alone(list, {lines}, "Metagross", 3536, py(FOLD_FIELD)); };
+        for (const double light : {1.0, 0.5}){
+            const auto screen = [&](const std::vector<Pokemon>& shown){
+                cv::Mat out;
+                fold_picture(shown, "Metagross&cp3536").convertTo(out, -1, light);
+                return out;
+            };
+            const cv::Mat pale_row = screen({away, other, away});
+            const std::vector<Tile> tiles = picker_tiles(fold_lines({away, other, away}, ""), W, H);
+            check(tiles.size() == 3 && is_pale(pale_row, tiles[0].at) && !is_pale(pale_row, tiles[1].at) && is_pale(pale_row, tiles[2].at), QString("which tile is pale is not seen at light %1").arg(light));
+            check(alone(screen({away}), read) && !alone(screen({other}), read) && !alone(screen({}), read), QString("a pale one alone is not seen at light %1").arg(light));
+        }
+        const cv::Mat list = fold_picture({away}, "Metagross&cp3536");
+        Nav::Lines two = read;
+        two[1] = line_of({{"Q", 0.68}, {"(2)", 0.727}}, 0.103);
+        Nav::Lines typed = read;
+        typed[2] = line_of({{"METAGROSS&CP353", 0.5}}, FOLD_FIELD);
+        check(!alone(list, two) && !alone(list, typed) && !alone(list, {read[0], read[2]}) && !alone(cv::Mat(), read) && !is_pale(cv::Mat(), {300, 1200}),
+              "a tile is pale without a search that shows this one alone");
     }
     {   //  The teams that are on the phone: Palkia CP 4654 of 7 December has 124 HP, so its CP was misread.  They are made again without a scan, once.
         Tab tab;

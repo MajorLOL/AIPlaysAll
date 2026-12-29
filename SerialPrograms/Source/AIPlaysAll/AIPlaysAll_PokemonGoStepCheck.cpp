@@ -749,6 +749,21 @@ public:
     }
 };
 
+//  A tap on a Pokémon that opened nothing: its place is kept with how clear that Pokémon was.
+class OpenedNothing : public RocketStop{
+public:
+    OpenedNothing() : RocketStop(false, false){}
+
+    bool only_unclear(bool clear){
+        m_map.last_tap.kind = QString("pokemon");
+        m_map.last_tap.xy = Point{460, 1583};
+        m_map.last_tap.clear = clear;
+        State state;
+        (void)Step::step(*this, m_map, state);
+        return std::any_of(m_map.cooldown.begin(), m_map.cooldown.end(), [](const Map::Cool& c){ return c.x == 460 && c.y == 1583 && c.only_unclear; });
+    }
+};
+
 //  28 December 2026, 18:22:54: the battle ended on the page after a lost fight, and the green button of that page was tapped: REMATCH, with three fainted
 //  Pokémon.  Here the battle does not get away from that page either.
 class LostFight : public RocketStop{
@@ -887,6 +902,13 @@ int check_lost_fight(QStringList& report){
 
 int check_caught(QStringList& report){
     int failed = 0;
+    for (const bool clear : {true, false}){
+        OpenedNothing game;
+        if (game.only_unclear(clear) == clear || game.told.filter("no encounter after tapping (460, 1583)").size() != 1){
+            report << QString("FAILED: a tap that opened nothing (clear: %1) (%2)").arg(clear).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    }
     {
         EggsLeft game;
         game.one_look();

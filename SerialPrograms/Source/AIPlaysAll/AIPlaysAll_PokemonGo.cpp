@@ -1543,6 +1543,9 @@ private:
                     PokemonGo::Teams::read_leagues(bot);
                     c = bot.load_collection();
                 }
+                if (!PokemonGo::Teams::away_again(c, bot.now_text()).isEmpty()){
+                    bot.save_collection(c);
+                }
                 bot.make_teams(c);
                 const QJsonObject t = bot.load_teams();
                 bot.write_battle_team(t);
