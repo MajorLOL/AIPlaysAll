@@ -270,7 +270,7 @@ QString result_words(Host& host, const cv::Mat& pic);
 bool fight_on_screen(Host& host);
 //  The same for a picture that is there already.
 bool fight_on_picture(Host& host, const cv::Mat& shot);
-//  battle_fight.state(battle_vision.features(small)) of a small picture (704 wide): "fight", "prompt", "result" or "other".
+//  battle_fight.state(battle_vision.features(small)) of a small picture (704 wide): "fight", "prompt", "result" or "other" (a Pokémon to catch too).
 QString fight_state(Host& host, const cv::Mat& small);
 //  gamebot._fight_box(): the name and the CP in one of the two name boxes at the top of a picture on the canvas (mine on the left, the foe's on the right).
 Nav::NameBox fight_name_box(Host& host, const cv::Mat& canvas, bool me);
