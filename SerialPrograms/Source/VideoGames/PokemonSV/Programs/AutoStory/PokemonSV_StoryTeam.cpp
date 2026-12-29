@@ -16,6 +16,7 @@
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
@@ -224,6 +225,13 @@ void StoryTeamKeeper::heal(){
     heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
     //  Back from the desk. The checkpoints start where a flight ends.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
+    //  To this one, and not to the closest icon on the map: the player covers the icon of this one,
+    //  and then that is another Pokemon Center. In Mesagoza it flew to the other side of the city.
+    if (attempt_fly_to_overlapping_flypoint(m_env.program_info(), m_env.console, m_context)){
+        return;
+    }
+    m_env.log("There is no Pokemon Center on the map where the player is. Flying to the closest one.", COLOR_ORANGE);
+    press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
     reset_to_pokecenter(m_env.program_info(), m_env.console, m_context);
 }
 
