@@ -20,6 +20,7 @@ void add_tests_AutoStory(UnitTestDatabase& database);
 void add_tests_AutoStoryTravel(UnitTestDatabase& database);
 void add_tests_AutoStoryBoxes(UnitTestDatabase& database);
 void add_tests_AutoStoryWild(UnitTestDatabase& database);
+void add_tests_AutoStoryGoal(UnitTestDatabase& database);
 void add_tests_AutoStoryGyms(UnitTestDatabase& database);
 void add_tests_AutoStoryWoolooScreens(UnitTestDatabase& database);
 void add_tests_AutoStoryWoolooBoard(UnitTestDatabase& database);

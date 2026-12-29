@@ -4825,6 +4825,9 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBoxes_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGyms.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGyms.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGyms_Tests.cpp

@@ -160,6 +160,26 @@ std::optional<size_t> SwShConsoleBackend::read_move_slot(){
     return slot >= 0 && slot < 4 ? std::optional<size_t>(slot) : std::nullopt;
 }
 
+BattleView SwShConsoleBackend::read_battle(){
+    const VideoSnapshot frame = read_frame();
+    return frame ? read_battle_view(m_console.overlay(), frame) : BattleView{};
+}
+std::string SwShConsoleBackend::read_text_box(){
+    const VideoSnapshot frame = read_frame();
+    return frame ? read_battle_text(frame) : std::string();
+}
+StoryGoal SwShConsoleBackend::read_goal(){
+    const VideoSnapshot frame = read_frame();
+    if (!frame){
+        return StoryGoal{};
+    }
+    StoryGoal ret = read_story_goal(frame);
+    if (ret.shows() && m_english){
+        ret.text = read_story_goal_text(frame);
+    }
+    return ret;
+}
+
 WallClock SwShConsoleBackend::now(){
     //  The presses before it are done.
     m_context.wait_for_all_requests();
