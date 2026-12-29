@@ -1786,7 +1786,7 @@ int run_scene_self_check(QString& log){
     {
         Twitch::StreamStatus status;
         status.phase = Twitch::Phase::VOTING;
-        status.game = "Pokemon FireRed: AutoStory";
+        status.game = "Pokemon FireRed: Auto Story";
         status.remaining_ms = 42000;
         Twitch::Choice a;
         a.idea = "catch a Pikachu";
@@ -1811,7 +1811,7 @@ int run_scene_self_check(QString& log){
         StoryProgress progress;
         check(qAlpha(draw_progress(progress, QSize(300, 400), 1.0).pixel(30, 20)) == 0, "no story: the progress card is empty");
         progress.running = true;
-        progress.game = "Pokemon FireRed: AutoStory";
+        progress.game = "Pokemon FireRed: Auto Story";
         progress.chapter = 8;
         progress.part = "Grind for Giovanni";
         progress.part_number = 80;
@@ -1837,7 +1837,7 @@ int run_scene_self_check(QString& log){
         //  With the chat: the story (and its badges) under the chat's card.
         Twitch::StreamStatus status;
         status.phase = Twitch::Phase::AUTO_PLAY;
-        status.game = "Pokemon FireRed: AutoStory";
+        status.game = "Pokemon FireRed: Auto Story";
         int top = 0;
         const QImage chat_card = draw_overlay(status, QSize(300, 400), 1.0, &top);
         check(top > 0 && top < 400 && qAlpha(chat_card.pixel(150, top + 20)) == 0, "the chat's card says how high it is");
@@ -1900,14 +1900,14 @@ int run_scene_self_check(QString& log){
         StoryProgress last;
         const QImage soon = draw_pause_card(run, last, now - 60000, now, true, QSize(300, 600), 1.0);
         check(qAlpha(soon.pixel(30, 20)) == 255, "starting soon: a card");
-        run.title = "Pokemon FRLG: AutoStory";
+        run.title = "Pokemon FRLG: Auto Story";
         run.started_when = now - 3600000;
         run.ended_when = now - 120000;
         run.end = ProgramRunEnd::FAILED;
         run.reason = "Player does not move.";
         const QImage paused = draw_pause_card(run, last, now - 7200000, now, true, QSize(300, 600), 1.0);
         check(qAlpha(paused.pixel(30, 20)) == 255, "paused: a card");
-        last.game = "Pokemon FireRed: AutoStory";
+        last.game = "Pokemon FireRed: Auto Story";
         last.part = "Defeat Brock (Boulder Badge)";
         last.part_number = 5;
         last.part_count = 10;

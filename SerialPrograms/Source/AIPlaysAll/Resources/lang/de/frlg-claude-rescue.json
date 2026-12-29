@@ -1,5 +1,5 @@
 {
- "@what": "AIPlaysAll: die Optionen \"The AI rescues when stuck\" der FRLG AutoStory (die KI als Retterin, wenn die AutoStory festhängt), in dieser Sprache.",
+ "@what": "AIPlaysAll: die Optionen \"The AI rescues when stuck\" der FRLG Auto Story (die KI als Retterin, wenn die Auto Story festhängt), in dieser Sprache.",
  "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices; the invoice is what counts. A rescue stops there wherever it is.": "<b>Rettung: Kosten höchstens (US-Dollar):</b><br>Pro Rettung, geschätzt nach den öffentlichen Preisen; es zählt die Rechnung. Eine Rettung hört dann auf, wo sie gerade ist.",
  "<b>Rescue: minutes at most:</b><br>For each rescue. Then it is stopped wherever it is, and the save is loaded again.": "<b>Rettung: Minuten höchstens:</b><br>Pro Rettung. Danach wird sie angehalten, wo sie gerade ist, und der Spielstand wird neu geladen.",
  "<b>Rescues in a run at most:</b><br>Together with the cost above this is the most a run can spend on rescues (3 x 0.25 = 0.75 US dollars).": "<b>Rettungen pro Lauf höchstens:</b><br>Zusammen mit den Kosten oben ist das das Meiste, was ein Lauf für Rettungen ausgeben kann (3 x 0,25 = 0,75 US-Dollar)."

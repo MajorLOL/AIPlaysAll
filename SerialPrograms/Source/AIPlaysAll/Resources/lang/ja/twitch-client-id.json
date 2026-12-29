@@ -7,7 +7,7 @@
  "The Client ID is removed.": "Client IDを削除しました。",
  "This is the saved token, not the Client ID. The Client ID is on dev.twitch.tv/console, under Manage of your app.": "これは保存済みのトークンで、Client IDではありません。Client IDは、dev.twitch.tv/consoleでアプリの「Manage」を開くと確認できます。",
  "Twitch gave no code (%1). Is the Client ID right, and is the app of the type Public? Change the Client ID above, press Save, and log in again.": "Twitchからコードを取得できませんでした（%1）。Client IDは正しいですか？アプリの種類は「Public」になっていますか？上のClient IDを変更して「保存」を押し、もう一度ログインしてください。",
- "Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.": "Twitchチャット：オン（緑の点）。AutoStoryの実行中、チャットは!detourを使って寄り道を投票で決めます。クリック：オフにする。右クリック：「Twitch」パネルを開く。",
+ "Twitch chat: on (green dot). While the Auto Story runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.": "Twitchチャット：オン（緑の点）。AutoStoryの実行中、チャットは!detourを使って寄り道を投票で決めます。クリック：オフにする。右クリック：「Twitch」パネルを開く。",
  "Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.": "Twitchチャット：オフ（灰色の点）。チャットは読み取られないため、!detourと入力しても何も起こりません。クリック：オンにする（実行中のプログラムには、次の区間の開始時に反映されます）。右クリック：「Twitch」パネルを開く。配信中かどうかは「配信を開始」で確認できます。",
  "OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.": "OBS：クリックでOBSを開く／閉じる（緑の点：OBSが開いていて接続済み）。右クリック：「OBS」パネルを開く。",
  "Discord: the status under your name (green dot: on). Click switches it. Right click: the panel Discord.": "Discord：名前の下に表示されるステータス（緑の点：オン）。クリックで切り替え。右クリック：「Discord」パネルを開く。"

@@ -128,7 +128,7 @@ StoryPlanTexts own_plans(ConsoleHandle& console){
         throw UserSetupError(console, std::move(message));
     }
     for (const auto& [name, text] : own.plans){
-        console.log(std::format("AutoStory: the story file {} is used.", name));
+        console.log(std::format("Auto Story: the story file {} is used.", name));
     }
     return std::move(own.plans);
 }
@@ -364,10 +364,10 @@ void load_first_save(ConsoleHandle& console, ProControllerContext& context, Stor
     if (loaded){
         stop_with_error(
             console, context, ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("AutoStory: could not load the save for {}: {}", checkpoint.id, *loaded)
+            std::format("Auto Story: could not load the save for {}: {}", checkpoint.id, *loaded)
         );
     }
-    console.log(std::format("AutoStory: loaded the latest save for {}.", checkpoint.id));
+    console.log(std::format("Auto Story: loaded the latest save for {}.", checkpoint.id));
 }
 
 //  The same reading on this many frames in a row, within the budget.
@@ -414,7 +414,7 @@ size_t checked_first_checkpoint(
     ConsoleHandle& console = story.env.console;
     //  The new game's checkpoints, before any save.
     if (find_start(starts, checkpoints[first].id) == nullptr){
-        console.log(std::format("AutoStory: {} has no start signature: running it, no start check", checkpoints[first].id));
+        console.log(std::format("Auto Story: {} has no start signature: running it, no start check", checkpoints[first].id));
         backend.log(std::format("[Boundary] {} start: unchecked", checkpoints[first].id));
         return first;
     }
@@ -430,7 +430,7 @@ size_t checked_first_checkpoint(
         stop_with_error(
             console, story.context, ErrorReportMode::NO_ERROR_REPORT,
             std::format(
-                "AutoStory: start_position_unknown: the screen ({}) matches no checkpoint start up to {}; nothing was run. "
+                "Auto Story: start_position_unknown: the screen ({}) matches no checkpoint start up to {}; nothing was run. "
                 "Is the save after Main Mission 3? Then start Follow the Story instead.",
                 to_string(read), checkpoints[first].id
             )
@@ -438,10 +438,10 @@ size_t checked_first_checkpoint(
     }
     if (*from != first){
         console.log(std::format(
-            "AutoStory: the save is at {}'s start ({}), not {}'s: running from {}", checkpoints[*from].id, to_string(read), checkpoints[first].id, checkpoints[*from].id
+            "Auto Story: the save is at {}'s start ({}), not {}'s: running from {}", checkpoints[*from].id, to_string(read), checkpoints[first].id, checkpoints[*from].id
         ));
     }else{
-        console.log(std::format("AutoStory: the screen ({}) is {}'s start", to_string(read), checkpoints[first].id));
+        console.log(std::format("Auto Story: the screen ({}) is {}'s start", to_string(read), checkpoints[first].id));
     }
     backend.log(std::format("[Boundary] {} start: pinned by minimap", checkpoints[*from].id));
     return *from;
@@ -451,7 +451,7 @@ size_t checked_first_checkpoint(
 //  brought back to the overworld for what comes next. Returns what came of it.
 std::string get_free_vivillon(SingleSwitchProgramEnvironment& env, StoryEnv& story, EventNotificationOption& recoverable){
     if (free_vivillon_is_over()){
-        env.console.log("AutoStory: no free Vivillon: it ended on 26 February 2027.");
+        env.console.log("Auto Story: no free Vivillon: it ended on 26 February 2027.");
         return {};
     }
     AIPlaysAll::story_progress_note("Getting the free Vivillon from Mystery Gift");
@@ -475,7 +475,7 @@ std::string get_free_vivillon(SingleSwitchProgramEnvironment& env, StoryEnv& sto
         told = std::format("The free Vivillon was not received: {} {}", e.message(), GET_VIVILLON_LATER);
     }
     const bool good = result.received() && result.saved;
-    env.console.log(std::format("AutoStory: {}", told), good ? COLOR_BLUE : COLOR_RED);
+    env.console.log(std::format("Auto Story: {}", told), good ? COLOR_BLUE : COLOR_RED);
     if (result.received() && !result.saved){
         //  The story loads the save after a failure: that could lose the gift.
         stop_with_error(env.console, story.context, ErrorReportMode::SEND_ERROR_REPORT, told);
@@ -490,7 +490,7 @@ std::string get_free_vivillon(SingleSwitchProgramEnvironment& env, StoryEnv& sto
         return told;
     }
     if (!saved){
-        env.console.log("AutoStory: going on from the screen that shows: there is no save to go back to that is sure to be after the last checkpoint.", COLOR_ORANGE);
+        env.console.log("Auto Story: going on from the screen that shows: there is no save to go back to that is sure to be after the last checkpoint.", COLOR_ORANGE);
         return told;
     }
     go_home(env.console, story.context);
@@ -610,7 +610,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
     AIPlaysAll::PartCounts::tells_its_parts();
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)attempts - 1);
     const NewGameChoices new_game{.language = GAME_LANGUAGE, .look = PLAYER_LOOK, .name = PLAYER_NAME};
     StoryEnv story{.env = env, .context = context, .battle_ai = BATTLE_AI, .new_game = new_game};
     AutosaveSightings sightings;
@@ -632,7 +632,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     bool new_game_unsaved = without_save;
     allow_restart(new_game_unsaved);
     //  The game has no gym badges.
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Legends: Z-A: AutoStory", {});
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Legends: Z-A: Auto Story", {});
 
     PlzaConsoleBackend backend(story);
     StoryGame game = make_plza_story_game(story, story_data, sightings);
@@ -701,7 +701,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const size_t at = std::min(first + index, checkpoints.size() - 1);
         if (first + index >= checkpoints.size()){
             env.console.log(std::format(
-                "AutoStory: the save is now past the end of {}, the last checkpoint there is: from this save, start Follow the Story instead.", checkpoints[at].id
+                "Auto Story: the save is now past the end of {}, the last checkpoint there is: from this save, start Follow the Story instead.", checkpoints[at].id
             ), COLOR_ORANGE);
         }
         if (at > saved_at){
@@ -728,12 +728,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         env.update_stats();
         stop_with_error(
             env.console, context, ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("AutoStory stopped at {}", failure_for_people(*failure, failed_step))
+            std::format("Auto Story stopped at {}", failure_for_people(*failure, failed_step))
         );
     }
     stats.checkpoints++;
     env.update_stats();
-    env.console.log(std::format("AutoStory: done through {}.", checkpoints[last].id));
+    env.console.log(std::format("Auto Story: done through {}.", checkpoints[last].id));
     std::string done;
     const bool past_last = last + 1 == checkpoints.size();
     if (past_last){

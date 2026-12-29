@@ -44,7 +44,7 @@
  "AI services": "AIサービス",
  "Choose which AI answers. AIPlaysAll never goes to another one by itself, not even when this one fails or your credit is used up.": "どのAIが回答するかを選びます。AIPlaysAllが自動で別のAIに切り替えることはありません。選んだAIが使えないときや、クレジットを使い切ったときも同じです。",
  "The AI for everything": "すべてに使うAI",
- "For everything that looks at a game: AI Plays, the rescue of AutoStory, the detours of the chat, the stream's commentary and the look at a running program.": "ゲームを見て動作する機能すべてに使います：AI Plays、AutoStoryのレスキュー、チャットの寄り道、配信の実況、実行中のプログラムの見守り。",
+ "For everything that looks at a game: AI Plays, the rescue of Auto Story, the detours of the chat, the stream's commentary and the look at a running program.": "ゲームを見て動作する機能すべてに使います：AI Plays、AutoStoryのレスキュー、チャットの寄り道、配信の実況、実行中のプログラムの見守り。",
  "A local model runs on your own computer, or another one on your network. It costs nothing per message, but it is only as good as the model: a small model plays and answers much worse than Claude.": "ローカルモデルは、自分のPC、または同じネットワーク上の別のPCで動作します。メッセージごとの料金はかかりませんが、性能はモデル次第です。小さいモデルは、プレイも回答もClaudeよりずっと劣ります。",
  "Runs on %1, through your account at OpenRouter. What you write, and what it looks up with its tools, goes to OpenRouter and on to who runs that model.": "自分のOpenRouterアカウントを通じて、%1で動作しています。入力した内容と、モデルがツールで調べた内容は、OpenRouterに送られ、そこからそのモデルを動かしている事業者に送られます。",
  "%1 answers. It is chosen in the settings, under \"AI services\".": "%1が回答します。設定の「AIサービス」で選びます。",

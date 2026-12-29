@@ -8,8 +8,8 @@ A line here needs proof: a link to a video, a stream, a log or a debug report. "
 
 | Console | Program | Board | Capture card | Result | Build | Who | Date | Proof |
 |---|---|---|---|---|---|---|---|---|
-| Nintendo Switch | FRLG AutoStory | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: from a new game to Route 13 (chapter 6), with stops on the way | 0.3.0.43 | MajorLOL | 7 Dec 2026 | *(debug report)* |
-| Nintendo Switch | FRLG AutoStory | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: to the Elite Four (Agatha), from the saves of earlier runs | 0.3.0.104 | MajorLOL | 12 Dec 2026 | *(debug report)* |
+| Nintendo Switch | FRLG Auto Story | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: from a new game to Route 13 (chapter 6), with stops on the way | 0.3.0.43 | MajorLOL | 7 Dec 2026 | *(debug report)* |
+| Nintendo Switch | FRLG Auto Story | *(to fill in)* | Elgato HD60 X, 1080p60 | Partly: to the Elite Four (Agatha), from the saves of earlier runs | 0.3.0.104 | MajorLOL | 12 Dec 2026 | *(debug report)* |
 | Nintendo Switch | Scarlet and Violet Auto Story, from a new game | ESP32-S3 | "USB3 Video", 1080p60 | Partly: language, look, name and segments 00 to 06 in an English game (45 minutes), after the first start was done again by hand. In segment 07 it opened the game again and stood on a window about an update until Stop | 0.3.23.11 | MajorLOL | 27 Dec 2026 | *(debug report)* |
 | Android phone (Galaxy Z Fold3) on the PC's USB | Pokémon GO Battle League | none (USB) | none (phone picture over USB, about 20 a second) | Partly: battles played; charged attacks were fixed after it | 0.3.8.6 | MajorLOL | 13 Dec 2026 | *(log and pictures)* |
 

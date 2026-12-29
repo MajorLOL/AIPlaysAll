@@ -61,7 +61,7 @@ With *Start again by itself after an error* the programs page presses Start agai
 
 ## Not the same as FireRed
 
-The [AutoStory of FireRed](FRLG-AUTOSTORY.md) is the example for this one: a table with the whole story, a step to play for each line, saves in between, a level to train to before each hard battle, a chapter guide that is written from that same table, and a made-up game that plays all of it in the tests. Two things cannot be the same, because nobody has the source code of Legends: Arceus:
+The [Auto Story of FireRed](FRLG-AUTOSTORY.md) is the example for this one: a table with the whole story, a step to play for each line, saves in between, a level to train to before each hard battle, a chapter guide that is written from that same table, and a made-up game that plays all of it in the tests. Two things cannot be the same, because nobody has the source code of Legends: Arceus:
 
 - **The routes are not worked out beforehand.** For FireRed a generator plans every step on the game's own maps. Here the program reads the map on the screen and plans while it plays.
 - **The battles are not simulated.** The levels to train to are estimates from the levels of the opponents, not the outcome of thousands of simulated battles.

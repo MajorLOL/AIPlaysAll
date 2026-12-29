@@ -117,7 +117,7 @@ std::vector<const StoryStep*> safari_route(const StoryScript& script, const Safa
             return ret;
         }
     }
-    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "The AutoStory has no way to " + spot.visit);
+    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "The Auto Story has no way to " + spot.visit);
 }
 
 

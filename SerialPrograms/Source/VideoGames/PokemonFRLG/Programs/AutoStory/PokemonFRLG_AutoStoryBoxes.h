@@ -320,7 +320,7 @@ struct BoxCensus{
 //  "<box> <cell> <species> <level>" ("?" for a name not read).
 inline std::string census_to_text(const BoxCensus& census){
     std::string text =
-        "# The PC's boxes as the FRLG AutoStory read them. Each line: the box (0: the box the PC was on, "
+        "# The PC's boxes as the FRLG Auto Story read them. Each line: the box (0: the box the PC was on, "
         "1: the next one to the right...), the cell (0 to 29, row by row), the species, the level.\n";
     text += "boxes " + std::to_string(census.boxes) + " closed " + (census.closed ? "1" : "0") +
         " pokemon " + std::to_string(census.pokemon.size()) + "\n";

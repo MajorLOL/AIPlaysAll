@@ -17404,7 +17404,7 @@ void Canvas::update_hover(const QPointF& window_point){
         QString tip;
         if (id == "app:twitch" && m_app.twitch_on){
             tip = m_app.twitch_on() > 0
-                ? tr_ui("Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.")
+                ? tr_ui("Twitch chat: on (green dot). While the Auto Story runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.")
                 : tr_ui("Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.");
         }else if (id == "app:update" && m_app.update_tip){
             tip = m_app.update_tip();
@@ -19343,7 +19343,7 @@ class RichTestOptions final : public SetupProgramOptions{
 public:
     explicit RichTestOptions(QWidget* parent){
         g_test_options.made++;
-        g_test_options.programs << "AutoStory";
+        g_test_options.programs << "Auto Story";
         QWidget* panel = new QWidget(parent);
         QVBoxLayout* layout = new QVBoxLayout(panel);
         auto text = [&](const QString& words){
@@ -19489,7 +19489,7 @@ void check_overview(Checker& checker, const QString& folder){
         info.picture = image;
         return info;
     };
-    fake->list.push_back(make("1", true, "running", "Pokemon FireRed: AutoStory", picture(QColor(40, 90, 160), QColor(70, 130, 60), "FIRERED")));
+    fake->list.push_back(make("1", true, "running", "Pokemon FireRed: Auto Story", picture(QColor(40, 90, 160), QColor(70, 130, 60), "FIRERED")));
     fake->list.push_back(make("2", true, "setup", QString(), QImage()));
     InstanceInfo stopped = make("3", false, QString(), QString(), picture(QColor(120, 60, 140), QColor(60, 60, 70), "SHINY HUNT"));
     stopped.name = "Shiny hunter";
@@ -22421,13 +22421,13 @@ int run_setup_test(QApplication& application, const QString& folder){
         rich.programs = test_programs();
         HomeProgram story;
         story.game = 0;
-        story.name = "AutoStory";
+        story.name = "Auto Story";
         story.description = "Play the FireRed/LeafGreen story from the bedroom to the Hall of Fame and on after it (the legendary Pokemon, the Sevii Islands, 60 species for the National POKeDEX, the Ruby and the Sapphire, the roaming legendary with the Master Ball, Mewtwo, then the Pokedex collection: what the chosen game can still register in the grass, caves and Safari Zone), on routes generated from the game's map data.";
         story.tag = "beta";
         story.tag_meaning = "It is new: it can still go wrong.";
         rich.programs.insert(rich.programs.begin() + 9, story);
         rich.make_options = [](QWidget* parent, int, const QString& program) -> std::unique_ptr<SetupProgramOptions>{
-            if (program == "AutoStory"){
+            if (program == "Auto Story"){
                 return std::unique_ptr<SetupProgramOptions>(new RichTestOptions(parent));
             }
             return std::unique_ptr<SetupProgramOptions>(new TestOptions(parent, program));
@@ -22456,7 +22456,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         wide.wait(2.0);
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 30);
         wide.wait(0.2);
-        checker.check(wide.page_state().contains("selected=AutoStory;") && wide.page_state().contains(";options=ready;host=shown;full=no;wide=yes;"), "a program with many options opens wide");
+        checker.check(wide.page_state().contains("selected=Auto Story;") && wide.page_state().contains(";options=ready;host=shown;full=no;wide=yes;"), "a program with many options opens wide");
         checker.check(!wide.has_hit("video-full") && !wide.has_hit("source") && !wide.has_hit("drag:lanes"), "the picture, the log and the timeline give way");
         checker.check(wide.has_hit("opt-wide") && wide.has_hit("opt-close") && wide.has_hit("start"), "the panel keeps its buttons, and Start stays");
         save(wide, folder, "setup-55-programs-options-wide");
@@ -22770,18 +22770,18 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  The resets back to the save and the retries set (AutoStory): next
         //  to the button while the program runs, and in the report.
         {
-            AIPlaysAll::RunResetsScope resets_scope("AutoStory", 8);
+            AIPlaysAll::RunResetsScope resets_scope("Auto Story", 8);
             AIPlaysAll::run_resets_count();
             AIPlaysAll::run_resets_count();
             AIPlaysAll::run_resets_count();
             programs_canvas.wait(0.3);
             save(programs_canvas, folder, "setup-47b-programs-resets");
             programs_canvas.click("copy-claude");
-            checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, running now)"),
+            checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (Auto Story, running now)"),
                 "Copy for AI has the resets and the retries set");
         }
         programs_canvas.click("copy-claude");
-        checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, its last run)"),
+        checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (Auto Story, its last run)"),
             "and keeps them after the program ended");
 
         //  The test log: the report, the error pictures of the run, the end of
@@ -24279,7 +24279,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
             checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
             checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
-            checker.check(advice("AutoStory stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
+            checker.check(advice("Auto Story stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
             checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
             checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
             preview_language(before);

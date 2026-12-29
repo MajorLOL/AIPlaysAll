@@ -12,7 +12,7 @@ Only the name a tester uses in public (a GitHub or Discord name), and only with 
      .github/scripts/release_notes.py thanks each name that is new since the
      previous build. Keep "what" short and plain: no links, no markup. -->
 
-- **qanthelas**: FireRed and LeafGreen AutoStory on a Switch, and the Spanish FireRed
+- **qanthelas**: FireRed and LeafGreen Auto Story on a Switch, and the Spanish FireRed
 
 ## How to get on it
 

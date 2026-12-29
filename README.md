@@ -30,11 +30,11 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 |---|---|
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
-| 🔶 | FireRed / LeafGreen **AutoStory** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
-| ⬜ | Pokémon Emerald **AutoStory**: from the moving truck to the fifth badge (Norman) |
-| ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
-| ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
-| ⬜ | Pokémon Legends: Arceus **AutoStory**: from a new game to the credits, only tried in a made-up game ([how](docs/LA-AUTOSTORY.md)) |
+| 🔶 | FireRed / LeafGreen **Auto Story** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
+| ⬜ | Pokémon Emerald **Auto Story**: from the moving truck to the fifth badge (Norman) |
+| ⬜ | Pokémon Legends: Z-A **Auto Story**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
+| ⬜ | Pokémon Sword and Shield **Auto Story**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
+| ⬜ | Pokémon Legends: Arceus **Auto Story**: from a new game to the credits, only tried in a made-up game ([how](docs/LA-AUTOSTORY.md)) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
 | ⬜ | More for the Pokémon games: an egg breeder, a hunt with Repels, a trade between two Switches, and programs that find the Trainer ID or Secret ID (FireRed / LeafGreen); the Secret ID of a new game, RNG programs, the Poké Radar, the Grand Underground and the Battle Tower (Brilliant Diamond / Shining Pearl); a calculated shiny (Sword / Shield); mass outbreaks, a box sorter, and BP with the Synchro Machine (Scarlet / Violet); the opponent's team (Champions) |
 | ⬜ | Other Switch games with programs of their own: Splatoon 3 and Splatoon Raiders, Animal Crossing: New Horizons, Monster Hunter Rise and XX, Dragon Quest Monsters 4, Inazuma Eleven: Victory Road, Mega Man Battle Network 5 and Star Force, Zelda: Breath of the Wild, and Pokémon XD and Colosseum |
@@ -55,7 +55,7 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 
 ## Known limitations
 
-- **AutoStory** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. The other stories (Emerald, Sword / Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet.
+- **Auto Story** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. The other stories (Emerald, Sword / Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. The stream's **commentary** is in test too. **Co-op** has not been tried on a real Switch over the internet yet.
 - **Pokémon GO Auto play** has only run on a Galaxy Z Fold3 for long, and using it is against Niantic's Terms of Service.
@@ -71,7 +71,7 @@ The up-to-date list, which every release repeats under "Known issues": [docs/KNO
 | **Beta** | A dev build that ran two days without a new error, and was tried by hand on a console. For testers. | About once a week |
 | **Dev** | Every change merged into `main` whose tests passed. For whoever develops. | Several a day |
 
-In the program, **About** chooses which channel it follows: a new copy follows the stable builds (the newest beta while there is none yet), a copy from before the stable channel the betas. A build is called `0.3.8.4`: the 4th build of the 8th day of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is AutoStory playing all of FireRed and LeafGreen.
+In the program, **About** chooses which channel it follows: a new copy follows the stable builds (the newest beta while there is none yet), a copy from before the stable channel the betas. A build is called `0.3.8.4`: the 4th build of the 8th day of version 0.3. The version goes up only when a [milestone](MILESTONES.md) is reached; 1.0 is Auto Story playing all of FireRed and LeafGreen.
 
 ## Read more
 
@@ -80,7 +80,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Quick start for testers](docs/QUICKSTART.md) | Install, set up, a first program, report a problem |
 | [What it does](docs/FEATURES.md) | Every feature, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
-| The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md) | Where each AutoStory goes, chapter by chapter, and what you do yourself |
+| The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md) | Where each Auto Story goes, chapter by chapter, and what you do yourself |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item; [what ran where](docs/HARDWARE-STATUS.md) |
 | [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
 | [Credits](CREDITS.md) | Whose work is in AIPlaysAll, with the licenses |

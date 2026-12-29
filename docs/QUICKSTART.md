@@ -31,12 +31,12 @@ To check everything at once: **About**, then **Run the self-test**. It checks th
 
 Shiny hunts that record a video on the Switch (the option *Take Video*) press Capture on the console. Without a microSD card a Switch 1 keeps only 100 videos and 1,000 screenshots; once that is full, Capture does nothing and the shiny has no video on the Switch. Delete old ones in the Album, or put a microSD card in the Switch. The picture and the clip that AIPlaysAll sends to Discord come from the capture card and are saved on the computer (`Screenshots/ShinyClips`), so they do not depend on this.
 
-## 3. Your first program: FireRed / LeafGreen AutoStory
+## 3. Your first program: FireRed / LeafGreen Auto Story
 
-AutoStory plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
+Auto Story plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
 
 1. The game must be in **English** or **Spanish** (Spanish is new and experimental). Leave the option *Game language* on *Automatic*: the program reads the language from the game's menu.
-2. Pick **FireRed and LeafGreen**, then **AutoStory**, and open its options.
+2. Pick **FireRed and LeafGreen**, then **Auto Story**, and open its options.
 3. Choose the **Starter** and the **Game** (FireRed or LeafGreen).
 4. To play from the very beginning, turn on **Start a new game**. This **deletes the save on the cartridge**, and it cannot be brought back. The program then plays the intro, sets the game options itself (Text Speed Fast, Battle Scene Off, Battle Style Set) and saves in the bedroom.
 5. Press **Start**.
@@ -48,7 +48,7 @@ The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each 
 When something goes wrong, please send us:
 
 1. **The test log zip.** After a program stops with an error, Explorer shows a zip in the folder `Debug`: it holds the debug report, the pictures of the error, the video of the last seconds before it, the end of the log and the last save. Send that zip, and items 2 and 3 are already in it.
-2. **The debug report.** On the page with the programs, under the log: **Copy for AI** (a long report is copied as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`). On its right: how many resets back to the save AutoStory did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
+2. **The debug report.** On the page with the programs, under the log: **Copy for AI** (a long report is copied as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`). On its right: how many resets back to the save Auto Story did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
 3. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
 4. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
 5. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.

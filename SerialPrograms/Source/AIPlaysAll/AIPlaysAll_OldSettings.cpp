@@ -61,6 +61,15 @@ bool take_over_old_settings(const std::string& folder, const std::string& new_fi
 }
 
 
+std::string program_name_now(const std::string& name){
+    for (const std::string old_name : {"AutoStory", "AutoStory (Emerald)"}){
+        if (name == old_name || name.ends_with(": " + old_name)){
+            return name.substr(0, name.size() - old_name.size()) + "Auto Story";
+        }
+    }
+    return name;
+}
+
 std::string settings_store(const char* application){
     return QSettings(QSettings::IniFormat, QSettings::UserScope, ORGANIZATION, application).fileName().toStdString();
 }

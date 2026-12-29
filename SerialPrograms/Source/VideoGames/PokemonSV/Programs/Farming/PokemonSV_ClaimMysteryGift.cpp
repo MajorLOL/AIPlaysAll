@@ -396,7 +396,7 @@ void ClaimMysteryGift::program(SingleSwitchProgramEnvironment& env, ProControlle
 
     if (STARTING_POINT == StartingPoint::NEW_GAME){
         run_autostory_until_pokeportal_unlocked(env, context);
-        env.console.log("Done Autostory portion. Pokeportal should now be unlocked.");
+        env.console.log("Done Auto Story portion. Pokeportal should now be unlocked.");
         if (OBTAINING_METHOD == ObtainingMethod::VIA_CODE){
             enter_mystery_gift_code_window(env, context, 2);
             enter_mystery_gift_code(env, context);

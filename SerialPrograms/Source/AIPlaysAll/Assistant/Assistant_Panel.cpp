@@ -1025,7 +1025,7 @@ QWidget* Panel::make_settings_page(){
     m_service_choice = service_choice("The AI for everything");
     m_play_choice = service_choice("The AI that plays");
     m_play_choice->setToolTip(
-        "For everything that looks at a game: AI Plays, the rescue of AutoStory, the detours of the chat, the "
+        "For everything that looks at a game: AI Plays, the rescue of Auto Story, the detours of the chat, the "
         "stream's commentary and the look at a running program."
     );
     for (ServiceBox* box : m_boxes){

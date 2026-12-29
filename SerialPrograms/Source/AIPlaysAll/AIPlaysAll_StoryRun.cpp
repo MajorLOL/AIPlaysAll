@@ -230,7 +230,7 @@ const StoryRunEntry* find_story_checkpoint(const std::vector<StoryRunEntry>& ent
 
 
 std::string story_run_report(const StoryRunState& state, const std::vector<StoryRunEntry>& entries){
-    std::string text = "# The AutoStory in the built-in mGBA\n\n";
+    std::string text = "# The Auto Story in the built-in mGBA\n\n";
     text += "- Game: " + state.game + "\n";
     text += "- Started from: " + state.started + "\n";
     text += std::format(
@@ -358,7 +358,7 @@ void write_not_started(const fs::path& folder, const std::string& why){
     if (!fs::is_directory(folder, ec) || (!fs::exists(folder / "run.json", ec) && fs::exists(folder / "report.md", ec))){
         return;     //  Not a folder of ours: its report.md is someone else's.
     }
-    const std::string text = "# The AutoStory in the built-in mGBA\n\nNot started: " + why + "\n";
+    const std::string text = "# The Auto Story in the built-in mGBA\n\nNot started: " + why + "\n";
     FileIO io;
     if (io.open(Filesystem::Path(folder / "report.md"), FileMode::WRITE | FileMode::BINARY)){
         io.write(text.data(), text.size());
@@ -884,7 +884,7 @@ int StoryRunner::run(){
                 for (const auto& name : known){
                     names += (names.empty() ? "" : ", ") + name.first;
                 }
-                return refuse("The AutoStory has no option \"" + item.first + "\". It has: " + names + ".");
+                return refuse("The Auto Story has no option \"" + item.first + "\". It has: " + names + ".");
             }
             (*options)[item.first] = item.second.clone();
         }

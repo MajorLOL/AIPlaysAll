@@ -1408,9 +1408,9 @@ int run_instances_checks(Logger& logger){
         info = registry.read("2", NOW + INSTANCE_ALIVE_MSEC + 1000, true);
         check(!info.running && info.state.isEmpty() && info.pid == 0, "after that it does not run");
         check(!info.picture.isNull(), "and its last miniature stays");
-        check(write_instance_report_to(folder, 4242, NOW + 20000, "running", "AutoStory", QImage()), "a status without a picture is written");
+        check(write_instance_report_to(folder, 4242, NOW + 20000, "running", "Auto Story", QImage()), "a status without a picture is written");
         info = registry.read("2", NOW + 20500, true);
-        check(info.running && info.state == "running" && info.title == "AutoStory" && !info.picture.isNull(), "the miniature is kept when a status has none");
+        check(info.running && info.state == "running" && info.title == "Auto Story" && !info.picture.isNull(), "the miniature is kept when a status has none");
         check(!registry.read("3", NOW + 20500, true).running && registry.read("3", NOW + 20500, true).picture.isNull(), "an installation that told nothing has nothing");
         check(info.board_port.isEmpty() && !info.board_open, "no board open, no port on its tile");
         {

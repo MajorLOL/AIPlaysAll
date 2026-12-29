@@ -20,6 +20,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll_RunStats.h"
 #include "AIPlaysAll_PartCounts.h"
 
@@ -269,7 +270,7 @@ void Counts::load_rows(const QJsonObject& json, int64_t now){
         row.last = item.value("last").toInteger();
         row.told = (uint64_t)std::max<qint64>(0, item.value("told").toInteger());
         row.longest_ms = std::max<qint64>(0, item.value("longest_ms").toInteger());
-        const std::string program = item.value("program").toString().toStdString();
+        const std::string program = program_name_now(item.value("program").toString().toStdString());
         const std::string part = item.value("part").toString().toStdString();
         if (program.empty() || part.empty() || row.failures == 0 || row.last < now - ROW_DAYS * 24 * 3600 * 1000){
             continue;
@@ -950,7 +951,7 @@ int run_self_check(QString& log){
         check(alert.has_value() && alert->works_again && alert->failures == 22, "it works again: told once");
         alert = later.note("Rocket", Outcome::WORKED, Kind::NORMAL, "", 0, START + 303 * MIN, 5);
         check(!alert.has_value() && later.rows_json(START).value("rows").toArray().isEmpty(), "and then no more");
-        later.start("Pokemon FRLG: AutoStory");
+        later.start("Pokemon FRLG: Auto Story");
         later.note("Rocket", Outcome::FAILED, Kind::NORMAL, "x", 0, START, 5);
         later.load_rows(later.rows_json(START), START + (ROW_DAYS + 1) * 24 * 60 * MIN);
         check(later.rows_json(START).value("rows").toArray().isEmpty(), "a row of long ago is forgotten");

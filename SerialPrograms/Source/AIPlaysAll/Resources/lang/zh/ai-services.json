@@ -44,7 +44,7 @@
  "AI services": "AI 服务",
  "Choose which AI answers. AIPlaysAll never goes to another one by itself, not even when this one fails or your credit is used up.": "选择由哪个 AI 来回答。AIPlaysAll 绝不会自行切换到其他 AI，即使所选的 AI 出现故障或你的额度已用完也不会。",
  "The AI for everything": "用于所有功能的 AI",
- "For everything that looks at a game: AI Plays, the rescue of AutoStory, the detours of the chat, the stream's commentary and the look at a running program.": "用于所有需要看游戏画面的功能：AI Plays、AutoStory 的救援、聊天发起的绕道、直播解说，以及对正在运行的程序的监看。",
+ "For everything that looks at a game: AI Plays, the rescue of Auto Story, the detours of the chat, the stream's commentary and the look at a running program.": "用于所有需要看游戏画面的功能：AI Plays、Auto Story 的救援、聊天发起的绕道、直播解说，以及对正在运行的程序的监看。",
  "A local model runs on your own computer, or another one on your network. It costs nothing per message, but it is only as good as the model: a small model plays and answers much worse than Claude.": "本地模型在你自己的电脑或网络中的另一台电脑上运行。每条消息都不收费，但效果取决于模型本身：小模型的游玩和回答水平远不如 Claude。",
  "Runs on %1, through your account at OpenRouter. What you write, and what it looks up with its tools, goes to OpenRouter and on to who runs that model.": "通过你的 OpenRouter 账号，使用 %1 运行。你输入的内容，以及它用工具查到的内容，都会发送给 OpenRouter，再转给运行该模型的服务商。",
  "%1 answers. It is chosen in the settings, under \"AI services\".": "由 %1 回答。可在设置的“AI 服务”中选择。",
