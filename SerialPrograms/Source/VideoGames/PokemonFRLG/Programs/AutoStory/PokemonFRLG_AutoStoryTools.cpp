@@ -1863,7 +1863,9 @@ bool walk_run(
     bool disturbed = false;
     auto correct_by = [&](DpadPosition direction, int tiles){
         for (int i = 0; i < tiles; i++){
-            RunAttempt step = attempt_moves(rt, direction, 1, WALK_FRAMES, 1, false, false, true, encounters);
+            RunAttempt step = attempt_moves(
+                rt, direction, 1, surf ? SURF_FRAMES : WALK_FRAMES, 1, surf, false, true, encounters
+            );
             if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
                 story_battle(rt, battle_kind, label);
             }else if (step.event == RunEvent::DIALOG && !story_close_repel_text(rt)){
@@ -1881,7 +1883,11 @@ bool walk_run(
         return tiles;
     };
     auto look_at_place = [&](){
-        if (!track || leg.dark || surf || approach || run.kind == RunKind::JUMP ||
+        //  (On the water too since 30 December 2026: with a shore or a rock in
+        //  view the map tells there as well. Surfing around Route 21 in the
+        //  real game: 815 of 825 looks clear, none of them wrong. Open water
+        //  all around does not tell.)
+        if (!track || leg.dark || approach || run.kind == RunKind::JUMP ||
             rt.run_end_map.empty() || corrections >= 3
         ){
             return Looked::UNCLEAR;
@@ -2378,7 +2384,35 @@ bool walk_run(
         //  Where the map does not tell either (the fog of the Tower over an even
         //  floor), "off" stays, and it is asked again at the end of the run.
         const bool stop_not_known = unsure_stop && !timed_after_change && remaining > 0;
-        if (off != 0 && (remaining == 0 || a.gap || stop_not_known)){
+        //  Over water the waves mostly keep the video from counting, and the run
+        //  went by the clock: whether the player is at its end is asked every
+        //  time. A trainer that saw the player on the way stops them there, and
+        //  nothing of it shows before the "!" and the few tiles up to the player
+        //  are over. (Route 21, 29 December 2026: the swimmer JACK saw the player
+        //  after 6 of 18 tiles down, and his words came in the next run. That one
+        //  ended against him, and there was no water to SURF on where the route
+        //  had it: a load of the save.)
+        bool timed_on_water = surf && track && !leg.dark && remaining == 0 && made > 0 &&
+            a.event == RunEvent::NONE && !a.measured;
+        if (timed_on_water){
+            //  (A wild battle from the last tile shows late: two fades to gray,
+            //  and the black screen up to two seconds after the step. That is
+            //  its only sign for the step onto the shore below, so it must not
+            //  go by unseen in the wait for a still picture.)
+            StableScreenWatcher stable(100ms);
+            BlackScreenWatcher battle_starting(COLOR_RED);
+            rt.context.wait_for_all_requests();
+            const int ret = wait_until(rt.console, rt.context, 1000ms, { stable, battle_starting });
+            if (ret == 0){
+                story_still_seen(rt);
+            }else if (ret == 1){
+                rt.console.log("A battle at the end of the run on the water.", COLOR_ORANGE);
+                story_battle(rt, battle_kind, label);
+            }else{
+                timed_on_water = false;
+            }
+        }
+        if (timed_on_water || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
             //  after Zapdos: 2 tiles too far left, and the run down missed
