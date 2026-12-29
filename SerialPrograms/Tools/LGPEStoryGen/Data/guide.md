@@ -1,8 +1,8 @@
-# Let's Go, Pikachu! and Let's Go, Eevee! AutoStory
+# Let's Go, Pikachu! and Let's Go, Eevee! Auto Story
 
 *Experimental.* Plays the story of Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! from a new game through **Brock, the first badge**, in the game's own tile under **Story**. It stops there: the rest of the story has no route yet. It was tested on recordings of the game and in a made-up game, and has not run on a console yet: [items 2.230a to 2.230d of the test list](HARDWARE-TESTS.md).
 
-It is made like [the FireRed AutoStory](FRLG-AUTOSTORY.md), with one big difference: see [how it plays](#how-it-plays).
+It is made like [FireRed's Auto Story](FRLG-AUTOSTORY.md), with one big difference: see [how it plays](#how-it-plays).
 
 - [Before you start](#before-you-start)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -34,7 +34,7 @@ The program cannot see from a save which checkpoint it is. When you choose the s
 
 - **After Brock** there is no route.
 - **Healing.** It does not go to a Pokémon Center. When the whole team faints, the game puts the player in front of one, and the checkpoint is played again from the save.
-- **The AI rescue** of the FireRed AutoStory is not there: AI Plays holds a Pro Controller in its rescue, and this game takes none.
+- **The AI rescue** of FireRed's Auto Story is not there: AI Plays holds a Pro Controller in its rescue, and this game takes none.
 - **Throwing a ball** was never tried on a console. The program has eight ways to swing the Joy-Con, goes through them until a ball flies, and then keeps to that one.
 
 ## How it plays

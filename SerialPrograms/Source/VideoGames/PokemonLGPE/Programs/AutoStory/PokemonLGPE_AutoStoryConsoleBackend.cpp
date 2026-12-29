@@ -139,7 +139,7 @@ void LgpeConsoleBackend::check_home(VideoSnapshot frame){
         if (c >= 3){
             throw OperationFailedException(
                 ErrorReportMode::NO_ERROR_REPORT,
-                "AutoStory: HOME of the console shows instead of the game."
+                "Auto Story: HOME of the console shows instead of the game."
             );
         }
         m_context.wait_for(250ms);
@@ -208,13 +208,13 @@ bool LgpeConsoleBackend::wild_is_one_of(const std::vector<std::string>& slugs){
             );
             if (!result.results.empty()){
                 const std::string& name = result.results.begin()->second.token;
-                log_detail("AutoStory: a wild " + name);
+                log_detail("Auto Story: a wild " + name);
                 return std::find(slugs.begin(), slugs.end(), name) != slugs.end();
             }
         }
         m_context.wait_for(300ms);
     }
-    log_detail("AutoStory: the name of the wild Pokemon could not be read");
+    log_detail("Auto Story: the name of the wild Pokemon could not be read");
     return false;
 }
 

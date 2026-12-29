@@ -295,7 +295,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
     ConsoleHandle& console = env.console;
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
     AIPlaysAll::PartCounts::tells_its_parts();
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)attempts - 1);
 
     const StoryLanguage language = GAME_LANGUAGE;
     LgpeConsoleBackend backend(console, context, ocr_language(language));
@@ -347,7 +347,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
         }
     }
 
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Let's Go: AutoStory", lgpe_story_badges());
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Let's Go: Auto Story", lgpe_story_badges());
 
     //  The checkpoint whose start the save is at. None: there is no save of
     //  this run, and none was loaded.
@@ -421,7 +421,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
     try{
         if (save_at){
             if (const std::optional<StoryFailure> failure = load_story_save(env, console, context)){
-                stop_with_error(console, context, std::format("AutoStory: the save could not be loaded: {}", *failure));
+                stop_with_error(console, context, std::format("Auto Story: the save could not be loaded: {}", *failure));
             }
         }
         RunState state;
@@ -435,7 +435,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
                 //  The step matters more than that there was no way back.
                 what = failed_step + " (and there was no save to go back to)";
             }
-            stop_with_error(console, context, "AutoStory stopped at " + what);
+            stop_with_error(console, context, "Auto Story stopped at " + what);
         }
     }catch (OperationFailedException&){
         stats.errors++;
@@ -443,11 +443,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
         throw;
     }
 
-    env.log(std::format("AutoStory: done through {}.", checkpoints[last].id), COLOR_BLUE);
+    env.log(std::format("Auto Story: done through {}.", checkpoints[last].id), COLOR_BLUE);
     std::string message;
     if (save_at != last + 1){
         message = std::format("The save after {} failed: save the game yourself.", checkpoints[last].id);
-        env.log("AutoStory: " + message, COLOR_ORANGE);
+        env.log("Auto Story: " + message, COLOR_ORANGE);
         console.overlay().add_log(message);
     }
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, message);

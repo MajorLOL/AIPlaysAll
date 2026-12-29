@@ -37,7 +37,7 @@ StoryPlayer::StoryPlayer(LgpeStoryBackend& backend)
 {}
 
 void StoryPlayer::tell(const std::string& line){
-    m_backend.log_detail("AutoStory: " + line);
+    m_backend.log_detail("Auto Story: " + line);
 }
 
 StoryLook StoryPlayer::look(){
