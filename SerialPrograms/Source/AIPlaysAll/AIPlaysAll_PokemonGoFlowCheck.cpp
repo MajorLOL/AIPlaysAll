@@ -30,6 +30,7 @@
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
+#include "AIPlaysAll_PokemonGoThrow.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -920,6 +921,70 @@ int check_reward(QStringList& report){
     return wrong;
 }
 
+//  28 and 29 December 2026: the reward is a Pokémon to catch, at night.  Its camera button was taken for the countdown of a question, and the bot fought it.
+class RewardCatch : public Reward{
+public:
+    int touched = 0;                            //  taps on the catch screen, and BACK: it runs away
+    int fights = 0;                             //  ... and fights against it
+    cv::Mat picture() override{
+        if (collects == 0){
+            return Reward::picture();
+        }
+        cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(66, 50, 8));
+        const cv::Scalar white(255, 255, 255);
+        cv::rectangle(img, cv::Rect(812, 222, 144, 98), white, 7);                                  //  the camera ...
+        cv::line(img, cv::Point(845, 212), cv::Point(925, 212), white, 12);
+        cv::circle(img, cv::Point(884, 268), 27, white, 7);
+        cv::rectangle(img, cv::Rect(552, 455, 316, 66), white, cv::FILLED);                         //  ... the name ...
+        cv::circle(img, cv::Point(884, 1990), 180, cv::Scalar(20, 20, 200), cv::FILLED);             //  ... the ball ...
+        for (const Throw::Point& at : {Throw::ENC_BERRY_BTN, Throw::ENC_BALL_BTN}){                 //  ... and the two buttons beside it
+            cv::circle(img, cv::Point(at.x, at.y), 122, cv::Scalar(165, 168, 160), cv::FILLED);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{ return collects == 0 ? Reward::lines() : Nav::Lines{line_at("SWABLU / CP 457", 884, 488), line_at("155", 1150, 2070)}; }
+    Loop::Result fight(const std::vector<Battle::Mon>&, const std::vector<Loop::Point>&) override{
+        fights++;
+        t += 240;
+        return {};
+    }
+    std::pair<QString, double> screen_class(const cv::Mat& img) override{
+        return collects == 0 || map ? Reward::screen_class(img) : std::pair<QString, double>("encounterScreen", 0.9);
+    }
+    void touch(int x, int y) override{
+        if (collects == 0){
+            Reward::touch(x, y);
+        }else{
+            touched++;
+        }
+    }
+    void go_back() override{
+        if (collects == 0){
+            Reward::go_back();
+        }else{
+            touched++;
+        }
+    }
+};
+
+int check_reward_catch(QStringList& report){
+    RewardCatch game;
+    cv::Mat small;
+    game.collects = 1;
+    cv::resize(game.picture(), small, cv::Size(Loop::VIEW_W, 879), 0, 0, cv::INTER_AREA);
+    game.collects = 0;
+    const bool like_real = Vision::countdown_ring(small) && !Vision::hud_visible(small);            //  (without that this check says nothing)
+    const Run run = battle_run(game, {}, 5);
+    if (like_real && run.catch_reward.value_or(false) && run.leave.value_or(false) && game.fights == 0 && game.collects == 1 && game.touched == 0 && !game.map
+        && !Loop::fight_on_screen(game)){
+        return 0;
+    }
+    report << QString("FAILED: a Pokémon to catch as a reward: %1, COLLECT %2 times, %3 taps on it, %4 fights - %5")
+        .arg(!like_real ? "the picture is not like the real one" : run.catch_reward.value_or(false) ? "left to the bot" : "not seen").arg(game.collects)
+        .arg(game.touched).arg(game.fights).arg(game.told.join(" / "));
+    return 1;
+}
+
 //  The same screens on a phone, for the bot itself: what it remembers of such a reward, and what the person is told of the full storage.
 class RewardPhone : public Phone::AgentHost{
 public:
@@ -1096,6 +1161,7 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
     wrong += check_leagues(report);
     wrong += check_let_go(fixtures, report);
     wrong += check_reward(report);
+    wrong += check_reward_catch(report);
     wrong += check_reward_bot(report);
     wrong += check_teams_bot(report);
 
