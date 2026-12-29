@@ -234,8 +234,22 @@ QColor with_alpha(QColor color, double alpha){
     color.setAlphaF((float)clamp01(alpha));
     return color;
 }
+//  The pages are white on dark. What the new look also uses (the timeline) is
+//  drawn on a light panel in its Day: then the same places are dark.
+bool g_on_light = false;
+struct OnLight{
+    explicit OnLight(bool light) : before(g_on_light){
+        g_on_light = light;
+    }
+    ~OnLight(){
+        g_on_light = before;
+    }
+    OnLight(const OnLight&) = delete;
+    void operator=(const OnLight&) = delete;
+    const bool before;
+};
 QColor white(double alpha){
-    return with_alpha(Qt::white, alpha);
+    return with_alpha(g_on_light ? QColor(0x14, 0x16, 0x1a) : QColor(Qt::white), alpha);
 }
 
 //  A value that follows its target.
@@ -321,6 +335,50 @@ double text_height(const QFont& font){
     return QFontMetricsF(font).height();
 }
 
+//  What a test writes down of one painting: where each text came, so that it can
+//  say which ones run over each other (see texts_over_each_other()). Not there
+//  in normal use.
+struct Ink{
+    struct Item{
+        QRectF where;
+        QString words;
+    };
+    std::vector<Item> items;
+    QStringList over;
+
+    //  On the picture, and only what is inside the clip.
+    static QRectF seen(const QPainter& painter, const QRectF& rect){
+        QRectF ret = painter.combinedTransform().mapRect(rect);
+        if (painter.hasClipping()){
+            ret &= painter.combinedTransform().mapRect(painter.clipBoundingRect());
+        }
+        return ret;
+    }
+    void add(const QPainter& painter, const QRectF& rect, double alpha, const QString& words){
+        const QRectF where = seen(painter, rect);
+        if (where.isEmpty() || painter.opacity() * alpha < 0.15){
+            return;
+        }
+        for (const Item& item : items){
+            const QRectF both = item.where & where;
+            if (both.width() > 3 && both.height() > 3){
+                over << QString("\"%1\" and \"%2\" at %3, %4").arg(item.words, words)
+                    .arg((int)std::lround(both.left())).arg((int)std::lround(both.top()));
+            }
+        }
+        items.push_back({where, words});
+    }
+    //  Something that hides what was under it.
+    void cover(const QPainter& painter, const QRectF& rect, double alpha){
+        if (painter.opacity() * alpha < 0.5){
+            return;
+        }
+        const QRectF where = seen(painter, rect).adjusted(-1, -1, 1, 1);
+        items.erase(std::remove_if(items.begin(), items.end(), [&](const Item& item){ return where.contains(item.where); }), items.end());
+    }
+};
+Ink* g_ink = nullptr;
+
 //  (x, y) is the top left; with AlignRight the right end; with AlignHCenter the middle.
 void draw_text(
     QPainter& painter, const QString& text, double x, double y,
@@ -339,6 +397,9 @@ void draw_text(
     painter.setFont(font);
     painter.setPen(color);
     painter.drawText(QPointF(left, y + metrics.ascent()), text);
+    if (g_ink != nullptr){
+        g_ink->add(painter, metrics.tightBoundingRect(text).translated(left, y + metrics.ascent()), color.alphaF(), text);
+    }
 }
 //  Vertically centered on cy.
 void draw_text_cy(
@@ -466,6 +527,9 @@ void panel(
     painter.setPen(has_ring ? QPen(ring, ring_width) : QPen(Qt::NoPen));
     painter.setBrush(fill.isValid() && fill.alphaF() > 0.004 ? QBrush(fill) : QBrush(Qt::NoBrush));
     painter.drawRoundedRect(inner, radius, radius);
+    if (g_ink != nullptr && fill.isValid()){
+        g_ink->cover(painter, inner, fill.alphaF());
+    }
 }
 
 //  A soft light around a rounded box.
@@ -11322,11 +11386,14 @@ protected:
         }
     }
 
-    void paint_lanes(Canvas& canvas, QPainter& painter, double a){
+    //  "framed": with its own panel (the new look has drawn one of its own).
+    void paint_lanes(Canvas& canvas, QPainter& painter, double a, bool framed = true){
         if (a < 0.004){
             return;
         }
-        panel(painter, m_lanes_rect, 26, with_alpha(PANEL, (0.80 + 0.14 * m_over) * a), white(0.24 * a), 1.6);
+        if (framed){
+            panel(painter, m_lanes_rect, 26, with_alpha(PANEL, (0.80 + 0.14 * m_over) * a), white(0.24 * a), 1.6);
+        }
         const double lx = m_lanes_rect.left() + 28;
         const double lane_y0 = m_lane_y0;
         const double lane_h = m_lane_h;
@@ -20290,7 +20357,26 @@ namespace{
 
 //  One round through the rooms of a window with a console ("app"), or of the
 //  window around them ("overview").
-void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& given, const QString& name, bool full){
+void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& given, const QString& name, bool full, bool pictures = true){
+    //  A picture of each page, on which no text may run over another one.
+    int marks = 0;
+    QStringList words;
+    const auto shot = [&](Canvas& canvas, const QString& page){
+        Ink ink;
+        g_ink = &ink;
+        const QImage picture = canvas.picture();
+        g_ink = nullptr;
+        marks = (int)std::count_if(ink.items.begin(), ink.items.end(), [](const Ink::Item& item){ return item.words == QString(QChar(0x25cf)); });
+        words.clear();
+        for (const Ink::Item& item : ink.items){
+            words << item.words;
+        }
+        checker.check(ink.over.isEmpty(), name + page + ": " + QString::number(ink.over.size()) + " times over each other: " + ink.over.mid(0, 8).join("; "));
+        if (pictures || !ink.over.isEmpty()){
+            QDir().mkpath(folder);
+            picture.save(QDir(folder).filePath(name + page + ".png"));
+        }
+    };
     //  ---- the window around the consoles
     {
         SetupRequest request = given;
@@ -20304,20 +20390,53 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.show();
         canvas.wait(2.0);
         checker.check(canvas.page_name() == "now", "the window starts on Now, not on " + canvas.page_name());
-        save(canvas, folder, name + "-01-now");
+        shot(canvas, "-01-now");
         canvas.go_room("devices");
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "devices", "the cross goes left to Devices");
-        save(canvas, folder, name + "-02-devices");
+        shot(canvas, "-02-devices");
         canvas.go_room("runs");
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "runs", "the cross goes down to Runs");
-        save(canvas, folder, name + "-03-runs");
+        shot(canvas, "-03-runs");
         checker.check(canvas.page_state().contains("wrong=0-3/5;inside=1"), "what went wrong stays inside its panel: " + canvas.page_state());
         canvas.scroll_at(Kit::on_canvas(QRectF(400, 700, 1, 1)).topLeft(), -9);
         canvas.wait(0.3);
         checker.check(canvas.page_state().contains("-5/5;inside=1"), "and the wheel goes to the oldest one: " + canvas.page_state());
-        save(canvas, folder, name + "-03-runs-oldest");
+        shot(canvas, "-03-runs-oldest");
+    }
+    //  A story with many badges on the large card of Now, also after days of
+    //  playing on a board in the network.
+    for (int c = 0; c < 2; c++){
+        std::vector<InstanceInfo> list = sample_consoles();
+        std::swap(list[0], list[1]);
+        InstanceInfo& info = list[0];
+        info.title = "Pokemon Scarlet and Violet: Auto Story";
+        info.play["doing"] = "Training: level 10 of 17";
+        info.play["part"] = 11;
+        info.play["parts"] = 41;
+        info.play["part_name"] = "10: Cortondo Gym (Bug): Go to Cortondo city";
+        info.play["badges"] = c == 0 ? 3 : 11;
+        info.play["badges_total"] = 18;
+        info.play["fps"] = 60;
+        info.play["since"] = (double)(QDateTime::currentMSecsSinceEpoch() - (c == 0 ? (qint64)62760000 : (qint64)459960000));
+        info.board_port = c == 0 ? "COM9" : "192.168.100.100";
+        SetupRequest request = given;
+        request.overview = true;
+        request.host = true;
+        request.instance_list = [list]{ return list; };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        shot(canvas, c == 0 ? "-22-now-18-badges" : "-23-now-18-badges-long");
+        checker.check(marks >= 18 || (c == 1 && words.contains(T("Badge %1 of %2").arg(11).arg(18))) || (c == 1 && !words.contains(T("Picture %1 a second").arg(60))),
+            name + ": 18 badges are on the card, as marks or as words: " + QString::number(marks) + " marks");
+        canvas.go_room("devices");
+        canvas.wait(1.0);
+        shot(canvas, c == 0 ? "-24-devices" : "-25-devices-long");
     }
     //  The picture of a program goes on while its window is not on the screen
     //  (no card: made-up pictures).
@@ -20396,11 +20515,11 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.show();
         canvas.wait(3.3);
         checker.check(canvas.page_name() == "language" && !canvas.has_hit("arm:games"), "a first start asks the language, without the cross");
-        save(canvas, folder, name + "-19-first-language");
+        shot(canvas, "-19-first-language");
         canvas.click("continue");
         canvas.wait(2.5);
         checker.check(canvas.page_name() == "console", "then the console, not " + canvas.page_name());
-        save(canvas, folder, name + "-20-first-console");
+        shot(canvas, "-20-first-console");
     }
     if (full){
         SetupRequest request = given;
@@ -20424,7 +20543,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         }
         canvas.pick_program(game, "Auto Story");
         canvas.wait(1.5);
-        save(canvas, folder, name + "-21-first-game");
+        shot(canvas, "-21-first-game");
         canvas.click("start");
         canvas.wait(0.5);
         checker.check(canvas.finished() && game >= 0 && canvas.result().game == request.games[(size_t)game].name && canvas.result().program == "Auto Story",
@@ -20488,7 +20607,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.go_room("games");
     canvas.wait(1.2);
     checker.check(canvas.page_name() == "games", "the cross goes up to Games, not to " + canvas.page_name());
-    save(canvas, folder, name + "-04-games");
+    shot(canvas, "-04-games");
 
     int frlg = -1;
     for (size_t c = 0; c < request.games.size(); c++){
@@ -20502,7 +20621,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.pick_program(frlg, "Auto Story");
         canvas.wait(1.5);
         checker.check(canvas.page_name() == "programs", "a game has its page, not " + canvas.page_name());
-        save(canvas, folder, name + "-05-game");
+        shot(canvas, "-05-game");
         canvas.click("start");
         canvas.wait(1.0);
         checker.check(started == 1 && opened == "Auto Story", "Start starts the program that is picked (" + opened + ")");
@@ -20519,11 +20638,26 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         story_progress_step(3, 7, "Battle: Misty in the gym of Cerulean City");
         story_progress_saved("Pokemon Center, Cerulean City");
         canvas.wait(1.5);
-        save(canvas, folder, name + "-06-stage");
+        shot(canvas, "-06-stage");
+        for (const char* id : {"low:lanes", "tab:1", "tab:2"}){
+            checker.check(canvas.has_hit(id), name + ": the page that plays has " + id);
+            canvas.click(id);
+            canvas.wait(0.6);
+            shot(canvas, QString("-06-stage-") + QString(id).remove(':'));
+            if (QString(id) == "low:lanes"){
+                //  The timeline has the panel of the look, not a dark one in Day.
+                const QRectF low = Kit::on_canvas(QRectF(40, 660, 1, 1));
+                const QColor paper = canvas.picture().pixelColor((int)low.left(), (int)low.top());
+                checker.check(paper == skin().panel, name + ": the timeline is on " + paper.name() + ", the panels are " + skin().panel.name());
+            }
+        }
+        canvas.click("tab:0");
+        canvas.click("low:route");
+        canvas.wait(0.3);
         checker.check(canvas.has_hit("start"), "a program that runs can be stopped");
         story_progress_badge("Cascade Badge");
         canvas.wait(1.3);
-        save(canvas, folder, name + "-18-badge-won");
+        shot(canvas, "-18-badge-won");
         checker.check(canvas.page_state().contains("won=1"), "a badge that is won is shown over the game: " + canvas.page_state());
         canvas.wait(2.5);
         checker.check(!canvas.page_state().contains("won="), "and goes to its place on the way of the story: " + canvas.page_state());
@@ -20531,10 +20665,21 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "runs", "a program that runs goes on while you look around, page " + canvas.page_name());
         checker.check(!content.isNull() && stopped == 0, "and it was not stopped by that");
-        save(canvas, folder, name + "-07-runs-while-it-plays");
+        shot(canvas, "-07-runs-while-it-plays");
         canvas.go_stage();
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "programs", "and back to the picture");
+        story_progress_start("Pokemon Scarlet/Violet: Auto Story", {
+            "Bug Badge", "Open Sky Titan", "Team Star Dark", "Water Badge", "Quaking Earth Titan", "Stony Cliff Titan", "Grass Badge",
+            "Team Star Fire", "Electric Badge", "Lurking Steel Titan", "Team Star Poison", "Normal Badge", "False Dragon Titan",
+            "Team Star Fairy", "Ghost Badge", "Ice Badge", "Team Star Fighting", "Psychic Badge"
+        });
+        story_progress_part(10, "", "10: Cortondo Gym (Bug): Go to Cortondo city", 11, 41, 4);
+        story_progress_step(3, 7, "Training: level 10 of 17");
+        story_progress_saved("Pokemon Center, Cortondo");
+        canvas.wait(1.5);
+        shot(canvas, "-26-stage-18-badges");
+        checker.check(words.contains(T("Next: %1").arg("Quaking Earth Titan")), name + ": of 18 badges the next one is named: " + words.join(", ").left(300));
         canvas.set_state(false, QString());
         story_progress_end();
         canvas.wait(0.6);
@@ -20553,7 +20698,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     if (ai_game >= 0){
         canvas.pick_program(ai_game, ai_program);
         canvas.wait(1.2);
-        save(canvas, folder, name + "-15-ai-game");
+        shot(canvas, "-15-ai-game");
         const int before = started;
         canvas.click("start");
         canvas.wait(0.8);
@@ -20572,10 +20717,10 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.type_text("heal first");
         canvas.wait(0.5);
         checker.check(canvas.has_hit("tell:send"), "an AI that plays can be told something");
-        save(canvas, folder, name + "-16-ai-stage");
+        shot(canvas, "-16-ai-stage");
         canvas.press_key(Qt::Key_Return);
         canvas.wait(0.6);
-        save(canvas, folder, name + "-17-ai-told");
+        shot(canvas, "-17-ai-told");
         ClaudePlays::set_ai_now(ClaudePlays::AiNow());
         canvas.set_state(false, QString());
         canvas.wait(0.6);
@@ -20583,7 +20728,7 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.go_room("together");
     canvas.wait(1.5);
     checker.check(canvas.page_name() == "together", "the cross goes right to Together, not to " + canvas.page_name());
-    save(canvas, folder, name + "-08-together");
+    shot(canvas, "-08-together");
     {
         const StreamMoments& moments = StreamMoments::instance();
         checker.check(moments.all().size() == 2, "a marker and its clip are one moment of the stream: " + QString::number(moments.all().size()));
@@ -20595,29 +20740,29 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         if (canvas.has_hit(id)){
             canvas.click(id);
             canvas.wait(0.6);
-            save(canvas, folder, name + "-09-together-" + tab);
+            shot(canvas, QString("-09-together-") + tab);
         }
     }
     canvas.go_room("trade");
     canvas.wait(1.5);
-    save(canvas, folder, name + "-10-trade");
+    shot(canvas, "-10-trade");
     canvas.go_room("devices");
     canvas.wait(1.0);
-    save(canvas, folder, name + "-11-devices");
+    shot(canvas, "-11-devices");
     canvas.go_room("settings");
     canvas.wait(1.0);
     checker.check(canvas.page_name() == "preferences", "the settings are a room, not " + canvas.page_name());
-    save(canvas, folder, name + "-12-settings");
+    shot(canvas, "-12-settings");
     canvas.go_room("say");
     canvas.type_text("shiny");
     canvas.wait(0.6);
-    save(canvas, folder, name + "-13-say");
+    shot(canvas, "-13-say");
     if (full){
         canvas.press_key(Qt::Key_Escape);
         canvas.wait(0.4);
         canvas.go_room("setup");
         canvas.wait(1.2);
-        save(canvas, folder, name + "-14-new-console");
+        shot(canvas, "-14-new-console");
     }
 }
 
@@ -20631,6 +20776,22 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
         QCoreApplication::processEvents();
     };
     const UiThemeMode before = *GlobalSettings::instance().THEME;
+    {
+        //  The check of the texts itself.
+        QImage image(400, 100, QImage::Format_ARGB32);
+        QPainter painter(&image);
+        Ink ink;
+        g_ink = &ink;
+        draw_text_cy(painter, "one", 20, 50, ui_font(20), Qt::white);
+        draw_text_cy(painter, "two", 200, 50, ui_font(20), Qt::white);
+        const bool apart = ink.over.isEmpty() && ink.items.size() == 2;
+        draw_text_cy(painter, "three", 25, 52, ui_font(20), Qt::white);
+        const bool found = ink.over.size() == 1;
+        panel(painter, QRectF(0, 0, 150, 100), 0, Qt::black);
+        draw_text_cy(painter, "four", 20, 50, ui_font(20), Qt::white);
+        g_ink = nullptr;
+        checker.check(apart && found && ink.over.size() == 1, "a text over another one is found, and one that is covered does not count: " + ink.over.join("; "));
+    }
     preview_language("en");
     look(UiThemeMode::POCKET_NIGHT);
     picture_rooms(checker, folder, request, "night", true);
@@ -20639,6 +20800,11 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     look(UiThemeMode::POCKET_NIGHT);
     preview_language("nl");
     picture_rooms(checker, folder, request, "dutch", true);
+    //  The other languages only for texts that do not fit.
+    for (const char* code : {"de", "fr", "es", "ja", "zh"}){
+        preview_language(code);
+        picture_rooms(checker, folder, request, code, true, false);
+    }
     preview_language("en");
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
