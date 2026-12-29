@@ -43,7 +43,7 @@ const double ROW_FROM = 0.12;                               //  the name of the 
 const double CLOSE_X[2] = {0.500, 0.895};                   //  the round X of the list
 const double ALL_BOX[4] = {0.709, 0.817, 0.236, 0.764};     //  REVIVE ALL
 const double BAR_AT[2][2] = {{0.105, 0.187}, {0.05, 0.95}}; //  the green bar behind the name of the item (heights, places) ...
-const double PAGE_AT[2][2] = {{0.50, 0.75}, {0.02, 0.98}};  //  ... and the light page beside the tiles
+const double PAGE_AT[2][2] = {{0.50, 0.75}, {0.045, 0.955}};    //  ... and the light page beside the tiles (its first 0.021 and its last are green)
 
 const double EMPTY = 0.02;                                  //  an HP line with less colour than this is empty
 const double FULL_ENOUGH = 0.20;                            //  ... and with more than this the Pokémon has HP again

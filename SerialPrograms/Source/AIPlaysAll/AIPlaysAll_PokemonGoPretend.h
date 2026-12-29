@@ -210,13 +210,15 @@ inline cv::Mat lost_fight(bool done = true){
 }
 
 
-//  The list of a Revive, from the numbers of a real phone (29 December 2026), without its Pokémon: the bar with the name of the item, the search field, the
-//  round X, the button with which the list is sorted, and (`all`: a Pokémon in it has no HP) the green REVIVE ALL.
+//  The list of a Revive, from the numbers of a real phone (29 December 2026), without its Pokémon: its edges, the bar with the name of the item, the search
+//  field, the round X, the button with which the list is sorted, and (`all`: a Pokémon in it has no HP) the green REVIVE ALL.
 inline const cv::Rect REVIVE_TITLE_AT(884, 300, 405, 48);
 inline const cv::Rect REVIVE_ALL_AT(417, 1566, 933, 237);
 inline const cv::Point REVIVE_X_AT(884, 1977);
 inline const cv::Scalar REVIVE_PAGE(239, 254, 244);
 inline void draw_revive_list(cv::Mat& img, bool all){
+    cv::rectangle(img, cv::Rect(0, 0, 36, img.rows), cv::Scalar(165, 228, 158), cv::FILLED);                //  (a green edge on both sides, from top to bottom)
+    cv::rectangle(img, cv::Rect(img.cols - 36, 0, 36, img.rows), cv::Scalar(172, 192, 81), cv::FILLED);
     for (int x = 0; x < img.cols; x++){
         const double k = (double)x / img.cols;
         cv::line(img, cv::Point(x, 209), cv::Point(x, 435), cv::Scalar(144, 207 - 43 * k, 144 - 63 * k));
