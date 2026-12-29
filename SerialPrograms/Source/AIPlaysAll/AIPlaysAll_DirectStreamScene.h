@@ -152,22 +152,29 @@ QImage draw_coop(const CoopStatus& status, const QSize& size, double scale, QPoi
 
 //  Where the game is in a picture with black edges (a GBA game in the middle
 //  of the 16:9 picture of a console): the part that is not black, with even
-//  edges. "dark(x, y)" says if a pixel is black. All of it when nothing is
-//  found, or what is found is too small to be the game (a dark screen).
+//  edges. "dark(x, y)" says if a pixel is black. Empty: all of it is black.
 QRect content_area(int width, int height, const std::function<bool(int x, int y)>& dark);
-//  Keeps the cut of the stream steady: a smaller cut only after it was seen
-//  a few times in a row (a scene that fades to black does not make the game
-//  jump), a bigger one at once.
+//  Keeps the cut of the stream steady, looked at once a second. A bigger cut
+//  is taken at once, a smaller one after it was seen a few times in a row. A
+//  black picture (a door, the start of a battle) changes nothing, and neither
+//  does a scene that is black around its middle, unless it stays for a minute.
 class ContentCrop{
 public:
     //  The cut to use now, for a picture of "width" x "height" of which
-    //  "found" is not black.
+    //  "found" is not black (content_area()).
     QRect update(int width, int height, const QRect& found);
     void reset(){ m_size = QSize(); }
 private:
+    //  How many times in a row: a smaller cut; a cut that is no message in
+    //  passing; and one that is most likely no game but a dark scene.
+    static constexpr int QUICK = 3;
+    static constexpr int STAYS = 10;
+    static constexpr int SLOW = 60;
+
     QSize m_size;
-    QRect m_used;
-    QRect m_seen;
+    QRect m_used;       //  the cut now
+    QRect m_game;       //  the edges of the game, once known
+    QRect m_seen;       //  what was seen "m_count" times in a row
     int m_count = 0;
 };
 

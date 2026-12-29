@@ -6554,6 +6554,9 @@ public:
         if (m_shared != nullptr){
             step_shared(dt);
         }
+        if (!m_program_card.isEmpty()){
+            step_program_card(dt);
+        }
         if (m_since_devices >= 3.0){
             m_since_devices = 0;
             const QStringList before = m_video_names;
@@ -6871,6 +6874,41 @@ private:
         m_shared_serial = 0;
         m_holder = CardClaim::Holder();
         m_notice.clear();
+        m_program_card.clear();
+    }
+
+    //  A program that plays on behind this page has the card open (the page
+    //  of the link trade while a story plays): opening it here would take it
+    //  from that program, and from the stream (29 December 2026: five seconds
+    //  without a picture). This page shows the picture of the program's page,
+    //  and opens the card a second after the program let go of it (not at
+    //  once: a program that starts its video again lets go of it for a moment).
+    void wait_for_program(const QByteArray& card){
+        m_program_card = card;
+        m_card_free = 0;
+        m_program_serial = 0;
+        global_logger_tagged().log("Capture card: a program that plays here has it: this page shows its picture.", COLOR_BLUE);
+    }
+    void step_program_card(double dt){
+        for (const LiveInput* input : inputs()){
+            if (input == this || !input->m_borrowed || input->m_no_card || !input->m_has_picture){
+                continue;
+            }
+            m_fps = input->m_fps;
+            if (input->m_picture_serial != m_program_serial){
+                m_program_serial = input->m_picture_serial;
+                m_last_frame = (double)m_clock.elapsed() / 1000.0;
+                m_size = input->m_size;
+                m_picture = input->m_picture;
+                m_picture_serial++;
+                m_has_picture = true;
+            }
+            break;
+        }
+        m_card_free = CardClaim::used_by_program_here(m_program_card) ? 0 : m_card_free + dt;
+        if (m_card_free >= 1.0){
+            select_video(m_video_index, false);
+        }
     }
 
     //  The card is open in another installation (Windows gives it to one
@@ -6995,6 +7033,13 @@ private:
         if (keep_off_devices()){
             log_kept_off("the capture card");
             m_error = "A test does not open the card.";
+            return;
+        }
+        //  A program of this window has it.
+        if (CardClaim::used_by_program_here(device.id())){
+            m_advice = capture_advice(device.description(), capture_modes(device));
+            m_has_advice = true;
+            wait_for_program(device.id());
             return;
         }
         //  Open in another installation: not opened here (AIPlaysAll_CardClaim.h).
@@ -7233,6 +7278,11 @@ private:
     QString m_notice;
     bool m_bars = false;
     double m_since_holder = 0;
+    //  A program that plays behind this page has the card (see
+    //  wait_for_program()); empty: none.
+    QByteArray m_program_card;
+    double m_card_free = 0;
+    quint64 m_program_serial = 0;
     uint64_t m_let_go = 0;
     QImage m_picture;
     int m_preview_w = 640;

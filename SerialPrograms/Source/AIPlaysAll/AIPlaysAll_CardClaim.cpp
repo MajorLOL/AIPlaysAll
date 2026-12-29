@@ -359,6 +359,12 @@ void release(const QByteArray& card, bool program){
 }
 
 
+bool used_by_program_here(const QByteArray& card){
+    std::lock_guard<std::mutex> lg(g_lock);
+    const auto it = g_claims.find(card);
+    return it != g_claims.end() && it->second.programs > 0;
+}
+
 bool any_card(const QList<QByteArray>& claimed){
     for (const QByteArray& key : claimed){
         if (!key.isEmpty() && !key.startsWith("board-port:")){
@@ -535,9 +541,11 @@ int run_card_claim_self_check(QString& log){
     //  and is free again after the last release.
     const QByteArray card = "aiplaysall-self-check-card-" + QByteArray::number(QDateTime::currentMSecsSinceEpoch());
     check(!other_holder(card).held, "card claim: a card nobody has is free");
-    check(claim(card, false) && claim(card, true), "card claim: this process claims a card twice (page and program)");
+    check(claim(card, false) && !used_by_program_here(card), "card claim: a page has the card, no program");
+    check(claim(card, true) && used_by_program_here(card), "card claim: this process claims a card twice (page and program)");
     check(!other_holder(card).held, "card claim: what this process has is not held by another");
     release(card, true);
+    check(!used_by_program_here(card), "card claim: the program is closed, the page still has the card");
     release(card, false);
     check(!other_holder(card).held, "card claim: free again after the last release");
 

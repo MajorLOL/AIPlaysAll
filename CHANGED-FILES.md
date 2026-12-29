@@ -2155,3 +2155,11 @@ Not counted in the table above.
 - M `.github/workflows/aiplaysall-windows.yml` (the pages test: `--new-design-pictures`)
 - A test, or a start with `--no-devices`, opens no board, capture card, phone or console on the network: M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_Camera.cpp`, `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `SerialPrograms/Source/NintendoSwitch/Controllers/SysbotBase/SysbotBase_Descriptor.cpp`, `SerialPrograms/Source/CommonFramework/Main.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp`, `AIPlaysAll_Firmware.cpp`, `AIPlaysAll_Mobile.cpp`, `AIPlaysAll_PhoneUsb.cpp`, `AIPlaysAll_SwitchPiController.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/newdesign.json`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A steady picture on the stream (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamFrames.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_DirectStreamScene.cpp`, `AIPlaysAll_DirectStreamScene.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardClaim.cpp`, `AIPlaysAll_CardClaim.h`, `AIPlaysAll_Setup.cpp` (`LiveInput`)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/STREAMING.md`
