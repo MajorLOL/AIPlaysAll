@@ -117,8 +117,14 @@ std::string story_battle_name(StoryBattle battle);
 //  A move of a starter that is learned by level.
 struct StoryMove{
     std::string slug;       //  As in PokemonMovesOCR.json.
-    uint8_t level;          //  From here it is known, or in the list "Remember Moves".
+    //  From here it is known, or in the list "Remember Moves": as the first form (Fuecoco), the second
+    //  one (Crocalor) and the last one (Skeledirge). 0: that form never learns it.
+    std::array<uint8_t, 3> levels;
     uint16_t strength;      //  Power, with the bonus for the own type and what it costs.
+
+    //  The level that counts for a starter of this level. It evolves at 16 and 36.
+    uint8_t learned_at(int level) const;
+    bool can_be_known(int level) const;
 };
 //  What belongs in slots 1 to 4 of this lead: the best one first, for each slot.
 //  Empty for the Gardevoir.
@@ -203,9 +209,11 @@ struct LeadMoves{
 //  Give "My starter" the moves of story_move_set(): what is missing comes from "Remember Moves"
 //  (the game never asks to learn a move, the Auto Story turns that off), and the best move goes
 //  to slot 1. A level of 0 is an unknown level. Nothing happens with the Gardevoir.
+//  Without remember_moves it only puts the best move that it knows in slot 1.
 LeadMoves prepare_lead_moves(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    const StoryTeam& team, uint8_t level = 0
+    const StoryTeam& team, uint8_t level = 0,
+    bool remember_moves = true
 );
 
 

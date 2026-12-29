@@ -62,10 +62,10 @@ public:
     void prepare(size_t checkpoint);
 
 private:
-    void prepare_once(size_t checkpoint);
+    void prepare_once(size_t checkpoint, bool remember_moves);
     //  True if it was needed: then the player is healed too.
     bool train(size_t checkpoint, std::optional<int>& level);
-    void set_moves(std::optional<int> level);
+    void set_moves(std::optional<int> level, bool remember_moves);
     void heal();
 
 private:
@@ -76,6 +76,7 @@ private:
     const int m_extra_levels;
 
     int m_moves_level = 0;      //  The level at which the moves were set in this run.
+    bool m_setting_moves = false;
 };
 
 

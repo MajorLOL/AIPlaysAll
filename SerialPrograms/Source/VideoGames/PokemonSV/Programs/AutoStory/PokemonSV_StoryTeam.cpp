@@ -19,6 +19,7 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonSV_AutoStoryTools.h"
 #include "PokemonSV_StoryLead.h"
@@ -57,7 +58,7 @@ const std::vector<TrainingGoal>& training_goals(){
     return goals;
 }
 
-//  At these levels each of the starters evolves.
+//  At these levels each of the starters evolves. (StoryMove::learned_at() has them too.)
 const std::vector<int> EVOLUTIONS{16, 36};
 
 }
@@ -84,10 +85,10 @@ int story_training_goal(StoryLead lead, size_t checkpoint, int extra_levels){
 
 int moves_level(StoryLead lead, const std::array<std::string, 4>& moves, int level){
     for (const StoryMove& move : story_move_set(lead)[0]){
-        if (move.level <= level){
+        if (move.can_be_known(level)){
             //  The best one belongs to the last evolution, which can come after its level.
             const bool has_it = std::find(moves.begin(), moves.end(), move.slug) != moves.end();
-            return has_it ? level : move.level - 1;
+            return has_it ? level : move.learned_at(level) - 1;
         }
     }
     return level;
@@ -96,7 +97,7 @@ int moves_level(StoryLead lead, const std::array<std::string, 4>& moves, int lev
 bool has_new_story_move(StoryLead lead, int before, int now){
     for (const std::vector<StoryMove>& slot : story_move_set(lead)){
         for (const StoryMove& move : slot){
-            if (before < move.level && move.level <= now){
+            if (!move.can_be_known(before) && move.can_be_known(now)){
                 return true;
             }
         }
@@ -122,13 +123,23 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
         return;
     }
     const size_t MAX_TRIES = 4;
+    //  A better move is worth two tries. After that it goes on with the moves that it has.
+    const size_t MAX_MOVES_FAILED = 2;
+    size_t moves_failed = 0;
     for (size_t tries = 1;; tries++){
+        AIPlaysAll::PartCounts::Go go("Get the starter ready");
+        m_setting_moves = false;
         try{
-            prepare_once(checkpoint);
+            prepare_once(checkpoint, moves_failed < MAX_MOVES_FAILED);
+            go.worked();
             AIPlaysAll::story_progress_note("");
             return;
         }catch (OperationFailedException& e){
+            go.failed(e.message());
             m_env.log("Getting the starter ready failed. " + e.message(), COLOR_RED);
+            if (m_setting_moves){
+                moves_failed++;
+            }
             if (tries >= MAX_TRIES){
                 throw;
             }
@@ -143,12 +154,14 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
     }
 }
 
-void StoryTeamKeeper::prepare_once(size_t checkpoint){
+void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
     std::optional<int> level = lead_level(m_env.program_info(), m_env.console, m_context);
     m_env.log("The first Pokemon is level " + (level ? std::to_string(*level) : std::string("?")) + ".", COLOR_BLUE);
 
     const bool trained = train(checkpoint, level);
-    set_moves(level);
+    m_setting_moves = true;
+    set_moves(level, remember_moves);
+    m_setting_moves = false;
     if (!trained){
         heal();
     }
@@ -198,14 +211,17 @@ bool StoryTeamKeeper::train(size_t checkpoint, std::optional<int>& level){
     return level_was_read;
 }
 
-void StoryTeamKeeper::set_moves(std::optional<int> level){
+void StoryTeamKeeper::set_moves(std::optional<int> level, bool remember_moves){
     //  Without a level, once per run.
     if (m_moves_level != 0 && (!level || !has_new_story_move(m_stats.m_team.lead, m_moves_level, *level))){
         return;
     }
+    if (!remember_moves){
+        m_env.log("Remembering a move failed twice. Going on with the moves that it has.", COLOR_ORANGE);
+    }
     const LeadMoves moves = prepare_lead_moves(
         m_env.program_info(), m_env.console, m_context,
-        m_stats.m_team, (uint8_t)level.value_or(0)
+        m_stats.m_team, (uint8_t)level.value_or(0), remember_moves
     );
     if (!moves.problem.empty()){
         throw_and_log<FatalProgramException>(
@@ -279,6 +295,10 @@ public:
             if (!has_new_story_move(lead, 0, 5) || !has_new_story_move(lead, 35, 38) || has_new_story_move(lead, 60, 100) || has_new_story_move(lead, 36, 36)){
                 return std::string("When there is a new move.");
             }
+        }
+        //  Fuecoco learns Bite at 12 and no Lick; Crocalor learns Incinerate at 17.
+        if (has_new_story_move(StoryLead::SKELEDIRGE, 7, 11) || !has_new_story_move(StoryLead::SKELEDIRGE, 11, 12) || !has_new_story_move(StoryLead::SKELEDIRGE, 16, 17)){
+            return std::string("The moves of the forms before the last one.");
         }
         return !has_new_story_move(StoryLead::GARDEVOIR, 0, 100);
     }
