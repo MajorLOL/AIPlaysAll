@@ -3516,7 +3516,9 @@ private:
         kit.p.restore();
         //  Live or not.
         const bool live = is_live(m_live);
-        QString words = live ? T("Live %1").arg(short_time(m_live.live_ms)) : m_live.state == DirectStream::State::STARTING ? T("Starting...") : T("Not live yet");
+        const InstanceInfo* other = live ? nullptr : canvas.live_elsewhere();
+        QString words = live ? T("Live %1").arg(short_time(m_live.live_ms)) : m_live.state == DirectStream::State::STARTING ? T("Starting...")
+            : other != nullptr ? T("Live on %1").arg(instance_name_text(*other)) : T("Not live yet");
         const double w = text_width(ui_font(15, 600), words) + 24;
         const QRectF pill(game.right() - w - 12, game.top() + 12, w, 30);
         kit.box(pill, 9, live ? NEW_LIVE : QColor(0x2a, 0x2e, 0x36));
@@ -5577,7 +5579,11 @@ void Canvas::refresh_consoles(double dt){
     m_consoles_wait = 0;
     std::vector<InstanceInfo> fresh;
     if (m_test_mode){
-        fresh = sample_consoles();
+        //  (A test may have consoles of its own.)
+        fresh = m_request.instance_list ? m_request.instance_list() : fresh;
+        if (fresh.empty()){
+            fresh = sample_consoles();
+        }
         for (size_t c = 0; c < fresh.size(); c++){
             if (fresh[c].state == "running"){
                 fresh[c].picture = game_picture(play_title(fresh[c].title).game).toImage();
@@ -5623,6 +5629,20 @@ const QPixmap& Canvas::installation_picture(size_t index) const{
     static const QPixmap NONE;
     return index < m_console_pictures.size() ? m_console_pictures[index] : NONE;
 }
+const InstanceInfo* Canvas::live_elsewhere() const{
+    if (m_app.stream_state){
+        const StreamButtonState own = m_app.stream_state();
+        if (own.live_since > 0 || own.look == StreamButtonState::Look::LIVE || own.look == StreamButtonState::Look::BUSY){
+            return nullptr;
+        }
+    }
+    for (const InstanceInfo& info : m_consoles){
+        if (info.id != own_id() && info.running && play_number(info, "live_since", 0) > 0){
+            return &info;
+        }
+    }
+    return nullptr;
+}
 QString Canvas::own_id() const{
     return m_request.overview ? QString() : m_test_mode ? QString("1") : QString::fromStdString(current_instance());
 }
@@ -5649,6 +5669,10 @@ QJsonObject Canvas::play_report(const PlayNow& now) const{
     }
     if (!m_known_card.isEmpty()){
         out["card"] = m_known_card;
+    }
+    const qint64 live = m_app.stream_state ? m_app.stream_state().live_since : 0;
+    if (live > 0){
+        out["live_since"] = (double)live;
     }
     if (!m_resume_game.isEmpty()){
         out["resume_game"] = m_resume_game;
@@ -6057,11 +6081,17 @@ void Canvas::paint_side(QPainter& painter){
         kit.text(words, r.left() + 46, r.center().y(), 16, 600, enabled ? s.tx : s.dim, Qt::AlignLeft, r.width() - 56);
         kit.focus(id, r, 13);
     };
-    if ((m_app.stream_state && m_app.stream_pressed) || m_test_mode){
-        const StreamButtonState state = m_app.stream_state ? m_app.stream_state() : StreamButtonState();
+    //  One stream, of one of the consoles: each of them shows it, and goes to it.
+    const InstanceInfo* elsewhere = live_elsewhere();
+    if ((m_app.stream_state && m_app.stream_pressed) || elsewhere != nullptr || m_test_mode){
+        StreamButtonState state = m_app.stream_state ? m_app.stream_state() : StreamButtonState();
+        if (elsewhere != nullptr){
+            state.look = StreamButtonState::Look::LIVE;
+            state.text = T("Live %1").arg(short_time(QDateTime::currentMSecsSinceEpoch() - (qint64)play_number(*elsewhere, "live_since", 0)));
+        }
         const bool live = state.look == StreamButtonState::Look::LIVE;
         low("app:stream", QRectF(12, 730, 244, 46), "live", state.text.isEmpty() ? T("Start stream") : state.text, live,
-            live ? NEW_LIVE : state.look == StreamButtonState::Look::PROBLEM ? NEW_WARN : s.mut, m_app_mode || m_test_mode);
+            live ? NEW_LIVE : state.look == StreamButtonState::Look::PROBLEM ? NEW_WARN : s.mut, m_app_mode || elsewhere != nullptr || m_test_mode);
     }
     const QString newer = m_app.update_build ? m_app.update_build() : QString();
     low("arm:settings", QRectF(12, 782, 244, 46), "gear", T("Settings"), at == "settings", newer.isEmpty() ? s.mut : NEW_BLUE, true);

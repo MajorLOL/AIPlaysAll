@@ -1418,6 +1418,10 @@ void MainWindow::make_app_view(bool test){
                 out.text = AIPlaysAll::tr_ui("Start stream");
                 break;
             }
+            //  (Also while it connects again.)
+            if (direct.state == Direct::LIVE || direct.state == Direct::RECONNECTING){
+                out.live_since = QDateTime::currentMSecsSinceEpoch() - direct.live_ms;
+            }
             return out;
         };
         //  A newer build that the checks found (at the start and every
