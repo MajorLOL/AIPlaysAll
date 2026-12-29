@@ -15,6 +15,7 @@
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -38,6 +39,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Panel.h"
+#include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_UpdateDialog.h"
@@ -131,6 +133,37 @@ bool g_update_started = false;
 //  check at the start looked, so a window that stayed open for hours never
 //  heard of the builds that came out meanwhile.
 std::optional<UpdateResult> g_newer;
+//  What the last check found, for the page with the settings: also a build
+//  that was skipped.
+std::optional<UpdateResult> g_found;
+UpdateLook::State g_look = UpdateLook::State::NOT_YET;
+QElapsedTimer g_looked;             //  since that check
+QPointer<QObject> g_looking;        //  the check that runs now
+constexpr qint64 LOOK_AGAIN_MS = 60 * 1000;
+
+void note_look(const UpdateResult& result){
+    g_looked.start();
+    switch (result.state){
+    case UpdateState::FAILED:
+        //  (A newer build that was found before is still there.)
+        g_look = g_found ? UpdateLook::State::NEWER : UpdateLook::State::FAILED;
+        return;
+    case UpdateState::NEWER_AVAILABLE:
+        g_found = result;
+        g_look = UpdateLook::State::NEWER;
+        return;
+    case UpdateState::LOCAL_BUILD:
+        g_look = UpdateLook::State::OWN_BUILD;
+        break;
+    case UpdateState::NO_BUILDS:
+    case UpdateState::UP_TO_DATE:
+    case UpdateState::NEWER_THAN_PUBLISHED:
+        g_look = UpdateLook::State::NEWEST;
+        break;
+    }
+    g_found.reset();
+}
+
 //  The newest build that was written to the log as out, so the check every
 //  half hour does not say it again.
 int g_logged_newer = 0;
@@ -687,24 +720,43 @@ void show_whats_new(QWidget* window, const QString& text, const UpdateResult& ne
 }
 
 
-//  Asks GitHub whether a newer build is out, in the background. "at_start":
+//  Asks GitHub whether a newer build is out, in the background. AT_START:
 //  the check a while after the window is up, that opens the update in the
-//  panel; later checks (every half hour) only put it in the top bar, so a
-//  program that runs is not covered or stopped.
-static void check_for_newer(QPointer<QWidget> pointer, const QString& project_url, const QString& build, bool at_start){
+//  panel; later checks (every half hour, and the page with the settings) only
+//  put it in the top bar, so a program that runs is not covered or stopped.
+enum class Asked{
+    AT_START,
+    WATCH,
+    SETTINGS,
+};
+static void check_for_newer(
+    QPointer<QWidget> pointer, const QString& project_url, const QString& build, Asked asked,
+    HttpTransport* transport = nullptr
+){
     if (pointer == nullptr){
         return;
     }
     DownloadHolder* holder = new DownloadHolder(pointer);
-    holder->transport = make_network_transport();
-    holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, build, update_channel());
+    if (transport == nullptr){
+        holder->transport = make_network_transport();
+        transport = holder->transport.get();
+    }
+    holder->check = std::make_unique<UpdateCheck>(*transport, project_url, build, update_channel());
     QPointer<QObject> holder_pointer(holder);
-    holder->check->start([pointer, holder_pointer, at_start](const UpdateResult& result){
+    g_looking = holder;
+    holder->check->start([pointer, holder_pointer, asked](const UpdateResult& result){
         //  Not here: this runs inside the connection.
         if (holder_pointer != nullptr){
             holder_pointer->deleteLater();
         }
-        const char* when = at_start ? "the check at the start" : "the check of every half hour";
+        if (g_looking == holder_pointer){
+            g_looking.clear();
+        }
+        note_look(result);
+        const bool at_start = asked == Asked::AT_START;
+        //  (Discord hears it from installation 1.)
+        const bool announce = asked != Asked::SETTINGS || is_main_instance();
+        const char* when = at_start ? "the check at the start" : asked == Asked::WATCH ? "the check of every half hour" : "the check of the settings";
         if (result.state == UpdateState::FAILED){
             log_line(std::string(when) + " failed: " + result.error.toStdString());
             return;
@@ -714,8 +766,10 @@ static void check_for_newer(QPointer<QWidget> pointer, const QString& project_ur
             g_newer.reset();
             //  The newest build may be this one, installed before the start:
             //  Discord has not heard of it yet.
-            announce_on_discord(result);
-            if (at_start){
+            if (announce){
+                announce_on_discord(result);
+            }
+            if (asked != Asked::WATCH){
                 log_line(std::string(when) + " found nothing newer (" + channel_name(result.channel) + " builds).");
             }
             return;
@@ -730,7 +784,9 @@ static void check_for_newer(QPointer<QWidget> pointer, const QString& project_ur
             return;
         }
         g_newer = result;
-        announce_on_discord(result);
+        if (announce){
+            announce_on_discord(result);
+        }
         if (result.latest.build != g_logged_newer){
             g_logged_newer = result.latest.build;
             log_line(
@@ -902,7 +958,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     if (!g_checked_before_start){
         QTimer::singleShot(5000, window, [pointer, project_url, build]{
             if (pointer != nullptr && update_check_at_start()){
-                check_for_newer(pointer, project_url, build, true);
+                check_for_newer(pointer, project_url, build, Asked::AT_START);
             }
         });
     }
@@ -915,7 +971,7 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     watch->setInterval(WATCH_MINUTES * 60 * 1000);
     QObject::connect(watch, &QTimer::timeout, window, [pointer, project_url, build]{
         if (pointer != nullptr && update_check_at_start()){
-            check_for_newer(pointer, project_url, build, false);
+            check_for_newer(pointer, project_url, build, Asked::WATCH);
         }
     });
     watch->start();
@@ -929,15 +985,21 @@ QString newer_build(){
     return version_text(g_newer->latest.build);
 }
 
+//  What a button offers: the build of the top bar, else one that was skipped.
+static const UpdateResult* offered(){
+    return g_newer ? &*g_newer : g_found ? &*g_found : nullptr;
+}
+
 QString newer_build_tip(){
-    if (!g_newer){
+    const UpdateResult* offer = offered();
+    if (offer == nullptr){
         return QString();
     }
     QStringList lines;
-    lines << tr_ui("Build %1 is out.").arg(newer_build());
+    lines << tr_ui("Build %1 is out.").arg(version_text(offer->latest.build));
     //  The newest build first: its first points (at most 4 over all).
     int left = 4;
-    for (const ReleaseNotes& notes : g_newer->news){
+    for (const ReleaseNotes& notes : offer->news){
         for (const QString& item : notes.items){
             if (left-- <= 0){
                 break;
@@ -953,11 +1015,44 @@ QString newer_build_tip(){
 }
 
 void show_newer_build(QWidget* window){
-    if (!g_newer || window == nullptr){
+    const UpdateResult* offer = offered();
+    if (offer == nullptr || window == nullptr){
         return;
     }
-    log_line("build " + newer_build().toStdString() + " is offered (the top bar).");
-    show_update_dialog(window, *g_newer, true);
+    log_line("build " + version_text(offer->latest.build).toStdString() + " is offered (a button of the window).");
+    show_update_dialog(window, *offer, true);
+}
+
+
+void look_for_update(
+    QWidget* window, const QString& project_url, const QString& build, bool pressed,
+    HttpTransport* transport
+){
+    if (window == nullptr || (transport == nullptr && is_test_run()) || g_looking != nullptr){
+        return;
+    }
+    if (build_of_this_program(build) == 0){
+        g_look = UpdateLook::State::OWN_BUILD;
+        return;
+    }
+    const bool known = g_look == UpdateLook::State::NEWEST || g_look == UpdateLook::State::NEWER;
+    if (!pressed && known && g_looked.isValid() && g_looked.elapsed() < LOOK_AGAIN_MS){
+        return;
+    }
+    check_for_newer(window, project_url, build, Asked::SETTINGS, transport);
+}
+
+UpdateLook update_look(){
+    UpdateLook out;
+    out.state = g_look;
+    if (g_found){
+        out.state = UpdateLook::State::NEWER;
+        out.build = version_text(g_found->latest.build);
+        out.skipped = !g_newer;
+    }else if (g_looking != nullptr){
+        out.state = UpdateLook::State::LOOKING;
+    }
+    return out;
 }
 
 
@@ -988,6 +1083,7 @@ bool update_before_start(const QString& project_url, const QString& build){
         log_line("the check before the start got no answer within 4 s: the start goes on.");
         return false;
     }
+    note_look(result);
     if (result.state == UpdateState::FAILED){
         log_line("the check before the start failed: " + result.error.toStdString());
         return false;

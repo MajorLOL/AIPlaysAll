@@ -1453,6 +1453,15 @@ void MainWindow::make_app_view(bool test){
         actions.update_tip = []{
             return AIPlaysAll::newer_build_tip();
         };
+        actions.look_for_update = [this, test](bool pressed){
+            if (!test){
+                const AIPlaysAll::AboutInfo info = about_info();
+                AIPlaysAll::look_for_update(this, info.project_url, info.build, pressed);
+            }
+        };
+        actions.update_look = []{
+            return AIPlaysAll::update_look();
+        };
         actions.stream_pressed = [this]{
             //  AIPlaysAll streams to Twitch itself (panel Twitch).
             if (AIPlaysAll::DirectStream::running()){

@@ -18,6 +18,10 @@
  *  0.3.0.89", newer_build()); a click opens this window in the panel. Nothing
  *  opens over a program on its own, and nothing is stopped until Install.
  *
+ *  The page with the settings asks when it opens, in every installation
+ *  (look_for_update()): until 29 December 2026 only installation 1 asked, and
+ *  the page of the others always said that this is the newest build.
+ *
  *  After an update (by the program, or a newer build unpacked by hand), the
  *  first start shows once what is new in the builds since the one that ran
  *  before (the "What's new" of their releases), so testers see what it fixes.
@@ -49,6 +53,9 @@ UpdateChannel update_channel();             //  As chosen; else the stable build
 void set_update_channel(UpdateChannel channel);
 QString skipped_update();                   //  "0.2.0.12": not offered at the start.
 void set_skipped_update(const QString& build);
+
+
+struct UpdateLook;       //  AIPlaysAll_Setup.h
 
 
 //  Where this program is, and how to start it again.
@@ -84,11 +91,23 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
 //  The newer build that a check found and that is not installed or skipped
 //  ("0.3.0.89"), for the top bar; empty when there is none.
 QString newer_build();
-//  Offers it in the panel of "window" (the button of the top bar).
+//  Offers it in the panel of "window" (the button of the top bar, or of the
+//  page with the settings: there also a build that was skipped).
 void show_newer_build(QWidget* window);
 //  The tool tip of that button: the build, the first points of what is new
 //  in it, and that nothing installs by itself. Empty when there is none.
 QString newer_build_tip();
+
+//  Asks GitHub now whether a newer build is out, for the page with the
+//  settings, in any installation. Not again within a minute, unless its
+//  button was "pressed" or there was no answer. "transport": only for the
+//  tests, which ask nothing without one.
+void look_for_update(
+    QWidget* window, const QString& project_url, const QString& build, bool pressed,
+    Assistant::HttpTransport* transport = nullptr
+);
+//  What the last check of this installation found.
+UpdateLook update_look();
 
 //  Before the intro and the setup, in installation 1: asks GitHub (at most a
 //  few seconds) whether a newer build is out, and offers it in a window of its
