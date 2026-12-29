@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -20,6 +21,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "PokemonRSE_AutoStoryFight.h"
@@ -1893,6 +1895,7 @@ public:
         const WallClock start = current_time();
         m_change = start;
         m_nothing_since = start;
+        m_notes.start();
         while (!m_over){
             VideoSnapshot snap = snapshot();
             const ImageViewRGB32 frame = *snap.frame;
@@ -1978,6 +1981,10 @@ public:
             m_own_hp = 0;
         }
         m_report.hp_left = std::max(0., m_own_hp);
+        m_report.hp_lost = m_notes.lost();
+        if (m_report.end == StoryBattleEnd::RAN){
+            tell_stream(AIPlaysAll::FightTalk::Kind::LEFT);
+        }
         m_report.low_pp = low_on_damage_pp(m_memory);
         m_report.levels_gained = m_levels_gained;
         m_report.level_read = m_level_checked && m_memory.doubtful_level == 0;
@@ -2012,7 +2019,27 @@ private:
         if (own >= 0){
             m_own_hp = own;
             m_empty_bar = own == 0 ? m_empty_bar + 1 : 0;
+            m_notes.own_hp(own, m_screen == Screen::ACTION_MENU || m_screen == Screen::MOVE_LIST);
         }
+    }
+
+    //  For the commentator of the stream, who talks through the fight
+    //  (AIPlaysAll_FightTalk.h).
+    void tell_stream(AIPlaysAll::FightTalk::Kind kind){
+        using AIPlaysAll::FightTalk::Kind;
+        if (m_watch || (kind == Kind::BEGINS && m_told_start)){
+            return;
+        }
+        m_told_start |= kind == Kind::BEGINS;
+        AIPlaysAll::FightTalk::Moment moment;
+        moment.kind = kind;
+        moment.wild = !m_trainer;
+        moment.label = m_settings.label;
+        moment.foe = m_notes.foe_out();
+        if (kind == Kind::TURN){
+            moment.turn = m_notes.turn();
+        }
+        AIPlaysAll::Commentary::fight_talk(std::move(moment));
     }
 
     //  ------------------------------------------------------------- the text
@@ -2057,12 +2084,15 @@ private:
         case Kind::WILD_APPEARED:
             m_report.wild = true;
             new_foe(m_message.name);
+            tell_stream(AIPlaysAll::FightTalk::Kind::BEGINS);
             break;
         case Kind::TRAINER:
             m_trainer = true;
+            tell_stream(AIPlaysAll::FightTalk::Kind::BEGINS);
             break;
         case Kind::SENT_OUT:
             m_trainer = true;
+            tell_stream(AIPlaysAll::FightTalk::Kind::BEGINS);
             new_foe(m_message.name);
             break;
         case Kind::TRAINER_NO_RUN:
@@ -2132,6 +2162,9 @@ private:
                 log("Down: " + (m_foe_name.empty() ? std::string("the foe") : m_foe_name) + ".", COLOR_BLUE);
                 if (!m_foe_down && !m_foe_name.empty()){
                     m_report.fainted.emplace_back(m_foe_name);
+                }
+                if (m_notes.foe_down() && m_trainer){
+                    tell_stream(AIPlaysAll::FightTalk::Kind::FOE_DOWN);
                 }
                 m_foe_down = true;
             }
@@ -2234,12 +2267,14 @@ private:
         std::fill(std::begin(m_hit), std::end(m_hit), 0.);
         if (!name.empty()){
             m_report.foes.emplace_back(name);
+            m_notes.foe(name);
         }
     }
     //  The move that was picked last did not happen: no turn went by.
     void no_turn(){
         if (m_moved && !m_report.moves.empty()){
             m_report.moves.pop_back();
+            m_notes.no_move();
         }
         m_moved = false;
     }
@@ -2402,6 +2437,10 @@ private:
         }
         if (foe_hp >= 0){
             m_foe_hp = foe_hp;
+        }
+        if (!m_foe_down){
+            m_notes.foe(m_foe_name);
+            m_notes.foe_hp(foe_hp);
         }
         if (m_refused != 0 && m_moved && --m_refused_turns <= 0){
             m_refused = 0;
@@ -2704,6 +2743,8 @@ private:
             m_hp_before = m_foe_hp;
             m_moved = true;
             m_report.moves.emplace_back(m_memory.moves[slot]);
+            m_notes.move(m_memory.moves[slot]);
+            tell_stream(AIPlaysAll::FightTalk::Kind::TURN);
             m_used = false;
             m_missed = false;
             m_held_back = false;
@@ -2774,6 +2815,8 @@ private:
     std::string m_name_read;        //  the lead's name, in its health box
     int m_name_looks = 0;
     StoryBattleReport m_report;
+    AIPlaysAll::FightRecap::FightNotes m_notes;
+    bool m_told_start = false;
 
     Screen m_screen = Screen::OTHER;
     WallClock m_screen_since;       //  or since the last answer
@@ -2923,6 +2966,35 @@ StoryBattleReport run_story_battle(
     const std::function<void(int level)>& level_changed
 ){
     return StoryBattle(console, context, settings, memory, level_changed).run();
+}
+AIPlaysAll::FightRecap::Fight fight_of(
+    const StoryBattleReport& report, const std::string& where, const std::string& starter
+){
+    using AIPlaysAll::FightRecap::End;
+    AIPlaysAll::FightRecap::FightNotes notes;
+    notes.start();
+    std::vector<std::string> fainted = report.fainted;
+    const std::string lead = starter.empty()
+        ? report.lead : std::string(StoryFight::lead_species_name(starter, report.level));
+    for (const std::string& foe : report.foes){
+        notes.foe(foe);
+        const auto iter = std::find(fainted.begin(), fainted.end(), foe);
+        if (iter != fainted.end()){
+            fainted.erase(iter);
+            notes.foe_down();
+            notes.own(lead);
+        }
+    }
+    for (const std::string& move : report.moves){
+        notes.move(move);
+    }
+    //  (Won only if a foe was seen to faint: the end alone is not told.)
+    const End end = report.end == StoryBattleEnd::LOST ? End::LOST
+        : report.end == StoryBattleEnd::WON && !report.fainted.empty() ? End::WON : End::NONE;
+    AIPlaysAll::FightRecap::Fight fight = notes.finish(end, report.wild, where);
+    fight.hp = report.hp_left;
+    fight.lost = report.hp_lost;
+    return fight;
 }
 StoryLearnEnd run_story_learn(
     ConsoleHandle& console, ProControllerContext& context,

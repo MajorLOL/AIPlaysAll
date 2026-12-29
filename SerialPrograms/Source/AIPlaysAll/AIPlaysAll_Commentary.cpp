@@ -96,6 +96,10 @@ const size_t FIGHT_LINE_MOST = 260;
 const int64_t ANSWER_EVERY_VIEWER_MS = 60000;
 //  How often the commentator looks whether it is time for small talk.
 const int64_t TICK_MS = 1000;
+//  ... and while a line about a fight waits for the voice.
+const int64_t TALK_TICK_MS = 100;
+//  No try to talk through a fight for this long after the voice did not work.
+const int64_t VOICE_FAILED_MS = 5 * 60 * 1000;
 
 std::string lower(std::string text){
     for (char& c : text){
@@ -600,8 +604,41 @@ public:
     }
 
     void fight_over(const FightRecap::Fight& fight){
-        std::lock_guard<std::mutex> lg(m_lock);
-        m_fights.over(fight);
+        bool card;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_fights.over(fight);
+            card = m_fights.waits_for(fight.ended);
+        }
+        //  Every other one is only heard, and at once: the next one may come
+        //  in a moment.
+        if (!card && fight.end != FightRecap::End::NONE && Twitch::global_twitch_settings().COMMENTARY_FIGHTS){
+            FightTalk::Moment moment;
+            moment.kind = FightTalk::Kind::OVER;
+            moment.wild = fight.wild;
+            moment.fight = fight;
+            fight_talk(std::move(moment));
+        }
+    }
+
+    void fight_talk(FightTalk::Moment moment){
+        const Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        if (!settings.COMMENTARY || !settings.COMMENTARY_VOICE || !settings.COMMENTARY_FIGHT_TALK || !audience()){
+            return;
+        }
+        moment.when = now_ms();
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (m_stopping){
+                return;
+            }
+            if (!m_thread.joinable()){
+                m_thread = std::thread([this]{ run(); });
+            }
+            m_talk.add(moment);
+            m_talk_new = true;
+        }
+        m_cv.notify_all();
     }
 
     void detour_thought(const std::string& text){
@@ -849,15 +886,21 @@ private:
     }
 
     void run(){
+        int64_t ticked = 0;
         while (true){
             Waiting next;
             bool have = false;
             {
                 std::unique_lock<std::mutex> lg(m_lock);
-                m_cv.wait_for(lg, std::chrono::milliseconds(TICK_MS), [this]{ return m_stopping || !m_waiting.empty(); });
+                //  (What is to be said of a fight waits for the voice.)
+                m_cv.wait_for(
+                    lg, std::chrono::milliseconds(m_talk.waiting() ? TALK_TICK_MS : TICK_MS),
+                    [this]{ return m_stopping || !m_waiting.empty() || m_talk_new; }
+                );
                 if (m_stopping){
                     return;
                 }
+                m_talk_new = false;
                 if (!m_waiting.empty()){
                     next = std::move(m_waiting.front());
                     m_waiting.pop_front();
@@ -865,14 +908,53 @@ private:
                 }
             }
             try{
+                //  (The fight first: that is made in a moment, and it is about
+                //  now. A line of the AI's can take seconds.)
+                talk();
                 if (have){
                     handle(next);
                 }
-                tick();
+                const int64_t now = now_ms();
+                if (have || now - ticked >= TICK_MS || now < ticked){
+                    ticked = now;
+                    tick();
+                }
             }catch (...){
                 //  (A cancelled request as the program closes.)
             }
         }
+    }
+
+    //  What happens in the fight, as soon as the voice is free.
+    void talk(){
+        FightTalk::Moment moment;
+        const int64_t voice = voice_left_ms();
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (!m_talk.take(moment, now_ms(), voice)){
+                return;
+            }
+        }
+        const Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        if (!settings.COMMENTARY || !settings.COMMENTARY_FIGHT_TALK || !audience()){
+            return;
+        }
+        const std::string line = m_words.line(moment);
+        if (line.empty() || !recap_allowed(line, Twitch::word_list(settings.BLOCKED_WORDS))){
+            return;
+        }
+        if (say_aloud(line, true)){
+            global_logger_tagged().log("Commentary (the fight): " + line, COLOR_BLUE);
+        }
+    }
+
+    //  How long the voice still talks with what it has.
+    int64_t voice_left_ms(){
+        std::lock_guard<std::mutex> lg(m_voice_lock);
+        if (now_ms() - m_voice_taken > VOICE_UNTAKEN_MS){
+            return 0;
+        }
+        return (int64_t)(m_voice.size() * 1000 / VOICE_RATE);
     }
 
     //  Between events: the welcome of the names gathered, a line at a new
@@ -1303,23 +1385,32 @@ private:
 
     //  The line in the sound of the stream, if the option is on. It waits until
     //  the voice has made the sound (not until the stream has played it). Only
-    //  on the commentator's own thread.
-    void say_aloud(const std::string& line){
+    //  on the commentator's own thread. "often": not a line in the log about
+    //  the voice each time. False: not said.
+    bool say_aloud(const std::string& line, bool often = false){
         if (!Twitch::global_twitch_settings().COMMENTARY_VOICE || !DirectStream::running()){
-            return;
+            return false;
+        }
+        //  Not one after the other in the log of a computer without a voice.
+        if (often && m_voice_failed > 0 && now_ms() - m_voice_failed < VOICE_FAILED_MS){
+            return false;
         }
         Spoken spoken;
         std::string error;
         if (!speak(spoken_line(line), spoken, error)){
+            m_voice_failed = now_ms();
             global_logger_tagged().log("Commentary: not spoken: " + error, COLOR_ORANGE);
-            return;
+            return false;
         }
+        m_voice_failed = 0;
         const std::vector<float>& samples = spoken.samples;
-        global_logger_tagged().log(
-            "Commentary: said in the sound of the stream, " +
-            tostr_fixed((double)samples.size() / VOICE_RATE, 1) + " seconds, by: " + spoken.voice,
-            COLOR_GRAY
-        );
+        if (!often){
+            global_logger_tagged().log(
+                "Commentary: said in the sound of the stream, " +
+                tostr_fixed((double)samples.size() / VOICE_RATE, 1) + " seconds, by: " + spoken.voice,
+                COLOR_GRAY
+            );
+        }
         if (!spoken.english && !m_told_voice){
             m_told_voice = true;
             global_logger_tagged().log(
@@ -1342,6 +1433,7 @@ private:
         }
         //  The stream takes from now on.
         m_voice_taken = now_ms();
+        return true;
     }
 
     //  One line of Claude's, or empty. "viewers": a viewer started it. "cost":
@@ -1451,6 +1543,7 @@ private:
     HourLimit m_answer_hours;
     HourLimit m_fight_hours;
     size_t m_variant = 0;
+    FightTalk::Words m_words{(uint32_t)now_ms()};
     int64_t m_last_line_when = 0;
     int64_t m_quiet_since = 0;
     int m_chapter = 0;
@@ -1473,6 +1566,8 @@ private:
     int64_t m_next_goal_when = 0;
     //  (Under m_lock.)
     FightsToTell m_fights;
+    FightTalk::Pace m_talk;
+    bool m_talk_new = false;
     RunTally m_tally;
     Prediction m_prediction;
     std::map<std::string, int64_t> m_points;
@@ -1528,6 +1623,7 @@ private:
     std::deque<float> m_voice;
     int64_t m_voice_taken = 0;
     bool m_told_voice = false;      //  (the commentator's thread)
+    int64_t m_voice_failed = 0;     //  (the same)
     double m_level = 0;
     int64_t m_level_when = 0;
 };
@@ -1574,6 +1670,11 @@ void comment_on(Event event, const std::string& what){
     }catch (...){}
 }
 
+void fight_talk(FightTalk::Moment moment){
+    try{
+        Commentator::instance().fight_talk(std::move(moment));
+    }catch (...){}
+}
 void fight_over(const FightRecap::Fight& fight){
     try{
         Commentator::instance().fight_over(fight);
@@ -2364,6 +2465,7 @@ std::string commentary_test_failures(){
 
     //  The overview of the last fight.
     failures += FightRecap::fight_recap_test_failures();
+    failures += FightTalk::fight_talk_test_failures();
     {
         using FightRecap::End;
         const auto one = [](End end, bool wild, const char* label, int64_t ended){

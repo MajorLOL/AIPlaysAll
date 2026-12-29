@@ -209,6 +209,8 @@ public:
     BooleanCheckBoxOption COMMENTARY_PREDICTIONS;
     SimpleIntegerOption<uint16_t> COMMENTARY_SUMMARY_MINUTES;
     BooleanCheckBoxOption COMMENTARY_FIGHTS;
+    //  Talking through a fight while it goes on (AIPlaysAll_FightTalk.h).
+    BooleanCheckBoxOption COMMENTARY_FIGHT_TALK;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();

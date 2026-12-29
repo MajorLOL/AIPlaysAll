@@ -784,6 +784,14 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , COMMENTARY_FIGHT_TALK(
+        "<b>Talk Through the Fights (experimental):</b><br>With \"Speak the commentary\" on: the commentator says "
+        "that a battle comes, which move is next, how much HP it cost, and with \"Fight Recaps\" how it went, "
+        "also after every wild one. Only spoken: not on the picture and not in the chat. For the Auto Story of "
+        "FireRed/LeafGreen and Emerald, and the Level Trainer of Ruby/Sapphire/Emerald.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -824,6 +832,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_PREDICTIONS);
     PA_ADD_OPTION(COMMENTARY_SUMMARY_MINUTES);
     PA_ADD_OPTION(COMMENTARY_FIGHTS);
+    PA_ADD_OPTION(COMMENTARY_FIGHT_TALK);
 }
 
 namespace{

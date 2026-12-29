@@ -919,6 +919,13 @@ void tell_fight(
         end = End::WON;
     }
     if (end == End::NONE){
+        if (result == StoryBattleResult::RAN && memory.menu_seen && kind != StoryBattleKind::TRAINER){
+            AIPlaysAll::FightTalk::Moment left;
+            left.kind = AIPlaysAll::FightTalk::Kind::LEFT;
+            left.wild = true;
+            left.foe = memory.fight.foe_out();
+            AIPlaysAll::Commentary::fight_talk(std::move(left));
+        }
         return;
     }
     AIPlaysAll::FightRecap::Fight fight = memory.fight.finish(end, kind != StoryBattleKind::TRAINER, where);
@@ -930,6 +937,10 @@ void tell_fight(
             if (slug == info.slug){
                 fight.caught = AIPlaysAll::FightRecap::plain_name(info.name);
             }
+        }
+        if (fight.lost < 0){
+            //  (auto_catch() does not read it on the way.)
+            fight.hp = -1;
         }
         fight.shiny = memory.shiny;
         fight.big = fight.big || rt.battle.catch_legendary;
@@ -948,6 +959,14 @@ StoryBattleResult story_battle(
     if (kind != StoryBattleKind::TRAINER){
         //  The avatar on the stream jumps (AIPlaysAll_Commentary.h).
         AIPlaysAll::Commentary::startle();
+    }
+    {
+        //  And the commentator says that it comes.
+        AIPlaysAll::FightTalk::Moment begins;
+        begins.kind = AIPlaysAll::FightTalk::Kind::BEGINS;
+        begins.wild = kind != StoryBattleKind::TRAINER;
+        begins.label = where;
+        AIPlaysAll::Commentary::fight_talk(std::move(begins));
     }
     rt.whited_out = false;
     rt.battle.shiny_watch = rt.shiny_watch.get();
