@@ -1543,10 +1543,11 @@ private:
                     PokemonGo::Teams::read_leagues(bot);
                     c = bot.load_collection();
                 }
-                if (!PokemonGo::Teams::away_again(c, bot.now_text()).isEmpty()){
-                    bot.save_collection(c);
-                }
+                const bool back = !PokemonGo::Teams::away_again(c, bot.now_text()).isEmpty();
                 bot.make_teams(c);
+                if (back){
+                    bot.save_collection(c);             //  (after the teams: when these cannot be made it is tried again)
+                }
                 const QJsonObject t = bot.load_teams();
                 bot.write_battle_team(t);
                 const QJsonObject all = t.value("teams").toObject();

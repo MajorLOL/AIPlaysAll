@@ -2086,11 +2086,11 @@ std::optional<std::vector<PartyWant>> teams_without(Host& host, const std::pair<
 }   //  namespace
 
 QString away_again(QJsonObject& collection, const QString& now){
-    const auto age_of = [&](const QJsonValue& since){       //  s; AWAY_FOR for a time that says nothing or is still to come
+    const auto age_of = [&](const QJsonValue& since){       //  s; a time that says nothing or is still to come is the oldest
         const auto time_of = [](const QString& text){ return QDateTime::fromString(text, "yyyy-MM-dd HH:mm"); };
         const QDateTime then = time_of(since.toString());
         const double age = then.isValid() ? (double)then.secsTo(time_of(now)) : -1;
-        return age < 0 ? AWAY_FOR : age;
+        return age < 0 ? 1e18 : age;
     };
     if (age_of(collection.value("away_again")) < AWAY_FOR){
         return QString();
@@ -2218,7 +2218,7 @@ std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Na
     return out;
 }
 
-std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready){
+std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready, QStringList* too_few){
     std::vector<PartyWant> out;
     for (const QString& title : team_titles(teams)){
         const int cap = Nav::section_cap(title);
@@ -2238,7 +2238,10 @@ std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::
             continue;
         }
         if (std::any_of(team.begin(), team.begin() + 3, [](const QJsonValue& v){ return Collection::is_away(v.toObject().value("mon").toObject()); })){
-            continue;                                   //  (a team to build up, for want of three that can fight now)
+            if (too_few != nullptr){                    //  (a team to build up, for want of three that can fight now)
+                too_few->append(name);
+            }
+            continue;
         }
         PartyWant want{name, title, {}};
         QStringList weak;
@@ -2271,7 +2274,11 @@ bool parties_due(Host& host){
 
 int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat, const Stop& stop){
     QStringList not_ready;
-    std::vector<PartyWant> want = party_wanted(teams, host.table(), &not_ready);
+    QStringList too_few;
+    std::vector<PartyWant> want = party_wanted(teams, host.table(), &not_ready, &too_few);
+    for (const QString& where : too_few){
+        host.log(QString("party: %1: fewer than three Pokémon can fight there now (the others have no HP left and need a Revive, or are away) - no party").arg(where));
+    }
     for (const QString& who : not_ready){
         host.log(QString("party: no party for %1 - first evolve and power them up (until then the battles are fought with the party of the game)").arg(who));
     }
@@ -2616,12 +2623,6 @@ bool teams_refresh(Host& host, const Stop& stop){
         make_league_tags(host, leagues);
     }
     const bool first = c.value("mons").toArray().isEmpty();
-    c = host.load_collection();
-    const QString back = away_again(c, host.now_text());
-    if (!back.isEmpty()){
-        host.log(QString("teams: %1 could not fight, and is tried again").arg(back));
-        host.save_collection(c);
-    }
     if (!stopped()){
         scan_collection(host, std::nullopt, first ? QString() : QString("age0-7"), stop);
     }
@@ -2631,7 +2632,15 @@ bool teams_refresh(Host& host, const Stop& stop){
         }
         scan_collection(host, std::nullopt, QString(), stop, QString::fromLatin1(flag));
     }
-    host.make_teams(host.load_collection());
+    c = host.load_collection();
+    const QString back = away_again(c, host.now_text());
+    if (!back.isEmpty()){
+        host.log(QString("teams: %1 could not fight, and is tried again").arg(back));
+    }
+    host.make_teams(c);
+    if (!back.isEmpty()){
+        host.save_collection(c);                        //  (after the teams, as in renew_teams(): else a Stop in between leaves it out of them)
+    }
     QJsonObject t = host.load_teams();
     if (!stopped()){
         check_team(host, stop);

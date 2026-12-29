@@ -1658,6 +1658,8 @@ int run_party_checks(QStringList& report){
         check(back == QStringList{"Zacian CP 3000", "", "Lugia CP 3000, Dialga CP 3000", "", "Kyogre CP 3000", ""}, "the marks that come off: " + back.join(" / "));
         QJsonObject nonsense{{"mons", QJsonArray{away("Dialga", "yesterday"), away("Zacian", "2027-12-22 09:30")}}};
         check(Teams::away_again(nonsense, "2026-12-23 20:00") == "Dialga CP 3000, Zacian CP 3000", "a mark with a time that says nothing stays for good");
+        QJsonObject behind{{"mons", QJsonArray{away("Dialga", "2026-12-22 09:30"), away("Zacian", "2026-12-22 09:30"), away("Lugia", "2027-12-22 09:30")}}};
+        check(Teams::away_again(behind, "2026-12-23 20:00") == "Lugia CP 3000, Dialga CP 3000", "a mark with a time that is still to come waits behind the others");
     }
     for (const bool reads : {false, true}){             //  Without three others that can fight there is no party, and it is not asked for on every run.
         Tab tab;
@@ -1668,6 +1670,10 @@ int run_party_checks(QStringList& report){
         check(made == 1 && holds(tab, 0, great) && untouched(tab) && away_ones(tab) == QStringList{"Zacian"} && !Teams::parties_due(tab)
               && tab.told.filter("there are not three Pokémon left").size() == 1 && tab.told.filter("the same as before").isEmpty(),
               "a pale one of the only three: " + tab.told.join(" / "));
+        tab.told.clear();                               //  Asked for by hand it says why there is none.
+        tab.map = true;
+        check(Teams::make_battle_parties(tab, tab.load_teams()) == 1 && tab.told.filter("party: MASTER LEAGUE: fewer than three Pokémon can fight there now").size() == 1 && untouched(tab),
+              "the league without three that can fight is not named: " + tab.told.join(" / "));
     }
     for (const bool reads : {false, true}){             //  The list closes by itself while the pale tile is looked at a second time.
         for (const bool stays : {false, true}){

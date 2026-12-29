@@ -180,9 +180,9 @@ QJsonArray team_to_play(const QJsonObject& teams, const QString& title);
 std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Nav::Lines& party_screen);
 //  party_wanted(): the leagues of a teams file with a whole team (the first team of a section counts).  One that is not there yet (a member has to
 //  evolve, or has less than PARTY_READY of the CP it is made for) gets no party, because the battles would be fought with it: `not_ready` says which
-//  ("GREAT LEAGUE: Litleo CP 507 of 1493, ...").
+//  ("GREAT LEAGUE: Litleo CP 507 of 1493, ...").  `too_few`: the leagues for which fewer than three can fight now (Collection::is_away()).
 inline constexpr double PARTY_READY = 0.85;
-std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready = nullptr);
+std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready = nullptr, QStringList* too_few = nullptr);
 //  parties_due(): a team changed since its party was made (the collection keeps "parties": {section: [cp, cp, cp]}).
 bool parties_due(Host& host);
 //  Why a teams file has to be made again from the collection, without a new scan: "" when it has not.  It was made by a build that did not know the teams to
