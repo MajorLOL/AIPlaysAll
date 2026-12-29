@@ -11873,33 +11873,62 @@ int check_app_interface(const QString& out, Logger& logger){
         }
         return picture;
     };
+    //  The cross on the left is on every page: Games, Devices, Together and
+    //  Runs on its arms, what plays in its middle, and the search and the
+    //  settings under it.
     auto menu_there = [&]{
-        //  (Output is not among them: the name of the Output log opens the log,
-        //  and only a program on its own page has Output in the top bar.)
-        return view->has_button("app:settings") && view->has_button("app:claude") &&
-            view->has_button("app:buttons") && view->has_button("app:about");
+        for (const char* id : {"arm:games", "arm:devices", "arm:together", "arm:runs", "arm:now", "arm:say", "arm:settings"}){
+            if (!view->has_button(id)){
+                logger.log(std::string("App interface test: not there: ") + id, COLOR_RED);
+                return false;
+            }
+        }
+        return true;
     };
 
     //  ---- the games
     logger.log("App interface test: the games.");
     view->wait(2.5);
     check(view->page() == "games", "the window starts on the games");
-    check(menu_there(), "the buttons of the top bar are along the top");
-    check(!view->has_button("app:games"), "no Games in the top bar: the same bar on every page");
-    check(!view->has_button("app:log"), "and no Output in the top bar");
+    check(menu_there(), "the cross is on the left, with the search and the settings");
+    check(!view->has_button("app:settings") && !view->has_button("app:about"), "no bar along the top");
     check(!view->has_button("later"), "no 'Choose later': there is nothing to leave");
     check(has_content(save("games", true)), "the games are drawn");
+
+    //  ---- every arm of the cross, and back on the games
+    struct Arm{
+        const char* id;
+        const char* page;
+    };
+    for (const Arm& arm : {
+        Arm{"arm:devices", "devices"}, Arm{"arm:together", "together"}, Arm{"arm:runs", "runs"},
+        Arm{"arm:now", "now"}, Arm{"arm:settings", "preferences"}, Arm{"arm:games", "games"},
+    }){
+        logger.log(std::string("App interface test: ") + arm.id + ".");
+        check(view->click(arm.id), "an arm of the cross can be pressed");
+        view->wait(1.5);
+        if (view->page() != arm.page){
+            logger.log(std::string("App interface test: ") + arm.id + " leads to " + view->page().toStdString() + ", not to " + arm.page, COLOR_RED);
+        }
+        check(view->page() == arm.page, "each arm of the cross leads to its own page");
+        check(menu_there(), "and the cross is there too");
+        check(has_content(save(arm.page, true)), "which is drawn");
+    }
+
+    //  ---- say what you want
+    logger.log("App interface test: say what you want.");
+    check(view->click("arm:say"), "'Say what you want' can be pressed");
+    view->wait(0.5);
+    check(view->has_button("say:box") && view->has_button("say:row:0"), "it opens over the page, with the first choices");
+    check(has_content(save("say", true)), "and is drawn");
+    view->click("say:close");
+    view->wait(0.4);
+    check(!view->has_button("say:box") && view->page() == "games", "a click next to it closes it");
 
     //  A game that has programs.
     logger.log("App interface test: a game and its programs.");
     for (int c = 0; c < 40 && view->page() != "programs"; c++){
-        const QString tile = "game:" + QString::number(c);
-        if (!view->has_button(tile)){
-            break;
-        }
-        if (view->click(tile)){
-            view->wait(0.2);
-            view->click("start");
+        if (view->click("game:" + QString::number(c))){
             view->wait(1.8);
         }
     }
@@ -11907,9 +11936,8 @@ int check_app_interface(const QString& out, Logger& logger){
     if (view->page() != "programs"){
         return wrong;
     }
-    check(menu_there() && view->has_button("all"), "the buttons of the top bar are on the programs too, and All games");
-    check(view->has_button("app:log"), "the name of the Output log opens the whole log");
-    check(view->has_button("all") && !view->has_button("later"), "back to the games, and no 'Choose later'");
+    check(menu_there() && view->has_button("room-back"), "the cross is on the programs too, and the way back to the games");
+    check(!view->has_button("later"), "and no 'Choose later'");
     check(has_content(save("programs", true)), "the programs are drawn");
 
     //  Start: the program runs on the page with the programs.
@@ -11988,36 +12016,40 @@ int check_app_interface(const QString& out, Logger& logger){
             ", hosting " + (view->hosting() ? "yes" : "no") + ", the window refused " + std::to_string(refused) + " times.", COLOR_RED);
     }
     check(view->page() == "host" && view->hosting(), "a program on its own page is in the window, it does not leave");
-    check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
-    check(menu_there() && !view->has_button("app:games"), "the buttons of the top bar are on the program too");
-    check(!view->has_button("app:log"), "without Output: the top bar is the same on every page");
+    check(view->has_button("host-back"), "the way back is there");
+    check(menu_there(), "the cross is on the program too");
     check(has_content(save("program", true)), "the program is drawn");
     let_run(300);
 
-    //  Claude.
-    logger.log("App interface test: Claude.");
+    //  The AI Assistant.
+    logger.log("App interface test: the AI Assistant.");
     check(!view->claude_shown(), "the AI Assistant is not shown at first");
-    view->click("app:claude");
+    window.show_assistant(true);
     view->wait(0.3);
-    check(view->claude_shown(), "the button shows the AI Assistant");
+    check(view->claude_shown(), "it can be shown next to the program");
     check(has_content(save("program-claude", true)), "the AI Assistant is drawn");
-    view->click("app:claude");
+    window.show_assistant(false);
     view->wait(0.2);
-    check(!view->claude_shown(), "and hides it again");
+    check(!view->claude_shown(), "and hidden again");
 
-    //  Settings over the program.
+    //  All the settings, from the page with the most used ones.
     logger.log("App interface test: the settings.");
-    view->click("app:settings");
+    check(view->click("arm:settings"), "the settings can be pressed over a program that does not run");
     view->wait(1.8);
-    check(view->page() == "host" && view->hosting(), "the settings open in the window");
-    check(menu_there() && !view->has_button("app:games") && !view->has_button("app:log"),
-        "with the same top bar as the games: no Output (they are no program)");
+    check(view->page() == "preferences", "they are a page of their own");
+    check(view->click("all-settings"), "'All settings' can be pressed");
+    view->wait(1.8);
+    check(view->page() == "host" && view->hosting(), "all the settings open in the window");
+    check(menu_there(), "with the same cross");
     check(has_content(save("settings", true)), "the settings are drawn");
 
     //  Back.
     logger.log("App interface test: back.");
     check(view->click("host-back"), "the way back can be pressed");
     view->wait(1.8);
+    if (view->page() != "games" || view->hosting()){
+        logger.log("App interface test: back leads to " + view->page().toStdString() + (view->hosting() ? ", with a program open" : ""), COLOR_RED);
+    }
     check(view->page() == "games" && !view->hosting(), "back from the settings leads to the games");
 
 

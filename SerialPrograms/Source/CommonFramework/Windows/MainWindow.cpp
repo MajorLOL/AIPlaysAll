@@ -238,7 +238,8 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 return "no screen";
             }
             const QString page = m_app->page();
-            if (page != "games" && page != "programs" && page != "host" && page != "instances"){
+            if (page != "games" && page != "programs" && page != "host" && page != "instances"
+                && page != "now" && page != "devices" && page != "together" && page != "runs" && page != "preferences"){
                 return "it shows '" + page + "'";
             }
             if (!m_ran_since_open && !m_opened_options.empty()
@@ -1005,6 +1006,10 @@ void MainWindow::start_open_program(int tries){
 void MainWindow::on_idle(){
     AIPlaysAll::RemotePlay::set_busy(false);
     m_busy = false;
+    //  Why it stopped goes first: the page looks at it as soon as it ends.
+    if (const ProgramSession* program = dynamic_cast<const ProgramSession*>(m_current_panel.get())){
+        m_app->set_error(QString::fromStdString(program->last_error()).simplified());
+    }
     //  (Empty: the header says "Ready" in the language in use.)
     m_app->set_state(false, QString());
     if (m_assistant_panel != nullptr){
@@ -1502,6 +1507,13 @@ void MainWindow::make_app_view(bool test){
     actions.claude = [this](bool show){
         show_assistant(show);
     };
+    //  "Say what you want": the words are in the panel's field, the user sends them.
+    actions.ask_assistant = [this](const QString& words){
+        show_assistant(true);
+        if (m_assistant_panel != nullptr && m_assistant_panel->page() == AIPlaysAll::Assistant::Panel::Page::CHAT){
+            m_assistant_panel->set_input(words);
+        }
+    };
     actions.claude_width_changed = [this](int width){
         if (m_assistant != nullptr && m_assistant->settings().panel_width != width){
             m_assistant->settings().panel_width = width;
@@ -1565,6 +1577,31 @@ void MainWindow::make_app_view(bool test){
                 return view.scaledToWidth(wide, Qt::FastTransformation);
             }
             return AIPlaysAll::shrink_to_width(view, wide);
+        };
+    }
+    //  The new look, link trade: the picture of the second console.
+    {
+        std::shared_ptr<WallClock> last = std::make_shared<WallClock>(WallClock::min());
+        actions.second_picture = [this, last](double& fps, int wanted_width, QSize& full) -> QImage{
+            fps = 0;
+            full = QSize();
+            VideoSession* session = m_current_panel == nullptr ? nullptr : m_current_panel->console_video_session(1);
+            if (session == nullptr){
+                return QImage();
+            }
+            fps = session->fps_source();
+            const VideoSnapshot snapshot = session->snapshot_recent_nonblocking(current_time() - std::chrono::seconds(2));
+            if (!snapshot.frame || snapshot.frame->width() == 0 || snapshot.frame->height() == 0 || snapshot.timestamp == *last){
+                return QImage();
+            }
+            *last = snapshot.timestamp;
+            const ImageViewRGB32& frame = *snapshot.frame;
+            full = QSize((int)frame.width(), (int)frame.height());
+            const QImage view(
+                (const uchar*)frame.data(), (int)frame.width(), (int)frame.height(),
+                (int)frame.bytes_per_row(), QImage::Format_ARGB32
+            );
+            return view.scaledToWidth(std::clamp(wanted_width, 1, (int)frame.width()), Qt::FastTransformation);
         };
     }
     //  AIPlaysAll: the keys typed on that page play the console (walking in

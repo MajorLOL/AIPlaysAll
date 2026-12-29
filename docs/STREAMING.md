@@ -6,17 +6,17 @@ A short overview is in [FEATURES.md](FEATURES.md). AIPlaysAll's own channel is [
 
 ## What you get
 
-- **Three buttons in the top bar** of the main window, left of Settings:
+- **In the main window**: **Start stream** at the bottom of the side bar, and the rest in **Together** (the right arm of the cross):
   - **Start stream** starts and stops the stream and shows how it goes: "Starting...", a red "Live 1:02:33", "Live, no picture", "Reconnecting...". Stopping asks first (an option).
-  - **The Twitch logo** switches the chat that may deviate on or off (a dot: green on, grey off); a right click opens the panel Twitch: every setting of the chat stream (channel, voting, cooldowns, chaos coins, the model), the token, and the stream itself (key, quality, picture, overlay, chat column). These settings count for the whole program.
-  - **The Discord logo** (see [Discord](#discord)).
+  - **The tab with the stream** switches the chat that may deviate on or off; the button with the gear below it opens the panel Twitch: every setting of the chat stream (channel, voting, cooldowns, chaos coins, the model), the token, and the stream itself (key, quality, picture, overlay, chat column). These settings count for the whole program.
+  - **The tab News** for Discord (see [Discord](#discord)).
 - **A tab Steps** in the panel Twitch: numbered cards with what to do once, green with a check mark when AIPlaysAll sees a step is done, the next step in the accent colour, red with the reason when a step went wrong.
 - **A tab Debug**: what went wrong with the chat, newest last, each line with what to do about it, and a **Test the connection** button. **Copy** puts the list on the clipboard, to paste in an issue or an AI chat.
 - **On the picture of the stream**, drawn by AIPlaysAll itself: the game, the overlay of the chat's game (the vote, the detour with its timer, and where Auto Story is) and, if you want, the chat as a column on the right.
 
 ## Once
 
-1. **The stream key.** On Twitch: *Creator Dashboard > Settings > Stream*, copy the **Primary Stream key**. In AIPlaysAll: right-click the **Twitch** logo, tab **Settings**, part **Stream**: paste the key, **Save** (it is encrypted for your Windows account) and **Test** (it connects to Twitch for a moment, without a picture).
+1. **The stream key.** On Twitch: *Creator Dashboard > Settings > Stream*, copy the **Primary Stream key**. In AIPlaysAll: **Together**, the button with the gear below the stream, tab **Settings**, part **Stream**: paste the key, **Save** (it is encrypted for your Windows account) and **Test** (it connects to Twitch for a moment, without a picture).
 2. **The channel.** Fill in *Your Twitch channel* (tab Steps). Without a token the chat is only read; to answer in the chat (for example `!help`), **Log in with Twitch**: it shows a code to approve on twitch.tv/activate, then gets the token itself and renews it (it lasts about 4 hours; the renewal works for 30 days without use). A token pasted by hand still works; its step turns green only once the test passed with that token. A separate bot account must be a moderator of your channel (`/mod <name>`).
 3. **Test.** **Test the connection** on the tab Debug checks the token (whose it is, its scopes, how long it is valid), joins the chat without saying anything in it, and tells the chat's modes and whether the answering account is the streamer or a moderator. **Start the chat test** on the same tab reads your real chat for 10 minutes, the way a program does (`!help`, `!detour`, votes, coins), without a console: a winning detour only runs its clock (at most 1 minute) and nothing is pressed. Use it before the first real stream.
 4. **The game.** Turn on *Let the chat deviate (experimental)* in the panel Twitch, tab Settings (or click the Twitch logo). A program with an auto play (for now the Auto Story of FireRed and LeafGreen) then reads the chat while it runs.
@@ -61,7 +61,7 @@ With *The game on the stream* on *Automatic* or *The phone*, the stream shows th
 ## Every stream
 
 1. Start AIPlaysAll, turn on *Let the chat deviate* in the Twitch panel, then start the program.
-2. Press **Start stream** in the top bar.
+2. Press **Start stream** at the bottom of the side bar.
 3. Type `!help` in your chat to see that the answer comes. A vote also counts when it is sent with Twitch's *Reply*.
 4. Viewers propose a detour with `!detour <idea>` and vote with `!1`, `!2`, `!3`; AI Plays carries out the winner for at most 10 minutes, then the auto play goes on. The winner starts as soon as the player stands free, also in the middle of a step; until then the overlay says "DETOUR NEXT". After the detour the player walks back to where it was, and the story goes on. Only when that fails does the program load the last save. `!rules` lists what a detour may not ask. Moderators can refuse a proposal with `!no` (or `!veto`). With chaos coins: `!coins`, `!detour 3 <idea>` (asks for 3 minutes) and `!bet yes 10` / `!bet no 10`.
 5. Press the red live button to stop.
@@ -91,7 +91,7 @@ Markers and clips only work while the channel is live. When the tab Debug says t
 
 ### Viewers play along (co-op, experimental)
 
-In the panel **Co-op** (top bar), the card *Viewers of the Twitch chat play along* lets viewers take turns as player 2, 3 or 4 on the console, next to you as player 1:
+In the panel **Co-op** (**Together**, *Players*, **Invite someone**), the card *Viewers of the Twitch chat play along* lets viewers take turns as player 2, 3 or 4 on the console, next to you as player 1:
 
 - A viewer types `!join` and gets in line (`!leave` leaves it, `!queue` shows who plays and who waits, `!coop` explains it). On their turn they get a **whisper** with the link and a code that works once; neither ever goes in the chat. A turn lasts the minutes you set (5 by default); a viewer who does not join within 2 minutes, or whose connection is gone for 30 seconds, passes the turn on.
 - You choose which players the chat may play, and *Only subscribers, VIPs and moderators* if you like. **Kick** (in the panel, or a moderator's `!kick <name>`) and a ban or timeout in the chat take a viewer out until AIPlaysAll is closed; *Let back in* undoes a kick.
@@ -152,7 +152,7 @@ A text for the panel under the stream (Twitch: *Edit panels*), to copy (if the A
 
 ## Discord
 
-The **Discord logo** in the top bar, beside Twitch, opens a panel with three tabs:
+**Together**, the tab *News*, then **All settings of the news** opens a panel with three tabs:
 
 - **Channels**: a table of webhooks, one row per Discord channel, with the steps to make a webhook. Each row has its tags (a list with commas, such as `Programs, Story`); a message goes to every row that is on and shares one of its tags. **Send a test message** posts to every webhook that is on. The message says which row sent it and that row's tags, and the panel warns when two rows post in the same channel. **Delete After (hours)** keeps a busy channel short: AIPlaysAll deletes its own messages there once they are that old, for example 24 for a day (0, the default, keeps them). It does that while it is open, and only for messages it sent after you set it. Experimental: tried with a made-up server, not with Discord yet.
 - **Status**: what you play, shown under your name in Discord (Rich Presence): the program by its own name, how it goes and the stream, with a button to Twitch while you are live. A story program shows its chapter, step, badges and resets; a stopped one keeps showing where it stopped. With two installations at once, one status shows both programs. Off until you switch it on; it needs the Discord app on the same computer. Tried with a real Discord on 11 December 2026.

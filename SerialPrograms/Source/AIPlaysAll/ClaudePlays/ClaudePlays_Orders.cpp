@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <QByteArray>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QString>
@@ -16,6 +17,7 @@
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_Speaker.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
+#include "ClaudePlays_Now.h"
 #include "ClaudePlays_Orders.h"
 
 namespace PokemonAutomation{
@@ -51,6 +53,60 @@ std::string age(Clock::time_point when, Clock::time_point now){
 }
 
 }   //  namespace
+
+
+
+//
+//  What the AI does now (ClaudePlays_Now.h)
+//
+
+namespace{
+
+std::mutex g_now_lock;
+AiNow g_now;
+
+template <typename Change>
+void change_now(Change&& change){
+    std::lock_guard<std::mutex> lg(g_now_lock);
+    change(g_now);
+}
+
+//  The buttons in a call: those of "press" and "hold", the one of "mash", and
+//  where the sticks go ("left_stick": "UP").
+std::vector<std::string> buttons_of(const PlayCall& call){
+    const QJsonObject input = input_of(call);
+    std::vector<std::string> buttons;
+    for (const auto& button : input.value("buttons").toArray()){
+        buttons.push_back(button.toString().toStdString());
+    }
+    if (input.value("button").isString()){
+        buttons.push_back(input.value("button").toString().toStdString());
+    }
+    for (auto it = input.begin(); it != input.end(); ++it){
+        if (it.key().contains("stick") && it.value().isString()){
+            buttons.push_back(it.value().toString().toStdString());
+        }
+    }
+    return buttons;
+}
+
+}
+
+AiNow ai_now(){
+    std::lock_guard<std::mutex> lg(g_now_lock);
+    return g_now;
+}
+void set_ai_now(const AiNow& now){
+    change_now([&](AiNow& kept){ kept = now; });
+}
+bool tell_ai(const std::string& text){
+    return player_orders().give(text) == OrderBook::Given::YES;
+}
+std::string tell_ai_status(){
+    static const BooleanCheckBoxCell not_aloud(LockMode::UNLOCK_WHILE_RUNNING, false, false);
+    static const OrdersOption field(not_aloud);
+    return field.status();
+}
 
 
 
@@ -211,6 +267,7 @@ public:
             return;
         }
         const std::string said = text.substr(AI_SAYS.size());
+        change_now([&](AiNow& now){ now.said = one_line(said, 600); });
         if (m_parts.voice != nullptr){
             m_parts.voice->say(first_sentences(said, 280), false);
         }
@@ -220,6 +277,11 @@ public:
     }
     virtual void count(uint64_t actions, const PlayUsage& usage) override{
         m_host.count(actions, usage);
+        change_now([&](AiNow& now){
+            now.actions = actions;
+            now.cost_usd = usage.cost_usd;
+            now.cost_known = usage.cost_known;
+        });
         if (m_wishes != nullptr){
             m_wishes->cost(usage.cost_usd);
         }
@@ -330,13 +392,21 @@ public:
         return text;
     }
     virtual std::string screen() override{ return m_game.screen(); }
-    virtual void ai_thinks() override{ m_game.ai_thinks(); }
+    virtual void ai_thinks() override{
+        change_now([](AiNow& now){ now.thinking = true; });
+        m_game.ai_thinks();
+    }
     virtual void player_played() override{ m_game.player_played(); }
     virtual std::string tried() const override{ return m_game.tried(); }
     virtual std::string advice() const override{ return m_game.advice(); }
     virtual PlayResult evidence() override{ return m_game.evidence(); }
 
     virtual PlayResult run(const PlayCall& call) override{
+        change_now([&](AiNow& now){
+            now.thinking = false;
+            now.tool = call.name;
+            now.buttons = buttons_of(call);
+        });
         if (m_parts.voice != nullptr && call.name == "tell_player"){
             PlayResult result;
             const std::string text = one_line(text_of(input_of(call), "text"), 800);
@@ -381,8 +451,14 @@ private:
         m_host.show("The AI asks: " + question, COLOR_ORANGE);
         struct Asks{
             OrderBook& orders;
-            Asks(OrderBook& p_orders, const std::string& p_question) : orders(p_orders){ orders.asks(p_question); }
-            ~Asks(){ orders.asks(std::string()); }
+            Asks(OrderBook& p_orders, const std::string& p_question) : orders(p_orders){
+                orders.asks(p_question);
+                change_now([&](AiNow& now){ now.question = p_question; });
+            }
+            ~Asks(){
+                orders.asks(std::string());
+                change_now([](AiNow& now){ now.question.clear(); });
+            }
         } asks(*m_parts.orders, question);
         m_parts.voice->say(question, true);
         const Clock::time_point end = Clock::now() + longest();
@@ -416,8 +492,13 @@ PlayerSide::PlayerSide(Host& host, Game& game, const Parts& given){
     m_game = std::make_unique<SideGame>(host, game, parts, m_wishes.get());
     m_orders = parts.orders;
     m_orders->session_begins();
+    AiNow now;
+    now.playing = true;
+    now.external = parts.external;
+    set_ai_now(now);
 }
 PlayerSide::~PlayerSide(){
+    set_ai_now(AiNow());
     m_orders->session_ends();
     if (m_wishes){
         m_wishes->session_ends();

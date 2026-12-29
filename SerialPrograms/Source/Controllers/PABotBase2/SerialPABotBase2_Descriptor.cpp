@@ -9,6 +9,7 @@
 #ifdef QT_CORE_LIB
 #include "CommonFramework/Options/DeviceDropdownAliases.h"
 #include "Controllers/SerialPort/SerialPortPollerQt.h"
+#include "AIPlaysAll/AIPlaysAll_Firmware.h"
 #endif
 
 #include "Controllers/StandardHid/StandardHid_Keyboard_PABotBase2.h"
@@ -70,6 +71,12 @@ std::unique_ptr<ControllerConnection> SerialPABotBase2_Descriptor::open_connecti
     if (m_name.empty()){
         return nullptr;
     }
+#ifdef QT_CORE_LIB
+    //  AIPlaysAll: a test leaves the board of a real console alone, as if none was chosen.
+    if (AIPlaysAll::keep_off_board_port(m_name)){
+        return nullptr;
+    }
+#endif
     return std::unique_ptr<ControllerConnection>(
         new SerialPABotBase2_Connection(logger, m_name)
     );

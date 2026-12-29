@@ -5,6 +5,7 @@
  */
 
 #include "Common/Cpp/Json/JsonValue.h"
+#include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "SysbotBase_Descriptor.h"
 #include "SysbotBase_Connection.h"
 #include "SysbotBase3_ProController.h"
@@ -46,6 +47,11 @@ void TcpSysbotBase_Descriptor::load_json(const JsonValue& json){
 
 
 std::unique_ptr<ControllerConnection> TcpSysbotBase_Descriptor::open_connection(Logger& logger) const{
+    //  AIPlaysAll: a test leaves the consoles of the user alone.
+    if (AIPlaysAll::keep_off_devices()){
+        AIPlaysAll::log_kept_off("a console on the network");
+        return nullptr;
+    }
     return std::unique_ptr<ControllerConnection>(
         new TcpSysbotBase_Connection(logger, m_url)
     );

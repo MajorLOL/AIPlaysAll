@@ -1710,6 +1710,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LetsGo.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Now.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_OrdersWidget.cpp
@@ -2028,6 +2029,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ModelMemory.h
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.cpp
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
+    Source/AIPlaysAll/AIPlaysAll_NewRooms.h
+    Source/AIPlaysAll/AIPlaysAll_ScreenErrors.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PcAlert.cpp

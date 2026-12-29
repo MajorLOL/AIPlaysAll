@@ -239,6 +239,7 @@ int run_program(int argc, char *argv[]){
         for (int i = 1; i < argc; i++){
             if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::SETUP_TEST_OPTION) == 0 ||
+                strcmp(argv[i], "--new-design-pictures") == 0 ||
                 strcmp(argv[i], AIPlaysAll::LANGUAGE_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::INTRO_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::TUTORIAL_TEST_OPTION) == 0 ||
@@ -260,6 +261,13 @@ int run_program(int argc, char *argv[]){
             }
         }
         AIPlaysAll::set_test_run(test_run);
+        for (int i = 1; i < argc; i++){
+            if (strcmp(argv[i], AIPlaysAll::NO_DEVICES_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::HOST_TEST_OPTION) == 0
+            ){
+                AIPlaysAll::set_keep_off_devices();
+            }
+        }
     }
 
     //  Windows shuts down or restarts (an update): a program that runs is
@@ -446,6 +454,12 @@ int run_program(int argc, char *argv[]){
                     AIPlaysAll::bring_instance_forward();
                 }else if (command == "close"){
                     AIPlaysAll::close_instance_windows();
+                }else if (command.startsWith("room ")){
+                    //  The new look: another window asks for one of the rooms.
+                    const QString room = command.mid(5);
+                    QTimer::singleShot(0, qApp, [room]{
+                        AIPlaysAll::show_room(room);
+                    });
                 }else if (command == AIPlaysAll::CLOSE_IF_IDLE_COMMAND){
                     //  Later, not inside the answer: the main window waits for it.
                     QTimer::singleShot(0, qApp, []{
@@ -641,6 +655,16 @@ int run_program(int argc, char *argv[]){
         AIPlaysAll::install_language_support(application);
         if (setup_test){
             return AIPlaysAll::run_setup_test(application, setup_folder);
+        }
+        //  "--new-design-pictures <folder>": every room of the new look with
+        //  sample consoles, as pictures (AIPlaysAll_NewRooms.h).
+        for (int i = 1; i + 1 < argc; i++){
+            if (strcmp(argv[i], "--new-design-pictures") == 0){
+                AIPlaysAll::SetupRequest request;
+                std::string error;
+                describe_all_games(request.games, &error, &request.programs);
+                return AIPlaysAll::run_new_design_pictures(application, QString::fromLocal8Bit(argv[i + 1]), request);
+            }
         }
         //  The tests of the installations, and the overview of them: a process
         //  of its own that shows the miniatures (see AIPlaysAll_Instances.h).
