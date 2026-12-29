@@ -15,13 +15,16 @@
  *  Where it goes:
  *    - a card at the bottom of the game on the picture of the stream without
  *      OBS (AIPlaysAll_DirectStream.cpp), for SHOW_MS;
- *    - the Twitch chat, when a program reads the chat with a token that may
- *      answer (Twitch::Stream adds itself with add_chat_sink());
+ *    - the Twitch chat, while the stream is live and a program reads the
+ *      chat with a token that may answer (Twitch::Stream adds itself with
+ *      add_chat_sink());
  *    - spoken, when "Speak the commentary" is on: Windows' own voice (SAPI),
  *      mixed into the sound of the stream without OBS. Not on Linux and Mac.
  *
  *  Off unless the option "Commentary" of the panel Twitch is on, and quiet
- *  while nobody can see it (no stream without OBS, no chat to answer in).
+ *  while the stream is not live: no line, no tokens. (Until 29 December 2026
+ *  a program that may answer in the chat was enough, so that the lines went
+ *  to the chat of a channel that was offline.)
  *  Everything runs on a thread of its own: a program never waits for it.
  *
  *  What Claude writes is a line for viewers, never an instruction: it is cut
@@ -147,6 +150,10 @@ double voice_level(int64_t now);
 //  The Twitch chat: each line goes to every sink (Twitch::Stream::say()).
 uint64_t add_chat_sink(std::function<void(const std::string& line)> sink);
 void remove_chat_sink(uint64_t id);
+
+//  Viewers can see a line now: the stream is live. A program that may answer
+//  in the chat is not enough. Any thread.
+bool has_audience();
 
 
 

@@ -36,6 +36,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Discord.h"
+#include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TwitchChannel.h"
@@ -1019,7 +1020,7 @@ Stream::~Stream(){
     //  The stream's start on the story's clock (ms since 1970).
     const int64_t wall_now = wall_ms();
     const int64_t stream_started = wall_now - (now_ms() - m_created_ms);
-    const std::string last_words = m_run_news ? run_end_line(last_story_progress(), m_game, stream_started, wall_now) : std::string();
+    const std::string last_words = m_run_news && DirectStream::on_air() ? run_end_line(last_story_progress(), m_game, stream_started, wall_now) : std::string();
     {
         std::lock_guard<std::mutex> lg(m_lock);
         if (can_answer() && !last_words.empty()){
@@ -1393,7 +1394,10 @@ void Stream::run(){
             if (story.game == m_game){
                 const size_t had = badges_had_count(story);
                 for (size_t i : m_badges.new_badges(story)){
-                    badge_lines.push_back(badge_line(story, i, had, wall_ms()));
+                    //  (Not in the chat of a channel that is offline.)
+                    if (DirectStream::on_air()){
+                        badge_lines.push_back(badge_line(story, i, had, wall_ms()));
+                    }
                 }
             }
         }
@@ -1619,7 +1623,7 @@ bool Stream::shiny_alarm(const std::string& what, CancellableScope& scope){
     //  A marker and a clip of the shiny (AIPlaysAll_TwitchChannel.h), also
     //  when the chat is not there.
     channel_clip("Shiny: " + what);
-    if (!connected()){
+    if (!connected() || !DirectStream::on_air()){
         return true;
     }
     {
@@ -1693,7 +1697,8 @@ StreamStatus Stream::status() const{
 }
 
 Choice Stream::rescue_vote(const std::string& what, CancellableScope& scope){
-    const bool online = connected();
+    //  (Without a stream there are no viewers to ask.)
+    const bool online = connected() && DirectStream::on_air();
     int64_t give_up = 0;
     {
         std::lock_guard<std::mutex> lg(m_lock);

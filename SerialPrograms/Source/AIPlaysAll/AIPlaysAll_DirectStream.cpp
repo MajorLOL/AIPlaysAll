@@ -341,6 +341,9 @@ QString state_text(State state){
     }
     return QString();
 }
+bool is_on_air(State state){
+    return state == State::LIVE || state == State::RECONNECTING;
+}
 
 
 
@@ -2027,6 +2030,10 @@ public:
     bool running() const{
         return m_running.load();
     }
+    bool on_air(){
+        std::lock_guard<std::mutex> lg(m_lock);
+        return is_on_air(m_status.state);
+    }
 
     //  The program closes: stops and waits.
     void shutdown(){
@@ -2041,7 +2048,7 @@ public:
     Status status(){
         std::lock_guard<std::mutex> lg(m_lock);
         Status out = m_status;
-        if (out.state == State::LIVE || out.state == State::RECONNECTING){
+        if (is_on_air(out.state)){
             out.live_ms = m_live_since > 0 ? now_ms() - m_live_since : 0;
         }
         const int64_t last = out.phone ? m_phone_ms.load() : g_frame_ms.load();
@@ -2993,6 +3000,9 @@ Status status(){
 bool running(){
     return Streamer::instance().running();
 }
+bool on_air(){
+    return Streamer::instance().on_air();
+}
 
 
 namespace{
@@ -3108,6 +3118,12 @@ int run_direct_stream_self_check(QString& log){
     check(!stop_after_error(true, true, true, true), "not while the program starts again by itself");
     check(!stop_after_error(true, true, false, false), "not after Stop or a finished program");
     check(!stop_after_error(true, false, true, false), "nothing when the stream is off");
+
+    //  When viewers can see it (what the program says in the chat by itself
+    //  waits for that).
+    check(is_on_air(State::LIVE) && is_on_air(State::RECONNECTING), "on the air: live, or connecting again");
+    check(!is_on_air(State::OFF) && !is_on_air(State::STARTING) && !is_on_air(State::STOPPING),
+        "not on the air: off, starting or stopping");
 
     //  The qualities: even sizes, within what Twitch takes.
     bool qualities = true;
