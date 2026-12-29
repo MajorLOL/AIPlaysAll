@@ -1254,6 +1254,12 @@ void use_best_move(
                 //  full HP (a critical hit takes all of it) made it faint.
                 //  Nothing to tell about the move from this.
                 console.log("The foe is at full HP again (a hit and a heal look like a miss): " + name + " not judged by it.");
+            }else if (memory.no_hit_read){
+                //  A paralyzed VENUSAUR did not move one turn in four: CUT
+                //  "took none" twice, and the weaker TACKLE was used from
+                //  then on (a tester's fights with Erika, 28 December 2026).
+                memory.dry_turns++;
+                console.log(name + " took none of the foe's HP: it did not move, or it missed. The move is not judged by it.");
             }else if (memory.no_damage[slot] > 0 && memory.damage_turns > memory.damage_turns_at[slot]){
                 //  Again nothing, and since the first time another move did
                 //  damage: the player's Pokemon can attack, this move does
@@ -1363,6 +1369,7 @@ void use_best_move(
     }
     memory.last_slot = cursor_slot;
     memory.foe_hp = foe_hp;
+    memory.no_hit_read = false;
     if (cursor_slot >= 0 && cursor_slot < 4 && memory.pp_used[cursor_slot] < 255){
         memory.pp_used[cursor_slot]++;
     }
@@ -1828,6 +1835,7 @@ BagUse pick_in_battle_bag(
     int best = -1;
     best_rank = 0;
     std::string last;
+    std::string seen;       //  what was read, for the log
     int same = 0;
     for (int row = 0; row < 24; row++){
         std::string text = read_bag_text(console);
@@ -1837,6 +1845,7 @@ BagUse pick_in_battle_bag(
             }
         }else{
             same = 0;
+            seen += (seen.empty() ? "" : " | ") + text.substr(0, 40);
             const int r = rank(text);
             if (r > best_rank){
                 best_rank = r;
@@ -1848,7 +1857,7 @@ BagUse pick_in_battle_bag(
         context.wait_for_all_requests();
     }
     if (best < 0){
-        console.log("No " + what + " in the bag.", COLOR_ORANGE);
+        console.log("No " + what + " in the bag. Read there: " + seen, COLOR_ORANGE);
         pbf_mash_button(context, BUTTON_B, 2000ms);
         context.wait_for_all_requests();
         return BagUse::NONE;
@@ -1991,6 +2000,10 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
 //  in battle. Wears off if the POKeMON is withdrawn."); not the vitamins
 //  ("base ATTACK stat"), DIRE HIT or GUARD SPEC.
 bool x_item_matches(char letter, const std::string& text){
+    const char item = story_x_item(text);
+    if (item != 0){
+        return item == letter;
+    }
     auto has = [&](const char* word){
         return story_says(text, word);
     };
@@ -2520,6 +2533,10 @@ StoryBattleResult run_story_battle(
             lost = true;
         }
     };
+    //  Why the move of this turn took none of the foe's HP.
+    auto note_no_hit = [&](const std::string& text){
+        memory.no_hit_read |= story_says_no_hit(text);
+    };
     //  The last texts of the battle, for the log of one whose end was not
     //  read.
     auto keep_text = [&](const std::string& text){
@@ -2708,6 +2725,75 @@ StoryBattleResult run_story_battle(
             return StoryBattleResult::CAUGHT;
         }
         return result == StoryBattleResult::LEAD_FAINTED ? result : StoryBattleResult::WON;
+    };
+
+    //  A line of the battle's text, whichever way it was seen: what it tells.
+    auto note_line = [&](const std::string& text){
+        keep_text(text);
+        note_win(text);
+        note_loss(text);
+        note_no_hit(text);
+        note_pc(text);
+        disabled_read |= story_says_disabled(text);
+        if (story_says(text, "grew to")){
+            memory.level_up_seen = true;
+            memory.level_ups++;
+            memory.member_moves_known = false;
+        }
+        //  "X gained 123 EXP. Points!" ("puntos de EXP." in Spanish):
+        //  the foe fainted; in a wild battle the end is near.
+        //  (Not EXPLOSION: the foe's move, and the battle goes on.)
+        if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
+            exp_read = true;
+            memory.win_read = true;
+        }
+        //  "PLAYER got $480 for winning!": the last line of a trainer
+        //  battle. (Not where a scene follows: the Champion. A gym
+        //  leader's words after the battle cost the two presses of +
+        //  for nothing, 3 seconds, then the loop goes on as before.)
+        if (!wild && battle_confirmed && !settings.scene_after && story_says_prize(text)){
+            exp_read = true;
+        }
+        if (story_says(text, "trying to learn")){
+            memory.learner = text;
+        }
+        //  "Congratulations! Your X evolved into Y!": a line on the
+        //  stream (AIPlaysAll_Commentary.h; the same line read
+        //  twice is said once).
+        if (story_says(text, "evolved into")){
+            console.log("Evolution: " + text, COLOR_BLUE);
+            AIPlaysAll::Commentary::comment_on(
+                AIPlaysAll::Commentary::Event::EVOLUTION,
+                AIPlaysAll::Commentary::evolution_for_viewers(text)
+            );
+        }
+        if (balls_thrown > 0){
+            //  "Gotcha! X was caught!" ("It appeared to be caught!"
+            //  is one that broke free.)
+            if (story_says(text, "gotcha") || story_says(text, "was caught")){
+                if (!shiny_caught){
+                    console.log(legendary || (dex_catch && !memory.shiny) ? "Caught it!" : "Caught the shiny Pokemon!", COLOR_BLUE);
+                    //  Whatever the time: the POKeDEX page and the
+                    //  nickname question still have to go by.
+                    deadline = std::max(deadline, current_time() + 5min);
+                }
+                shiny_caught = true;
+                shiny_catching = false;
+            }
+            //  The ghost: "It dodged the thrown BALL! This POKeMON can't be caught!"
+            if (story_says(text, "dodged")){
+                shiny_catching = false;
+            }
+        }
+        //  "ANNOUNCER: You're out of SAFARI BALLS! Game over!": the
+        //  battle ends, then the game takes the player out to the
+        //  gate.
+        if (story_says(text, "game over") ||
+            (story_says(text, "out of") && story_says(text, "safari"))
+        ){
+            console.log("The Safari Game is over: no SAFARI BALLs left.", COLOR_BLUE);
+            memory.safari_over = true;
+        }
     };
 
     while (current_time() < deadline){
@@ -3815,7 +3901,17 @@ StoryBattleResult run_story_battle(
                     context.wait_for_all_requests();
                     break;
                 }
+                //  No question: a line of the battle, on a screen that looked
+                //  like one. In a gym the light floor at the right passes for
+                //  the YES/NO box at nearly every line, and what they said was
+                //  lost: "PLAYER is out of usable POKeMON!" too, so that A was
+                //  pressed "blind" all the way to the nurse (a tester's fights
+                //  with Erika, 28 December 2026).
+                if (!lost){
+                    note_line(text);
+                }
                 answer(context, false);
+                exp_last_a = current_time();
                 break;
             }
             break;
@@ -3920,70 +4016,7 @@ StoryBattleResult run_story_battle(
             exp_last_a = current_time();
             if (!lost){
                 std::string text = read_text(text_screen, BATTLE_TEXT_BOX, true);
-                keep_text(text);
-                note_win(text);
-                note_loss(text);
-                note_pc(text);
-                disabled_read |= story_says_disabled(text);
-                if (story_says(text, "grew to")){
-                    memory.level_up_seen = true;
-                    memory.level_ups++;
-                    memory.member_moves_known = false;
-                }
-                //  "X gained 123 EXP. Points!" ("puntos de EXP." in Spanish):
-                //  the foe fainted; in a wild battle the end is near.
-                //  (Not EXPLOSION: the foe's move, and the battle goes on.)
-                if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
-                    exp_read = true;
-                    memory.win_read = true;
-                }
-                //  "PLAYER got $480 for winning!": the last line of a trainer
-                //  battle. (Not where a scene follows: the Champion. A gym
-                //  leader's words after the battle cost the two presses of +
-                //  for nothing, 3 seconds, then the loop goes on as before.)
-                if (!wild && battle_confirmed && !settings.scene_after && story_says_prize(text)){
-                    exp_read = true;
-                }
-                if (story_says(text, "trying to learn")){
-                    memory.learner = text;
-                }
-                //  "Congratulations! Your X evolved into Y!": a line on the
-                //  stream (AIPlaysAll_Commentary.h; the same line read
-                //  twice is said once).
-                if (story_says(text, "evolved into")){
-                    console.log("Evolution: " + text, COLOR_BLUE);
-                    AIPlaysAll::Commentary::comment_on(
-                        AIPlaysAll::Commentary::Event::EVOLUTION,
-                        AIPlaysAll::Commentary::evolution_for_viewers(text)
-                    );
-                }
-                if (balls_thrown > 0){
-                    //  "Gotcha! X was caught!" ("It appeared to be caught!"
-                    //  is one that broke free.)
-                    if (story_says(text, "gotcha") || story_says(text, "was caught")){
-                        if (!shiny_caught){
-                            console.log(legendary || (dex_catch && !memory.shiny) ? "Caught it!" : "Caught the shiny Pokemon!", COLOR_BLUE);
-                            //  Whatever the time: the POKeDEX page and the
-                            //  nickname question still have to go by.
-                            deadline = std::max(deadline, current_time() + 5min);
-                        }
-                        shiny_caught = true;
-                        shiny_catching = false;
-                    }
-                    //  The ghost: "It dodged the thrown BALL! This POKeMON can't be caught!"
-                    if (story_says(text, "dodged")){
-                        shiny_catching = false;
-                    }
-                }
-                //  "ANNOUNCER: You're out of SAFARI BALLS! Game over!": the
-                //  battle ends, then the game takes the player out to the
-                //  gate.
-                if (story_says(text, "game over") ||
-                    (story_says(text, "out of") && story_says(text, "safari"))
-                ){
-                    console.log("The Safari Game is over: no SAFARI BALLs left.", COLOR_BLUE);
-                    memory.safari_over = true;
-                }
+                note_line(text);
             }
             break;
         }
@@ -4211,6 +4244,7 @@ StoryBattleResult run_story_battle(
                     keep_text(text);
                     note_win(text);
                     note_loss(text);
+                    note_no_hit(text);
                     note_pc(text);
                     disabled_read |= story_says_disabled(text);
                 }
@@ -4321,7 +4355,12 @@ StoryBattleResult run_story_battle(
             //  Something else. Mostly A, now and then B (which backs out of
             //  menus and also advances text).
             unknown_in_row++;
-            if (unknown_in_row % 3 == 0){
+            if (lost){
+                //  The way to the last Pokemon Center: a dark screen with the
+                //  game's text, then the nurse's. Nothing is wrong there.
+                console.log("After the loss: " + std::string(unknown_in_row % 3 == 0 ? "B" : "A") + " until the player is free to move.");
+                pbf_press_button(context, unknown_in_row % 3 == 0 ? BUTTON_B : BUTTON_A, 160ms, 840ms);
+            }else if (unknown_in_row % 3 == 0){
                 console.log("Nothing recognized. Pressing B.", COLOR_ORANGE);
                 pbf_press_button(context, BUTTON_B, 160ms, 840ms);
             }else{

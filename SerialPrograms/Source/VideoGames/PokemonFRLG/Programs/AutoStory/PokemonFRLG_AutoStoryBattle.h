@@ -337,6 +337,9 @@ struct StoryBattleMemory{
     int damage_turns = 0;           //  turns in which the foe lost HP
     int damage_turns_at[4] = {0, 0, 0, 0};  //  ... when a slot first did nothing
     double foe_hp = -1;             //  the foe's HP bar when the last move was picked
+    //  The battle's text said since then why the move could not take any HP:
+    //  the player's Pokemon did not move, or it missed (story_says_no_hit()).
+    bool no_hit_read = false;
     //  Turns in a row in which the move took none of the foe's HP (a heal
     //  of the foe not counted). Many in a row while every move does damage
     //  by its type: the active one cannot hit (confused, asleep, the foe's
