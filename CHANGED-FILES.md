@@ -1915,6 +1915,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 
+## The bag and a battle that was not lost, in the training of Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.cpp`, `PokemonSV_PokemonSummaryReader.cpp`, `PokemonSV_PokemonSummaryReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryLead.cpp` (with a test)
+
 ## Over the low wall in the west of Mesagoza, or through the gate, in the Auto Story of Scarlet and Violet (29 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)

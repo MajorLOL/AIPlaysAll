@@ -19,6 +19,8 @@ namespace PokemonSV{
 
 
 bool is_summary_color(const ImageStats& stats);
+//  AIPlaysAll: the dark blue bar at the top of the summary and of the bag.
+bool is_summary_top_blue(const ImageStats& stats);
 
 
 // Detect pokemon status summary page
