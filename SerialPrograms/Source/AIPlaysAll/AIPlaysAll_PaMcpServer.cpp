@@ -231,7 +231,7 @@ public:
         parts.parts.emplace_back(part);
         const std::string rest =
             " run of Pokemon FRLG: Auto Story:\n"
-            "- Pokemon FireRed: AutoStory\n"
+            "- Pokemon FireRed: Auto Story\n"
             "- Chapter 2: Defeat Misty (Cascade Badge) (step 3 of 7)\n"
             "- Badges 1/2: Boulder\n"
             "- Not saved yet in this run\n"

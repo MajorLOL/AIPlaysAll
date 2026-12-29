@@ -241,7 +241,7 @@ AutoStory::AutoStory()
 void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
     AIPlaysAll::PartCounts::tells_its_parts();
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)(uint8_t)RETRIES);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)(uint8_t)RETRIES);
     const std::vector<Segment>& segments = AutoStoryData::all_segments();
 
     StoryPlace place;
@@ -265,7 +265,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     rules.last_segment = std::max<size_t>(place.segment, std::min<size_t>(END_SEGMENT.current_value(), segments.size() - 1));
 
     //  The game has no gym badges.
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Legends: Arceus: AutoStory", {});
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Legends: Arceus: Auto Story", {});
     bool has_save = !(place == StoryPlace{});
     AIPlaysAll::allow_restart(
         RESTART_AFTER_ERROR && has_save,

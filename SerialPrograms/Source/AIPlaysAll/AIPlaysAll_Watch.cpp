@@ -1148,7 +1148,7 @@ int watch_tests(std::string& report){
             watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}}), source).status != 400 ||
             watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "Auto Story"}}), source).status != 200 ||
             watch_response(make("POST", "/api/open", {{"game", "Pokemon XY"}, {"program", "Auto Story"}}), source).status != 409 ||
-            source.opened != std::vector<std::string>{"Pokemon FRLG/AutoStory"}
+            source.opened != std::vector<std::string>{"Pokemon FRLG/Auto Story"}
         ){
             fail("Open does not open the program it was asked for, or opens with a GET");
         }
