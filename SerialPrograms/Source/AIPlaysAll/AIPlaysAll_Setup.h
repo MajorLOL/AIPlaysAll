@@ -442,6 +442,7 @@ struct StreamButtonState{
     };
     Look look = Look::IDLE;
     QString text;   //  in the language of the program ("Start stream", "Live 1:02:33")
+    qint64 live_since = 0;  //  live: since when (ms since 1970), for the other installations
 };
 
 //  What the main window does for the screens when they are its own screen.

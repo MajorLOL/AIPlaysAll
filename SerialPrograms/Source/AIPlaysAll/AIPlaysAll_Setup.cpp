@@ -90,6 +90,7 @@
 #include <QVideoWidget>
 #include <QWheelEvent>
 #include <QWidget>
+#include <QWindow>
 #include "Common/Cpp/Cryptography/SecretSeal.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
@@ -918,6 +919,11 @@ public:
     void set_new_look(bool on){
         m_new = on;
     }
+    //  The stream is of another installation than this one: that one, else null.
+    const InstanceInfo* live_elsewhere() const;
+    //  This window is on the screen again: what it shows is read again and
+    //  drawn, before what it had drawn last can be seen.
+    void come_on_screen();
     const std::vector<InstanceInfo>& installations() const{
         return m_consoles;
     }
@@ -1846,6 +1852,7 @@ protected:
     virtual void focusOutEvent(QFocusEvent* event) override;
     virtual void wheelEvent(QWheelEvent* event) override;
     virtual void closeEvent(QCloseEvent* event) override;
+    virtual bool eventFilter(QObject* object, QEvent* event) override;
     //  Tab moves between the places of the page, as long as the keyboard is
     //  on the page itself; in a widget of the page (its options) it moves
     //  between its widgets, as Qt does.
@@ -1988,6 +1995,7 @@ private:
     bool m_covered = false;
     //  The window is on the screen (see tick()).
     bool m_on_screen = true;
+    QPointer<QWindow> m_window_looked_at;   //  (its events, see eventFilter())
     double m_screen_wait = 0;
     double m_hidden_time = 0;
     //  AIPlaysAll: since the last movement of the mouse, click, key or wheel:
@@ -16645,16 +16653,25 @@ void Canvas::tick(){
         if (m_screen_wait >= (m_on_screen ? 0.2 : 0.09)){
             m_screen_wait = 0;
             const bool shown = window_on_screen(this);
+            QWindow* handle = window()->windowHandle();
+            if (handle != m_window_looked_at){
+                if (m_window_looked_at != nullptr){
+                    m_window_looked_at->removeEventFilter(this);
+                }
+                m_window_looked_at = handle;
+                if (handle != nullptr){
+                    handle->installEventFilter(this);
+                }
+            }
             if (shown && !m_on_screen){
-                update();
-            }
-            if (shown != m_on_screen){
+                come_on_screen();
+            }else if (!shown && m_on_screen){
+                m_on_screen = false;
                 m_hidden_time = 0;
-                m_timer.setTimerType(shown ? Qt::PreciseTimer : Qt::CoarseTimer);
-                m_timer.setInterval(shown ? 16 : 100);
+                m_timer.setTimerType(Qt::CoarseTimer);
+                m_timer.setInterval(100);
+                g_window_on_screen.store(false, std::memory_order_relaxed);
             }
-            m_on_screen = shown;
-            g_window_on_screen.store(shown, std::memory_order_relaxed);
         }
         drop_pictures(dt);
         if (!m_on_screen){
@@ -17762,6 +17779,34 @@ void Canvas::paintEvent(QPaintEvent* event){
         draw_fitted(painter, m_intro_still, m_intro_still_scaled, m_intro_still_for,
             m_intro_keep ? 1.0 : fade * fade * (3.0 - 2.0 * fade));
     }
+}
+
+void Canvas::come_on_screen(){
+    m_on_screen = true;
+    m_screen_wait = 0;
+    m_hidden_time = 0;
+    m_timer.setTimerType(Qt::PreciseTimer);
+    m_timer.setInterval(16);
+    g_window_on_screen.store(true, std::memory_order_relaxed);
+    if (m_new){
+        m_consoles_wait = 100;
+        refresh_consoles(0);
+    }
+    update();
+}
+//  The main window shows another installation: Windows asks the window of that
+//  one for its picture, and Qt gives the one it drew last, of when it was on the
+//  screen before. That could be an hour old, and it stood there until the clock
+//  above saw that the window is shown (29 December 2026: the phone's page of an
+//  hour ago, in the look of then). Seen here first, the whole is drawn anew
+//  before that picture goes to the screen.
+bool Canvas::eventFilter(QObject* object, QEvent* event){
+    if (!m_on_screen && !m_test_mode && object == m_window_looked_at &&
+        (event->type() == QEvent::Expose || event->type() == QEvent::Paint) && window_on_screen(this)
+    ){
+        come_on_screen();
+    }
+    return QWidget::eventFilter(object, event);
 }
 
 void Canvas::resizeEvent(QResizeEvent* event){
@@ -19098,7 +19143,10 @@ bool Canvas::app_activate(const QString& id){
             m_app.discord();
         }
     }else if (id == "app:stream"){
-        if (m_app.stream_pressed){
+        const InstanceInfo* live = m_new ? live_elsewhere() : nullptr;
+        if (live != nullptr){
+            open_console(live->id, "together");
+        }else if (m_app.stream_pressed){
             m_app.stream_pressed();
         }
     }else if (id == "app:update"){
@@ -20768,6 +20816,44 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
 
 }
 
+//  What a console shows of the others: that one of them streams, and what they do
+//  now when its window comes back on the screen.
+void test_other_consoles(Checker& checker, const QString& folder, const SetupRequest& given){
+    std::vector<InstanceInfo> list = sample_consoles();
+    int pressed = 0;
+    AppActions actions;
+    actions.stream_state = []{ return StreamButtonState(); };
+    actions.stream_pressed = [&]{ pressed++; };
+    SetupRequest request = given;
+    request.console_code = "switch";
+    request.instance_list = [&list]{ return list; };
+    Canvas canvas(request, true, nullptr, &actions);
+    canvas.set_new_look(true);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(1.5);
+    checker.check(canvas.live_elsewhere() == nullptr, "no console streams");
+    canvas.click("app:stream");
+    checker.check(pressed == 1 && canvas.last_url().isEmpty(), "then the button starts the stream of this one");
+
+    list[1].play["live_since"] = (double)(QDateTime::currentMSecsSinceEpoch() - 1218000);
+    list[2].title = "Android phone: Another Program";
+    canvas.come_on_screen();
+    checker.check(canvas.live_elsewhere() != nullptr && canvas.live_elsewhere()->id == "2", "Switch 2 streams");
+    checker.check(canvas.installations().size() == list.size() && canvas.installations()[2].title == list[2].title, "back on the screen it shows at once what the others do now");
+    canvas.go_room("together");
+    canvas.wait(1.0);
+    save(canvas, folder, "live-01-on-another-console");
+    canvas.click("app:stream");
+    checker.check(pressed == 1 && canvas.last_url() == "console:2/together", "the button goes to the console that streams, and starts no second stream: " + canvas.last_url());
+
+    list[1].running = false;
+    canvas.come_on_screen();
+    checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
+}
+
 int run_new_design_pictures(QApplication& application, const QString& folder, const SetupRequest& request){
     (void)application;
     Checker checker;
@@ -20806,6 +20892,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
         picture_rooms(checker, folder, request, code, true, false);
     }
     preview_language("en");
+    test_other_consoles(checker, folder, request);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
