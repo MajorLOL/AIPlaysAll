@@ -4,7 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  What is the same in every installation: the look (Night, Day, or a classic
- *  one), the language, and whether Windows starts the program.
+ *  one), the language, whether Windows starts the program, whether a program
+ *  goes on after a restart, and whether the screen is kept on.
  *
  *  Each installation is a process with settings of its own, and these were some
  *  of those: in the one window that shows them all, the screen went from dark to
@@ -16,7 +17,7 @@
  *
  *  and the others, and the main window, take it within a second. The first time
  *  there is no such file: then the look and the language of installation 1 are
- *  those for all, and Windows starts the program when any of them says so.
+ *  those for all, and a switch is on when it is on in any of them.
  *
  */
 
@@ -59,8 +60,9 @@ private:
     QJsonObject m_last;
 };
 
-//  One of these settings files of installations has "Start with Windows" on.
-bool any_starts_with_windows(const QStringList& settings_files);
+//  One of these settings files of installations has this switch on ("name" as
+//  in the file: START_WITH_WINDOWS).
+bool any_has_on(const QStringList& settings_files, const QString& name);
 
 //  Takes what is shared now, and looks once a second from then on. After the
 //  settings are read and before a window is made. Not in a test run.

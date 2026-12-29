@@ -1560,10 +1560,12 @@ int run_instances_checks(Logger& logger){
             }
             return path;
         };
-        const QString off = settings("off.json", "{\"20-GlobalSettings\": {\"START_WITH_WINDOWS\": false}}");
+        const QString off = settings("off.json", "{\"20-GlobalSettings\": {\"START_WITH_WINDOWS\": false, \"KEEP_SCREEN_ON\": true}}");
         const QString on = settings("on.json", "{\"20-GlobalSettings\": {\"START_WITH_WINDOWS\": true}}");
         const QString broken = settings("broken.json", "{");
-        check(!any_starts_with_windows({off, broken, place.path() + "/none.json"}) && any_starts_with_windows({off, broken, on}), "Windows starts the program when one of the installations says so");
+        const QString windows = "START_WITH_WINDOWS";
+        check(!any_has_on({off, broken, place.path() + "/none.json"}, windows) && any_has_on({off, broken, on}, windows), "Windows starts the program when one of the installations says so");
+        check(any_has_on({on, off}, "KEEP_SCREEN_ON") && !any_has_on({on, off}, "RESUME_AFTER_RESTART"), "and each switch is looked at by itself");
     }
 
     //  The status and the miniature.

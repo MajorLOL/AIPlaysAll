@@ -7,6 +7,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -33,7 +34,25 @@ namespace{
 
 const char* const LOOK = "look";
 const char* const LANGUAGE = "language";
-const char* const WITH_WINDOWS = "start_with_windows";
+
+//  The switches: their name in the shared file, and in the settings of an installation.
+struct Switch{
+    const char* name;
+    const char* setting;
+    BooleanCheckBoxOption* option;
+};
+const std::vector<Switch>& switches(){
+    GlobalSettings& settings = GlobalSettings::instance();
+    static const std::vector<Switch> ALL{
+#ifdef _WIN32
+        //  (The list of Windows is installation 1's to change.)
+        {"start_with_windows", "START_WITH_WINDOWS", &settings.START_WITH_WINDOWS},
+#endif
+        {"go_on_after_restart", "RESUME_AFTER_RESTART", &settings.RESUME_AFTER_RESTART},
+        {"keep_screen_on", "KEEP_SCREEN_ON", &settings.KEEP_SCREEN_ON},
+    };
+    return ALL;
+}
 
 QJsonObject object_in(const QString& path){
     QFile file(path);
@@ -121,9 +140,9 @@ QJsonObject SharedSettings::step(const QJsonObject& own){
 }
 
 
-bool any_starts_with_windows(const QStringList& settings_files){
+bool any_has_on(const QStringList& settings_files, const QString& name){
     for (const QString& path : settings_files){
-        if (object_in(path).value("20-GlobalSettings").toObject().value("START_WITH_WINDOWS").toBool()){
+        if (object_in(path).value("20-GlobalSettings").toObject().value(name).toBool()){
             return true;
         }
     }
@@ -142,29 +161,34 @@ void start_shared_settings(){
         QDir(QString::fromStdString(base)).filePath("UserSettings/AIPlaysAll-Shared.json"),
         ONLY_SHOWS ? SharedSettings::Role::FOLLOWS : is_main_instance() ? SharedSettings::Role::FIRST : SharedSettings::Role::OTHER
     );
-#ifdef _WIN32
-    if (!ONLY_SHOWS && is_main_instance() && !shared.read().contains(WITH_WINDOWS)){
-        const QString name = QFileInfo(QString::fromStdString(PROGRAM_SETTING_JSON_PATH())).fileName();
+    if (!ONLY_SHOWS && is_main_instance()){
+        const QJsonObject known = shared.read();
         QStringList files;
-        for (const InstanceInfo& info : InstanceRegistry(base).list(QDateTime::currentMSecsSinceEpoch(), false)){
-            files << QString::fromStdString(instance_data_path(base, info.id.toStdString())) + "UserSettings/" + name;
-        }
-        if (any_starts_with_windows(files)){
-            GlobalSettings::instance().START_WITH_WINDOWS = true;
+        for (const Switch& one : switches()){
+            if (known.contains(one.name)){
+                continue;
+            }
+            if (files.isEmpty()){
+                const QString name = QFileInfo(QString::fromStdString(PROGRAM_SETTING_JSON_PATH())).fileName();
+                for (const InstanceInfo& info : InstanceRegistry(base).list(QDateTime::currentMSecsSinceEpoch(), false)){
+                    files << QString::fromStdString(instance_data_path(base, info.id.toStdString())) + "UserSettings/" + name;
+                }
+            }
+            if (any_has_on(files, one.setting)){
+                *one.option = true;
+            }
         }
     }
-#endif
     const auto step = []() -> bool{
         GlobalSettings& settings = GlobalSettings::instance();
         QJsonObject own;
         own[LOOK] = slug_of(*settings.THEME);
         own[LANGUAGE] = slug_of(settings.LANGUAGE);
-#ifdef _WIN32
-        //  (The list of Windows is installation 1's to change.)
         if (!ONLY_SHOWS){
-            own[WITH_WINDOWS] = (bool)settings.START_WITH_WINDOWS ? "on" : "off";
+            for (const Switch& one : switches()){
+                own[one.name] = (bool)*one.option ? "on" : "off";
+            }
         }
-#endif
         const QJsonObject take = shared.step(own);
         if (take.isEmpty()){
             return false;
@@ -175,8 +199,10 @@ void start_shared_settings(){
         if (take.contains(LANGUAGE)){
             take_slug(settings.LANGUAGE, take.value(LANGUAGE).toString());
         }
-        if (take.contains(WITH_WINDOWS)){
-            settings.START_WITH_WINDOWS = take.value(WITH_WINDOWS).toString() == "on";
+        for (const Switch& one : switches()){
+            if (take.contains(one.name)){
+                *one.option = take.value(one.name).toString() == "on";
+            }
         }
         global_logger_tagged().log(
             "Settings: the same as in the other consoles now: " +
