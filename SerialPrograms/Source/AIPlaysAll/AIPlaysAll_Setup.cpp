@@ -6992,6 +6992,11 @@ private:
             m_error = "The card went away.";
             return;
         }
+        if (keep_off_devices()){
+            log_kept_off("the capture card");
+            m_error = "A test does not open the card.";
+            return;
+        }
         //  Open in another installation: not opened here (AIPlaysAll_CardClaim.h).
         {
             const CardClaim::Holder holder = CardClaim::other_holder(device.id());

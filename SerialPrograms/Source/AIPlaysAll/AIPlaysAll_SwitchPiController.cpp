@@ -10,6 +10,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_SwitchPiController.h"
 #include "AIPlaysAll_SwitchPiSetup.h"
@@ -63,6 +64,10 @@ void SwitchPi_Descriptor::load_json(const JsonValue& json){
 }
 std::unique_ptr<ControllerConnection> SwitchPi_Descriptor::open_connection(Logger& logger) const{
     const std::optional<SwitchPi::Address> address = SwitchPi::read_address(m_address);
+    if (address && keep_off_address(QString::fromStdString(address->ip))){
+        log_kept_off("the Raspberry Pi of a Switch");
+        return nullptr;
+    }
     return std::make_unique<SwitchPi_Connection>(
         logger, m_address, address ? SwitchPi::kept_token(*address) : std::string()
     );

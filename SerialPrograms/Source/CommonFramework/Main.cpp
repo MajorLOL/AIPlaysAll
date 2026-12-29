@@ -261,6 +261,13 @@ int run_program(int argc, char *argv[]){
             }
         }
         AIPlaysAll::set_test_run(test_run);
+        for (int i = 1; i < argc; i++){
+            if (strcmp(argv[i], AIPlaysAll::NO_DEVICES_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::HOST_TEST_OPTION) == 0
+            ){
+                AIPlaysAll::set_keep_off_devices();
+            }
+        }
     }
 
     //  Windows shuts down or restarts (an update): a program that runs is

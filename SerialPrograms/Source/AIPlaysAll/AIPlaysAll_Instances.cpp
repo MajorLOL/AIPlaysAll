@@ -6,9 +6,11 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <map>
 #include <mutex>
+#include <set>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -57,6 +59,7 @@
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_OldSettings.h"
@@ -81,12 +84,16 @@ const char* const INSTANCES_OPTION = "--installations";
 const char* const INSTANCE_TEST_OPTION = "--installation-test";
 const char* const INSTANCES_HUB_TEST_OPTION = "--installations-hub-test";
 const char* const CLOSING_TEST_CHILD_OPTION = "--closing-test-child";
+const char* const NO_DEVICES_OPTION = "--no-devices";
 
 
 namespace{
 
 bool g_overview = false;
 bool g_test_run = false;
+std::atomic<bool> g_keep_off_devices(false);
+//  In the environment, so that a child process has it too.
+const char NO_DEVICES_VARIABLE[] = "AIPLAYSALL_NO_DEVICES";
 
 const char WINDOW_PROPERTY[] = "aiplaysall-instance-window";
 
@@ -212,9 +219,39 @@ bool is_overview_process(){
 
 void set_test_run(bool test_run){
     g_test_run = test_run;
+    if (test_run){
+        set_keep_off_devices();
+    }
 }
 bool is_test_run(){
     return g_test_run;
+}
+
+void set_keep_off_devices(){
+    g_keep_off_devices = true;
+    qputenv(NO_DEVICES_VARIABLE, "1");
+}
+bool keep_off_devices(){
+    static const bool inherited = qEnvironmentVariableIsSet(NO_DEVICES_VARIABLE);
+    return inherited || g_keep_off_devices;
+}
+bool keep_off_address(const QString& host){
+    if (!keep_off_devices()){
+        return false;
+    }
+    const QString name = host.trimmed();
+    return name.compare("localhost", Qt::CaseInsensitive) != 0 && !QHostAddress(name).isLoopback();
+}
+void log_kept_off(const std::string& device){
+    static std::mutex lock;
+    static std::set<std::string> said;
+    {
+        std::lock_guard<std::mutex> lg(lock);
+        if (!said.insert(device).second){
+            return;
+        }
+    }
+    global_logger_tagged().log("Devices: a test, or a start with --no-devices, leaves " + device + " alone.", COLOR_BLUE);
 }
 
 
@@ -1809,6 +1846,19 @@ int run_instance_test(QApplication& application){
     const std::string base = shared_base_path();
     const std::string mine = base + "Installations/" + current_instance() + "/";
     check(!is_main_instance() && !current_instance().empty(), "this is an installation that is not number 1");
+
+    //  A test leaves the boards, the cards and the phone of this PC alone.
+    check(keep_off_devices(), "a test keeps off the devices of this PC");
+    check(keep_off_address("192.168.1.90") && !keep_off_address("127.0.0.1") && !keep_off_address("localhost"),
+        "and off those on the network, not off a server of its own");
+    for (const PortInfo& port : find_ports()){
+        std::string why;
+        const bool claimed = claim_board_port(port.name.toStdString(), why);
+        if (claimed){
+            release_board_port(port.name.toStdString());
+        }
+        check(!claimed && !why.empty(), "it cannot take a board that is connected");
+    }
     check(RUNTIME_BASE_PATH() == mine, "its data is in its folder of Installations");
     check(SETTINGS_PATH() == mine + "UserSettings/", "its settings are there too");
     check(USER_FILE_PATH() == mine, "and its log");

@@ -6,6 +6,7 @@
 
 #include "CommonFramework/VideoPipeline/Backends/CameraImplementations.h"
 #include "CommonFramework/VideoPipeline/VideoSource.h"
+#include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "VideoSource_Camera.h"
 
 //#include <iostream>
@@ -44,6 +45,10 @@ std::unique_ptr<VideoSource> VideoSourceDescriptor_Camera::make_VideoSource(
     FramesPerSecond fps
 ) const{
 //    cout << "format = " << (int)format << endl;
+    if (AIPlaysAll::keep_off_devices()){
+        AIPlaysAll::log_kept_off("the capture card");
+        return nullptr;
+    }
     return get_camera_backend().make_video_source(
         logger,
         m_info,

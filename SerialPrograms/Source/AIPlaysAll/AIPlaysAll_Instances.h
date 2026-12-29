@@ -125,6 +125,19 @@ bool is_overview_process();
 void set_test_run(bool test_run);
 bool is_test_run();
 
+//  A run of the tests, and a start with --no-devices, opens no board, no
+//  capture card, no phone and no controller on the network: on the PC of a
+//  user those are connected to consoles and games of their own. A program that
+//  such a run starts (a child process) keeps off them too.
+extern const char* const NO_DEVICES_OPTION;         //  --no-devices
+void set_keep_off_devices();
+bool keep_off_devices();
+//  The same for an address: one of this computer itself (a server that the
+//  test made) is allowed.
+bool keep_off_address(const QString& host);
+//  Says once per device in the log that it is left alone.
+void log_kept_off(const std::string& device);
+
 
 //  ---------------------------------------------------------------------
 //  Where the data is: see AIPlaysAll_InstancePaths.h (shared_base_path(),

@@ -58,6 +58,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PiTls.h"
@@ -248,6 +249,13 @@ bool connect_to_agent(QSslSocket& socket, const QString& host, int port, const Q
             return false;
         }
         return true;
+    }
+    if (keep_off_address(host)){
+        log_kept_off("the phone on the network");
+        if (why != nullptr){
+            *why = "a test does not use the phone";
+        }
+        return false;
     }
     QString error;
     const bool ok = PiTls::connect(socket, host, port, token, timeout_msec,
