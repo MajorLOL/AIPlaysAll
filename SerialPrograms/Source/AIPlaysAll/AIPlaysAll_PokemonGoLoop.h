@@ -190,8 +190,8 @@ public:
     virtual bool give_up_enabled() = 0;                     //  'Give up a lost battle'
     virtual bool aim_enabled() = 0;                         //  fast attacks tapped on the button that is wanted next
     virtual void aim_disabled() = 0;                        //  they do not count there: not in the next fights either
-    //  A switch at the start of a fight when our lead loses to the foe's lead (Fight::lead_switch).  Off unless the host says so: the
-    //  fights of loop_golden were played without it.
+    //  A switch of our own when ours loses and another one does clearly better: at the start (Fight::lead_switch) and later in the fight
+    //  (Fight::duel_switch).  Off unless the host says so: the fights of loop_golden were played without it.
     virtual bool lead_switch_enabled(){ return false; }
     //  The charged attacks of our Pokémon as their buttons showed them in earlier fights: "species|cp" -> move ids, left to right (one
     //  id: one button in the middle).  Nothing by default: the fights of loop_golden read the buttons themselves.
