@@ -63,6 +63,7 @@
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_RoutineHelp.h"
 #include "ClaudePlays_LegendsArceus.h"
+#include "ClaudePlays_LegendsArceusHands.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -565,6 +566,9 @@ struct Fight{
     std::vector<int> moves;
     MoveStyle style = MoveStyle::NoStyle;
     bool next = true;
+    //  Instead of "moves": called with the list of moves on the screen, says
+    //  which one it is this turn (0 to 3).
+    std::function<size_t()> choose;
 };
 
 struct BattleReport{
@@ -597,7 +601,9 @@ bool use_this_turns_move(RoutineTools& tools, const Fight& how, size_t& cursor, 
         pbf_press_button(tools.context, BUTTON_A, 160ms, 1000ms);
     }
 
-    const size_t wanted = (size_t)how.moves[std::min(report.turns, how.moves.size() - 1)];
+    const size_t wanted = how.choose
+        ? std::min<size_t>(how.choose(), 3)
+        : (size_t)how.moves[std::min(report.turns, how.moves.size() - 1)];
     bool seen = false;
     for (size_t c = 0; c < 4; c++){
         tools.context.wait_for_all_requests();
@@ -2068,6 +2074,101 @@ const char* const LegendsArceusExpert::INSTRUCTIONS =
 
 std::unique_ptr<GameExpert> make_legends_arceus_expert(){
     return std::make_unique<LegendsArceusExpert>();
+}
+
+
+//
+//  The same for the program's own story (ClaudePlays_LegendsArceusHands.h).
+//
+
+namespace LegendsArceus{
+namespace Hands{
+
+
+Screen wait_for_screen(RoutineTools& tools, std::chrono::milliseconds limit, const std::vector<Screen>& wanted){
+    return wait_for(tools, limit, wanted.empty() ? known_screens() : wanted);
+}
+Screen current_screen(RoutineTools& tools){
+    return screen_now(tools);
+}
+Screen act_until(
+    RoutineTools& tools, const std::vector<Screen>& wanted,
+    const std::function<void(ProControllerContext& context)>& action,
+    VisualInferenceCallback* beside
+){
+    ScreenWatcher watcher(wanted);
+    std::vector<PeriodicInferenceCallback> watching = {{watcher}};
+    if (beside != nullptr){
+        watching.emplace_back(*beside);
+    }
+    const int ret = run_until<ProControllerContext>(
+        tools.stream, tools.context,
+        [&](ProControllerContext& context){ action(context); },
+        watching
+    );
+    return ret == 0 ? watcher.seen() : Screen::OTHER;
+}
+std::string dialog(RoutineTools& tools, PlayConsole& console){
+    return read_dialog(tools, console);
+}
+bool question_came(RoutineTools& tools){
+    return answers_came(tools);
+}
+std::vector<std::string> answers(RoutineTools& tools, PlayConsole& console){
+    return read_answers(tools, console);
+}
+BattleEnd battle(RoutineTools& tools, const std::function<size_t()>& choose, WallClock deadline){
+    Fight how;
+    how.choose = choose;
+    const BattleReport report = ClaudePlays::battle(tools, how, deadline, seconds(60));
+    BattleEnd ret;
+    ret.screen = report.end;
+    ret.turns = report.turns;
+    ret.fainted = report.fainted;
+    ret.in_time = report.in_time;
+    ret.no_move = report.no_move;
+    return ret;
+}
+PlayResult run_away(RoutineTools& tools){
+    return ClaudePlays::run_away(tools);
+}
+PlayResult start_battle(RoutineTools& tools, PlayConsole& console, const std::string& pokemon){
+    return ClaudePlays::start_battle(tools, console, pokemon);
+}
+PlayResult catch_pokemon(RoutineTools& tools, PlayConsole& console, const std::string& ball, int64_t most){
+    return ClaudePlays::catch_pokemon(tools, console, ball, most);
+}
+std::string locked_on(RoutineTools& tools, PlayConsole& console){
+    std::string who = lock_on(tools, console);
+    tools.context.wait_for_all_requests();
+    return who;
+}
+std::string in_hand(RoutineTools& tools, PlayConsole& console, bool& item){
+    const Hand hand = hand_of(tools, console);
+    item = hand.item;
+    return hand.name;
+}
+bool take_in_hand(RoutineTools& tools, PlayConsole& console, bool item, const std::string& wanted){
+    return take(tools, console, item, wanted).empty();
+}
+PlayResult ride(RoutineTools& tools, const std::string& pokemon){
+    return ClaudePlays::ride(tools, ride_index(pokemon));
+}
+PlayResult first_camp(RoutineTools& tools, PlayConsole& console, int region, Then then, TimeOfDay time){
+    Journey how;
+    how.region = region;
+    how.then = then == Then::REST ? AtCamp::REST : then == Then::VILLAGE ? AtCamp::VILLAGE : AtCamp::STAY;
+    how.time = time;
+    return go_to_camp(tools, console, how);
+}
+PlayResult fight_noble(RoutineTools& tools, PlayConsole& console, const std::function<size_t()>& choose, int64_t losses){
+    Fight how;
+    how.choose = choose;
+    return ClaudePlays::fight_noble(tools, console, how, losses);
+}
+
+
+}
 }
 
 

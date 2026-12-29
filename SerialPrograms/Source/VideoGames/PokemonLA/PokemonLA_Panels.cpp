@@ -15,6 +15,8 @@
 
 #include "PokemonLA_Settings.h"
 
+#include "Programs/AutoStory/PokemonLA_AutoStory.h"
+
 #include "Programs/General/PokemonLA_BraviaryHeightGlitch.h"
 #include "Programs/General/PokemonLA_DistortionWaiter.h"
 #include "Programs/General/PokemonLA_OutbreakFinder.h"
@@ -78,6 +80,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::LEGENDS_ARCEUS));
+
+    //  AIPlaysAll: the story from a new game to the credits, experimental.
+    ret.emplace_back("---- Story ----");
+    ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<BraviaryHeightGlitch>());
