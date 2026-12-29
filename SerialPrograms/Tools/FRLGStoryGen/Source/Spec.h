@@ -157,7 +157,7 @@ int ROPE_INDEX(const std::string& mart);
 int MAX_REPEL_INDEX(const std::string& mart);
 Json ropes(const std::string& mart, int count, const std::string& label = "BuyEscapeRopes");
 Json max_repels(const std::string& mart, int count, const std::string& label = "BuyMaxRepels");
-Json use_item(const std::string& words, int party_slot, const std::string& label);
+Json use_item(const std::string& words, int party_slot, const std::string& label, bool if_there = false);
 Json give_item(const std::string& words, int party_slot, const std::string& label);
 Json team(bool on = true);
 Json wait(int ms, const std::string& label = "Wait");

@@ -388,7 +388,7 @@ AutoStory::AutoStory()
     , WILD_BATTLES(
         "<b>Wild battles on the way:</b><br>What to do when a wild Pokemon appears while walking "
         "(training spots always fight). With \"Fight\" the program still runs where the team needs its HP: "
-        "when it is worn out, in Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
+        "when it is worn out, in Viridian Forest and Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
         {
             {WildBattles::FIGHT, "fight", "Fight (gains experience)"},
             {WildBattles::FLEE,  "flee",  "Run away"},
@@ -1744,6 +1744,16 @@ void AutoStory::run_segment(
                 rt, label, talk_alt(step), story_item_may_be_gone(label), std::max(0, (int)step.p1)
             )){
                 break;
+            }
+            if (next_battle && rt.last_leg_dark){
+                //  A trainer that looks around may have seen the player just
+                //  before the turn toward them: the game ignored that turn,
+                //  and the player still faces the way they came. Which of the
+                //  two is not known, so the next walk does not turn on its own
+                //  first: facing that way already, that press is a step nobody
+                //  counts. (Rock Tunnel, PokeManiac Cooper: one tile too high,
+                //  past the ladder, and back to the save 24 minutes before.)
+                rt.facing = DPAD_NONE;
             }
             if (!next_scene){
                 finish_scene(0ms, 60s, false);
@@ -3126,7 +3136,7 @@ void AutoStory::run_segment(
                 party_slot = rt.dc_parents[0] == "ditto" ? 6 : 5;
                 env.log(label + ": the parent that is not the DITTO is in party slot " + std::to_string(party_slot) + ".", COLOR_BLUE);
             }
-            story_use_item(rt, party_slot, step.text, label, step.p1 == 1);
+            story_use_item(rt, party_slot, step.text, label, step.p1 == 1, step.p1 == 2);
             break;
         }
         case StepType::FLY:

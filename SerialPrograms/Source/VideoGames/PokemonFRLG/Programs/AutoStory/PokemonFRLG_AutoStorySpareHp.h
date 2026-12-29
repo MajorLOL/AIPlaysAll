@@ -18,7 +18,17 @@
  *      experience is made up for right after it: the training on Route 4 goes
  *      to a level, not to a number of battles.
  *
- *  2.  After a lost battle, from the save before it up to that battle. The
+ *  2.  Viridian Forest with the same two, trained to level 8 only (CHARMANDER:
+ *      9, with EMBER). No Pokemon Center before the Bug Catcher at the end, whose
+ *      WEEDLE of level 9 poisons, and the poison goes on up to the next one. A
+ *      SQUIRTLE that fought three CATERPIE on the way lost to it (29 December
+ *      2026, the game itself in the emulator). Simulated, of 100 tries
+ *      SQUIRTLE fails in 70 with the wild battles and in 44 without, BULBASAUR
+ *      in 8 and in less than 1. (SQUIRTLE also buys two POTIONs and an ANTIDOTE
+ *      for it, and then fails in less than 1.) The training for BROCK right
+ *      after it goes to a level as well.
+ *
+ *  3.  After a lost battle, from the save before it up to that battle. The
  *      reset brings the same team back to the same way, and the same wild
  *      battles would wear it out again.
  *
@@ -40,7 +50,8 @@ namespace PokemonFRLG{
 inline bool story_hard_way(
     const StoryScript& script, const StorySegment& segment, size_t step, const std::string& starter
 ){
-    if (starter == "CHARMANDER" || std::string(segment.id) != "C2_02_MT_MOON"){
+    const std::string id = segment.id;
+    if (starter == "CHARMANDER" || (id != "C1_03_VIRIDIAN_FOREST" && id != "C2_02_MT_MOON")){
         return false;
     }
     for (size_t k = step; k < segment.step_count; k++){

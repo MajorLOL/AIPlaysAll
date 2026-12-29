@@ -48,7 +48,22 @@ Json CHAPTER3(){
         obj({
             {"id", "C3_02_SS_ANNE"}, {"chapter", 3},
             {"title", "S.S. Anne: rival and the captain (HM01 Cut)"},
-            {"steps", {
+            //  WARTORTLE first trains here for Lt. Surge, on Route 11 (the
+            //  other starters do that after the ship, with CUT). At level 30 it
+            //  lost to the rival four times in a row in the game itself, in
+            //  the emulator, and the story stopped there (29 December 2026):
+            //  his second is IVYSAUR. In a simulation (5000 times) it wins 51
+            //  of 100 at level 30 and 69 with three SUPER POTIONs; as a
+            //  BLASTOISE (36) 94, and 96 with them.
+            //
+            //  And three SUPER POTIONs, like in Cerulean City: there is no
+            //  nurse on the way back to him, and by now the bag is empty.
+            //  VENUSAUR (level 32) wins 97 of 100 with them and 83 without;
+            //  CHARMELEON (34) does not lose. They cost 2100 of some 6800.
+            {"steps", grind_all("SURGE", "MAP_ROUTE11", rect(18, 2, 29, 7), PC("VERMILION"), "GrindRoute11ForSSAnne", 5, false, {"SQUIRTLE"})
+                + L(only({"SQUIRTLE"}, L(heal(PC("VERMILION"), "Route11ToVermilionPC"), save())))
+                + L(
+                only({"BULBASAUR", "SQUIRTLE"}, buy("MAP_VERMILION_CITY_MART", {2, 3}, 1, 3, "BuySuperPotionsForSSAnne")),
                 //  VermilionCity_EventScript_CheckTicket (the (22,32)/(23,32)
                 //  ExitedTicketCheck triggers are harmless).
                 go("MAP_VERMILION_CITY", {{23, 33}}, "ToTicketCheck", {.trigger = true}),
@@ -71,8 +86,8 @@ Json CHAPTER3(){
                        {"flags", {"FLAG_HIDE_SS_ANNE"}}}),
                 pos("MAP_VERMILION_CITY", 23, 32, "up"),
                 heal(PC("VERMILION"), "DockToVermilionPC"),
-                save(),
-            }},
+                save()
+            )},
         }),
         obj({
             {"id", "C3_03_CUT_AND_GRIND"}, {"chapter", 3},

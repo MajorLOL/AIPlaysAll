@@ -2773,6 +2773,10 @@ public:
     //  line, walk back onto it. Returns whether the video told where the
     //  player stands.
     bool check(){
+        return check(m_kind);
+    }
+    //  "kind": what to do in a wild battle on a step back onto the line.
+    bool check(StoryBattleKind kind){
         if (!m_has_picture){
             return false;
         }
@@ -2822,7 +2826,7 @@ public:
                 COLOR_ORANGE
             );
             bool moved = true;
-            story_checked_step(m_rt, toward, false, false, m_kind, m_where, true, &moved);
+            story_checked_step(m_rt, toward, false, false, kind, m_where, true, &moved);
             if (!moved){
                 //  In the way: the video took the player for somewhere
                 //  else (Pokemon Tower 7F, a floor that looks the same
@@ -2845,10 +2849,15 @@ public:
         return m_steps;
     }
 
-    //  Onto the first tile, where the routes there and back meet.
-    void to_first_tile(){
+    //  Onto the first tile, where the routes there and back meet. "tired": on
+    //  the way to be healed, so a battle on these few tiles is run from. (It was
+    //  fought like the others: a SQUIRTLE with 3 of its 23 HP lost there, and
+    //  with it all since the last save.)
+    void to_first_tile(bool tired = false){
+        const StoryBattleKind kind =
+            tired && m_kind == StoryBattleKind::WILD_FIGHT ? StoryBattleKind::WILD_RUN : m_kind;
         for (int attempt = 0; attempt < 4; attempt++){
-            check();
+            check(kind);
             if (m_pos <= 0){
                 m_pos = 0;
                 m_forward = true;
@@ -2857,7 +2866,7 @@ public:
             const int moves = m_pos;
             if (moves == 1){
                 bool moved = true;
-                story_checked_step(m_rt, opposite(m_forth), false, false, m_kind, m_where, true, &moved);
+                story_checked_step(m_rt, opposite(m_forth), false, false, kind, m_where, true, &moved);
                 if (!moved){
                     //  In the way: the player is there already (see step()).
                     m_rt.console.log(
@@ -2870,7 +2879,7 @@ public:
             }else{
                 int made = 0;
                 bool sure = false;
-                story_grass_run(m_rt, opposite(m_forth), moves, m_kind, m_where, true, made, sure, m_run);
+                story_grass_run(m_rt, opposite(m_forth), moves, kind, m_where, true, made, sure, m_run);
                 m_pos = std::max(0, m_pos - std::max(0, made));
             }
             m_forward = true;
@@ -3235,11 +3244,9 @@ void grind_front(
             where + ": HP " + (hp_known ? std::to_string((int)(hp * 100 + 0.5)) + "%" : std::string("not seen")) +
             ", " + std::to_string(since_heal) + " battles since healing."
         );
-        if (rt.lead_fainted ||
-            (hp_known && hp < 0.5) ||
-            since_heal >= (hp_known ? heal_every * 4 : heal_every)
-        ){
-            spot.to_first_tile();
+        const bool tired = rt.lead_fainted || (hp_known && hp < 0.5);
+        if (tired || since_heal >= (hp_known ? heal_every * 4 : heal_every)){
+            spot.to_first_tile(tired);
             walk(to_nurse);
             //  The training goes on: after a reset, it starts again from
             //  this save in front of the nurse.
@@ -3267,8 +3274,9 @@ void grind_front(
     }
 
     console.log(where + ": level " + std::to_string(level) + " reached.", COLOR_BLUE);
-    //  (A battle on the way out of the grass is still shared.)
-    spot.to_first_tile();
+    //  (A battle on the way out of the grass is still shared, or run from when
+    //  the HP is low.)
+    spot.to_first_tile(rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.5));
     rt.battle.share_position = 0;
     rt.battle.slow_share_position = 0;
     walk(to_nurse);

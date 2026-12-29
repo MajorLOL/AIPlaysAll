@@ -392,9 +392,14 @@ Json max_repels(const std::string& mart, int count, const std::string& label){
 }
 
 //  Use an item from the bag's ITEMS pocket (found by words of its
-//  description) on a party slot: an evolution stone.
-Json use_item(const std::string& words, int party_slot, const std::string& label){
-    return obj({{"use_item", obj({{"words", words}, {"slot", party_slot}})}, {"label", label}});
+//  description) on a party slot: an evolution stone. if_there: the story goes
+//  on without it when the bag does not have it.
+Json use_item(const std::string& words, int party_slot, const std::string& label, bool if_there){
+    Json u = obj({{"words", words}, {"slot", party_slot}});
+    if (if_there){
+        u["if_there"] = true;
+    }
+    return obj({{"use_item", u}, {"label", label}});
 }
 //  Give an item from the bag's ITEMS pocket (found by words of its
 //  description) to a party slot to hold. If it holds one already, YES: the
