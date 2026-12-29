@@ -7,9 +7,12 @@
 #ifndef PokemonAutomation_PokemonSV_AutoStory_Segment_10_H
 #define PokemonAutomation_PokemonSV_AutoStory_Segment_10_H
 
+#include <utility>
+#include <vector>
 #include "PokemonSV_AutoStoryTools.h"
 
 namespace PokemonAutomation{
+    class UnitTestDatabase;
 namespace NintendoSwitch{
 namespace PokemonSV{
 
@@ -51,6 +54,21 @@ public:
 };
 
 
+
+
+enum class MesagozaPokecenter{
+    UNKNOWN,
+    WEST,
+    EAST,
+};
+
+//  At which Pokemon Center of Mesagoza the player is, from the icons of the other ones on the map.
+//  pokecenters: where they are next to the player, in pixels of a 1920x1080 picture.
+MesagozaPokecenter mesagoza_pokecenter_from_map(
+    int zoom_level, const std::vector<std::pair<double, double>>& pokecenters
+);
+
+void add_tests_AutoStory_Segment_10(UnitTestDatabase& database);
 
 
 // start: After the break, with your team for the main story. At Mesagoza West pokecenter.

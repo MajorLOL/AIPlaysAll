@@ -1,4 +1,4 @@
-# Sword and Shield AutoStory
+# Sword and Shield Auto Story
 
 *Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. Twice it stops for [a part that you play yourself](#what-you-play-yourself), and after the first trip to the Wild Area it needs the expansion The Crown Tundra. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Here they are written anew in C++, and this version has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
 

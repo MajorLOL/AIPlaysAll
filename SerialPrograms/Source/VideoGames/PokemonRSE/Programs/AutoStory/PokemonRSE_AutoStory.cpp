@@ -65,7 +65,7 @@ using AutoStoryData::LegEnd;
 AutoStory_Descriptor::AutoStory_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonRSE:AutoStory",
-        Pokemon::STRING_POKEMON + " RSE", "AutoStory (Emerald)",
+        Pokemon::STRING_POKEMON + " RSE", "Auto Story",
         "",
         "Play the Emerald story from the moving truck to the fifth gym (Norman), on routes generated "
         "from the game's map data. Experimental.",
@@ -333,10 +333,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AIPlaysAll::PartCounts::tells_its_parts();
     const Starter starter = STARTER;
     const StoryScript& script = autostory_routes(starter);
-    env.log(std::string("Emerald AutoStory, story data ") + AutoStoryData::DATA_ID + ".");
+    env.log(std::string("Emerald Auto Story, story data ") + AutoStoryData::DATA_ID + ".");
     //  The resets back to the save and the option "Retries", next to "Copy
     //  for Claude" on the programs page (AIPlaysAll_StoryProgress.h).
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)(uint16_t)RETRIES);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)(uint16_t)RETRIES);
 
     home_black_border_check(env.console, context);
 
@@ -436,7 +436,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  Where the program is, for the overlay on the stream
     //  (AIPlaysAll_StoryProgress.h).
     const PokemonFRLG::StoryBadges badges = PokemonFRLG::story_badges(script);
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Emerald: AutoStory", badges.names);
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Emerald: Auto Story", badges.names);
     //  May the programs page start it again after a failure? Not a new game
     //  before its first save: there is nothing to go on from.
     AIPlaysAll::allow_restart(

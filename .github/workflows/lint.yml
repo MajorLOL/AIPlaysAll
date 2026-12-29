@@ -1,11 +1,13 @@
 name: Lint
 
-# Two quick checks that need no build, about half a minute together:
+# Quick checks that need no build, about half a minute together:
 #
 # - ruff on every Python file (the agent and tools in Mobile/, the scripts
 #   in .github/scripts, the tools): only the errors that break a run (syntax
 #   errors, names that do not exist, a comparison that is always the same),
 #   not style. Rules: E9, F63, F7, F82.
+# - the chapters in docs/LA-AUTOSTORY.md are those of the story in the program
+#   (la_story_guide.py --check).
 # - actionlint on the workflows: wrong keys, expressions and needs, unknown
 #   inputs of an action. Its shellcheck and pyflakes are off (the run: blocks
 #   are written in their own style; Python is ruff's).
@@ -19,10 +21,14 @@ on:
     branches: [main]
     paths:
       - '**.py'
+      - '**/PokemonLA_AutoStoryData.cpp'
+      - 'docs/LA-AUTOSTORY.md'
       - '.github/workflows/**'
   pull_request:
     paths:
       - '**.py'
+      - '**/PokemonLA_AutoStoryData.cpp'
+      - 'docs/LA-AUTOSTORY.md'
       - '.github/workflows/**'
   workflow_dispatch:
 
@@ -50,6 +56,9 @@ jobs:
 
       - name: ruff (errors only)
         run: '"$RUNNER_TEMP/lint/bin/ruff" check --select E9,F63,F7,F82 --output-format github --no-cache .'
+
+      - name: The guide of the Legends Arceus AutoStory
+        run: python3 .github/scripts/la_story_guide.py --check
 
       - name: actionlint
         run: '"$RUNNER_TEMP/lint/bin/actionlint" -shellcheck= -pyflakes= -color'

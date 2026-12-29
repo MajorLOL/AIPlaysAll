@@ -30,6 +30,7 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_StoryProgress.h"
@@ -158,7 +159,7 @@ Run from_json(const QJsonObject& json){
     Run run;
     run.ended = json.value("ended").toInteger();
     run.ran_ms = json.value("ran_ms").toInteger();
-    run.program = json.value("program").toString().toStdString();
+    run.program = program_name_now(json.value("program").toString().toStdString());
     run.installation = json.value("installation").toString().toStdString();
     run.end = end_of(json.value("end").toString());
     run.reason = json.value("reason").toString().toStdString();
@@ -792,7 +793,7 @@ int run_runs_self_check(QString& log){
         Run run;
         run.ended = 1790000000000;
         run.ran_ms = 3 * 3600 * 1000 + 5 * 60 * 1000;
-        run.program = "Pokemon FRLG: AutoStory";
+        run.program = "Pokemon FRLG: Auto Story";
         run.installation = "Second";
         run.end = End::FAILED;
         run.reason = "Player does not move.";

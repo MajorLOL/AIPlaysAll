@@ -681,7 +681,7 @@ QWidget* make_twitch_steps(QWidget* parent, std::function<void(PanelTab)> show_t
 
     cards.emplace_back(page, layout, 5, "Turn on \"Let the chat deviate\"",
         "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with "
-        "an auto play runs (the AutoStory of FireRed and LeafGreen). The rest of the stream is set there too."
+        "an auto play runs (the Auto Story of FireRed and LeafGreen). The rest of the stream is set there too."
     );
     {
         QPushButton* settings = step_button(page, "Open the tab Settings");

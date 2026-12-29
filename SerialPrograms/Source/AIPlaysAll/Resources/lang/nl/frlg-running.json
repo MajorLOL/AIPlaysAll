@@ -1,4 +1,4 @@
 {
- "@what": "AIPlaysAll: rennen in de AutoStory van FireRed en LeafGreen, in deze taal.",
+ "@what": "AIPlaysAll: rennen in de Auto Story van FireRed en LeafGreen, in deze taal.",
  "<b>Running:</b><br>Hold B while walking, twice as fast, once the Running Shoes are in the bag (Pewter City). Only with \"Check walking on the video\" on, on maps that allow running and are not dark, and not on rock stairs. A battle on the way still stops the player on a whole tile; after it the program compares the screen with the one before the run to know where it is. Turn it off if the player gets lost on the way.": "<b>Rennen:</b><br>Houd B vast tijdens het lopen, twee keer zo snel, zodra de Running Shoes in de tas zitten (Pewter City). Alleen met \"Lopen op de video controleren\" aan, op kaarten waar rennen mag en die niet donker zijn, en niet op rotstrappen. Een gevecht onderweg stopt de speler nog steeds op een hele tegel; daarna vergelijkt het programma het scherm met dat van voor het rennen om te weten waar hij is. Zet het uit als de speler onderweg verdwaalt."
 }

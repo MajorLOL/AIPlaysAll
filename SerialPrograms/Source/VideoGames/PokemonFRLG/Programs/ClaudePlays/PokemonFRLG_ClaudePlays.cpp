@@ -111,7 +111,7 @@ ClaudePlays_Descriptor::ClaudePlays_Descriptor()
         Pokemon::STRING_POKEMON + " FRLG", "AI Plays",
         "",
         "An AI plays toward a goal you write down: it looks at the screen and "
-        "presses the buttons, and leaves battles, text and walking to the routines of the AutoStory.",
+        "presses the buttons, and leaves battles, text and walking to the routines of the Auto Story.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -1778,7 +1778,7 @@ private:
         result.is_error = true;
         result.text =
             "Stopped: the player took the controller while this ran, and what it held was let go. It may be "
-            "half done: the AutoStory's routine did not finish.";
+            "half done: the Auto Story's routine did not finish.";
         return result;
     }
 
@@ -1920,7 +1920,7 @@ ClaudePlays::ClaudePlays()
         "it</b>.<br>"
         "<b>What it does:</b> an AI plays toward the goal below. It looks at the "
         "screen, presses the buttons, and leaves whole battles, text and walking to the routines of the "
-        "AutoStory. It is slow next to a program made for one task (every decision is a request to the AI), "
+        "Auto Story. It is slow next to a program made for one task (every decision is a request to the AI), "
         "and it can get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
         "with an API key of your own, another AI (GPT, Gemini and more) at OpenAI or OpenRouter, or a model on your own "
@@ -1929,7 +1929,7 @@ ClaudePlays::ClaudePlays()
         "the video. Without one: set \"Who plays\" to "
         "\"Another AI program\", and let one of your own play, such as Claude Code or Codex, with this program's tools (see "
         "that option).<br>"
-        "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
+        "<b>Setup:</b> as for the Auto Story. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
         "Style: Set. Button Mode: not L=A. The game in any of its languages (see \"Game language\")."
     )
     , WHO()
@@ -2417,7 +2417,7 @@ std::string story_rescue_goal(
     const std::string& where, const std::string& task, const std::string& failure, int64_t limit_ms
 ){
     std::string goal =
-        "The program that plays this game by itself (the AutoStory) is stuck at " + where + ": one step fails "
+        "The program that plays this game by itself (the Auto Story) is stuck at " + where + ": one step fails "
         "again and again, also after its own recoveries and a retry from the save. It has played up to that "
         "step again. Do that one step for it, from where the player is now.\n" + task;
     if (!failure.empty()){
@@ -2437,7 +2437,7 @@ std::string story_detour_return_goal(
     const std::string& place, const std::string& facing, const std::string& trail, int64_t limit_ms
 ){
     std::string goal =
-        "The chat's detour is over. The program that plays this game by itself (the AutoStory) paused in the "
+        "The chat's detour is over. The program that plays this game by itself (the Auto Story) paused in the "
         "middle of its path for it, and goes on from the exact tile where it paused. Walk the player back to "
         "that tile";
     if (!facing.empty()){

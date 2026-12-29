@@ -42,20 +42,59 @@ namespace NintendoSwitch{
 namespace PokemonSV{
 
 
+//  A console can miss a press right after the map opens: about 1 in 5 on a
+//  Switch 1 with a game older than 2.0.1. The bar on the map tells whether it
+//  zoomed.
+void press_map_zoom(
+    VideoStream& stream, ProControllerContext& context,
+    Button button, Milliseconds hold, Milliseconds release
+){
+    const size_t MAX_PRESSES = 4;
+    const int last_level = button == BUTTON_ZR ? 3 : 0;
+
+    context.wait_for_all_requests();
+    const int before = read_map_zoom_level(stream.video().snapshot());
+    for (size_t presses = 1;; presses++){
+        pbf_press_button(context, button, hold, release);
+        context.wait_for_all_requests();
+        if (before < 0 || before == last_level){
+            return;
+        }
+        if (read_map_zoom_level(stream.video().snapshot()) != before){
+            return;
+        }
+        //  A slow console can still be busy with it.
+        context.wait_for(500ms);
+        if (read_map_zoom_level(stream.video().snapshot()) != before){
+            return;
+        }
+        if (presses >= MAX_PRESSES){
+            stream.log("The map does not zoom. It stays at level " + std::to_string(before) + ".", COLOR_RED);
+            return;
+        }
+        stream.log("The map did not zoom. Pressing again. Zoom level: " + std::to_string(before), COLOR_ORANGE);
+    }
+}
+
+
 namespace{
 
-//  Zoom out one step to fly somewhere, but never to the whole region: there A
-//  does not open a menu. How far the map is zoomed in when it opens is not
-//  always the same, so one press of ZL without looking can end up there.
+//  Zoom out to fly somewhere, but never to the whole region: there A does not
+//  open a menu. How far the map is zoomed in when it opens is not always the
+//  same, so one press of ZL without looking can end up there.
 void zoom_out_map_to_fly(VideoStream& stream, ProControllerContext& context){
     context.wait_for_all_requests();
-    const int level = read_map_zoom_level(stream.video().snapshot());
-    stream.log("Zoom level of the map: " + (level < 0 ? "unknown" : std::to_string(level)));
-    if (level == 1){
-        return;
+    for (size_t c = 0; c < 3; c++){
+        const int level = read_map_zoom_level(stream.video().snapshot());
+        stream.log("Zoom level of the map: " + (level < 0 ? "unknown" : std::to_string(level)));
+        if (level == 1){
+            return;
+        }
+        press_map_zoom(stream, context, level == 0 ? BUTTON_ZR : BUTTON_ZL, 320ms, 800ms);
+        if (level < 0){
+            return;
+        }
     }
-    pbf_press_button(context, level == 0 ? BUTTON_ZR : BUTTON_ZL, 320ms, 800ms);
-    context.wait_for_all_requests();
 }
 
 //  Move the cursor of the map a little and back again. In a game older than
@@ -82,10 +121,10 @@ void zoom_map_after_no_response(VideoStream& stream, ProControllerContext& conte
     );
     stream.overlay().add_log("No menu on map. Zooming", COLOR_RED);
     if (level == 3){
-        pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
-        pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+        press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
+        press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
     }else{
-        pbf_press_button(context, BUTTON_ZR, 320ms, 800ms);
+        press_map_zoom(stream, context, BUTTON_ZR, 320ms, 800ms);
     }
     context.wait_for_all_requests();
 }
@@ -373,18 +412,18 @@ void place_marker_offset_from_flypoint(
             // move cursor near landmark (pokecenter)
             switch(move_cursor_near_flypoint.zoom_change){
             case ZoomChange::ZOOM_IN:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;
             case ZoomChange::ZOOM_IN_TWICE:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;                
             case ZoomChange::ZOOM_OUT:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;    
             case ZoomChange::ZOOM_OUT_TWICE:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;                  
             case ZoomChange::KEEP_ZOOM:
                 break;
@@ -609,7 +648,7 @@ void fly_to_closest_pokecenter_on_map(const ProgramInfo& info, VideoStream& stre
     
     while(true){
         try{
-            pbf_press_button(context, BUTTON_ZR, 320ms, 800ms);
+            press_map_zoom(stream, context, BUTTON_ZR, 320ms, 800ms);
             // try different magnitudes of cursor push with each failure.
             double push_scale = 0.29 * adjustment_table[try_count];
             // std::cout << "push_scale: " << std::to_string(push_scale) << std::endl;
@@ -638,8 +677,8 @@ void fly_to_closest_pokecenter_on_map(const ProgramInfo& info, VideoStream& stre
     // Zoom out to the max warpable level and try pressing on the player character.
     stream.log("Zoom to max map level to try searching for Pokecenter again.");
     stream.overlay().add_log("Pokecenter Icon occluded");
-    pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
-    pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+    press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
+    press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
 
     const bool check_fly_menuitem = true;
     if (fly_to_overworld_from_map(info, stream, context, check_fly_menuitem)){
@@ -683,7 +722,7 @@ void fly_to_closest_pokecenter_on_map(const ProgramInfo& info, VideoStream& stre
             press_Bs_to_back_to_overworld(info, stream, context);
             open_map_from_overworld(info, stream, context);
             // zoom out to max warpable level
-            pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+            press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
         }
     }
 }

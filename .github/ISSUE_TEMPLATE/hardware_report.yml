@@ -24,7 +24,7 @@ body:
     attributes:
       label: Game and program
       description: The game and the program, or the item of the hardware test list (for example 2.15).
-      placeholder: "FireRed, AutoStory, from a new game"
+      placeholder: "FireRed, Auto Story, from a new game"
     validations:
       required: true
 

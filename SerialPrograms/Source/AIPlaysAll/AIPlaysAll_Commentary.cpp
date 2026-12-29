@@ -1862,7 +1862,7 @@ std::string commentary_test_failures(){
     {
         StoryProgress story;
         story.running = true;
-        story.game = "Pokemon FireRed: AutoStory";
+        story.game = "Pokemon FireRed: Auto Story";
         story.chapter = 1;
         story.part = "Defeat Brock (Boulder Badge)";
         story.badges = {"Boulder", "Cascade"};
@@ -1948,7 +1948,7 @@ std::string commentary_test_failures(){
         check(names(StoryProgress(), 0).empty(), "no story: no badge");
         StoryProgress story;
         story.running = true;
-        story.game = "Pokemon Sword and Shield: AutoStory";
+        story.game = "Pokemon Sword and Shield: Auto Story";
         story.started_when = 1000;
         story.part_number = 1;
         story.badges = {"Grass", "Water", "Fire"};

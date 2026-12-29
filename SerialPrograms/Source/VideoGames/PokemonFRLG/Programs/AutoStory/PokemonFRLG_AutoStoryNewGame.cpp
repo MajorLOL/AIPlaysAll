@@ -793,7 +793,7 @@ bool story_find_language(StoryRuntime& rt, const char* where){
     if (!story_language_supported(found)){
         throw UserSetupError(
             console,
-            "The game is in " + language_data(found).name + " (read in " + where + "). The AutoStory plays "
+            "The game is in " + language_data(found).name + " (read in " + where + "). The Auto Story plays "
             "English and Spanish games for now. If that is wrong, choose the game's language under "
             "\"Game language\"."
         );

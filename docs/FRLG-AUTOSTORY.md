@@ -1,8 +1,8 @@
-# FireRed/LeafGreen AutoStory: the chapters
+# FireRed/LeafGreen Auto Story: the chapters
 
 <!-- Made by frlg_storygen chapter-guide (SerialPrograms/Tools/FRLGStoryGen) from the story in its Source/Spec*.cpp. Do not edit by hand: change the story or the tool and run it again. -->
 
-What the AutoStory program does in each part of the story, and where the player is when that part starts. Use it to find where to go on after a stop or an error.
+What the Auto Story program does in each part of the story, and where the player is when that part starts. Use it to find where to go on after a stop or an error.
 
 Each part is a **segment**. Its name here is the name in the program's option **Start at segment** (for example `C1_05_BROCK: Defeat Brock (Boulder Badge)`). Every segment ends by saving the game, and the next segment starts there. A segment can also save on the way ("save" below, and after healing at a Pokémon Center with *Save after healing* on): the program then goes on from that step of the segment.
 

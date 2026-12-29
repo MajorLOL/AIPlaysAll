@@ -1899,6 +1899,18 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-clock-sync.json`
 
+## The Pokémon Center in the west of Mesagoza, in the Auto Story of Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+
+## An empty list "Remember Moves" in Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.cpp`, `PokemonSV_RememberMove.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+
 ## Your own starter plays the main story in the Auto Story of Scarlet and Violet (28 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h` (with their tests)
@@ -2109,3 +2121,11 @@ Not counted in the table above.
 - M `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryWalk.cpp` (the same steps with the screens of Ruby and Sapphire)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-species.json`
+
+## Legends: Arceus: the Auto Story (29 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.*`, `PokemonLA_AutoStoryAnswers.*`, `PokemonLA_AutoStoryBattle.*`, `PokemonLA_AutoStoryConsole.*`, `PokemonLA_AutoStoryData.*`, `PokemonLA_AutoStoryRun.*`, `PokemonLA_AutoStory_Tests.*`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.*`, `PokemonLA_RegionMapReader.*`, `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.*`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceusHands.h`, M `ClaudePlays_LegendsArceus.cpp` (its walking and battle routines, for the story too)
+- M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`, `PokemonLA_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/la-autostory.json`, `docs/LA-AUTOSTORY.md`, `.github/scripts/la_story_guide.py`

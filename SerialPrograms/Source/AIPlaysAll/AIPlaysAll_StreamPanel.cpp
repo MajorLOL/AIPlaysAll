@@ -1450,7 +1450,7 @@ QWidget* make_twitch_panel(QWidget* parent){
     layout->addWidget(state);
     layout->addWidget(label(page, "ppCardText",
         "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program "
-        "with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. "
+        "with an auto play (the Auto Story of FireRed and LeafGreen) reads the chat while it runs. "
         "The stream itself is at the bottom: AIPlaysAll streams to Twitch without OBS."
     ));
     QLabel* channel_link = label(page, "ppAssistantLink", QString(), true);

@@ -189,7 +189,7 @@ DirectStreamOption::DirectStreamOption()
     , STOP_AFTER_ERROR(
         "<b>Stop the stream when a program stops by an error:</b><br>The stream shows the error for 30 seconds "
         "(the card \"PAUSED\"), then stops. Not when the program starts again by itself after the error "
-        "(\"Start again by itself after an error\" of the AutoStory): only when it does not, or when that "
+        "(\"Start again by itself after an error\" of the Auto Story): only when it does not, or when that "
         "restart stops too. Never after Stop or a finished program, and not when another program starts within "
         "those 30 seconds.",
         LockMode::UNLOCK_WHILE_RUNNING,

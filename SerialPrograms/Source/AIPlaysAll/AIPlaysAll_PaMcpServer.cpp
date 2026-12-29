@@ -204,7 +204,7 @@ public:
         TEST_RESULT_COMPONENT_EQUAL_STR(pa_mcp_run_text(run, story, resets, parts, 0), "", "nothing ran");
 
         run.running = true;
-        run.title = "Pokemon FRLG: AutoStory";
+        run.title = "Pokemon FRLG: Auto Story";
         run.started_when = 1'000'000;
         parts.known = true;
         parts.running = true;
@@ -212,7 +212,7 @@ public:
         TEST_RESULT_COMPONENT_EQUAL_STR(pa_mcp_run_text(run, story, resets, parts, 1'000'000), "", "nothing to say");
 
         story.running = true;
-        story.game = "Pokemon FireRed: AutoStory";
+        story.game = "Pokemon FireRed: Auto Story";
         story.chapter = 2;
         story.part = "Defeat Misty (Cascade Badge)";
         story.step = 3;
@@ -222,7 +222,7 @@ public:
         story.started_when = 1'000'100;
         resets.known = true;
         resets.running = true;
-        resets.program = "AutoStory";
+        resets.program = "Auto Story";
         resets.resets = 4;
         PartCounts::Part part;
         part.name = "Trainer battle";
@@ -230,8 +230,8 @@ public:
         part.failed = 2;
         parts.parts.emplace_back(part);
         const std::string rest =
-            " run of Pokemon FRLG: AutoStory:\n"
-            "- Pokemon FireRed: AutoStory\n"
+            " run of Pokemon FRLG: Auto Story:\n"
+            "- Pokemon FireRed: Auto Story\n"
             "- Chapter 2: Defeat Misty (Cascade Badge) (step 3 of 7)\n"
             "- Badges 1/2: Boulder\n"
             "- Not saved yet in this run\n"

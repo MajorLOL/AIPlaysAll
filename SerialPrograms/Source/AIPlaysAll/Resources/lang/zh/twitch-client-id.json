@@ -7,7 +7,7 @@
  "The Client ID is removed.": "Client ID 已移除。",
  "This is the saved token, not the Client ID. The Client ID is on dev.twitch.tv/console, under Manage of your app.": "这是已保存的令牌，不是 Client ID。Client ID 在 dev.twitch.tv/console 上，点击你的应用的 Manage 即可看到。",
  "Twitch gave no code (%1). Is the Client ID right, and is the app of the type Public? Change the Client ID above, press Save, and log in again.": "Twitch 没有给出代码（%1）。Client ID 正确吗？应用的类型是 Public 吗？请更改上方的 Client ID，点击“保存”，然后重新登录。",
- "Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.": "Twitch 聊天：已开启（绿点）。AutoStory 运行时，聊天观众可用 !detour 投票决定绕道。点击：关闭。右键点击：打开 Twitch 面板。",
+ "Twitch chat: on (green dot). While the Auto Story runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.": "Twitch 聊天：已开启（绿点）。Auto Story 运行时，聊天观众可用 !detour 投票决定绕道。点击：关闭。右键点击：打开 Twitch 面板。",
  "Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.": "Twitch 聊天：已关闭（灰点）。不读取聊天，因此 !detour 不起作用。点击：开启；正在运行的程序会从下一部分开始时生效。右键点击：打开 Twitch 面板。是否正在直播，会显示在“开始直播”上。",
  "OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.": "OBS：点击可打开或关闭 OBS（绿点：OBS 已打开并已连接）。右键点击：打开 OBS 面板。",
  "Discord: the status under your name (green dot: on). Click switches it. Right click: the panel Discord.": "Discord：显示在你名字下方的状态（绿点：已开启）。点击可切换。右键点击：打开 Discord 面板。"
