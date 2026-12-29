@@ -69,13 +69,26 @@ bool move_cursor_2d_impl(
     int dest_col = destination_index % cols;
 
     int row_diff = dest_row - current_row;
-    for (int i = 0; i < std::abs(row_diff); i++){
-        pbf_press_dpad(context, row_diff > 0 ? DPAD_DOWN : DPAD_UP, 320ms, 400ms);
-    }
-
     int col_diff = dest_col - current_col;
-    for (int i = 0; i < std::abs(col_diff); i++){
-        pbf_press_dpad(context, col_diff > 0 ? DPAD_RIGHT : DPAD_LEFT, 320ms, 400ms);
+    auto move_rows = [&]{
+        for (int i = 0; i < std::abs(row_diff); i++){
+            pbf_press_dpad(context, row_diff > 0 ? DPAD_DOWN : DPAD_UP, 320ms, 400ms);
+        }
+    };
+    auto move_cols = [&]{
+        for (int i = 0; i < std::abs(col_diff); i++){
+            pbf_press_dpad(context, col_diff > 0 ? DPAD_RIGHT : DPAD_LEFT, 320ms, 400ms);
+        }
+    };
+    //  The game does not go to a move that is not there. With three moves there
+    //  is nothing below move 2: from there to move 3 the way is left, then down.
+    //  (Down first was ignored, and left ended on move 1.)
+    if (col_diff < 0){
+        move_cols();
+        move_rows();
+    }else{
+        move_rows();
+        move_cols();
     }
 
     context.wait_for_all_requests();

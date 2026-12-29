@@ -823,6 +823,10 @@ int StoryRunner::run(){
         return EXIT_NOT_STARTED;
     };
 
+    //  While this thread gets the game and the program ready, the others only
+    //  wait: without this the clock would run off (19 minutes in half a second).
+    std::optional<ClockThread> getting_ready(std::in_place);
+
     std::error_code ec;
     fs::remove(m_folder / "stop", ec);
     fs::create_directories(m_folder / "checkpoints", ec);
@@ -866,6 +870,12 @@ int StoryRunner::run(){
         }
         const JsonValue known_json = session.to_json();
         const JsonObject& known = known_json.to_object_throw();
+        //  Not the picture and the controller of the checkpoint: they name the
+        //  game file by its full path, so a checkpoint copied to another folder
+        //  would start a second emulator there, without its save.
+        if (const JsonValue* console = known.get_value("ConsoleSetup")){
+            (*options)["ConsoleSetup"] = console->clone();
+        }
         (*options)["NEW_GAME"] = !m_start_options;
         //  The cartridge says which of the two it is.
         const std::string version = code.starts_with("BPR") ? "firered" : code.starts_with("BPG") ? "leafgreen" : "";
@@ -909,10 +919,13 @@ int StoryRunner::run(){
     session.system().video().set_source(std::make_shared<VideoSourceDescriptor_MgbaBuiltIn>(game));
     session.system().controller(0).set_device(std::make_shared<ControllerDescriptor_MgbaLink>());
     int code_out = EXIT_FAILED;
+    getting_ready.reset();
     if (!wait_for(std::chrono::seconds(60), [&]{
         return session.system().controller(0).ready() && (bool)session.system().video().snapshot();
     })){
         error = "The emulator gave no picture or took no buttons within a minute.";
+    }else if (running_builtin_mgba() != m_emulator){
+        error = "Another game took the place of this one in the emulator.";
     }else{
         error = session.start_program();
     }

@@ -38,7 +38,8 @@ same file mGBA uses, so you can go on in either. The built-in mGBA speaks the sa
 `bridge.lua` (below) on `127.0.0.1:47811` (or the next free port), so another program could use it
 too. A Game Boy picture (160x144) is shown 7.5 times as large, over the whole height; a game for the
 Super Game Boy has its colors, without the border. Experimental: tested with tiny games written for
-the tests, one for each of the three consoles, not yet with FireRed or Red itself.
+the tests, one for each of the three consoles, and with FireRed itself (the AutoStory, below), not yet
+with Red.
 
 ### The AutoStory on its own, to find what goes wrong
 
@@ -70,7 +71,7 @@ What comes of it, in the same folder:
 
 - `report.md`: how far it came, how fast, and what failed, the same failures together.
 - `checkpoints/<number>-<part>-<step>/`: one for each save in the game. A run can start again from any
-  of them, for example after a repair.
+  of them, for example after a repair, also in another folder: copy the folder of the checkpoint there.
 - `failures/<number>-<part>-<step>/`: the screen, the last minute before the failure as one picture
   (`last-minute.png`), a save state for mGBA (`game.state`) and what the game itself says about the
   team, the badges, the money and the place (`about.json`).

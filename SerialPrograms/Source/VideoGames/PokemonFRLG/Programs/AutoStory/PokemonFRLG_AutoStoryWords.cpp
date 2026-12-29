@@ -100,6 +100,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"commemorate", "conmemorar"},
     //  Healing (heal_rank, REVIVE/FULL RESTORE in the bag)
     {"faint", "debilitado"},
+    {"poison", "enven"},
     {"revive", "revivir"},
     {"revives a", "hace revivir"},
     {" pp", " pp"},

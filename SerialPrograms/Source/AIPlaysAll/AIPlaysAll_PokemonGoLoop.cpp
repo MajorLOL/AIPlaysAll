@@ -16,6 +16,7 @@
 #include <opencv2/imgproc.hpp>
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoLoop.h"
+#include "AIPlaysAll_PokemonGoThrow.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -2274,7 +2275,18 @@ bool fight_on_screen(Host& host){
 }
 
 QString fight_state(Host& host, const cv::Mat& small){
-    return Fight::state(fight_features(host.features(small)));
+    const Vision::Seen seen = host.features(small);
+    const QString state = Fight::state(fight_features(seen));
+    //  A Pokémon to catch: its camera button is where the countdown of a question ends, and on a dark sky it is as white.  The reward of a set was fought
+    //  for 27 minutes and not caught (28 and 29 December 2026).
+    if (state == "prompt" && !seen.hud){
+        cv::Mat canvas;
+        cv::resize(small, canvas, cv::Size(REF_W, REF_H), 0, 0, cv::INTER_LINEAR);
+        if (Throw::enc_buttons(canvas)){
+            return "other";
+        }
+    }
+    return state;
 }
 
 Nav::NameBox fight_name_box(Host& host, const cv::Mat& canvas, bool me){
