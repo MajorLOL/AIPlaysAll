@@ -19,6 +19,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Images/BinaryImage_FilterRgb32.h"
 #include "CommonTools/Images/ImageManip.h"
@@ -773,6 +774,8 @@ size_t feed_candies_to_lead(
         feed_from_menu(info, stream, context, language, until_level, rare_candies, given);
     }catch (OperationFailedException& e){
         stream.log("Giving candies stopped. " + e.message(), COLOR_RED);
+        //  On a Switch the program does not recognize the bag, and nobody has a picture of it.
+        dump_image(stream.logger(), info, stream.video(), "GivingCandiesStopped");
     }catch (UserSetupError& e){
         stream.log("Giving candies stopped. " + e.message(), COLOR_RED);
     }

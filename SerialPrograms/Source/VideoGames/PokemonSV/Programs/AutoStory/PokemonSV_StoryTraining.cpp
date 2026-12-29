@@ -6,8 +6,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <utility>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/PrettyPrint.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/FatalProgramException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -64,35 +66,41 @@ void fly_to_closest_pokecenter(SingleSwitchProgramEnvironment& env, ProControlle
 StoryTrainingPlace make_place(
     std::string name, size_t checkpoint,
     int lowest_level, int highest_level,
-    std::vector<StoryTrainingWalk> walks
+    std::vector<StoryTrainingWalk> walks,
+    bool open_country = false
 ){
-    return {std::move(name), checkpoint, lowest_level, highest_level, fly_to_closest_pokecenter, std::move(walks)};
+    return {
+        std::move(name), checkpoint, lowest_level, highest_level,
+        fly_to_closest_pokecenter, std::move(walks), open_country
+    };
 }
+const bool OPEN_COUNTRY = true;
 
 }
 
 const std::vector<StoryTrainingPlace>& story_training_places(){
     //  The directions are those in which the segments leave or reach these Pokemon Centers, so there
-    //  is a way. The levels and the numbers of steps are estimates.
+    //  is a way. Reach: some can lead into the desk, StoryTrainingWays takes those out. The levels
+    //  and the numbers of steps are estimates.
     static const std::vector<StoryTrainingPlace> places{
         //  The road to Mesagoza. The story walks it with Let's Go too.
         make_place("Los Platos", 12, 5, 16, {
             {{{0, 14}}, nullptr},
-            {{{0, 8}, {0.29, 6}}, nullptr},
+            {{{0, 4}, {0.29, 8}}, nullptr},
         }),
+        //  Seen on a Switch: along this road there is about one Pokemon per 10 seconds of walking.
         make_place("South Province (Area Two)", 23, 8, 24, {
             {{{0.14, 12}}, nullptr},
-            {{{3.93, 12}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         make_place("Cortondo (West)", 29, 10, 28, {
             {{{0.43, 14}}, nullptr},
         }),
         make_place("West Province (Area One) Central", 30, 14, 32, {
             {{{4.71, 12}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         make_place("West Province (Area One) North", 32, 14, 36, {
             {{{0.55, 12}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         //  Out the way the story came from the base: along the Asado Desert.
         make_place("Cascarrafa (West)", 35, 20, 44, {
             {{{2.17, 12}}, nullptr},
@@ -102,26 +110,26 @@ const std::vector<StoryTrainingPlace>& story_training_places(){
         }),
         make_place("South Province (Area Three)", 41, 12, 30, {
             {{{0.14, 10}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         make_place("East Province (Area One)", 47, 14, 32, {
             {{{2.06, 0, 1600ms}, {1.43, 12}}, nullptr},
             {{{2.06, 0, 1600ms}, {2.36, 12}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         make_place("East Province (Area Two)", 50, 18, 38, {
             {{{0, 0, 1200ms}, {5.2, 12}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         make_place("Levincia (North)", 54, 20, 56, {
             {{{1.34, 0, 3600ms}, {6.04, 12}}, nullptr},
         }),
         //  The road of the story to Montenevera.
         make_place("Glaseado Mountain", 64, 34, 64, {
             {{{1.448679, 0, 1600ms}, {1.27, 12}}, nullptr},
-        }),
+        }, OPEN_COUNTRY),
         //  The way of the Material Farmer. It glides, so the ride needs that: the story is here
-        //  after the last Titan.
+        //  after the last Titan. The steps are those of the Material Farmer too.
         make_place("North Province (Area Three)", 68, 40, 98, {
             {
-                {{5.3, 13}},
+                {{5.3, 13, 0ms, 800ms}},
                 [](SingleSwitchProgramEnvironment& env, ProControllerContext& context){
                     move_to_start_position_for_letsgo1(env.program_info(), env.console, context);
                 }
@@ -138,6 +146,142 @@ const StoryTrainingPlace* story_training_place(size_t checkpoint){
         }
     }
     return nullptr;
+}
+
+
+//
+//  The way to walk
+//
+
+namespace{
+
+double turned(double north, double by){
+    return std::fmod(north + by + 4 * PI, 2 * PI);
+}
+//  Between two directions, 0 to PI.
+double angle_between(double x, double y){
+    const double angle = turned(x, -y);
+    return std::min(angle, 2 * PI - angle);
+}
+
+//  The desk is wide, and the walls beside it are too.
+const double DESK_ANGLE = 1.0;
+//  Closer to a way that is there already it is the same way.
+const double SAME_WAY = 0.3;
+
+}
+
+StoryTrainingWays::StoryTrainingWays(const StoryTrainingPlace& place)
+    : m_open_country(place.open_country)
+{
+    for (const StoryTrainingWalk& walk : place.walks){
+        m_ways.push_back({walk});
+    }
+}
+
+bool StoryTrainingWays::has_way_near(double north) const{
+    return std::any_of(m_ways.begin(), m_ways.end(), [&](const Way& way){
+        return !way.walk.go_to_start && way.walk.legs.size() == 1 && angle_between(way.walk.legs[0].north, north) < SAME_WAY;
+    });
+}
+
+void StoryTrainingWays::landed(double north){
+    if (m_landed){
+        return;
+    }
+    m_landed = true;
+
+    const double desk = turned(north, PI);
+    std::erase_if(m_ways, [&](const Way& way){
+        return !way.walk.go_to_start && angle_between(way.walk.legs[0].north, desk) < DESK_ANGLE;
+    });
+
+    if (m_open_country || m_ways.empty()){
+        //  A fan, away from the desk. In a town only its middle.
+        for (double by : {0., +0.6, -0.6, +1.2, -1.2}){
+            const double way = turned(north, by);
+            if ((m_open_country || std::abs(by) < 1) && !has_way_near(way)){
+                m_ways.push_back({{{{way, 12}}, nullptr}});
+            }
+        }
+        return;
+    }
+
+    //  A town: not far from the ways of the story, there can be a door.
+    const size_t known = m_ways.size();
+    for (size_t c = 0; c < known; c++){
+        if (m_ways[c].walk.go_to_start){
+            continue;
+        }
+        for (double by : {+0.4, -0.4}){
+            StoryTrainingWalk walk = m_ways[c].walk;
+            double& last = walk.legs.back().north;
+            last = turned(last, by);
+            if (walk.legs.size() > 1 || (angle_between(last, desk) >= DESK_ANGLE && !has_way_near(last))){
+                m_ways.push_back({std::move(walk)});
+            }
+        }
+    }
+}
+
+//  Wins per second. With two wins in a minute on top, so that one bad round is not the end of a way.
+double StoryTrainingWays::score(const Way& way) const{
+    return ((double)way.wins + 2) / (way.seconds + 60);
+}
+size_t StoryTrainingWays::pick() const{
+    //  Each one gets a turn. That takes minutes, and a training hours.
+    for (size_t c = 0; c < m_ways.size(); c++){
+        if (m_ways[c].rounds == 0){
+            return c;
+        }
+    }
+    size_t best = 0;
+    for (size_t c = 1; c < m_ways.size(); c++){
+        if (score(m_ways[c]) > score(m_ways[best])){
+            best = c;
+        }
+    }
+    return best;
+}
+void StoryTrainingWays::done(size_t way, uint64_t wins, WallDuration took){
+    m_ways[way].rounds++;
+    m_ways[way].wins += wins;
+    m_ways[way].seconds += std::chrono::duration<double>(took).count();
+}
+void StoryTrainingWays::failed(size_t way){
+    //  About what it costs: the reset, and what was won since the last save.
+    done(way, 0, std::chrono::minutes(10));
+}
+std::string StoryTrainingWays::text(size_t way) const{
+    const Way& x = m_ways[way];
+    std::string text = "way " + std::to_string(way + 1) + " of " + std::to_string(m_ways.size());
+    if (!x.walk.legs.empty()){
+        text += " (north at " + tostr_fixed(x.walk.legs.back().north, 2) + ")";
+    }
+    if (x.rounds == 0){
+        return text + ", for the first time";
+    }
+    return text + ", " + std::to_string(x.wins) + (x.wins == 1 ? " win" : " wins") + " in " + std::to_string(x.rounds) +
+        (x.rounds == 1 ? " round" : " rounds") + " so far";
+}
+
+
+//
+//  The pace
+//
+
+namespace{
+//  R, and until the Pokemon is out.
+const Milliseconds SEND_OUT_PRESS = 160ms;
+const Milliseconds SEND_OUT_RELEASE = 1600ms;
+}
+
+Milliseconds StoryTrainingPace::wait() const{
+    return std::min(m_longest, std::max<Milliseconds>(800ms, m_expected + 500ms - SEND_OUT_PRESS - SEND_OUT_RELEASE));
+}
+void StoryTrainingPace::first_knockout(Milliseconds after){
+    //  One slow battle does not slow down all steps after it.
+    m_expected = std::max(after, Milliseconds(m_expected.count() * 4 / 5));
 }
 
 
@@ -304,8 +448,10 @@ private:
     void round(const StoryTrainingWalk* walk);
     void walk_and_battle(ProControllerContext& context, const StoryTrainingWalk& walk, WalkProgress& progress);
     void turn_to(ProControllerContext& context, double north);
-    void lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture);
-    void throw_step(ProControllerContext& context);
+    void look_around();
+    void lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride);
+    void wait_for_knockouts(ProControllerContext& context, const LetsGoKillWatcher& kill_picture);
+    void throw_step(ProControllerContext& context, Milliseconds stride);
 
     void wild_battle();
     void win_by_mashing();
@@ -318,6 +464,7 @@ private:
     bool hp_is_low() const;
     bool has_sound();
     uint64_t knockouts() const{ return std::max(m_heard.load(), m_seen.load()); }
+    void knocked_out();
     bool save_is_due() const;
     void tell(const std::string& text, Color color = COLOR_PURPLE);
     void show_level();
@@ -334,12 +481,17 @@ private:
 
     const WallClock m_start;
     StoryTrainingWatch m_watch;
+    StoryTrainingWays m_ways;
+    StoryTrainingPace m_pace;
+    std::optional<size_t> m_way;    //  Of the round that runs now.
     StoryEvolution m_evolution;
     bool m_lets_go = true;          //  Since the last reading of the level.
 
     //  Before the sensors, which write to it.
     std::atomic<uint64_t> m_heard;
     std::atomic<uint64_t> m_seen;
+    //  When the first one of this step was knocked out. min(): none yet.
+    std::atomic<WallClock> m_first_of_step;
     LetsGoHpWatcher m_hp;
     OverworldSensors m_sensors;
     OverworldBattleTracker m_battles;
@@ -369,9 +521,12 @@ Training::Training(
     , m_settings(settings)
     , m_start(current_time())
     , m_watch(goal, settings, m_start)
+    , m_ways(place)
+    , m_pace(settings.wait_per_step)
     , m_evolution(settings.evolves_at, settings.evolution_rounds, settings.evolution_empty_rounds)
     , m_heard(0)
     , m_seen(0)
+    , m_first_of_step(WallClock::min())
     , m_hp(COLOR_RED)
     , m_sensors(env.logger(), env.console, context)
     , m_battles(env.logger(), m_sensors)
@@ -379,8 +534,14 @@ Training::Training(
 {
     m_sensors.lets_go_kill.set_detected_callback([this](float){
         m_heard++;
+        knocked_out();
         return false;
     });
+}
+
+void Training::knocked_out(){
+    WallClock none = WallClock::min();
+    m_first_of_step.compare_exchange_strong(none, current_time());
 }
 
 void Training::tell(const std::string& text, Color color){
@@ -419,6 +580,10 @@ void Training::run(){
         }catch (OperationFailedException& e){
             //  A lost battle, a flight that failed, no answer at the desk, ...
             go.failed(e.message());
+            if (m_way){
+                m_ways.failed(*m_way);
+                m_way.reset();
+            }
             back_to_last_save(e.message());
         }
     }
@@ -442,11 +607,20 @@ void Training::go_on_until_reached(){
         m_watch.won(knockouts() + m_wins, current_time());
         stop_if_it_has_to();
 
+        look_around();
         const bool battles = m_evolution.due();
         m_lets_go |= !battles;
-        tell("round " + std::to_string(m_rounds + 1) + (battles ? ", with battles of its own: at the next level it can evolve." : "."));
+        m_way = m_ways.pick();
+        tell(
+            "round " + std::to_string(m_rounds + 1) + ", " + m_ways.text(*m_way) +
+            (battles ? ". With battles of its own: at the next level it can evolve." : ".")
+        );
         const size_t wins = m_wins;
-        round(&m_place.walks[m_rounds % m_place.walks.size()]);
+        const uint64_t knocked_out_before = knockouts();
+        const WallClock round_start = current_time();
+        round(&m_ways.walk(*m_way));
+        m_ways.done(*m_way, m_wins - wins + knockouts() - knocked_out_before, current_time() - round_start);
+        m_way.reset();
         if (battles && m_evolution.round_done(m_wins - wins)){
             tell("that level did not come in battles of its own. It evolves in a battle of the story then.", COLOR_ORANGE);
         }
@@ -596,7 +770,10 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
 
     LetsGoKillWatcher kill_picture(
         m_env.logger(), COLOR_RED, false, {0.71, 0.15, 0.04, 0.08},
-        [this]{ m_seen++; }
+        [this]{
+            m_seen++;
+            knocked_out();
+        }
     );
     run_until<ProControllerContext>(
         m_console, context,
@@ -618,9 +795,9 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
                 while (progress.steps < leg.steps){
                     progress.steps++;
                     if (m_evolution.due()){
-                        throw_step(context);
+                        throw_step(context, leg.stride);
                     }else{
-                        lets_go_step(context, kill_picture);
+                        lets_go_step(context, kill_picture, leg.stride);
                     }
                     if (hp_is_low()){
                         tell("low on HP, back to the Pokemon Center.", COLOR_ORANGE);
@@ -644,14 +821,57 @@ void Training::turn_to(ProControllerContext& context, double north){
     }
 }
 
-//  use_lets_go_to_clear_in_front(), but knock-outs that are only seen count too: that one needs the
-//  sound.
-void Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture){
-    pbf_press_button(context, BUTTON_R, 160ms, 1600ms);
-    pbf_wait(context, m_settings.wait_per_step);
-    pbf_move_left_joystick(context, {0, +1}, 800ms, 880ms);
+//  Which way the player faces, away from the desk of the Pokemon Center.
+void Training::look_around(){
+    if (m_ways.has_landed()){
+        return;
+    }
+    pbf_press_button(m_context, BUTTON_L, 400ms, 320ms);
+    m_context.wait_for_all_requests();
+    const VideoSnapshot screen = m_console.video().snapshot();
+    const double north = screen ? DirectionDetector().get_current_direction(m_console, screen) : -1;
+    if (north < 0){
+        //  Once more before the next round.
+        return;
+    }
+    m_ways.landed(north);
+    tell("north is at " + tostr_fixed(north, 2) + " in front of the Pokemon Center, " + std::to_string(m_ways.size()) + " ways to try.");
+}
+
+//  As use_lets_go_to_clear_in_front(), but knock-outs that are only seen count too: that one needs
+//  the sound. And it walks on as soon as nothing is there to battle.
+void Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride){
+    const double hp_before = m_hp.last_known_value();
+    const WallClock start = current_time();
+    m_first_of_step = WallClock::min();
+
+    pbf_press_button(context, BUTTON_R, SEND_OUT_PRESS, SEND_OUT_RELEASE);
+    pbf_wait(context, m_pace.wait());
     context.wait_for_all_requests();
 
+    //  It lost HP: there is a battle, which is not over yet.
+    const WallClock until = start + SEND_OUT_PRESS + SEND_OUT_RELEASE + m_settings.wait_per_step;
+    while (m_first_of_step.load() == WallClock::min() && current_time() < until){
+        const double hp = m_hp.last_known_value();
+        if (hp <= 0 || hp_before <= 0 || hp > hp_before - 0.02){
+            break;
+        }
+        context.wait_for(std::chrono::milliseconds(200));
+    }
+
+    wait_for_knockouts(context, kill_picture);
+    pbf_move_left_joystick(context, {0, +1}, stride, 80ms);
+    context.wait_for_all_requests();
+    wait_for_knockouts(context, kill_picture);
+
+    const WallClock first = m_first_of_step.load();
+    if (first != WallClock::min()){
+        m_pace.first_knockout(std::chrono::duration_cast<Milliseconds>(first - start));
+    }
+}
+
+//  Until there was none for a while.
+void Training::wait_for_knockouts(ProControllerContext& context, const LetsGoKillWatcher& kill_picture){
     const WallClock limit = current_time() + std::chrono::seconds(60);
     while (true){
         const WallClock last_kill = std::max(m_sensors.lets_go_kill.last_kill(), kill_picture.last_kill());
@@ -669,12 +889,12 @@ void Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatch
 
 //  Starts a battle with a Pokemon that is in view, as the quests of the Blueberry Academy do. If
 //  there is none, the ball lands in the grass. round() sees the battle.
-void Training::throw_step(ProControllerContext& context){
+void Training::throw_step(ProControllerContext& context, Milliseconds stride){
     ssf_press_button(context, BUTTON_ZR, 0ms, 1600ms);
     ssf_press_button(context, BUTTON_ZL, 800ms, 400ms);
     ssf_press_button(context, BUTTON_ZL, 1200ms, 400ms);
     pbf_wait(context, 4000ms);
-    pbf_move_left_joystick(context, {0, +1}, 800ms, 400ms);
+    pbf_move_left_joystick(context, {0, +1}, stride, 400ms);
     context.wait_for_all_requests();
 }
 
@@ -986,6 +1206,129 @@ public:
     }
 };
 
+class Test_StoryTrainingWays : public UnitTest{
+public:
+    Test_StoryTrainingWays() : UnitTest("PokemonSV::AutoStory - a training finds out which way to walk") {}
+
+    static std::string norths(const StoryTrainingWays& ways){
+        std::string text;
+        for (size_t c = 0; c < ways.size(); c++){
+            for (const StoryTrainingLeg& leg : ways.walk(c).legs){
+                text += (text.empty() ? "" : " ") + tostr_fixed(leg.north, 2);
+            }
+        }
+        return text;
+    }
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        using std::chrono::seconds;
+        {
+            //  As on a Switch at South Province (Area Two): 3.93 leads into the desk.
+            StoryTrainingWays ways(make_place("", 1, 1, 2, {{{{0.14, 12}}, nullptr}, {{{3.93, 12}}, nullptr}}, OPEN_COUNTRY));
+            if (ways.has_landed() || ways.size() != 2 || ways.pick() != 0){
+                return "Before it has landed.";
+            }
+            ways.landed(0.91);
+            ways.landed(3);
+            if (!ways.has_landed() || norths(ways) != "0.14 0.91 1.51 2.11 5.99"){
+                return "Around the desk: " + norths(ways);
+            }
+            if (ways.text(0) != "way 1 of 5 (north at 0.14), for the first time"){
+                return ways.text(0);
+            }
+
+            //  Each one gets a turn, and then the best one goes on.
+            const uint64_t wins[] = {1, 0, 0, 3, 0};
+            size_t turns[5] = {};
+            for (size_t c = 0; c < 40; c++){
+                const size_t way = ways.pick();
+                turns[way]++;
+                ways.done(way, wins[way], seconds(80));
+            }
+            if (turns[0] != 1 || turns[1] != 1 || turns[2] != 1 || turns[3] != 36 || turns[4] != 1){
+                return "The best way.";
+            }
+            if (ways.text(3) != "way 4 of 5 (north at 2.11), 108 wins in 36 rounds so far"){
+                return ways.text(3);
+            }
+        }
+        {
+            //  A good way that goes wrong: others first, but it is not lost.
+            StoryTrainingWays ways(make_place("", 1, 1, 2, {{{{1, 12}}, nullptr}, {{{2, 12}}, nullptr}}));
+            ways.done(0, 4, seconds(80));
+            if (ways.pick() != 1){
+                return "The second way.";
+            }
+            ways.done(1, 0, seconds(80));
+            if (ways.pick() != 0){
+                return "The first way.";
+            }
+            ways.failed(0);
+            if (ways.pick() != 1){
+                return "After a reset.";
+            }
+            for (size_t c = 0; c < 5; c++){
+                ways.done(1, 0, seconds(80));
+            }
+            if (ways.pick() != 0){
+                return "The other way gives nothing.";
+            }
+        }
+        {
+            //  A town. A walk of two parts keeps the first one.
+            StoryTrainingWays ways(make_place("", 1, 1, 2, {{{{6.2, 14}}, nullptr}, {{{0, 4}, {0.29, 8}}, nullptr}}));
+            ways.landed(0.2);
+            if (norths(ways) != "6.20 0.00 0.29 0.32 5.80 0.00 0.69 0.00 6.17"){
+                return "A town: " + norths(ways);
+            }
+            StoryTrainingWays into_the_desk(make_place("", 1, 1, 2, {{{{3, 14}}, nullptr}}));
+            into_the_desk.landed(0.2);
+            if (norths(into_the_desk) != "0.20 0.80 5.88"){
+                return "A town, into the desk: " + norths(into_the_desk);
+            }
+        }
+        {
+            //  With a way of its own to the start, the desk does not matter.
+            const StoryTrainingWalk walk{{{3, 13}}, [](SingleSwitchProgramEnvironment&, ProControllerContext&){}};
+            StoryTrainingWays ways(make_place("", 1, 1, 2, {walk}));
+            ways.landed(0.2);
+            if (norths(ways) != "3.00"){
+                return "A start of its own: " + norths(ways);
+            }
+        }
+        return true;
+    }
+};
+
+class Test_StoryTrainingPace : public UnitTest{
+public:
+    Test_StoryTrainingPace() : UnitTest("PokemonSV::AutoStory - how long a step of the training waits") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        StoryTrainingPace pace(4000ms);
+        if (pace.wait() != 1240ms){
+            return "At the start.";
+        }
+        for (Milliseconds after : {500ms, 1420ms, 1020ms, 1760ms, 600ms}){
+            pace.first_knockout(after);
+        }
+        if (pace.wait() != 800ms){
+            return "Fast knock-outs.";
+        }
+        pace.first_knockout(5900ms);
+        if (pace.wait() != 4000ms){
+            return "A slow one.";
+        }
+        for (size_t c = 0; c < 5; c++){
+            pace.first_knockout(1000ms);
+        }
+        if (pace.wait() > 1000ms){
+            return "Fast again.";
+        }
+        return true;
+    }
+};
+
 class Test_StoryTrainingPlaces : public UnitTest{
 public:
     Test_StoryTrainingPlaces() : UnitTest("PokemonSV::AutoStory - the training places") {}
@@ -1007,6 +1350,9 @@ public:
                     if (leg.north < 0 || leg.north >= 2 * PI){
                         return place.name + ": a direction.";
                     }
+                    if (leg.stride < 500ms || leg.stride > 2000ms){
+                        return place.name + ": how far a step goes.";
+                    }
                 }
                 if (steps == 0){
                     return place.name + ": a walk without battles.";
@@ -1022,6 +1368,8 @@ public:
 void add_tests_StoryTraining(UnitTestDatabase& database){
     database.add<Test_StoryTrainingWatch>();
     database.add<Test_StoryEvolution>();
+    database.add<Test_StoryTrainingWays>();
+    database.add<Test_StoryTrainingPace>();
     database.add<Test_StoryTrainingPlaces>();
 }
 
