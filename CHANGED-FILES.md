@@ -1897,6 +1897,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 
+## An empty list "Remember Moves" in Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.cpp`, `PokemonSV_RememberMove.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+
 ## Your own starter plays the main story in the Auto Story of Scarlet and Violet (28 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h` (with their tests)

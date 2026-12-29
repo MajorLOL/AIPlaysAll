@@ -5,11 +5,18 @@
  */
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <vector>
+#include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "CommonTools/Images/SolidColorTest.h"
 #include "CommonTools/OCR/OCR_Routines.h"
+#include "CommonTools/VisualDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_MainMenuDetector.h"
@@ -45,6 +52,9 @@ const double LIST_LINE = 0.0759;
 const int LIST_LINES = 5;
 const ImageFloatBox LIST_CURSOR(0.05, 0.20, 0.05, 0.42);
 const ImageFloatBox LIST_NAMES(0.118, 0.21, 0.255, 0.37);
+
+//  Beside the cursor: the icons and the first letters of the five lines.
+const ImageFloatBox LIST_ICONS(0.070, 0.220, 0.110, 0.340);
 
 ImageFloatBox known_move_box(int index){
     return ImageFloatBox(0.147, 0.352 + 0.0741 * index, 0.200, 0.054);
@@ -97,7 +107,32 @@ int find_move_to_remember(
 }
 
 
+bool is_empty_move_list(const ImageViewRGB32& screen){
+    return is_solid(
+        image_stats(extract_box_reference(screen, LIST_ICONS)),
+        {0.0, 0.293, 0.707}, 0.15, 10
+    );
+}
+
+
 namespace{
+
+class EmptyMoveListDetector : public StaticScreenDetector{
+public:
+    virtual void make_overlays(VideoOverlaySet& items) const override{
+        items.add(COLOR_BLUE, LIST_ICONS);
+    }
+    virtual bool detect(const ImageViewRGB32& screen) override{
+        return is_empty_move_list(screen);
+    }
+};
+class EmptyMoveListWatcher : public DetectorToFinder<EmptyMoveListDetector>{
+public:
+    EmptyMoveListWatcher()
+        : DetectorToFinder("EmptyMoveListWatcher", std::chrono::milliseconds(1000))
+    {}
+};
+
 
 //  In the list "Remember Moves": put the cursor on the move.
 bool select_move_to_remember(
@@ -193,6 +228,7 @@ RememberMoveResult remember_move(
     pbf_press_dpad(context, DPAD_RIGHT, 160ms, 840ms);
 
     bool on_moves_page = false;
+    bool list_opens = false;    //  "Remember moves" was just chosen.
     bool chosen = false;
     size_t failures = 0;
     const WallClock deadline = current_time() + std::chrono::minutes(3);
@@ -205,11 +241,17 @@ RememberMoveResult remember_move(
         AdvanceDialogWatcher dialog(COLOR_RED);
         GradientArrowWatcher menu(COLOR_GREEN, GradientArrowType::RIGHT, CHANGE_MOVES_MENU);
         GradientArrowWatcher list(COLOR_YELLOW, GradientArrowType::RIGHT, LIST_CURSOR);
+        EmptyMoveListWatcher empty_list;
+        std::vector<PeriodicInferenceCallback> callbacks{page, dialog, menu, list};
+        if (list_opens){
+            callbacks.emplace_back(empty_list);
+        }
+        list_opens = false;
         context.wait_for_all_requests();
         const int ret = wait_until(
             stream, context,
             std::chrono::seconds(on_moves_page ? 10 : 4),
-            {page, dialog, menu, list}
+            callbacks
         );
         switch (ret){
         case 0:{
@@ -240,6 +282,7 @@ RememberMoveResult remember_move(
             continue;
         case 2:
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            list_opens = true;
             continue;
         case 3:
             //  The same place for the moves to remember and for the move that
@@ -251,6 +294,11 @@ RememberMoveResult remember_move(
             chosen = true;
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             continue;
+        case 4:
+            //  "No moves available.": it knows everything that it can.
+            stream.log("The list \"Remember Moves\" is empty.", COLOR_ORANGE);
+            go_back();
+            return RememberMoveResult::NOT_IN_LIST;
         default:
             failures++;
             if (failures >= 4){
@@ -270,6 +318,45 @@ RememberMoveResult remember_move(
         "Unable to change the moves of a " + STRING_POKEMON + " within 3 minutes.",
         stream
     );
+}
+
+
+namespace{
+
+//  Drawn: the panel of the list with its colors on a real screen, and lines on it.
+class Test_EmptyMoveList : public UnitTest{
+public:
+    Test_EmptyMoveList() : UnitTest("PokemonSV::RememberMove - an empty list") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        ImageRGB32 screen(1920, 1080);
+        auto fill = [&](size_t left, size_t top, size_t width, size_t height, uint32_t color){
+            for (size_t y = top; y < top + height; y++){
+                for (size_t x = left; x < left + width; x++){
+                    screen.pixel(x, y) = color;
+                }
+            }
+        };
+        fill(0, 0, 1920, 1080, 0xff8010e0);
+        if (is_empty_move_list(screen)){
+            return std::string("There is no list.");
+        }
+        fill(60, 120, 930, 840, 0xff002252);
+        fill(370, 405, 310, 35, 0xff8fa3b8);        //  "No moves available."
+        if (!is_empty_move_list(screen)){
+            return std::string("The empty list is not recognized.");
+        }
+        fill(370, 405, 310, 35, 0xff002252);
+        fill(122, 236, 46, 46, 0xff919191);         //  One move: its icon and its name.
+        fill(230, 245, 150, 30, 0xffffffff);
+        return !is_empty_move_list(screen);
+    }
+};
+
+}
+
+void add_tests_RememberMove(UnitTestDatabase& database){
+    database.add<Test_EmptyMoveList>();
 }
 
 

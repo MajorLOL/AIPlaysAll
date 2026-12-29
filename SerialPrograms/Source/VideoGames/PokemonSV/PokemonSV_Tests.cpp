@@ -51,6 +51,7 @@
 #include "Programs/Farming/PokemonSV_BBQTests.h"
 #include "Programs/Farming/PokemonSV_BlueberryQuestPlan.h"
 #include "Programs/Eggs/PokemonSV_EggAutonomous.h"
+#include "Programs/FormHunting/PokemonSV_RememberMove.h"
 #include "Programs/FormHunting/PokemonSV_ThreeSegmentDudunsparceFinder.h"
 #include "Programs/General/PokemonSV_AttackCheck.h"
 #include "Programs/General/PokemonSV_MarkWalker.h"
@@ -73,6 +74,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxInfoReader(database);
     add_tests_BoxSortPlan(database);
     add_tests_CandyRoutines(database);
+    add_tests_RememberMove(database);
     add_tests_ThreeSegmentDudunsparceFinder(database);
     add_tests_DialogArrowDetector(database);
     add_tests_DialogDetector(database);
