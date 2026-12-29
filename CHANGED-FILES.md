@@ -1563,6 +1563,16 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrre.h`, `AIPlaysAll_PokemonOrreScreen.cpp`, `AIPlaysAll_PokemonOrreScreen.h`, `AIPlaysAll_PokemonXdEevee.cpp`, `AIPlaysAll_PokemonXdEevee.h`, `AIPlaysAll_SelfTest.cpp`, `Resources/lang/*/pokemon-xd-colosseum.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Pokémon XD and Pokémon Colosseum: Auto Story (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrreAutoStory.cpp`, `AIPlaysAll_PokemonOrreAutoStory.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrreStory.cpp`, `AIPlaysAll_PokemonOrreStory.h`, `AIPlaysAll_PokemonOrreStory_Colosseum.cpp`, `AIPlaysAll_PokemonOrreStory_XD.cpp`, `AIPlaysAll_PokemonOrreStoryTask.cpp`, `AIPlaysAll_PokemonOrreStoryTask.h`, `AIPlaysAll_PokemonOrreStoryRun.cpp`, `AIPlaysAll_PokemonOrreStoryRun.h` (with their tests)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrreWays.cpp`, `AIPlaysAll_PokemonOrreWays.h`, `AIPlaysAll_PokemonOrreWorld.h`, `AIPlaysAll_PokemonOrreDisc.cpp`, `AIPlaysAll_PokemonOrreDisc.h`, `AIPlaysAll_PokemonOrreDisc_Tests.cpp`, `AIPlaysAll_PokemonOrreRoute.cpp`, `AIPlaysAll_PokemonOrreRoute.h`, `AIPlaysAll_PokemonOrreRoute_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/orre-auto-story.json`
+- A `docs/ORRE-AUTOSTORY.md`, `docs/COLOSSEUM-AUTOSTORY.md`, `docs/XD-AUTOSTORY.md` (the last two are written by a test of `AIPlaysAll_PokemonOrreStory.cpp`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrrePlayer.cpp`, `AIPlaysAll_PokemonOrrePlayer.h`, `AIPlaysAll_PokemonOrreMtBattle.cpp`, `AIPlaysAll_PokemonOrreMtBattle.h`, `AIPlaysAll_PokemonColosseumHunt.cpp`, `AIPlaysAll_PokemonColosseumHunt.h`, `AIPlaysAll_SelfTest.cpp`, `ClaudePlays/ClaudePlays_Program.cpp`, `ClaudePlays/ClaudePlays_Program.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Scarlet and Violet: Synchro Machine Farmer (26 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_SynchroMachineFarmer.cpp`, `PokemonSV_SynchroMachineFarmer.h`

@@ -385,7 +385,7 @@ OrreMtBattle::Next OrreMtBattle::end_battle(WallClock now){
         break;
     }
 
-    if (enough_levels()){
+    if (enough_levels() && !m_goals.level_after_area){
         return stop("The level is reached.", false);
     }
     if (m_goals.battles > 0 && m_battles >= m_goals.battles){
@@ -473,6 +473,9 @@ OrreMtBattle::Next OrreMtBattle::between(const OrreLook& look, WallClock now){
                     : "Mt. Battle is cleared.",
                 false
             );
+        }
+        if (enough_levels()){
+            return stop("The level is reached. The game waits in the text about the area.", false);
         }
         if (m_goals.after_area == MtBattleBreak::STOP){
             return stop("Stopped after an area. The game waits in the text about it.", false);
@@ -708,8 +711,9 @@ std::string choose_save(OrrePlayer& player){
     return confirm_save(player);
 }
 
-//  Pokemon XD has SAVE in the menu of the field.
-std::string save_with_menu(OrrePlayer& player){
+}   //  namespace
+
+std::string orre_save_with_menu(OrrePlayer& player){
     for (int c = 0; c < 3; c++){
         player.press_menu(1200ms);
         player.snapshot();
@@ -720,6 +724,12 @@ std::string save_with_menu(OrrePlayer& player){
     }
     return "the menu of the game did not open, or SAVE is not in it";
 }
+std::string orre_save_here(OrrePlayer& player){
+    player.snapshot();
+    return save_line(player.read_lines(player.view().game())) >= 0 ? choose_save(player) : confirm_save(player);
+}
+
+namespace{
 
 //  Pokemon Colosseum only saves at a PC. "walk" remembers where it was.
 std::string save_at_pc(OrrePlayer& player, OrreWalk& walk){
@@ -991,7 +1001,7 @@ void OrreMtBattleProgram::program(SingleSwitchProgramEnvironment& env, Cancellab
             break;
         case OrreMtBattle::Action::SAVE:{
             env.log("Saves the game.", COLOR_PURPLE);
-            const std::string problem = m_game == OrreGame::XD ? save_with_menu(player) : save_at_pc(player, way_to_pc);
+            const std::string problem = m_game == OrreGame::XD ? orre_save_with_menu(player) : save_at_pc(player, way_to_pc);
             mt_battle.saved(problem, now());
             if (problem.empty()){
                 stats.saves++;

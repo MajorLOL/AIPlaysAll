@@ -94,9 +94,16 @@
 #include "AIPlaysAll/AIPlaysAll_PokemonColosseumRng.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonColosseumSeed.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonColosseumHunt.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreAutoStory.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreDisc.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonOrreMenu.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonOrreMtBattle.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreRoute.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreStory.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreStoryRun.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreStoryTask.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreWays.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonWishmaker.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonXdEevee.h"
@@ -337,6 +344,13 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_PokemonWishmakerPrograms(ret);
     AIPlaysAll::add_tests_PokemonOrreMenu(ret);
     AIPlaysAll::add_tests_PokemonOrreMtBattle(ret);
+    AIPlaysAll::add_tests_PokemonOrreAutoStory(ret);
+    AIPlaysAll::add_tests_PokemonOrreDisc(ret);
+    AIPlaysAll::add_tests_PokemonOrreRoute(ret);
+    AIPlaysAll::add_tests_PokemonOrreStory(ret);
+    AIPlaysAll::add_tests_PokemonOrreStoryRun(ret);
+    AIPlaysAll::add_tests_PokemonOrreStoryTask(ret);
+    AIPlaysAll::add_tests_PokemonOrreWays(ret);
     AIPlaysAll::add_tests_PokemonColosseumHunt(ret);
     AIPlaysAll::add_tests_PokemonXdEevee(ret);
     AIPlaysAll::add_tests_PokemonXdRng(ret);

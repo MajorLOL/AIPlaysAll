@@ -134,6 +134,9 @@ public:
         uint32_t battles = 0;           //  0: no limit.
         int level = 0;                  //  0: no limit.
         size_t pokemon_at_level = 1;
+        //  Only stop for that after an area: who walks away in the middle of one
+        //  loses it.
+        bool level_after_area = false;
         uint32_t losses_in_a_row = 1;
     };
     enum class Action{
@@ -168,6 +171,7 @@ public:
     uint32_t won() const{ return m_won; }
     uint32_t lost() const{ return m_lost; }
     uint32_t areas() const{ return m_areas; }
+    bool level_is_reached() const{ return enough_levels(); }
     //  The levels that were read, by name.
     const std::vector<std::pair<std::string, int>>& levels() const{ return m_levels; }
 
@@ -236,6 +240,13 @@ struct OrreSaving{
     OrreStep step;
 };
 OrreSaving orre_saving(const std::string& text);
+
+class OrrePlayer;
+//  These two say what went wrong, or nothing.
+//  Pokemon XD has SAVE in the menu of the field.
+std::string orre_save_with_menu(OrrePlayer& player);
+//  A menu with SAVE is open, or the question if the game should be saved.
+std::string orre_save_here(OrrePlayer& player);
 
 
 

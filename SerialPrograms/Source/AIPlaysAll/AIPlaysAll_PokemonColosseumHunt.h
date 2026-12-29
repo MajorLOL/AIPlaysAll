@@ -194,6 +194,15 @@ public:
     bool snagged() const{ return m_snagged; }
     uint32_t throws() const{ return m_throws; }
     const std::string& problem() const{ return m_problem; }
+    //  After FAILED the battle can still go on.
+    OrreBattle::State battle() const{ return m_battle.state(); }
+    //  The words after the battle have begun, and with what is on the screen now
+    //  it is over: how it ended.
+    bool battle_ended() const{ return m_battle.ended(); }
+    OrreBattle::State finish_battle(){
+        m_battle.finish(OrreBattle::State::OVER);
+        return m_battle.state();
+    }
 
 private:
     Next failed(std::string problem);
@@ -209,9 +218,14 @@ private:
     bool m_threw = false;
     //  The ball reached it, and did not hold it.
     bool m_reached = false;
+    bool m_blocked = false;
     bool m_second_target = false;
     uint32_t m_throws = 0;
+    //  In a row: that one is no Shadow Pokemon.
+    uint32_t m_refused = 0;
     uint32_t m_no_ball = 0;
+    //  CALL, since the last ball.
+    uint32_t m_calls = 0;
     int m_directions = 0;
     std::string m_problem;
 };
