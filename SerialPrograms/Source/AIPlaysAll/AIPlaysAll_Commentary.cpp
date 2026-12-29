@@ -12,6 +12,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstring>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -85,6 +86,10 @@ const int64_t VOICE_UNTAKEN_MS = 5000;
 const int64_t WELCOME_GATHER_MS = 4000;
 const size_t WELCOMES_PER_HOUR = 30;
 const size_t ANSWERS_PER_HOUR = 20;
+//  The overviews of fights that nobody asked for.
+const size_t FIGHTS_PER_HOUR = 10;
+//  ... and the longest one, with the words in front of it.
+const size_t FIGHT_LINE_MOST = 260;
 const int64_t ANSWER_EVERY_VIEWER_MS = 60000;
 //  How often the commentator looks whether it is time for small talk.
 const int64_t TICK_MS = 1000;
@@ -275,6 +280,18 @@ const char* const STANDARD[][3] = {
         "{what}! The team just got stronger.",
         "Evolution! {what}. Congratulations!",
     },
+    //  FIGHT_WON ({what}: the whole overview)
+    {
+        "Fight recap: {what}",
+        "That fight in short: {what}",
+        "How that one went: {what}",
+    },
+    //  FIGHT_LOST ({what}: the whole overview)
+    {
+        "Ouch. Fight recap: {what}",
+        "That one hurt: {what}",
+        "How that one got away: {what}",
+    },
 };
 //  The rest of part 3: how long bets are taken, how long a prediction waits
 //  for its result, and the most lines of level-ups and next goals.
@@ -328,6 +345,8 @@ bool own_line_only(Event event){
     case Event::PREDICTION_OPEN:
     case Event::PREDICTION_RESULT:
     case Event::SUMMARY:
+    case Event::FIGHT_WON:
+    case Event::FIGHT_LOST:
         return true;
     default:
         return false;
@@ -484,6 +503,11 @@ public:
         m_cv.notify_all();
     }
 
+    void fight_over(const FightRecap::Fight& fight){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_fights.over(fight);
+    }
+
     void detour_thought(const std::string& text){
         const std::string line = thought_for_viewers(text);
         std::lock_guard<std::mutex> lg(m_lock);
@@ -564,7 +588,9 @@ public:
             return;
         }
         const bool welcome = settings.COMMENTARY_WELCOME && !broadcaster;
-        const bool answer = settings.COMMENTARY_ANSWER && talks_to(text, commentator_name());
+        const std::string me = commentator_name();
+        const bool about_fight = settings.COMMENTARY_ANSWER && asks_for_fight(text, me);
+        const bool answer = about_fight || (settings.COMMENTARY_ANSWER && talks_to(text, me));
         const int64_t now = now_ms();
         const int64_t day = QDate::currentDate().toJulianDay();
         bool wake = false;
@@ -605,6 +631,14 @@ public:
                     waiting.what = text;
                     waiting.who = shown;
                     waiting.when = now;
+                    if (about_fight){
+                        FightRecap::Fight fight;
+                        if (m_fights.last(fight)){
+                            waiting.event = fight.end == FightRecap::End::LOST ? Event::FIGHT_LOST : Event::FIGHT_WON;
+                        }
+                        waiting.line = fight_answer(shown, fight, now);
+                        waiting.fight_ended = fight.ended;
+                    }
                     m_waiting.push_back(std::move(waiting));
                     wake = true;
                 }
@@ -619,7 +653,7 @@ public:
         //  (The stream asks this for its pictures.)
         follow();
         std::lock_guard<std::mutex> lg(m_lock);
-        if (m_line.serial == 0 || now - m_line.when > SHOW_MS || now < m_line.when - 1000){
+        if (m_line.serial == 0 || now - m_line.when > m_line.show_ms || now < m_line.when - 1000){
             return false;
         }
         out = m_line;
@@ -687,7 +721,9 @@ private:
         Event event = Event::BADGE;
         std::string what;
         int64_t when = 0;
-        std::string who;            //  the viewer (VIEWER_ASKS)
+        std::string who;            //  the viewer (VIEWER_ASKS, or who asked for a fight)
+        std::string line;           //  the whole line, if the program has made it already
+        int64_t fight_ended = 0;    //  the fight that line is about
         bool first_ever = false;    //  (WELCOME)
     };
 
@@ -893,6 +929,23 @@ private:
                 return;
             }
         }
+        //  The overview of a fight.
+        if (settings.COMMENTARY_FIGHTS){
+            Waiting recap;
+            {
+                std::lock_guard<std::mutex> lg(m_lock);
+                FightRecap::Fight fight;
+                if (m_fights.take(fight, now, m_line.when + m_line.show_ms)){
+                    recap.event = fight.end == FightRecap::End::LOST ? Event::FIGHT_LOST : Event::FIGHT_WON;
+                    recap.what = FightRecap::fight_recap(fight);
+                }
+            }
+            if (!recap.what.empty()){
+                recap.when = now;
+                handle(recap);
+                return;
+            }
+        }
         //  A detour: what the AI tries, now and then.
         {
             std::string thought;
@@ -1012,6 +1065,15 @@ private:
         if (!settings.COMMENTARY || now - next.when > STALE_MS || !audience()){
             return;
         }
+        const bool fight = next.event == Event::FIGHT_WON || next.event == Event::FIGHT_LOST;
+        if (next.event == Event::BATTLE_LOST && settings.COMMENTARY_FIGHTS){
+            //  The overview of that fight comes in a moment: not two lines
+            //  about one loss.
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (m_fights.lost_waits(now)){
+                return;
+            }
+        }
         bool within = true;
         switch (next.event){
         case Event::WELCOME:
@@ -1019,6 +1081,10 @@ private:
             break;
         case Event::VIEWER_ASKS:
             within = m_answer_hours.take(now, ANSWERS_PER_HOUR);
+            break;
+        case Event::FIGHT_WON:
+        case Event::FIGHT_LOST:
+            within = next.who.empty() ? m_fight_hours.take(now, FIGHTS_PER_HOUR) : m_answer_hours.take(now, ANSWERS_PER_HOUR);
             break;
         case Event::THANKS:
         case Event::RAID:
@@ -1057,9 +1123,16 @@ private:
         bool from_claude = false;
         const std::vector<std::string> blocked = Twitch::word_list(settings.BLOCKED_WORDS);
         const double budget = settings.COMMENTARY_DAY_BUDGET;
+        if (fight || !next.line.empty()){
+            line = clean_line(next.line.empty() ? standard_line(next.event, next.what, m_variant++) : next.line, FIGHT_LINE_MOST);
+            if (!recap_allowed(line, blocked)){
+                global_logger_tagged().log("Commentary: the overview of the fight has a word that is not allowed: left out.", COLOR_ORANGE);
+                return;
+            }
+        }
         //  A welcome is the program's own at once: it must not wait for Claude.
         //  So is a thank-you, and the AI's thought (in its own words).
-        if (budget > 0 && !own_line_only(next.event)){
+        if (line.empty() && budget > 0 && !own_line_only(next.event)){
             Assistant::SpendLedger ledger(QString::fromStdString(SETTINGS_PATH()) + SPENDING_FILE);
             const QDate today = QDate::currentDate();
             if (spend_allowed(ledger.day(today), budget, LINE_ESTIMATE_USD)){
@@ -1112,7 +1185,11 @@ private:
             m_line.from_claude = from_claude;
             m_line.event = next.event;
             m_line.when = now_ms();
+            m_line.show_ms = fight ? SHOW_FIGHT_MS : SHOW_MS;
             m_line.serial++;
+            if (fight && next.fight_ended > 0){
+                m_fights.told(next.fight_ended, m_line.when);
+            }
         }
         m_last_line_when = now_ms();
         if (next.event == Event::SUMMARY){
@@ -1254,6 +1331,7 @@ private:
     HourLimit m_hours;
     HourLimit m_welcome_hours;
     HourLimit m_answer_hours;
+    HourLimit m_fight_hours;
     size_t m_variant = 0;
     int64_t m_last_line_when = 0;
     int64_t m_quiet_since = 0;
@@ -1276,6 +1354,7 @@ private:
     int64_t m_level_up_when = 0;
     int64_t m_next_goal_when = 0;
     //  (Under m_lock.)
+    FightsToTell m_fights;
     RunTally m_tally;
     Prediction m_prediction;
     std::map<std::string, int64_t> m_points;
@@ -1364,6 +1443,8 @@ const char* event_name(Event event){
     case Event::LEVEL_UP:       return "a level-up";
     case Event::NEXT_GOAL:      return "the next goal of the story";
     case Event::EVOLUTION:      return "a Pokemon of the team evolved";
+    case Event::FIGHT_WON:      return "the overview of a fight";
+    case Event::FIGHT_LOST:     return "the overview of a lost fight";
     }
     return "event";
 }
@@ -1371,6 +1452,12 @@ const char* event_name(Event event){
 void comment_on(Event event, const std::string& what){
     try{
         Commentator::instance().add(event, what);
+    }catch (...){}
+}
+
+void fight_over(const FightRecap::Fight& fight){
+    try{
+        Commentator::instance().fight_over(fight);
     }catch (...){}
 }
 
@@ -1652,6 +1739,96 @@ std::string story_status(const StoryProgress& story, int64_t now){
     return out;
 }
 
+void FightsToTell::over(const FightRecap::Fight& fight){
+    using FightRecap::End;
+    if (fight.end == End::NONE){
+        return;
+    }
+    if (fight.wild && fight.end == End::WON && !fight.big){
+        //  One of the grass: only for who asks.
+        m_last_wild = fight;
+        return;
+    }
+    m_last = fight;
+    if (!fight.worth_telling() && (m_waits || (m_told > 0 && fight.ended - m_told < TRAINER_EVERY_MS))){
+        return;
+    }
+    m_next = fight;
+    m_waits = true;
+}
+bool FightsToTell::take(FightRecap::Fight& out, int64_t now, int64_t free){
+    if (!m_waits){
+        return false;
+    }
+    if (now - m_next.ended > STALE_MS){
+        m_waits = false;
+        return false;
+    }
+    if (now - m_next.ended < AFTER_MS || now < free){
+        return false;
+    }
+    m_waits = false;
+    m_told = now;
+    out = m_next;
+    return true;
+}
+void FightsToTell::told(int64_t ended, int64_t now){
+    if (m_waits && m_next.ended == ended){
+        m_waits = false;
+        m_told = now;
+    }
+}
+bool FightsToTell::lost_waits(int64_t now) const{
+    return m_waits && m_next.end == FightRecap::End::LOST && now - m_next.ended <= STALE_MS;
+}
+bool FightsToTell::last(FightRecap::Fight& out) const{
+    using FightRecap::End;
+    const bool wild = m_last_wild.end != End::NONE &&
+        (m_last.end == End::NONE || m_last_wild.ended - m_last.ended > TRAINER_FIRST_MS);
+    out = wild ? m_last_wild : m_last;
+    return out.end != End::NONE;
+}
+
+bool asks_for_fight(const std::string& text, const std::string& name){
+    const std::string words = words_of(text);
+    const size_t first = text.find_first_not_of(' ');
+    if (first != std::string::npos && text[first] == '!'){
+        for (const char* command : {"fight", "lastfight", "recap", "gevecht"}){
+            if (words.find(std::string(" ") + command + " ") == first + 1){
+                return true;
+            }
+        }
+    }
+    if (!talks_to(text, name)){
+        return false;
+    }
+    const auto any_of = [&](std::initializer_list<const char*> list){
+        return std::any_of(list.begin(), list.end(), [&](const char* word){
+            return contains(words, std::string(" ") + word + " ");
+        });
+    };
+    return any_of({"fight", "battle", "gevecht"}) &&
+        any_of({"last", "latest", "previous", "that", "recap", "overview", "summary", "went", "go", "laatste", "vorige", "overzicht", "ging"});
+}
+
+std::string fight_answer(const std::string& who, const FightRecap::Fight& fight, int64_t now){
+    const std::string recap = FightRecap::fight_recap(fight);
+    if (recap.empty()){
+        return who + ", I have not seen a fight yet. Ask me again after the next one!";
+    }
+    const int64_t minutes = (now - fight.ended) / 60000;
+    const std::string ago = minutes < 2 ? std::string() : minutes < 120
+        ? " (" + std::to_string(minutes) + " min ago)"
+        : " (" + std::to_string(minutes / 60) + " hours ago)";
+    return who + ", the last fight" + ago + ": " + recap;
+}
+
+bool recap_allowed(const std::string& line, const std::vector<std::string>& blocked){
+    std::string checked = line;
+    replace_all(checked, "Water Gun", "Water");
+    return line_allowed(checked, blocked);
+}
+
 void Prediction::open(const std::string& about, int64_t now, int64_t window_ms){
     m_open = true;
     m_opened = now;
@@ -1840,7 +2017,7 @@ std::string commentary_test_failures(){
     };
 
     //  The program's own lines: one for every event, with what happened.
-    for (int e = 0; e <= (int)Event::EVOLUTION; e++){
+    for (int e = 0; e <= (int)Event::FIGHT_LOST; e++){
         for (size_t v = 0; v < 3; v++){
             const std::string line = standard_line((Event)e, "Boulder Badge", v);
             check(!line.empty() && line.find("{what}") == std::string::npos, std::string("a standard line for ") + event_name((Event)e));
@@ -2005,6 +2182,69 @@ std::string commentary_test_failures(){
     check(!spend_allowed(0, 0, 0.002), "a budget of 0: never the AI");
     check(spend_allowed(0.05, 0.10, 0.002), "within the budget");
     check(!spend_allowed(0.099, 0.10, 0.002), "over the budget");
+
+    //  The overview of the last fight.
+    failures += FightRecap::fight_recap_test_failures();
+    {
+        using FightRecap::End;
+        const auto one = [](End end, bool wild, const char* label, int64_t ended){
+            FightRecap::FightNotes notes;
+            notes.start();
+            notes.foe("SQUIRTLE");
+            notes.move("WATER GUN");
+            FightRecap::Fight fight = notes.finish(end, wild, label);
+            fight.ended = ended;
+            return fight;
+        };
+        const int64_t start = 1000000;
+        FightsToTell fights;
+        FightRecap::Fight out;
+        check(!fights.last(out) && !fights.take(out, start, 0), "no fight yet");
+        check(fight_answer("Anna", out, start) == "Anna, I have not seen a fight yet. Ask me again after the next one!", "no fight to tell a viewer about");
+        fights.over(one(End::NONE, false, "Brock", start));
+        check(!fights.last(out), "a battle that was run from is no fight");
+        fights.over(one(End::WON, true, "Route 1", start));
+        check(!fights.take(out, start + 20000, 0) && fights.last(out) && out.wild, "a wild one: only for who asks");
+        fights.over(one(End::WON, false, "Brock", start));
+        check(!fights.take(out, start + 5000, 0), "not at once: the game still shows its end");
+        check(!fights.take(out, start + 9000, start + 12000), "not over the line before it");
+        check(!fights.lost_waits(start + 9000), "Brock was not lost");
+        check(fights.take(out, start + 12000, start + 12000) && out.who == "Brock", "Brock is told");
+        check(!fights.take(out, start + 13000, 0), "once");
+        fights.over(one(End::WON, false, "Trainer 4 on Route3", start + 60000));
+        check(!fights.take(out, start + 70000, 0), "a trainer soon after it is not told");
+        check(fights.last(out) && out.place == "on Route 3", "but who asks hears of him");
+        fights.over(one(End::LOST, false, "Trainer 5 on Route3", start + 90000));
+        check(fights.lost_waits(start + 91000), "a lost one waits");
+        fights.over(one(End::WON, false, "Trainer 6 on Route3", start + 92000));
+        check(fights.take(out, start + 100000, 0) && out.end == End::LOST, "a lost one is always told, also with a trainer after it");
+        fights.over(one(End::WON, false, "Trainer 7 on Route3", start + 900000));
+        check(fights.take(out, start + 910000, 0), "a trainer, now and then");
+        fights.over(one(End::WON, false, "Misty", start + 1000000));
+        check(!fights.take(out, start + 1000000 + FightsToTell::STALE_MS + 1, 0), "not when it is old news");
+        fights.over(one(End::WON, true, "Route 1", start + 1100000));
+        check(fights.last(out) && out.who == "Misty", "a trainer before the grass");
+        fights.over(one(End::WON, true, "Route 1", start + 3000000));
+        check(fights.last(out) && out.wild, "the grass when the trainer is long ago");
+
+        const FightRecap::Fight misty = one(End::WON, false, "Misty", start);
+        const std::string answer = fight_answer("Anna", misty, start + 12 * 60000);
+        check(answer == "Anna, the last fight (12 min ago): We beat Misty in 1 move! Squirtle went down. Most used move: Water Gun.", "the answer: " + answer);
+        check(fight_answer("Anna", misty, start + 5000).find("Anna, the last fight: We beat Misty") == 0, "an answer right after it");
+        check(fight_answer("Anna", misty, start + 3 * 3600000).find("Anna, the last fight (3 hours ago): ") == 0, "an answer long after it");
+        fights.over(one(End::WON, false, "Misty", start + 4000000));
+        fights.told(start + 3000000, start + 4003000);
+        check(fights.take(out, start + 4010000, 0) && out.who == "Misty", "an older one was told: this one still is");
+        fights.over(one(End::LOST, false, "Erika", start + 5000000));
+        fights.told(start + 5000000, start + 5003000);
+        check(!fights.lost_waits(start + 5004000) && !fights.take(out, start + 5010000, 0), "a viewer has just had it: not twice");
+        check(recap_allowed(answer, {}) && !recap_allowed("What a gun", {}) && !recap_allowed(answer, {"squirtle"}), "WATER GUN may be told, other words of the lists not");
+
+        check(asks_for_fight("!fight", "") && asks_for_fight("!Recap please", "Blob") && asks_for_fight("!lastfight", "Blob"), "the command");
+        check(!asks_for_fight("fight", "Blob") && !asks_for_fight("!detour fight Brock", "Blob") && !asks_for_fight("!fighter", "Blob"), "not the command");
+        check(asks_for_fight("Blob, how did the last battle go?", "Blob") && asks_for_fight("!blob overview of that fight", "Blob"), "a question to Blob about it");
+        check(!asks_for_fight("Blob, do you like to fight?", "Blob") && !asks_for_fight("how did the last battle go?", "Blob"), "another question");
+    }
 
     //  A program that may answer in the chat, and no stream: nobody watches.
     //  (MajorLOL, 29 December 2026: the lines went to the chat of a channel

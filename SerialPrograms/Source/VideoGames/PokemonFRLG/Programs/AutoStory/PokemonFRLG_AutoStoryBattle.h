@@ -23,6 +23,7 @@
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "AIPlaysAll/AIPlaysAll_FightRecap.h"
 #include "PokemonFRLG_AutoStoryDex.h"
 #include "PokemonFRLG_AutoStoryRefusedMove.h"
 
@@ -298,6 +299,9 @@ struct StoryBattleMemory{
     uint64_t move_names_reused = 0;
     uint64_t battles = 0;
     uint64_t lead_faints = 0;
+    //  What was seen of the last battle, for the overview of it on the stream
+    //  (AIPlaysAll_FightRecap.h).
+    AIPlaysAll::FightRecap::FightNotes fight;
     //  Set when "... grew to LV. X!" was seen. The grinding clears it after
     //  reading the lead's level.
     bool level_up_seen = false;

@@ -897,6 +897,47 @@ bool lost_unnoticed(StoryRuntime& rt, StoryBattleKind kind, StoryBattleResult re
     return true;
 }
 
+//  The battle, for the overview of it on the stream (AIPlaysAll_FightRecap.h).
+//  Not one that was run from, and not one whose end was not read: only what
+//  was seen is told.
+void tell_fight(
+    StoryRuntime& rt, StoryBattleKind kind, StoryBattleResult result,
+    const std::string& where, size_t faints
+){
+    using AIPlaysAll::FightRecap::End;
+    const StoryBattleMemory& memory = rt.memory;
+    End end = End::NONE;
+    if (result == StoryBattleResult::LOST){
+        end = End::LOST;
+    }else if (result == StoryBattleResult::CAUGHT || memory.shiny_caught){
+        end = End::CAUGHT;
+    }else if ((result == StoryBattleResult::WON || result == StoryBattleResult::LEAD_FAINTED) &&
+        memory.win_read && !rt.battle.catch_legendary && !memory.shiny
+    ){
+        //  (A legendary or shiny one that fainted was meant to be caught: that
+        //  is no win.)
+        end = End::WON;
+    }
+    if (end == End::NONE){
+        return;
+    }
+    AIPlaysAll::FightRecap::Fight fight = memory.fight.finish(end, kind != StoryBattleKind::TRAINER, where);
+    fight.own_down = memory.team_fainted.empty() ? std::min<size_t>(faints, 6) : memory.team_fainted.size();
+    fight.hp = memory.player_hp;
+    if (end == End::CAUGHT){
+        const std::string& slug = memory.caught.empty() ? memory.shiny_species : memory.caught;
+        for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+            if (slug == info.slug){
+                fight.caught = AIPlaysAll::FightRecap::plain_name(info.name);
+            }
+        }
+        fight.shiny = memory.shiny;
+        fight.big = fight.big || rt.battle.catch_legendary;
+        fight.balls = memory.legendary_balls > 0 ? (size_t)memory.legendary_balls : 0;
+    }
+    AIPlaysAll::Commentary::fight_over(fight);
+}
+
 }   //  namespace
 
 StoryBattleResult story_battle(
@@ -945,6 +986,7 @@ StoryBattleResult story_battle(
     if (lost_unnoticed(rt, kind, result)){
         result = StoryBattleResult::LOST;
     }
+    tell_fight(rt, kind, result, where, (size_t)(rt.memory.lead_faints - lead_faints_before));
     //  The program's count of the bag: the FULL RESTOREs and MAX POTIONs
     //  the battle used.
     if (rt.bag_restores > 0){

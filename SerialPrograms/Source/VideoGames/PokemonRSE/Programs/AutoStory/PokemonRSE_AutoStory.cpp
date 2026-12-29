@@ -44,6 +44,7 @@
 #include "VideoGames/PokemonRSE/PokemonRSE_Navigation.h"
 #include "PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_AutoStoryData.h"
+#include "PokemonRSE_AutoStoryFight.h"
 #include "PokemonRSE_AutoStoryMenus.h"
 #include "PokemonRSE_AutoStoryRuntime.h"
 #include "PokemonRSE_AutoStoryScenes.h"
@@ -327,6 +328,39 @@ AutoStory::AutoStory()
 }
 
 
+namespace{
+//  The battle, for the overview of it on the stream (AIPlaysAll_FightRecap.h).
+AIPlaysAll::FightRecap::Fight fight_of(
+    const StoryBattleReport& report, const std::string& where, const std::string& starter
+){
+    using AIPlaysAll::FightRecap::End;
+    AIPlaysAll::FightRecap::FightNotes notes;
+    notes.start();
+    std::vector<std::string> fainted = report.fainted;
+    const std::string lead = starter.empty()
+        ? report.lead : std::string(StoryFight::lead_species_name(starter, report.level));
+    for (const std::string& foe : report.foes){
+        notes.foe(foe);
+        const auto iter = std::find(fainted.begin(), fainted.end(), foe);
+        if (iter != fainted.end()){
+            fainted.erase(iter);
+            notes.foe_down();
+            notes.own(lead);
+        }
+    }
+    for (const std::string& move : report.moves){
+        notes.move(move);
+    }
+    //  (Won only if a foe was seen to faint: the end alone is not told.)
+    const End end = report.end == StoryBattleEnd::LOST ? End::LOST
+        : report.end == StoryBattleEnd::WON && !report.fainted.empty() ? End::WON : End::NONE;
+    AIPlaysAll::FightRecap::Fight fight = notes.finish(end, report.wild, where);
+    fight.hp = report.hp_left;
+    return fight;
+}
+}
+
+
 
 void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
@@ -365,6 +399,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         story.set_level(report.level);
         story.just_seen = false;
         story.seen_clearly = false;
+        AIPlaysAll::Commentary::fight_over(fight_of(report, where, settings.starter));
         if (report.end == StoryBattleEnd::LOST){
             story.battle_lost = true;
             story.fail("The starter fainted (whited out) in: " + where);

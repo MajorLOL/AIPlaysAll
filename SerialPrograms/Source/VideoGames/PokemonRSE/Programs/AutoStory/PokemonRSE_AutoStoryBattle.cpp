@@ -2100,7 +2100,7 @@ private:
                 const int move = StoryFight::find_move(m_memory.moves[last]);
                 m_memory.pp_used[last] = move < 0 ? 40 : (int)Dex::moves()[(size_t)move].pp;
                 block(m_refused, last, "has no PP left");
-                m_moved = false;        //  no turn went by
+                no_turn();
             }
             break;
         case Kind::REFUSED:
@@ -2108,7 +2108,7 @@ private:
             if (last >= 0){
                 block(m_refused, last, "cannot be used now");
                 m_refused_turns = m_message.kind == Kind::REFUSED_ONCE ? 1 : 4;
-                m_moved = false;
+                no_turn();
             }
             break;
         case Kind::CANNOT_ESCAPE:
@@ -2130,6 +2130,9 @@ private:
                 lost();
             }else if (m_message.who == Who::FOE){
                 log("Down: " + (m_foe_name.empty() ? std::string("the foe") : m_foe_name) + ".", COLOR_BLUE);
+                if (!m_foe_down && !m_foe_name.empty()){
+                    m_report.fainted.emplace_back(m_foe_name);
+                }
                 m_foe_down = true;
             }
             break;
@@ -2232,6 +2235,13 @@ private:
         if (!name.empty()){
             m_report.foes.emplace_back(name);
         }
+    }
+    //  The move that was picked last did not happen: no turn went by.
+    void no_turn(){
+        if (m_moved && !m_report.moves.empty()){
+            m_report.moves.pop_back();
+        }
+        m_moved = false;
     }
     void block(uint8_t& slots, int slot, const std::string& why){
         slots |= (uint8_t)(1 << slot);
@@ -2693,6 +2703,7 @@ private:
             m_last_slot = slot;
             m_hp_before = m_foe_hp;
             m_moved = true;
+            m_report.moves.emplace_back(m_memory.moves[slot]);
             m_used = false;
             m_missed = false;
             m_held_back = false;

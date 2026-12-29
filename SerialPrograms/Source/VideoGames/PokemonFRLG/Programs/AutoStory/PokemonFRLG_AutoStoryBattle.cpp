@@ -1209,6 +1209,10 @@ void use_best_move(
             foe_hp = read_foe_hp(screen);
         }
     }
+    if (opponent != nullptr){
+        memory.fight.foe(opponent->name);
+    }
+    memory.fight.foe_hp(foe_hp);
     if (memory.last_slot >= 0 && memory.list_back == 0){
         memory.refused.turn(memory.last_slot);
     }
@@ -1374,6 +1378,9 @@ void use_best_move(
         memory.pp_used[cursor_slot]++;
     }
     memory.seed_picks += is_leech_seed(memory.moves[cursor_slot]) ? 1 : 0;
+    memory.fight.move(
+        memory.moves[cursor_slot] >= 0 ? AutoStoryDex::moves()[(size_t)memory.moves[cursor_slot]].name : ""
+    );
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
 }
@@ -2309,6 +2316,7 @@ StoryBattleResult run_story_battle(
 ){
     StoryMemoryScope memory_scope("battle");
     memory.battles++;
+    memory.fight.start();
     memory.last_slot = -1;
     memory.list_back = 0;
     memory.refused.battle_over();
@@ -2523,6 +2531,9 @@ StoryBattleResult run_story_battle(
             }
             foe_beaten = true;
             memory.win_read = true;
+            //  "PLAYER defeated LASS JANICE!", "Derrotaste a CHICA MIRNA!".
+            memory.fight.beaten(text, "defeated");
+            memory.fight.beaten(text, "derrotaste a ");
         }
     };
     //  The battle is lost: "PLAYER is out of usable POKeMON!" and the lines
@@ -2746,6 +2757,12 @@ StoryBattleResult run_story_battle(
         if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
             exp_read = true;
             memory.win_read = true;
+        }
+        if (battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion") && !story_says_prize(text)){
+            //  ... and who took part in it ("" with a nickname).
+            const SpeciesInfo* winner = species_in_text(text);
+            memory.fight.foe_down();
+            memory.fight.own(winner == nullptr ? "" : winner->name);
         }
         //  "PLAYER got $480 for winning!": the last line of a trainer
         //  battle. (Not where a scene follows: the Champion. A gym
@@ -3207,6 +3224,7 @@ StoryBattleResult run_story_battle(
                 switch (heal_in_battle(console, context, restore)){
                 case BagUse::USED:
                     heals_used++;
+                    memory.fight.heal();
                     memory.restores_used += restore ? 1 : 0;
                     memory.player_hp = -1;      //  Seen again on the next turn.
                     break;
@@ -3547,6 +3565,7 @@ StoryBattleResult run_story_battle(
                     switch (x_item_in_battle(console, context, settings.x_items[x_used])){
                     case BagUse::USED:
                         x_used++;
+                        memory.fight.x_item();
                         break;
                     case BagUse::NONE:
                         //  None (left) in the bag: the next letter.
@@ -3614,6 +3633,7 @@ StoryBattleResult run_story_battle(
                 switch (heal_in_battle(console, context, restore)){
                 case BagUse::USED:
                     heals_used++;
+                    memory.fight.heal();
                     memory.restores_used += restore ? 1 : 0;
                     memory.player_hp = -1;      //  Seen again on the next turn.
                     break;
@@ -4191,6 +4211,9 @@ StoryBattleResult run_story_battle(
                         break;
                     }
                     console.log("The move list is open. Picking a move.", COLOR_ORANGE);
+                    if ((!pressed_blind || disabled_read) && memory.last_slot >= 0){
+                        memory.fight.no_move();
+                    }
                     if (pressed_blind && !disabled_read){
                         memory.list_back = 0;
                     }else if (memory.last_slot >= 0 && (++memory.list_back >= 2 || disabled_read)){

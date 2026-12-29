@@ -769,6 +769,14 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         60, 0, 600
     )
+    , COMMENTARY_FIGHTS(
+        "<b>Fight Recaps (experimental):</b><br>An overview of the last fight, from what the program saw: who "
+        "fought, how it went and how it ended. After a gym leader, the rival, the Elite Four, a legendary "
+        "Pokemon and every lost battle, and after another trainer at most every 10 minutes. A viewer who types "
+        "!fight gets the last one (with \"Answer the chat\" on). For the Auto Story of FireRed/LeafGreen and Emerald.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -807,6 +815,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_CHARACTER);
     PA_ADD_OPTION(COMMENTARY_PREDICTIONS);
     PA_ADD_OPTION(COMMENTARY_SUMMARY_MINUTES);
+    PA_ADD_OPTION(COMMENTARY_FIGHTS);
 }
 
 namespace{
