@@ -70,7 +70,7 @@ What comes of it, in the same folder:
 
 - `report.md`: how far it came, how fast, and what failed, the same failures together.
 - `checkpoints/<number>-<part>-<step>/`: one for each save in the game. A run can start again from any
-  of them, for example after a repair.
+  of them, for example after a repair, also in another folder: copy the folder of the checkpoint there.
 - `failures/<number>-<part>-<step>/`: the screen, the last minute before the failure as one picture
   (`last-minute.png`), a save state for mGBA (`game.state`) and what the game itself says about the
   team, the badges, the money and the place (`about.json`).
