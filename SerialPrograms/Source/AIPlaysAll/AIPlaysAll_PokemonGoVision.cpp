@@ -1291,7 +1291,9 @@ SideTiles side_tiles(const cv::Mat& img){
     if (!valid(img)){
         return out;
     }
-    //  A line of the colour of an HP bar (green, yellow, red) that starts at the left end; how much of the row at `y` it is.
+    //  A line of the colour of an HP bar (green, yellow, red) that starts at the left end; how much of the row at `y` it is.  The green of the bar
+    //  leans to blue and that of grass does not: of what green has more than red, blue has 0.44 or more in the lines on our pictures and 0.35 or
+    //  less in the grass (light grass without a tile on it was taken for one, 29 December 2026).
     const auto line_at = [&](double y){
         const int row = std::min(pyint(y * img.rows), img.rows - 1);
         const int x0 = pyint(SIDE_LINE[0] * img.cols);
@@ -1302,7 +1304,8 @@ SideTiles side_tiles(const cv::Mat& img){
         for (int x = x0; x < x1; x++){
             const uchar* q = p + 3 * x;
             const int most = std::max<int>(q[1], q[2]);
-            if (most < 120 || most - mn3(q) < 50 || most == q[0]){
+            const bool grass = q[1] - q[2] >= 30 && 10 * (q[0] - q[2]) < 4 * (q[1] - q[2]);
+            if (most < 120 || most - mn3(q) < 50 || most == q[0] || grass){
                 if (n > 0 || x >= start){
                     break;
                 }
@@ -1707,6 +1710,15 @@ int run_vision_checks(const QString& golden, const QString& fixtures, QStringLis
                 report << QString("FAILED: our HP bar at %1 of the height of a picture %2 wide says 28%, read was %3").arg(y).arg(size.width)
                     .arg(hp.me.has_value() ? QString::number(*hp.me) : QString("nothing"));
             }
+        }
+    }
+    //  Grass where the line of the HP of a tile would be, and no tile.
+    for (const char* name : {"day3_ghost_row.jpg", "day3_ghost_hidden.jpg", "day_get_ready.jpg", "day3_get_ready_sky.jpg"}){
+        const cv::Mat& frame = pictures.frame(name);
+        const SideTiles none = side_tiles(frame);
+        if (frame.empty() || none.shown[0] || none.shown[1] || none.open()){
+            wrong++;
+            report << QString("FAILED: the grass on %1 is taken for a tile: upper %2, lower %3").arg(name).arg(none.shown[0]).arg(none.shown[1]);
         }
     }
     //  The tiles of our other Pokémon on the right of the fight, open and under the pale clock hand of the game (drawn over them here: with the time that
