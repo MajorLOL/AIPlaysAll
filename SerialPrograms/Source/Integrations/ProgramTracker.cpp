@@ -10,6 +10,8 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Controllers/ControllerSession.h"
+#include "GameConsole/ConsoleProgram.h"
+#include "GameConsole/MultiConsoleProgram.h"
 #include "ProgramTracker.h"
 
 //#include <iostream>
@@ -23,6 +25,16 @@ using namespace std::chrono_literals;
 namespace {
 
 constexpr auto MAX_ID = std::numeric_limits<std::uint64_t>::max();
+
+bool allow_commands_while_running(const PanelDescriptor& descriptor){
+    if (auto* console = dynamic_cast<const GameConsole::ConsoleProgramDescriptor*>(&descriptor)){
+        return console->allow_commands_while_running();
+    }
+    if (auto* multi_console = dynamic_cast<const GameConsole::MultiConsoleProgramDescriptor*>(&descriptor)){
+        return multi_console->allow_commands_while_running();
+    }
+    return false;
+}
 
 }
 
@@ -53,12 +65,13 @@ std::map<uint64_t, ProgramTrackingState> ProgramTracker::all_panels(){
     std::map<uint64_t, ProgramTrackingState> panels;
     for (const auto& [panel_id, panel] : m_panels){
         ProgramTrackingState& state = panels[panel_id];
-        state.name = panel.name;
+        state.name = panel.descriptor.identifier();
         state.console_ids = panel_console_ids(panel_id);
         if (panel.program != nullptr){
             state.has_program = true;
             state.last_state_change = panel.program->last_state_change();
             state.state = panel.program->current_state();
+            state.allow_commands_while_running = allow_commands_while_running(panel.descriptor);
             state.stats = panel.program->current_stats();
         }
     }
@@ -249,13 +262,13 @@ uint64_t ProgramTracker::new_panel_id(){
 }
 void ProgramTracker::add_panel(
     uint64_t panel_id,
-    std::string name,
+    const PanelDescriptor& descriptor,
     TrackableProgram* program
 ){
     std::lock_guard<Mutex> lg(m_lock);
-    m_panels.insert_or_assign(
+    m_panels.emplace(
         panel_id,
-        PanelData{std::move(name), program}
+        PanelData{descriptor, program}
     );
 }
 void ProgramTracker::remove_panel(uint64_t panel_id){
