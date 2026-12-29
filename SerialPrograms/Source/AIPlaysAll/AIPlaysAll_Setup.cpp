@@ -20694,8 +20694,13 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
             shot(canvas, QString("-06-stage-") + QString(id).remove(':'));
             if (QString(id) == "low:lanes"){
                 //  The timeline has the panel of the look, not a dark one in Day.
-                const QRectF low = Kit::on_canvas(QRectF(40, 660, 1, 1));
-                const QColor paper = canvas.picture().pixelColor((int)low.left(), (int)low.top());
+                //  (The window is smaller than 1920 x 1080 on a small screen, as GitHub's.)
+                const QImage page = canvas.picture();
+                const double scale = std::min(page.width() / DW, page.height() / DH);
+                const QPointF low = Kit::on_canvas(QRectF(40, 660, 1, 1)).topLeft();
+                const QColor paper = page.pixelColor(
+                    (int)((page.width() - DW * scale) / 2 + low.x() * scale), (int)((page.height() - DH * scale) / 2 + low.y() * scale)
+                );
                 checker.check(paper == skin().panel, name + ": the timeline is on " + paper.name() + ", the panels are " + skin().panel.name());
             }
         }
