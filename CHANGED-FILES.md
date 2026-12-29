@@ -1914,6 +1914,11 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 
+## Over the low wall in the west of Mesagoza, or through the gate, in the Auto Story of Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
+
 ## An empty list "Remember Moves" in Scarlet and Violet (29 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.cpp`, `PokemonSV_RememberMove.h` (with a test)

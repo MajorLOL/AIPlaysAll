@@ -2,6 +2,7 @@
  *
  */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <sstream>
@@ -49,13 +50,14 @@ void press_map_zoom(
     VideoStream& stream, ProControllerContext& context,
     Button button, Milliseconds hold, Milliseconds release
 ){
-    const size_t MAX_PRESSES = 4;
+    const size_t MAX_PRESSES = 6;
     const int last_level = button == BUTTON_ZR ? 3 : 0;
 
     context.wait_for_all_requests();
     const int before = read_map_zoom_level(stream.video().snapshot());
     for (size_t presses = 1;; presses++){
-        pbf_press_button(context, button, hold, release);
+        //  The console can miss short presses several times in a row.
+        pbf_press_button(context, button, presses == 1 ? hold : std::max(hold, Milliseconds(320)), release);
         context.wait_for_all_requests();
         if (before < 0 || before == last_level){
             return;
