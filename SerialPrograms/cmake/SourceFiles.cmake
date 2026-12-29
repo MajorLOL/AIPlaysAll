@@ -2012,6 +2012,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
+    Source/AIPlaysAll/AIPlaysAll_FightRecap.cpp
+    Source/AIPlaysAll/AIPlaysAll_FightRecap.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
     Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp

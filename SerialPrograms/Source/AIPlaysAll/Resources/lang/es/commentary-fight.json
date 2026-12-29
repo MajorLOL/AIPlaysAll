@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: the overview of the last fight on the stream (option of the panel Twitch).",
+ "<b>Fight Recaps (experimental):</b><br>An overview of the last fight, from what the program saw: who fought, how it went and how it ended. After a gym leader, the rival, the Elite Four, a legendary Pokemon and every lost battle, and after another trainer at most every 10 minutes. A viewer who types !fight gets the last one (with \"Answer the chat\" on). For the Auto Story of FireRed/LeafGreen and Emerald.": "<b>Resumen de los combates (experimental):</b><br>Un resumen del último combate, a partir de lo que vio el programa: quién luchó, cómo fue y cómo terminó. Después de un Líder de Gimnasio, el rival, el Alto Mando, un Pokémon legendario y cada combate perdido, y después de otro Entrenador como mucho cada 10 minutos. Un espectador que escribe !fight recibe el último (con «Responder al chat» activado). Para la Auto Story de Rojo Fuego/Verde Hoja y Esmeralda."
+}

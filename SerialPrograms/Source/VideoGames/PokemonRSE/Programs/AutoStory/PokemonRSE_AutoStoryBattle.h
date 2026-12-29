@@ -111,6 +111,8 @@ struct StoryBattleReport{
     std::string other_lead;
     bool wild = false;
     std::vector<std::string> foes;      //  species, as the game writes them
+    std::vector<std::string> fainted;   //  those of them that were seen to faint
+    std::vector<std::string> moves;     //  the moves of the turns ("TACKLE")
     double hp_left = 1;                 //  the lead's HP bar, 0 to 1
     bool low_pp = false;                //  low_on_damage_pp()
     int levels_gained = 0;

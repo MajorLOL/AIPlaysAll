@@ -205,6 +205,7 @@ public:
     //  and a summary of the run every so many minutes (0: not) and at its end.
     BooleanCheckBoxOption COMMENTARY_PREDICTIONS;
     SimpleIntegerOption<uint16_t> COMMENTARY_SUMMARY_MINUTES;
+    BooleanCheckBoxOption COMMENTARY_FIGHTS;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();
