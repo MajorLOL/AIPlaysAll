@@ -1,0 +1,105 @@
+# Sinnoh Story Generator
+
+`sinnoh_storygen` plays the story of Pokemon Diamond in a model of the game, from
+the new game to the Hall of Fame, and writes what the Auto Story of Pokemon
+Brilliant Diamond and Shining Pearl needs from it: every walk, person, scene,
+battle and question, and the maps. It is to that program what
+[FRLGStoryGen](../FRLGStoryGen/README.md) is to the FireRed one.
+
+There is no decompilation of Brilliant Diamond and Shining Pearl. They are
+remakes that keep the maps, the people and the story of Diamond and Pearl, so the
+tool reads a checkout of [pret/pokediamond](https://github.com/pret/pokediamond)
+(revision `b623abe`) and, only for names, of
+[pret/pokeplatinum](https://github.com/pret/pokeplatinum). Neither needs to be
+built, and nothing of the game (no graphics, no texts of scenes) is written to
+the output.
+
+Plain C++20, no Qt and no libraries.
+
+## Build
+
+```
+cmake -S SerialPrograms/Tools/SinnohStoryGen -B build-sinnoh -DCMAKE_BUILD_TYPE=Release
+cmake --build build-sinnoh --config Release
+```
+
+## Commands
+
+Every command starts with `--diamond <pret/pokediamond> --platinum <pret/pokeplatinum>`.
+`--starter turtwig|chimchar|piplup` (default: chimchar) changes the rival's teams;
+the walks are the same.
+
+| Command | What it does |
+|---|---|
+| `play [until]` | Plays the story and prints a report per checkpoint. `until`: a chapter (`04`) or a checkpoint (`04.02`). Exit code 1 when a step or a check fails. |
+| `story-json <file> [until]` | Writes the story as one JSON file (below) |
+| `gen-maps <folder> [map...]` | Writes maps as `pokesim-runtime-map/2`, by default the 155 maps that the story enters |
+| `check-maps <folder>` | Compares with the 22 maps that the program already had |
+| `explore [until \| -]` | Reads steps from the keyboard, after that checkpoint (`-`: from the new game). To work out a new part: `go`, `warp`, `talk`, `check`, `trigger`, `walk`, `item`, `heal`, `fly`, `look`, `tiles`, `undo` |
+| `maps`, `map <map>`, `script <map> <number>`, `check-scripts` | What the decompilation has |
+
+## How it works
+
+| File | What |
+|---|---|
+| `Decomp`, `Script`, `ScriptTable` | Read the maps, events, trainers, names and the compiled scripts |
+| `World*` | The model: walks by the shortest way, trainers who see the player, triggers, warps, ledges, field moves, boulders, the puzzles of the Gyms, and every script instruction the story meets |
+| `Story`, `StoryChapter00..09` | The story as steps ("go to", "talk to", "trigger"), split into checkpoints |
+| `StoryJson`, `Maps` | The output |
+
+A step that Diamond's own maps and scripts do not allow stops the run: a door that
+is still closed, a tree without Cut and its badge, a script instruction that
+the model does not know. Each checkpoint ends where the player can save, and the
+checkpoints 00.00 to 01.11 have the ids, the titles and the start tiles of the
+program's `StoryData`.
+
+## The JSON
+
+`aiplaysall-sinnoh-story/1`. `maps`: per name in the program the name in Diamond, the
+place name (as the banner shows it), and where its tile (0, 0) lies in Diamond's
+world. `checkpoints`: `id`, `title`, `start`, `end`, `tiles`, `badges`,
+`wild_tiles` (tiles with wild Pokemon walked, per map), `checks` and `steps`.
+
+A step has a `kind` (`enter`, `walk_to_map`, `walk`, `talk`, `check`, `item`,
+`trigger`, `heal`, `buy`, `catch`, `fly`, `note`, `save`), `from`, `to`, what it is about
+(`to_map`, `object`, `target`, `script`, `what`, `count`, `answers`) and a `path`: what happens,
+in order. Every tile is one of the program's map.
+
+| In a path | Means |
+|---|---|
+| `{"walk":"E5 N3"}` | Steps: 5 east, 3 north |
+| `{"jump":"S2"}`, `{"slide":"E4"}`, `{"carried":"W3"}` | Off a ledge; on ice, a spinner or another floor that moves; a scene walks the player |
+| `{"push":"W","to":[x,z]}` | A boulder, a punching bag or a tire pushed, or a lift ridden |
+| `{"a":{"facing":"north","script":..,"object":..,"at":[x,z],"move":"CUT"}}` | The A button, with the field move that it uses |
+| `{"trigger":n,"tile":[x,z]}`, `{"scene":n}` | A scene starts by stepping there, or by itself |
+| `{"warp":n,"tile":[x,z],"enter":"N"}`, `{"map":"..","tile":[x,z]}` | Through a warp; the map changes |
+| `{"messages":n}`, `{"question":[bank,message],"answer":n}` | Texts in a row; a question and the answer (0: the first choice) |
+| `{"battle":{"kind":..,"trainers":[..],"partner":..,"seen_by":true}}` | `trainer`, `double`, `tag`, `first`, `legendary`; `seen_by`: a trainer who saw the player |
+| `{"item":"..","count":n}`, `{"heal":true}`, `{"badge":n}`, `{"fly":".."}`, `{"hall_of_fame":true}` | |
+
+## What it takes for granted
+
+- Every battle is won, and the party has the Pokemon it needs. Training, buying
+  and catching are only written down (`note`, `buy`, `catch`).
+- A field move needs its HM and its badge, as in Diamond; nobody has to know it, as in
+  Brilliant Diamond and Shining Pearl.
+- Trainers who turn or walk see the player when they could; the program must
+  expect a battle on every tile that a trainer can see.
+- People who wander stand on their first tile.
+- Snowballs in the Gym of Snowpoint City only stop the slide. The lifts of
+  Iron Island and the muddy slope of Route 207 (which needs the Bicycle's
+  speed) are not modelled; the story does not use them.
+- Defog: the fog of Route 210 is walked through.
+
+## Where Brilliant Diamond and Shining Pearl differ
+
+Nothing of the later chapters has been compared with the console yet. Known so far:
+
+- Hidden moves are in the Poketch: `HM01` Cut is TM93 there, `HM04` Strength TM96,
+  `HM06` Rock Smash TM98, `HM07` Waterfall TM99, `HM08` Rock Climb TM100.
+- The old couple of Floaroma Town (01.11) is only in the remakes.
+- The rival's team at the League has other levels: 49, 49, 51, 49, 52 and 55 there, against
+  48, 49, 50, 49, 51 and 53 here. The other teams from Galactic HQ on have
+  the same levels.
+- The player walks freely there, not by tiles: the tiles are where to be, not how
+  many presses it takes.

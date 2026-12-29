@@ -2449,10 +2449,20 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h
     Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_SelectorWidget.cpp
     Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_SelectorWidget.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_HomeScreenObserver.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_HomeScreenObserver.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_HomeTileReader.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_HomeTileReader.h
+    Source/NintendoSwitch/Programs/MenuCursor/NintendoSwitch_MenuCursor.cpp
+    Source/NintendoSwitch/Programs/MenuCursor/NintendoSwitch_MenuCursor.h
+    Source/NintendoSwitch/Programs/MenuCursor/NintendoSwitch_MenuCursor_Tests.cpp
+    Source/NintendoSwitch/Programs/MenuCursor/NintendoSwitch_MenuCursor_Tests.h
     Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.cpp
     Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h
     Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson_Tests.cpp
     Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson_Tests.h
+    Source/Pokemon/AutoStory/Data/Pokemon_StoryDevFiles.cpp
+    Source/Pokemon/AutoStory/Data/Pokemon_StoryDevFiles.h
     Source/Pokemon/AutoStory/Engine/Pokemon_ScreenMatch.h
     Source/Pokemon/AutoStory/Engine/Pokemon_ScreenMatch_Tests.cpp
     Source/Pokemon/AutoStory/Engine/Pokemon_ScreenMatch_Tests.h
@@ -2466,10 +2476,59 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/AutoStory/Engine/Pokemon_StoryEngine_Tests.cpp
     Source/Pokemon/AutoStory/Engine/Pokemon_StoryEngine_Tests.h
     Source/Pokemon/AutoStory/Engine/Pokemon_StoryGame.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryLaunch.cpp
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryLaunch.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryLaunch_Tests.cpp
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryLaunch_Tests.h
+    Source/Pokemon/AutoStory/Grid/Pokemon_GridStoryArgs.cpp
+    Source/Pokemon/AutoStory/Grid/Pokemon_GridStoryArgs.h
     Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions.cpp
     Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions.h
     Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions_Tests.cpp
     Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_AutoStoryResources.cpp
+    Source/Pokemon/AutoStory/Pokemon_AutoStoryResources.h
+    Source/Pokemon/AutoStory/Pokemon_AutoStoryResources_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_AutoStoryResources_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h
+    Source/Pokemon/AutoStory/Pokemon_CenterVisit.cpp
+    Source/Pokemon/AutoStory/Pokemon_CenterVisit.h
+    Source/Pokemon/AutoStory/Pokemon_CenterVisit_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_CenterVisit_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_FadeProfiles.h
+    Source/Pokemon/AutoStory/Pokemon_InterruptHandlers.h
+    Source/Pokemon/AutoStory/Pokemon_Interrupts.cpp
+    Source/Pokemon/AutoStory/Pokemon_Interrupts.h
+    Source/Pokemon/AutoStory/Pokemon_Interrupts_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_Interrupts_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_OverlayLog.cpp
+    Source/Pokemon/AutoStory/Pokemon_OverlayLog.h
+    Source/Pokemon/AutoStory/Pokemon_OverlayLog_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_OverlayLog_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_SceneJudges.cpp
+    Source/Pokemon/AutoStory/Pokemon_SceneJudges.h
+    Source/Pokemon/AutoStory/Pokemon_SceneJudges_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_SceneJudges_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_ScreenEventLog.cpp
+    Source/Pokemon/AutoStory/Pokemon_ScreenEventLog.h
+    Source/Pokemon/AutoStory/Pokemon_Settle.cpp
+    Source/Pokemon/AutoStory/Pokemon_Settle.h
+    Source/Pokemon/AutoStory/Pokemon_Settle_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_Settle_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_StoryInterrupts.cpp
+    Source/Pokemon/AutoStory/Pokemon_StoryInterrupts.h
+    Source/Pokemon/AutoStory/Pokemon_StoryInterrupts_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_StoryInterrupts_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_StoryPreflight.cpp
+    Source/Pokemon/AutoStory/Pokemon_StoryPreflight.h
+    Source/Pokemon/AutoStory/Pokemon_StorySwitchPrompts.cpp
+    Source/Pokemon/AutoStory/Pokemon_StorySwitchPrompts.h
+    Source/Pokemon/AutoStory/Pokemon_TestExpect.h
+    Source/Pokemon/AutoStory/Pokemon_Transitions.cpp
+    Source/Pokemon/AutoStory/Pokemon_Transitions.h
+    Source/Pokemon/AutoStory/Pokemon_Transitions_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_Transitions_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_WarpJudge.h
     Source/Pokemon/Inference/Pokemon_AbilityReader.cpp
     Source/Pokemon/Inference/Pokemon_AbilityReader.h
     Source/Pokemon/Inference/Pokemon_BerryNameReader.cpp
@@ -2516,8 +2575,106 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/AutoStory/Pokemon_StoryLog_Tests.h
     Source/Pokemon/AutoStory/Testing/Pokemon_StoryFakeBackend.cpp
     Source/Pokemon/AutoStory/Testing/Pokemon_StoryFakeBackend.h
+    Source/Pokemon/AutoStory/Types/Pokemon_GridPose.h
     Source/Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h
     Source/Pokemon/AutoStory/Types/Pokemon_StoryStep.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_ConnectedMaps.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_ConnectedMaps.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_ConnectedMaps_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_ConnectedMaps_Tests.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_Direction.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_Direction.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_GateState.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_GateState.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_Grid.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_Grid.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapData.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapData.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapData_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapData_Tests.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapFeatures.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapGates.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapPackLoader.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapPackLoader.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapPackLoader_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapPackLoader_Tests.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MapTiles.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MoveMechanics.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MoveMechanics_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_MoveMechanics_Tests.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_NavigationTestMaps.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_RuntimeMap.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_RuntimeMap.h
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_RuntimeMap_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Maps/Pokemon_RuntimeMap_Tests.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_GatedPlanner.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_GatedTypes.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_Gates_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_Gates_Tests.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_GateTiles.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_GateTiles.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_LegPlanner.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_LegPlanner_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_LegPlanner_Tests.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_NavigationGateTestMaps.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RobustLegPlanner.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RobustLegPlanner_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RobustLegPlanner_Tests.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RouteScorer.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RouteScorer.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RouteScorer_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_RouteScorer_Tests.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WallRecovery.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WallRecovery_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WallRecovery_Tests.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WanderRecovery.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WanderRecovery.h
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WanderRecovery_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Planning/Pokemon_WanderRecovery_Tests.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_LegReplay.cpp
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_LegReplay.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_LegTrace.cpp
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_LegTrace.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_LegTrace_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_LegTrace_Tests.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_RouteLog.cpp
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_RouteLog.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_RouteLog_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_RouteLog_Tests.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_RouteLogLegs.h
+    Source/Pokemon/Navigation/Grid/Trace/Pokemon_RouteLogTypes.h
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_DoorApproach.cpp
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_DoorApproach.h
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_DoorApproach_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_DoorApproach_Tests.h
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_LegTypes.h
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_LegWalker.cpp
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_LegWalker.h
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_LegWalker_Tests.cpp
+    Source/Pokemon/Navigation/Grid/Walker/Pokemon_LegWalker_Tests.h
+    Source/Pokemon/Navigation/Pokemon_Navigation_Tests.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_KnownFailing.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_KnownFailing.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_KnownFailing_Tests.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_KnownFailing_Tests.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimFaults.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimFaults.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimFaults_Tests.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimFaults_Tests.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimGolden.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimGolden.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimGolden_Tests.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimGolden_Tests.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSeeds.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSeeds.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSeeds_Tests.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSeeds_Tests.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSweep.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSweep.h
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSweep_Tests.cpp
+    Source/Pokemon/Navigation/Simulation/Pokemon_SimSweep_Tests.h
+    Source/Pokemon/Options/Pokemon_GameLanguages.cpp
+    Source/Pokemon/Options/Pokemon_GameLanguages.h
     Source/Pokemon/Pokemon_AdvRng.cpp
     Source/Pokemon/Pokemon_AdvRng.h
     Source/Pokemon/Pokemon_BdspEggRng.cpp
@@ -2617,6 +2774,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Inference/PokemonBDSP_MenuDetector.h
     Source/PokemonBDSP/Inference/PokemonBDSP_MenuCursorDetector.cpp
     Source/PokemonBDSP/Inference/PokemonBDSP_MenuCursorDetector.h
+    Source/PokemonBDSP/Inference/PokemonBDSP_NameListDetector.cpp
+    Source/PokemonBDSP/Inference/PokemonBDSP_NameListDetector.h
     Source/PokemonBDSP/Inference/PokemonBDSP_PokeballSpriteMatcher.cpp
     Source/PokemonBDSP/Inference/PokemonBDSP_PokeballSpriteMatcher.h
     Source/PokemonBDSP/Inference/PokemonBDSP_RadarPatches.cpp
@@ -2631,6 +2790,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Inference/PokemonBDSP_SummaryReader.h
     Source/PokemonBDSP/Inference/PokemonBDSP_TileGrid.cpp
     Source/PokemonBDSP/Inference/PokemonBDSP_TileGrid.h
+    Source/PokemonBDSP/Inference/PokemonBDSP_TransitionWatchers.cpp
+    Source/PokemonBDSP/Inference/PokemonBDSP_TransitionWatchers.h
     Source/PokemonBDSP/Inference/PokemonBDSP_VSSeekerReaction.cpp
     Source/PokemonBDSP/Inference/PokemonBDSP_VSSeekerReaction.h
     Source/PokemonBDSP/Inference/Rng/PokemonBDSP_BlinkExtraction.cpp
@@ -2669,6 +2830,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Options/PokemonBDSP_EggStepOption.h
     Source/PokemonBDSP/Options/PokemonBDSP_EncounterBotCommon.h
     Source/PokemonBDSP/Options/PokemonBDSP_LearnMove.h
+    Source/PokemonBDSP/Options/PokemonBDSP_PlayerModelOption.cpp
+    Source/PokemonBDSP/Options/PokemonBDSP_PlayerModelOption.h
     Source/PokemonBDSP/Options/PokemonBDSP_RngFilter.cpp
     Source/PokemonBDSP/Options/PokemonBDSP_RngFilter.h
     Source/PokemonBDSP/Options/PokemonBDSP_RngOptions.cpp
@@ -2685,6 +2848,208 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/PokemonBDSP_SummaryNavigation.h
     Source/PokemonBDSP/PokemonBDSP_Tests.cpp
     Source/PokemonBDSP/PokemonBDSP_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBag.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBag.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBagItemReader.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBagItemReader.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBagScreen.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattle.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattle.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattleMoves.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattleMoves.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryCenter.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryCenter.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEvents.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEvents.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsJubilife.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsLake.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsOreburgh.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsRoute204.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryEventsSandgem.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryIntroProbe.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryIntroSteps.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryLitDoorway.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryMenuActions_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryNewGame.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryNewGame.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryScreenMachine.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryScreenMachine.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStorySettings.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStorySettings.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStorySettings_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStorySettings_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryStepTrace.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryStepTrace.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalkOver.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalkOver.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalks.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryTalks.h
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryWildBattle.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryWildBattle.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryCoordEvents.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryCoordEvents.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMapNames.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMaps.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMaps.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryPlanCosts.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryPlanCosts.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRobustRoute.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRoutePlanner.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRoutePlanner.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRouteRecords.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryRouteRecords.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySegment00Lines.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySegment00Lines.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySpots.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryStoryMaps.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryStoryMaps.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTrainers.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTrainerSight.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWalkRules.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWallRecovery.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWallRecovery.h
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWorld.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWorld.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryBattleMenuReader.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryBattleMenuReader.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryIntroMenuDetector.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryIntroMenuDetector.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryMenuCursorDetector.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryMenuCursorDetector.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryNameLimitReader.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryNameLimitReader.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryOverworldDetector.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryOverworldDetector.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryScreenEvents.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryScreenEvents.h
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryTitleDetector.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryTitleDetector.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStory.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStory.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryActions.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryActions.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryCheckpoint.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryCheckpoint.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryExecutor.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryExecutor.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryFiles.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryFiles.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryFiles_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryFiles_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryInterrupts.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryInterrupts.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryLaunch_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryMaps_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryMaps_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryPlaces.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryPlaces.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryPlanGolden.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryPlannedRoute_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryPlannedRoute_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryProgress.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryProgress.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryRecoveryWalk_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryRecoveryWalk_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryResources.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryResources.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryResources_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryResources_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryRouteBench_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryRouteBench_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryRoutePlanner_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryRoutePlanner_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStorySegment00_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStorySegment00_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStorySimulatedRoute_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStorySimulatedRoute_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryStepIO.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryStepIO.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryStoryMaps_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryStoryMaps_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryTable.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryTable.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryTable_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryTable_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryTableRoutes.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryTableRoutes.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWalk_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWalk_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWalks.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWalks.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWalkSteps.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWalkSteps.h
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWorld_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryWorld_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryActions_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryActions_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryFaultSweep_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryFaultSweep_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryGridSim_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegacySteps.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegacySteps.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegTrace_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryLegTrace_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySim.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySim.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySim_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySim_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimFailureCases_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimFailureCases_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimScene.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimTriggers.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimulation_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStorySimulation_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryWallBattleSim_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Simulation/PokemonBDSP_AutoStoryWallBattleSim_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryCountedWallLeg.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryCountedWallLeg.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryIndoors.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryIndoors.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryIndoors_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryIndoors_Tests.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLanguage.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLegBattle.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLegBattle.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLegTraceIO.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLegTraceIO.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocation.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocation.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLocationBannerWatcher.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryPlannedRoute.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryPlannedRoute.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryPlannedTalk.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryPlannedTalk.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteChoice.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteChoice.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteDoor.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteInput.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteIO.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteIO.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteSteps.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteSteps.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteTalk.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteTiming.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteWalk.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteWalk.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalk.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalk.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalkDpad.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalkProbe.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalkResult.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWalkScreen.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWildBattlePolicy.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWildBattlePolicy.h
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWildBattlePolicy_Tests.cpp
+    Source/PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryWildBattlePolicy_Tests.h
     Source/PokemonBDSP/Programs/Eggs/PokemonBDSP_EggAutonomous.cpp
     Source/PokemonBDSP/Programs/Eggs/PokemonBDSP_EggAutonomous.h
     Source/PokemonBDSP/Programs/Eggs/PokemonBDSP_EggAutonomousState.cpp

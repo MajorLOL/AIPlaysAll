@@ -1,0 +1,173 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.10",
+    "title": "Route 204 to Floaroma",
+    "start": {
+      "facing": "south",
+      "map": "Route204North",
+      "tiles": [
+        [
+          20,
+          26
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "line_1",
+        "action": "route",
+        "why": "a corner of the human's line",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route204North",
+            "tiles": [
+              [
+                20,
+                27
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "line_2",
+        "action": "route",
+        "why": "a corner of the human's line",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route204North",
+            "tiles": [
+              [
+                11,
+                27
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "line_3",
+        "action": "route",
+        "why": "a corner of the human's line",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route204North",
+            "tiles": [
+              [
+                11,
+                22
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "line_4",
+        "action": "route",
+        "why": "a corner of the human's line",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route204North",
+            "tiles": [
+              [
+                19,
+                22
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "line_5",
+        "action": "route",
+        "why": "a corner of the human's line",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route204North",
+            "tiles": [
+              [
+                19,
+                12
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "line_6",
+        "action": "route",
+        "why": "a corner of the human's line",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route204North",
+            "tiles": [
+              [
+                11,
+                12
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "into_floaroma",
+        "action": "legs",
+        "why": "not planned: run north until Floaroma's banner; on after a wild battle",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 17
+            }
+          ],
+          "variant": "to_map",
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                11,
+                27
+              ],
+              [
+                11,
+                28
+              ],
+              [
+                11,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "save_here",
+        "action": "save",
+        "why": "the next checkpoint starts here"
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Route 204"
+  }
+}

@@ -1,0 +1,239 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.04d",
+    "title": "Route 202's trainers, Dawn in Jubilife",
+    "start": {
+      "map": "Route202",
+      "tiles": [
+        [
+          30,
+          24
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "north_to_jubilife",
+        "action": "route",
+        "why": "north past Route 202's trainers, fighting who sees us",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route202",
+            "tiles": [
+              [
+                11,
+                0
+              ],
+              [
+                12,
+                0
+              ],
+              [
+                13,
+                0
+              ],
+              [
+                14,
+                0
+              ],
+              [
+                15,
+                0
+              ],
+              [
+                16,
+                0
+              ],
+              [
+                17,
+                0
+              ],
+              [
+                18,
+                0
+              ],
+              [
+                11,
+                1
+              ],
+              [
+                12,
+                1
+              ],
+              [
+                13,
+                1
+              ],
+              [
+                14,
+                1
+              ],
+              [
+                15,
+                1
+              ],
+              [
+                16,
+                1
+              ],
+              [
+                17,
+                1
+              ],
+              [
+                18,
+                1
+              ],
+              [
+                11,
+                2
+              ],
+              [
+                12,
+                2
+              ],
+              [
+                13,
+                2
+              ],
+              [
+                14,
+                2
+              ],
+              [
+                15,
+                2
+              ],
+              [
+                16,
+                2
+              ],
+              [
+                17,
+                2
+              ],
+              [
+                18,
+                2
+              ],
+              [
+                11,
+                3
+              ],
+              [
+                12,
+                3
+              ],
+              [
+                13,
+                3
+              ],
+              [
+                14,
+                3
+              ],
+              [
+                15,
+                3
+              ],
+              [
+                16,
+                3
+              ],
+              [
+                17,
+                3
+              ],
+              [
+                18,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "jubilife_stairs",
+        "action": "jubilife_stairs",
+        "why": "Jubilife's south edge is a wall with stairs in it, west of where the route may leave us (r78)",
+        "args": {
+          "pose_after": {
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                45,
+                59
+              ],
+              [
+                46,
+                59
+              ],
+              [
+                47,
+                59
+              ],
+              [
+                45,
+                60
+              ],
+              [
+                46,
+                60
+              ],
+              [
+                47,
+                60
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "dawn_scene",
+        "action": "scene",
+        "why": "Dawn walks over while we stand still",
+        "args": {
+          "pose_after": {
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                45,
+                59
+              ],
+              [
+                46,
+                59
+              ],
+              [
+                47,
+                59
+              ],
+              [
+                45,
+                60
+              ],
+              [
+                46,
+                60
+              ],
+              [
+                47,
+                60
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Route 202"
+  }
+}

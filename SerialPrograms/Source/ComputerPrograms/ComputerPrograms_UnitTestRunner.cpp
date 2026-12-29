@@ -30,6 +30,7 @@
 #include "Common/Qt/QtThreadPool_Tests.h"
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
+#include "Pokemon/Navigation/Pokemon_Navigation_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen.h"
@@ -185,6 +186,7 @@
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_HomeTileReader.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h"
@@ -265,6 +267,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     ML::add_tests_PaddleOCRPipeline(ret);
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
+    Pokemon::add_tests_Navigation(ret);
     Pokemon::add_tests_AutoStory(ret);
     add_tests_ScreenEvents(ret);
     AIPlaysAll::ClaudePlays::BattleBrain::add_tests_BattleBrain(ret);
@@ -393,6 +396,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
     NintendoSwitch::add_tests_UpdateNeededDetector(ret);
     NintendoSwitch::add_tests_SystemKeyboardDetector(ret);
+    NintendoSwitch::add_tests_HomeTileReader(ret);
     NintendoSwitch::add_tests_LinkTrade(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);
     NintendoSwitch::add_tests_SelectedButtonDetector(ret);

@@ -15,7 +15,10 @@
 #include "Common/Cpp/Filesystem/Filesystem.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
+#include "CommonTools/Images/SolidColorTest.h"
 #include "Tests/ImageUnitTest.h"
 #include "NintendoSwitch_SystemKeyboardDetector.h"
 
@@ -42,6 +45,27 @@ const ImageFloatBox PAGE_LABELS(0.0, 0.829, 0.49, 0.065);
 
 bool in_box(double x, double y, const ImageFloatBox& box){
     return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+}
+
+//  The bar below the keys, which identifies the console's theme.
+const ImageFloatBox BOTTOM_BAR(0.10, 0.935, 0.35, 0.030);
+
+enum class KeyboardTheme{
+    LIGHT,
+    DARK,   //  The console's "Basic Black" theme.
+};
+
+//  The bar is white (245) in light theme and flat grey (76) in dark theme
+//  (HOME's dark theme is darker, around 51).
+std::optional<KeyboardTheme> keyboard_theme(const ImageViewRGB32& screen){
+    const ImageStats bar = image_stats(extract_box_reference(screen, BOTTOM_BAR));
+    if (is_white(bar)){
+        return KeyboardTheme::LIGHT;
+    }
+    if (is_grey(bar, /*min_rgb_sum=*/180, /*max_rgb_sum=*/270)){
+        return KeyboardTheme::DARK;
+    }
+    return std::nullopt;
 }
 
 //  The border pulses between about (50, 240, 220) and (0, 185, 210); dark theme about
@@ -130,6 +154,50 @@ KeyCells cyan_pixels_by_key(const ImageViewRGB32& keys){
 }  // namespace
 
 
+SystemKeyboardDetector::SystemKeyboardDetector(Color color)
+    : m_color(color)
+    , m_key_panel_upper(0.15, 0.532, 0.65, 0.036)
+    , m_key_panel_lower(0.15, 0.715, 0.65, 0.032)
+    , m_bottom_bar(BOTTOM_BAR)
+    , m_ok_button(0.875, 0.760, 0.045, 0.020)
+{}
+
+void SystemKeyboardDetector::make_overlays(VideoOverlaySet& items) const{
+    items.add(m_color, m_key_panel_upper);
+    items.add(m_color, m_key_panel_lower);
+    items.add(m_color, m_bottom_bar);
+    items.add(m_color, m_ok_button);
+}
+
+bool SystemKeyboardDetector::detect(const ImageViewRGB32& screen){
+    const std::optional<KeyboardTheme> theme = keyboard_theme(screen);
+    if (!theme){
+        return false;
+    }
+    //  Each strip crosses keys and gaps, giving stddev sum ~11 (light) or ~12 (dark).
+    const double max_panel_stddev = 20;
+    const ImageStats upper = image_stats(extract_box_reference(screen, m_key_panel_upper));
+    const ImageStats lower = image_stats(extract_box_reference(screen, m_key_panel_lower));
+    const ImageStats ok = image_stats(extract_box_reference(screen, m_ok_button));
+    if (*theme == KeyboardTheme::DARK){
+        const bool panel =
+            is_grey(upper, /*min_rgb_sum=*/210, /*max_rgb_sum=*/300, max_panel_stddev) ||
+            is_grey(lower, /*min_rgb_sum=*/210, /*max_rgb_sum=*/300, max_panel_stddev);
+        //  OK is flat grey (100, 100, 100) while empty and flat cyan (0, 233, 211)
+        //  with text; any flat fill passes.
+        return panel && ok.stddev.sum() < 10;
+    }
+    const bool panel =
+        is_white(upper, /*min_rgb_sum=*/500, max_panel_stddev) ||
+        is_white(lower, /*min_rgb_sum=*/500, max_panel_stddev);
+    if (!panel){
+        return false;
+    }
+    //  OK is blue (40, 93, 255) with text, or flat grey (221, 221, 221) while empty.
+    return is_solid(ok, {0.103, 0.240, 0.657}) || is_grey(ok, /*min_rgb_sum=*/600, /*max_rgb_sum=*/690);
+}
+
+
 std::optional<SystemKeyboardKey> read_system_keyboard_cursor(const ImageViewRGB32& screen){
     //  Neighbouring keys overlap the border: take the centroid of cyan pixels outside
     //  solid cyan keys and map it to the nearest key.
@@ -188,6 +256,9 @@ public:
         const std::vector<ImageRGB32>& images
     ) const override{
         const ImageRGB32& image = images[0];
+        if (!SystemKeyboardDetector().detect(image)){
+            return "SystemKeyboardDetector does not see the keyboard.";
+        }
         const std::optional<SystemKeyboardKey> cursor = read_system_keyboard_cursor(image);
         if (cursor != m_cursor){
             return cursor

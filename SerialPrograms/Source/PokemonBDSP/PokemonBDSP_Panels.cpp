@@ -11,6 +11,8 @@
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
 #include "PokemonBDSP_Settings.h"
 
+#include "Programs/AutoStory/PokemonBDSP_AutoStory.h"
+
 #include "Programs/General/PokemonBDSP_MassRelease.h"
 #include "Programs/General/PokemonBDSP_AutonomousBallThrower.h"
 
@@ -83,6 +85,9 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::BRILLIANT_DIAMOND_SHINING_PEARL));
+
+    ret.emplace_back("---- Story ----");
+    ret.emplace_back(make_SingleSwitchProgram<BDSPAutoStory>());
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<MassRelease>());
