@@ -71,8 +71,9 @@ static Json route13_money(){
 //  - Zapdos has no ELECTRIC attack at level 50. SHOCK WAVE (TM34, Lt. Surge) in
 //    place of THUNDER WAVE; Bulbasaur's went to JOLTEON: THUNDER (TM25), which
 //    lies in the Power Plant. (DETECT makes place for FLY later.)
-//  - Blastoise learns SURF and WATER PULSE as in the short story (chapter 6): the
-//    team stays at the level it has.
+//  - Blastoise learns SURF and WATER PULSE, when it does not know them yet (a
+//    save from before the whole story taught them too, chapter 6): the team
+//    stays at the level it has.
 static constexpr int EARLY_BIRDS_KEEP = 40000;
 static Json early_birds(){
     const std::string mart = "MAP_SAFFRON_CITY_MART";
@@ -179,11 +180,15 @@ Json CHAPTER6(){
                 heal(PC("FUCHSIA"), "WardenToFuchsiaPC"),
                 save(),
                 //  Blastoise learns no good WATER move by itself before HYDRO PUMP
-                //  at 68: HM03, and TM03 from Misty.
-                short_story({"SQUIRTLE"}, Json{
+                //  at 68: HM03, and TM03 from Misty. (Until 30 December 2026 only
+                //  with the short story. With WATER GUN alone it lost more often to
+                //  Koga than it won, in the real game: MUK's MINIMIZE, ACID ARMOR
+                //  and TOXIC last longer.)
+                only({"SQUIRTLE"}, {
                     teach(2, 1, "SURF"),
                     teach_tm(1, "WATER PULSE|WATER GUN"),
-                }, "SURF and WATER PULSE for Blastoise?"),
+                    save(),
+                }),
             }},
         }),
         obj({

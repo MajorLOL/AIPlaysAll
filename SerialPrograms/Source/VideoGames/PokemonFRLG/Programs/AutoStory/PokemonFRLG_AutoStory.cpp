@@ -432,15 +432,14 @@ AutoStory::AutoStory()
         "<b>Short story (experimental):</b><br>Train far less. The starter does nearly all the fighting, with Lapras "
         "for the Elite Four. The rest of the team comes along as always, but trains only where the starter "
         "cannot do without it. For that the starter goes a little higher (level 78 for the Elite Four with "
-        "Charmander and Bulbasaur, 70 with Squirtle) and gets better moves (Surf and Water Pulse for Blastoise, "
-        "Return and Earthquake for Venusaur, which does not keep Sweet Scent then), and a Max Elixir is picked up "
-        "on Route 23. A room of the Elite Four "
+        "Charmander and Bulbasaur, 70 with Squirtle), Venusaur gets better moves (Return and Earthquake; it does "
+        "not keep Sweet Scent then), and a Max Elixir is picked up on Route 23. A room of the Elite Four "
         "gets up to three tries from the save in front of it before the team trains more. Later, when the Elite "
         "Four are played again for money, more healing items are bought, and they are also used in the battles.<br>"
         "It should save 13 to 20 hours with Charmander, 14 to 20 with Squirtle and 8 to 11 with Bulbasaur. That is "
         "calculated, not measured, and not tested on a console yet. The story stays the same otherwise, so you can "
-        "turn it on with a save you already have, with Squirtle best before the Safari Zone and with Bulbasaur best "
-        "before the Pokemon Tower: the moves are learned right after them. Leave it on once the Elite Four are "
+        "turn it on with a save you already have, with Bulbasaur best before the Pokemon Tower: the moves are "
+        "learned right after it. Leave it on once the Elite Four are "
         "beaten with it: without it the untrained ones would fight in the next visits.",
         LockMode::LOCK_WHILE_RUNNING,
         false

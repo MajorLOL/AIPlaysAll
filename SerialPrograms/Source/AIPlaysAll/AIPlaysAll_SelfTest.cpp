@@ -7531,8 +7531,7 @@ int check_short_story(Logger& logger){
             "the trainings that change: " + changed
         );
         check(
-            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
-                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
+            only_short == (charmander || squirtle ? "C9_04_VICTORY_ROAD:;" :
                 "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
             "the steps that are only for it: " + only_short
         );
