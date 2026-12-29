@@ -198,6 +198,13 @@ double read_hp_bar(const ImageViewRGB32& frame, double left, double top, double 
 double read_player_hp(const ImageViewRGB32& frame){
     return read_hp_bar(frame, 174, 91.3, 93.7);
 }
+//  The same while the list of moves is open, for the commentator of the stream.
+//  The box goes up and down by a pixel there: two of the bar's three rows are in
+//  the same place either way.
+double read_player_hp_in_list(const ImageViewRGB32& frame){
+    const double hp = read_player_hp(frame);
+    return hp >= 0 ? hp : read_hp_bar(frame, 174, 92.2, 93.8);
+}
 //  The foe's, in its box at the top left: 48 pixels from x = 52, rows 34
 //  to 36.
 double read_foe_hp(const ImageViewRGB32& frame){
@@ -1193,6 +1200,26 @@ uint8_t moves_left_out(
     return excluded;
 }
 
+//  For the commentator of the stream, who talks through the fight
+//  (AIPlaysAll_FightTalk.h).
+void tell_stream(AIPlaysAll::FightTalk::Kind kind, bool wild, const StoryBattleMemory& memory){
+    AIPlaysAll::FightTalk::Moment moment;
+    moment.kind = kind;
+    moment.wild = wild;
+    moment.foe = memory.fight.foe_out();
+    if (kind == AIPlaysAll::FightTalk::Kind::TURN){
+        moment.turn = memory.fight.turn();
+    }
+    AIPlaysAll::Commentary::fight_talk(std::move(moment));
+}
+//  The same: this one ("oddish") is to be caught.
+void tell_catching(const std::string& slug, StoryBattleMemory& memory){
+    if (const SpeciesInfo* info = find_species(slug)){
+        memory.fight.foe(info->name);
+    }
+    tell_stream(AIPlaysAll::FightTalk::Kind::CATCHING, true, memory);
+}
+
 //  The move list is open: pick the best move and use it. "weakest": the
 //  weakest move that does damage instead (to weaken a Pokemon to catch).
 void use_best_move(
@@ -1207,6 +1234,7 @@ void use_best_move(
         VideoSnapshot screen = console.video().snapshot();
         if (screen){
             foe_hp = read_foe_hp(screen);
+            memory.fight.own_hp(read_player_hp_in_list(screen), true);
         }
     }
     if (opponent != nullptr){
@@ -1381,6 +1409,8 @@ void use_best_move(
     memory.fight.move(
         memory.moves[cursor_slot] >= 0 ? AutoStoryDex::moves()[(size_t)memory.moves[cursor_slot]].name : ""
     );
+    memory.last_picked = current_time();
+    tell_stream(AIPlaysAll::FightTalk::Kind::TURN, !settings.trainer_battle, memory);
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
 }
@@ -2761,7 +2791,9 @@ StoryBattleResult run_story_battle(
         if (battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion") && !story_says_prize(text)){
             //  ... and who took part in it ("" with a nickname).
             const SpeciesInfo* winner = species_in_text(text);
-            memory.fight.foe_down();
+            if (memory.fight.foe_down() && !wild){
+                tell_stream(AIPlaysAll::FightTalk::Kind::FOE_DOWN, wild, memory);
+            }
             memory.fight.own(winner == nullptr ? "" : winner->name);
         }
         //  "PLAYER got $480 for winning!": the last line of a trainer
@@ -3044,6 +3076,7 @@ StoryBattleResult run_story_battle(
                 double hp = read_player_hp(screen);
                 if (hp >= 0){
                     memory.player_hp = hp;
+                    memory.fight.own_hp(hp, ret == 0);
                     if (team && !other_active && !order.empty() && order[0] >= 0 && order[0] < 6){
                         memory.team_hp[order[0]] = hp;
                     }
@@ -3081,6 +3114,7 @@ StoryBattleResult run_story_battle(
                 shiny_catching = true;
                 shiny_safari = false;
                 console.log("Catching " + (slug.empty() ? std::string("the legendary Pokemon") : slug) + ".", COLOR_BLUE);
+                tell_catching(slug, memory);
             }
             if (!shiny_checked && wild && !settings.roamer_species.empty()){
                 std::string slug;
@@ -3184,6 +3218,7 @@ StoryBattleResult run_story_battle(
                         shiny_safari = menu_is_safari(console);
                         memory.shiny_species = slug;
                         console.log("Catching " + slug + " for the POKeDEX.", COLOR_BLUE);
+                        tell_catching(slug, memory);
                     }
                 }
             }
@@ -3225,6 +3260,7 @@ StoryBattleResult run_story_battle(
                 case BagUse::USED:
                     heals_used++;
                     memory.fight.heal();
+                    tell_stream(AIPlaysAll::FightTalk::Kind::HEAL, wild, memory);
                     memory.restores_used += restore ? 1 : 0;
                     memory.player_hp = -1;      //  Seen again on the next turn.
                     break;
@@ -3469,6 +3505,7 @@ StoryBattleResult run_story_battle(
                         safari_turn++;
                         if (action == SafariBattleMenuOption::BALL){
                             balls_thrown++;
+                            tell_stream(AIPlaysAll::FightTalk::Kind::BALL, wild, memory);
                             memory.safari_balls++;
                             console.log("SAFARI BALL " + std::to_string(balls_thrown) + (dex_catch ? "." : " at the shiny."), COLOR_BLUE);
                         }else{
@@ -3493,6 +3530,7 @@ StoryBattleResult run_story_battle(
                     switch (throw_best_ball(console, context, legendary && (settings.legendary_master || roamer), last_ball_rank, dex_catch)){
                     case BagUse::USED:
                         balls_thrown++;
+                        tell_stream(AIPlaysAll::FightTalk::Kind::BALL, wild, memory);
                         ball_last = true;
                         throw_failures = 0;
                         if (legendary){
@@ -3566,6 +3604,7 @@ StoryBattleResult run_story_battle(
                     case BagUse::USED:
                         x_used++;
                         memory.fight.x_item();
+                        tell_stream(AIPlaysAll::FightTalk::Kind::X_ITEM, wild, memory);
                         break;
                     case BagUse::NONE:
                         //  None (left) in the bag: the next letter.
@@ -3634,6 +3673,7 @@ StoryBattleResult run_story_battle(
                 case BagUse::USED:
                     heals_used++;
                     memory.fight.heal();
+                    tell_stream(AIPlaysAll::FightTalk::Kind::HEAL, wild, memory);
                     memory.restores_used += restore ? 1 : 0;
                     memory.player_hp = -1;      //  Seen again on the next turn.
                     break;
@@ -3773,6 +3813,9 @@ StoryBattleResult run_story_battle(
                     wanted = settings.catch_species.count(slug) != 0;
                     if (wanted){
                         console.log("Catching " + slug + ".");
+                        tell_catching(slug, memory);
+                        //  (Its HP bar is not followed in there.)
+                        memory.fight.own_changed();
                         int thrown = auto_catch(console, context, settings.catch_balls);
                         if (thrown > 0){
                             console.log("Caught " + slug + ".", COLOR_BLUE);
@@ -4211,7 +4254,10 @@ StoryBattleResult run_story_battle(
                         break;
                     }
                     console.log("The move list is open. Picking a move.", COLOR_ORANGE);
-                    if ((!pressed_blind || disabled_read) && memory.last_slot >= 0){
+                    if ((disabled_read || (!pressed_blind && current_time() < memory.last_picked + 8s)) && memory.last_slot >= 0){
+                        //  (Later than that, the turn did happen: the A that
+                        //  ended its text opened the list. In the real game
+                        //  that was 12 seconds or more after the pick.)
                         memory.fight.no_move();
                     }
                     if (pressed_blind && !disabled_read){

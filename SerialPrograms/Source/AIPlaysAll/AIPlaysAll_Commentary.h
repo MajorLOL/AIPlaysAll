@@ -51,6 +51,7 @@
 #include <string>
 #include <vector>
 #include "AIPlaysAll_FightRecap.h"
+#include "AIPlaysAll_FightTalk.h"
 #include "AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
@@ -106,6 +107,13 @@ void comment_on(Event event, const std::string& what);
 //  asks for it ("!fight"). Any thread, returns at once; also without a stream
 //  (a viewer may ask once it is live).
 void fight_over(const FightRecap::Fight& fight);
+
+//  What happens in a battle right now, to be said at once (option "Talk through
+//  the fights"): only heard on the stream, no card and no chat. Left out when
+//  the voice is still busy and it is old news by then. Any thread, returns at
+//  once. Not for the end of a battle: that is fight_over(), which has the
+//  overview said of every fight that gets no card.
+void fight_talk(FightTalk::Moment moment);
 
 //  A message in the chat of the stream (the chat column of the stream
 //  without OBS reads it, AIPlaysAll_DirectStreamScene.cpp): its writer is
@@ -247,6 +255,8 @@ public:
     void told(int64_t ended, int64_t now);
     //  A lost one is about to be told.
     bool lost_waits(int64_t now) const;
+    //  This one (by its end) is about to be told, on the card too.
+    bool waits_for(int64_t ended) const{ return m_waits && m_next.ended == ended; }
     //  For a viewer who asks. False: none yet.
     bool last(FightRecap::Fight& out) const;
 private:

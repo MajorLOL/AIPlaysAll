@@ -2014,6 +2014,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_FightRecap.cpp
     Source/AIPlaysAll/AIPlaysAll_FightRecap.h
+    Source/AIPlaysAll/AIPlaysAll_FightTalk.cpp
+    Source/AIPlaysAll/AIPlaysAll_FightTalk.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
     Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp
