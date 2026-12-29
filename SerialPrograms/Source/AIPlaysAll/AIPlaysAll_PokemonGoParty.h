@@ -84,6 +84,14 @@ cv::Mat letters_only(const cv::Mat& shot);
 //  where the first tile stands).  Else why not.  `looks`: what was read of the list, and of its dark letters alone; `search_y`: as for picker_tiles().
 QString not_sure(const cv::Mat& list, const std::vector<Nav::Lines>& looks, const QString& name, int cp, int search_y);
 
+//  Is a Pokémon of the list pale?  The game dims its CP and its picture (the name under it stays dark) when it cannot fight now.  (On 28 December 2026
+//  Metagross CP 3536 was chosen at 17:33, lost all its HP against a leader of Team GO Rocket at 18:20, and was pale from then on: its CP was not read, and
+//  the party of the Master League failed on every run.)
+//  is_pale(): the tile at `at` (Tile::at).  pale_alone(): the tile of a search for one Pokémon by its name and its CP, whose number was not read; the search
+//  field has to show what was typed and the list has to say that it shows one.  The other parameters are those of not_sure().
+bool is_pale(const cv::Mat& list, const Nav::Spot& at);
+bool pale_alone(const cv::Mat& list, const std::vector<Nav::Lines>& looks, const QString& name, int cp, int search_y);
+
 //  The word Search in the list of the Pokémon: nothing is typed there yet.
 const Nav::Word* search_word(const Nav::Lines& lines);
 //  CANCEL at the bottom: the list of the Pokémon is open (also when a search is in its field, Nav::party_screen() asks for the word Search too).

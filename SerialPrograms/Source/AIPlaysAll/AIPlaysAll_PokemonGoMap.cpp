@@ -26,6 +26,8 @@ namespace{
 
 //  gamebot.py
 const double TH_STOP = 0.3;                         //  a PokéStop this sure is one
+const double CLEAR = 0.5;                           //  so sure is the look at the whole screen of a Pokémon that is clear (Cool::only_unclear) ...
+const int CLEAR_REACH = 60;                         //  ... and so many pixels from the middle of the hit it can be at most
 const double GONE_COOLDOWN = 45;                    //  s: a spot where the second look saw nothing is not looked at again right away
 const double TAP_UP = 0.22;                         //  a hovering Pokémon floats above its ground: tapped this much of its height higher
 const int ROTATE = 1;                               //  turning the camera when there is nothing in view is on
@@ -297,7 +299,7 @@ bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired){
     return true;
 }
 
-bool cooled(Host& host, State& state, int x, int y, bool weak){
+bool cooled(Host& host, State& state, int x, int y, bool weak, bool clear){
     const double now = host.wall();
     std::vector<Cool> keep;
     for (const Cool& c : state.cooldown){
@@ -307,7 +309,7 @@ bool cooled(Host& host, State& state, int x, int y, bool weak){
     }
     state.cooldown.swap(keep);
     for (const Cool& c : state.cooldown){
-        if ((weak || !c.only_weak) && std::abs(x - c.x) < 150 && std::abs(y - c.y) < 150){
+        if ((weak || !c.only_weak) && !(clear && c.only_unclear) && std::abs(x - c.x) < 150 && std::abs(y - c.y) < 150){
             return true;
         }
     }
@@ -466,6 +468,12 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             }));
         });
     };
+    //  Did the look at the whole screen see this Pokémon clearly?
+    auto is_clear = [&](int x, int y){
+        return std::any_of(eyes.raw.begin(), eyes.raw.end(), [&](const Brain::RawHit& h){
+            return h.source == 'w' && h.found.label == "pokemon" && h.found.score >= CLEAR && std::abs(h.found.cx - x) < CLEAR_REACH && std::abs(h.found.cy - y) < CLEAR_REACH;
+        });
+    };
     //  Why the place where the "Pokémon" is now, on the newest picture, is not tapped (empty: it is).
     auto left_alone = [&](int x, int y){
         if (!filters){
@@ -513,7 +521,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         };
         auto wanted = [&](const Detection& o, bool vote){
             if (o.cy >= 1820 || o.cx >= 1400                    //  the buttons on the right / at the bottom
-                || on_stop(o) || cooled(host, state, o.cx, o.cy, vote)
+                || on_stop(o) || cooled(host, state, o.cx, o.cy, vote, filters && !vote && is_clear(o.cx, o.cy))
                 || (buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
                 || (filters && rocket_letter(img, o))){
                 return false;
@@ -673,6 +681,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         const double sc = pokemon[0].score;
         const int x = pokemon[0].cx;
         const int y = pokemon[0].cy;
+        const bool clear = !filters || is_clear(x, y);
         const double t_2 = host.wall();
         const cv::Mat img2 = voted.has_value() ? cv::Mat() : host.quick_screenshot();     //  (a weak hit that won the vote was looked at enough)
         state.perf.shot += host.wall() - t_2;
@@ -721,11 +730,12 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             diary->event("tap", fx, fy, sc);
         }
         host.tap(tx, ty);
-        state.cooldown.push_back(Cool{fx, fy, host.wall() + 60});       //  not the same spot again right away
+        state.cooldown.push_back(Cool{fx, fy, host.wall() + 60, false, !clear});    //  not the same spot again right away
         state.stop_tap.reset();
         state.last_tap.kind = QString("pokemon");
         state.last_tap.xy = Point{fx, fy};
         state.last_tap.near = next_to;
+        state.last_tap.clear = clear;
         state.last_tap.alt = std::vector<Point>{Point{fx, fy}, Point{fx, fy + (int)(0.3 * bh)}};
         return 3;
     }

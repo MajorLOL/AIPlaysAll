@@ -192,6 +192,9 @@ bool well_read(const QJsonObject& mon);
 //  ... and not when it is not there any more: the list did not have it (Teams::make_battle_parties() keeps the time of that as "gone").  A scan that
 //  reads it again takes that away.
 bool is_gone(const QJsonObject& mon);
+//  ... and not to play with now while it is there but cannot fight: it was pale in the list (Teams::make_battle_parties() keeps the time of that as "away",
+//  and Teams::away_again() takes it off after Teams::AWAY_FOR).  It stays in the teams to build up.
+bool is_away(const QJsonObject& mon);
 
 //  What a Pokémon is worth in one league.
 struct Eval{

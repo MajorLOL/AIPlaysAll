@@ -342,6 +342,20 @@ int run_collection_checks(const QString& golden, QStringList& report){
             const bool same_ones = made.value("evals") == before.value("evals");
             check(same_ones == (QLatin1String(how) == QLatin1String("misread")), QString("which ones are looked at when some are %1").arg(QLatin1String(how)));
         }
+        {   //  One that cannot fight now is in no team to play with, and stays in the ones to build up.
+            QJsonArray some;
+            for (const QJsonValue& v : want.value("mons").toArray()){
+                QJsonObject m = v.toObject();
+                if (now.contains(m.value("id").toString())){
+                    m["away"] = "2026-12-29 07:40";
+                }
+                some.append(m);
+            }
+            const QJsonObject rest{{"mons", some}};
+            const QStringList play = members(ready_teams(rest, leagues, table, ranks));
+            check(std::none_of(play.begin(), play.end(), [&](const QString& id){ return now.contains(id); }), "one that cannot fight now is in a team to play with: " + play.join(", "));
+            check(members(make_teams(rest, leagues, table, ranks).value("teams").toObject()) == later, "one that cannot fight now is taken out of the teams to build up");
+        }
 
         //  Two leagues that the same Pokémon fit in: both get the best three, as the party of a section is made for one of them only.
         League cup = leagues[0];

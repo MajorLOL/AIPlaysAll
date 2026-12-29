@@ -180,18 +180,26 @@ QJsonArray team_to_play(const QJsonObject& teams, const QString& title);
 std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Nav::Lines& party_screen);
 //  party_wanted(): the leagues of a teams file with a whole team (the first team of a section counts).  One that is not there yet (a member has to
 //  evolve, or has less than PARTY_READY of the CP it is made for) gets no party, because the battles would be fought with it: `not_ready` says which
-//  ("GREAT LEAGUE: Litleo CP 507 of 1493, ...").
+//  ("GREAT LEAGUE: Litleo CP 507 of 1493, ...").  `too_few`: the leagues for which fewer than three can fight now (Collection::is_away()).
 inline constexpr double PARTY_READY = 0.85;
-std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready = nullptr);
+std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready = nullptr, QStringList* too_few = nullptr);
 //  parties_due(): a team changed since its party was made (the collection keeps "parties": {section: [cp, cp, cp]}).
 bool parties_due(Host& host);
 //  Why a teams file has to be made again from the collection, without a new scan: "" when it has not.  It was made by a build that did not know the teams to
 //  play with now, or one of its Pokémon was not read well (Collection::well_read()) or is gone.
 QString teams_outdated(const QJsonObject& teams, const QJsonObject& collection);
-//  Makes them again when they are; is that done?  (Throws what Host::make_teams() throws.)
+//  Makes them again when they are, or when a Pokémon that could not fight is tried again; is that done?  (Throws what Host::make_teams() throws.)
 bool renew_teams(Host& host);
+//  s that a Pokémon that is pale in the list (Party::is_pale()) is left out of the teams to play with.  It can have its HP back after that, and a run at the
+//  same time on the next day tries it again.
+inline constexpr double AWAY_FOR = 20 * 3600;
+//  away_again(): takes that mark off the ones that have it the longest, AWAY_AGAIN at most in AWAY_FOR.  (Fewer than PARTY_REPLACED: with more of them
+//  without HP the party would come to an end at the same Pokémon every day.)  Which ones: "" without any; `collection` is not saved.
+inline constexpr size_t AWAY_AGAIN = 2;
+QString away_again(QJsonObject& collection, const QString& now);
 //  make_battle_parties(): returns how many parties hold their team afterwards.  A Pokémon that the list has not got any more is kept as gone in the
-//  collection, the teams are made again without it and the party gets its new team in the same run (a league PARTY_REPLACED times at most).
+//  collection, one that is pale in it as away; the teams are made again without it and the party gets its new team in the same run (a league
+//  PARTY_REPLACED times at most).
 inline constexpr int PARTY_REPLACED = 3;
 int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat = {}, const Stop& stop = Stop());
 

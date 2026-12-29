@@ -126,17 +126,20 @@ POINTS = [
                 "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
                 "searched by name and CP, in the order lead, switch, closer, then DONE and the name. A Pokémon that the list "
                 "has not got any more (sent away, evolved or powered up since the last scan) is remembered as gone, the teams "
-                "are made again without it, and the party gets its new team in the same run. Your own parties "
+                "are made again without it, and the party gets its new team in the same run. A Pokémon that is pale in the list "
+                "cannot fight now: it lost all its HP (against Team GO Rocket for example) and needs a Revive, or it is away. The next "
+                "best one takes its place, and after 20 hours it is tried again (two of them a day at most). Your own parties "
                 "are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: "
                 "the battles are fought with the party of the game. With a full Pokémon storage the bot first looks at the Battle "
                 "screen: when a reward that does not fit is in the way, no battle can start, and the parties wait too.",
         "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
-                "party: no party for ", "is not there any more - the teams are made again without it", " is replaced by "],
+                "party: no party for ", "is not there any more - the teams are made again without it",
+                " is pale in the list, so it cannot fight now", " is replaced by "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
                      "g_party_search", "g_party_name", "g_party_name_ok", "g_party_name_after"],
         "funcs": ["make_battle_parties", "parties_due"],
         "stop": "Nothing is lost: the party is made again on the next run. *There are not three Pokémon left*: scan your "
-                "Pokémon again (*Your Pokémon and teams*). A picture in the log shows the screen "
+                "Pokémon again (*Your Pokémon and teams*). *Is pale in the list*: give that Pokémon a Revive in the game. A picture in the log shows the screen "
                 "that was not as expected; you can also make the party by hand on the PARTY tab and name it "
                 "AIPlaysAll.",
     },
@@ -286,7 +289,9 @@ POINTS = [
                 "is far away, close to the horizon, is not tapped either: it does not open from there. Low in front of "
                 "your trainer a tap hardly ever opens anything: the camera is turned first. A "
                 "screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen "
-                "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.",
+                "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes, or for 30 when nothing "
+                "opened there before either. A Pokémon that is clearly in view there is still tapped when what was tapped "
+                "before was not clear: the camera turns, so it is another place on the map.",
         "log": ["Pokémon on map (", "gone at second look", "the screen after the tap is not known yet",
                 "no encounter after tapping"],
         "pictures": ["g_pokemon_kaart", "g_look1", "g_look2", "g_pokemon_na_tik"],

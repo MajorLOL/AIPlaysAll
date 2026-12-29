@@ -370,7 +370,7 @@ double step(Host& host, Map::State& map, State& state){
         });
         map.misses.push_back(Map::Cool{xy.x, xy.y, now});
         const double wait = again ? MISS_COOLDOWN : COOLDOWN;
-        map.cooldown.push_back(Map::Cool{xy.x, xy.y, now + wait});
+        map.cooldown.push_back(Map::Cool{xy.x, xy.y, now + wait, false, !last.clear});
         host.log(QString("no encounter after tapping (%1, %2) [%3] - skipping for %4 min").arg(xy.x).arg(xy.y).arg(shown(name)).arg((int)(wait / 60))
             + (again ? " (nothing opened there before either)" : ""));
         if (last.near && host.setting("buddy", false)){     //  probably your buddy, not a wild Pokémon
