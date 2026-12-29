@@ -7380,7 +7380,8 @@ int check_spare_hp(Logger& logger){
         //  three SUPER POTIONs of the one in Cerulean City (its second item
         //  too) before the rival there and of the one in Vermilion City (the
         //  same) for Rock Tunnel. Bulbasaur and Squirtle also buy three there
-        //  for the rival on the S.S. Anne.
+        //  for the rival on the S.S. Anne, and eight in Fuchsia City (its third
+        //  item) for Koga.
         std::string potions;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
@@ -7399,8 +7400,9 @@ int check_spare_hp(Logger& logger){
             potions ==
                 std::string("C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;") +
                 (starter == "CHARMANDER" ? "" : "C3_02_SS_ANNE BuySuperPotionsForSSAnne 1 3;") +
-                "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;",
-            starter + ": the POTIONs for Mt. Moon, the rival and Rock Tunnel: " + potions
+                "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;" +
+                (starter == "CHARMANDER" ? "" : "C6_03_GRIND_KOGA BuySuperPotionsForKoga 2 8;"),
+            starter + ": the POTIONs for Mt. Moon, the rival, Rock Tunnel and Koga: " + potions
         );
     }
 

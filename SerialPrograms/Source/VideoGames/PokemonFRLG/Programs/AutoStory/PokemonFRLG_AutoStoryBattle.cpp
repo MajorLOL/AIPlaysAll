@@ -1295,6 +1295,29 @@ void use_best_move(
                 memory.damage_turns_at[slot] = memory.damage_turns;
                 memory.dry_turns++;
                 memory.probe |= (uint8_t)(1 << slot);
+                //  It did move, and it hit: maybe the foe takes nothing from
+                //  this type (Lorelei's LAPRAS: WATER ABSORB, against a
+                //  BLASTOISE with HYDRO PUMP, SURF and WATER PULSE). The other
+                //  move is one of another type then, when there is one.
+                uint8_t same_type = 0;
+                bool other_type = false;
+                for (int i = 0; i < 4; i++){
+                    if (i == slot || memory.moves[i] < 0 || (memory.no_pp & (1 << i))){
+                        continue;
+                    }
+                    const MoveInfo& other = AutoStoryDex::moves()[(size_t)memory.moves[i]];
+                    if (base_damage(other) <= 0){
+                        continue;
+                    }
+                    if (other.type == AutoStoryDex::moves()[(size_t)move].type){
+                        same_type |= (uint8_t)(1 << i);
+                    }else if (move_score(memory.moves[i], settings, opponent) > 0){
+                        other_type = true;
+                    }
+                }
+                if (other_type){
+                    memory.probe |= same_type;
+                }
                 console.log(name + " took none of the foe's HP. Trying another move once.", COLOR_ORANGE);
             }
         }
@@ -2609,6 +2632,7 @@ StoryBattleResult run_story_battle(
     //  caught or run from. The first one wanted fainted.)
     int early_text_waits = 0;
     int early_list_backs = 0;
+    int own_list_backs = 0;
     //  "IVYSAUR's TACKLE is disabled!" since the last battle menu: the move
     //  list comes back by itself, and the same move is refused again.
     bool disabled_read = false;
@@ -2861,11 +2885,9 @@ StoryBattleResult run_story_battle(
             bag_index = (int)callbacks.size();
             callbacks.emplace_back(stray_bag);
         }
-        //  The same with the move list, which that A opens when the menu
+        //  The same with the move list, which such an A opens when the menu
         //  comes up on FIGHT. None of the above sees it either, and the wait
-        //  ran out first, six seconds each time: some 200 times in 16 hours
-        //  of story (FireRed in the built-in mGBA, 29 December 2026). Only
-        //  right after such an A.
+        //  ran out first, six seconds each time. Only right after such an A.
         BattleSelectionArrowWatcher stray_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
         int list_index = -1;
         if (list_may_open && battle_confirmed && !lost){
@@ -2873,6 +2895,7 @@ StoryBattleResult run_story_battle(
             callbacks.emplace_back(stray_list);
         }
         list_may_open = false;
+        bool own_list = false;
         context.wait_for_all_requests();
         const bool exp_look = settings.fast_end && exp_read && exp_looks < 2 && !lost &&
             balls_thrown == 0 && !shiny_catching && !shiny_caught && !legendary;
@@ -2919,6 +2942,9 @@ StoryBattleResult run_story_battle(
                 continue;
             }
             //  As when the wait ran out: the move list is looked for there.
+            //  (This A opened it: the last pick did go through.)
+            own_list = true;
+            pressed_blind = true;
             ret = -1;
         }
         if (ret == level_up_index){
@@ -3079,6 +3105,7 @@ StoryBattleResult run_story_battle(
             memory.menu_seen = true;
             last_activity = current_time();
             memory.list_back = 0;   //  The last pick went through.
+            own_list_backs = 0;
             disabled_read = false;
             if (wild && !mark_checked){
                 //  The game's own word on the species: the ball mark of the
@@ -4233,6 +4260,18 @@ StoryBattleResult run_story_battle(
                         pressed_blind = false;
                         break;
                     }
+                    if (own_list && !disabled_read && own_list_backs < 3){
+                        //  An A of the program opened it, as the battle menu
+                        //  came up: back to that menu, where healing, another
+                        //  team member and running away are looked at first.
+                        //  (A few times at most, as above.)
+                        own_list_backs++;
+                        console.log("The program's own A opened the move list: back to the battle menu.", COLOR_ORANGE);
+                        pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                        context.wait_for_all_requests();
+                        pressed_blind = false;
+                        break;
+                    }
                     console.log("The move list is open. Picking a move.", COLOR_ORANGE);
                     if ((!pressed_blind || disabled_read) && memory.last_slot >= 0){
                         memory.fight.no_move();
@@ -4339,9 +4378,20 @@ StoryBattleResult run_story_battle(
                     context.wait_for_all_requests();
                     break;
                 }
-                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                //  B in the middle of a turn as well, with both HP boxes on the
+                //  screen: these texts go on by themselves ("It's super
+                //  effective!"), and the menu often comes up just then. An A was
+                //  one on FIGHT, some 200 times in 16 hours of story: the move
+                //  list was not seen for six seconds, and a move was picked
+                //  without a look at the HP (FireRed in the built-in mGBA, 29
+                //  December 2026). B does nothing in the battle menu. The
+                //  question above, a move to learn and an evolution all come when
+                //  one of the two has fainted, and its box is gone.
+                const bool both_boxes = battle_confirmed && !lost &&
+                    read_foe_hp(screen) >= 0 && read_player_hp(screen) > 0 && !story_says(text, "next");
+                pbf_press_button(context, both_boxes ? BUTTON_B : BUTTON_A, 160ms, 840ms);
                 context.wait_for_all_requests();
-                list_may_open = true;
+                list_may_open = !both_boxes;
                 break;
             }
             //  Overworld text (the trainer's words before or after the battle).

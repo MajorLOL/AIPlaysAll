@@ -2403,13 +2403,35 @@ bool walk_run(
             BlackScreenWatcher battle_starting(COLOR_RED);
             rt.context.wait_for_all_requests();
             const int ret = wait_until(rt.console, rt.context, 1000ms, { stable, battle_starting });
-            if (ret == 0){
-                story_still_seen(rt);
-            }else if (ret == 1){
+            bool words = false;
+            if (ret != 1 && !scene_at_end){
+                //  A text box is a still picture as well, and with one on it the
+                //  map does not tell. The words of someone who stopped the player
+                //  on the way can come up just as the run ends, too late for the
+                //  look during the run.
+                WhiteDialogDetector text_box(COLOR_RED);
+                VideoSnapshot screen = rt.console.video().snapshot();
+                if (screen && text_box.detect(screen)){
+                    WhiteDialogWatcher dialog(COLOR_RED);
+                    words = wait_until(rt.console, rt.context, 600ms, { dialog }) == 0;
+                }
+            }
+            StoryBattleResult at_end = StoryBattleResult::NO_BATTLE;
+            if (ret == 1){
                 rt.console.log("A battle at the end of the run on the water.", COLOR_ORANGE);
-                story_battle(rt, battle_kind, label);
+                at_end = story_battle(rt, battle_kind, label);
+            }else if (words){
+                rt.console.log("Someone talks at the end of the run on the water.", COLOR_ORANGE);
+                if (!story_close_repel_text(rt)){
+                    at_end = story_battle(rt, StoryBattleKind::TRAINER, label);
+                }
+            }else if (ret == 0){
+                story_still_seen(rt);
             }else{
                 timed_on_water = false;
+            }
+            if (trainer_came(at_end)){
+                return false;
             }
         }
         if (timed_on_water || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){

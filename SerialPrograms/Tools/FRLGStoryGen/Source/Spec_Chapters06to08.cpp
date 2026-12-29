@@ -199,7 +199,21 @@ Json CHAPTER6(){
         obj({
             {"id", "C6_03_GRIND_KOGA"}, {"chapter", 6},
             {"title", "Train on Route 15 for Koga"},
-            {"steps", grind_all("KOGA", "MAP_ROUTE15", rect(0, 0, 70, 20), PC("FUCHSIA"), "GrindRoute15") + L(save())},
+            //  And eight SUPER POTIONs for the ones that need them (after the
+            //  last save, as in short_story()): his MUK and WEEZING last long
+            //  with MINIMIZE, SMOKESCREEN and TOXIC. In the real game (29
+            //  December 2026) VENUSAUR lost to him 6 times in 11, mostly after
+            //  the six it had left, and BLASTOISE came with none at all;
+            //  CHARIZARD needs none. They cost 5600 of some 70000.
+            //  (SURF once more: a save from before chapter 6 taught it to all
+            //  passes there. Whoever knows it says so, and that is all.)
+            {"steps", grind_all("KOGA", "MAP_ROUTE15", rect(0, 0, 70, 20), PC("FUCHSIA"), "GrindRoute15") + L(
+                save(),
+                only({"SQUIRTLE"}, L(teach(2, 1, "SURF"))),
+                only({"BULBASAUR", "SQUIRTLE"},
+                    buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 2, 8, "BuySuperPotionsForKoga")
+                    + L(heal(PC("FUCHSIA"), "MartToFuchsiaPC"), save()))
+            )},
         }),
         obj({
             {"id", "C6_04_KOGA"}, {"chapter", 6},
