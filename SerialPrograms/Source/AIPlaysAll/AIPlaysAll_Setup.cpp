@@ -427,6 +427,12 @@ QStringList wrap_text(const QFont& font, const QString& text, double max_width){
     if (has_cjk(text)){
         return wrap_cjk(font, text, max_width);
     }
+    //  The end of a line in the text itself (the message of an error) is a
+    //  space here: without it the last word of one line and the first of the
+    //  next one were drawn as one.
+    if (text.contains('\n')){
+        return wrap_text(font, QString(text).replace('\n', ' '), max_width);
+    }
     const QFontMetricsF metrics(font);
     QStringList lines;
     QString line;
@@ -1753,6 +1759,8 @@ public:
     void type_text(const QString& text);
     //  Turns the wheel over the middle of it (positive: up).
     virtual bool scroll(const QString& id, int notches) override;
+    //  The same over a place of the 1920 x 1080 screen, a notch at a time.
+    bool scroll_at(const QPointF& at, int notches);
     //  Drags over it, from one place to another (0 to 1 of its width).
     bool drag_over(const QString& id, double from, double to);
     //  Time passes (with pictures drawn on the way).
@@ -6466,8 +6474,11 @@ public:
         if (m_synthetic){
             return m_video_index >= 0;
         }
+        //  (Not on the screen, a program's picture is asked for once a second:
+        //  see step_borrowed().)
+        const double patience = m_borrowed && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
         return m_has_picture && (
-            (double)m_clock.elapsed() / 1000.0 - m_last_frame < 2.0 ||
+            (double)m_clock.elapsed() / 1000.0 - m_last_frame < patience ||
             (m_phone_mode && m_phone_video != nullptr && m_phone_video->follows_screen())
         );
     }
@@ -6619,25 +6630,26 @@ private:
     //  The program's picture, about fifteen times a second; eight while
     //  this installation streams without OBS (13 December 2026: the PC was
     //  full while streaming, and the stream shows the game anyway).
+    //  Not on the screen (the main window shows one installation at a time):
+    //  a small one, once a second. The other windows show it, and that the
+    //  card gives a picture. (Until 29 December 2026 none was made then: on
+    //  Devices the capture card of every console but the one on the screen
+    //  was grey, with a dashed line, and its small picture stood still.)
     void step_borrowed(double dt){
         m_since_borrow += dt;
-        const double rate = AIPlaysAll::DirectStream::running() ? 8.0 : 15.0;
+        const bool seen = !m_has_picture || g_window_on_screen.load(std::memory_order_relaxed);
+        const double rate = !seen ? 1.0 : AIPlaysAll::DirectStream::running() ? 8.0 : 15.0;
         if (m_since_borrow < 1.0 / rate){
             return;
         }
         m_since_borrow = 0;
-        //  Not on the screen: the program's picture is not made smaller for
-        //  nobody (the main window shows one installation at a time).
-        if (m_has_picture && !g_window_on_screen.load(std::memory_order_relaxed)){
-            return;
-        }
         UsageScope usage(UsagePart::PAGE_PICTURE);
         double fps = 0;
         QSize full;
         //  Made as wide as the page draws it, in one step (before: a copy of
         //  the whole frame, 8 MB at 1080p, and then made smaller, 15 times
         //  a second on the window's thread).
-        const QImage image = m_borrowed(fps, m_preview_w, full);
+        const QImage image = m_borrowed(fps, seen ? m_preview_w : std::min(m_preview_w, 640), full);
         m_fps = fps;
         if (image.isNull()){
             return;
@@ -18001,6 +18013,14 @@ void Canvas::closeEvent(QCloseEvent* event){
     QWidget::closeEvent(event);
 }
 
+bool Canvas::scroll_at(const QPointF& at, int notches){
+    bool used = false;
+    for (int c = 0; c < std::abs(notches) && m_page != nullptr && !m_pending; c++){
+        used = m_page->wheel(*this, at, notches > 0 ? 120 : -120) || used;
+    }
+    update();
+    return used;
+}
 bool Canvas::click(const QString& id){
     for (const Hit& hit : m_hits){
         if (hit.id == id){
@@ -20239,6 +20259,39 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "runs", "the cross goes down to Runs");
         save(canvas, folder, name + "-03-runs");
+        checker.check(canvas.page_state().contains("wrong=0-3/5;inside=1"), "what went wrong stays inside its panel: " + canvas.page_state());
+        canvas.scroll_at(Kit::on_canvas(QRectF(400, 700, 1, 1)).topLeft(), -9);
+        canvas.wait(0.3);
+        checker.check(canvas.page_state().contains("-5/5;inside=1"), "and the wheel goes to the oldest one: " + canvas.page_state());
+        save(canvas, folder, name + "-03-runs-oldest");
+    }
+    //  The picture of a program goes on while its window is not on the screen
+    //  (no card: made-up pictures).
+    {
+        LiveInput input(false, PhoneSource(), false, true);
+        int asked = 0;
+        int widest = 0;
+        input.borrow([&](double& fps, int width, QSize& size) -> QImage{
+            asked++;
+            widest = width;
+            fps = 60;
+            size = QSize(1920, 1080);
+            QImage image(width, width * 9 / 16, QImage::Format_ARGB32);
+            image.fill(QColor(asked, 0, 0));
+            return image;
+        });
+        const bool before = g_window_on_screen.exchange(true);
+        input.set_preview_width(1200);
+        input.step(0.1);
+        checker.check(asked == 1 && widest == 1200 && input.live(), "a program on the screen gives its picture as wide as it is drawn");
+        g_window_on_screen.store(false);
+        const quint64 serial = input.picture_serial();
+        for (int c = 0; c < 26; c++){
+            input.step(0.125);
+        }
+        checker.check(asked == 4 && input.picture_serial() == serial + 3 && widest == 640 && input.live() && input.fps() == 60,
+            "and a small one each second while it is not on the screen: " + QString::number(asked - 1) + " in 3.25 seconds, " + QString::number(widest) + " wide");
+        g_window_on_screen.store(before);
     }
 
     //  ---- the first start of a new copy: the setup, then a game and a program
