@@ -701,13 +701,22 @@ void remember_board_port(const std::string& port){
         .setValue(instance_setting_key("board_port"), name);
 }
 
+bool keep_off_board_port(const std::string& port){
+    if (!keep_off_devices()){
+        return false;
+    }
+    const QString name = board_port_name(QString::fromStdString(port));
+    if (QSerialPortInfo(name).isNull()){
+        return false;
+    }
+    log_kept_off("the board on " + name.toStdString());
+    return true;
+}
 bool claim_board_port(const std::string& port, std::string& why){
     why.clear();
     const QString name = board_port_name(QString::fromStdString(port));
-    //  A test can claim a port that does not exist (it tests the claim).
-    if (keep_off_devices() && !QSerialPortInfo(name).isNull()){
+    if (keep_off_board_port(port)){
         why = "A test of AIPlaysAll does not use the board on " + name.toStdString() + ".";
-        log_kept_off("the board on " + name.toStdString());
         return false;
     }
     if (CardClaim::claim(board_port_key(name), true)){
@@ -1038,8 +1047,7 @@ void EspFlashJob::start(){
 }
 
 void EspFlashJob::launch(bool underscore){
-    if (keep_off_devices() && !QSerialPortInfo(board_port_name(m_port)).isNull()){
-        log_kept_off("the board on " + m_port.toStdString());
+    if (keep_off_board_port(m_port.toStdString())){
         m_status = "A test of AIPlaysAll does not use this board.";
         m_error_kind = "tool";
         m_running = false;

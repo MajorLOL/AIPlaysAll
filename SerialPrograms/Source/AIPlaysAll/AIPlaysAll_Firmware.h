@@ -265,6 +265,9 @@ QString board_port_holder(const QString& port);
 //  A connection opens "port". False: another installation has it open; "why"
 //  says which and what to do.
 bool claim_board_port(const std::string& port, std::string& why);
+//  A test does not use the boards that are connected to this PC
+//  (keep_off_devices()). A port that does not exist is no board.
+bool keep_off_board_port(const std::string& port);
 void release_board_port(const std::string& port);
 
 //  Which installation uses a port, for the list of ports (MajorLOL, 18
