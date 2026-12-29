@@ -59,7 +59,7 @@ public:
 
 // Represents a complete error report that can be saved locally and sent to developers.
 // Each report is stored in its own timestamped directory (e.g., ErrorReportsLocal/20250216-155318967416/)
-// containing: Screenshot.png, Logs.log, Report.json, and optionally Video.mp4 and Minidump.dmp
+// containing: Screenshot.png, Logs.log, Report.json, and optionally Video.mp4. AIPlaysAll: Minidump.dmp only for a crash.
 class SendableErrorReport{
 public:
     // Default constructor: Creates an empty error report with timestamp and directory
@@ -164,7 +164,6 @@ AsyncTask send_all_unsent_reports(Logger& logger, bool allow_prompt);
 //    - Logs.log (recent log entries)
 //    - Report.json (metadata including title, messages, timestamps)
 //    - Video.mp4 (if stream_history provided)
-//    - Minidump.dmp (if available)
 //    - other additional files
 // 3. Only functional in official builds (PA_OFFICIAL defined): call `send_all_unsent_reports()`
 //    to attempt to send all unsent error reports based on user settings

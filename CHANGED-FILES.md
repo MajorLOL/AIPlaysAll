@@ -1888,6 +1888,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_03.cpp`, and those of segments 08, 09, 10, 12, 22, 29, 31, 32, 33, 38, 39 and 40
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
 
+## No memory dump for an ordinary error (29 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/ErrorReports/ErrorReports.cpp`, `ErrorReports.h`
+
 ## The clock check before the main story of Scarlet and Violet (28 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.cpp`, `NintendoSwitch_DateManip.h`
