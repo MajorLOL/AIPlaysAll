@@ -1,0 +1,216 @@
+/*  Pokemon LGPE AutoStory: a made-up Let's Go for the tests
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  It plays the story of PokemonLGPE_AutoStoryData.h from the side of the game:
+ *  a world to walk through, painted from the brightness of the walks, with
+ *  walls beside them, and talks, questions, battles, wild Pokemon, menus and
+ *  the keyboard, drawn as the program reads them. There is no picture of the
+ *  game in it. The clock is its own, so an hour of the game takes seconds.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonLGPE_AutoStory_MadeUpGame_H
+#define PokemonAutomation_PokemonLGPE_AutoStory_MadeUpGame_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "PokemonLGPE_AutoStoryBackend.h"
+#include "PokemonLGPE_AutoStoryRoute.h"
+#include "PokemonLGPE_AutoStoryScript.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLGPE{
+
+
+class MadeUpLetsGo : public LgpeStoryBackend{
+public:
+    struct Settings{
+        uint32_t seed = 1;
+        //  Between two pictures.
+        double picture_ms = 80;
+        //  Tiles a second.
+        double speed = 3.8;
+        //  How far the player can be from the walk, in tiles.
+        double corridor = 0.9;
+        //  The way to swing that throws a ball.
+        size_t throw_way = 2;
+        //  How often a ball that hits catches.
+        double catch_chance = 0.6;
+        //  Trainers and wild Pokemon on the way, for each 100 tiles.
+        double meets = 5;
+        //  This user has a save already: no new game.
+        bool has_save = false;
+    };
+    MadeUpLetsGo(CancellableScope& scope, Settings settings);
+
+    //  Turns the game on, for a new game.
+    void start_new_game();
+    //  At the start of a checkpoint ("01.04"), as if the story was played up to there.
+    void start_at(const std::string& checkpoint_id);
+    //  Back to the last save. False: there is none.
+    bool load_save();
+
+    //  The checkpoint that the player is in, "" at the end of the story.
+    std::string checkpoint() const;
+    size_t saves() const{ return m_saves; }
+    size_t caught() const{ return m_caught; }
+    size_t battles() const{ return m_battles; }
+    size_t wild_met() const{ return m_wild_met; }
+    bool options_set() const{ return m_options == std::vector<int>{0, 0, 1, 1, 1, 0, 0, 0}; }
+    bool knows_double_kick() const{ return m_double_kick; }
+    const std::vector<std::string>& names() const{ return m_names; }
+    double minutes() const{ return m_ms / 60000; }
+    //  From now on nothing moves the player for this long.
+    void freeze_player(double ms){ m_frozen_until = m_ms + ms; }
+    const std::vector<std::string>& lines() const{ return m_lines; }
+    ImageRGB32 draw() const;
+
+    virtual StoryLook look() override;
+    virtual void steer(double degrees, double tilt) override;
+    virtual void let_go() override;
+    virtual bool wild_is_one_of(const std::vector<std::string>& slugs) override;
+    virtual StoryResult type_name(const std::string& name) override;
+    virtual void swing(size_t way) override;
+
+    virtual void press(Button button, Milliseconds hold, Milliseconds release) override;
+    virtual void stick(double degrees, Milliseconds duration, Milliseconds release, Pokemon::StoryPace pace) override;
+    virtual void wait(Milliseconds duration) override;
+    virtual ScreenObservation observe() override;
+    virtual void log(std::string_view line) override;
+    virtual CancellableScope& scope() override;
+
+
+private:
+    //  Something on the screen instead of the world.
+    struct Card{
+        StoryShows shows = StoryShows::OTHER;
+        bool battle = false;
+        bool experience = false;
+        //  How long it stays by itself. 0: until a button.
+        double ms = 0;
+        size_t rows = 0;
+        size_t cursor = 0;
+        //  A, on the row of the cursor. It says whether the card goes away. None: it does.
+        std::function<bool(size_t row)> a = {};
+        //  B. None: like A for a text, and nothing for the others.
+        std::function<bool()> b = {};
+        std::function<bool(size_t row, double degrees)> flick = {};
+        //  When it goes away by itself or by a button.
+        std::function<void()> then = {};
+        //  The opponent's HP on the screen.
+        std::optional<double> hp = {};
+        //  A swing of the Joy-Con throws here.
+        bool ball_in_hand = false;
+    };
+    //  The brightness of the ground around a walk, a cell each quarter tile.
+    //  A walk that comes along the same place twice does not always put it at
+    //  the same spot, so each part of it has its own.
+    struct Ground{
+        int left = 0;
+        int bottom = 0;
+        int width = 0;
+        int height = 0;
+        std::vector<float> cells;
+        float at(double x, double y) const;
+    };
+    struct Meet{
+        double along;
+        bool trainer;
+    };
+
+    static std::vector<const StepData*> all_steps();
+    const Ground& ground() const;
+    const Route& route() const;
+    void enter_step(bool keep_place);
+    void next_step(bool keep_place = false);
+    void place_player(const GroundPoint& at);
+
+    void advance(double ms);
+    void move(double ms);
+    void check_place();
+    void button(Button button);
+    void flick(double degrees);
+    void close_card();
+
+    void show(Card card);                           //  After the ones that wait.
+    void show_first(std::vector<Card> cards);       //  Before them.
+    static Card text(bool battle = false);
+    static Card pause(StoryShows shows, double ms);
+    Card question(std::function<void(bool yes)> answer, bool battle = false);
+
+    std::vector<Card> battle_cards(size_t opponents, bool rock);
+    Card battle_menu();
+    void use_move(size_t slot);
+    std::vector<Card> learn_cards();
+    void meet_wild(bool scripted);
+    Card catch_menu(bool scripted);
+    void ball_hits(bool scripted);
+
+    void open_menu();
+    void open_options();
+    double chance();
+
+
+private:
+    CancellableScope& m_scope;
+    const Settings m_settings;
+    std::mt19937 m_random;
+    double m_ms = 0;
+
+    std::vector<const StepData*> m_steps;
+    size_t m_step = 0;
+    GroundPoint m_at;
+    double m_along = 0;
+    double m_degrees = 0;
+    double m_tilt = 0;
+    double m_frozen_until = -1;
+    std::vector<Meet> m_meets;
+    double m_walked = 0;            //  In the grass.
+    size_t m_to_catch = 0;
+
+    std::deque<Card> m_cards;
+    double m_card_ms = 0;           //  How long the first of them shows.
+
+    struct Fight{
+        size_t opponents = 0;
+        bool rock = false;
+        double hp = 1;
+        size_t cursor = 0;
+        size_t turns = 0;
+        bool fainted = false;
+    } m_fight;
+    std::string m_wild;
+    bool m_learnt_asked = false;
+
+    size_t m_saves = 0;
+    std::optional<std::pair<size_t, GroundPoint>> m_save;
+    size_t m_caught = 0;
+    size_t m_battles = 0;
+    size_t m_wild_met = 0;
+    bool m_double_kick = false;
+    std::vector<int> m_options;
+    std::vector<std::string> m_names;
+    std::vector<std::string> m_lines;
+    mutable std::map<std::pair<const WalkData*, int>, std::unique_ptr<Ground>> m_grounds;
+};
+
+
+
+}
+}
+}
+#endif

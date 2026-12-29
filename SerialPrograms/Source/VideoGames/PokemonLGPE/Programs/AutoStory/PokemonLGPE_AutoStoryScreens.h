@@ -1,0 +1,85 @@
+/*  Pokemon LGPE AutoStory: what is on the screen
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The boxes, buttons and bars of the game, by their colors and places. Nothing
+ *  here reads text, so it works in every language of the game. The places were
+ *  measured on public recordings of the game (December 2026).
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonLGPE_AutoStoryScreens_H
+#define PokemonAutomation_PokemonLGPE_AutoStoryScreens_H
+
+#include <stddef.h>
+#include <optional>
+#include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "PokemonLGPE_AutoStoryGround.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLGPE{
+
+
+enum class StoryShows{
+    //  Nothing of the below: the player walks around, or a scene plays.
+    OTHER,
+    BLACK,
+    WHITE,
+    //  Somebody speaks: the white box in the middle, or the bar of a battle.
+    TEXT,
+    //  The same, with a question: a small box above the end of the text.
+    CHOICE,
+    //  FIGHT, POKEMON and BAG.
+    BATTLE_MENU,
+    //  The moves to choose from.
+    MOVES,
+    //  A wild Pokemon: Get ready, Bag, Help and Run away.
+    CATCH_MENU,
+    //  A Pokemon that knows four moves wants to learn another: which one goes?
+    LEARN,
+    //  The menu of X: the row of Pokedex, bag, party and so on.
+    MAIN_MENU,
+    //  Another page with the bar of button hints at the bottom.
+    PAGE,
+    //  The keyboard of the console, for a name.
+    KEYBOARD,
+    //  A new game: the nine languages to choose from.
+    LANGUAGES,
+};
+const char* name_of(StoryShows shows);
+
+struct StoryScreen{
+    StoryShows shows = StoryShows::OTHER;
+    //  MOVES, CATCH_MENU, LANGUAGES: the row of the cursor, from the top.
+    //  MAIN_MENU: the icon from the left. None: not seen.
+    std::optional<size_t> cursor;
+    //  MOVES: how many there are. LEARN: with the new one, 5.
+    size_t rows = 0;
+    //  MOVES, LEARN: the row of a move of the type Fighting. None: there is none.
+    std::optional<size_t> fighting;
+    //  TEXT, CHOICE: it is in the bar of a battle, or below the cards of the
+    //  party that get experience.
+    bool battle = false;
+    bool experience = false;
+};
+
+StoryScreen read_story_screen(const ImageViewRGB32& frame);
+
+//  How full the HP bar of the opponent is, 0 to 1. None: it does not show.
+std::optional<double> read_opponent_hp(const ImageViewRGB32& frame);
+
+//  The picture made small and gray, for GroundView.
+GroundPicture make_ground_picture(const ImageViewRGB32& frame);
+
+//  The name of a wild Pokemon, at the top right.
+extern const ImageFloatBox STORY_WILD_NAME_BOX;
+
+
+
+}
+}
+}
+#endif

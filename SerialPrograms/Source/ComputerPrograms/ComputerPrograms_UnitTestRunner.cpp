@@ -114,6 +114,7 @@
 #include "AIPlaysAll/AIPlaysAll_StillPicture.h"
 #include "AIPlaysAll/AIPlaysAll_VillagerHunter.h"
 #include "AIPlaysAll/AIPlaysAll_VillagerNames.h"
+#include "VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_Tests.h"
 #include "VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.h"
 #include "VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.h"
 #include "VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.h"
@@ -354,6 +355,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_PokemonSnap(ret);
     AIPlaysAll::add_tests_PaperMario(ret);
     NintendoSwitch::ZeldaTotK::add_tests_DragonParts(ret);
+    NintendoSwitch::PokemonLGPE::add_tests_AutoStory(ret);
     NintendoSwitch::PokemonLGPE::add_tests_HiddenItemRNG(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);

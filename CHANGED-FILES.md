@@ -1745,6 +1745,14 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp` (the program in the tile of Ultra Sun and Ultra Moon), `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`, M `SerialPrograms/Source/PanelLists.cpp` (the tile of X and Y)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Let's Go: Auto Story (29 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/` (all of it)
+- A `SerialPrograms/Tools/LGPEStoryGen/` (all of it), `.github/workflows/lgpe-storygen.yml`, `docs/LGPE-AUTOSTORY.md`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/lgpe-autostory.json`
+- M `SerialPrograms/Source/VideoGames/PokemonLGPE/PokemonLGPE_Panels.cpp` (the program in the list)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Let's Go: Hidden Item RNG (27 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.cpp`, `PokemonLGPE_HiddenItemRNG.h`, `PokemonLGPE_HiddenItemRNG_Program.cpp`, `PokemonLGPE_HiddenItemRNG_Program.h`, `PokemonLGPE_HiddenItemRNG_Tests.cpp`

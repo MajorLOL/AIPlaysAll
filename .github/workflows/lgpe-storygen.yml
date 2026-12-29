@@ -1,0 +1,57 @@
+name: LGPE generator
+
+# The generator of the Let's Go AutoStory (SerialPrograms/Tools/LGPEStoryGen/,
+# C++) on Windows and Linux: it builds, writes the header and the guide again,
+# and each has to be the one in the repository, byte for byte. So a change to
+# the story that is not written out (or a header edited by hand) fails here.
+#
+# Runs only when the generator, what it writes or this file changes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Tools/LGPEStoryGen/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryGround.h'
+      - 'docs/LGPE-AUTOSTORY.md'
+      - '.github/workflows/lgpe-storygen.yml'
+  pull_request:
+    paths:
+      - 'SerialPrograms/Tools/LGPEStoryGen/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryGround.h'
+      - 'docs/LGPE-AUTOSTORY.md'
+      - '.github/workflows/lgpe-storygen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S SerialPrograms/Tools/LGPEStoryGen -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: The story header and the guide
+        shell: bash
+        run: |
+          exe=build/lgpe_storygen
+          if [ -f build/Release/lgpe_storygen.exe ]; then exe=build/Release/lgpe_storygen.exe; fi
+          "$exe" generate --data SerialPrograms/Tools/LGPEStoryGen/Data --out out
+          cmp out/PokemonLGPE_AutoStoryData.h \
+              SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryData.h
+          cmp out/LGPE-AUTOSTORY.md docs/LGPE-AUTOSTORY.md

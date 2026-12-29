@@ -1,0 +1,59 @@
+/*  Pokemon LGPE AutoStory: the checkpoints
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  Makes the checkpoints of the story engine (Pokemon/AutoStory/Engine) out of
+ *  the story that the generator wrote (PokemonLGPE_AutoStoryData.h).
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonLGPE_AutoStoryPlan_H
+#define PokemonAutomation_PokemonLGPE_AutoStoryPlan_H
+
+#include <stddef.h>
+#include <functional>
+#include <string>
+#include <vector>
+#include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
+#include "PokemonLGPE_AutoStoryPlay.h"
+#include "PokemonLGPE_AutoStoryRoute.h"
+#include "PokemonLGPE_AutoStoryScript.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLGPE{
+
+
+//  A walk of the data, ready to follow. It is made once.
+const Route& route_of(const WalkData& walk);
+
+
+//  What the steps play on. They keep a reference to it.
+struct LgpeStoryHooks{
+    //  Not needed to only list the checkpoints.
+    StoryPlayer* player = nullptr;
+    //  Starts the game anew from HOME, for a new game.
+    std::function<StoryResult()> start_game = {};
+    StoryNewGame new_game = {};
+};
+
+//  All checkpoints in order.
+std::vector<Pokemon::StoryCheckpoint> load_lgpe_story(const LgpeStoryHooks& hooks);
+
+//  The checkpoint makes a new game, so there is no save before it.
+bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);
+
+//  The badges of the whole story, in the order they are won.
+const std::vector<std::string>& lgpe_story_badges();
+//  How many of them the player has when a checkpoint starts.
+size_t badges_before(const std::string& checkpoint_id);
+//  The one that the checkpoint wins. "": none.
+std::string badge_of(const std::string& checkpoint_id);
+
+
+
+}
+}
+}
+#endif

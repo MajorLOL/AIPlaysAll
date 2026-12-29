@@ -1,0 +1,979 @@
+/*  Pokemon LGPE AutoStory: a made-up Let's Go for the tests
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <utility>
+#include "Common/Cpp/Color.h"
+#include "PokemonLGPE_AutoStoryData.h"
+#include "PokemonLGPE_AutoStoryPlan.h"
+#include "PokemonLGPE_AutoStory_MadeUpGame.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLGPE{
+
+namespace{
+
+constexpr size_t SCREEN_WIDTH = 320;
+constexpr size_t SCREEN_HEIGHT = 180;
+
+constexpr Color PAPER(238, 246, 244);
+constexpr Color INK(60, 60, 70);
+constexpr Color TEAL(50, 222, 165);
+
+void paint(ImageRGB32& image, double x, double y, double width, double height, Color color){
+    const size_t left = (size_t)std::lround(std::clamp(x, 0., 1.) * SCREEN_WIDTH);
+    const size_t right = (size_t)std::lround(std::clamp(x + width, 0., 1.) * SCREEN_WIDTH);
+    const size_t top = (size_t)std::lround(std::clamp(y, 0., 1.) * SCREEN_HEIGHT);
+    const size_t bottom = (size_t)std::lround(std::clamp(y + height, 0., 1.) * SCREEN_HEIGHT);
+    for (size_t r = top; r < bottom; r++){
+        for (size_t c = left; c < right; c++){
+            image.pixel(c, r) = (uint32_t)color;
+        }
+    }
+}
+//  Something like a line of text.
+void paint_words(ImageRGB32& image, double x, double y, double width, Color color = INK){
+    for (double at = x; at < x + width; at += 0.022){
+        paint(image, at, y, 0.004, 0.030, color);
+        paint(image, at + 0.008, y + 0.010, 0.004, 0.020, color);
+    }
+}
+
+Color gray(double value, double red = 0.9, double green = 1.05, double blue = 0.6){
+    auto part = [&](double k){ return (uint8_t)std::lround(std::clamp(value * k, 0., 255.)); };
+    return Color(part(red), part(green), part(blue));
+}
+
+}   //  namespace
+
+
+MadeUpLetsGo::MadeUpLetsGo(CancellableScope& scope, Settings settings)
+    : m_scope(scope)
+    , m_settings(settings)
+    , m_random(settings.seed)
+    , m_steps(all_steps())
+    , m_options(8, 0)
+{}
+double MadeUpLetsGo::chance(){
+    return (double)(m_random() % 10000) / 10000;
+}
+
+std::vector<const StepData*> MadeUpLetsGo::all_steps(){
+    std::vector<const StepData*> ret;
+    for (const SegmentData& segment : AutoStoryData::SEGMENTS){
+        for (size_t c = 0; c < segment.count; c++){
+            ret.emplace_back(&segment.steps[c]);
+        }
+    }
+    return ret;
+}
+std::string MadeUpLetsGo::checkpoint() const{
+    size_t step = 0;
+    for (const SegmentData& segment : AutoStoryData::SEGMENTS){
+        step += segment.count;
+        if (m_step < step){
+            return segment.id;
+        }
+    }
+    return "";
+}
+
+
+//
+//  The world
+//
+
+float MadeUpLetsGo::Ground::at(double x, double y) const{
+    const int column = (int)std::floor(x / GroundView::CELL) - left;
+    const int row = (int)std::floor(y / GroundView::CELL) - bottom;
+    if (column < 0 || column >= width || row < 0 || row >= height){
+        return 0;
+    }
+    return cells[(size_t)(row * width + column)];
+}
+const MadeUpLetsGo::Ground& MadeUpLetsGo::ground() const{
+    const WalkData* walk = m_steps[std::min(m_step, m_steps.size() - 1)]->walk;
+    constexpr double PART = 5;
+    const int part = (int)(std::min(m_along, route_of(*walk).length()) / PART);
+    std::unique_ptr<Ground>& ret = m_grounds[{walk, part}];
+    if (ret){
+        return *ret;
+    }
+    ret = std::make_unique<Ground>();
+    std::vector<RoutePlace> places;
+    for (size_t i = 0; i < route_of(*walk).places().size(); i++){
+        const double along = route_of(*walk).along(i);
+        if (along >= PART * part - 5 && along <= PART * part + 10){
+            places.emplace_back(route_of(*walk).places()[i]);
+        }
+    }
+    int right = -100000;
+    int top = -100000;
+    ret->left = 100000;
+    ret->bottom = 100000;
+    for (const RoutePlace& place : places){
+        ret->left = std::min(ret->left, (int)std::floor(place.at.x * 4) - 20);
+        ret->bottom = std::min(ret->bottom, (int)std::floor(place.at.y * 4) - 12);
+        right = std::max(right, (int)std::floor(place.at.x * 4) + 20);
+        top = std::max(top, (int)std::floor(place.at.y * 4) + 22);
+    }
+    ret->width = right - ret->left;
+    ret->height = top - ret->bottom;
+    ret->cells.assign((size_t)(ret->width * ret->height), 0);
+    std::vector<float> weights(ret->cells.size(), 0);
+    for (const RoutePlace& place : places){
+        for (size_t r = 0; r < GroundView::HEIGHT; r++){
+            for (size_t c = 0; c < GroundView::WIDTH; c++){
+                const size_t i = r * GroundView::WIDTH + c;
+                if (!GroundView::cells_seen()[i]){
+                    continue;
+                }
+                const GroundPoint p = place.at + GroundView::middle_of(c, r);
+                const int column = (int)std::floor(p.x * 4) - ret->left;
+                const int row = (int)std::floor(p.y * 4) - ret->bottom;
+                if (column < 0 || column >= ret->width || row < 0 || row >= ret->height){
+                    continue;
+                }
+                ret->cells[(size_t)(row * ret->width + column)] += place.view.cell(i);
+                weights[(size_t)(row * ret->width + column)] += 1;
+            }
+        }
+    }
+    for (size_t i = 0; i < weights.size(); i++){
+        ret->cells[i] /= std::max(1.f, weights[i]);
+    }
+    return *ret;
+}
+
+const Route& MadeUpLetsGo::route() const{
+    return route_of(*m_steps[std::min(m_step, m_steps.size() - 1)]->walk);
+}
+void MadeUpLetsGo::place_player(const GroundPoint& at){
+    m_at = at;
+    m_along = route().nearest(at, 0, route().length());
+}
+
+void MadeUpLetsGo::next_step(bool keep_place){
+    m_step++;
+    enter_step(keep_place);
+}
+void MadeUpLetsGo::enter_step(bool keep_place){
+    m_meets.clear();
+    if (m_step >= m_steps.size()){
+        //  Free to walk where the story ends.
+        place_player({});
+        return;
+    }
+    const StepData& step = *m_steps[m_step];
+    const std::string label = step.label;
+    if (step.walk != nullptr && !keep_place){
+        place_player({});
+    }
+    switch (step.type){
+    case StepType::NEW_GAME:{
+        show(pause(StoryShows::WHITE, 1500));
+        show(Card{.rows = 1});                              //  Which controller?
+        show(pause(StoryShows::OTHER, 4000));               //  A film.
+        if (m_settings.has_save){
+            show(Card{.rows = 1});
+            Card black = pause(StoryShows::BLACK, 800);
+            black.then = [this]{ m_step = 2; enter_step(false); };
+            show(black);
+            break;
+        }
+        show(Card{
+            .shows = StoryShows::LANGUAGES, .rows = 9,
+            .a = [this](size_t row){ m_lines.emplace_back("language " + std::to_string(row)); return true; },
+        });
+        show(Card{.rows = 1});                              //  Begin?
+        for (size_t c = 0; c < 5; c++){
+            show(Card{.rows = 1});
+        }
+        for (size_t c = 0; c < 2; c++){
+            show(text());
+            show(Card{.shows = StoryShows::KEYBOARD, .a = [](size_t){ return false; }});
+            show(question([](bool){}));
+            show(Card{.rows = 1});
+        }
+        Card black = pause(StoryShows::BLACK, 1500);
+        black.then = [this]{ next_step(); };
+        show(black);
+        break;
+    }
+    case StepType::OPTIONS:
+        next_step();
+        break;
+    case StepType::WALK:{
+        if (keep_place){
+            place_player(m_at);
+        }else{
+            place_player({(chance() - 0.5) * 0.5, (chance() - 0.5) * 0.5});
+        }
+        const double length = route().length();
+        for (double along = 5; along < length - 6; along++){
+            if (length > 25 && chance() < m_settings.meets / 100){
+                m_meets.push_back({along, chance() < 0.5});
+                along += 6;
+            }
+        }
+        break;
+    }
+    case StepType::SCENE:{
+        const size_t talks = 3 + m_random() % 5;
+        for (size_t c = 0; c < talks; c++){
+            show(text());
+            if (chance() < 0.4){
+                show(pause(StoryShows::OTHER, 300 + 2500 * chance()));
+            }
+        }
+        if (label.find("battle") != std::string::npos){
+            const bool brock = label.find("Brock") != std::string::npos;
+            for (Card& card : battle_cards(brock ? 2 : 1, brock)){
+                show(std::move(card));
+            }
+            show(text());
+        }
+        if (label.find("partner") != std::string::npos){
+            show(question([](bool){}));
+            show(text());
+        }
+        Card black = pause(StoryShows::BLACK, 900);
+        black.then = [this]{ next_step(); };
+        show(black);
+        break;
+    }
+    case StepType::SCENE_CATCH:
+        show(text());
+        show(text());
+        show(pause(StoryShows::OTHER, 1500));
+        show(text());
+        meet_wild(true);
+        break;
+    case StepType::CATCH:
+        m_to_catch = step.count;
+        m_walked = 0;
+        place_player(keep_place ? m_at : GroundPoint());
+        break;
+    }
+}
+
+void MadeUpLetsGo::start_new_game(){
+    m_cards.clear();
+    m_step = 0;
+    enter_step(false);
+}
+void MadeUpLetsGo::start_at(const std::string& checkpoint_id){
+    m_cards.clear();
+    m_step = 0;
+    while (checkpoint() != checkpoint_id && !checkpoint().empty()){
+        m_step++;
+    }
+    m_at = {};
+    enter_step(true);
+    m_save = {m_step, m_at};
+}
+bool MadeUpLetsGo::load_save(){
+    if (!m_save){
+        return false;
+    }
+    m_cards.clear();
+    m_tilt = 0;
+    m_step = m_save->first;
+    m_at = m_save->second;
+    m_ms += 30000;
+    enter_step(true);
+    return true;
+}
+
+
+void MadeUpLetsGo::advance(double ms){
+    m_scope.throw_if_cancelled();
+    while (ms > 0){
+        const double part = std::min(ms, 25.);
+        ms -= part;
+        m_ms += part;
+        if (m_cards.empty()){
+            move(part);
+            continue;
+        }
+        m_card_ms += part;
+        const Card& card = m_cards.front();
+        if (card.ms > 0 && m_card_ms >= card.ms){
+            close_card();
+        }
+    }
+}
+void MadeUpLetsGo::move(double ms){
+    if (m_tilt <= 0 || m_ms < m_frozen_until || m_step >= m_steps.size()){
+        return;
+    }
+    const GroundPoint way = way_of(m_degrees) * (m_settings.speed * m_tilt * ms / 1000);
+    const Route& walk = route();
+    auto free = [&](const GroundPoint& at){
+        const double along = walk.nearest(at, m_along - 1.5, m_along + 2);
+        return (walk.at(along) - at).length() < m_settings.corridor;
+    };
+    const GroundPoint before = m_at;
+    for (const GroundPoint& part : {way, GroundPoint{way.x, 0}, GroundPoint{0, way.y}}){
+        if (free(m_at + part)){
+            m_at = m_at + part;
+            break;
+        }
+    }
+    m_along = walk.nearest(m_at, m_along - 1.5, m_along + 2);
+    m_walked += (m_at - before).length();
+    check_place();
+}
+void MadeUpLetsGo::check_place(){
+    const StepData& step = *m_steps[m_step];
+    if (step.type == StepType::CATCH){
+        if (m_walked > 14){
+            m_walked = 14 * chance() - 6;
+            meet_wild(false);
+        }
+        return;
+    }
+    for (size_t i = 0; i < m_meets.size(); i++){
+        if (m_along < m_meets[i].along){
+            continue;
+        }
+        const bool trainer = m_meets[i].trainer;
+        m_meets.erase(m_meets.begin() + (ptrdiff_t)i);
+        if (trainer){
+            show(text());
+            for (Card& card : battle_cards(1 + m_random() % 2, false)){
+                show(std::move(card));
+            }
+            show(text());
+            show(pause(StoryShows::BLACK, 500));
+        }else{
+            meet_wild(false);
+        }
+        return;
+    }
+    const double left = route().length() - m_along;
+    if (step.end == WalkEnd::DOOR && left < 0.3 && (route().end() - m_at).length() < 0.8){
+        Card black = pause(StoryShows::BLACK, 700);
+        black.then = [this]{ next_step(); };
+        show(black);
+    }
+    //  The table waits for an A.
+    if (step.end == WalkEnd::SCENE && left < 0.8 && std::string(step.label).find("table") == std::string::npos){
+        next_step();
+    }
+}
+
+
+//
+//  What is on the screen instead
+//
+
+void MadeUpLetsGo::show(Card card){
+    if (m_cards.empty()){
+        m_card_ms = 0;
+        m_tilt = 0;
+    }
+    m_cards.emplace_back(std::move(card));
+}
+void MadeUpLetsGo::show_first(std::vector<Card> cards){
+    m_card_ms = 0;
+    m_cards.insert(
+        m_cards.begin(),
+        std::make_move_iterator(cards.begin()), std::make_move_iterator(cards.end())
+    );
+}
+void MadeUpLetsGo::close_card(){
+    const std::function<void()> then = std::move(m_cards.front().then);
+    m_cards.pop_front();
+    m_card_ms = 0;
+    if (then){
+        then();
+    }
+}
+MadeUpLetsGo::Card MadeUpLetsGo::text(bool battle){
+    return Card{.shows = StoryShows::TEXT, .battle = battle, .rows = 1};
+}
+MadeUpLetsGo::Card MadeUpLetsGo::pause(StoryShows shows, double ms){
+    return Card{.shows = shows, .ms = ms};
+}
+MadeUpLetsGo::Card MadeUpLetsGo::question(std::function<void(bool yes)> answer, bool battle){
+    return Card{
+        .shows = StoryShows::CHOICE, .battle = battle,
+        .a = [answer](size_t){ answer(true); return true; },
+        .b = [answer]{ answer(false); return true; },
+    };
+}
+
+void MadeUpLetsGo::button(Button button){
+    if (m_cards.empty()){
+        if (m_step >= m_steps.size()){
+            if (button == BUTTON_X){
+                open_menu();
+            }
+            return;
+        }
+        const StepData& step = *m_steps[m_step];
+        if (button == BUTTON_X){
+            open_menu();
+        }else if (button == BUTTON_A && step.type == StepType::WALK && step.end == WalkEnd::SCENE
+            && (route().end() - m_at).length() < 1.4
+        ){
+            next_step();
+        }
+        return;
+    }
+    Card& card = m_cards.front();
+    //  The game takes nothing in the first moment.
+    if (m_card_ms < 100 || card.ms > 0){
+        return;
+    }
+    if (button == BUTTON_Y && card.shows == StoryShows::MAIN_MENU){
+        open_options();
+        return;
+    }
+    if (button == BUTTON_A){
+        const std::function<bool(size_t)> a = card.a;
+        const size_t cursor = card.cursor;
+        const size_t before = m_cards.size();
+        if (!a){
+            if (card.shows != StoryShows::PAGE && card.shows != StoryShows::KEYBOARD){
+                close_card();
+            }
+        }else if (a(cursor)){
+            //  What it put before itself stays.
+            const size_t added = m_cards.size() > before ? m_cards.size() - before : 0;
+            const std::function<void()> then = std::move(m_cards[added].then);
+            m_cards.erase(m_cards.begin() + (ptrdiff_t)added);
+            m_card_ms = 0;
+            if (then){
+                then();
+            }
+        }
+    }else if (button == BUTTON_B){
+        const std::function<bool()> b = card.b;
+        if (b){
+            const size_t before = m_cards.size();
+            if (b()){
+                const size_t added = m_cards.size() > before ? m_cards.size() - before : 0;
+                m_cards.erase(m_cards.begin() + (ptrdiff_t)added);
+                m_card_ms = 0;
+            }
+        }else if (card.shows == StoryShows::TEXT){
+            close_card();
+        }
+    }
+}
+void MadeUpLetsGo::flick(double degrees){
+    Card& card = m_cards.front();
+    if (card.ms > 0 || m_card_ms < 60){
+        return;
+    }
+    if (card.flick && card.flick(card.cursor, degrees)){
+        return;
+    }
+    const bool sideways = card.shows == StoryShows::MAIN_MENU;
+    const int way = sideways
+        ? (degrees == 90 ? 1 : degrees == 270 ? -1 : 0)
+        : (degrees == 180 ? 1 : degrees == 0 ? -1 : 0);
+    if (card.rows > 1 && way != 0){
+        card.cursor = (card.cursor + card.rows + (size_t)(way + (int)card.rows)) % card.rows;
+    }
+}
+
+
+//
+//  Battles
+//
+
+MadeUpLetsGo::Card MadeUpLetsGo::battle_menu(){
+    return Card{
+        .shows = StoryShows::BATTLE_MENU, .battle = true, .rows = 1,
+        .a = [this](size_t){
+            Card moves{
+                .shows = StoryShows::MOVES, .battle = true, .rows = 4, .cursor = m_fight.cursor,
+                .a = [this](size_t slot){
+                    m_fight.cursor = slot;
+                    use_move(slot);
+                    return true;
+                },
+                .hp = m_fight.hp,
+            };
+            show_first({std::move(moves)});
+            return true;
+        },
+        .hp = m_fight.hp,
+    };
+}
+std::vector<MadeUpLetsGo::Card> MadeUpLetsGo::battle_cards(size_t opponents, bool rock){
+    m_battles++;
+    m_fight = Fight{.opponents = opponents, .rock = rock};
+    std::vector<Card> ret;
+    ret.emplace_back(pause(StoryShows::WHITE, 300));
+    ret.emplace_back(pause(StoryShows::OTHER, 900));
+    Card starts = text(true);
+    starts.then = [this]{
+        std::vector<Card> cards;
+        cards.emplace_back(pause(StoryShows::OTHER, 1200));
+        cards.emplace_back(battle_menu());
+        show_first(std::move(cards));
+    };
+    ret.emplace_back(std::move(starts));
+    //  (The menu puts what comes next before the cards after it.)
+    return ret;
+}
+void MadeUpLetsGo::use_move(size_t slot){
+    //  Thunder Shock or Tackle, Growl, Tail Whip or Double Kick, Quick Attack.
+    double took = 0;
+    if (slot == 0){
+        took = m_fight.rock ? 0 : 0.4;
+    }else if (slot == 2){
+        took = m_double_kick ? (m_fight.rock ? 0.6 : 0.3) : 0;
+    }else if (slot == 3){
+        took = m_fight.rock ? 0.08 : 0.3;
+    }
+    took *= 0.8 + 0.4 * chance();
+    m_fight.hp = std::max(0., m_fight.hp - took);
+    m_fight.turns++;
+
+    std::vector<Card> cards;
+    Card says = pause(StoryShows::TEXT, 700);
+    says.battle = true;
+    cards.emplace_back(says);
+    cards.emplace_back(pause(StoryShows::OTHER, 900));
+    if (m_fight.hp <= 0.005){
+        cards.emplace_back(says);
+        m_fight.hp = 1;
+        m_fight.opponents--;
+        if (m_fight.opponents > 0){
+            cards.emplace_back(says);
+            cards.emplace_back(pause(StoryShows::OTHER, 1200));
+            cards.emplace_back(battle_menu());
+        }else{
+            cards.emplace_back(text(true));
+            if (!m_learnt_asked && m_battles >= 3){
+                m_learnt_asked = true;
+                for (Card& card : learn_cards()){
+                    cards.emplace_back(std::move(card));
+                }
+            }
+            cards.emplace_back(text(true));
+        }
+    }else if (m_fight.turns == 3 && !m_fight.fainted){
+        //  The Pokemon faints, and another has to go.
+        m_fight.fainted = true;
+        cards.emplace_back(text(true));
+        cards.emplace_back(Card{
+            .shows = StoryShows::PAGE, .battle = true, .rows = 6,
+            .a = [this](size_t row){
+                if (row == 0){
+                    return false;
+                }
+                std::vector<Card> next;
+                next.emplace_back(Card{.shows = StoryShows::PAGE, .battle = true, .rows = 1, .a = [](size_t){ return true; }});
+                next.emplace_back(pause(StoryShows::OTHER, 1000));
+                next.emplace_back(battle_menu());
+                show_first(std::move(next));
+                return true;
+            },
+            .b = []{ return false; },
+            .flick = [this](size_t row, double degrees){
+                m_cards.front().cursor = degrees == 90 ? (row + 1) % 6 : row;
+                return true;
+            },
+        });
+    }else{
+        cards.emplace_back(says);
+        cards.emplace_back(pause(StoryShows::OTHER, 700));
+        cards.emplace_back(battle_menu());
+    }
+    show_first(std::move(cards));
+}
+std::vector<MadeUpLetsGo::Card> MadeUpLetsGo::learn_cards(){
+    std::vector<Card> ret;
+    ret.emplace_back(text(true));
+    ret.emplace_back(question([this](bool yes){
+        if (!yes){
+            return;
+        }
+        std::vector<Card> cards;
+        cards.emplace_back(Card{
+            .shows = StoryShows::LEARN, .rows = 5,
+            .a = [this](size_t row){
+                if (row == 4){
+                    return false;
+                }
+                m_double_kick = row == 2;
+                return true;
+            },
+            .b = [this]{
+                show_first({question([](bool){}, true)});
+                return true;
+            },
+        });
+        cards.emplace_back(text(true));
+        show_first(std::move(cards));
+    }, true));
+    return ret;
+}
+
+
+//
+//  Wild Pokemon
+//
+
+void MadeUpLetsGo::meet_wild(bool scripted){
+    m_wild_met++;
+    static const char* const WILD[] = {"rattata", "pidgey", "oddish", "bellsprout"};
+    m_wild = scripted ? "pikachu" : WILD[m_random() % 3];
+    show(pause(StoryShows::WHITE, 500));
+    show(pause(StoryShows::OTHER, 1200));
+    Card says = text();
+    says.then = [this, scripted]{
+        std::vector<Card> cards;
+        cards.emplace_back(pause(StoryShows::OTHER, 800));
+        cards.emplace_back(catch_menu(scripted));
+        show_first(std::move(cards));
+    };
+    show(says);
+}
+MadeUpLetsGo::Card MadeUpLetsGo::catch_menu(bool scripted){
+    return Card{
+        .shows = StoryShows::CATCH_MENU, .rows = 4,
+        .a = [this, scripted](size_t row){
+            if (row == 0){
+                show_first({Card{
+                    .rows = 1,
+                    .a = [](size_t){ return false; },
+                    .b = [this, scripted]{
+                        show_first({catch_menu(scripted)});
+                        return true;
+                    },
+                    .ball_in_hand = true,
+                }});
+                return true;
+            }
+            if (row != 3 || scripted){
+                return false;
+            }
+            show_first({question([this, scripted](bool yes){
+                if (yes){
+                    show_first({pause(StoryShows::BLACK, 600)});
+                }else{
+                    show_first({catch_menu(scripted)});
+                }
+            })});
+            return true;
+        },
+    };
+}
+void MadeUpLetsGo::ball_hits(bool scripted){
+    std::vector<Card> cards;
+    cards.emplace_back(pause(StoryShows::OTHER, 1800));
+    if (chance() >= m_settings.catch_chance){
+        cards.emplace_back(text());
+        cards.emplace_back(catch_menu(scripted));
+        show_first(std::move(cards));
+        return;
+    }
+    m_caught++;
+    cards.emplace_back(text());
+    Card experience = text();
+    experience.experience = true;
+    cards.emplace_back(experience);
+    cards.emplace_back(experience);
+    cards.emplace_back(Card{.rows = 1});        //  The Pokedex.
+    cards.emplace_back(text());
+    Card black = pause(StoryShows::BLACK, 600);
+    black.then = [this, scripted]{
+        if (scripted){
+            for (size_t c = 0; c < 3; c++){
+                show(text());
+            }
+            Card more = pause(StoryShows::BLACK, 900);
+            more.then = [this]{ next_step(); };
+            show(more);
+            return;
+        }
+        const StepData& step = *m_steps[m_step];
+        if (step.type != StepType::CATCH){
+            return;
+        }
+        if (step.text[0] == 0 || std::string(step.text).find(m_wild) != std::string::npos){
+            m_to_catch--;
+        }
+        if (m_to_catch == 0){
+            next_step(true);
+        }
+    };
+    cards.emplace_back(black);
+    show_first(std::move(cards));
+}
+void MadeUpLetsGo::swing(size_t way){
+    m_tilt = 0;
+    advance(500);
+    if (m_cards.empty() || !m_cards.front().ball_in_hand || way != m_settings.throw_way){
+        return;
+    }
+    const bool scripted = m_steps[m_step]->type == StepType::SCENE_CATCH;
+    m_cards.pop_front();
+    m_card_ms = 0;
+    ball_hits(scripted);
+}
+bool MadeUpLetsGo::wild_is_one_of(const std::vector<std::string>& slugs){
+    advance(200);
+    return std::find(slugs.begin(), slugs.end(), m_wild) != slugs.end();
+}
+StoryResult MadeUpLetsGo::type_name(const std::string& name){
+    advance(1500);
+    if (m_cards.empty() || m_cards.front().shows != StoryShows::KEYBOARD){
+        return Pokemon::StoryFailure{.code = "no_keyboard", .detail = ""};
+    }
+    m_names.emplace_back(name);
+    close_card();
+    return std::nullopt;
+}
+
+
+//
+//  The menu
+//
+
+void MadeUpLetsGo::open_menu(){
+    show(Card{
+        .shows = StoryShows::MAIN_MENU, .rows = 5,
+        .a = [this](size_t row){
+            if (row != 4){
+                show_first({Card{.shows = StoryShows::PAGE, .rows = 1, .b = []{ return true; }}});
+                return false;
+            }
+            std::vector<Card> cards;
+            cards.emplace_back(question([this](bool yes){
+                if (!yes){
+                    return;
+                }
+                std::vector<Card> saves;
+                Card saving = pause(StoryShows::TEXT, 1500);
+                saving.then = [this]{
+                    m_saves++;
+                    m_save = {m_step, m_at};
+                };
+                saves.emplace_back(saving);
+                saves.emplace_back(text());
+                show_first(std::move(saves));
+            }));
+            show_first(std::move(cards));
+            return true;
+        },
+        .b = []{ return true; },
+    });
+}
+void MadeUpLetsGo::open_options(){
+    show_first({Card{
+        .shows = StoryShows::PAGE, .rows = 8,
+        .b = []{ return true; },
+        .flick = [this](size_t row, double degrees){
+            if (degrees == 90){
+                m_options[row] = 1 - m_options[row];
+                return true;
+            }
+            return false;
+        },
+    }});
+}
+
+
+//
+//  The program's side
+//
+
+void MadeUpLetsGo::steer(double degrees, double tilt){
+    m_degrees = degrees;
+    m_tilt = m_cards.empty() ? tilt : 0;
+}
+void MadeUpLetsGo::let_go(){
+    m_tilt = 0;
+}
+void MadeUpLetsGo::press(Button pressed, Milliseconds hold, Milliseconds release){
+    m_tilt = 0;
+    advance(60);
+    button(pressed);
+    advance((double)(hold + release).count() - 60);
+}
+void MadeUpLetsGo::stick(double degrees, Milliseconds duration, Milliseconds release, Pokemon::StoryPace){
+    if (m_cards.empty()){
+        m_degrees = degrees;
+        m_tilt = 1;
+        advance((double)duration.count());
+        m_tilt = 0;
+    }else{
+        flick(degrees);
+        advance((double)duration.count());
+    }
+    advance((double)release.count());
+}
+void MadeUpLetsGo::wait(Milliseconds duration){
+    advance((double)duration.count());
+}
+ScreenObservation MadeUpLetsGo::observe(){
+    return ScreenObservation();
+}
+void MadeUpLetsGo::log(std::string_view line){
+    m_lines.emplace_back(line);
+}
+CancellableScope& MadeUpLetsGo::scope(){
+    return m_scope;
+}
+StoryLook MadeUpLetsGo::look(){
+    advance(m_settings.picture_ms);
+    const ImageRGB32 image = draw();
+    StoryLook ret;
+    ret.at_ms = m_ms;
+    ret.screen = read_story_screen(image);
+    ret.opponent_hp = read_opponent_hp(image);
+    if (ret.screen.shows == StoryShows::OTHER){
+        ret.ground = GroundView(make_ground_picture(image));
+    }
+    return ret;
+}
+
+
+ImageRGB32 MadeUpLetsGo::draw() const{
+    ImageRGB32 ret(SCREEN_WIDTH, SCREEN_HEIGHT);
+    const Card* card = m_cards.empty() ? nullptr : &m_cards.front();
+    if (card != nullptr && (card->shows == StoryShows::BLACK || card->shows == StoryShows::WHITE)){
+        ret.fill(card->shows == StoryShows::BLACK ? 0xff050505 : 0xfffafafa);
+        return ret;
+    }
+
+    //  Behind it: the world, or somewhere else.
+    if (card == nullptr || (card->shows == StoryShows::TEXT && !card->battle && !card->experience && m_step < m_steps.size())){
+        static const std::vector<GroundPoint> PLACES = []{
+            std::vector<GroundPoint> places;
+            for (size_t r = 0; r < SCREEN_HEIGHT; r++){
+                for (size_t c = 0; c < SCREEN_WIDTH; c++){
+                    using namespace GroundCamera;
+                    const double x = ((double)c + 0.5 - SCREEN_WIDTH / 2.) / SCREEN_HEIGHT;
+                    const double y = ((double)r + 0.5) / SCREEN_HEIGHT - 0.5;
+                    const double ahead = -y * DISTANCE / (FOCAL * SIN_PITCH + y * COS_PITCH);
+                    places.push_back({x * (DISTANCE + ahead * COS_PITCH) / FOCAL, ahead - FEET_Y});
+                }
+            }
+            return places;
+        }();
+        const bool there = m_steps[std::min(m_step, m_steps.size() - 1)]->walk != nullptr;
+        const Ground* here = there ? &ground() : nullptr;
+        for (size_t i = 0; i < PLACES.size(); i++){
+            const GroundPoint p = m_at + PLACES[i];
+            const double cell = here ? here->at(p.x, p.y) : 0;
+            ret.pixel(i % SCREEN_WIDTH, i / SCREEN_WIDTH) = (uint32_t)gray(115 + 26 * cell);
+        }
+        //  The player.
+        paint(ret, 0.475, 0.42, 0.05, 0.20, Color(170, 60, 50));
+    }else{
+        const bool battle = card->battle;
+        for (size_t r = 0; r < SCREEN_HEIGHT; r++){
+            for (size_t c = 0; c < SCREEN_WIDTH; c++){
+                const double wave = std::sin((double)c / 23 + m_ms / 900) + std::sin((double)r / 11 + (double)c / 41);
+                ret.pixel(c, r) = (uint32_t)(battle ? gray(110 + 18 * wave) : gray(100 + 14 * wave, 0.3, 0.9, 1.0));
+            }
+        }
+    }
+    if (card == nullptr){
+        return ret;
+    }
+
+    if (card->hp){
+        paint(ret, 0.800, 0.030, 0.200, 0.080, TEAL);
+        paint(ret, 0.8135, 0.084, 0.1725, 0.0155, Color(20, 70, 60));
+        paint(ret, 0.8135, 0.084, 0.1725 * *card->hp, 0.0155, Color(120, 235, 60));
+    }
+    switch (card->shows){
+    case StoryShows::OTHER:
+        //  The dark bar of a film.
+        paint(ret, 0, 0.80, 1, 0.20, Color(20, 30, 50));
+        paint_words(ret, 0.30, 0.86, 0.35, Color(225, 225, 225));
+        break;
+    case StoryShows::TEXT:
+    case StoryShows::CHOICE:
+        if (card->experience){
+            paint(ret, 0, 0.300, 1, 0.370, Color(215, 235, 225));
+            paint(ret, 0.05, 0.360, 0.10, 0.250, Color(120, 160, 220));
+        }
+        if (card->battle){
+            paint(ret, 0, 0.820, 0.730, 0.180, PAPER);
+            paint_words(ret, 0.01, 0.86, 0.35);
+        }else{
+            paint(ret, 0.190, 0.795, 0.620, 0.175, PAPER);
+            paint_words(ret, 0.215, 0.83, 0.40);
+        }
+        if (card->shows == StoryShows::CHOICE){
+            paint(ret, 0.840, 0.680, 0.110, 0.115, PAPER);
+        }
+        break;
+    case StoryShows::BATTLE_MENU:
+        paint(ret, 0.690, 0.830, 0.090, 0.135, Color(230, 70, 130));
+        paint(ret, 0.796, 0.830, 0.090, 0.135, Color(40, 220, 90));
+        paint(ret, 0.902, 0.830, 0.090, 0.135, Color(230, 220, 50));
+        break;
+    case StoryShows::MOVES:
+        for (size_t c = 0; c < card->rows; c++){
+            const double y = 0.743 + 0.0705 * (double)c;
+            const Color type = c == 2 && m_double_kick ? Color(222, 95, 135) : c == 0 ? Color(240, 220, 90) : Color(180, 185, 182);
+            paint(ret, 0.715, y - 0.030, 0.205, 0.060, type);
+            paint(ret, 0.920, y - 0.030, 0.070, 0.060, Color(90, 95, 92));
+            paint_words(ret, 0.930, y - 0.015, 0.040, Color(240, 240, 240));
+            if (c == card->cursor){
+                paint(ret, 0.697, y - 0.020, 0.016, 0.040, Color(250, 250, 250));
+            }
+        }
+        break;
+    case StoryShows::CATCH_MENU:
+        for (size_t c = 0; c < 4; c++){
+            const double y = std::vector<double>{0.697, 0.780, 0.864, 0.947}[c];
+            paint(ret, 0.025, y - 0.030, 0.170, 0.060, c == card->cursor ? Color(245, 175, 70) : Color(225, 230, 220));
+        }
+        break;
+    case StoryShows::LEARN:
+        for (double y : {0.092, 0.189, 0.286, 0.383, 0.539}){
+            const bool fighting = y > 0.5;
+            paint(ret, 0.040, y - 0.035, 0.310, 0.070, fighting ? Color(222, 95, 135) : Color(180, 185, 182));
+            paint(ret, 0.345, y - 0.035, 0.080, 0.070, Color(90, 95, 92));
+            paint_words(ret, 0.357, y - 0.015, 0.050, Color(240, 240, 240));
+        }
+        break;
+    case StoryShows::MAIN_MENU:
+        paint(ret, 0, 0.955, 1, 0.045, Color(252, 252, 252));
+        paint(ret, 0.785, 0.590, 0.080, 0.140, Color(150, 80, 200));
+        paint(ret, std::vector<double>{0.170, 0.334, 0.497, 0.661, 0.825}[card->cursor] - 0.040, 0.795, 0.080, 0.028, Color(240, 150, 40));
+        break;
+    case StoryShows::PAGE:
+        paint(ret, 0, 0.955, 1, 0.045, Color(252, 252, 252));
+        break;
+    case StoryShows::KEYBOARD:
+        paint(ret, 0, 0.480, 1, 0.520, Color(60, 62, 66));
+        paint(ret, 0.845, 0.735, 0.090, 0.130, Color(30, 170, 215));
+        break;
+    case StoryShows::LANGUAGES:
+        for (size_t c = 0; c < 9; c++){
+            const double y = 0.1435 + 0.0945 * (double)c;
+            paint(ret, 0.600, y - 0.035, 0.330, 0.070, c == card->cursor ? Color(225, 60, 70) : PAPER);
+        }
+        break;
+    default:
+        break;
+    }
+    return ret;
+}
+
+
+
+}
+}
+}
