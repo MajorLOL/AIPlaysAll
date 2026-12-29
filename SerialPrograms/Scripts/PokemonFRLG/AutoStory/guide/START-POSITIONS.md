@@ -578,17 +578,18 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Celadon City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: Erika_ToTrainer |
-| **18** | Celadon City Gym | (6, 5) | up | After a save | WALK: ErikaToCeladonPC |
-| **26** | Celadon City Pokemon Center 1F | (7, 4) | up | After a save | WALK: Route16HouseHM02 |
+| **1** | Celadon City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: ToErikasTrainers_ToTrainer |
+| **22** | Celadon City Pokemon Center 1F | (7, 4) | up | After a save | WALK: Erika |
+| **35** | Celadon City Gym | (6, 5) | up | After a save | WALK: ErikaToCeladonPC |
+| **43** | Celadon City Pokemon Center 1F | (7, 4) | up | After a save | WALK: Route16HouseHM02 |
 
-**Step 1, 26:** Celadon City Pokemon Center 1F (7, 4), facing up
+**Step 1, 22, 43:** Celadon City Pokemon Center 1F (7, 4), facing up
 
-![C4_05_ERIKA step 1, 26](images/CeladonCity_PokemonCenter_1F_7_4_up.png)
+![C4_05_ERIKA step 1, 22, 43](images/CeladonCity_PokemonCenter_1F_7_4_up.png)
 
-**Step 18:** Celadon City Gym (6, 5), facing up
+**Step 35:** Celadon City Gym (6, 5), facing up
 
-![C4_05_ERIKA step 18](images/CeladonCity_Gym_6_5_up.png)
+![C4_05_ERIKA step 35](images/CeladonCity_Gym_6_5_up.png)
 
 ## C5_01_HIDEOUT_LIFT_KEY
 

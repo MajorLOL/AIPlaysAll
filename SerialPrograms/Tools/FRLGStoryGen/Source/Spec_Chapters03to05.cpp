@@ -209,6 +209,18 @@ Json CHAPTER4(){
             {"id", "C4_05_ERIKA"}, {"chapter", 4},
             {"title", "Defeat Erika (Rainbow Badge)"},
             {"steps", {
+                //  First only the two trainers on the way (Lass Kay, Cooltrainer
+                //  Mary: five Pokemon, four with STUN SPORE), then healed, and
+                //  only then Erika. Straight on, a VENUSAUR came to her
+                //  paralyzed, asleep or poisoned 3 times in 10, and lost nearly
+                //  all of those: a tester's (level 42) lost to her 3 times in a
+                //  row (build 0.3.24.16, 28 December 2026). Simulated 10,000
+                //  times, the whole gym won: VENUSAUR level 42 63% before and
+                //  92% now, with two X ATTACKs 78% and 98%; level 40 52% and
+                //  86%; BLASTOISE level 44 53% and 69%.
+                go("MAP_CELADON_CITY_GYM", {{6, 5}}, "ToErikasTrainers"),
+                heal(PC("CELADON"), "HealBeforeErika"),
+                save(),
                 talk("MAP_CELADON_CITY_GYM", {.xy = {6, 4}, .mode = "battle", .label = "Erika", .dirs = {"up"}}),
                 cutscene(3000, 60000, "Rainbow Badge + TM19"),
                 //  Save at once: a failure on the way out must not cost the badge.

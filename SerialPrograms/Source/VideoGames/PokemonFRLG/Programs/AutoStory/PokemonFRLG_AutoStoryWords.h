@@ -88,6 +88,25 @@ bool story_says_disabled(const std::string& text);
 //  (TrySwitchInPokemon()).
 bool story_says_cannot_leave(const std::string& text);
 
+//  Whether "text", of a battle, says why the move that was just picked took
+//  none of the foe's HP although nothing is wrong with the move: the player's
+//  Pokemon did not move ("IVYSAUR is paralyzed! It can't move!", asleep,
+//  frozen, flinched, in love, hurt itself in its confusion) or its attack
+//  missed ("Foe GLOOM avoided the attack!" as well). Not the other lines when
+//  they are of the foe ("Foe GLOOM is fast asleep.", "Wild PIDGEY ..."),
+//  and not "It may be unable to move!", which only says that it is paralyzed
+//  now. Also with the end of the line not printed yet ("... It c").
+//  By this a move is only left without a verdict for one turn.
+bool story_says_no_hit(const std::string& text);
+
+//  The X item that "text", a description in the bag, is of: 'A' X ATTACK, 'D'
+//  X DEFEND, 'P' X SPEED, 'Y' X ACCURACY, 'S' X SPECIAL; 0: of none of them.
+//  By the letters, a few of them read wrong as well: "Aumenta el ATAQUE en
+//  combate." is read as "ataoue", "ataole" or "atagle" in about half of all
+//  pictures (the Q of the game's font), and a tester's 8 ATAQUE X were never
+//  found (28 December 2026).
+char story_x_item(const std::string& text);
+
 //  Where those words are in the text (std::string::npos: not there), and
 //  how long the alternative found is.
 size_t story_find(const std::string& text, const char* english, size_t* length = nullptr);
