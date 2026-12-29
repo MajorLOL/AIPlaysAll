@@ -5856,6 +5856,33 @@ int check_updater(const QString& out, Logger& logger){
         check(panel->is_open() && shown != nullptr && shown->objectName() == "ppUpdateWindow", "the update opens in the panel of the window");
         check(shown != nullptr && !shown->isWindow(), "and not as a window of its own");
         if (shown != nullptr){
+            //  The download shows its progress in it, and the buttons stay in
+            //  sight (29 December 2026: they fell off the bottom).
+            QProgressBar* progress = shown->findChild<QProgressBar*>("ppUpdateProgress");
+            QLabel* status = shown->findChild<QLabel*>("ppUpdateStatus");
+            QPushButton* later = shown->findChild<QPushButton*>("ppUpdateLater");
+            check(progress != nullptr && status != nullptr && later != nullptr, "the update has its progress and its buttons");
+            if (progress != nullptr && status != nullptr && later != nullptr){
+                host.resize(1000, 1000);
+                let_run(50);
+                const auto in_sight = [&]{
+                    return later->visibleRegion().boundingRect().height() == later->height();
+                };
+                const int before = panel->card_rect().height();
+                check(in_sight(), "the buttons are in sight");
+                progress->show();
+                status->setText("Downloading: 47 of 142 MB<br>one more<br>and one more");
+                let_run(100);
+                const int during = panel->card_rect().height();
+                check(during > before && in_sight(), ("the panel grows with the download: " + std::to_string(before) + ", " + std::to_string(during)).c_str());
+                host.grab().save(out + "/updater-panel-download.png");
+                status->setText("Downloading");
+                let_run(100);
+                check(panel->card_rect().height() == during, "and does not jump back while it is open");
+                host.resize(1000, 500);
+                let_run(100);
+                check(panel->card_rect().height() <= 500, "it stays inside a small window");
+            }
             shown->setProperty("ppUpdateBusy", true);
             panel->hide_panel();
             check(panel->is_open(), "the panel stays while the update is busy");
