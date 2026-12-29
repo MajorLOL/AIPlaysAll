@@ -6,7 +6,10 @@
  *  it battles with Let's Go around a Pokemon Center, and heals and saves there. The loop is the
  *  one of the Material Farmer, without its sandwiches.
  *
- *  Experimental: tried in a made-up game only, not on a console.
+ *  Experimental. On a Switch it trained from level 10 to 13 at the first place on 29 December 2026,
+ *  but slowly: 27 knock-outs in 81 minutes. Half of the rounds walked into the desk of the Pokemon
+ *  Center, and the others waited more than they walked. What came out of that is tried in a made-up
+ *  game only.
  *
  */
 
@@ -14,6 +17,7 @@
 #define PokemonAutomation_PokemonSV_StoryTraining_H
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -32,14 +36,14 @@ namespace PokemonSV{
 struct AutoStoryStats;
 
 
-//  One stretch of a walk: `walk` without a stop, then `steps` times Let's Go with a step of 0.8
-//  seconds.
+//  One stretch of a walk: `walk` without a stop, then `steps` times Let's Go with a step of `stride`.
 struct StoryTrainingLeg{
     //  Where to turn to: the place of the N on the minimap, in radians clockwise. As in
     //  DirectionDetector::change_direction(), so that the numbers of the segments fit.
     double north;
     size_t steps;
     Milliseconds walk = Milliseconds(0);
+    Milliseconds stride = Milliseconds(1600);
 };
 
 //  The walk of one round, from where the player lands at the Pokemon Center.
@@ -59,8 +63,10 @@ struct StoryTrainingPlace{
     //  From outdoors to the Pokemon Center of this place: also used after each round. The one of
     //  all places here flies to the closest one, so the story has to be near it already.
     std::function<void(SingleSwitchProgramEnvironment& env, ProControllerContext& context)> go_there;
-    //  One per round, in turn.
+    //  The ways that the story knows here. See StoryTrainingWays for how one is chosen.
     std::vector<StoryTrainingWalk> walks;
+    //  No doors around it, so any way from the Pokemon Center can be tried.
+    bool open_country = false;
 };
 
 //  In the order of the checkpoints.
@@ -73,7 +79,7 @@ struct StoryTrainingSettings{
     //  Go back to heal below this part of the HP.
     double heal_below = 0.5;
     //  Heal after so many rounds in any case.
-    size_t rounds_per_heal = 6;
+    size_t rounds_per_heal = 10;
 
     WallDuration read_level_every = std::chrono::minutes(4);
     WallDuration save_every = std::chrono::minutes(15);
@@ -107,9 +113,69 @@ struct StoryTrainingSettings{
     //  After so many wins in one round it goes back to heal.
     size_t evolution_battles_per_round = 4;
 
-    //  How long a step waits for the Pokemon that was sent out, and for the next knock-out.
+    //  How long a step waits at most for the first knock-out of the Pokemon that was sent out (see
+    //  StoryTrainingPace), and how long for the next one.
     Milliseconds wait_per_step = Milliseconds(4000);
     Milliseconds wait_for_next_kill = Milliseconds(6000);
+};
+
+
+//  Which way to walk. Nobody knows where the wild Pokemon are around each Pokemon Center, so the
+//  training finds out: it tries the ways of the place and some around them, and goes on with the
+//  one that gives the most wins for its time.
+class StoryTrainingWays{
+public:
+    explicit StoryTrainingWays(const StoryTrainingPlace& place);
+
+    //  Where north is on the minimap with the camera behind the player, after a flight or after
+    //  healing. The desk of the Pokemon Center is right behind the player then, so the ways into it
+    //  are taken out, and new ones are added. Only the first call does something.
+    void landed(double north);
+    bool has_landed() const{ return m_landed; }
+
+    //  The way for the next round.
+    size_t pick() const;
+    const StoryTrainingWalk& walk(size_t way) const{ return m_ways[way].walk; }
+    size_t size() const{ return m_ways.size(); }
+
+    //  A round is over.
+    void done(size_t way, uint64_t wins, WallDuration took);
+    //  The round went wrong, and the game goes back to the last save.
+    void failed(size_t way);
+
+    //  For the log.
+    std::string text(size_t way) const;
+
+private:
+    struct Way{
+        StoryTrainingWalk walk;
+        size_t rounds = 0;
+        uint64_t wins = 0;
+        double seconds = 0;
+    };
+    double score(const Way& way) const;
+    bool has_way_near(double north) const;
+
+    const bool m_open_country;
+    bool m_landed = false;
+    std::vector<Way> m_ways;
+};
+
+
+//  How long a step waits before it walks on, if nothing was knocked out yet. Around a weak place it
+//  takes a second, against stronger Pokemon more: it follows the knock-outs that it sees.
+class StoryTrainingPace{
+public:
+    explicit StoryTrainingPace(Milliseconds longest) : m_longest(longest) {}
+
+    //  After the 1.76 seconds in which the Pokemon is sent out.
+    Milliseconds wait() const;
+    //  The first knock-out of a step, so long after the button was pressed.
+    void first_knockout(Milliseconds after);
+
+private:
+    const Milliseconds m_longest;
+    Milliseconds m_expected = Milliseconds(2500);
 };
 
 
