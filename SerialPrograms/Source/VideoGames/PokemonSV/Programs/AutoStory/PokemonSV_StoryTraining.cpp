@@ -224,12 +224,17 @@ void StoryTrainingWays::landed(double north){
     }
 }
 
-//  Wins per second. A way that was not tried counts as two wins per minute. Few ways give that, so
-//  nearly each one gets its turn. That takes minutes, and a training hours.
+//  Wins per second. With two wins in a minute on top, so that one bad round is not the end of a way.
 double StoryTrainingWays::score(const Way& way) const{
     return ((double)way.wins + 2) / (way.seconds + 60);
 }
 size_t StoryTrainingWays::pick() const{
+    //  Each one gets a turn. That takes minutes, and a training hours.
+    for (size_t c = 0; c < m_ways.size(); c++){
+        if (m_ways[c].rounds == 0){
+            return c;
+        }
+    }
     size_t best = 0;
     for (size_t c = 1; c < m_ways.size(); c++){
         if (score(m_ways[c]) > score(m_ways[best])){
@@ -1240,10 +1245,10 @@ public:
                 turns[way]++;
                 ways.done(way, wins[way], seconds(80));
             }
-            if (turns[0] != 1 || turns[1] != 1 || turns[2] != 1 || turns[3] != 37 || turns[4] != 0){
+            if (turns[0] != 1 || turns[1] != 1 || turns[2] != 1 || turns[3] != 36 || turns[4] != 1){
                 return "The best way.";
             }
-            if (ways.text(3) != "way 4 of 5 (north at 2.11), 111 wins in 37 rounds so far"){
+            if (ways.text(3) != "way 4 of 5 (north at 2.11), 108 wins in 36 rounds so far"){
                 return ways.text(3);
             }
         }
@@ -1251,6 +1256,10 @@ public:
             //  A good way that goes wrong: others first, but it is not lost.
             StoryTrainingWays ways(make_place("", 1, 1, 2, {{{{1, 12}}, nullptr}, {{{2, 12}}, nullptr}}));
             ways.done(0, 4, seconds(80));
+            if (ways.pick() != 1){
+                return "The second way.";
+            }
+            ways.done(1, 0, seconds(80));
             if (ways.pick() != 0){
                 return "The first way.";
             }

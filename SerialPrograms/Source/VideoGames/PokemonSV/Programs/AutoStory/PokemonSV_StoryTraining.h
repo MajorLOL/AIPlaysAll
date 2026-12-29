@@ -121,8 +121,8 @@ struct StoryTrainingSettings{
 
 
 //  Which way to walk. Nobody knows where the wild Pokemon are around each Pokemon Center, so the
-//  training finds out: it tries the ways of the place and some around them, and goes on with the
-//  one that gives the most wins for its time.
+//  training finds out: it tries the ways of the place and some around them once, and goes on with
+//  the one that gives the most wins for its time.
 class StoryTrainingWays{
 public:
     explicit StoryTrainingWays(const StoryTrainingPlace& place);
