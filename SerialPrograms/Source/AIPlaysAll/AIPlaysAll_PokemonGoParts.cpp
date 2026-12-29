@@ -29,7 +29,7 @@ QString without_start(QString line){
     static const QRegularExpression picture(" ?\\((see )?debug/[^()]*\\)");
     line.remove(picture);
     for (const char* start : {
-        "battle: ", "rocket: ", "quests: ", "eggs: ", "bag clean-up: ", "bag: ", "gifts: ", "teams: ", "party: ",
+        "battle: ", "rocket: ", "quests: ", "eggs: ", "bag clean-up: ", "bag: ", "gifts: ", "teams: ", "party: ", "revive: ",
         "leagues: ", "storage: ", "scan: ", "tags: ", "shinies: "
     }){
         if (line.startsWith(QLatin1String(start))){
@@ -94,6 +94,18 @@ Result rocket_result(const QString& result, bool fought, const QStringList& line
             : "the fight was lost"};
     }
     return {Outcome::FAILED, last_reason(lines, "rocket: ")};
+}
+
+Result revive_result(int given, int left, const QStringList& lines){
+    if (left <= 0){
+        return {given > 0 ? Outcome::WORKED : Outcome::NOTHING, ""};
+    }
+    //  (Nothing in the bag to give is no failure of the bot.)
+    if (last_with(lines, {"revive: no Revive and no Max Revive in the bag"}).has_value()){
+        return {Outcome::NOTHING, ""};
+    }
+    static const QRegularExpression who("CP [0-9]+(, [0-9]+)*");
+    return {Outcome::FAILED, QString::fromStdString(last_reason(lines, "revive: ")).replace(who, "a Pokemon").toStdString()};
 }
 
 std::optional<Result> battles_result(const Flow::Run& run, const QStringList& lines){
@@ -313,6 +325,15 @@ int run_self_check(QString& log){
         check(rocket_result("failed", true, {lost, "rocket: the fight was lost, and DONE does not close its page - stopping"}).why
             == "the fight was lost, and DONE did not close its page", "Team GO Rocket: a lost fight whose page stays");
         check(rocket_result("catch", true, {}).outcome == Outcome::WORKED, "Team GO Rocket: the Shadow Pokemon to catch is a success");
+    }
+    {
+        check(revive_result(3, 0, {"revive: CP 3554 got a Max Revive (28 before, 27 now)"}).outcome == Outcome::WORKED, "Revives: all of them");
+        check(revive_result(0, 0, {"revive: CP 3536, 3289 is not in the list of the Pokemon without HP"}).outcome == Outcome::NOTHING, "Revives: nobody needs one, no failure");
+        check(revive_result(1, 2, {"revive: no Revive and no Max Revive in the bag for CP 3536, 3289"}).outcome == Outcome::NOTHING, "Revives: none left in the bag, no failure");
+        const Result two = revive_result(1, 2, {"revive: CP 3554 got a Max Revive (30 before, 29 now)",
+            "revive: CP 3536, 3289 is not found in the list, and not all of it was read (see debug/g_revive_unread.png)"});
+        check(two.outcome == Outcome::FAILED && two.why == "a Pokemon is not found in the list, and not all of it was read", "Revives: why not, without the CP");
+        check(revive_result(0, 3, {"revive: the bag did not open", "bag: step 1"}).why == "the bag did not open", "Revives: the bag did not open");
     }
     {
         Flow::Run run;

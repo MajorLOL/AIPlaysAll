@@ -14,7 +14,8 @@
  *    the list that it opens (DONE), then USE THIS PARTY;
  *  - the list of Pokémon (CANCEL, DONE): the first one, then DONE;
  *  - SUMMARY after the fight: tapped on;
- *  - REMATCH and DONE after a lost fight: DONE, never REMATCH, and the walk ends with 'failed' once the map is there;
+ *  - REMATCH and DONE after a lost fight: DONE, never REMATCH, and the walk ends with 'failed' once the map is there.  The host is told that the party has
+ *    fainted, and which CP it had (Host::party_lost(), party_fights(): they get Revives, AIPlaysAll_PokemonGoRevive.h);
  *  - the screen before the fight: BATTLE in the lower quarter of the screen (not again after the fight); where the round X hides that word, the
  *    green button there;
  *  - after the fight the screen of the Shadow Pokémon (the screen classifier says an encounter): 'catch' (the normal bot catches it);
@@ -136,6 +137,14 @@ public:
     virtual std::optional<Lineups::Choice> best_party(const QString& who, const Lineups::Party& now){ (void)who; (void)now; return std::nullopt; }
     //  This Pokémon is not to be chosen again (it is not in the list, or it has lost too much HP).
     virtual void leave_out(const QString& name, int cp){ (void)name; (void)cp; }
+
+    //  ---- the Pokémon that a lost fight leaves without HP (AIPlaysAll_PokemonGoRevive.h)
+    //  Are they to get a Revive?  (No: the party is not read for it.)
+    virtual bool revives_party(){ return false; }
+    //  The party on the screen goes into the fight: the CP of each of the three (0: not read; told again with every tap on USE THIS PARTY).
+    virtual void party_fights(const std::array<int, 3>& cps){ (void)cps; }
+    //  The fight with that party was lost: they have fainted.  (Told once for each fight.)
+    virtual void party_lost(){}
 };
 
 

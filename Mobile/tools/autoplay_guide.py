@@ -269,7 +269,10 @@ POINTS = [
                 "Before a leader the game asks *Use your Rocket Radar?*: that gets YES, and when the question stays it "
                 "is closed and the battle is given up. "
                 "Afterwards the Shadow Pokémon is caught by the normal play. A lost fight is closed with DONE, never "
-                "REMATCH, and that stop is left alone for 30 minutes. A party that the game does not take "
+                "REMATCH, and that stop is left alone for 30 minutes. With *give the Pokémon of my party a Max Revive* on "
+                "(experimental), the bot opens the bag at the next look at the map, taps Max Revive (or Revive, when there "
+                "is no Max Revive) and then the ones that fought, by their CP, and goes back to the map. REVIVE ALL is never "
+                "tapped, and when more in the list have that CP than fought with it, none of those gets one. A party that the game does not take "
                 "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
                 "30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, "
                 "and left alone for 30 minutes when the game says so instead of opening it. When the game says so at "
@@ -279,10 +282,11 @@ POINTS = [
                 "rocket: no better party against ", "rocket: 'Use your Rocket Radar?'", "rocket: USE THIS PARTY",
                 "rocket: the fight has started",
                 "rocket: fight ended after ", "rocket: the fight was lost", "rocket: back on the map",
+                "revive: looking in the bag for a ", "revive: no Revive and no Max Revive in the bag",
                 "rocket: the party was not taken",
                 "no battles with Team GO Rocket for ", "Team Rocket - not battling"],
-        "pictures": ["g_rocket", "g_rocket_sN", "g_rocket_list"],
-        "funcs": ["rocket_battle", "choose_party", "rocket_fight"],
+        "pictures": ["g_rocket", "g_rocket_sN", "g_rocket_list", "g_revive_bag", "g_revive_list", "g_revive_unread", "g_revive_tap"],
+        "funcs": ["rocket_battle", "choose_party", "rocket_fight", "revive_fainted"],
         "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "
                 "is left alone for 30 minutes.",
     },

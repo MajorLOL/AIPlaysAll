@@ -53,14 +53,25 @@ Experimental: tried on a pretend game and on pictures of a phone, not in a real 
 3. The bot plays every line-up out against your own Pokémon and picks the three that win most. How strong a Pokémon of Team GO Rocket is, the game does not tell, so that is an estimate.
 4. When those do clearly better than the party on the screen, it searches them in the list by name and CP and puts them in. If one cannot be found, or time runs out, the party on the screen fights.
 
-For this it needs to know your Pokémon: run **Your Pokémon and teams** once, or leave *Keep the teams up to date* on. Without a scan nothing changes and the recommended party fights. A Pokémon with less than half of its HP is left out for 12 hours: the bot does not heal Pokémon.
+For this it needs to know your Pokémon: run **Your Pokémon and teams** once, or leave *Keep the teams up to date* on. Without a scan nothing changes and the recommended party fights. A Pokémon with less than half of its HP is left out for 12 hours, or until the bot gave it a Max Revive.
 
 The log says `rocket: this is ...` and `rocket: better against ...`, with the three it chose.
+
+### Revives after a lost battle
+
+Experimental: the list of the Revives was seen on a phone and three were given by hand there (29 December 2026); the bot has done it on a pretend game only. The three that lost have no HP, and the game does not heal them. With *after a lost battle, give the Pokémon of my party a Max Revive* on, the bot goes into the bag at the next look at the map and gives each of the three one Max Revive, or a Revive (half of the HP) when there is no Max Revive.
+
+- It knows them by the CP that it read before the battle, and by nothing else. It never taps *REVIVE ALL*, and it does not guess: one whose CP is not read is skipped, and after a tap of which it is not clear what it did there are no more taps in that go.
+- When more Pokémon without HP on the screen have the same CP than fought with it, none of them gets one: which of them fought is not seen.
+- Pokémon that faint in a battle that was won get none. (A battle in the GO Battle League costs no HP.)
+- It tries twice at most for each lost battle. It also uses them when fewer are left than the number under *What a clean-up keeps*. With 0 there a clean-up throws them away, and there are none to give.
+
+The log says `revive: CP ... got a Max Revive (30 before, 29 now)`, or why not. Switch the option off to keep your Revives.
 
 ## The options
 
 - **The battles** (*GO Battle League* to *Give up a battle that is lost*): off by default. They need *Every Pokémon GO app*, because they come at the start of a run.
-- **What to do** (the two of *Team GO Rocket*, *Spin PokéStops*, *Catch wild Pokémon*, *GO Pass*, and the gifts): at least one must be on.
+- **What to do** (*Team GO Rocket at a PokéStop*, *Spin PokéStops*, *Catch wild Pokémon*, *GO Pass*, and the gifts): at least one must be on. The other two of *Team GO Rocket* say who battles, and what happens after a lost battle.
 - **Catching** (*Throw* to *My buddy walks along*): how it throws. *My buddy walks along* keeps it from tapping your buddy again and again.
 - **The run** (*Every Pokémon GO app* to *Keep the teams up to date*): when it plays and for how long, all apps together. *Begin a run right away* starts now instead of at the daily start.
 - **The bag** (*Clean up a full bag* and *What a clean-up keeps*): how many of each item stay. 0 throws all of that item away, 9999 keeps all of it. Items that are not in the list are never thrown away.
@@ -79,6 +90,7 @@ All options, as the program shows them, with their defaults:
 | Give up a battle that is lost (when the last Pokémon cannot win any more) | on |
 | Team GO Rocket at a PokéStop: go there first, before catching, and battle it (the Shadow Pokémon is caught afterwards) | off |
 | Team GO Rocket: choose the best three of my own Pokémon against each Grunt or leader, from their line-ups on LeekDuck (needs a scan of my Pokémon; without one the recommended party fights) | on |
+| Team GO Rocket: after a lost battle, give the Pokémon of my party a Max Revive from the bag, or a Revive when there is none | on |
 | Spin PokéStops | on |
 | Catch wild Pokémon | on |
 | GO Pass: claim the rewards when the quest button on the map turns gold | off |
