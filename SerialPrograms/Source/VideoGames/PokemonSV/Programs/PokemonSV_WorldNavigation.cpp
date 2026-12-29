@@ -1063,6 +1063,11 @@ void run_battle_press_A(
         case CallbackEnum::BATTLE: // battle
             stream.log("Detected battle menu.");
             consecutive_move_select = 0;
+            //  AIPlaysAll: a battle that starts while the player walks can have the cursor on another
+            //  line, because of the stick. A would open the list of your Pokemon, as if yours fainted.
+            if (battle.detect_slot(stream.video().snapshot()) > 0){
+                battle.move_to_slot(stream, context, 0);
+            }
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             break;
         case CallbackEnum::MOVE_SELECT:

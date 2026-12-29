@@ -774,7 +774,7 @@ size_t feed_candies_to_lead(
         feed_from_menu(info, stream, context, language, until_level, rare_candies, given);
     }catch (OperationFailedException& e){
         stream.log("Giving candies stopped. " + e.message(), COLOR_RED);
-        //  On a Switch the program does not recognize the bag, and nobody has a picture of it.
+        //  Giving a candy was not seen on a Switch yet: a picture shows what went wrong.
         dump_image(stream.logger(), info, stream.video(), "GivingCandiesStopped");
     }catch (UserSetupError& e){
         stream.log("Giving candies stopped. " + e.message(), COLOR_RED);
@@ -897,6 +897,46 @@ public:
 };
 
 
+//  The bars of the bag in the colors they had on a Switch, with a dark tower behind the right end of
+//  the top one. The game shines through.
+class Test_BagBars : public UnitTest{
+public:
+    Test_BagBars()
+        : UnitTest("PokemonSV::StoryLead - the bag with a tower behind it")
+    {
+        m_memory += MAX_TEST_IMAGE_RGB32_BYTES;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint32_t TOWER = 0xff092445;
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff0d2b52, 0xff0d2b52), true, "plain");
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff0e2d51, TOWER), true, "tower");
+        //  As light as it gets: something white behind it.
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff1c3a5f, TOWER), true, "tower and a white wall");
+        //  The gray of the jobs of the Item Printer.
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff2e3c51, 0xff263448), false, "gray");
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff0d2b52, 0xff906030), false, "half a bar");
+        return true;
+    }
+
+private:
+    static bool is_bag(uint32_t bar, uint32_t behind){
+        ImageRGB32 bag(1920, 1080);
+        bag.fill(0xff101820);
+        auto fill = [&](size_t x0, size_t x1, size_t y0, size_t y1, uint32_t color){
+            for (size_t y = y0; y < y1; y++){
+                for (size_t x = x0; x < x1; x++){
+                    bag.pixel(x, y) = color;
+                }
+            }
+        };
+        fill(0, 1920, 90, 156, bar);
+        fill(1386, 1450, 90, 156, behind);
+        fill(0, 1920, 1010, 1080, 0xff9317ec);
+        return BagDetector().detect(bag);
+    }
+};
+
+
 class Test_ChooseCandy : public UnitTest{
 public:
     Test_ChooseCandy()
@@ -945,6 +985,7 @@ public:
 
 void add_tests_StoryLead(UnitTestDatabase& database){
     database.add<Test_ChooseCandy>();
+    database.add<Test_BagBars>();
 
     const std::string BOXES = "PokemonSV/BoxPokemonInfoDetector/";
     const std::string EGGS = "PokemonSV/BoxPartyEggDetector/";
