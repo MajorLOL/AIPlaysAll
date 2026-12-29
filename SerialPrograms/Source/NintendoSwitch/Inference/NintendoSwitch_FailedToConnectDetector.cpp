@@ -47,6 +47,14 @@ bool FailedToConnectDetector::detect(const ImageViewRGB32& screen){
         return false;
     }
 
+    //  AIPlaysAll: the home menu behind the window has one color there. A screen of a game
+    //  with a dark part on the left ("Remember Moves" of Scarlet and Violet) has more, and
+    //  only their averages are the same.
+    constexpr double MAX_BACKGROUND_STDDEV_SUM = 30;
+    if (stats_top.stddev.sum() > MAX_BACKGROUND_STDDEV_SUM || bottom_solid.stddev.sum() > MAX_BACKGROUND_STDDEV_SUM){
+        return false;
+    }
+
     bool top_dark_grey = is_grey(stats_top, 0, 100);
     bool bottom_dark_grey = is_grey(bottom_solid, 0, 100);
     if (top_dark_grey != bottom_dark_grey){
@@ -83,12 +91,42 @@ private:
     bool m_expected;
 };
 
+//  Drawn: the black "Close" button on a background of one color, and the dark blue panel of
+//  "Remember Moves" on a light screen, which is as dark there.
+class Test_FailedToConnectDetector_GameScreen : public UnitTest{
+public:
+    Test_FailedToConnectDetector_GameScreen()
+        : UnitTest("NintendoSwitch::FailedToConnectDetector - a screen of a game")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        ImageRGB32 screen(1920, 1080);
+        auto fill = [&](size_t left, size_t top, size_t width, size_t height, uint32_t color){
+            for (size_t y = top; y < top + height; y++){
+                for (size_t x = left; x < left + width; x++){
+                    screen.pixel(x, y) = color;
+                }
+            }
+        };
+        FailedToConnectDetector detector;
+        fill(0, 0, 1920, 1080, 0xffebebeb);
+        fill(300, 690, 660, 120, 0xff141414);
+        if (!detector.detect(screen)){
+            return std::string("The window is not recognized.");
+        }
+        fill(0, 0, 1920, 1080, 0xffebebeb);
+        fill(60, 120, 930, 840, 0xff002252);
+        return !detector.detect(screen);
+    }
+};
+
 
 void add_tests_FailedToConnectDetector(UnitTestDatabase& database){
     database.add<Test_FailedToConnectDetector>("NintendoSwitch/FailedToConnectDetector/French_blackBackground_False.png", false);
     database.add<Test_FailedToConnectDetector>("NintendoSwitch/FailedToConnectDetector/French_blackBackground_True.png", true);
     database.add<Test_FailedToConnectDetector>("NintendoSwitch/FailedToConnectDetector/French_whiteBackground_False.png", false);
     database.add<Test_FailedToConnectDetector>("NintendoSwitch/FailedToConnectDetector/French_whiteBackground_True.png", true);
+    database.add<Test_FailedToConnectDetector_GameScreen>();
 }
 
 
