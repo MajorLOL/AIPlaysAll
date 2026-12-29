@@ -1862,6 +1862,11 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory_Segment_00.cpp`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The Auto Story of Scarlet and Violet starts with the game open on a menu (29 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.cpp` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp`
+
 ## Start of the Auto Story of Scarlet and Violet loads its last save first (28 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`
