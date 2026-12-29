@@ -2364,7 +2364,16 @@ bool walk_run(
         if (trainer_came(battle)){
             return false;
         }
-        if (off != 0 && (remaining == 0 || a.gap)){
+        //  The look after a stop did not tell, and there is more to go: the
+        //  rest of the run would start from a tile that is a guess.
+        //  (Pokemon Tower 5F, 29 December 2026: two trainers came on one run.
+        //  The first step to the second one was counted and not made, both
+        //  looks after the battle said "(0, 0), unclear", and the run ended a
+        //  tile short. There the way down was shut, and the next trainer had
+        //  come to stand on the tile of the route itself: no way back to it,
+        //  and it took a load of the save.)
+        const bool stop_not_known = unsure_stop && !timed_after_change && remaining > 0;
+        if (off != 0 && (remaining == 0 || a.gap || stop_not_known)){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
             //  after Zapdos: 2 tiles too far left, and the run down missed
@@ -2898,6 +2907,7 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     rt.arrived_by_warp = false;
     rt.last_leg_dark = leg.dark;
     rt.trainer_battles_before_leg = rt.trainer_battles;
+    rt.wild_before_talk = false;
 
     rt.trainer_came = false;
     rt.last_run_direction = DPAD_NONE;
@@ -3149,6 +3159,10 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             break;
         }
         story_face(rt, leg.face);
+        rt.wild_before_talk = !leg.dark && !runs.empty() && (
+            runs.back().kind == RunKind::CHECKED || runs.back().kind == RunKind::SURF_CHECKED ||
+            runs.back().kind == RunKind::CHECKED_TRAINER || runs.back().kind == RunKind::APPROACH
+        );
         break;
     }
 }
@@ -3463,6 +3477,41 @@ void face_again(StoryRuntime& rt, const std::string& what){
     pbf_press_dpad(rt.context, rt.facing, frames_to_ms(4), frames_to_ms(14));
     rt.context.wait_for_all_requests();
 }
+
+//  A wild battle that began on the last tile of the walk (or on the turn at
+//  its end) came up instead of the text. It is fought like any other on the
+//  way. The turn was lost in it: once more. (Pokemon Mansion, 29 December
+//  2026: a RATICATE on the last tile in front of a statue. A was pressed
+//  three times for the switch's question, then B for the overworld in front
+//  of the battle menu, and it took a load of the save.)
+void wild_battle_before_talk(StoryRuntime& rt, const std::string& what){
+    rt.console.log("A wild battle from the end of the walk, before the text at " + what + ".", COLOR_ORANGE);
+    const DpadPosition toward = rt.facing;
+    story_battle(rt, StoryBattleKind::WILD, what + " (before the text)");
+    rt.facing = DPAD_NONE;
+    if (toward != DPAD_NONE){
+        wait_for_still_screen(rt);
+        story_face(rt, toward);
+    }
+}
+
+//  How many of those one talk can have.
+constexpr int MAX_BATTLES_BEFORE_TALK = 5;
+
+//  The battle of wild_battle_before_talk(), should its black screen have been
+//  missed: its menu, with B through its texts.
+bool wild_battle_menu(StoryRuntime& rt){
+    BattleMenuWatcher battle_menu(COLOR_RED);
+    rt.context.wait_for_all_requests();
+    return run_until<ProControllerContext>(
+        rt.console, rt.context,
+        [](ProControllerContext& context){
+            pbf_mash_button(context, BUTTON_B, 5000ms);
+            pbf_wait(context, 1000ms);
+        },
+        { battle_menu }
+    ) >= 0;
+}
 }
 
 namespace{
@@ -3492,6 +3541,7 @@ bool story_talk_start(
 ){
     rt.console.log("Talking: " + what);
     int ret = -1;
+    int battles = 0;    //  wild ones, before the text
     if (patience > 0){
         //  The one to talk to walks around (the doctor of the Cinnabar Lab:
         //  one tile each way from where he starts, a step every second or
@@ -3541,6 +3591,11 @@ bool story_talk_start(
             }
             WhiteDialogWatcher dialog(COLOR_RED);
             AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+            BlackScreenWatcher battle_starting(COLOR_RED);
+            std::vector<PeriodicInferenceCallback> callbacks{dialog, battle_text};
+            if (rt.wild_before_talk && battles < MAX_BATTLES_BEFORE_TALK){
+                callbacks.emplace_back(battle_starting);
+            }
             rt.context.wait_for_all_requests();
             ret = run_until<ProControllerContext>(
                 rt.console, rt.context,
@@ -3549,10 +3604,18 @@ bool story_talk_start(
                         pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
                     }
                 },
-                { dialog, battle_text }
+                callbacks
             );
+            if (ret == 2){
+                battles++;
+                wild_battle_before_talk(rt, what);
+                //  (Not one of the tries.)
+                ret = -1;
+                attempt = -1;
+            }
         }
     }
+    rt.wild_before_talk = false;
     if (ret < 0 && may_be_gone){
         rt.console.log("No text: the item is not there (picked up before). Walking on.", COLOR_ORANGE);
         return false;
@@ -3585,6 +3648,10 @@ int talk_unstick(StoryRuntime& rt, const std::string& what){
         COLOR_ORANGE
     );
     story_save_picture(rt, "NoText-" + what);
+    if (rt.wild_before_talk && wild_battle_menu(rt)){
+        wild_battle_before_talk(rt, what);
+        return 0;
+    }
     story_back_to_overworld(rt, "no text at " + what);
     if (what == "Rock Smash" && rt.facing != DPAD_NONE){
         const DpadPosition toward = rt.facing;
@@ -3622,6 +3689,7 @@ bool story_talk_answer(
     //  spaced out so the YES/NO box is seen before an A answers it. If no
     //  text comes up at all, the player is turned again.
     int ret = -1;
+    int battles = 0;    //  wild ones, before the text
     //  The one talked to walks around (see story_talk_start()): A until it
     //  comes by, without turning again.
     const WallClock patient_until = current_time() + std::chrono::seconds(std::max(0, patience));
@@ -3652,20 +3720,34 @@ bool story_talk_answer(
                 }
                 SelectionDialogWatcher yes_no(COLOR_RED);
                 WhiteDialogWatcher text(COLOR_RED);
+                BlackScreenWatcher battle_starting(COLOR_RED);
+                std::vector<PeriodicInferenceCallback> callbacks{yes_no, text};
+                if (rt.wild_before_talk && battles < MAX_BATTLES_BEFORE_TALK){
+                    callbacks.emplace_back(battle_starting);
+                }
                 rt.context.wait_for_all_requests();
                 ret = run_until<ProControllerContext>(
                     rt.console, rt.context,
                     [](ProControllerContext& context){
                         pbf_press_button(context, BUTTON_A, 160ms, 2840ms);
                     },
-                    { yes_no, text }
+                    callbacks
                 );
+                if (ret == 2){
+                    battles++;
+                    wild_battle_before_talk(rt, what);
+                    //  (Not one of the tries.)
+                    ret = -1;
+                    attempt = -1;
+                    continue;
+                }
                 if (ret >= 0){
                     break;
                 }
             }
         }
     }
+    rt.wild_before_talk = false;
     const bool text_seen = ret == 1;
     if (ret == 1){
         //  The text is up: on to the question, the A presses still spaced

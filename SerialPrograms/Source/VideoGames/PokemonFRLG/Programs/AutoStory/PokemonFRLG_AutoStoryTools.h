@@ -141,6 +141,10 @@ struct StoryRuntime{
     //  battles before it.
     bool last_leg_dark = false;
     uint64_t trainer_battles_before_leg = 0;
+    //  The last leg walked ended where wild Pokemon are, turned toward what
+    //  is talked to next: a battle from its last tile only shows after the
+    //  walk (not known on a dark map, where the screen is black anyway).
+    bool wild_before_talk = false;
 
     //  The last walked leg ended early: the trainer it went to talk to saw
     //  the player and came, and the battle is over.
