@@ -160,7 +160,8 @@ enum class StepType : uint8_t{
                         //  first League, 1 after a legendary Pokemon, 2 after a room of the
                         //  League again, 3 the same before the Champion; p1 = 1: with the
                         //  option "Short story" then a MAX ELIXIR for the lead, if there is one
-    USE_ITEM,           //  use an item on party slot p0; text = a word of its description
+    USE_ITEM,           //  use an item on party slot p0; text = a word of its description;
+                        //  p1 = 1: give it to hold; p1 = 2: go on when the bag has none
     TEAM,               //  p0 = 1: trainer battles are fought by the whole team from now on
     RESET,              //  The Hall of Fame: A now and then for p0 ms (the game saves on
                         //  its own, the credits, the title screen), then load the save;

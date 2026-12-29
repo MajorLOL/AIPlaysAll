@@ -1277,6 +1277,8 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
         Json ui = obj({{"type", "USE_ITEM"}, {"label", label_or(step, "Use item")}, {"p0", at(*u, "slot")}, {"text", at(*u, "words")}});
         if (truthy(*u, "give")){
             ui["p1"] = 1;
+        }else if (truthy(*u, "if_there")){
+            ui["p1"] = 2;
         }
         out.push_back(ui);
         return true;

@@ -7319,8 +7319,8 @@ int check_place(Logger& logger){
 
 
 //  Where the FRLG AutoStory runs from wild battles to keep the lead's HP for the
-//  trainers ahead: Mt. Moon with BULBASAUR and SQUIRTLE, and up to a battle that
-//  was lost.
+//  trainers ahead: Viridian Forest and Mt. Moon with BULBASAUR and SQUIRTLE, and
+//  up to a battle that was lost.
 int check_spare_hp(Logger& logger){
     using namespace NintendoSwitch::PokemonFRLG;
     int checks = 0;
@@ -7345,19 +7345,20 @@ int check_spare_hp(Logger& logger){
     }){
         const std::string starter = story.starter;
         const StoryScript& script = story.script;
-        bool found = false;
+        int found = 0;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
-            const bool mt_moon = std::string(segment.id) == "C2_02_MT_MOON";
-            found |= mt_moon;
-            //  Up to the last trainer in Mt. Moon, and nowhere else.
+            const bool way = std::string(segment.id) == "C1_03_VIRIDIAN_FOREST" ||
+                std::string(segment.id) == "C2_02_MT_MOON";
+            found += way ? 1 : 0;
+            //  Up to the last trainer in there, and nowhere else.
             size_t last = (size_t)-1;
-            for (size_t k = 0; mt_moon && story.hard && k < segment.step_count; k++){
+            for (size_t k = 0; way && story.hard && k < segment.step_count; k++){
                 if (script.step(segment, k).type == StepType::BATTLE){
                     last = k;
                 }
             }
-            check(!mt_moon || !story.hard || last != (size_t)-1, starter + ": there are trainers in Mt. Moon");
+            check(!way || !story.hard || last != (size_t)-1, starter + ": there are trainers in " + segment.id);
             for (size_t k = 0; k < segment.step_count; k++){
                 const bool expected = last != (size_t)-1 && k <= last;
                 check(
@@ -7368,17 +7369,18 @@ int check_spare_hp(Logger& logger){
                 //  are run from all the way.
                 check(
                     !expected || script.step(segment, k).type != StepType::HEAL,
-                    starter + ": healed in Mt. Moon, step " + std::to_string(k + 1)
+                    starter + ": healed in " + segment.id + ", step " + std::to_string(k + 1)
                 );
             }
         }
-        check(found, starter + ": the story goes through Mt. Moon");
+        check(found == 2, starter + ": the story goes through Viridian Forest and Mt. Moon");
 
         //  Three POTIONs of the Mart in Pewter City (its second item), after
         //  BROCK and before the first trainers on the way to Mt. Moon, and
         //  three SUPER POTIONs of the one in Cerulean City (its second item
         //  too) before the rival there and of the one in Vermilion City (the
-        //  same) for Rock Tunnel.
+        //  same) for Rock Tunnel. Bulbasaur and Squirtle also buy three there
+        //  for the rival on the S.S. Anne.
         std::string potions;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
@@ -7395,7 +7397,8 @@ int check_spare_hp(Logger& logger){
         }
         check(
             potions ==
-                "C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;"
+                std::string("C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;") +
+                (starter == "CHARMANDER" ? "" : "C3_02_SS_ANNE BuySuperPotionsForSSAnne 1 3;") +
                 "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;",
             starter + ": the POTIONs for Mt. Moon, the rival and Rock Tunnel: " + potions
         );

@@ -147,10 +147,24 @@ Json CHAPTER1(){
         obj({
             {"id", "C1_03_VIRIDIAN_FOREST"}, {"chapter", 1},
             {"title", "Through Viridian Forest to Pewter City"},
-            {"steps", {
+            //  SQUIRTLE, trained to level 8 only (it needs more for BROCK, but
+            //  not for this): the Bug Catcher at the end has a WEEDLE of level
+            //  9 with POISON STING, and the poison goes on over the 60 steps
+            //  to the Pokemon Center. In a simulation (20,000 times) it does
+            //  not get there in 44 of 100 tries, in 20 with two POTIONs (used
+            //  in the battle) and in less than 1 with an ANTIDOTE after it as
+            //  well. In the game itself, in the emulator, 6 of 12 tries
+            //  failed without them (29 December 2026). BULBASAUR (less than 1)
+            //  and CHARMANDER do not need them. 700 of the 2856 it has.
+            {"steps", L(only({"SQUIRTLE"},
+                    buy("MAP_VIRIDIAN_CITY_MART", {2, 3}, 1, 2, "BuyPotionsForTheForest")
+                    + buy("MAP_VIRIDIAN_CITY_MART", {2, 3}, 2, 1, "BuyAntidote")
+                    //  Two tiles past the Bug Catcher at (7,22).
+                    + L(go("MAP_VIRIDIAN_FOREST", {{5, 20}}, "PastTheLastBugCatcher"),
+                        use_item("poison", 1, "ANTIDOTE after the last Bug Catcher", true))
+                ),
                 heal(PC("PEWTER"), "ViridianToPewterPC"),
-                save(),
-            }},
+                save())},
         }),
         obj({
             {"id", "C1_04_GRIND_BROCK"}, {"chapter", 1},
