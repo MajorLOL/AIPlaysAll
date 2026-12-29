@@ -1006,7 +1006,7 @@ int watch_tests(std::string& report){
     public:
         std::vector<uint64_t> stopped;
         virtual std::vector<Program> programs() override{
-            return {Program{7, "AutoStory", "running", {11, 12}}};
+            return {Program{7, "Auto Story", "running", {11, 12}}};
         }
         virtual QByteArray picture(uint64_t console) override{
             return console == 11 ? QByteArray("\xff\xd8 jpeg") : QByteArray();
@@ -1035,7 +1035,7 @@ int watch_tests(std::string& report){
             return "";
         }
         virtual std::vector<Game> catalog() override{
-            return {Game{"Pokemon FRLG", {"AutoStory", "Shiny Hunt"}}};
+            return {Game{"Pokemon FRLG", {"Auto Story", "Shiny Hunt"}}};
         }
         virtual std::string open(const std::string& game, const std::string& program) override{
             if (game != "Pokemon FRLG"){
@@ -1099,7 +1099,7 @@ int watch_tests(std::string& report){
         WatchResponse programs = watch_response(make("GET", "/api/programs", {}), source);
         const QJsonArray list = QJsonDocument::fromJson(programs.body).array();
         if (programs.status != 200 || list.size() != 1 ||
-            list[0].toObject()["name"].toString() != "AutoStory" ||
+            list[0].toObject()["name"].toString() != "Auto Story" ||
             list[0].toObject()["consoles"].toArray().size() != 2 ||
             list[0].toObject()["id"].toString() != "7"
         ){
@@ -1140,14 +1140,14 @@ int watch_tests(std::string& report){
         }
         const QJsonArray catalog = QJsonDocument::fromJson(watch_response(make("GET", "/api/catalog", {}), source).body).array();
         if (catalog.size() != 1 || catalog[0].toObject()["name"].toString() != "Pokemon FRLG" ||
-            catalog[0].toObject()["programs"].toArray() != QJsonArray{"AutoStory", "Shiny Hunt"}
+            catalog[0].toObject()["programs"].toArray() != QJsonArray{"Auto Story", "Shiny Hunt"}
         ){
             fail("the list of games and programs is wrong");
         }
-        if (watch_response(make("GET", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "AutoStory"}}), source).status != 405 ||
+        if (watch_response(make("GET", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "Auto Story"}}), source).status != 405 ||
             watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}}), source).status != 400 ||
-            watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "AutoStory"}}), source).status != 200 ||
-            watch_response(make("POST", "/api/open", {{"game", "Pokemon XY"}, {"program", "AutoStory"}}), source).status != 409 ||
+            watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "Auto Story"}}), source).status != 200 ||
+            watch_response(make("POST", "/api/open", {{"game", "Pokemon XY"}, {"program", "Auto Story"}}), source).status != 409 ||
             source.opened != std::vector<std::string>{"Pokemon FRLG/AutoStory"}
         ){
             fail("Open does not open the program it was asked for, or opens with a GET");

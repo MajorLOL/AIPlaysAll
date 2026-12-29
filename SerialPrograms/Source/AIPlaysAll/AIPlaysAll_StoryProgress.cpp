@@ -536,7 +536,7 @@ std::string story_progress_test_failures(){
     {
         StoryProgress progress;
         progress.running = true;
-        progress.game = "Pokemon FireRed: AutoStory";
+        progress.game = "Pokemon FireRed: Auto Story";
         progress.chapter = 1;
         progress.part = "Defeat Brock (Boulder Badge)";
         progress.part_id = "C1_05_BROCK";

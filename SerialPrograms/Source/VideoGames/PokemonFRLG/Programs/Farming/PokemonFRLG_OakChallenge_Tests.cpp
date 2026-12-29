@@ -807,7 +807,7 @@ public:
             };
             const std::string way = of(script, {brock().gym_segment});
             check(std::count(way.begin(), way.end(), '\n') > 15, "the way to Brock has its steps");
-            check(way == of(autostory_routes(), {"C1_03_VIRIDIAN_FOREST", "C1_05_BROCK"}), "the way to Brock is the AutoStory's");
+            check(way == of(autostory_routes(), {"C1_03_VIRIDIAN_FOREST", "C1_05_BROCK"}), "the way to Brock is the Auto Story's");
             int brocks = 0;
             int saves_after = 0;
             for (size_t s = 0; s < script.segment_count; s++){
@@ -832,7 +832,7 @@ public:
                     story.leg_start(story.leg(step.leg)) == "Pewter City Pokemon Center 1F (7, 4)";
             }
         }
-        check(after_brock, "the AutoStory goes on after Brock from the nurse of Pewter City");
+        check(after_brock, "the Auto Story goes on after Brock from the nurse of Pewter City");
         for (size_t s = 0; s < story.segment_count; s++){
             if (std::string(story.segments[s].id) != "C1_03_VIRIDIAN_FOREST"){
                 continue;
@@ -841,12 +841,12 @@ public:
             for (size_t k = 0; k < story.segments[s].step_count; k++){
                 const StoryStep& step = story.step(story.segments[s], k);
                 if (step.type == StepType::WALK){
-                    check.same(story.leg_start(story.leg(step.leg)), nurse, "the AutoStory goes on from");
+                    check.same(story.leg_start(story.leg(step.leg)), nurse, "the Auto Story goes on from");
                     return check.result();
                 }
             }
         }
-        check(false, "the AutoStory has no segment C1_03_VIRIDIAN_FOREST");
+        check(false, "the Auto Story has no segment C1_03_VIRIDIAN_FOREST");
         return check.result();
     }
 };

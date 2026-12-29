@@ -40,7 +40,7 @@ poke-ball
 # An example of a key, not a text.
 sk-ant-...
 #
-# A developer option of upstream's SV AutoStory.
+# A developer option of upstream's SV Auto Story.
 --FORWARD_TICKS:
 #
 # A model's name, the example under the field of a local model.

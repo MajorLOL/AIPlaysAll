@@ -86,7 +86,7 @@ using namespace std::chrono_literals;
 AutoStory_Descriptor::AutoStory_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonFRLG:AutoStory",
-        Pokemon::STRING_POKEMON + " FRLG", "AutoStory",
+        Pokemon::STRING_POKEMON + " FRLG", "Auto Story",
         "Programs/PokemonFRLG/AutoStory.html",
         "Play the FireRed/LeafGreen story from the bedroom to the Hall of Fame and on after it "
         "(the legendary Pokemon, the Sevii Islands, 60 species for the National POKeDEX, the Ruby and the "
@@ -511,10 +511,10 @@ AutoStory::AutoStory()
     , CLAUDE_RESCUE(
         "<b>The AI rescues when stuck (experimental):</b><br>When a step of the story fails and its own "
         "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
-        "same save), the AutoStory plays from the save up to that step again, and AI Plays gets a small budget for "
+        "same save), the Auto Story plays from the save up to that step again, and AI Plays gets a small budget for "
         "that one step: the AI (with a Claude API key: Claude Haiku, "
-        "the cheapest model) looks at the screen and plays with the AutoStory's own walking, battles and text. "
-        "The program checks on the video whether the player stands where the step ends. If so, the AutoStory goes "
+        "the cheapest model) looks at the screen and plays with the Auto Story's own walking, battles and text. "
+        "The program checks on the video whether the player stands where the step ends. If so, the Auto Story goes "
         "on from there by itself; if not, the retries go on as without this. Once a step, and not for buying, "
         "training, catching and the PC boxes. Needs an AI, connected in the panel \"AI Assistant\": "
         "the pictures of the game go to it, and with an API key its service bills you for each request. With the "
@@ -3226,14 +3226,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     DeferredStopButtonOption::ResetOnExit reset_on_exit(STOP_AFTER_CURRENT);
 
     //  Which build runs (the number of the Windows build, see Globals.cpp).
-    env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG AutoStory)", COLOR_BLUE);
+    env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG Auto Story)", COLOR_BLUE);
     if (MEMORY_TEST_MINUTES > 0){
         story_memory_test(env.console, context, MEMORY_TEST_MINUTES);
         return;
     }
     //  The resets back to the save and the option "Retries", next to "Copy
     //  for Claude" on the programs page (AIPlaysAll_StoryProgress.h).
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)(uint16_t)RETRIES);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)(uint16_t)RETRIES);
 
     //  Where the time of the run goes: said at the end of the run, and when
     //  the run ends any other way (a stop, an error).
@@ -3693,7 +3693,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }catch (...){}
     });
     //  AIPlaysAll: a shiny goes to Discord with its picture (tag Showcase).
-    story_shiny_messages(rt, env, NOTIFICATION_SHINY, "AutoStory");
+    story_shiny_messages(rt, env, NOTIFICATION_SHINY, "Auto Story");
     rt.x_items = X_ITEMS;
     //  The short story does not keep it: Venusaur needs all four moves for the
     //  League. Simulated, it is won without a loss 12 times in 100 with SWEET
@@ -4403,7 +4403,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     auto start_twitch = [&]{
         twitch = std::make_unique<AIPlaysAll::Twitch::Stream>(
             env.logger(), AIPlaysAll::Twitch::global_twitch_settings(),
-            std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
+            std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": Auto Story"
         );
         //  The shiny alarm: the chat decides whether a shiny is caught.
         AIPlaysAll::Twitch::Stream* stream = twitch.get();
@@ -4434,7 +4434,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  the badges. Without the chat the overlay is served for that alone.
     const StoryBadges badges = story_badges(script);
     AIPlaysAll::StoryProgressScope progress_scope(
-        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory",
+        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": Auto Story",
         badges.names
     );
     //  The Twitch channel itself (AIPlaysAll_TwitchChannel.h): the category
@@ -4443,7 +4443,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  with a token of the channel's own account; never waits for Twitch.
     AIPlaysAll::Twitch::ChannelActions twitch_channel(
         env.logger(),
-        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
+        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": Auto Story"
     );
     //  On mGBA the game's own memory is a second source next to the picture
     //  (AIPlaysAll_FrlgMemory.h, the reader of AI Plays): at the start of
@@ -4543,7 +4543,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 label = " (" + std::string(step.label) + ")";
             }
         }
-        std::string text = "AutoStory stopped: " + why + "\n";
+        std::string text = "Auto Story stopped: " + why + "\n";
         text += "    Failure: " + failure + "\n";
         text += "    Tries from the last save: " + std::to_string(failures) +
             (same_failures > 1 ? ", the same failure the last " + std::to_string(same_failures) + " times" : std::string()) + "\n";
@@ -4714,7 +4714,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             ? given_place
             : story_where_for_claude(script, script.segments[current_segment], rt.step_index);
         env.log(
-            "Twitch: the chat's detour starts right here (" + where + "): the AutoStory pauses, and the player is "
+            "Twitch: the chat's detour starts right here (" + where + "): the Auto Story pauses, and the player is "
             "brought back to this tile afterwards.",
             COLOR_PURPLE
         );
@@ -4729,7 +4729,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         twitch->returning(deviation.note);
         if (!deviation.played || deviation.untouched){
-            env.log("Twitch: back to the path. Nothing was pressed in the detour: the AutoStory goes on from here.", COLOR_BLUE);
+            env.log("Twitch: back to the path. Nothing was pressed in the detour: the Auto Story goes on from here.", COLOR_BLUE);
             twitch->deviation_ended();
             return true;
         }
@@ -4765,7 +4765,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             twitch->deviation_ended();
             throw StoryDetourBackToSave{};
         }
-        env.log("Twitch: back where the detour started (" + where + "): the AutoStory goes on from here.", COLOR_BLUE);
+        env.log("Twitch: back where the detour started (" + where + "): the Auto Story goes on from here.", COLOR_BLUE);
         twitch->deviation_ended();
         return true;
     };

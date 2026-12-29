@@ -520,7 +520,7 @@ TwitchStreamOption::TwitchStreamOption()
         "The AI only gets the game's buttons, and may not save."
     )
     , CHAT_DETOURS(
-        "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory "
+        "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the Auto Story "
         "of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.",
         LockMode::LOCK_WHILE_RUNNING,
         false
@@ -632,7 +632,7 @@ TwitchStreamOption::TwitchStreamOption()
         false,
         "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> "
         "and one of them is played at once, without a vote. Empty: the box of FireRed and LeafGreen, with "
-        "detours for each part of the story. An idea that starts with a chapter of the AutoStory (<b>C2:</b> "
+        "detours for each part of the story. An idea that starts with a chapter of the Auto Story (<b>C2:</b> "
         "catch a Zubat) is only drawn in that chapter.",
         LockMode::LOCK_WHILE_RUNNING,
         "",

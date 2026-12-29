@@ -53,7 +53,7 @@ LevelTrainer_Descriptor::LevelTrainer_Descriptor()
         Pokemon::STRING_POKEMON + " RSE", "Level Trainer",
         "",
         "Train the first Pokémon of the party to a level, in the grass where the player stands or at one of the "
-        "AutoStory's training places, healing on the way.",
+        "Auto Story's training places, healing on the way.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -111,7 +111,7 @@ LevelTrainer::LevelTrainer()
         Game::EMERALD
     )
     , PLACE(
-        "<b>Where to train:</b><br>The training places are those of the Emerald AutoStory, with its walks from the "
+        "<b>Where to train:</b><br>The training places are those of the Emerald Auto Story, with its walks from the "
         "nurse to the grass and back. Ruby and Sapphire have the same ones.",
         {
             {Place::HERE,           "here",         "Where the player stands (stops when HP or PP are low)"},

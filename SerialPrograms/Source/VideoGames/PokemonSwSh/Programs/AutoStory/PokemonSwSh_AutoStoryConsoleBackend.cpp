@@ -111,7 +111,7 @@ StoryScreen SwShConsoleBackend::read_screen(){
         if (c >= 3){
             throw OperationFailedException(
                 ErrorReportMode::NO_ERROR_REPORT,
-                "AutoStory: HOME of the console shows instead of the game."
+                "Auto Story: HOME of the console shows instead of the game."
             );
         }
         m_context.wait_for(250ms);
