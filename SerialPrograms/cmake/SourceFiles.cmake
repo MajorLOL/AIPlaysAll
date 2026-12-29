@@ -3602,6 +3602,26 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLGPE/PokemonLGPE_Panels.h
     Source/VideoGames/PokemonLGPE/PokemonLGPE_Settings.cpp
     Source/VideoGames/PokemonLGPE/PokemonLGPE_Settings.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryBackend.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryConsoleBackend.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryData.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryGround.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlan.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlan.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlay.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlay.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryRoute.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryRoute.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryScreens.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryScreens.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryScript.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_MadeUpGame.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_MadeUpGame.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_Tests.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_Tests.h
     Source/VideoGames/PokemonLGPE/Programs/Farming/PokemonLGPE_DailyItemFarmer.cpp
     Source/VideoGames/PokemonLGPE/Programs/Farming/PokemonLGPE_DailyItemFarmer.h
     Source/VideoGames/PokemonLGPE/Programs/PokemonLGPE_GameEntry.cpp
