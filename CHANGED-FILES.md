@@ -2107,3 +2107,11 @@ Not counted in the table above.
 - M `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryWalk.cpp` (the same steps with the screens of Ruby and Sapphire)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-species.json`
+
+## Legends: Arceus: the Auto Story (29 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.*`, `PokemonLA_AutoStoryAnswers.*`, `PokemonLA_AutoStoryBattle.*`, `PokemonLA_AutoStoryConsole.*`, `PokemonLA_AutoStoryData.*`, `PokemonLA_AutoStoryRun.*`, `PokemonLA_AutoStory_Tests.*`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.*`, `PokemonLA_RegionMapReader.*`, `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.*`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceusHands.h`, M `ClaudePlays_LegendsArceus.cpp` (its walking and battle routines, for the story too)
+- M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`, `PokemonLA_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/la-autostory.json`, `docs/LA-AUTOSTORY.md`, `.github/scripts/la_story_guide.py`

@@ -1701,6 +1701,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceusHands.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.h
@@ -3394,12 +3395,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MapWeatherAndTimeReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MapZoomLevelReader.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MapZoomLevelReader.h
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.cpp
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MMOSpriteStarSymbolDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MMOSpriteStarSymbolDetector.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_OutbreakReader.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_OutbreakReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_PokemonMapSpriteReader.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_PokemonMapSpriteReader.h
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_RegionMapReader.cpp
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_RegionMapReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_SelectedRegionDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_SelectedRegionDetector.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_ArcDetector.cpp
@@ -3420,6 +3425,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_FlagTracker.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MMOQuestionMarkDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MMOQuestionMarkDetector.h
+    Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.cpp
+    Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_QuestMarkDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_QuestMarkDetector.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_ShinySymbolDetector.cpp
@@ -3483,6 +3490,20 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/PokemonLA_TravelLocations.h
     Source/VideoGames/PokemonLA/PokemonLA_WeatherAndTime.cpp
     Source/VideoGames/PokemonLA/PokemonLA_WeatherAndTime.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryAnswers.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryAnswers.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryBattle.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryBattle.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryConsole.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryConsole.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryData.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryData.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryRun.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryRun.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory_Tests.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory_Tests.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.cpp
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_IngoBattleGrinder.cpp
