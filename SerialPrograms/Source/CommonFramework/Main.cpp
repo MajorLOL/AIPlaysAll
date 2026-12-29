@@ -67,6 +67,7 @@
 #include "AIPlaysAll/AIPlaysAll_Resume.h"
 #include "AIPlaysAll/AIPlaysAll_Rollback.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
+#include "AIPlaysAll/AIPlaysAll_SharedSettings.h"
 #include "AIPlaysAll/AIPlaysAll_Intro.h"
 #include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_RecognitionTry.h"
@@ -508,6 +509,10 @@ int run_program(int argc, char *argv[]){
     if (AIPlaysAll::is_overview_process()){
         QThread::currentThread()->setPriority(QThread::NormalPriority);
     }
+
+    //  AIPlaysAll: the look, the language and "Start with Windows" are the same
+    //  in every installation.
+    AIPlaysAll::start_shared_settings();
 
     //  The theme, before any window is made. Settings that were saved have
     //  applied it when they were read; a new installation has nothing to
