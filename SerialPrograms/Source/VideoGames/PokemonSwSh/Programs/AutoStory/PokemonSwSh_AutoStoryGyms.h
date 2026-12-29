@@ -66,7 +66,9 @@ bool cup_in_right_lane(const ImageViewRGB32& frame);
 
 
 //  From the tunnel onto the pitch and through the battle, until the player can
-//  walk again.
+//  walk again. A failure when the battle was lost, or when nothing says that it was
+//  won: the save after this step is only good with the badge.
+StoryResult confirm_story_victory(SwShStoryBackend& backend, const StoryGoal& goal_before, const char* what);
 StoryResult beat_gym_leader(SwShStoryBackend& backend, Milliseconds timeout);
 
 

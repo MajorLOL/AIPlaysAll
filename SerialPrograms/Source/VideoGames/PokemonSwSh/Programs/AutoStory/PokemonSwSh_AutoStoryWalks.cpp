@@ -99,7 +99,7 @@ public:
     AreaWatch(SwShStoryBackend& backend, const std::string& expected)
         : m_backend(backend)
         , m_expected(expected)
-        , m_knows_names(backend.knows_area_names())
+        , m_knows_names(backend.is_english())
     {}
 
     void add(const std::optional<StoryAreaBanner>& banner){

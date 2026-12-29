@@ -197,7 +197,33 @@ bool cup_in_right_lane(const ImageViewRGB32& frame){
 }
 
 
+StoryResult confirm_story_victory(SwShStoryBackend& backend, const StoryGoal& goal_before, const char* what){
+    const StoryGoal goal = look_at_story_goal(backend);
+    if (goal.shows() && goal_before.shows() && !same_story_goal(goal, goal_before)){
+        backend.log(std::format("{}: won. The game gives the next goal.", what));
+        return std::nullopt;
+    }
+    switch (backend.battle_end){
+    case StoryBattleEnd::LOST:
+        return StoryFailure{.code = "battle_lost", .detail = std::format("{}: the battle was lost", what)};
+    case StoryBattleEnd::WON:
+        backend.log(std::format("{}: won, as far as the end of the battle shows.", what));
+        return std::nullopt;
+    default:
+        break;
+    }
+    if (goal.shows() && goal_before.shows()){
+        return StoryFailure{
+            .code = "battle_not_won",
+            .detail = std::format("{}: the menu still gives the goal from before the battle, so it was not won", what)
+        };
+    }
+    backend.log(std::format("{}: nothing on the screen said who won. Going on as if it was won.", what));
+    return std::nullopt;
+}
+
 StoryResult beat_gym_leader(SwShStoryBackend& backend, Milliseconds timeout){
+    const StoryGoal goal_before = look_at_story_goal(backend);
     const StoryResult stopped = walk_story(backend, StoryWalk{.legs = {{NORTH, ONTO_THE_PITCH}}, .stall_check = false});
     //  The scene takes over during the walk. It can be at a text or a fade at
     //  the end of it, which is as good.
@@ -210,9 +236,11 @@ StoryResult beat_gym_leader(SwShStoryBackend& backend, Milliseconds timeout){
     if (StoryResult failure = mash_story(backend, StoryMash{.until_battle = true, .timeout = timeout})){
         return failure;
     }
-    return mash_story(backend, StoryMash{
+    const StoryResult failure = mash_story(backend, StoryMash{
+        .may_lose = true,
         .timeout = std::chrono::duration_cast<Milliseconds>(deadline - backend.now())
     });
+    return failure ? failure : confirm_story_victory(backend, goal_before, "Gym Leader");
 }
 
 

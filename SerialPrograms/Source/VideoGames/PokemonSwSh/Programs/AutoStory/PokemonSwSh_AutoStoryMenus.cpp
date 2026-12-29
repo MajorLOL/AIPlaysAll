@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include "PokemonSwSh_AutoStoryMenus.h"
@@ -88,6 +89,38 @@ StoryResult confirm_story_control(SwShStoryBackend& backend){
         return failure;
     }
     return close_story_menu(backend);
+}
+
+StoryGoal look_at_story_goal(SwShStoryBackend& backend){
+    StoryGoal ret;
+    if (open_story_menu(backend)){
+        return ret;
+    }
+    //  The menu slides in.
+    backend.wait_for(2s, [&]{
+        ret = backend.read_goal();
+        return ret.shows();
+    });
+    if (close_story_menu(backend)){
+        backend.log_detail("The menu did not close after a look at the goal.");
+    }
+    if (!ret.text.empty()){
+        backend.log_detail(std::format("The goal of the story: \"{}\"", ret.text));
+    }
+    return ret;
+}
+
+StoryResult expect_new_story_goal(SwShStoryBackend& backend, const StoryGoal& before, const std::string& what){
+    const StoryGoal goal = look_at_story_goal(backend);
+    if (!goal.shows() || !before.shows()){
+        backend.log(std::format("{}: the goal in the menu is not seen, so this is not sure. Going on.", what));
+        return std::nullopt;
+    }
+    if (same_story_goal(goal, before)){
+        return StoryFailure{.code = "same_goal", .detail = std::format("{}: the menu still gives the same goal", what)};
+    }
+    backend.log_detail(std::format("{}: the game gives the next goal.", what));
+    return std::nullopt;
 }
 
 namespace{
@@ -305,6 +338,78 @@ StoryScreen press_x_to_look(SwShStoryBackend& backend, bool or_battle){
     return backend.read_screen();
 }
 
+//  Who won a battle, from what shows after its last menu: whose HP bar was empty,
+//  the prize, and what the game says to the loser. The last battle menu shows in
+//  every battle that goes on, so all of it starts over there.
+class BattleSigns{
+public:
+    bool in_battle() const{
+        return m_in_battle;
+    }
+    void on_menu(){
+        *this = BattleSigns();
+        m_in_battle = true;
+    }
+    void on_look(SwShStoryBackend& backend, const StoryScreen& screen){
+        const BattleView view = backend.read_battle();
+        m_dark |= screen.fade != StoryFade::NONE;
+        //  People speak in the white box once the battle is over. What looks like
+        //  a bar then is none.
+        m_talk |= screen.dialog == StoryDialog::WHITE;
+        if (!m_talk){
+            m_own_empty += view.own_hp == 0;
+            m_opponent_empty += view.opponent_hp == 0;
+        }
+        if (screen.dialog == StoryDialog::NONE){
+            return;
+        }
+        //  The words are only known in English, and a number alone can be the
+        //  money of the loser. Reading is slow: only when the battle can be over.
+        m_texts++;
+        constexpr size_t TEXTS_OF_A_TURN = 6;
+        if (m_lost || m_prize || !backend.is_english() ||
+            !(m_dark || m_own_empty || m_opponent_empty || m_texts > TEXTS_OF_A_TURN)
+        ){
+            return;
+        }
+        const std::string says = backend.read_text_box();
+        //  "Lv. 100" is no prize.
+        constexpr uint32_t LEAST_PRIZE = 200;
+        if (says_battle_lost(says)){
+            m_lost = true;
+        }else if (parse_battle_money(says).value_or(0) >= LEAST_PRIZE){
+            m_prize = true;
+        }
+    }
+    StoryBattleEnd end() const{
+        if (!m_in_battle){
+            return StoryBattleEnd::NO_BATTLE;
+        }
+        if (m_lost){
+            return StoryBattleEnd::LOST;
+        }
+        if (m_prize){
+            return StoryBattleEnd::WON;
+        }
+        //  Poison or a recoil can empty both. And a loss makes the program go
+        //  back to its save, so one picture is not enough for it.
+        if (m_opponent_empty > 0){
+            return m_own_empty == 0 ? StoryBattleEnd::WON : StoryBattleEnd::UNCLEAR;
+        }
+        return m_own_empty >= 2 ? StoryBattleEnd::LOST : StoryBattleEnd::UNCLEAR;
+    }
+
+private:
+    bool m_in_battle = false;
+    bool m_dark = false;
+    bool m_talk = false;
+    bool m_lost = false;
+    bool m_prize = false;
+    size_t m_own_empty = 0;
+    size_t m_opponent_empty = 0;
+    size_t m_texts = 0;
+};
+
 class StoryMasher{
 public:
     StoryMasher(SwShStoryBackend& backend, const StoryMash& mash)
@@ -314,6 +419,7 @@ public:
     {}
 
     StoryResult run(){
+        m_backend.battle_end = StoryBattleEnd::NO_BATTLE;
         const WallClock deadline = m_backend.now() + m_mash.timeout;
         while (true){
             const StoryScreen screen = m_backend.read_screen();
@@ -326,10 +432,14 @@ public:
                     .detail = std::format("the player could not walk after {} s", m_mash.timeout.count() / 1000)
                 };
             }
+            if (m_signs.in_battle() && !screen.battle_slot){
+                m_signs.on_look(m_backend, screen);
+            }
             if (screen.battle_slot){
                 if (m_mash.until_battle){
                     return std::nullopt;
                 }
+                m_signs.on_menu();
                 on_battle_menu(*screen.battle_slot);
             }else if (screen.dialog_or_fade()){
                 m_backend.tap(m_button, MASH_RELEASE);
@@ -357,7 +467,14 @@ public:
 
 private:
     StoryResult in_control(){
+        m_backend.battle_end = m_signs.end();
         StoryResult failure = close_story_menu(m_backend);
+        if (!failure && m_backend.battle_end == StoryBattleEnd::LOST){
+            m_backend.log("Battle: lost.");
+            if (!m_mash.may_lose){
+                return StoryFailure{.code = "battle_lost", .detail = "the battle was lost"};
+            }
+        }
         if (!failure && m_mash.until_battle){
             return StoryFailure{.code = "battle_not_started", .detail = "the player could walk again before a battle menu showed"};
         }
@@ -459,6 +576,7 @@ private:
     SwShStoryBackend& m_backend;
     const StoryMash& m_mash;
     const Button m_button;
+    BattleSigns m_signs;
 
     //  Looks in a row with nothing known on the screen.
     size_t m_quiet = 0;
