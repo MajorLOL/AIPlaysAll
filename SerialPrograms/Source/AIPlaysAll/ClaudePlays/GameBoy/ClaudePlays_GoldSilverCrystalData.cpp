@@ -79,6 +79,7 @@ const AddressRow ADDRESSES[] = {
     {"wKantoBadges", &Addresses::wKantoBadges, 0xd57d, 0xd858},
     {"wPokedexCaught", &Addresses::wPokedexCaught, 0xdbe4, 0xde99},
     {"wEventFlags", &Addresses::wEventFlags, 0xd7b7, 0xda72},
+    {"wOptions", &Addresses::wOptions, 0xd199, 0xcfcc},
     {"wPokegearFlags", &Addresses::wPokegearFlags, 0xd67c, 0xd957},
     {"wStatusFlags", &Addresses::wStatusFlags, 0xd571, 0xd84c},
     {"wStatusFlags2", &Addresses::wStatusFlags2, 0xd572, 0xd84d},

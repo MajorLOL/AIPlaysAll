@@ -53,6 +53,9 @@ std::unique_ptr<GameExpert> make_red_blue_yellow_expert(GameBus& bus, const Cart
 namespace RedBlueYellow{
 
 
+//  Which of the English editions it is. False: none of them.
+bool find_edition(GameBus& bus, const CartridgeHeader& header, Edition& edition);
+
 //  A letter of the game's own set, as text ("POKe" for its one sign of that).
 std::string letter_text(uint8_t letter);
 //  A name in the memory, up to its end sign.
@@ -234,6 +237,9 @@ public:
     bool biking();
     //  The player can walk: no battle, no text, no scene, no step half done.
     bool free_to_walk();
+    //  The map that the game is on is also the one it has loaded (not for half a
+    //  second after a door).
+    bool map_loaded();
     //  A box, a menu or a screen of its own lies over the map.
     bool window_open();
     //  0: none, 1: with a wild Pokemon, 2: with a trainer
@@ -338,6 +344,9 @@ public:
         const std::vector<Tile>& blocked, bool people_move, bool through_walls,
         const std::function<bool(const MapData&, Tile)>& is_there
     );
+    //  The ways do not leave the map: whoever comes back finds its boulders at
+    //  their first places.
+    void stay_here(bool on){ m_stay = on; }
     //  Beside a place, or across a counter from it: whether the player can talk
     //  to what is on it from here, and which way he has to look.
     static bool can_face(const MapData& map, Tile from, Tile place, Step& step);
@@ -348,10 +357,24 @@ private:
     std::map<uint8_t, std::unique_ptr<MapData>> m_maps;
     //  From which outside map one comes into each of the others.
     std::map<uint8_t, uint8_t> m_outside;
+    //  Places of maps the player was on that a script had closed, though they
+    //  are open in the cartridge (the doors of the Rocket Hideout); true: the
+    //  CARD KEY opens it.
+    std::map<uint8_t, std::map<int, bool>> m_closed;
+    std::vector<uint8_t> m_compared;
     int m_readable = -1;
+    bool m_stay = false;
 
     std::unique_ptr<MapData> read_map(uint8_t number);
     bool lead_where(const MapData& map, const Exit& exit, uint8_t& number) const;
+    void remember_doors();
+    //  "remember": what is in m_closed counts; false afterwards when none of it
+    //  was in the way.
+    Route search(
+        Tile from, bool surfing, const Abilities& abilities,
+        const std::vector<Tile>& blocked, bool people_move, bool through_walls, bool& remember,
+        const std::function<bool(const MapData&, Tile)>& is_there
+    );
 };
 
 
@@ -428,6 +451,7 @@ private:
     //  Moves it there and presses A; true: something came of it.
     bool pick(int entry);
     bool pick(const std::string& word);
+    std::vector<std::string> m_answered;        //  The entries of the last one
     bool press_and_see(const std::string& button);
     //  Closes every menu; true: the player can walk.
     bool close_menus();
@@ -470,11 +494,16 @@ private:
         Kind kind = Kind::NONE;
         Tile tile;
         int person = 0;
+        //  MAP: any of these. TILE, FACE and PERSON: on this one (none: where the
+        //  player is).
         std::vector<uint8_t> maps;
         std::string name;
         std::string problem;
     };
     Target find_target(const ToolInput& input, const std::string& key);
+    //  The same by numbers ("map_number", "person_number", "x" and "y"), for a
+    //  program: also on another map (GameBoyStory/).
+    Target target_by_number(const ToolInput& input);
     Arrival go_to(const Target& target);
     PlayResult arrival_result(Arrival arrival, const std::string& where);
     std::string place_now();
@@ -514,6 +543,7 @@ private:
     uint8_t find_item(const std::string& words, bool in_bag);
     //  In a list with numbers: picks "count" of them.
     bool set_quantity(int count);
+    bool answer_quantity(int count);
     PlayResult use_item(uint8_t item, const std::string& on, const std::string& forget);
     //  After a TM or an item was put to use on a Pokemon: answers the
     //  questions about a move that has to go.

@@ -159,6 +159,10 @@ bool Screen::has_text_box() const{
     }
     return at(8, 13) != 0x7c && at(4, 13) != 0x7c && at(2, 13) != 0x7c;
 }
+bool Screen::has_dial() const{
+    const auto arrows = [this](int x, int y){ return at(x, y) == 0xef && at(x, y + 3) == 0xf5; };
+    return arrows(14, 3) || arrows(11, 7) || arrows(15, 7);
+}
 std::array<std::string, 2> Screen::box_lines() const{
     if (!has_text_box()){
         return {};
@@ -1034,8 +1038,28 @@ std::unique_ptr<MapData> World::read_map(uint16_t number){
         }
     }
 
-    //  The things on it, in entries of their own lengths.
+    //  The scripts that run when the player comes onto it: of the scenes (four
+    //  bytes each), then the ones with a kind. Kind 1 changes blocks.
+    const uint16_t scripts = small16(header, 7);
     const uint16_t bank = header[6];
+    if (scripts >= 0x4000 && scripts < 0x8000){
+        const std::vector<uint8_t> scenes_there = m_memory.rom(bank, scripts, 1);
+        const uint16_t kinds_at = (uint16_t)(scripts + 1 + (scenes_there.empty() ? 0 : scenes_there[0]) * 4);
+        const std::vector<uint8_t> kinds = m_memory.rom(bank, kinds_at, 1 + 3 * 8);
+        for (size_t c = 0; !kinds.empty() && c < std::min<size_t>(kinds[0], 8); c++){
+            const uint16_t place = small16(kinds, 2 + 3 * c);
+            if (kinds[1 + 3 * c] == 1 && place >= 0x4000 && place < 0x7f00){
+                ret->changes = m_memory.rom(bank, place, 0x100);
+                ret->changes_at = place;
+                ret->shapes_bank = shape[0];
+                ret->shapes = (uint16_t)shapes;
+                ret->before = ret->tiles;
+                break;
+            }
+        }
+    }
+
+    //  The things on it, in entries of their own lengths.
     uint16_t next = (uint16_t)(small16(header, 9) + 2);
     const auto take = [&](size_t bytes){
         std::vector<uint8_t> got = m_memory.rom(bank, next, bytes);
@@ -1087,7 +1111,55 @@ std::unique_ptr<MapData> World::read_map(uint16_t number){
         person.gone = m_memory.is_gone(person);
         ret->people.push_back(person);
     }
+    change_blocks(*ret);
     return ret;
+}
+
+//  Only the few commands that such a script is made of. At any other one it ends:
+//  what is changed so far stays.
+void World::change_blocks(MapData& map){
+    if (map.changes.empty()){
+        return;
+    }
+    map.tiles = map.before;
+    const uint8_t change = m_memory.edition() == Edition::CRYSTAL ? 0x7a : 0x79;
+    const int across = map.width + 2 * MapData::BORDER;
+    bool yes = false;
+    size_t at = 0;
+    for (int c = 0; c < 200 && at + 4 <= map.changes.size(); c++){
+        const uint8_t command = map.changes[at];
+        const uint16_t word = small16(map.changes, at + 1);
+        if (command == 0x31){
+            //  checkevent
+            yes = m_memory.flag(word);
+            at += 3;
+        }else if (command == 0x03 || command == 0x08 || command == 0x09){
+            //  sjump, iffalse, iftrue
+            if (command == 0x03 || yes == (command == 0x09)){
+                if (word < map.changes_at){
+                    return;
+                }
+                at = (size_t)(word - map.changes_at);
+            }else{
+                at += 3;
+            }
+        }else if (command == change){
+            //  changeblock: a step of the block, and its new number
+            const int x = map.changes[at + 1] & ~1;
+            const int y = map.changes[at + 2] & ~1;
+            const uint32_t place = map.shapes + (uint32_t)map.changes[at + 3] * 4;
+            const std::vector<uint8_t> tiles = place + 4 <= 0x8000 ? m_memory.rom(map.shapes_bank, (uint16_t)place, 4) : std::vector<uint8_t>();
+            for (int part = 0; part < 4 && !tiles.empty(); part++){
+                const Tile tile{x + part % 2, y + part / 2};
+                if (map.inside(tile)){
+                    map.tiles[(size_t)(tile.y + MapData::BORDER) * (size_t)across + (size_t)(tile.x + MapData::BORDER)] = tiles[(size_t)part];
+                }
+            }
+            at += 4;
+        }else{
+            return;
+        }
+    }
 }
 
 const MapData* World::map(uint16_t number){
@@ -1107,6 +1179,7 @@ void World::update(){
     m_live = MapData();
     for (const std::pair<const uint16_t, std::unique_ptr<MapData>>& one : m_maps){
         if (one.second){
+            change_blocks(*one.second);
             for (Person& person : one.second->people){
                 person.gone = m_memory.is_gone(person);
                 person.beaten = m_memory.flag(person.beaten_flag);
@@ -1141,10 +1214,12 @@ bool World::lead_where(const MapData& map, const Exit& exit, uint16_t& number, u
 }
 
 bool World::can_face(const MapData& map, Tile from, Tile place, Step& step){
+    //  A Snorlax takes four places: any of them will do.
+    const Person* const person = map.person_at(place);
     //  From below first: that is how signs and the machines on a wall want it.
     for (const Step way : {Step::UP, Step::LEFT, Step::RIGHT, Step::DOWN}){
         const Tile one = next_tile(from, way);
-        if (one == place || (next_tile(one, way) == place && is_counter(map.tile(one)))){
+        if (one == place || (person != nullptr && map.person_at(one) == person) || (next_tile(one, way) == place && is_counter(map.tile(one)))){
             step = way;
             return true;
         }
@@ -1232,7 +1307,7 @@ Route World::find(
             const bool open_now = way_through(now, here, by_itself, step);
             //  (A door that a scene opens later is a wall in the cartridge.)
             const bool lets_through = open_now || (through_walls && !now.live && now.ground(here) == Ground::WALL);
-            if (lets_through && lead_where(now, *exit, leads, there)){
+            if (lets_through && !m_stay && lead_where(now, *exit, leads, there)){
                 const MapData& other = map_of(leads);
                 Hop hop;
                 hop.way = Way::EXIT;
@@ -1266,7 +1341,7 @@ Route World::find(
             hop.step = step;
             if (!now.inside(to)){
                 const Connection& side = now.connections[(size_t)step];
-                if (!side.there){
+                if (!side.there || m_stay){
                     continue;
                 }
                 const bool upright = step == Step::UP || step == Step::DOWN;
@@ -2178,13 +2253,11 @@ PlayResult GoldSilverCrystalExpert::run(const PlayCall& call, PlayConsole& conso
 }
 
 
-std::unique_ptr<GameExpert> make_gold_silver_crystal_expert(GameBus& bus, const CartridgeHeader& header){
-    using namespace GoldSilverCrystal;
+bool GoldSilverCrystal::find_edition(GameBus& bus, const CartridgeHeader& header, Edition& edition){
     //  (The last letter of the code is the country: the French, German, Italian
     //  and Spanish editions have other addresses.)
-    Edition edition = Edition::GOLD;
     if (!header.game_boy){
-        return nullptr;
+        return false;
     }else if (header.code == "AAUE"){
         edition = Edition::GOLD;
     }else if (header.code == "AAXE"){
@@ -2192,7 +2265,7 @@ std::unique_ptr<GameExpert> make_gold_silver_crystal_expert(GameBus& bus, const 
     }else if (header.code == "BYTE"){
         edition = Edition::CRYSTAL;
     }else{
-        return nullptr;
+        return false;
     }
     //  A hack that moved things keeps the code: two places of the program tell.
     const CartridgePlaces& places = cartridge_places(edition);
@@ -2201,7 +2274,13 @@ std::unique_ptr<GameExpert> make_gold_silver_crystal_expert(GameBus& bus, const 
     const std::vector<uint8_t> delay = {0x3e, 0x01, 0xea, low(places.waits), high(places.waits)};
     const std::vector<uint8_t> loop = {0xaf, 0xea, low(places.status), high(places.status), 0xfa, low(places.status), high(places.status)};
     const std::vector<uint8_t> there = bus.read_bank(places.loop_bank, places.loop, loop.size());
-    if (bus.read(places.delay, delay.size()) != delay || (!there.empty() && there != loop)){
+    return bus.read(places.delay, delay.size()) == delay && (there.empty() || there == loop);
+}
+
+std::unique_ptr<GameExpert> make_gold_silver_crystal_expert(GameBus& bus, const CartridgeHeader& header){
+    using namespace GoldSilverCrystal;
+    Edition edition = Edition::GOLD;
+    if (!find_edition(bus, header, edition)){
         return nullptr;
     }
     return std::make_unique<GoldSilverCrystalExpert>(bus, edition);

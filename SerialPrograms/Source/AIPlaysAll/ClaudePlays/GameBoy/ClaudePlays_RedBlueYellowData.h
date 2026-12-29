@@ -305,6 +305,9 @@ bool not_level(uint8_t tileset, uint8_t standing, uint8_t ahead, bool on_water);
 bool is_way_out(Step step, uint8_t ahead);
 //  Arrow tiles that carry the player off: where to. False: none is there.
 bool carried_off(uint8_t map, Tile tile, Tile& end);
+//  A hole in the floor: whoever steps on it, or a boulder, falls to the floor
+//  below.
+bool is_hole(uint8_t map, Tile tile);
 
 
 //  What happened in the story, as the game remembers it.
