@@ -9,6 +9,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/ResourceDownload/ProgramResourceDownloadWidget.h"
 #include "CommonFramework/Panels/PanelTools.h"
+#include "AIPlaysAll/AIPlaysAll_ScreenErrors.h"
 #include "ConsoleProgramWidget.h"
 
 namespace PokemonAutomation{
@@ -76,6 +77,9 @@ void ConsoleProgramWidget::stats_update(const StatsTracker* current_stats, const
 }
 void ConsoleProgramWidget::error(const std::string& message){
     QMetaObject::invokeMethod(this, [message]{
+        if (AIPlaysAll::screen_shows_program_errors()){
+            return;
+        }
         QMessageBox box;
         box.critical(nullptr, "Error", QString::fromStdString(message));
     }, Qt::QueuedConnection);

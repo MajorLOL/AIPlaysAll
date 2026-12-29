@@ -841,7 +841,7 @@ PortUser port_user(const PortInfo& port, const std::vector<InstanceInfo>& instal
 }
 
 QString setup_board_port(){
-    if (setup_choices_off()){
+    if (setup_choices_off() || current_console_code() == "mgba"){
         return QString();
     }
     return pick_board_port(find_ports());

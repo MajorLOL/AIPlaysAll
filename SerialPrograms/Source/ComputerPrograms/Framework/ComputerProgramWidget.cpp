@@ -10,6 +10,7 @@
 #include "CommonFramework/Panels/UI/PanelElements.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/ResourceDownload/ProgramResourceDownloadWidget.h"
+#include "AIPlaysAll/AIPlaysAll_ScreenErrors.h"
 #include "ComputerProgramWidget.h"
 
 // #include <iostream>
@@ -77,6 +78,9 @@ void ComputerProgramWidget::stats_update(const StatsTracker* current_stats, cons
 }
 void ComputerProgramWidget::error(const std::string& message){
     QMetaObject::invokeMethod(this, [message]{
+        if (AIPlaysAll::screen_shows_program_errors()){
+            return;
+        }
         QMessageBox box;
         box.critical(nullptr, "Error", QString::fromStdString(message));
     }, Qt::QueuedConnection);

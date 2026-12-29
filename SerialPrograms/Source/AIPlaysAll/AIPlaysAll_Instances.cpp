@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <mutex>
 #include <cmath>
 #include <cstdlib>
@@ -20,6 +21,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -246,6 +248,35 @@ QString InstanceRegistry::folder(const QString& id) const{
     return root() + id + "/";
 }
 
+//  The console that an installation was set up for ("switch", "mobile", ...),
+//  from its own settings: one that is not open does not tell it. The file is
+//  only read again when it has changed.
+static QString console_of_settings(const QString& path){
+    struct Known{
+        QDateTime changed;
+        qint64 size = -1;
+        QString console;
+    };
+    static std::mutex lock;
+    static std::map<QString, Known> known;
+    const QFileInfo file(path);
+    if (!file.exists()){
+        return QString();
+    }
+    std::lock_guard<std::mutex> lg(lock);
+    Known& entry = known[path];
+    if (entry.size != file.size() || entry.changed != file.lastModified()){
+        entry.size = file.size();
+        entry.changed = file.lastModified();
+        QByteArray content = read_all(path);
+        if (content.startsWith("\xef\xbb\xbf")){
+            content.remove(0, 3);
+        }
+        entry.console = QJsonDocument::fromJson(content).object().value("20-GlobalSettings").toObject().value("GAME_CONSOLE").toString();
+    }
+    return entry.console;
+}
+
 InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_picture) const{
     InstanceInfo info;
     info.id = id;
@@ -269,6 +300,7 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
             info.board_port = status.value("board_port").toString();
             info.board_open = !info.board_port.isEmpty();
             info.phone_open = status.value("phone").toBool();
+            info.play = status.value("play").toObject();
         }
     }
     if (info.running){
@@ -282,6 +314,20 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
         //  Not open now: the board it used last (remember_board_port()).
         info.board_port = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
             .value(instance_setting_key_for("board_port", id.toStdString())).toString().trimmed();
+    }
+    if (info.play.value("console").toString().isEmpty()){
+        const QString console = console_of_settings((info.main ? m_scratch : where) + "UserSettings/AIPlaysAll-Settings.json");
+        if (!console.isEmpty()){
+            info.play["console"] = console;
+        }
+    }
+    if (!info.running && !g_test_run){
+        //  And the capture card it had.
+        const QString card = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+            .value(instance_setting_key_for("capture_device", id.toStdString())).toString().trimmed();
+        if (!card.isEmpty()){
+            info.play["card_last"] = card;
+        }
     }
     if (!g_test_run){
         info.phone_used = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
@@ -386,6 +432,29 @@ QString InstanceRegistry::create(qint64 now) const{
         if (!write_object(folder(id) + "installation.json", made)){
             QDir(folder(id)).removeRecursively();
             return QString();
+        }
+        //  A new console speaks the language that was chosen already, and
+        //  looks the same: its setup begins with the console.
+        QFile settings(m_scratch + "UserSettings/AIPlaysAll-Settings.json");
+        if (settings.open(QIODevice::ReadOnly)){
+            QByteArray content = settings.readAll();
+            if (content.startsWith("\xef\xbb\xbf")){
+                content.remove(0, 3);
+            }
+            const QJsonObject known = QJsonDocument::fromJson(content).object().value("20-GlobalSettings").toObject();
+            QJsonObject taken;
+            for (const char* name : {"LANGUAGE", "THEME", "KEYBOARD_CONTROLS_LAYOUT"}){
+                if (known.contains(name)){
+                    taken[name] = known.value(name);
+                }
+            }
+            if (taken.contains("LANGUAGE") && QDir().mkpath(folder(id) + "UserSettings")){
+                taken["ASK_LANGUAGE"] = false;
+                taken["PLAY_INTRO"] = false;
+                QJsonObject all;
+                all["20-GlobalSettings"] = taken;
+                write_object(folder(id) + "UserSettings/AIPlaysAll-Settings.json", all);
+            }
         }
         return id;
     }
@@ -549,6 +618,16 @@ bool write_instance_report_to(
     return fine;
 }
 
+namespace{
+QJsonObject& own_play(){
+    static QJsonObject play;
+    return play;
+}
+}
+void set_instance_play(const QJsonObject& play){
+    own_play() = play;
+}
+
 void write_instance_report(const QString& state, const QString& title, const QImage& picture, qint64 now){
     if (g_test_run){
         return;
@@ -563,7 +642,11 @@ void write_instance_report(const QString& state, const QString& title, const QIm
     }
     phone = phone_now;
     const QString folder = to_qt(instance_meta_path(shared_base_path(), current_instance()));
-    own_status().write(folder + "status.json", QJsonDocument(instance_status(0, now, state, title)).toJson(QJsonDocument::Compact));
+    QJsonObject status = instance_status(0, now, state, title);
+    if (!own_play().isEmpty()){
+        status["play"] = own_play();
+    }
+    own_status().write(folder + "status.json", QJsonDocument(status).toJson(QJsonDocument::Compact));
     if (!picture.isNull()){
         own_miniature().write(folder + "miniature.jpg", jpeg_of(picture, 80));
     }
@@ -1357,6 +1440,17 @@ int run_instances_checks(Logger& logger){
         check(registry.read("1", NOW, false).name == "Main", "(it has one)");
         check(clean_instance_name(QString(100, QChar('x'))).size() == INSTANCE_NAME_LENGTH, "a name is no longer than 40 characters");
         check(clean_instance_name("   \t ").isEmpty(), "a name of spaces is none");
+        {
+            //  One that is not open: its console is in its own settings (written with the mark of UTF-8 in front).
+            const QString settings = registry.folder("2") + "UserSettings/";
+            QDir().mkpath(settings);
+            QFile file(settings + "AIPlaysAll-Settings.json");
+            const bool written = file.open(QIODevice::WriteOnly) && file.write("\xef\xbb\xbf{\"20-GlobalSettings\": {\"GAME_CONSOLE\": \"mobile\"}}") > 0;
+            file.close();
+            check(written && registry.read("2", NOW, false).play.value("console").toString() == "mobile", "an installation that is not open tells its console from its settings");
+            check(registry.read("3", NOW, false).play.value("console").toString().isEmpty(), "and one that was never set up has none");
+            QDir(settings).removeRecursively();
+        }
         check(registry.rename("2", "   "), "an empty name is written");
         check(registry.read("2", NOW, false).name.isEmpty() && registry.read("2", NOW, false).starting, "and takes the name away (the rest stays)");
         check(!registry.rename("not a name", "X") && !registry.rename("../3", "X"), "only an installation is named, nothing else");

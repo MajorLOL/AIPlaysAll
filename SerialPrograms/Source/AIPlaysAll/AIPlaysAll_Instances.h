@@ -73,6 +73,7 @@
 #include <string>
 #include <vector>
 #include <QImage>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -190,6 +191,9 @@ struct InstanceInfo{
     //  Setup; 0: never).
     bool phone_open = false;
     qint64 phone_used = 0;
+    //  AIPlaysAll, the new look: what it plays, in more detail than "title"
+    //  ("play" in its status.json, see Canvas::play_report()).
+    QJsonObject play;
 };
 
 //  How old the numbers of usage.json may be (written every 10 s).
@@ -280,6 +284,8 @@ QStringList others_to_open(
 //  null, the miniature (it is kept as it was otherwise). Does nothing in a run
 //  of the tests. "now": 0 is the time of the clock.
 void write_instance_report(const QString& state, const QString& title, const QImage& picture, qint64 now = 0);
+//  What the next write_instance_report() tells next to that (InstanceInfo::play).
+void set_instance_play(const QJsonObject& play);
 //  The same into any folder (with "/" at the end), for a process that is "pid" (0: this one).
 bool write_instance_report_to(
     const QString& folder, qint64 pid, qint64 now,

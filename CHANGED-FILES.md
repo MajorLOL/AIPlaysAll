@@ -2121,3 +2121,14 @@ Not counted in the table above.
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceusHands.h`, M `ClaudePlays_LegendsArceus.cpp` (its walking and battle routines, for the story too)
 - M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`, `PokemonLA_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/la-autostory.json`, `docs/LA-AUTOSTORY.md`, `.github/scripts/la_story_guide.py`
+
+## The window with the cross (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ScreenErrors.h` (a program that could not start tells it on its page instead of in a window)
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Now.h`, M `ClaudePlays_Orders.cpp` (what the AI thinks and presses now, for that page)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_Host.cpp`, `AIPlaysAll_Instances.cpp`, `AIPlaysAll_Instances.h` (what an installation plays, for the other windows), `AIPlaysAll_CaptureCards.cpp`, `AIPlaysAll_Firmware.cpp`, `AIPlaysAll_SelfTest.cpp` (the interface test goes along the new pages)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--new-design-pictures <folder>`), `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/Framework/ComputerProgramWidget.cpp`, `SerialPrograms/Source/GameConsole/UI/ConsoleProgramWidget.cpp`, `MultiConsoleProgramWidget.cpp` (no loose window for an error that the page shows)
+- M `.github/workflows/aiplaysall-windows.yml` (the pages test: `--new-design-pictures`)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/newdesign.json`, M `SerialPrograms/cmake/SourceFiles.cmake`

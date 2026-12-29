@@ -519,6 +519,12 @@ struct AppActions{
     std::function<QString()> update_tip;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
+    //  The new look: the same panel, with these words in its field ("Say what
+    //  you want", a line that no program fits).
+    std::function<void(const QString& words)> ask_assistant;
+    //  The new look, link trade: the picture of the second console, as
+    //  program_picture gives that of the first.
+    std::function<QImage(double& fps, int width, QSize& full)> second_picture;
     //  Its panel was made wider or narrower with the grip at its left edge:
     //  the width in pixels, to keep (AppView::set_claude_width()).
     std::function<void(int width)> claude_width_changed;
@@ -632,9 +638,14 @@ public:
     virtual void wait(double seconds) = 0;
     virtual bool click(const QString& id) = 0;
     virtual bool has_button(const QString& id) const = 0;
+    virtual bool scroll(const QString& id, int notches) = 0;
     virtual QString page() const = 0;
     virtual QImage picture() = 0;
 };
+
+//  The new look: this room of the main window's screen ("stage", "together"),
+//  as another window of AIPlaysAll asks for it ("room stage", Main.cpp).
+void show_room(const QString& name);
 
 //  Makes the screens as the main window's own screen. Starts on the games.
 //  "test": no clock of its own (time only passes in wait()), and nothing
@@ -668,6 +679,11 @@ void release_setup_curtain();
 //  pictures go in the folder (when it is not empty). Returns the program's
 //  exit code: 0 when all is well.
 int run_setup_test(QApplication& application, const QString& screenshots_folder);
+
+//  The new look: pictures of every room with sample consoles (night, day and
+//  Dutch) in this folder. Nothing is opened: no board, no capture card, no
+//  phone. Returns the program's exit code: 0 when all is well.
+int run_new_design_pictures(QApplication& application, const QString& folder, const SetupRequest& request);
 
 //  The test of the tutorial films: each is decoded without a window, has its
 //  picture size, its sound and its length, and plays to the end. What was found
