@@ -31,6 +31,7 @@
 #include "Inference/Sounds/PokemonLA_ShinySoundDetector.h"
 #include "Programs/PokemonLA_GameSave.h"
 #include "Programs/PokemonLA_ShinyByPicture.h"
+#include "Programs/AutoStory/PokemonLA_AutoStory_Tests.h"
 #include "Programs/Farming/PokemonLA_DistortionFarmer.h"
 #include "Programs/General/PokemonLA_AdvanceSpot.h"
 #include "Programs/General/PokemonLA_ArceusFight.h"
@@ -79,6 +80,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_EnamorusReset(database);
     add_tests_HisuiRibbon(database);
     add_tests_AdvanceSpot(database);
+    add_tests_AutoStory(database);
     AIPlaysAll::LegendsArceus::add_tests_LASpawns(database);
     AIPlaysAll::LegendsArceus::add_tests_LAMemory(database);
     AIPlaysAll::LegendsArceus::add_tests_LASpawnSearch(database);
