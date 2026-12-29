@@ -365,7 +365,7 @@
  "Search all programs": "すべてのプログラムを検索",
  "No program matches.": "一致するプログラムはありません。",
  "and %1 more: type more of the name": "ほか%1件：名前の続きを入力してください",
- "<b>Keep the screen on:</b><br>Holds off the screen's sleep while the program is open. It is switched at the foot of an open program, and kept for the next start.": "<b>画面をつけたままにする：</b><br>AIPlaysAllを開いている間、画面がスリープしないようにします。プログラムを開いているときに画面の下部で切り替えられ、次回の起動時にも引き継がれます。",
+ "<b>Keep the screen on:</b><br>Holds off the screen's sleep while the program is open. It is switched at the foot of an open program, and kept for the next start. It is one setting for all your consoles.": "<b>画面をつけたままにする：</b><br>AIPlaysAllを開いている間、画面がスリープしないようにします。プログラムを開いているときに画面の下部で切り替えられ、次回の起動時にも引き継がれます。この設定はすべてのゲーム機で共通です。",
  "Check for updates": "アップデートを確認",
  "Build %1": "ビルド%1",
  "Build %1, of %2": "ビルド%1（%2）",

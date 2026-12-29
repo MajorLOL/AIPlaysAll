@@ -365,7 +365,7 @@
  "Search all programs": "搜索所有程序",
  "No program matches.": "没有符合条件的程序。",
  "and %1 more: type more of the name": "还有 %1 个：请输入更完整的名称",
- "<b>Keep the screen on:</b><br>Holds off the screen's sleep while the program is open. It is switched at the foot of an open program, and kept for the next start.": "<b>保持屏幕常亮：</b><br>程序打开期间阻止屏幕进入睡眠。可在已打开程序的底部切换，并会保留到下次启动。",
+ "<b>Keep the screen on:</b><br>Holds off the screen's sleep while the program is open. It is switched at the foot of an open program, and kept for the next start. It is one setting for all your consoles.": "<b>保持屏幕常亮：</b><br>程序打开期间阻止屏幕进入睡眠。可在已打开程序的底部切换，并会保留到下次启动。这是所有主机共用的一个设置。",
  "Check for updates": "检查更新",
  "Build %1": "版本 %1",
  "Build %1, of %2": "版本 %1（%2）",

@@ -170,6 +170,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     GlobalSettings::instance().WINDOW_SIZE->Y_POS.add_listener(*this);    
     GlobalSettings::instance().THEME->add_listener(*this);
     GlobalSettings::instance().WALLPAPER.add_listener(*this);
+    GlobalSettings::instance().KEEP_SCREEN_ON.add_listener(*this);
     SystemSleepController::instance().add_listener(*this);
     update_wallpaper();
 
@@ -322,6 +323,7 @@ MainWindow::~MainWindow(){
     GlobalSettings::instance().WINDOW_SIZE->X_POS.remove_listener(*this);
     GlobalSettings::instance().WINDOW_SIZE->Y_POS.remove_listener(*this);
     GlobalSettings::instance().THEME->remove_listener(*this);
+    GlobalSettings::instance().KEEP_SCREEN_ON.remove_listener(*this);
     GlobalSettings::instance().WALLPAPER.remove_listener(*this);
     if (m_output_window){
         global_multi_logger().remove_listener(*m_output_window);
@@ -1043,6 +1045,21 @@ void MainWindow::update_busy_text(){
 
 
 void MainWindow::on_config_value_changed(void* object){
+    //  AIPlaysAll: switched on the page with the settings, or in another
+    //  installation (AIPlaysAll_SharedSettings.h).
+    if (object == &GlobalSettings::instance().KEEP_SCREEN_ON){
+        QMetaObject::invokeMethod(this, [this]{
+            const bool on = GlobalSettings::instance().KEEP_SCREEN_ON;
+            if (on == (m_sleep_scope != nullptr)){
+                return;
+            }
+            m_sleep_scope.reset(on ? new SleepSuppressScope(SleepSuppress::SCREEN_ON) : nullptr);
+            if (m_app){
+                m_app->set_keep_on(on);
+            }
+        }, Qt::QueuedConnection);
+        return;
+    }
     if (object == &GlobalSettings::instance().WINDOW_SIZE->WIDTH || object == &GlobalSettings::instance().WINDOW_SIZE->HEIGHT){
         QMetaObject::invokeMethod(this, [this]{
             if (!m_pending_resize){
