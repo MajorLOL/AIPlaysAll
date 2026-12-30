@@ -91,8 +91,10 @@ uint8_t middle_of(std::vector<uint8_t> values){
 
 
 //  A number that ends at `right`: white on dark, or dark on the yellow of the cursor.
-//  With `label`, the dot of "Lv." or a letter must stand right before it, so that a lost first
-//  digit gives no number instead of a wrong one. -1 if there is none.
+//  With `label` it is a level, and the dot of "Lv." or a letter must stand right before a single
+//  digit, so that a lost first digit gives no number instead of a wrong one. Two digits are always
+//  the whole level: 100 without its 1 is no number. They can do without, because the picture of the
+//  Pokemon can cover the label, such as the white tail of Skeledirge. -1 if there is none.
 int read_number_at(
     Logger& logger, const ImageViewRGB32& screen,
     const ImageFloatBox& box, double right, double digit_height, int max, bool label
@@ -137,6 +139,7 @@ int read_number_at(
 
     const double end = (right - box.x) / box.width * (double)width;
     std::map<int, int> votes;
+    std::map<int, int> without_label;
     for (const double share : {0.50, 0.65, 0.40, 0.75}){
         const uint8_t threshold = (uint8_t)(background + (full - background) * share);
         ImageRGB32 gray(width, height);
@@ -151,18 +154,17 @@ int read_number_at(
 
         //  From the right side to the dot or the space before the number.
         size_t left = 0;
-        size_t last = 0;
         size_t low = height;
         size_t high = 0;
-        size_t digits = 0;
+        std::vector<const Kernels::Waterfill::WaterfillObject*> digits;
         bool whole = true;
         bool has_label = false;
         for (const auto& object : objects){
             if ((double)object.max_x > end + 12){
                 continue;
             }
-            has_label = digits > 0 && left <= object.max_x + 44 && object.height() < 84 && object.max_y < high + 16;
-            if (digits == 0 ? (double)object.max_x + 28 < end : left > object.max_x + 28){
+            has_label = !digits.empty() && left <= object.max_x + 44 && object.height() < 84 && object.max_y < high + 16;
+            if (digits.empty() ? (double)object.max_x + 28 < end : left > object.max_x + 28){
                 break;
             }
             if (object.height() < 46 || object.height() > 84 || object.width() > object.height()){
@@ -170,47 +172,74 @@ int read_number_at(
                 whole = object.height() < 20;
                 break;
             }
-            if (digits > 0 && (object.min_y > low + 10 || object.min_y + 10 < low)){
+            if (!digits.empty() && (object.min_y > low + 10 || object.min_y + 10 < low)){
                 break;
-            }
-            if (digits == 0){
-                last = object.max_x;
             }
             left = object.min_x;
             low = std::min(low, object.min_y);
             high = std::max(high, object.max_y);
-            digits++;
+            digits.emplace_back(&object);
             has_label = false;
         }
-        if (digits == 0 || digits > 3 || left < 3 || !whole || (label && !has_label)){
-            continue;
-        }
 
-        //  Black on white, with some room around it.
-        ImageRGB32 number(last - left, high - low);
-        for (size_t y = 0; y < number.height(); y++){
-            for (size_t x = 0; x < number.width(); x++){
-                const int value = text[(low + y) * width + left + x];
-                const int ink = std::clamp((value - background) * 255 / (full - background), 0, 255);
-                number.pixel(x, y) = 0xff000000 | (uint32_t)(255 - ink) * 0x010101;
+        //  The last `count` digits, read in two ways.
+        auto read_last = [&](size_t count) -> std::pair<int, int>{
+            const size_t from_x = digits[count - 1]->min_x;
+            if (from_x < 3){
+                return {-1, -1};
             }
-        }
-        const ImageRGB32 padded = pad_image(number, 24, 0xffffffff);
-        const uint32_t darkest_ink = 0xff000000;
-        const uint32_t lightest_ink = 0xff000000 | (uint32_t)(255 - 255 * share) * 0x010101;
-        const int together = OCR::read_number(logger, padded);
-        const int one_by_one = OCR::read_number_waterfill(logger, padded, darkest_ink, lightest_ink);
-        auto is_good = [&](int value){
-            return value >= 1 && value <= max && std::to_string(value).size() == digits;
+            size_t from_y = height;
+            size_t to_y = 0;
+            for (size_t c = 0; c < count; c++){
+                from_y = std::min(from_y, digits[c]->min_y);
+                to_y = std::max(to_y, digits[c]->max_y);
+            }
+            //  Black on white, with some room around it.
+            ImageRGB32 number(digits[0]->max_x - from_x, to_y - from_y);
+            for (size_t y = 0; y < number.height(); y++){
+                for (size_t x = 0; x < number.width(); x++){
+                    const int value = text[(from_y + y) * width + from_x + x];
+                    const int ink = std::clamp((value - background) * 255 / (full - background), 0, 255);
+                    number.pixel(x, y) = 0xff000000 | (uint32_t)(255 - ink) * 0x010101;
+                }
+            }
+            const ImageRGB32 padded = pad_image(number, 24, 0xffffffff);
+            const uint32_t darkest_ink = 0xff000000;
+            const uint32_t lightest_ink = 0xff000000 | (uint32_t)(255 - 255 * share) * 0x010101;
+            auto good_or_none = [&](int value){
+                return value >= 1 && value <= max && std::to_string(value).size() == count ? value : -1;
+            };
+            const int together = good_or_none(OCR::read_number(logger, padded));
+            const int one_by_one = good_or_none(OCR::read_number_waterfill(logger, padded, darkest_ink, lightest_ink));
+            return {together, one_by_one};
         };
-        if (is_good(together) && together == one_by_one){
-            return together;
-        }
-        for (int value : {together, one_by_one}){
-            if (is_good(value)){
-                votes[value]++;
+
+        if (!digits.empty() && digits.size() <= 3 && whole && (!label || has_label)){
+            const auto [together, one_by_one] = read_last(digits.size());
+            if (together > 0 && together == one_by_one){
+                return together;
+            }
+            for (int value : {together, one_by_one}){
+                if (value > 0){
+                    votes[value]++;
+                }
+            }
+        }else if (label && digits.size() >= 2){
+            //  What stands before the digits can look like one too.
+            for (size_t count = std::min<size_t>(digits.size(), 3); count >= 2; count--){
+                const auto [together, one_by_one] = read_last(count);
+                if (together > 0 && together == one_by_one){
+                    without_label[together]++;
+                    break;
+                }
             }
         }
+    }
+
+    //  The picture that covers the label can cover a piece of a digit too: only a number that at
+    //  least two thresholds give, and no other one.
+    if (votes.empty()){
+        return without_label.size() == 1 && without_label.begin()->second >= 2 ? without_label.begin()->first : -1;
     }
 
     //  The two ways to read it never agreed: only what won clearly.
@@ -976,6 +1005,47 @@ private:
     const std::vector<int> m_levels;
 };
 
+//  The white tail of Skeledirge covers "Lv." in the main menu.
+class Test_CoveredLevels : public ImageUnitTest{
+public:
+    Test_CoveredLevels(const std::string& image, std::vector<int> levels)
+        : ImageUnitTest("PokemonSV::StoryLead - levels with a covered label - " + image, {image})
+        , m_levels(std::move(levels))
+    {
+        m_memory += MAX_TEST_IMAGE_RGB32_BYTES + PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
+    }
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        std::vector<int> expected = m_levels;
+        expected.resize(PARTY_SIZE, -1);
+        for (bool cursor : {false, true}){
+            const std::string which = cursor ? " with the cursor" : " without the cursor";
+            ImageRGB32 menu = main_menu_from_boxes(images[0], m_levels.size(), cursor);
+            cover(menu, 506);
+            TEST_RESULT_COMPONENT_EQUAL_STR(to_text(read_party_levels(logger, menu)), to_text(expected), "the label" + which);
+        }
+        //  The first digit too: the last one alone is not the level.
+        ImageRGB32 menu = main_menu_from_boxes(images[0], m_levels.size(), false);
+        cover(menu, 530);
+        TEST_RESULT_COMPONENT_EQUAL_STR(
+            to_text(read_party_levels(logger, menu)), to_text(std::vector<int>(PARTY_SIZE, -1)), "a digit"
+        );
+        return true;
+    }
+private:
+    void cover(ImageRGB32& menu, size_t until_x) const{
+        for (size_t row = 0; row < m_levels.size(); row++){
+            for (size_t y = 160 + 126 * row; y < 215 + 126 * row; y++){
+                for (size_t x = 478; x < until_x; x++){
+                    menu.pixel(x, y) = 0xfff4f4f8;
+                }
+            }
+        }
+    }
+    const std::vector<int> m_levels;
+};
+
 //  No party and no bag: nothing to read.
 class Test_NoLevels : public ImageUnitTest{
 public:
@@ -1099,6 +1169,7 @@ void add_tests_StoryLead(UnitTestDatabase& database){
     database.add<Test_PartyLevels>(EGGS + "Cursor_1_Eggs_5.png", std::vector<int>{97});
     database.add<Test_PartyLevels>(EGGS + "Dark_screen_5.png", std::vector<int>{100});
     database.add<Test_PartyLevels>(EGGS + "Talonflame_egg_5.png", std::vector<int>{48});
+    database.add<Test_CoveredLevels>(BOXES + "Deerling_True_1.png", std::vector<int>{96, 12, 12});
 
     for (const char* image : {
         "OverworldDetector/ZeroGateDay_True.png",
