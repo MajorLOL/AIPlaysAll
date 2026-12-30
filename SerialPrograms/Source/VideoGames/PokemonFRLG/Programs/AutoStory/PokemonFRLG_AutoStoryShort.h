@@ -92,17 +92,6 @@ inline bool story_short_room_again(int losses, int fighters, int were_down){
 }
 
 
-//  How many of a healing item the League again (chapters 13 to 15) starts
-//  with: "planned" of the BUY step, "kind" its p2 (1 REVIVE, 2 FULL RESTORE
-//  or MAX POTION). The short story's two fighters use the ones that restore
-//  HP in the battles as well, and need more of them. (The team with ZAPDOS and
-//  ARTICUNO, whose others are not trained for the League, likewise.)
-constexpr int STORY_SHORT_RESTORES = 8;
-inline int story_league_kit(int planned, int kind, bool short_team){
-    return short_team && kind == 2 && planned > 0 && planned < STORY_SHORT_RESTORES ? STORY_SHORT_RESTORES : planned;
-}
-
-
 }
 }
 }

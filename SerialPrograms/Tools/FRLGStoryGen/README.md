@@ -226,7 +226,8 @@ build-storygen/frlg_storygen log-time AIPlaysAll.log [more logs ...] [--top 25]
 - `league-again-sim`: the League again for prize money (chapters 13 and 15),
   played the way the program plays it: what its healing items cost and
   bring, and whether a lost room is better played again from its save or
-  left as a whiteout.
+  left as a whiteout. The foe picks its next Pokemon and its Full Restores by
+  the game's own rules: without those, the Champion was far too easy.
 - `rse-sim`: every battle of the Emerald story with the starter alone, in
   order; see "The Emerald simulation" below.
 - `move-audit`: for every training spot, the wild Pokemon there, the move

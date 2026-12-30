@@ -7690,9 +7690,6 @@ int check_short_story(Logger& logger){
     check(story_short_room_again(1, 0, 0), "a team that was not counted");
     check(story_short_room_again(1, 4, 1) && !story_short_room_again(1, 4, 2), "the whole team: half of it down is too much");
 
-    check(story_league_kit(4, 2, true) == 8 && story_league_kit(4, 1, true) == 4, "more MAX POTIONs, not more REVIVEs");
-    check(story_league_kit(4, 2, false) == 4 && story_league_kit(12, 2, true) == 12, "never fewer, and only for the short team");
-
     logger.log(
         "Auto Story test: the short story: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",

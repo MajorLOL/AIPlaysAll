@@ -1974,14 +1974,17 @@ void AutoStory::run_segment(
                 SceneAfter(StoryRuntime& p_rt, bool on) : rt(p_rt){ rt.battle.scene_after = on; }
                 ~SceneAfter(){ rt.battle.scene_after = false; }
             } scene_after(rt, next != nullptr && next->type == StepType::RESET);
-            //  The League again: no healing item in the battle. Its few FULL
-            //  RESTOREs are for between the rooms, where they cost no turn.
-            //  (In the battle a turn spent on one is another hit taken, and
-            //  whoever faints is back with a REVIVE for less: with them
-            //  used in battle the first round was won 64 times in 100, not
-            //  96, league-again-sim.) The two fighters of the "Short story"
-            //  need them in the battles, and start with more of them; so does
-            //  the team with ZAPDOS and ARTICUNO, whose others are not trained.
+            //  The League again: no healing item in the battles before the
+            //  last one. They are for between the rooms, where they cost no
+            //  turn. (In the battle a turn spent on one is another hit taken,
+            //  and whoever faints is back with a REVIVE for less: with them
+            //  used in every battle the first round was won 88 times in 100,
+            //  not 100, league-again-sim.) The Champion is the last one:
+            //  what is left in the bag after him is of no use. (The third
+            //  League was lost there 9 times in 10, with three or four MAX
+            //  POTIONs in the bag.) The two fighters of the "Short story"
+            //  need them in all the battles; so does the team with ZAPDOS and
+            //  ARTICUNO, whose others are not trained.
             struct NoItems{
                 StoryRuntime& rt;
                 bool before;
@@ -1991,7 +1994,10 @@ void AutoStory::run_segment(
                     }
                 }
                 ~NoItems(){ rt.battle.heal_in_battle = before; }
-            } no_items(rt, trainer && league_again_segment(segment.id) && !rt.short_team && !rt.birds_ready);
+            } no_items(
+                rt, trainer && league_again_segment(segment.id) && !rt.battle.scene_after &&
+                    !rt.short_team && !rt.birds_ready
+            );
             StoryBattleResult result = story_battle(rt, trainer ? StoryBattleKind::TRAINER : StoryBattleKind::WILD_RUN, label);
             if (result == StoryBattleResult::WON && trainer && rt.battle.scene_after){
                 //  The Champion is beaten: a highlight on Twitch, the last
@@ -3088,12 +3094,6 @@ void AutoStory::run_segment(
                 //  known: the bag has none, or what a lost try left. All of them,
                 //  rather than count on some that may not be there.
                 up_to = false;
-            }
-            if (up_to && league_again_segment(segment.id)){
-                //  The healing items of the League again: how many depends
-                //  on the team.
-                check_short_team(env, rt);
-                quantity = story_league_kit(quantity, step.p2, rt.short_team || check_birds(env, rt, exp_segment(segment.id)));
             }
             story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, up_to, keep);
             if (step.p4 > 0){

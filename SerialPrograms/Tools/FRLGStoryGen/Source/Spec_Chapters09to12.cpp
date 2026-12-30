@@ -389,10 +389,14 @@ Json CHAPTER11(){
             {"title", "Zapdos in the Power Plant (Ultra Balls; the Master Ball is kept for the roaming legendary)"},
             {"steps",
                 //  Ultra Balls in Fuchsia City, as many as the money allows
-                //  (quantity 0): for Zapdos, what is left for Articuno.
+                //  (quantity 0): for Zapdos, what is left for Articuno. Without
+                //  the money for the healing items of the League in chapter 13:
+                //  with 60 balls for all of it, Charmander had two MAX POTIONs
+                //  there and Squirtle none, and a try with fewer balls costs
+                //  little (the save in front of the bird brings them back).
                 L(heal(PC("FUCHSIA"), "SaffronToFuchsiaPC"))
                 //  MAX REPELs first: the Power Plant, the Seafoam Islands.
-                + max_repels("MAP_FUCHSIA_CITY_MART", 2) + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 0, "BuyUltraBalls")
+                + max_repels("MAP_FUCHSIA_CITY_MART", 2) + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 0, "BuyUltraBalls", {.keep = LEAGUE_MONEY})
                 + L(heal(PC("ROUTE10"), "FuchsiaToRoute10PC"), save())
                 //  Caught before the Elite Four (C7_06): this walk only. One
                 //  step more, after a save: a save from before still fits.

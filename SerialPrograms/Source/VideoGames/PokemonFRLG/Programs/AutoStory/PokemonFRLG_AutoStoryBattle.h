@@ -264,8 +264,8 @@ struct StoryBattleSettings{
     //  Hyper/Super Potion...). In the League, played as one gauntlet (the PP
     //  do not come back between the rooms), the Champion is beaten far more
     //  often (team_sim --gauntlet). Off in the League again (chapters 13
-    //  and 15), which has four of them, not fifteen: there they are worth
-    //  more between the rooms (league-again-sim).
+    //  and 15), but for its last battle: it has fewer of them, worth more
+    //  between the rooms (league-again-sim).
     bool heal_in_battle = true;
 
     //  Set by run_story_battle(): a trainer battle. LEECH SEED is worth its

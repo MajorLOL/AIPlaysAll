@@ -27,17 +27,21 @@ Json LEAGUE_FLAGS(){
 }
 
 //  The healing items of a League run for prize money, from the Indigo
-//  Plateau's Poke Mart: REVIVEs (1500) and MAX POTIONs (2500). Four of each,
-//  used sparingly between the rooms (league_room_steps(again)), win the
-//  League at the first go nearly every time (league_again_sim.py). Only what
-//  is missing up to four is bought, as far as the money goes, the REVIVEs
-//  first.
-static const int LEAGUE_KIT = 4;
+//  Plateau's Poke Mart: REVIVEs (1500) and MAX POTIONs (2500), four and
+//  eight. Between the rooms they are used sparingly
+//  (league_room_steps(again)); what is left goes into the battle with the
+//  Champion, the last one. (Four and four, and none in that battle: the third
+//  League was lost there 9 times in 10, with three or four MAX POTIONs still
+//  in the bag. From those saves, simulated: 60 won in 100, 86 with them
+//  used, 99 with four more.) Only what is missing is bought, as far as the
+//  money goes, the REVIVEs first.
+static const int LEAGUE_REVIVES = 4;
+static const int LEAGUE_POTIONS = 8;
 
 Json league_kit(){
     const std::string mart = "MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F";
-    return buy(mart, {0, 7}, 4, LEAGUE_KIT, "BuyRevives", {.kind = "revive", .up_to = true})
-         + buy(mart, {0, 7}, 3, LEAGUE_KIT, "BuyMaxPotions", {.kind = "restore", .up_to = true});
+    return buy(mart, {0, 7}, 4, LEAGUE_REVIVES, "BuyRevives", {.kind = "revive", .up_to = true})
+         + buy(mart, {0, 7}, 3, LEAGUE_POTIONS, "BuyMaxPotions", {.kind = "restore", .up_to = true});
 }
 
 //  The Elite Four and the Champion again (EventScript_ResetEliteFour at
@@ -233,14 +237,14 @@ Json safari_game(const std::string& area_map, const Json& tiles, const Json& spe
 }
 
 //  As many POKe BALLs as the money allows (99 at most). "keep_kit": without
-//  the money for the League's healing items (league_kit(): four REVIVEs and
-//  four MAX POTIONs), for the last purchases before chapter 15. With
+//  the money for the League's healing items (LEAGUE_MONEY), for the last
+//  purchases before chapter 15. With
 //  Charmander, the game itself (30 December 2026), all of it went to balls:
 //  136 of them were left at the 60th species, there was 74 of money for the
 //  League, and that was lost. The program buys thirty all the same
 //  (MART_BALLS_BEFORE_KEPT): without balls the story ends at C15_01.
 Json poke_balls(const std::string& mart, const std::string& label, bool keep_kit){
-    return buy(mart, {2, 3}, 0, 0, label, {.keep = keep_kit ? LEAGUE_KIT * (1500 + 2500) : 0});
+    return buy(mart, {2, 3}, 0, 0, label, {.keep = keep_kit ? LEAGUE_MONEY : 0});
 }
 
 Json WHOLE(){
