@@ -824,6 +824,7 @@ void run_starter_battle(
         NormalBattleMenuWatcher battle_menu(COLOR_BLUE);
         MoveSelectWatcher       move_select(COLOR_YELLOW);
         SwapMenuWatcher         fainted(COLOR_PURPLE);
+        NextPokemonOrRunWatcher next_or_run(COLOR_PURPLE);
         OverworldWatcher        overworld(stream.logger(), COLOR_CYAN);
         AdvanceDialogWatcher    dialog(COLOR_RED);
         DialogArrowWatcher      dialog_arrow(COLOR_RED, stream.overlay(), {0.850, 0.820, 0.020, 0.050}, 0.8365, 0.846);
@@ -846,6 +847,7 @@ void run_starter_battle(
         add_optional(CallbackEnum::NEXT_POKEMON,        next_pokemon,       row.kind != BattleKind::DOUBLE);
         add_optional(CallbackEnum::BATTLE_BAG,          bag,                row.kind == BattleKind::WILD);
         add_optional(CallbackEnum::SELECT_MOVE_TARGET,  select_move_target, row.kind == BattleKind::DOUBLE);
+        add_optional(CallbackEnum::NEXT_POKEMON_OR_RUN, next_or_run,        row.kind == BattleKind::WILD);
 
         context.wait_for_all_requests();
         const int ret = wait_until(stream, context, TIMEOUT, callbacks);
@@ -935,6 +937,12 @@ void run_starter_battle(
             battle.new_opponent();
             pbf_mash_button(context, BUTTON_B, 800ms);
             break;
+        case CallbackEnum::NEXT_POKEMON_OR_RUN:
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "run_story_battle(): Lead pokemon fainted.",
+                stream
+            );
         case CallbackEnum::SWAP_MENU:
             if (two_of_yours(row.battle) && sent_out < 20){
                 //  Mostly the second one, and the first one can still win. If it was the first one,

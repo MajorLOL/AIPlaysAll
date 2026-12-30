@@ -195,7 +195,7 @@ bool StoryCatcher::trip_to_ponds(bool has_lechonk){
             //  Maybe in the middle of a step.
             trip->here = {trip->walk->expected(), 300};
         }
-        fly_to_pokecenter_at(env.program_info(), env.console, context, home, trip->here);
+        fly_to_pokecenter_with_retries(env.program_info(), env.console, context, home, trip->here);
         trip->here = {home, 40};
         trip->walk.reset();
     };

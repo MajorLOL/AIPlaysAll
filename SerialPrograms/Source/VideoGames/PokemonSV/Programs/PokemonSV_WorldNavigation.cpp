@@ -991,6 +991,7 @@ void run_battle_press_A(
     while (true){
         NormalBattleMenuWatcher battle(COLOR_BLUE);
         SwapMenuWatcher         fainted(COLOR_PURPLE);
+        NextPokemonOrRunWatcher next_or_run(COLOR_PURPLE);
         OverworldWatcher        overworld(stream.logger(), COLOR_CYAN);
         AdvanceDialogWatcher    dialog(COLOR_RED);
         DialogArrowWatcher dialog_arrow(COLOR_RED, stream.overlay(), {0.850, 0.820, 0.020, 0.050}, 0.8365, 0.846);
@@ -1001,11 +1002,11 @@ void run_battle_press_A(
 
         std::vector<PeriodicInferenceCallback> callbacks; 
         std::vector<CallbackEnum> enum_all_callbacks;
-        //  mandatory callbacks: Battle, Overworld, Advance Dialog, Swap menu, Move select
+        //  mandatory callbacks: Battle, Overworld, Advance Dialog, Swap menu, Move select, Next Pokemon or run
         //  optional callbacks: DIALOG_ARROW, NEXT_POKEMON, SELECT_MOVE_TARGET, BATTLE_BAG
 
         // merge the mandatory and optional callbacks as a set, to avoid duplicates. then convert to vector
-        std::unordered_set<CallbackEnum> enum_all_callbacks_set{CallbackEnum::BATTLE, CallbackEnum::OVERWORLD, CallbackEnum::ADVANCE_DIALOG, CallbackEnum::SWAP_MENU, CallbackEnum::MOVE_SELECT}; // mandatory callbacks
+        std::unordered_set<CallbackEnum> enum_all_callbacks_set{CallbackEnum::BATTLE, CallbackEnum::OVERWORLD, CallbackEnum::ADVANCE_DIALOG, CallbackEnum::SWAP_MENU, CallbackEnum::MOVE_SELECT, CallbackEnum::NEXT_POKEMON_OR_RUN}; // mandatory callbacks
         enum_all_callbacks_set.insert(enum_optional_callbacks.begin(), enum_optional_callbacks.end()); // append the mandatory and optional callback sets together
         enum_all_callbacks.assign(enum_all_callbacks_set.begin(), enum_all_callbacks_set.end());
 
@@ -1029,6 +1030,9 @@ void run_battle_press_A(
             case CallbackEnum::SWAP_MENU:  // detecting Swap Menu implies your lead fainted.
                 callbacks.emplace_back(fainted);
                 break;                     
+            case CallbackEnum::NEXT_POKEMON_OR_RUN:  // the question before the Swap Menu, in a wild battle.
+                callbacks.emplace_back(next_or_run);
+                break;
             case CallbackEnum::MOVE_SELECT:
                 callbacks.emplace_back(move_select_menu);
                 break;
@@ -1120,6 +1124,7 @@ void run_battle_press_A(
             pbf_mash_button(context, BUTTON_B, 800ms);
             break;
         case CallbackEnum::SWAP_MENU:
+        case CallbackEnum::NEXT_POKEMON_OR_RUN:
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
                 "run_battle_press_A(): Lead pokemon fainted.",

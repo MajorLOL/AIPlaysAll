@@ -121,11 +121,13 @@ void checkpoint_33(
             move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::KEEP_ZOOM, +0.409, +1, 680ms});
         }
 
+        //  AIPlaysAll: 40 seconds in the sections of this segment, not 20. On a Switch 4 of 7 tries
+        //  stopped right before the third marker.
         // section 1
         realign_player(env.program_info(), env.console, context, PlayerRealignMode::REALIGN_NEW_MARKER, -0.609, +1, 200ms);
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false);           
+            0, +1, 40, 10, false);           
 
         // section 2
         realign_player_from_landmark(
@@ -135,7 +137,7 @@ void checkpoint_33(
         );          
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false);        
+            0, +1, 40, 10, false);        
 
         // section 3
         realign_player_from_landmark(
@@ -145,7 +147,7 @@ void checkpoint_33(
         );          
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false); 
+            0, +1, 40, 10, false); 
 
         // section 4
         realign_player_from_landmark(
@@ -155,7 +157,7 @@ void checkpoint_33(
         );          
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_DIALOG, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false);        
+            0, +1, 40, 10, false);        
 
         mash_button_till_overworld(env.console, context, BUTTON_A, 360);
 
@@ -308,6 +310,11 @@ void checkpoint_34(
     [&](size_t attempt_number){         
         context.wait_for_all_requests();
 
+        if (stats.m_team.lead != StoryLead::GARDEVOIR){
+            //  The boss can have left it with little HP, and wild Pokemon start battles on the way.
+            auto_heal_from_menu_or_overworld(env.program_info(), env.console, context, 0, true);
+        }
+
         // the landmark Pokecenter is far enough away from current location, that the map Pokemon don't cover it.
         // section 1
         realign_player_from_landmark(
@@ -327,7 +334,7 @@ void checkpoint_34(
         );          
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false);        
+            0, +1, 40, 10, false);        
 
         // section 3. set marker to pokecenter
         realign_player_from_landmark(
@@ -337,7 +344,7 @@ void checkpoint_34(
         );          
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false);    
+            0, +1, 40, 10, false);    
 
         // section 4. set marker past pokecenter
         realign_player(env.program_info(), env.console, context, PlayerRealignMode::REALIGN_NEW_MARKER, +1, +0.688, 800ms);

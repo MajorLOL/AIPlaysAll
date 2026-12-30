@@ -80,6 +80,21 @@ const std::vector<MapPlace>& paldea_pokecenters(){
 MapPlace los_platos_pokecenter(){
     return paldea_place(2458, 4379);
 }
+MapPlace closest_pokecenter(const MapPlace& place){
+    const std::vector<MapPlace>& all = paldea_pokecenters();
+    return *std::min_element(all.begin(), all.end(), [&](const MapPlace& a, const MapPlace& b){
+        return distance(a, place) < distance(b, place);
+    });
+}
+MapPlace next_pokecenter(const MapPlace& pokecenter, size_t nth){
+    std::vector<MapPlace> all = paldea_pokecenters();
+    const MapPlace same = closest_pokecenter(pokecenter);
+    std::sort(all.begin(), all.end(), [&](const MapPlace& a, const MapPlace& b){
+        return distance(a, same) < distance(b, same);
+    });
+    //  The first one is this one itself.
+    return all[std::min(nth + 1, all.size() - 1)];
+}
 
 
 std::optional<MapPlace> locate_on_map(
@@ -93,13 +108,6 @@ std::optional<MapPlace> locate_on_map(
             (0.5 - icon.y - icon.height / 2) * 1080 * scale
         });
     }
-    auto closest = [](const MapPlace& place){
-        const std::vector<MapPlace>& all = paldea_pokecenters();
-        return *std::min_element(all.begin(), all.end(), [&](const MapPlace& a, const MapPlace& b){
-            return distance(a, place) < distance(b, place);
-        });
-    };
-
     struct Fit{
         MapPlace middle;
         size_t icons = 0;
@@ -113,7 +121,7 @@ std::optional<MapPlace> locate_on_map(
             Fit fit;
             for (const MapPlace& other : offsets){
                 const MapPlace place{middle.x + other.x, middle.y + other.y};
-                const MapPlace match = closest(place);
+                const MapPlace match = closest_pokecenter(place);
                 if (distance(place, match) < SAME_ICON){
                     fit.icons++;
                     fit.middle.x += match.x - other.x;
@@ -122,7 +130,7 @@ std::optional<MapPlace> locate_on_map(
             }
             fit.middle.x /= (double)fit.icons;
             fit.middle.y /= (double)fit.icons;
-            fit.away = distance(fit.middle, guess.place ? *guess.place : closest(fit.middle));
+            fit.away = distance(fit.middle, guess.place ? *guess.place : closest_pokecenter(fit.middle));
             //  The player stands some meters from the icon.
             const double within = guess.place ? guess.within : 30;
             if (fit.icons >= SURE_ICONS || fit.away <= within){
@@ -145,7 +153,7 @@ std::optional<MapPlace> locate_on_map(
             continue;
         }
         //  Two places look the same. The closer one, if there is no doubt.
-        if (!guess.place || fit.away < 2 * best.away + SAME_ICON){
+        if (!guess.place || guess.anywhere || fit.away < 2 * best.away + SAME_ICON){
             return std::nullopt;
         }
     }
@@ -212,7 +220,7 @@ std::optional<MapPlace> locate_player(
 
 void fly_to_pokecenter_at(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    const MapPlace& pokecenter, const PaldeaGuess& from
+    const MapPlace& pokecenter, const PaldeaGuess& from, bool check_landing
 ){
     //  On the screen, in pixels of 1080p.
     const double ON_ICON = 10;
@@ -240,7 +248,19 @@ void fly_to_pokecenter_at(
         const double y = (pokecenter.y - here->y) / scale;
         const double away = std::hypot(x, y);
         if (away <= ON_ICON && not_seen == 0){
-            break;
+            if (pushes > 0){
+                break;
+            }
+            //  The player stands there already. In a game older than 2.0.1, A does nothing as long as
+            //  the cursor has not moved. Away from the icon, and back to it.
+            pbf_move_left_joystick(context, {0, +0.5}, 280ms, 740ms);
+            const double AWAY = 120 * scale;
+            const MapPlace above{here->x, here->y + AWAY};
+            here = locate_on_open_map(stream, context, FAR_ZOOM, {above, AWAY});
+            if (!here){
+                here = above;
+            }
+            continue;
         }
         if (pushes >= MAX_PUSHES || not_seen >= 4){
             OperationFailedExceptionWithScreenshot::fire(
@@ -273,6 +293,10 @@ void fly_to_pokecenter_at(
         );
     }
 
+    if (!check_landing){
+        return;
+    }
+
     //  Another one next to it would be a wrong place for all that comes after this.
     const std::optional<MapPlace> landed = locate_player(info, stream, context, {pokecenter, 700});
     if (!landed || paldea_distance(*landed, pokecenter) > 40){
@@ -282,6 +306,42 @@ void fly_to_pokecenter_at(
             (landed ? ", but at " + text_of(*landed) : std::string()) + ".",
             stream
         );
+    }
+}
+
+void fly_to_pokecenter_with_retries(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, PaldeaGuess from, bool check_landing
+){
+    const size_t MAX_TRIES = 4;
+    for (size_t tries = 1;; tries++){
+        try{
+            if (tries % 2 == 0){
+                stream.log("Once more, by way of another Pokecenter.", COLOR_ORANGE);
+                if (locate_player(info, stream, context, from)){
+                    //  Not the same one twice: the player may not have been there yet.
+                    const MapPlace detour = next_pokecenter(pokecenter, tries / 2 - 1);
+                    fly_to_pokecenter_at(info, stream, context, detour, from);
+                    from = {detour, 40};
+                }else{
+                    //  At a Pokecenter the map tells more.
+                    reset_to_pokecenter(info, stream, context);
+                    from = {};
+                }
+            }
+            fly_to_pokecenter_at(info, stream, context, pokecenter, from, check_landing || tries > 1);
+            return;
+        }catch (UnexpectedBattleException&){
+            throw;
+        }catch (OperationFailedException& e){
+            if (tries >= MAX_TRIES){
+                throw;
+            }
+            stream.log("The flight failed. " + e.message(), COLOR_RED);
+        }
+        press_Bs_to_back_to_overworld(info, stream, context);
+        //  It can be somewhere else now, but not far.
+        from = {from.place ? from.place : pokecenter, 700, from.anywhere};
     }
 }
 
@@ -463,11 +523,49 @@ public:
     }
 };
 
+//  After a walk around a Pokemon Center the player is somewhere within 300 meters or so.
+class Test_PaldeaMapAfterWalk : public UnitTest{
+public:
+    Test_PaldeaMapAfterWalk() : UnitTest("PokemonSV::PaldeaMap - where the player is after a walk") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::vector<MapPlace>& all = paldea_pokecenters();
+        size_t places = 0;
+        size_t found = 0;
+        for (const MapPlace& pokecenter : all){
+            for (int away = 100; away <= 400; away += 100){
+                for (int way = 0; way < 8; way++){
+                    const double angle = way * 0.7853982;
+                    const MapPlace player{pokecenter.x + away * std::sin(angle), pokecenter.y + away * std::cos(angle)};
+                    const std::optional<MapPlace> place = locate_on_map(Test_PaldeaMapUnique::around(player), 1, {pokecenter, 550, true});
+                    places++;
+                    found += place.has_value();
+                    if (place && paldea_distance(*place, player) > 5){
+                        return "At " + text_of(player) + " it looks like " + text_of(*place);
+                    }
+                }
+            }
+            if (paldea_distance(closest_pokecenter({pokecenter.x + 10, pokecenter.y - 10}), pokecenter) > 0.01){
+                return "The closest Pokemon Center of " + text_of(pokecenter);
+            }
+            const double next = paldea_distance(next_pokecenter(pokecenter), pokecenter);
+            if (next < 1 || next > paldea_distance(next_pokecenter(pokecenter, 1), pokecenter)){
+                return "The next Pokemon Center of " + text_of(pokecenter);
+            }
+        }
+        if (found * 100 < places * 95){
+            return "After a walk: " + std::to_string(found) + " of " + std::to_string(places);
+        }
+        return true;
+    }
+};
+
 }
 
 void add_tests_PaldeaMap(UnitTestDatabase& database){
     database.add<Test_PaldeaMapLocate>();
     database.add<Test_PaldeaMapUnique>();
+    database.add<Test_PaldeaMapAfterWalk>();
 }
 
 

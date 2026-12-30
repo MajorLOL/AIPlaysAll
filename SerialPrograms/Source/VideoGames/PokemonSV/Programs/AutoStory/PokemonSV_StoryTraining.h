@@ -13,7 +13,9 @@
  *      Most rounds were over after one to three knock-outs, since the HP was low. What came out of
  *      that (StoryTrainingLowHp) is tried in a made-up game only.
  *    - Up to level 27 there in 2 hours and 43 minutes, and from 28 to 30 at the third place in 1 hour.
- *  Catching for the party is tried in a made-up game only.
+ *    - Catching for the party: a Swablu with one ball and a Numel with five.
+ *    - At the west of Cascarrafa nobody answered at the desk: the flight ends behind the building.
+ *      Going on at another Pokemon Center is tried in a made-up game only.
  *
  */
 
@@ -31,6 +33,7 @@
 #include "CommonFramework/Language.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "PokemonSV_WalkByMap.h"
 
 namespace PokemonAutomation{
     class EventNotificationOption;
@@ -66,13 +69,17 @@ struct StoryTrainingPlace{
     //  The levels of the first Pokemon for which this place is meant.
     int lowest_level;
     int highest_level;
-    //  From outdoors to the Pokemon Center of this place: also used after each round. The one of
-    //  all places here flies to the closest one, so the story has to be near it already.
+    //  From outdoors to the Pokemon Center of this place: also used after each round. Empty: it looks
+    //  at the map where the story is, and flies there.
     std::function<void(SingleSwitchProgramEnvironment& env, ProControllerContext& context)> go_there;
     //  The ways that the story knows here. See StoryTrainingWays for how one is chosen.
     std::vector<StoryTrainingWalk> walks;
     //  No doors around it, so any way from the Pokemon Center can be tried.
     bool open_country = false;
+    //  If the story is at a Pokemon Center where nobody can be asked to heal: that one, as in
+    //  paldea_pokecenters(), and the one where it trains and heals. It saves where the story is.
+    std::optional<MapPlace> story_pokecenter;
+    std::optional<MapPlace> pokecenter;
 };
 
 //  In the order of the checkpoints.
@@ -157,6 +164,7 @@ public:
     //  are taken out, and new ones are added. Only the first call does something.
     void landed(double north);
     bool has_landed() const{ return m_landed; }
+    bool empty() const{ return m_ways.empty(); }
 
     //  The way for the next round.
     size_t pick() const;
@@ -181,7 +189,7 @@ private:
     double score(const Way& way) const;
     bool has_way_near(double north) const;
 
-    const bool m_open_country;
+    bool m_open_country;
     bool m_landed = false;
     std::vector<Way> m_ways;
 };

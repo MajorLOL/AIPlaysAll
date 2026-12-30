@@ -59,6 +59,7 @@ enum class CallbackEnum{
     MOVE_SELECT,
     SELECT_MOVE_TARGET,
     BATTLE_BAG,
+    NEXT_POKEMON_OR_RUN,
 };
 
 enum class ZoomChange{

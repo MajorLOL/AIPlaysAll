@@ -20,11 +20,13 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "PokemonSV_StoryCatch.h"
 #include "PokemonSV_StoryMoves.h"
+#include "PokemonSV_WalkByMap.h"
 
 namespace PokemonAutomation{
     class EventNotificationOption;
@@ -72,7 +74,9 @@ private:
     void set_moves(std::optional<int> level, bool remember_moves);
     //  True if it caught some: then the player is healed too.
     bool fill_party(size_t checkpoint);
-    void heal();
+    void heal(size_t checkpoint);
+    //  `story`: where the story goes on. `others`: where to heal, the next one if that fails.
+    void heal_at_other_pokecenter(const MapPlace& story, const std::vector<MapPlace>& others);
 
 private:
     SingleSwitchProgramEnvironment& m_env;
