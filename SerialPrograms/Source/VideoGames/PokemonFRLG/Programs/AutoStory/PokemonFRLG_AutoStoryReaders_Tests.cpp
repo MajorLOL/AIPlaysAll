@@ -573,6 +573,12 @@ public:
         //  Not at a level of the game's own: not done.
         check(fixed_damage_share("pikachu", 20) < 0, "PIKACHU: no level known");
         check(!fixed_damage_hit_safe(0.9, fixed_damage_share("pikachu", 20)), "unknown share: no hit");
+        //  Damage that varies: the most a hit took so far, and a quarter more.
+        check(story_weaken_hit_safe(1.0, -1, true), "the first hit at full HP");
+        check(story_weaken_hit_safe(0.52, 0.21, true), "52%, a hit took 21% at most: once more");
+        check(!story_weaken_hit_safe(0.31, 0.21, true), "31%, a hit took 21% at most: no more");
+        check(!story_weaken_hit_safe(0.45, -1, false), "45%, and another one came in: no hit");
+        check(story_weaken_hit_safe(0.94, -1, false), "94%, and another one came in: a hit");
         check(fixed_damage_line({"voltorb", "electrode"}), "the VOLTORB line can have SONICBOOM");
         check(fixed_damage_line({"magikarp", "gyarados"}), "GYARADOS can have DRAGON RAGE");
         check(!fixed_damage_line({"bulbasaur", "ivysaur", "venusaur"}), "the BULBASAUR line has neither");

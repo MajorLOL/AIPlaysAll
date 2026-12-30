@@ -44,7 +44,13 @@ int mart_most(size_t money, int price);
 int mart_count(size_t money, int price, int wanted, int in_bag = -1);
 
 //  The money there is to spend when `keep` of it stays for something else.
-size_t mart_money_above(size_t money, int keep);
+//  `at_least`: this much may be spent all the same, as far as there is money.
+size_t mart_money_above(size_t money, int keep, int at_least = 0);
+
+//  "As many balls as the money allows, but keep some of it": this many balls
+//  come before what is kept. Without the healing items a League is lost and
+//  tried again; without balls the POKeDEX story ends (C15_01_ENOUGH).
+constexpr int MART_BALLS_BEFORE_KEPT = 30;
 
 //  The presses ('U' up, 'D' down, 'R' right, 'L' left) that take the
 //  quantity from 1 to `target`, the most being `most`; empty for 1. The

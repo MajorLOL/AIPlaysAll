@@ -237,7 +237,8 @@ Json safari_game(const std::string& area_map, const Json& tiles, const Json& spe
 //  four MAX POTIONs), for the last purchases before chapter 15. With
 //  Charmander, the game itself (30 December 2026), all of it went to balls:
 //  136 of them were left at the 60th species, there was 74 of money for the
-//  League, and that was lost.
+//  League, and that was lost. The program buys thirty all the same
+//  (MART_BALLS_BEFORE_KEPT): without balls the story ends at C15_01.
 Json poke_balls(const std::string& mart, const std::string& label, bool keep_kit){
     return buy(mart, {2, 3}, 0, 0, label, {.keep = keep_kit ? LEAGUE_KIT * (1500 + 2500) : 0});
 }

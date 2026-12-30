@@ -68,7 +68,8 @@ StoryTeachMenu story_open_teach_menu(StoryRuntime& rt, const std::string& hm, in
 //  up to "quantity" of that kind (not known how many the bag has: a look in
 //  it; none bought if nothing is missing).
 //  "keep": only with the money above this amount (0: with all of it). Nothing
-//  is bought then if the money cannot be read.
+//  is bought then if the money cannot be read. Balls for all the money: the
+//  first MART_BALLS_BEFORE_KEPT of them come before what is kept.
 void story_buy(
     StoryRuntime& rt, int index, int quantity, const std::string& what,
     int kind = 0, bool up_to = false, int keep = 0

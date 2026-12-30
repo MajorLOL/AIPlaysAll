@@ -519,6 +519,10 @@ double fixed_damage_share(const std::string& slug, int damage){
 bool fixed_damage_hit_safe(double foe_hp, double share){
     return foe_hp >= 0 && share > 0 && foe_hp - share >= 2.0 / 48;
 }
+bool story_weaken_hit_safe(double foe_hp, double drop, bool first){
+    //  A quarter more for the random factor, and 6% left.
+    return drop >= 0 ? foe_hp - drop * 1.25 > 0.06 : first || foe_hp >= 0.6;
+}
 bool fixed_damage_line(const std::set<std::string>& line){
     for (const char* slug : {"voltorb", "electrode", "magnemite", "magneton", "dratini", "dragonair", "dragonite", "gyarados"}){
         if (line.count(slug) != 0){
@@ -1280,10 +1284,12 @@ bool may_swallow(const SpeciesInfo* foe, Type type){
 
 //  The move list is open: pick the best move and use it. "weakest": the
 //  weakest move that does damage instead (to weaken a Pokemon to catch).
-void use_best_move(
+//  "strongest": with "weakest", no move with more than this move_score() (-1:
+//  any). False: no such move, none was used, and the battle menu is there.
+bool use_best_move(
     ConsoleHandle& console, ProControllerContext& context,
     const StoryBattleSettings& settings, StoryBattleMemory& memory,
-    const SpeciesInfo* opponent, bool weakest = false
+    const SpeciesInfo* opponent, bool weakest = false, double strongest = -1
 ){
     //  Did the move picked last turn take any of the foe's HP? (The move
     //  list leaves both HP bars in view.)
@@ -1440,6 +1446,17 @@ void use_best_move(
         int slot = attempt == 0 ? seed_slot : -1;
         if (weakest){
             slot = weakest_move_slot(memory, settings, opponent, excluded);
+            if (slot >= 0 && strongest >= 0 && move_score(memory.moves[slot], settings, opponent) > strongest){
+                console.log(
+                    std::string("The weakest move left, ") + AutoStoryDex::moves()[(size_t)memory.moves[slot]].name +
+                    ", could make it faint: not used.",
+                    COLOR_BLUE
+                );
+                memory.last_slot = -1;
+                pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                context.wait_for_all_requests();
+                return false;
+            }
         }
         if (slot < 0){
             slot = best_move_slot(memory.moves, settings, opponent, excluded);
@@ -1508,6 +1525,7 @@ void use_best_move(
     tell_stream(AIPlaysAll::FightTalk::Kind::TURN, !settings.trainer_battle, memory);
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
+    return true;
 }
 
 //  At the battle menu: FIGHT, pick the best move.
@@ -2677,6 +2695,8 @@ StoryBattleResult run_story_battle(
     //  POKeMON?": the question itself does not name it.
     const SpeciesInfo* coming = nullptr;
     WallClock change_answered = WallClock::min();
+    //  The one of a YES that the game missed: the question comes again.
+    const SpeciesInfo* change_missed = nullptr;
     //  The last texts of the battle, for the log of one whose end was not
     //  read.
     auto keep_text = [&](const std::string& text){
@@ -2781,6 +2801,12 @@ StoryBattleResult run_story_battle(
     double weaken_hp_before = -1;
     double weaken_max_drop = -1;
     int weaken_turns = 0;
+    //  ... of the one that is out (lead_faints: another one came in), and the
+    //  most a hit took for each point of its move's score.
+    uint64_t weaken_faints = memory.lead_faints;
+    double weaken_score = -1;
+    double weaken_per_score = -1;
+    bool weaken_first = true;
     //  ... and with damage that never varies (settings.weaken_party): the
     //  member with it was sent in (once a battle), it is out (until it
     //  faints: then lead_faints has gone up), its hits.
@@ -3428,10 +3454,24 @@ StoryBattleResult run_story_battle(
                             foe_hp = read_foe_hp(screen);
                         }
                     }
+                    if (memory.lead_faints != weaken_faints){
+                        //  Another one is out: what a hit of the one before
+                        //  it took says nothing about its hits. (MEWTWO, 30
+                        //  December 2026: 5% with LAPRAS' ROCK SMASH, then
+                        //  40% with ZAPDOS' DRILL PECK.)
+                        weaken_faints = memory.lead_faints;
+                        weaken_first = false;
+                        weaken_max_drop = -1;
+                        weaken_hp_before = -1;
+                        weaken_per_score = -1;
+                    }
                     if (foe_hp >= 0 && weaken_hp_before >= 0 && weaken_hp_before - foe_hp > 0.005){
                         weaken_max_drop = std::max(weaken_max_drop, weaken_hp_before - foe_hp);
+                        if (weaken_score > 0){
+                            weaken_per_score = std::max(weaken_per_score, (weaken_hp_before - foe_hp) / weaken_score);
+                        }
                     }
-                    const bool safe = weaken_max_drop < 0 || foe_hp - weaken_max_drop * 1.25 > 0.06;
+                    const bool safe = story_weaken_hit_safe(foe_hp, weaken_max_drop, weaken_first);
                     //  The member with SONICBOOM or DRAGON RAGE is out: those
                     //  hits, as long as one more surely leaves it some HP.
                     //  (They never vary and are never critical.)
@@ -3531,7 +3571,10 @@ StoryBattleResult run_story_battle(
                             ){
                                 fixed_out = true;
                                 fixed_faints = memory.lead_faints;
+                                weaken_first = false;
+                                weaken_max_drop = -1;
                                 weaken_hp_before = -1;
+                                weaken_per_score = -1;
                                 memory.reset_active();
                                 memory.reset_foe();
                                 return true;
@@ -3553,13 +3596,21 @@ StoryBattleResult run_story_battle(
                                     "Its HP: " + std::to_string((int)(foe_hp * 100 + 0.5)) + "%. Weakening it.",
                                     COLOR_BLUE
                                 );
-                                use_best_move(console, context, settings, memory, opponent, true);
-                                weaken_turns++;
-                                weaken_hp_before = foe_hp;
-                                return true;
+                                //  Its weaker move out of PP, the next one
+                                //  can take far more: only as far as the hits
+                                //  so far say that it leaves it some HP.
+                                const double strongest = weaken_per_score > 0 ? (foe_hp - 0.06) / 1.25 / weaken_per_score : -1;
+                                if (use_best_move(console, context, settings, memory, opponent, true, strongest)){
+                                    weaken_turns++;
+                                    weaken_hp_before = foe_hp;
+                                    const int used = memory.last_slot >= 0 && memory.last_slot < 4 ? memory.moves[memory.last_slot] : -1;
+                                    weaken_score = used >= 0 ? move_score(used, settings, opponent) : -1;
+                                    return true;
+                                }
+                            }else{
+                                pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                                context.wait_for_all_requests();
                             }
-                            pbf_press_button(context, BUTTON_B, 160ms, 840ms);
-                            context.wait_for_all_requests();
                         }
                     }
                     weakened = true;
@@ -4052,10 +4103,12 @@ StoryBattleResult run_story_battle(
                     //  "FOE is about to use X." and, on the next page, "Will
                     //  PLAYER change POKeMON?": a free switch to the best
                     //  answer.
-                    const SpeciesInfo* next = coming != nullptr ? coming : species_in_text(text);
-                    coming = nullptr;
                     const WallClock now = current_time();
                     const bool again = change_answered != WallClock::min() && now - change_answered < 6s;
+                    const bool missed = again && coming == nullptr && change_missed != nullptr;
+                    const SpeciesInfo* next = coming != nullptr ? coming : missed ? change_missed : species_in_text(text);
+                    coming = nullptr;
+                    change_missed = nullptr;
                     change_answered = now;
                     if (next == nullptr){
                         //  (The question stays on screen for a moment after
@@ -4076,7 +4129,13 @@ StoryBattleResult run_story_battle(
                                     close_switch_menu();
                                 }
                             }else{
+                                //  The game missed the A: YES once more when
+                                //  the question is read again, and if it is
+                                //  not, the battle menu may still switch.
                                 console.log("The party menu did not open.", COLOR_ORANGE);
+                                evaluated = "";
+                                change_missed = missed ? nullptr : next;
+                                change_answered = current_time();
                             }
                             break;
                         }

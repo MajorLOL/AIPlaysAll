@@ -533,6 +533,10 @@ StoryBattleResult run_story_battle(
 int story_legendary_level(const std::string& slug);
 double fixed_damage_share(const std::string& slug, int damage);
 bool fixed_damage_hit_safe(double foe_hp, double share);
+//  The same with a move whose damage varies: "drop" is the most one hit of
+//  the one that is out took so far (0 to 1; -1: none yet). Without one, a hit
+//  only at the start of the battle ("first"), or at a foe with most of its HP.
+bool story_weaken_hit_safe(double foe_hp, double drop, bool first);
 bool fixed_damage_line(const std::set<std::string>& line);
 
 //  Few attacks left: the PP of the moves that do damage, counted from what

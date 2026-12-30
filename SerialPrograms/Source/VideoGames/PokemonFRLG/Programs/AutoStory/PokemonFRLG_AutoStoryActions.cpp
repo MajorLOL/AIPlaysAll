@@ -1126,6 +1126,8 @@ void story_buy(
     rt.no_revives = false;
     rt.no_full_restores = false;
     const bool balls = what.find("Ball") != std::string::npos;
+    //  Balls for all the money but what is kept: some come before that.
+    const int before_kept = balls && quantity <= 0 && keep > 0 ? MART_BALLS_BEFORE_KEPT : 0;
     if (balls){
         rt.balls_bought = 0;
     }
@@ -1224,7 +1226,7 @@ void story_buy(
     const std::optional<size_t> money = price > 0 ? read_money() : std::nullopt;
     if (money.has_value()){
         const int in_bag = have != nullptr ? *have : -1;
-        const size_t to_spend = mart_money_above(*money, keep);
+        const size_t to_spend = mart_money_above(*money, keep, before_kept * price);
         const int count = mart_count(to_spend, price, quantity, in_bag);
         int bought = 0;
         rt.money_seen = (long long)*money;
@@ -1243,7 +1245,7 @@ void story_buy(
                 "Money: " + std::to_string(*money) + ". " + what + " (item " + std::to_string(index + 1) + ") costs " +
                 std::to_string(price) + " each: buying " + std::to_string(count) +
                 (quantity > 0 ? " of " + std::to_string(quantity) + " wanted" : std::string(", as many as the money allows")) +
-                (keep > 0 ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
+                (keep > 0 && *money - (size_t)count * (size_t)price >= (size_t)keep ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
                 ", in one purchase (" + (presses.empty() ? std::string("1 as it is") : std::to_string(presses.size()) + " presses: " + presses) +
                 "), for " + std::to_string((size_t)count * (size_t)price) + ".",
                 COLOR_BLUE
@@ -1254,7 +1256,7 @@ void story_buy(
             //  Fewer than that (a press the game did not take): the rest in a
             //  second purchase. Once: with a full bag it buys nothing either.
             const int missing = after.has_value()
-                ? mart_missing(mart_money_above(*after, keep), price, count, bought)
+                ? mart_missing(mart_money_above(*after, keep, before_kept * price), price, count, bought)
                 : 0;
             if (missing > 0){
                 console.log(
@@ -1301,7 +1303,9 @@ void story_buy(
         return;
     }
 
-    if (keep > 0){
+    if (before_kept > 0){
+        quantity = before_kept;
+    }else if (keep > 0){
         console.log(
             "The money was not read, and " + std::to_string(keep) + " of it is to be kept: no " + what + ".",
             COLOR_ORANGE
