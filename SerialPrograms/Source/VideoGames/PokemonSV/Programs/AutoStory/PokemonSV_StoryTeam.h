@@ -4,9 +4,11 @@
  *
  *  Keeps your starter ready for the main story of the Auto Story, as the first Pokemon of the
  *  party: which level it needs where, training it there, its moves, and healing at the Pokemon
- *  Centers on the way.
+ *  Centers on the way. Before a base of Team Star it catches others for the party, if it has to.
  *
- *  Experimental: tried in a made-up game only, not on a console.
+ *  Experimental. On a Switch, on 29 and 30 December 2026, it kept a Fuecoco ready up to the first
+ *  base of Team Star, where the story stopped: that starter was alone in the party. Catching others
+ *  is tried in a made-up game only.
  *
  */
 
@@ -66,6 +68,8 @@ private:
     //  True if it was needed: then the player is healed too.
     bool train(size_t checkpoint, std::optional<int>& level);
     void set_moves(std::optional<int> level, bool remember_moves);
+    //  True if it caught some: then the player is healed too.
+    bool fill_party(size_t checkpoint);
     void heal();
 
 private:

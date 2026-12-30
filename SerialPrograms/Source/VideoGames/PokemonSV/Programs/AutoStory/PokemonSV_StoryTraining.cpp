@@ -99,8 +99,9 @@ const std::vector<StoryTrainingPlace>& story_training_places(){
         make_place("West Province (Area One) Central", 30, 14, 32, {
             {{{4.71, 12}}, nullptr},
         }, OPEN_COUNTRY),
+        //  Seen on a Switch: three knock-outs per round this way, more than all others.
         make_place("West Province (Area One) North", 32, 14, 36, {
-            {{{0.55, 12}}, nullptr},
+            {{{0.88, 12}}, nullptr},
         }, OPEN_COUNTRY),
         //  Out the way the story came from the base: along the Asado Desert.
         make_place("Cascarrafa (West)", 35, 20, 44, {
@@ -147,6 +148,30 @@ const StoryTrainingPlace* story_training_place(size_t checkpoint){
         }
     }
     return nullptr;
+}
+
+const StoryTrainingPlace* story_catching_place(size_t checkpoint){
+    //  No training there. The way is a guess, landed() finds more.
+    static const StoryTrainingPlace EAST_PROVINCE_3 = make_place("East Province (Area Three)", 59, 20, 60, {
+        {{{0, 12}}, nullptr},
+    }, OPEN_COUNTRY);
+    static const StoryTrainingPlace NORTH_PROVINCE_2 = make_place("North Province (Area Two)", 80, 40, 98, {
+        {{{0, 12}}, nullptr},
+    }, OPEN_COUNTRY);
+    switch (checkpoint){
+    case 33:    //  Dark
+        return story_training_place(32);
+    case 48:    //  Fire
+        return story_training_place(47);
+    case 59:    //  Poison
+        return &EAST_PROVINCE_3;
+    case 69:    //  Fairy
+        return story_training_place(68);
+    case 80:    //  Fighting
+        return &NORTH_PROVINCE_2;
+    default:
+        return nullptr;
+    }
 }
 
 
@@ -454,6 +479,7 @@ public:
     );
 
     void run();
+    void catch_until(size_t party, size_t wanted, const std::function<std::optional<size_t>()>& read_party_size);
 
 private:
     void go_on_until_reached();
@@ -490,10 +516,14 @@ private:
     bool can_still_battle(const VideoSnapshot& screen, size_t& lists_closed);
     void shiny_battle();
     [[noreturn]] void stop_in_shiny_battle(const std::string& why);
+    void catch_battle();
+    [[noreturn]] void stop_catching(const std::string& why);
 
     void heal();
     void save();
 
+    //  A round of battles of its own, not of Let's Go.
+    bool own_battles() const{ return m_catching || m_evolution.due(); }
     bool hp_is_low() const;
     bool has_sound();
     uint64_t knockouts() const{ return std::max(m_heard.load(), m_seen.load()); }
@@ -538,6 +568,12 @@ private:
     size_t m_wins = 0;              //  Of battles of its own.
     std::optional<bool> m_has_sound;
     bool m_kept_list = false;       //  A picture of what can_still_battle() was asked about.
+
+    bool m_catching = false;
+    size_t m_catch_battles = 0;
+    size_t m_caught = 0;
+    size_t m_balls_since_save = 0;
+    bool m_out_of_balls = false;
 };
 
 
@@ -760,6 +796,7 @@ std::optional<int> Training::read_once(){
 void Training::round(const StoryTrainingWalk* walk){
     WalkProgress progress;
     bool walking = walk != nullptr;
+    const size_t caught = m_caught;
     m_battles.report_out_of_battle();
     for (size_t battles = 0;;){
         try{
@@ -792,7 +829,9 @@ void Training::round(const StoryTrainingWalk* walk){
         //  In a round of battles there is more than one, else a level takes hours. Not where the walk
         //  starts with a way of its own.
         progress.battles++;
-        walking = walking && m_evolution.due() && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
+        walking = walking && own_battles() && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
+        //  Back to save it.
+        walking = walking && m_caught == caught && !m_out_of_balls;
     }
 }
 
@@ -834,7 +873,7 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
                     progress.steps++;
                     const bool was_low = hp_is_low();
                     bool won = false;
-                    if (m_evolution.due()){
+                    if (own_battles()){
                         throw_step(context, leg.stride);
                     }else{
                         won = lets_go_step(context, kill_picture, leg.stride);
@@ -916,7 +955,7 @@ bool Training::back_for_hp(bool was_low, bool won){
         return false;
     }
     //  In a battle of its own it can faint.
-    if (!m_evolution.due()){
+    if (!own_battles()){
         if (!was_low && m_low_hp.is_worth_it()){
             tell("low on HP. Going on while it still wins.");
             return false;
@@ -964,6 +1003,8 @@ void Training::wild_battle(){
     m_heal = true;
     if (is_shiny){
         shiny_battle();
+    }else if (m_catching && !hp_is_low()){
+        catch_battle();
     }else if (m_evolution.due()){
         tell("a battle of its own. Winning it with the first move.");
         win_by_mashing();
@@ -1096,6 +1137,7 @@ void Training::shiny_battle(){
     case CatchResult::POKEMON_CAUGHT:
         tell("the shiny is caught.", COLOR_GREEN);
         m_last_save = WallClock::min();     //  Saves at the Pokemon Center.
+        m_caught++;
         return;
     case CatchResult::POKEMON_FAINTED:
         tell("the shiny is gone.", COLOR_RED);
@@ -1115,6 +1157,151 @@ void Training::stop_in_shiny_battle(const std::string& why){
         m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
         "A shiny started a battle in the training at " + m_place.name + ". " + why + ", so the program stops here: "
         "the battle is still open, catch it yourself. Then save the game at the Pokemon Center and start again.",
+        m_console
+    );
+}
+
+
+//
+//  Catching for the party
+//
+
+namespace{
+//  Without a ball in the bag X gives no list of balls, and basic_catcher() would press it for good.
+class DeadlineWatcher : public VisualInferenceCallback{
+public:
+    explicit DeadlineWatcher(WallClock deadline)
+        : VisualInferenceCallback("DeadlineWatcher")
+        , m_deadline(deadline)
+    {}
+    using VisualInferenceCallback::process_frame;
+    virtual void make_overlays(VideoOverlaySet&) const override{}
+    virtual bool process_frame(const ImageViewRGB32&, WallClock) override{
+        return current_time() >= m_deadline;
+    }
+private:
+    const WallClock m_deadline;
+};
+}
+
+void Training::catch_until(size_t party, size_t wanted, const std::function<std::optional<size_t>()>& read_party_size){
+    m_catching = true;
+    round(nullptr);
+    size_t rounds_without = 0;
+    size_t not_in_party = 0;
+    while (party < wanted){
+        const std::string text = "Party: " + std::to_string(party) + " of " + std::to_string(wanted) + " Pokemon";
+        m_console.overlay().add_log(text, COLOR_WHITE);
+        const AIPlaysAll::StoryProgress progress = AIPlaysAll::story_progress();
+        if (progress.running){
+            AIPlaysAll::story_progress_step(progress.step, progress.step_count, text);
+        }
+
+        if (m_heal || hp_is_low()){
+            heal();
+        }
+        look_around();
+        m_way = m_ways.pick();
+        tell("round " + std::to_string(m_rounds + 1) + " to catch a Pokemon, " + m_ways.text(*m_way) + ".");
+        const size_t caught_before = m_caught;
+        const size_t battles_before = m_catch_battles;
+        const WallClock round_start = current_time();
+        round(&m_ways.walk(*m_way));
+        m_ways.done(*m_way, m_catch_battles - battles_before, current_time() - round_start);
+        m_way.reset();
+        m_rounds++;
+
+        if (m_caught == caught_before){
+            if (m_out_of_balls && m_balls_since_save > 0){
+                throw_and_log<OperationFailedException>(
+                    m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
+                    "All Poke Balls were thrown at " + m_place.name + " without a catch."
+                );
+            }
+            if (m_out_of_balls){
+                stop_catching("there are no Poke Balls in the bag");
+            }
+            if (++rounds_without >= m_settings.rounds_without_catch){
+                stop_catching("it caught nothing in " + std::to_string(rounds_without) + " rounds");
+            }
+            continue;
+        }
+
+        rounds_without = 0;
+        const size_t now = read_party_size().value_or(party + 1);
+        tell("the party has " + std::to_string(now) + " Pokemon now.", COLOR_GREEN);
+        if (now > party){
+            party = now;
+        }else if (++not_in_party >= 2){
+            stop_catching("what it catches does not come into the party, but into the Boxes");
+        }
+        m_out_of_balls = false;
+        save();
+    }
+
+    heal();
+    round(nullptr);
+    save();
+}
+
+void Training::catch_battle(){
+    m_catch_battles++;
+    tell("a wild Pokemon. Throwing balls at it, at most " + std::to_string(m_settings.balls_per_battle) + ".");
+    size_t thrown = 0;
+    std::optional<CatchResult> result;
+    DeadlineWatcher deadline(current_time() + std::chrono::minutes(1) + m_settings.balls_per_battle * std::chrono::seconds(30));
+    run_until<ProControllerContext>(
+        m_console, m_context,
+        [&](ProControllerContext& context){
+            result = basic_catcher(
+                m_console, context, m_settings.language,
+                m_settings.catch_ball, m_settings.balls_per_battle, false,
+                [&]{ thrown++; }
+            ).result;
+        },
+        {deadline}
+    );
+    m_balls_since_save += thrown;
+
+    if (result){
+        switch (*result){
+        case CatchResult::POKEMON_CAUGHT:
+            tell("caught, with " + std::to_string(thrown) + (thrown == 1 ? " ball." : " balls."), COLOR_GREEN);
+            m_caught++;
+            return;
+        case CatchResult::POKEMON_FAINTED:
+            tell("the wild Pokemon is gone.", COLOR_ORANGE);
+            return;
+        case CatchResult::OWN_FAINTED:
+            throw_and_log<OperationFailedException>(
+                m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
+                "The first Pokemon fainted while the program threw balls at a wild one."
+            );
+        case CatchResult::OUT_OF_BALLS:
+            m_out_of_balls = true;
+            break;
+        default:
+            break;
+        }
+    }else if (thrown == 0){
+        m_out_of_balls = true;
+    }
+    tell(
+        m_out_of_balls
+            ? "there is no Poke Ball left. Running away."
+            : "not caught after " + std::to_string(thrown) + (thrown == 1 ? " ball" : " balls") + ". Running away.",
+        COLOR_ORANGE
+    );
+    run_from_battle(m_console, m_context);
+}
+
+void Training::stop_catching(const std::string& why){
+    throw_and_log<FatalProgramException>(
+        m_env.logger(), ErrorReportMode::NO_ERROR_REPORT,
+        "The story goes to a base of Team Star now, and nobody gets in there with fewer than " + std::to_string(TEAM_STAR_PARTY) + " Pokemon. "
+        "The program catches wild ones for that at the Pokemon Center of " + m_place.name + ", but " + why + ".\n"
+        "Put them in the party behind your starter yourself: catch them (the Pokemon Center sells Poke Balls), or take them out of the Boxes. "
+        "Then save the game at this Pokemon Center and start again.",
         m_console
     );
 }
@@ -1142,6 +1329,7 @@ void Training::save(){
     save_game_from_overworld(m_env.program_info(), m_console, m_context);
     m_last_save = current_time();
     m_saved = true;
+    m_balls_since_save = 0;
     tell("saved.");
 }
 
@@ -1185,6 +1373,23 @@ void train_lead_to_level(
     }
     context.wait_for_all_requests();
     Training(env, context, stats, level, read_level, place, settings).run();
+}
+
+void catch_for_party(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    AutoStoryStats& stats,
+    size_t party, size_t wanted,
+    const std::function<std::optional<size_t>()>& read_party_size,
+    const StoryTrainingPlace& place,
+    const StoryTrainingSettings& settings
+){
+    if (wanted > 6 || !read_party_size || !place.go_there || place.walks.empty()){
+        throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Catching without a place or a way to read the party.");
+    }
+    context.wait_for_all_requests();
+    //  The level does not matter here.
+    const std::function<std::optional<int>()> no_level = []{ return std::nullopt; };
+    Training(env, context, stats, 100, no_level, place, settings).catch_until(party, wanted, read_party_size);
 }
 
 
@@ -1518,6 +1723,20 @@ public:
                     return place.name + ": a walk without battles.";
                 }
             }
+        }
+        size_t bases = 0;
+        for (size_t checkpoint = 0; checkpoint < 120; checkpoint++){
+            const StoryTrainingPlace* place = story_catching_place(checkpoint);
+            if (place == nullptr){
+                continue;
+            }
+            bases++;
+            if (!place->go_there || place->walks.empty()){
+                return "Where to catch Pokemon at checkpoint " + std::to_string(checkpoint);
+            }
+        }
+        if (bases != 5){
+            return "The bases of Team Star: " + std::to_string(bases);
         }
         return story_training_place(0) == nullptr;
     }

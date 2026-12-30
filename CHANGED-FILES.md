@@ -1915,6 +1915,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 
+## Three Pokémon for the bases of Team Star, in the Auto Story of Scarlet and Violet (30 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp` (one text and a test)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-story-starter.json`
+
 ## The bag and a battle that was not lost, in the training of Scarlet and Violet (29 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.cpp`, `PokemonSV_PokemonSummaryReader.cpp`, `PokemonSV_PokemonSummaryReader.h`
