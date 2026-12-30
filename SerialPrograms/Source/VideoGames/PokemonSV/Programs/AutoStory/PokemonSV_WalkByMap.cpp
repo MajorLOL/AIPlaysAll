@@ -210,7 +210,7 @@ WalkStep WalkByMapPlanner::next(const std::optional<MapPlace>& place){
 
 
 bool zoom_map_to(VideoStream& stream, ProControllerContext& context, int zoom_level){
-    for (size_t c = 0; c < 6; c++){
+    for (size_t c = 0; c < 8; c++){
         context.wait_for_all_requests();
         const int level = read_map_zoom_level(stream.video().snapshot());
         if (level == zoom_level){
@@ -220,7 +220,8 @@ bool zoom_map_to(VideoStream& stream, ProControllerContext& context, int zoom_le
             context.wait_for(Milliseconds(500));
             continue;
         }
-        pbf_press_button(context, level < zoom_level ? BUTTON_ZR : BUTTON_ZL, 160ms, 840ms);
+        //  Seen on a Switch: it can miss presses of 160 ms six times in a row.
+        pbf_press_button(context, level < zoom_level ? BUTTON_ZR : BUTTON_ZL, 320ms, 800ms);
     }
     return false;
 }
