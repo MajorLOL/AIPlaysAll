@@ -189,7 +189,7 @@ int move_in_text(const std::string& text){
 
 //  On the summary's move list: the weakest of the 4 moves that is not an
 //  HM, by the names on the screen ("prefer": the first of those moves that is
-//  there). -1: not all read. "lead": the moves are the lead's (remembered).
+//  there, unless an option keeps it: SWEET SCENT). -1: not all read. "lead": the moves are the lead's (remembered).
 int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bool lead){
     int worst = -1;
     double worst_value = 1e9;
@@ -206,7 +206,7 @@ int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bo
             continue;
         }
         const size_t rank = (size_t)(std::find(prefer.begin(), prefer.end(), move) - prefer.begin());
-        if (rank < preferred_rank){
+        if (rank < preferred_rank && !story_keeps_move(move, rt.battle)){
             preferred_rank = rank;
             preferred = i;
         }
@@ -1126,6 +1126,8 @@ void story_buy(
     rt.no_revives = false;
     rt.no_full_restores = false;
     const bool balls = what.find("Ball") != std::string::npos;
+    //  Balls for all the money but what is kept: some come before that.
+    const int before_kept = balls && quantity <= 0 && keep > 0 ? MART_BALLS_BEFORE_KEPT : 0;
     if (balls){
         rt.balls_bought = 0;
     }
@@ -1143,8 +1145,9 @@ void story_buy(
             pbf_mash_button(context, BUTTON_B, 3000ms);
             context.wait_for_all_requests();
             story_back_to_overworld(rt, "bag");
-            //  One or more: taken for half of what is wanted.
-            *have = found ? (quantity + 1) / 2 : 0;
+            //  One or more: taken for half of what is wanted, two at most (too
+            //  many bought costs money, too few costs a League).
+            *have = found ? std::min(2, (quantity + 1) / 2) : 0;
         }
         const int missing = quantity - *have;
         if (missing <= 0){
@@ -1224,7 +1227,7 @@ void story_buy(
     const std::optional<size_t> money = price > 0 ? read_money() : std::nullopt;
     if (money.has_value()){
         const int in_bag = have != nullptr ? *have : -1;
-        const size_t to_spend = mart_money_above(*money, keep);
+        const size_t to_spend = mart_money_above(*money, keep, before_kept * price);
         const int count = mart_count(to_spend, price, quantity, in_bag);
         int bought = 0;
         rt.money_seen = (long long)*money;
@@ -1243,7 +1246,7 @@ void story_buy(
                 "Money: " + std::to_string(*money) + ". " + what + " (item " + std::to_string(index + 1) + ") costs " +
                 std::to_string(price) + " each: buying " + std::to_string(count) +
                 (quantity > 0 ? " of " + std::to_string(quantity) + " wanted" : std::string(", as many as the money allows")) +
-                (keep > 0 ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
+                (keep > 0 && *money - (size_t)count * (size_t)price >= (size_t)keep ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
                 ", in one purchase (" + (presses.empty() ? std::string("1 as it is") : std::to_string(presses.size()) + " presses: " + presses) +
                 "), for " + std::to_string((size_t)count * (size_t)price) + ".",
                 COLOR_BLUE
@@ -1254,7 +1257,7 @@ void story_buy(
             //  Fewer than that (a press the game did not take): the rest in a
             //  second purchase. Once: with a full bag it buys nothing either.
             const int missing = after.has_value()
-                ? mart_missing(mart_money_above(*after, keep), price, count, bought)
+                ? mart_missing(mart_money_above(*after, keep, before_kept * price), price, count, bought)
                 : 0;
             if (missing > 0){
                 console.log(
@@ -1301,7 +1304,9 @@ void story_buy(
         return;
     }
 
-    if (keep > 0){
+    if (before_kept > 0){
+        quantity = before_kept;
+    }else if (keep > 0){
         console.log(
             "The money was not read, and " + std::to_string(keep) + " of it is to be kept: no " + what + ".",
             COLOR_ORANGE
@@ -2205,10 +2210,41 @@ void story_push_boulder(StoryRuntime& rt, DpadPosition direction){
     const bool check = story_take_picture(rt, before);
     const int dx = direction == DPAD_LEFT ? -1 : (direction == DPAD_RIGHT ? 1 : 0);
     const int dy = direction == DPAD_UP ? -1 : (direction == DPAD_DOWN ? 1 : 0);
+    //   - A wild battle from the last tile of the walk to the boulder comes up
+    //     now. The push is lost in it, and its screen, so different from the
+    //     one before, looked like a boulder that moved. The press after that
+    //     battle can be only a turn, and start the next one: it goes black
+    //     1.5 seconds after the press.
+    const bool wild = rt.wild_before_talk && check;
+    rt.wild_before_talk = false;
+    int battles = 0;
     for (int attempt = 0; attempt < 3; attempt++){
-        pbf_press_dpad(rt.context, direction, 80ms, 1400ms);
+        BlackScreenWatcher battle_starting(COLOR_RED);
+        std::vector<PeriodicInferenceCallback> callbacks;
+        if (wild && battles < STORY_MAX_BATTLES_AFTER_WALK){
+            callbacks.emplace_back(battle_starting);
+        }
         rt.context.wait_for_all_requests();
+        const bool battle = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [&](ProControllerContext& context){
+                pbf_press_dpad(context, direction, 80ms, wild ? 2000ms : 1400ms);
+            },
+            callbacks
+        ) >= 0;
         rt.facing = direction;
+        if (battle){
+            battles++;
+            story_battle(
+                rt, StoryBattleKind::WILD, std::string("the boulder, before the push ") + push_word(direction)
+            );
+            if (!story_take_picture(rt, before)){
+                return;
+            }
+            //  (Not one of the tries.)
+            attempt--;
+            continue;
+        }
         AutoStoryScroll::Screen after;
         if (!check || !story_take_picture(rt, after)){
             return;

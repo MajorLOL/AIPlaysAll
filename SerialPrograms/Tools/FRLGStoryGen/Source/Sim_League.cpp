@@ -6,7 +6,8 @@
  *  it: the team member for each foe by the C++ type score (a switch at
  *  the battle menu that costs the turn, a free one at "Will PLAYER change
  *  POKeMON?", the best one left after a faint, the legendary birds once
- *  the team is down); one bag for all five battles (REVIVEs and MAX
+ *  the team is down); the foes come in the order the game picks, and use
+ *  their items by its rule; one bag for all five battles (REVIVEs and MAX
  *  POTIONs, bought at the start of a round as far as the money goes, used
  *  between the rooms by the rules of story_heal_with_items()); a loss
  *  played again from the save in front of the room, or left standing
@@ -30,7 +31,7 @@ using Types = std::pair<std::string, std::string>;
 
 const std::map<std::string, std::vector<std::string>>& MOVES(){
     static const std::map<std::string, std::vector<std::string>> table = {
-        {"STARTER", {"MOVE_CUT", "MOVE_FLAMETHROWER", "MOVE_FLY", "MOVE_WING_ATTACK"}},
+        {"STARTER", {"MOVE_CUT", "MOVE_FLAMETHROWER", "MOVE_SLASH", "MOVE_FLY"}},
         {"ELECTRODE", {"MOVE_SPARK", "MOVE_TACKLE", "MOVE_ROLLOUT", "MOVE_SONIC_BOOM"}},
         {"VAPOREON", {"MOVE_WATER_PULSE", "MOVE_BITE", "MOVE_AURORA_BEAM", "MOVE_HYDRO_PUMP"}},
         {"LAPRAS", {"MOVE_SURF", "MOVE_ROCK_SMASH", "MOVE_ICE_BEAM", "MOVE_STRENGTH"}},
@@ -87,6 +88,7 @@ struct Cfg{
     bool has_lead_last_below = false;
     double lead_last_below = 0;
     bool in_battle = false;
+    bool in_last = false;           //  In the last battle, whatever "in_battle" says.
     bool has_strength = false;
     double strength = 0;
 };
@@ -159,6 +161,55 @@ public:
         }
     }
 
+    //  GetMostSuitableMonToSwitchInto(): who comes in for a foe that fainted
+    //  (place "i" and later are still in its party, in the order it has them).
+    //  First whose types do the least well against the player's Pokemon (the
+    //  game's own mistake), if it has a move that is super effective. Else the
+    //  first with the best move by type alone: AI_CalcDmg() reckons with the
+    //  stats of the one that fainted and the last move used in the battle, and
+    //  only the types are those of the move it looks at.
+    size_t next_foe(const std::vector<Mon>& foes, size_t i, const Mon& mine) const{
+        std::vector<size_t> left;
+        for (size_t k = i; k < foes.size(); k++) left.push_back(k);
+        std::vector<std::string> mine_types{mine.types.first};
+        if (mine.types.second != mine.types.first) mine_types.push_back(mine.types.second);
+        while (!left.empty()){
+            double most = 0;
+            size_t best = 0;
+            for (size_t k : left){
+                double e = 1;
+                for (const auto& t : mine_types) e *= data.effectiveness(t, foes[k].types);
+                if (e > most){
+                    most = e;
+                    best = k;
+                }
+            }
+            if (most <= 0) break;
+            for (const auto& m : foes[best].moves){
+                if (data.move(m).power > 0 && data.effectiveness(data.move(m).type, mine.types) > 1) return best;
+            }
+            left.erase(std::find(left.begin(), left.end(), best));
+        }
+        //  (The base damage is the same for all of them. It is kept in a byte,
+        //  which matters only above 255: not here.)
+        double most = 0;
+        size_t best = i;
+        const Mon& out = foes[i - 1];
+        for (size_t k = i; k < foes.size(); k++){
+            for (const auto& m : foes[k].moves){
+                const Move& move = data.move(m);
+                if (move.power == 1) continue;
+                double d = data.effectiveness(move.type, mine.types);
+                if (move.type == out.types.first || move.type == out.types.second) d *= 1.5;
+                if (most < d){
+                    most = d;
+                    best = k;
+                }
+            }
+        }
+        return best;
+    }
+
     bool battle(std::vector<Mon>& team, std::vector<Mon>& birds, std::vector<Mon>& foes,
                 const std::vector<std::string>& items_in, PyRandom& rng, const Cfg& cfg, Bag& bag) const{
         std::vector<std::string> items = items_in;
@@ -200,6 +251,11 @@ public:
         };
 
         for (size_t i = 0; i < foes.size(); i++){
+            if (i > 0){
+                //  (The others keep their order: the first one wins a tie.)
+                const auto next = foes.begin() + (std::ptrdiff_t)next_foe(foes, i, *cur);
+                std::rotate(foes.begin() + (std::ptrdiff_t)i, next, next + 1);
+            }
             Mon& foe = foes[i];
             bool switching = false;
             Mon* b = best(foe, cur);
@@ -224,7 +280,13 @@ public:
             bool done = false;
             for (int turn = 0; turn < 300; turn++){
                 std::string foe_move, heal_item;
+                //  ShouldUseItem(): each item after the first only with that
+                //  many Pokemon left, so most of the four FULL RESTOREs of
+                //  the Champion go to his last ones.
+                const size_t used = items_in.size() - items.size();
+                const bool held_back = used > 0 && foes.size() - i > items.size() + 1;
                 for (const auto& it : items){
+                    if (held_back) break;
                     auto a = ITEM_HEAL.find(it);
                     if (a != ITEM_HEAL.end() && a->second && foe.hp * 4 < foe.max_hp && foe.hp > 0){
                         heal_item = it;
@@ -368,7 +430,9 @@ public:
                 for (const auto& p : data.party(t.party)){
                     foes.push_back(trainer_mon(data, p));
                 }
-                bool ok = battle(team, birds, foes, t.items, rng, cfg, bag);
+                Cfg here = cfg;
+                here.in_battle = cfg.in_battle || (cfg.in_last && room == 4);
+                bool ok = battle(team, birds, foes, t.items, rng, here, bag);
                 minutes += ROOM_MIN[room];
                 if (ok){
                     money += PRIZE[room];
@@ -449,7 +513,8 @@ int league_again_sim_main(const std::vector<std::string>& argv){
     //  story_heal_with_items(), modes 2 and 3.
     Cfg program = base;
     program.rev = 4;
-    program.pot = 4;
+    program.pot = 8;
+    program.in_last = true;
     program.below = 0.25;
     program.last_below = 0.5;
     program.has_lead_below = true;
@@ -470,7 +535,15 @@ int league_again_sim_main(const std::vector<std::string>& argv){
     league.run("4 REVIVE + 4 pot (<60% always)", levels, with(base, 4, 4, 0.6, 0.6), n, money);
     league.run("4 REVIVE + 4 pot (<40%, last <60%)", levels, with(base, 4, 4, 0.4, 0.6), n, money);
     league.run("  the same, in battle as well", levels, with(base, 4, 4, 0.4, 0.6, true), n, money);
-    league.run("the program: 4 + 4, lead <50/70, others <25/50", levels, program, n, money);
+    league.run("the program: 4 + 8, in battle at the last", levels, program, n, money);
+    Cfg fewer = program;
+    fewer.pot = 4;
+    league.run("  the same, 4 + 4", levels, fewer, n, money);
+    fewer.in_last = false;
+    league.run("  4 + 4, not in battle", levels, fewer, n, money);
+    Cfg in_all = program;
+    in_all.in_battle = true;
+    league.run("  the program, in every battle", levels, in_all, n, money);
     Cfg one_try = program;
     one_try.tries = 1;
     league.run("  the same, 1 try a save", levels, one_try, n, money);

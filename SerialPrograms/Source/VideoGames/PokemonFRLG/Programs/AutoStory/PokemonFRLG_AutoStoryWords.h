@@ -75,6 +75,12 @@ bool story_says_prize(const std::string& text);
 //  wrong, as far as no other text of the game comes near.
 bool story_says_lost(const std::string& text);
 
+//  Whether "text" can be the page before "Will PLAYER change POKeMON?" (Battle
+//  Style Shift): "ELITE FOUR AGATHA is about to use HAUNTER." In a language
+//  without these words: any text that names a Pokemon but does not say that one
+//  got experience or grew a level.
+bool story_says_next_foe(const std::string& text);
+
 //  Whether "text" says that the move just picked cannot be used now: "IVYSAUR's
 //  TACKLE is disabled!" (the foe's DISABLE). Not the text of DISABLE itself
 //  ("was disabled!"), nor its end ("IVYSAUR is disabled no more!").

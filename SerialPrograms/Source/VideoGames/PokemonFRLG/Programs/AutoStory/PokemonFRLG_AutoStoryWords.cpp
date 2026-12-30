@@ -564,6 +564,13 @@ bool story_says_prize(const std::string& text){
         (!story_says(text, "exp") && text.find("puntos") == std::string::npos);
 }
 
+bool story_says_next_foe(const std::string& text){
+    if (story_language() == Language::English){
+        return story_says(text, "about to use");
+    }
+    return !text.empty() && !story_says(text, "exp") && !story_says(text, "grew to") && !story_says(text, "trying to learn");
+}
+
 bool story_says_lost(const std::string& text){
     if (story_says(text, "usable") || story_says(text, "whited") || story_says(text, "blacked")){
         return true;
@@ -914,11 +921,15 @@ std::string story_words_test_failures(){
         {"", 0},
     }, "English");
 
+    check(story_says_next_foe(story_fold("ELITE FOUR AGATHA is\nabout to use HAUNTER.")), "English: the next foe");
+    check(!story_says_next_foe(story_fold("VENUSAUR gained\n1234 EXP. Points!")), "English: not the next foe");
+
     //  Spanish: the table (the game's own lines, folded).
     story_set_language(Language::Spanish);
     check(story_language() == Language::Spanish, "Spanish: set");
     check(story_says(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!"), "defeated"), "Spanish: defeated");
     check(story_says(story_fold("\xc2\xbf" "Usas el siguiente POK\xc3\xa9MON?"), "next"), "Spanish: next");
+    check(!story_says_next_foe(story_fold("\xc2\xa1" "IVYSAUR gan\xc3\xb3 54\npuntos de EXP.!")), "Spanish: not the next foe");
     check(story_says(story_fold("Medicina en spray, que cura heridas y restaura 200 PS de un POK\xc3\xa9MON."), "point"), "Spanish: point");
     length = 0;
     const std::string potion = story_fold("restaura 200 PS de un POK\xc3\xa9MON.");

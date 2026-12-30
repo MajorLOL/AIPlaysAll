@@ -55,7 +55,9 @@ Json CHAPTER9(){
                        {"vars", obj({{"VAR_MAP_SCENE_ROUTE22", 3}})}}),
                 heal(PC("VIRIDIAN"), "GiovanniToViridianPC"),
                 save(),
-                //  Giovanni's TM26, for the POISON types of the rival and Agatha.
+                //  Giovanni's TM26: ten more turns of a strong move, for the foes
+                //  that GRASS does little to (Agatha's ARBOK, Lance's DRAGONAIRs,
+                //  the rival's ALAKAZAM).
                 short_story({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SOLARBEAM|VINE WHIP")), "TM26 for Venusaur?", true),
             }},
         }),
@@ -114,12 +116,19 @@ Json CHAPTER9(){
                        {"script_tiles", {{"MAP_VICTORY_ROAD_2F", "VictoryRoad_2F_EventScript_FloorSwitch2"}}}}),
                 heal(PC("INDIGO"), "VictoryRoadToIndigoPC"),
                 save(),
-                //  Hidden on Route 23, for the lead's PP after Bruno.
+                //  Hidden on Route 23, for the lead's PP after Bruno. Venusaur
+                //  needs it in the whole story too: RAZOR LEAF was used up at
+                //  Lance, and CUT does little to his Dragonite.
                 short_story(
-                    STARTERS,
+                    {"SQUIRTLE", "CHARMANDER"},
                     candy("MAP_ROUTE23", {9, 8}, "FLAG_HIDDEN_ITEM_ROUTE23_MAX_ELIXIR", "Pick up item: Max Elixir (Route 23)")
                         + L(heal(PC("INDIGO"), "Route23ToIndigoPC")),
                     "Max Elixir for the Elite Four?"
+                ),
+                only(
+                    {"BULBASAUR"},
+                    candy("MAP_ROUTE23", {9, 8}, "FLAG_HIDDEN_ITEM_ROUTE23_MAX_ELIXIR", "Pick up item: Max Elixir (Route 23)")
+                        + L(heal(PC("INDIGO"), "Route23ToIndigoPC"), save())
                 ),
             }},
         }),
@@ -220,7 +229,22 @@ Json CHAPTER10(){
                       //  left, 6 of the 15, then 4 each time; the League was won
                       //  at the 5th try, a day later).
                       + buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 0, 5, "BuyUltraBalls", {.keep = 45000})
-                      + Json{heal(PC("INDIGO"), "ShopToIndigoNurse"), save()}},
+                      + Json{heal(PC("INDIGO"), "ShopToIndigoNurse"), save(),
+                             //  Giovanni's TM26 for Venusaur, when it does not
+                             //  have it yet (the short story teaches it in
+                             //  chapter 9). Here and not in chapter 9: SOLARBEAM
+                             //  is learned at level 65, in the training before
+                             //  this, and would take RAZOR LEAF's place (58 in
+                             //  100). In place of SOLARBEAM: the other two are
+                             //  RAZOR LEAF and SWEET SCENT, which "Keep Sweet
+                             //  Scent" keeps; without that option in place of
+                             //  VINE WHIP. After the last save, so no other step
+                             //  gets another number.
+                             //  (team-sim --gauntlet, level 70, Battle Style
+                             //  Shift, the MAX ELIXIR after Bruno: 88 with
+                             //  SOLARBEAM and SWEET SCENT, 95 with EARTHQUAKE for
+                             //  SOLARBEAM, 96 for SWEET SCENT.)
+                             only({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SWEET SCENT|VINE WHIP|SOLARBEAM"), save()))}},
         }),
         obj({
             {"id", "C10_03_ELITE_FOUR"}, {"chapter", 10},
@@ -365,10 +389,15 @@ Json CHAPTER11(){
             {"title", "Zapdos in the Power Plant (Ultra Balls; the Master Ball is kept for the roaming legendary)"},
             {"steps",
                 //  Ultra Balls in Fuchsia City, as many as the money allows
-                //  (quantity 0): for Zapdos, what is left for Articuno.
+                //  (quantity 0): for Zapdos, what is left for Articuno. Without
+                //  the money for the healing items of the League in chapter 13:
+                //  with 60 balls for all of it, Charmander had two MAX POTIONs
+                //  there and Squirtle none. (The first thirty come before that
+                //  money: after a lost first League there is less than for both,
+                //  and the story stops when a bird is not caught in 25 tries.)
                 L(heal(PC("FUCHSIA"), "SaffronToFuchsiaPC"))
                 //  MAX REPELs first: the Power Plant, the Seafoam Islands.
-                + max_repels("MAP_FUCHSIA_CITY_MART", 2) + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 0, "BuyUltraBalls")
+                + max_repels("MAP_FUCHSIA_CITY_MART", 2) + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 0, "BuyUltraBalls", {.keep = LEAGUE_MONEY})
                 + L(heal(PC("ROUTE10"), "FuchsiaToRoute10PC"), save())
                 //  Caught before the Elite Four (C7_06): this walk only. One
                 //  step more, after a save: a save from before still fits.
@@ -510,10 +539,11 @@ Json CHAPTER12(){
                        {"flags", {"FLAG_HIDE_THREE_ISLAND_BIKERS", "FLAG_HIDE_THREE_ISLAND_LONE_BIKER"}}}),
                 pos("MAP_THREE_ISLAND", 9, 26, "up"),
                 heal("MAP_THREE_ISLAND_POKEMON_CENTER_1F", "BikersToThreeIslandPC"),
-                //  Ultra Balls here only for the starters whose story ends after
-                //  this chapter; Moltres with Charmander waits for chapter 13.
+                //  Ultra Balls for Moltres from what is left above the money for
+                //  the League. Not with Charmander, who has some left; with too
+                //  few it waits for chapter 13.
             } + max_repels("MAP_THREE_ISLAND_MART", 2) + L(
-                only(not_fly, buy("MAP_THREE_ISLAND_MART", {2, 3}, 0, 11, "BuyUltraBalls")),
+                only(not_fly, buy("MAP_THREE_ISLAND_MART", {2, 3}, 0, 11, "BuyUltraBalls", {.keep = LEAGUE_MONEY})),
                 heal("MAP_THREE_ISLAND_POKEMON_CENTER_1F", "MartToThreeIslandPC"),
                 save()
             )},
@@ -554,13 +584,10 @@ Json CHAPTER12(){
                 obj({{"boulder", obj({{"open_to", {{9, 7}, {8, 6}, {10, 6}}}})}, {"label", "SummitBoulders"}}),
                 go("MAP_MT_EMBER_SUMMIT", {{9, 7}}, "ToMoltres"),
                 save(),
-                //  With Charmander the story comes back for it (chapter 13)
-                //  when the bag has too few balls; with the others it ends
-                //  after this chapter.
-            } + each(STARTERS, [](const std::string& v){
-                return only(L(v), legendary("MAP_MT_EMBER_SUMMIT", {9, 6}, {"FLAG_FOUGHT_MOLTRES", "FLAG_HIDE_MOLTRES"}, "Moltres",
-                                            {.weaken = true, .heal = false, .later = can_fly(v)}));
-            }) + L(
+                //  The story comes back for it (chapter 13) when the bag has
+                //  too few balls.
+            } + legendary("MAP_MT_EMBER_SUMMIT", {9, 6}, {"FLAG_FOUGHT_MOLTRES", "FLAG_HIDE_MOLTRES"}, "Moltres",
+                          {.weaken = true, .heal = false, .later = true}) + L(
                 //  Caught (and saved): loaded again, so Strength is off whether
                 //  it took one try or several. The boulders stay where they were
                 //  pushed on the way up (loading a save keeps them there): the

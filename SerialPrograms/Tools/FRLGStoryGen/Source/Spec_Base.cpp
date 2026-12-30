@@ -657,8 +657,8 @@ const std::vector<std::pair<std::string, int>>& TEAM_TRAINING(const std::string&
 //  League without a loss (its rooms in a row, 15 FULL RESTOREs, the MAX ELIXIR
 //  after Bruno): Charmander 81, Squirtle 76, Bulbasaur 77; with up to three
 //  tries at a room, each from the save in front of it: 90, 97, 96. Squirtle
-//  and Bulbasaur with the moves of short_story() in the chapters 5, 6 and 9;
-//  with the story's own moves far less often. (battle-sim and team-sim
+//  with the moves of chapter 6, Bulbasaur with those of short_story() in the
+//  chapters 5 and 9; without them far less often. (battle-sim and team-sim
 //  --gauntlet, the reserves and the rooms' saves added; not on a console.)
 struct ShortLevel{
     const char* key;

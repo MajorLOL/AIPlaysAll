@@ -7452,7 +7452,8 @@ int check_spare_hp(Logger& logger){
         //  three SUPER POTIONs of the one in Cerulean City (its second item
         //  too) before the rival there and of the one in Vermilion City (the
         //  same) for Rock Tunnel. Bulbasaur and Squirtle also buy three there
-        //  for the rival on the S.S. Anne.
+        //  for the rival on the S.S. Anne, and eight in Fuchsia City (its third
+        //  item) for Koga.
         std::string potions;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
@@ -7461,7 +7462,10 @@ int check_spare_hp(Logger& logger){
                 const StoryStep& step = script.step(segment, k);
                 battles |= step.type == StepType::BATTLE;
                 const std::string label = step.label == nullptr ? "" : step.label;
-                if (step.type == StepType::BUY && (label == "BuyPotions" || label.find("SuperPotions") != std::string::npos)){
+                if (step.type == StepType::BUY && (
+                    label == "BuyPotions" || label.find("SuperPotions") != std::string::npos ||
+                    label.find("HyperPotions") != std::string::npos
+                )){
                     potions += std::string(segment.id) + " " + label + " " + std::to_string(step.p0) + " " +
                         std::to_string(step.p1) + (battles ? " late;" : ";");
                 }
@@ -7471,8 +7475,10 @@ int check_spare_hp(Logger& logger){
             potions ==
                 std::string("C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;") +
                 (starter == "CHARMANDER" ? "" : "C3_02_SS_ANNE BuySuperPotionsForSSAnne 1 3;") +
-                "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;",
-            starter + ": the POTIONs for Mt. Moon, the rival and Rock Tunnel: " + potions
+                "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;" +
+                (starter == "CHARMANDER" ? "" : "C6_03_GRIND_KOGA BuySuperPotionsForKoga 2 8;") +
+                (starter == "SQUIRTLE" ? "C7_02_SILPH_CARD_KEY BuyHyperPotionsForSilph 1 5;" : ""),
+            starter + ": the POTIONs for Mt. Moon, the rival, Rock Tunnel, Koga and Silph Co.: " + potions
         );
     }
 
@@ -7531,6 +7537,7 @@ int check_short_story(Logger& logger){
         const bool charmander = script == &AutoStoryData::story_CHARMANDER();
         const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
         std::string only_short;
+        std::string venusaur;
         int elixirs = 0;
         int trainings = 0;
         int skipped = 0;
@@ -7542,6 +7549,15 @@ int check_short_story(Logger& logger){
                 const StoryStep& step = script->step(segment, k);
                 if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
                     elixirs++;
+                }
+                //  What Venusaur gets for the Elite Four in the whole story
+                //  too, with a save after it at the end of the segment.
+                const std::string label = step.label == nullptr ? "" : step.label;
+                if ((step.type == StepType::TALK && label.find("Max Elixir (Route 23)") != std::string::npos) ||
+                    (step.type == StepType::TEACH_HM && segment.chapter == 10)
+                ){
+                    venusaur += std::string(segment.id) + " " + label +
+                        (script->step(segment, segment.step_count - 1).type == StepType::SAVE ? ";" : " not saved;");
                 }
                 if (step.type == StepType::SKIP_UNLESS_SHORT){
                     //  After the segment's last save, to its end, and with a
@@ -7603,10 +7619,14 @@ int check_short_story(Logger& logger){
             "the trainings that change: " + changed
         );
         check(
-            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
-                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
-                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+            only_short == (charmander || squirtle ? "C9_04_VICTORY_ROAD:;" :
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;"),
             "the steps that are only for it: " + only_short
+        );
+        check(
+            venusaur == (charmander || squirtle ? "" :
+                "C9_04_VICTORY_ROAD Pick up item: Max Elixir (Route 23);C10_02_ITEMS Teach EARTHQUAKE;"),
+            "what Venusaur gets for the Elite Four: " + venusaur
         );
         check(elixirs == 1, "the MAX ELIXIR once, in the first League");
     }
@@ -7669,9 +7689,6 @@ int check_short_story(Logger& logger){
     check(!story_short_room_again(1, 2, 1), "not with one of the two down");
     check(story_short_room_again(1, 0, 0), "a team that was not counted");
     check(story_short_room_again(1, 4, 1) && !story_short_room_again(1, 4, 2), "the whole team: half of it down is too much");
-
-    check(story_league_kit(4, 2, true) == 8 && story_league_kit(4, 1, true) == 4, "more MAX POTIONs, not more REVIVEs");
-    check(story_league_kit(4, 2, false) == 4 && story_league_kit(12, 2, true) == 12, "never fewer, and only for the short team");
 
     logger.log(
         "Auto Story test: the short story: " +
