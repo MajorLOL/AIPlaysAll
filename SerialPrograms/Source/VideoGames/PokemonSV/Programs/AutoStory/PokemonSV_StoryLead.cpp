@@ -275,6 +275,37 @@ std::optional<int> lead_level(const ProgramInfo& info, VideoStream& stream, ProC
     return level;
 }
 
+std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    enter_menu_from_overworld(info, stream, context, -1);
+    context.wait_for_all_requests();
+    std::optional<size_t> ret;
+    size_t last = 0;
+    size_t same = 0;
+    const WallClock deadline = current_time() + std::chrono::seconds(10);
+    while (!ret && current_time() < deadline){
+        const VideoSnapshot screen = stream.video().snapshot();
+        size_t size = 0;
+        if (screen){
+            const std::vector<int> levels = read_party_levels(stream.logger(), screen);
+            size = levels[0] > 0 ? (size_t)std::count_if(levels.begin(), levels.end(), [](int level){ return level > 0; }) : 0;
+        }
+        same = size == last ? same + 1 : 1;
+        last = size;
+        if (size > 0 && same >= 3){
+            ret = size;
+        }else{
+            context.wait_for(std::chrono::milliseconds(250));
+        }
+    }
+    if (ret){
+        stream.log("The party has " + std::to_string(*ret) + " Pokemon.");
+    }else{
+        stream.log("Unable to read how many Pokemon are in the party.", COLOR_RED);
+    }
+    close_menu(info, stream, context);
+    return ret;
+}
+
 
 
 BagList read_bag_list(const ImageViewRGB32& screen){

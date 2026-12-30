@@ -162,7 +162,8 @@ void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
     m_setting_moves = true;
     set_moves(level, remember_moves);
     m_setting_moves = false;
-    if (!trained){
+    const bool caught = fill_party(checkpoint);
+    if (!trained && !caught){
         heal();
     }
     save_game_from_overworld(m_env.program_info(), m_env.console, m_context);
@@ -233,6 +234,28 @@ void StoryTeamKeeper::set_moves(std::optional<int> level, bool remember_moves){
         );
     }
     m_moves_level = moves_level(m_stats.m_team.lead, moves.moves, level.value_or(1));
+}
+
+bool StoryTeamKeeper::fill_party(size_t checkpoint){
+    const StoryTrainingPlace* place = story_catching_place(checkpoint);
+    if (place == nullptr){
+        return false;
+    }
+    auto read_party_size = [&]{ return party_size(m_env.program_info(), m_env.console, m_context); };
+    const std::optional<size_t> party = read_party_size();
+    if (!party || *party >= TEAM_STAR_PARTY){
+        return false;
+    }
+    m_env.log(
+        "Nobody gets into the base of Team Star with fewer than " + std::to_string(TEAM_STAR_PARTY) + " Pokemon, and the party has " +
+        std::to_string(*party) + ". Catching wild ones at " + place->name + ".",
+        COLOR_BLUE
+    );
+    StoryTrainingSettings settings;
+    settings.language = m_stats.m_team.language;
+    settings.notif_status_update = &m_notif_status_update;
+    catch_for_party(m_env, m_context, m_stats, *party, TEAM_STAR_PARTY, read_party_size, *place, settings);
+    return true;
 }
 
 void StoryTeamKeeper::heal(){

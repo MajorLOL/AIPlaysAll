@@ -86,6 +86,7 @@
 #include "PokemonSV_AutoStory_Segment_38.h"
 #include "PokemonSV_AutoStory_Segment_39.h"
 #include "PokemonSV_AutoStory_Segment_40.h"
+#include "PokemonSV_StoryTraining.h"
 
 #include "PokemonSV_AutoStory.h"
 
@@ -546,7 +547,7 @@ AutoStory::AutoStory()
     )
     , STARTER_NOTE{
         "Your starter has to be the first " + STRING_POKEMON + " of your party, and the right one has to be chosen at \"Starter " + STRING_POKEMON + "\". "
-        "Keep at least one other " + STRING_POKEMON + " with it. "
+        "The bases of Team Star let you in with three " + STRING_POKEMON + " or more: if the party has fewer, the program catches wild ones first, so keep some Poké Balls. "
         "The program trains it at eight places in the story, heals it at the " + STRING_POKEMON + " Centers and sets its moves. "
         "The training takes an estimated 15 to 40 hours in all, on top of the story. "
         "Sprigatito needs the most."
@@ -1878,6 +1879,13 @@ public:
             }
             if (checkpoint >= checkpoints.size() || !starts_at_pokecenter(checkpoint)){
                 return "Training, but not at a Pokemon Center: " + std::to_string(checkpoint);
+            }
+        }
+        for (size_t checkpoint = 0; checkpoint < checkpoints.size() + 20; checkpoint++){
+            const bool is_base = checkpoint < checkpoints.size() && checkpoint > INDEX_OF_LAST_TUTORIAL_CHECKPOINT &&
+                checkpoints[checkpoint]->end_text().find("Team Star") != std::string::npos && starts_at_pokecenter(checkpoint);
+            if ((story_catching_place(checkpoint) != nullptr) != is_base){
+                return "Catching for a base of Team Star: " + std::to_string(checkpoint);
             }
         }
         return true;
