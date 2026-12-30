@@ -109,13 +109,15 @@ bool has_new_story_move(StoryLead lead, int before, int now){
 StoryTeamKeeper::StoryTeamKeeper(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AutoStoryStats& stats, EventNotificationOption& notif_status_update,
-    int extra_levels
+    int extra_levels, bool catch_as_speedrunners
 )
     : m_env(env)
     , m_context(context)
     , m_stats(stats)
     , m_notif_status_update(notif_status_update)
     , m_extra_levels(extra_levels)
+    , m_catch_as_speedrunners(catch_as_speedrunners)
+    , m_catcher(env, context, stats, notif_status_update, stats.m_team.language)
 {}
 
 void StoryTeamKeeper::prepare(size_t checkpoint){
@@ -137,6 +139,11 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
         }catch (OperationFailedException& e){
             go.failed(e.message());
             m_env.log("Getting the starter ready failed. " + e.message(), COLOR_RED);
+            if (m_catcher.is_on_trip()){
+                //  The story does not need it, so this is no reason to stop. It gives up after two trips.
+                m_catcher.failed();
+                tries--;
+            }
             if (m_setting_moves){
                 moves_failed++;
             }
@@ -162,8 +169,9 @@ void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
     m_setting_moves = true;
     set_moves(level, remember_moves);
     m_setting_moves = false;
+    const bool made_trip = m_catch_as_speedrunners && m_catcher.go(checkpoint, level);
     const bool caught = fill_party(checkpoint);
-    if (!trained && !caught){
+    if (!trained && !made_trip && !caught){
         heal();
     }
     save_game_from_overworld(m_env.program_info(), m_env.console, m_context);

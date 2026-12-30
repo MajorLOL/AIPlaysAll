@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <set>
 #include <utility>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
@@ -480,6 +481,8 @@ public:
 
     void run();
     void catch_until(size_t party, size_t wanted, const std::function<std::optional<size_t>()>& read_party_size);
+    std::vector<std::string> catch_wanted(const StoryWanted& wanted);
+    bool is_out_of_balls() const{ return m_out_of_balls; }
 
 private:
     void go_on_until_reached();
@@ -518,6 +521,9 @@ private:
     [[noreturn]] void stop_in_shiny_battle(const std::string& why);
     void catch_battle();
     [[noreturn]] void stop_catching(const std::string& why);
+    //  The one in this battle, if it is one to catch. Else empty.
+    std::string wanted_opponent();
+    bool has_goal() const;
 
     void heal();
     void save();
@@ -574,6 +580,8 @@ private:
     size_t m_caught = 0;
     size_t m_balls_since_save = 0;
     bool m_out_of_balls = false;
+    const StoryWanted* m_wanted = nullptr;      //  Only these. Null: all.
+    std::vector<std::string> m_caught_wanted;
 };
 
 
@@ -817,7 +825,7 @@ void Training::round(const StoryTrainingWalk* walk){
                 return;
             }
         }catch (UnexpectedBattleException&){}
-        if (++battles > 10){
+        if (++battles > m_settings.battles_per_round){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
                 "One battle after another, without a way back to the Pokemon Center.",
@@ -829,9 +837,16 @@ void Training::round(const StoryTrainingWalk* walk){
         //  In a round of battles there is more than one, else a level takes hours. Not where the walk
         //  starts with a way of its own.
         progress.battles++;
-        walking = walking && own_battles() && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
-        //  Back to save it.
-        walking = walking && m_caught == caught && !m_out_of_balls;
+        walking = walking && own_battles();
+        if (walking && walk->goes_on){
+            //  A long way: everything on it, before it goes back.
+            walking = !has_goal();
+        }else{
+            walking = walking && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
+            //  Back to save it.
+            walking = walking && m_caught == caught;
+        }
+        walking = walking && !m_out_of_balls;
     }
 }
 
@@ -985,15 +1000,9 @@ void Training::wait_for_knockouts(ProControllerContext& context, const LetsGoKil
 }
 
 
-//  Starts a battle with a Pokemon that is in view, as the quests of the Blueberry Academy do. If
-//  there is none, the ball lands in the grass. round() sees the battle.
+//  round() sees the battle.
 void Training::throw_step(ProControllerContext& context, Milliseconds stride){
-    ssf_press_button(context, BUTTON_ZR, 0ms, 1600ms);
-    ssf_press_button(context, BUTTON_ZL, 800ms, 400ms);
-    ssf_press_button(context, BUTTON_ZL, 1200ms, 400ms);
-    pbf_wait(context, 4000ms);
-    pbf_move_left_joystick(context, {0, +1}, stride, 400ms);
-    context.wait_for_all_requests();
+    throw_ball_and_walk(context, stride);
 }
 
 
@@ -1244,7 +1253,72 @@ void Training::catch_until(size_t party, size_t wanted, const std::function<std:
     save();
 }
 
+std::vector<std::string> Training::catch_wanted(const StoryWanted& wanted){
+    m_catching = true;
+    m_wanted = &wanted;
+    for (size_t rounds = 0; rounds < m_settings.rounds_without_catch && !has_goal() && !m_out_of_balls; rounds++){
+        if (rounds > 0){
+            heal();
+            round(nullptr);
+        }
+        if (!m_place.walks.front().go_to_start){
+            look_around();
+        }
+        m_way = m_ways.pick();
+        std::string names;
+        for (const std::string& goal : wanted.goals){
+            names += (names.empty() ? "" : " or ") + goal;
+        }
+        tell("looking for " + names + ", " + m_ways.text(*m_way) + ".");
+        const size_t battles_before = m_catch_battles;
+        const WallClock round_start = current_time();
+        round(&m_ways.walk(*m_way));
+        m_ways.done(*m_way, m_catch_battles - battles_before, current_time() - round_start);
+        m_way.reset();
+        m_rounds++;
+    }
+    heal();
+    round(nullptr);
+    save();
+    return m_caught_wanted;
+}
+
+bool Training::has_goal() const{
+    return m_wanted != nullptr && std::any_of(m_caught_wanted.begin(), m_caught_wanted.end(), [this](const std::string& slug){
+        return std::find(m_wanted->goals.begin(), m_wanted->goals.end(), slug) != m_wanted->goals.end();
+    });
+}
+
+std::string Training::wanted_opponent(){
+    std::set<std::string> names;
+    try{
+        names = read_singles_opponent(m_env.program_info(), m_console, m_context, m_settings.language);
+    }catch (OperationFailedException& e){
+        tell("the name of the wild Pokemon cannot be read. " + e.message(), COLOR_ORANGE);
+        return "";
+    }
+    for (const std::vector<std::string>* list : {&m_wanted->goals, &m_wanted->also}){
+        for (const std::string& slug : *list){
+            const bool has_it = std::find(m_caught_wanted.begin(), m_caught_wanted.end(), slug) != m_caught_wanted.end();
+            if (names.find(slug) != names.end() && !has_it){
+                return slug;
+            }
+        }
+    }
+    tell("a wild " + (names.empty() ? std::string("Pokemon without a name that can be read") : *names.begin()) + ", not one to catch.");
+    return "";
+}
+
 void Training::catch_battle(){
+    std::string wanted;
+    if (m_wanted != nullptr){
+        wanted = wanted_opponent();
+        if (wanted.empty()){
+            //  Beaten, else the next ball lands on the same one.
+            win_by_mashing();
+            return;
+        }
+    }
     m_catch_battles++;
     tell("a wild Pokemon. Throwing balls at it, at most " + std::to_string(m_settings.balls_per_battle) + ".");
     size_t thrown = 0;
@@ -1266,8 +1340,11 @@ void Training::catch_battle(){
     if (result){
         switch (*result){
         case CatchResult::POKEMON_CAUGHT:
-            tell("caught, with " + std::to_string(thrown) + (thrown == 1 ? " ball." : " balls."), COLOR_GREEN);
+            tell("caught" + (wanted.empty() ? "" : " a " + wanted) + ", with " + std::to_string(thrown) + (thrown == 1 ? " ball." : " balls."), COLOR_GREEN);
             m_caught++;
+            if (!wanted.empty()){
+                m_caught_wanted.emplace_back(wanted);
+            }
             return;
         case CatchResult::POKEMON_FAINTED:
             tell("the wild Pokemon is gone.", COLOR_ORANGE);
@@ -1359,6 +1436,36 @@ bool Training::has_sound(){
 
 }
 
+
+//  As the quests of the Blueberry Academy do.
+void throw_ball_and_walk(ProControllerContext& context, Milliseconds stride){
+    ssf_press_button(context, BUTTON_ZR, 0ms, 1600ms);
+    ssf_press_button(context, BUTTON_ZL, 800ms, 400ms);
+    ssf_press_button(context, BUTTON_ZL, 1200ms, 400ms);
+    pbf_wait(context, 4000ms);
+    pbf_move_left_joystick(context, {0, +1}, stride, 400ms);
+    context.wait_for_all_requests();
+}
+
+std::vector<std::string> catch_wanted(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    AutoStoryStats& stats,
+    const StoryWanted& wanted,
+    const StoryTrainingPlace& place,
+    const StoryTrainingSettings& settings,
+    bool& out_of_balls
+){
+    if (wanted.goals.empty() || settings.language == Language::None || !place.go_there || place.walks.empty()){
+        throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Catching without a place, a name or a language.");
+    }
+    context.wait_for_all_requests();
+    //  The level does not matter here.
+    const std::function<std::optional<int>()> no_level = []{ return std::nullopt; };
+    Training training(env, context, stats, 100, no_level, place, settings);
+    const std::vector<std::string> caught = training.catch_wanted(wanted);
+    out_of_balls = training.is_out_of_balls();
+    return caught;
+}
 
 void train_lead_to_level(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,

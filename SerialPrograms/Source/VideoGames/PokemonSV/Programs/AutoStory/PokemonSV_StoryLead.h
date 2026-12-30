@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
@@ -44,6 +45,22 @@ std::optional<int> lead_level(const ProgramInfo& info, VideoStream& stream, ProC
 //  How many Pokemon are in the party, without eggs. Starts and ends in the overworld. Nothing if three
 //  pictures in a row do not say the same.
 std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
+
+
+//  The Pokemon on the 6 places of the party on the main menu, such as "flamigo". Empty for an empty
+//  place, a nickname, or a name that cannot be read. Two names that look the same are both given.
+std::vector<std::set<std::string>> read_party_names(Logger& logger, Language language, const ImageViewRGB32& screen);
+
+struct StoryParty{
+    size_t size = 0;
+    std::set<std::string> names;    //  Of all that can be read.
+    bool has(const std::string& slug) const{ return names.find(slug) != names.end(); }
+};
+//  Both from one look at the main menu. Starts and ends in the overworld. Nothing if the size cannot
+//  be read.
+std::optional<StoryParty> read_party(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context, Language language
+);
 
 
 //  One picture of the list in the bag.

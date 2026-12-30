@@ -545,6 +545,14 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 50
     )
+    , CATCH_AS_SPEEDRUNNERS(
+        "<b>Catch the " + STRING_POKEMON + " of Speedrunners: (experimental)</b><br>"
+        "On its way the program flies to Los Platos once, for a Flamigo from the ponds there and a Lechonk if it meets one. "
+        "Before the last base of Team Star it looks for a Hawlucha or a Scyther. "
+        "They join your party, and your starter goes on battling. It needs some Poké Balls and about 10 minutes.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , STARTER_NOTE{
         "Your starter has to be the first " + STRING_POKEMON + " of your party, and the right one has to be chosen at \"Starter " + STRING_POKEMON + "\". "
         "The bases of Team Star let you in with three " + STRING_POKEMON + " or more: if the party has fewer, the program catches wild ones first, so keep some Poké Balls. "
@@ -877,6 +885,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(MAIN_STORY_TEAM);
     PA_ADD_OPTION(STARTER_NOTE);
     PA_ADD_OPTION(EXTRA_LEVELS);
+    PA_ADD_OPTION(CATCH_AS_SPEEDRUNNERS);
 
     PA_ADD_OPTION(STARTPOINT_TUTORIAL);
     PA_ADD_OPTION(MAINSTORY_NOTE);
@@ -989,6 +998,7 @@ void AutoStory::on_config_value_changed(void* object){
     const bool plays_with_starter = (main_story && my_starter) || goes_on_with_main_story();
     STARTER_NOTE.set_visibility(plays_with_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     EXTRA_LEVELS.set_visibility(plays_with_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    CATCH_AS_SPEEDRUNNERS.set_visibility(plays_with_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     ENSURE_CORRECT_MOVES.set_visibility(my_starter ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
 
     MAINSTORY_NOTE.set_visibility(main_story && !my_starter ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
@@ -1428,7 +1438,7 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
             }
         }
     };
-    StoryTeamKeeper team(env, context, stats, NOTIFICATION_STATUS_UPDATE, EXTRA_LEVELS);
+    StoryTeamKeeper team(env, context, stats, NOTIFICATION_STATUS_UPDATE, EXTRA_LEVELS, CATCH_AS_SPEEDRUNNERS);
     stats.m_prepare_checkpoint = [&](const std::string& checkpoint_text){
         const size_t checkpoint_index = index_of_checkpoint(checkpoint_text);
         if (checkpoint_index > INDEX_OF_LAST_TUTORIAL_CHECKPOINT && starts_at_pokecenter(checkpoint_index)){

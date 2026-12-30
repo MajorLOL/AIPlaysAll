@@ -1,0 +1,103 @@
+/*  Paldea Map
+ *
+ *  AIPlaysAll's own. The places of the Pokemon Centers are from the map of Serebii, see CREDITS.md.
+ *
+ *  Where the map of the game is open. The icons of the Pokemon Centers around it look like no other
+ *  part of the map, so with a few of them in sight it is known to a few meters. With that the player
+ *  can fly to any Pokemon Center, not only to the closest one, and walk to a place without a road.
+ *
+ *  Reading the map is tried on pictures of the real game, the flights in a made-up game only.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonSV_PaldeaMap_H
+#define PokemonAutomation_PokemonSV_PaldeaMap_H
+
+#include <functional>
+#include <optional>
+#include <vector>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/Tools/VideoStream.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
+#include "PokemonSV_WalkByMap.h"
+
+namespace PokemonAutomation{
+    struct ProgramInfo;
+namespace NintendoSwitch{
+namespace PokemonSV{
+
+
+//  From the coordinates of the game, in meters: x to the east, z to the south.
+//  MapPlace is seen from the north west corner here, not from a Pokemon Center.
+MapPlace paldea_place(double x, double z);
+
+const std::vector<MapPlace>& paldea_pokecenters();
+MapPlace los_platos_pokecenter();
+
+//  In meters.
+double paldea_distance(const MapPlace& a, const MapPlace& b);
+
+
+//  What is known before looking at the map.
+struct PaldeaGuess{
+    //  Without a place, the map is centered on some Pokemon Center: the player stands at one.
+    std::optional<MapPlace> place;
+    //  How far it can be from there, in pixels of MapPlace.
+    double within = 200;
+};
+
+//  The place in the middle of the map, from the icons of the Pokemon Centers on it. Nothing if they do
+//  not fit, or if they fit at two places.
+std::optional<MapPlace> locate_on_map(
+    const std::vector<ImageFloatBox>& icons, int zoom_level, const PaldeaGuess& guess
+);
+
+//  Opens the map, reads where the player is, and closes it.
+std::optional<MapPlace> locate_player(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const PaldeaGuess& guess
+);
+
+//  Flies to this Pokemon Center, and looks at the map there. `from`: where the player is now.
+//  Throws an OperationFailedException if that did not work, or an UnexpectedBattleException.
+void fly_to_pokecenter_at(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, const PaldeaGuess& from
+);
+
+
+//  A walk along places, with a look at the map every few seconds. It can be interrupted by a battle.
+class PaldeaWalk{
+public:
+    //  `careful_from`: from this point of the route on, `careful` walks instead of the stick. It gets
+    //  how long to walk ahead.
+    PaldeaWalk(std::vector<MapPlace> route, size_t careful_from);
+
+    //  Goes on until the end of the route. After a battle, call it again.
+    void go_on(
+        const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+        const std::function<void(ProControllerContext& context, Milliseconds duration)>& careful
+    );
+    bool is_done() const{ return m_done; }
+    const MapPlace& expected() const{ return m_planner.expected(); }
+
+private:
+    const std::vector<MapPlace> m_route;
+    const size_t m_careful_from;
+    WalkByMapPlanner m_planner;
+    size_t m_looks = 0;
+    size_t m_not_seen = 0;
+    size_t m_farthest_point = 0;
+    size_t m_at_one_point = 0;      //  Looks since the last new point of the route.
+    bool m_done = false;
+};
+
+
+void add_tests_PaldeaMap(UnitTestDatabase& database);
+
+
+}
+}
+}
+#endif
