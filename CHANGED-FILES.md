@@ -1927,6 +1927,19 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (one picture of the window without an update, not one for each reset)
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
 
+## The Pokémon of speedrunners, in the Auto Story of Scarlet and Violet (30 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryCatch.cpp`, `PokemonSV_StoryCatch.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h`, `PokemonSV_WalkByMap.cpp`, `PokemonSV_WalkByMap.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h` (one option), `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-speedrun-catch.json`
+
+## Healing where nobody answers at the desk, in the Auto Story of Scarlet and Violet (30 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryCatch.cpp`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryMoves.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_15.cpp` (more time on the way to the base, and it heals before the way back)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.cpp`, `PokemonSV_NormalBattleMenus.h`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h` (the menu "Choose next Pokémon")
+
 ## The bag and a battle that was not lost, in the training of Scarlet and Violet (29 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.cpp`, `PokemonSV_PokemonSummaryReader.cpp`, `PokemonSV_PokemonSummaryReader.h`

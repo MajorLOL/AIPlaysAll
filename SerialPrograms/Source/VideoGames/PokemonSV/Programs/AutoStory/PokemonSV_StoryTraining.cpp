@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <set>
 #include <utility>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
@@ -36,6 +37,7 @@
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
 #include "PokemonSV_StoryTraining.h"
 
 namespace PokemonAutomation{
@@ -60,10 +62,6 @@ std::string duration_text(WallDuration duration){
 
 namespace{
 
-void fly_to_closest_pokecenter(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    reset_to_pokecenter(env.program_info(), env.console, context);
-}
-
 StoryTrainingPlace make_place(
     std::string name, size_t checkpoint,
     int lowest_level, int highest_level,
@@ -72,10 +70,22 @@ StoryTrainingPlace make_place(
 ){
     return {
         std::move(name), checkpoint, lowest_level, highest_level,
-        fly_to_closest_pokecenter, std::move(walks), open_country
+        nullptr, std::move(walks), open_country, std::nullopt, std::nullopt
     };
 }
 const bool OPEN_COUNTRY = true;
+
+StoryTrainingPlace cascarrafa(){
+    //  Out along the Asado Desert, which begins some way from the town.
+    StoryTrainingPlace place = make_place("Cascarrafa", 35, 20, 44, {
+        {{{2.17, 12, 9600ms}}, nullptr},
+    });
+    //  Seen on a Switch: a flight to the western Pokemon Center ends behind it. The desk is at the
+    //  other side, so nobody answers. At the northern one the player lands in front of the desk.
+    place.story_pokecenter = paldea_place(1402, 2710);
+    place.pokecenter = paldea_place(1425, 2542);
+    return place;
+}
 
 }
 
@@ -103,10 +113,7 @@ const std::vector<StoryTrainingPlace>& story_training_places(){
         make_place("West Province (Area One) North", 32, 14, 36, {
             {{{0.88, 12}}, nullptr},
         }, OPEN_COUNTRY),
-        //  Out the way the story came from the base: along the Asado Desert.
-        make_place("Cascarrafa (West)", 35, 20, 44, {
-            {{{2.17, 12}}, nullptr},
-        }),
+        cascarrafa(),
         make_place("Porto Marinada", 39, 24, 50, {
             {{{4.68, 0, 1200ms}, {4.04, 12}}, nullptr},
         }),
@@ -470,6 +477,10 @@ std::string StoryTrainingWatch::level_text(uint64_t knockouts) const{
 
 namespace{
 
+//  In pixels of MapPlace, 1.4 per meter. A round of 12 steps goes about 280 meters.
+const double AT_POKECENTER = 80;
+const double AROUND_POKECENTER = 550;
+
 class Training{
 public:
     Training(
@@ -480,6 +491,8 @@ public:
 
     void run();
     void catch_until(size_t party, size_t wanted, const std::function<std::optional<size_t>()>& read_party_size);
+    std::vector<std::string> catch_wanted(const StoryWanted& wanted);
+    bool is_out_of_balls() const{ return m_out_of_balls; }
 
 private:
     void go_on_until_reached();
@@ -498,8 +511,13 @@ private:
         size_t battles = 0;
     };
 
-    //  A walk, and the flight back. Without a walk, only the flight.
-    void round(const StoryTrainingWalk* walk);
+    //  A walk, and the flight back. Without a walk, only the flight. `to_story`: not back to where it
+    //  trains, but to where the story goes on.
+    void round(const StoryTrainingWalk* walk, bool to_story = false);
+    void find_pokecenters();
+    void fly_back(ProControllerContext& context, bool to_story);
+    //  Whether the story goes on somewhere else than where it trains.
+    bool is_away() const;
     void walk_and_battle(ProControllerContext& context, const StoryTrainingWalk& walk, WalkProgress& progress);
     void turn_to(ProControllerContext& context, double north);
     void look_around();
@@ -518,9 +536,16 @@ private:
     [[noreturn]] void stop_in_shiny_battle(const std::string& why);
     void catch_battle();
     [[noreturn]] void stop_catching(const std::string& why);
+    //  The one in this battle, if it is one to catch. Else empty.
+    std::string wanted_opponent();
+    bool has_goal() const;
 
     void heal();
+    bool train_at_next_pokecenter();
+    //  From where it trains, and back to there. Always where the story goes on, so that the program
+    //  can be stopped at any time.
     void save();
+    void save_here();
 
     //  A round of battles of its own, not of Let's Go.
     bool own_battles() const{ return m_catching || m_evolution.due(); }
@@ -560,6 +585,13 @@ private:
     OverworldSensors m_sensors;
     OverworldBattleTracker m_battles;
 
+    //  Not known: it flies to the closest one on the map.
+    bool m_looked_for_pokecenters = false;
+    std::optional<MapPlace> m_story;    //  Where the story goes on.
+    std::optional<MapPlace> m_home;     //  Where it trains and heals.
+    PaldeaGuess m_here;
+    bool m_check_landing = true;
+
     WallClock m_last_save;
     bool m_saved = false;
     bool m_heal = true;
@@ -574,6 +606,8 @@ private:
     size_t m_caught = 0;
     size_t m_balls_since_save = 0;
     bool m_out_of_balls = false;
+    const StoryWanted* m_wanted = nullptr;      //  Only these. Null: all.
+    std::vector<std::string> m_caught_wanted;
 };
 
 
@@ -663,7 +697,15 @@ void Training::run(){
 }
 
 void Training::go_on_until_reached(){
-    round(nullptr);
+    find_pokecenters();
+    const bool save_first = save_is_due();
+    round(nullptr, save_first);
+    if (save_first){
+        save_here();
+        if (is_away()){
+            round(nullptr);
+        }
+    }
     while (true){
         //  The player stands where the flight ends.
         if (save_is_due()){
@@ -707,8 +749,8 @@ void Training::go_on_until_reached(){
         heal();
     }
     //  The checkpoints start where a flight ends, not at the desk.
-    round(nullptr);
-    save();
+    round(nullptr, true);
+    save_here();
 }
 
 bool Training::save_is_due() const{
@@ -750,6 +792,8 @@ void Training::back_to_last_save(const std::string& why){
     m_stats.m_reset++;
     m_env.update_stats();
     m_heal = true;
+    m_here = {m_story, AT_POKECENTER};
+    m_check_landing = true;
     if (m_evolution.lost()){
         tell("going on without battles of its own. It evolves in a battle of the story then.", COLOR_ORANGE);
     }
@@ -793,7 +837,59 @@ std::optional<int> Training::read_once(){
 }
 
 
-void Training::round(const StoryTrainingWalk* walk){
+//  Where the player is now is where the story goes on, unless the place says something else.
+void Training::find_pokecenters(){
+    if (m_place.go_there || m_looked_for_pokecenters){
+        return;
+    }
+    m_looked_for_pokecenters = true;
+    m_story = m_place.story_pokecenter;
+    for (size_t tries = 0; tries < 3 && !m_story; tries++){
+        try{
+            const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_console, m_context, {});
+            if (here){
+                m_story = closest_pokecenter(*here);
+            }
+        }catch (UnexpectedBattleException&){
+            wild_battle();
+        }catch (OperationFailedException& e){
+            tell("looking at the map failed. " + e.message(), COLOR_ORANGE);
+            press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
+        }
+    }
+    if (!m_story){
+        tell("the map does not show at which Pokemon Center this is. It flies to the closest one each time.", COLOR_ORANGE);
+        return;
+    }
+    m_home = m_place.pokecenter ? m_place.pokecenter : m_story;
+    m_here = {m_story, AT_POKECENTER};
+}
+bool Training::is_away() const{
+    return m_home && m_story && paldea_distance(*m_home, *m_story) > 1;
+}
+void Training::fly_back(ProControllerContext& context, bool to_story){
+    if (m_place.go_there){
+        m_place.go_there(m_env, context);
+        return;
+    }
+    const std::optional<MapPlace> target = to_story ? m_story : m_home;
+    if (!target){
+        reset_to_pokecenter(m_env.program_info(), m_console, context);
+        return;
+    }
+    //  A save at another one would be a wrong place for the story.
+    const bool check_landing = m_check_landing || to_story || save_is_due();
+    fly_to_pokecenter_with_retries(m_env.program_info(), m_console, context, *target, m_here, check_landing);
+    m_here = {target, AT_POKECENTER};
+    m_check_landing = false;
+}
+
+
+void Training::round(const StoryTrainingWalk* walk, bool to_story){
+    if (walk != nullptr){
+        m_here.within = AROUND_POKECENTER;
+        m_here.anywhere = true;
+    }
     WalkProgress progress;
     bool walking = walk != nullptr;
     const size_t caught = m_caught;
@@ -808,7 +904,7 @@ void Training::round(const StoryTrainingWalk* walk){
                         walk_and_battle(context, *walk, progress);
                         walking = false;
                     }
-                    m_place.go_there(m_env, context);
+                    fly_back(context, to_story);
                     context.wait_for_all_requests();
                 },
                 {battle_menu}
@@ -817,7 +913,7 @@ void Training::round(const StoryTrainingWalk* walk){
                 return;
             }
         }catch (UnexpectedBattleException&){}
-        if (++battles > 10){
+        if (++battles > m_settings.battles_per_round){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
                 "One battle after another, without a way back to the Pokemon Center.",
@@ -829,9 +925,16 @@ void Training::round(const StoryTrainingWalk* walk){
         //  In a round of battles there is more than one, else a level takes hours. Not where the walk
         //  starts with a way of its own.
         progress.battles++;
-        walking = walking && own_battles() && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
-        //  Back to save it.
-        walking = walking && m_caught == caught && !m_out_of_balls;
+        walking = walking && own_battles();
+        if (walking && walk->goes_on){
+            //  A long way: everything on it, before it goes back.
+            walking = !has_goal();
+        }else{
+            walking = walking && !walk->go_to_start && progress.battles < m_settings.evolution_battles_per_round;
+            //  Back to save it.
+            walking = walking && m_caught == caught;
+        }
+        walking = walking && !m_out_of_balls;
     }
 }
 
@@ -909,7 +1012,10 @@ void Training::look_around(){
     const VideoSnapshot screen = m_console.video().snapshot();
     const double north = screen ? DirectionDetector().get_current_direction(m_console, screen) : -1;
     if (north < 0){
-        //  Once more before the next round.
+        //  Once more before the next round. Until then one of the ways that it knows.
+        if (m_ways.empty()){
+            m_ways.landed(0);
+        }
         return;
     }
     m_ways.landed(north);
@@ -985,15 +1091,9 @@ void Training::wait_for_knockouts(ProControllerContext& context, const LetsGoKil
 }
 
 
-//  Starts a battle with a Pokemon that is in view, as the quests of the Blueberry Academy do. If
-//  there is none, the ball lands in the grass. round() sees the battle.
+//  round() sees the battle.
 void Training::throw_step(ProControllerContext& context, Milliseconds stride){
-    ssf_press_button(context, BUTTON_ZR, 0ms, 1600ms);
-    ssf_press_button(context, BUTTON_ZL, 800ms, 400ms);
-    ssf_press_button(context, BUTTON_ZL, 1200ms, 400ms);
-    pbf_wait(context, 4000ms);
-    pbf_move_left_joystick(context, {0, +1}, stride, 400ms);
-    context.wait_for_all_requests();
+    throw_ball_and_walk(context, stride);
 }
 
 
@@ -1186,6 +1286,7 @@ private:
 
 void Training::catch_until(size_t party, size_t wanted, const std::function<std::optional<size_t>()>& read_party_size){
     m_catching = true;
+    find_pokecenters();
     round(nullptr);
     size_t rounds_without = 0;
     size_t not_in_party = 0;
@@ -1240,11 +1341,77 @@ void Training::catch_until(size_t party, size_t wanted, const std::function<std:
     }
 
     heal();
-    round(nullptr);
-    save();
+    round(nullptr, true);
+    save_here();
+}
+
+std::vector<std::string> Training::catch_wanted(const StoryWanted& wanted){
+    m_catching = true;
+    find_pokecenters();
+    m_wanted = &wanted;
+    for (size_t rounds = 0; rounds < m_settings.rounds_without_catch && !has_goal() && !m_out_of_balls; rounds++){
+        if (rounds > 0){
+            heal();
+            round(nullptr);
+        }
+        if (!m_place.walks.front().go_to_start){
+            look_around();
+        }
+        m_way = m_ways.pick();
+        std::string names;
+        for (const std::string& goal : wanted.goals){
+            names += (names.empty() ? "" : " or ") + goal;
+        }
+        tell("looking for " + names + ", " + m_ways.text(*m_way) + ".");
+        const size_t battles_before = m_catch_battles;
+        const WallClock round_start = current_time();
+        round(&m_ways.walk(*m_way));
+        m_ways.done(*m_way, m_catch_battles - battles_before, current_time() - round_start);
+        m_way.reset();
+        m_rounds++;
+    }
+    heal();
+    round(nullptr, true);
+    save_here();
+    return m_caught_wanted;
+}
+
+bool Training::has_goal() const{
+    return m_wanted != nullptr && std::any_of(m_caught_wanted.begin(), m_caught_wanted.end(), [this](const std::string& slug){
+        return std::find(m_wanted->goals.begin(), m_wanted->goals.end(), slug) != m_wanted->goals.end();
+    });
+}
+
+std::string Training::wanted_opponent(){
+    std::set<std::string> names;
+    try{
+        names = read_singles_opponent(m_env.program_info(), m_console, m_context, m_settings.language);
+    }catch (OperationFailedException& e){
+        tell("the name of the wild Pokemon cannot be read. " + e.message(), COLOR_ORANGE);
+        return "";
+    }
+    for (const std::vector<std::string>* list : {&m_wanted->goals, &m_wanted->also}){
+        for (const std::string& slug : *list){
+            const bool has_it = std::find(m_caught_wanted.begin(), m_caught_wanted.end(), slug) != m_caught_wanted.end();
+            if (names.find(slug) != names.end() && !has_it){
+                return slug;
+            }
+        }
+    }
+    tell("a wild " + (names.empty() ? std::string("Pokemon without a name that can be read") : *names.begin()) + ", not one to catch.");
+    return "";
 }
 
 void Training::catch_battle(){
+    std::string wanted;
+    if (m_wanted != nullptr){
+        wanted = wanted_opponent();
+        if (wanted.empty()){
+            //  Beaten, else the next ball lands on the same one.
+            win_by_mashing();
+            return;
+        }
+    }
     m_catch_battles++;
     tell("a wild Pokemon. Throwing balls at it, at most " + std::to_string(m_settings.balls_per_battle) + ".");
     size_t thrown = 0;
@@ -1266,8 +1433,11 @@ void Training::catch_battle(){
     if (result){
         switch (*result){
         case CatchResult::POKEMON_CAUGHT:
-            tell("caught, with " + std::to_string(thrown) + (thrown == 1 ? " ball." : " balls."), COLOR_GREEN);
+            tell("caught" + (wanted.empty() ? "" : " a " + wanted) + ", with " + std::to_string(thrown) + (thrown == 1 ? " ball." : " balls."), COLOR_GREEN);
             m_caught++;
+            if (!wanted.empty()){
+                m_caught_wanted.emplace_back(wanted);
+            }
             return;
         case CatchResult::POKEMON_FAINTED:
             tell("the wild Pokemon is gone.", COLOR_ORANGE);
@@ -1309,13 +1479,19 @@ void Training::stop_catching(const std::string& why){
 
 void Training::heal(){
     tell("healing at the Pokemon Center.");
-    try{
-        heal_at_pokecenter(m_env.program_info(), m_console, m_context);
-    }catch (OperationFailedException& e){
-        tell("that failed, trying once more. " + e.message(), COLOR_ORANGE);
-        press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
-        round(nullptr);
-        heal_at_pokecenter(m_env.program_info(), m_console, m_context);
+    for (size_t tries = 1;; tries++){
+        try{
+            heal_at_pokecenter(m_env.program_info(), m_console, m_context);
+            break;
+        }catch (OperationFailedException& e){
+            tell("that failed. " + e.message(), COLOR_ORANGE);
+            press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
+            if (tries == 1){
+                round(nullptr);
+            }else if (tries > 2 || !train_at_next_pokecenter()){
+                throw;
+            }
+        }
     }
     //  Back from the desk.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
@@ -1325,7 +1501,48 @@ void Training::heal(){
     m_rounds_since_heal = 0;
 }
 
+//  At some of them the player lands behind the building, and nobody answers there.
+bool Training::train_at_next_pokecenter(){
+    if (!m_story || is_away()){
+        return false;
+    }
+    tell("nobody can be asked here. Going on at the next Pokemon Center, and back here to save.", COLOR_ORANGE);
+    for (size_t nth = 0;; nth++){
+        m_home = next_pokecenter(*m_story, nth);
+        m_here.within = AROUND_POKECENTER;
+        m_here.anywhere = false;
+        m_check_landing = true;
+        try{
+            round(nullptr);
+            break;
+        }catch (OperationFailedException& e){
+            //  Maybe the player has not been there yet, and then it is not on the map.
+            tell("the player cannot get there. " + e.message(), COLOR_ORANGE);
+            if (nth >= 2){
+                m_home = m_story;
+                throw;
+            }
+            press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
+        }
+    }
+    //  None of the ways that the story knows.
+    StoryTrainingPlace place = m_place;
+    place.walks.clear();
+    m_ways = StoryTrainingWays(place);
+    m_way.reset();
+    return true;
+}
+
 void Training::save(){
+    if (!is_away()){
+        save_here();
+        return;
+    }
+    round(nullptr, true);
+    save_here();
+    round(nullptr);
+}
+void Training::save_here(){
     save_game_from_overworld(m_env.program_info(), m_console, m_context);
     m_last_save = current_time();
     m_saved = true;
@@ -1360,6 +1577,36 @@ bool Training::has_sound(){
 }
 
 
+//  As the quests of the Blueberry Academy do.
+void throw_ball_and_walk(ProControllerContext& context, Milliseconds stride){
+    ssf_press_button(context, BUTTON_ZR, 0ms, 1600ms);
+    ssf_press_button(context, BUTTON_ZL, 800ms, 400ms);
+    ssf_press_button(context, BUTTON_ZL, 1200ms, 400ms);
+    pbf_wait(context, 4000ms);
+    pbf_move_left_joystick(context, {0, +1}, stride, 400ms);
+    context.wait_for_all_requests();
+}
+
+std::vector<std::string> catch_wanted(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    AutoStoryStats& stats,
+    const StoryWanted& wanted,
+    const StoryTrainingPlace& place,
+    const StoryTrainingSettings& settings,
+    bool& out_of_balls
+){
+    if (wanted.goals.empty() || settings.language == Language::None || place.walks.empty()){
+        throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Catching without a place, a name or a language.");
+    }
+    context.wait_for_all_requests();
+    //  The level does not matter here.
+    const std::function<std::optional<int>()> no_level = []{ return std::nullopt; };
+    Training training(env, context, stats, 100, no_level, place, settings);
+    const std::vector<std::string> caught = training.catch_wanted(wanted);
+    out_of_balls = training.is_out_of_balls();
+    return caught;
+}
+
 void train_lead_to_level(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AutoStoryStats& stats,
@@ -1368,7 +1615,7 @@ void train_lead_to_level(
     const StoryTrainingPlace& place,
     const StoryTrainingSettings& settings
 ){
-    if (level < 1 || level > 100 || !read_level || !place.go_there || place.walks.empty()){
+    if (level < 1 || level > 100 || !read_level || place.walks.empty()){
         throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Training without a place, a goal or a way to read the level.");
     }
     context.wait_for_all_requests();
@@ -1383,7 +1630,7 @@ void catch_for_party(
     const StoryTrainingPlace& place,
     const StoryTrainingSettings& settings
 ){
-    if (wanted > 6 || !read_party_size || !place.go_there || place.walks.empty()){
+    if (wanted > 6 || !read_party_size || place.walks.empty()){
         throw InternalProgramError(&env.logger(), PA_CURRENT_FUNCTION, "Catching without a place or a way to read the party.");
     }
     context.wait_for_all_requests();
@@ -1705,8 +1952,16 @@ public:
                 return place.name + ": its checkpoint.";
             }
             last_checkpoint = place.checkpoint;
-            if (place.lowest_level < 1 || place.highest_level <= place.lowest_level || !place.go_there || place.walks.empty()){
+            if (place.lowest_level < 1 || place.highest_level <= place.lowest_level || place.walks.empty()){
                 return place.name;
+            }
+            for (const std::optional<MapPlace>& pokecenter : {place.story_pokecenter, place.pokecenter}){
+                if (pokecenter && paldea_distance(*pokecenter, closest_pokecenter(*pokecenter)) > 0.01){
+                    return place.name + ": there is no Pokemon Center.";
+                }
+            }
+            if (place.pokecenter && !place.story_pokecenter){
+                return place.name + ": where does the story go on?";
             }
             for (const StoryTrainingWalk& walk : place.walks){
                 size_t steps = 0;
@@ -1731,7 +1986,7 @@ public:
                 continue;
             }
             bases++;
-            if (!place->go_there || place->walks.empty()){
+            if (place->walks.empty()){
                 return "Where to catch Pokemon at checkpoint " + std::to_string(checkpoint);
             }
         }

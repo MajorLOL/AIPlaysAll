@@ -4,7 +4,8 @@
  *
  *  Keeps your starter ready for the main story of the Auto Story, as the first Pokemon of the
  *  party: which level it needs where, training it there, its moves, and healing at the Pokemon
- *  Centers on the way. Before a base of Team Star it catches others for the party, if it has to.
+ *  Centers on the way. It catches the Pokemon of the speedrunners for the party (see StoryCatch), and
+ *  before a base of Team Star any others, if there are too few.
  *
  *  Experimental. On a Switch, on 29 and 30 December 2026, it kept a Fuecoco ready up to the first
  *  base of Team Star, where the story stopped: that starter was alone in the party. Catching others
@@ -19,10 +20,13 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "PokemonSV_StoryCatch.h"
 #include "PokemonSV_StoryMoves.h"
+#include "PokemonSV_WalkByMap.h"
 
 namespace PokemonAutomation{
     class EventNotificationOption;
@@ -54,7 +58,7 @@ public:
     StoryTeamKeeper(
         SingleSwitchProgramEnvironment& env, ProControllerContext& context,
         AutoStoryStats& stats, EventNotificationOption& notif_status_update,
-        int extra_levels
+        int extra_levels, bool catch_as_speedrunners
     );
 
     //  For the start of a checkpoint, after its save. Starts and ends where the player stands
@@ -70,7 +74,9 @@ private:
     void set_moves(std::optional<int> level, bool remember_moves);
     //  True if it caught some: then the player is healed too.
     bool fill_party(size_t checkpoint);
-    void heal();
+    void heal(size_t checkpoint);
+    //  `story`: where the story goes on. `others`: where to heal, the next one if that fails.
+    void heal_at_other_pokecenter(const MapPlace& story, const std::vector<MapPlace>& others);
 
 private:
     SingleSwitchProgramEnvironment& m_env;
@@ -78,7 +84,9 @@ private:
     AutoStoryStats& m_stats;
     EventNotificationOption& m_notif_status_update;
     const int m_extra_levels;
+    const bool m_catch_as_speedrunners;
 
+    StoryCatcher m_catcher;
     int m_moves_level = 0;      //  The level at which the moves were set in this run.
     bool m_setting_moves = false;
 };

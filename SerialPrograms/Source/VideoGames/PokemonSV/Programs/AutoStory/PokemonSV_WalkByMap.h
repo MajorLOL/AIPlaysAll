@@ -34,6 +34,13 @@ struct MapPlace{
 };
 
 
+//  How much larger a pixel at this zoom level is than one at zoom level 2.
+double map_scale(int zoom_level);
+
+//  The map is open. Brings it to this zoom level: false if it did not get there.
+bool zoom_map_to(VideoStream& stream, ProControllerContext& context, int zoom_level);
+
+
 //  Which zoom levels of the map to look at for the icon of the Pokecenter, best first, for a
 //  player who is about here. Close to it, the icon of the player is on top of it when zoomed out.
 //  Far from it, it is off the map when zoomed in.
@@ -67,6 +74,8 @@ public:
 
     //  Where the player should be after the steps so far.
     const MapPlace& expected() const{ return m_expected; }
+    //  Which point of the route the last step was meant to walk to.
+    size_t next_point_of_route() const{ return m_next; }
 
     //  After a battle: the player can be somewhere else, back at the start if it was lost.
     void forget_place();

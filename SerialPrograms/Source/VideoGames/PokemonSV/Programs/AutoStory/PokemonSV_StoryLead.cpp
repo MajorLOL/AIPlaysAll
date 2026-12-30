@@ -29,6 +29,7 @@
 #include "Kernels/Waterfill/Kernels_Waterfill.h"
 #include "Kernels/Waterfill/Kernels_Waterfill_Types.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "Tests/ImageUnitTest.h"
 #include "Tests/TestUtils.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.h"
@@ -62,6 +63,9 @@ const double AMOUNT_HEIGHT = 0.0230;
 
 ImageFloatBox level_box(size_t slot){
     return ImageFloatBox(0.2270, 0.1540 + PARTY_ROW_DISTANCE * (double)slot, 0.0620, 0.0360);
+}
+ImageFloatBox party_name_box(size_t slot){
+    return ImageFloatBox(0.0490, 0.1560 + PARTY_ROW_DISTANCE * (double)slot, 0.1300, 0.0430);
 }
 ImageFloatBox name_box(size_t line, double shift){
     return ImageFloatBox(0.1730, 0.1760 + shift + BAG_LINE_DISTANCE * (double)line, 0.2600, 0.0560);
@@ -236,6 +240,24 @@ std::vector<int> read_party_levels(Logger& logger, const ImageViewRGB32& screen)
     return ret;
 }
 
+std::vector<std::set<std::string>> read_party_names(Logger& logger, Language language, const ImageViewRGB32& screen){
+    std::vector<std::set<std::string>> ret;
+    for (size_t c = 0; c < PARTY_SIZE; c++){
+        //  White, or dark on the yellow of the cursor.
+        const OCR::StringMatchResult result = Pokemon::PokemonNameReader::instance().read_substring(
+            logger, language,
+            extract_box_reference(screen, party_name_box(c)),
+            OCR::BLACK_OR_WHITE_TEXT_FILTERS()
+        );
+        std::set<std::string> slugs;
+        for (const auto& item : result.results){
+            slugs.insert(item.second.token);
+        }
+        ret.emplace_back(std::move(slugs));
+    }
+    return ret;
+}
+
 
 namespace{
 
@@ -275,8 +297,10 @@ std::optional<int> lead_level(const ProgramInfo& info, VideoStream& stream, ProC
     return level;
 }
 
-std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
-    enter_menu_from_overworld(info, stream, context, -1);
+namespace{
+
+//  In the main menu. Nothing if three pictures in a row do not say the same.
+std::optional<size_t> count_party(VideoStream& stream, ProControllerContext& context){
     context.wait_for_all_requests();
     std::optional<size_t> ret;
     size_t last = 0;
@@ -301,6 +325,37 @@ std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, P
         stream.log("The party has " + std::to_string(*ret) + " Pokemon.");
     }else{
         stream.log("Unable to read how many Pokemon are in the party.", COLOR_RED);
+    }
+    return ret;
+}
+
+}
+
+std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    enter_menu_from_overworld(info, stream, context, -1);
+    const std::optional<size_t> ret = count_party(stream, context);
+    close_menu(info, stream, context);
+    return ret;
+}
+
+std::optional<StoryParty> read_party(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context, Language language
+){
+    enter_menu_from_overworld(info, stream, context, -1);
+    std::optional<StoryParty> ret;
+    const std::optional<size_t> size = count_party(stream, context);
+    if (size){
+        ret = StoryParty{*size, {}};
+        const VideoSnapshot screen = stream.video().snapshot();
+        if (screen && language != Language::None){
+            const std::vector<std::set<std::string>> names = read_party_names(stream.logger(), language, screen);
+            for (size_t c = 0; c < *size; c++){
+                //  A nickname looks a bit like many of them.
+                if (names[c].size() <= 3){
+                    ret->names.insert(names[c].begin(), names[c].end());
+                }
+            }
+        }
     }
     close_menu(info, stream, context);
     return ret;
@@ -529,6 +584,12 @@ public:
             if (!open_pocket(pocket)){
                 return {};
             }
+            VideoSnapshot screen;
+            const std::optional<BagList> list = look(screen, true);
+            if (list && list->cursor < 0){
+                m_stream.log("This pocket of the bag is empty.");
+                continue;
+            }
             std::map<std::string, int> amounts = count_candies();
             if (!amounts.empty()){
                 m_pocket = pocket;
@@ -552,9 +613,12 @@ private:
     };
 
     //  The list once it stands still. Nothing if the bag is not open or has no cursor.
-    std::optional<BagList> look(VideoSnapshot& screen){
+    //  `can_be_empty`: a pocket without items has no cursor either, and that is fine.
+    std::optional<BagList> look(VideoSnapshot& screen, bool can_be_empty = false){
         m_context.wait_for_all_requests();
         const WallClock deadline = current_time() + std::chrono::seconds(4);
+        //  For a moment the cursor is gone in any pocket that opens.
+        const WallClock is_empty = current_time() + std::chrono::milliseconds(1500);
         BagList last;
         do{
             screen = m_stream.video().snapshot();
@@ -564,6 +628,11 @@ private:
             }
             if (now.cursor >= 0 && now.pocket >= 0 && now.cursor == last.cursor && now.pocket == last.pocket &&
                 std::abs(now.scrolled - last.scrolled) < 0.005 && std::abs(now.shift - last.shift) < 0.003
+            ){
+                return now;
+            }
+            if (can_be_empty && now.cursor < 0 && now.pocket >= 0 &&
+                last.cursor < 0 && now.pocket == last.pocket && current_time() >= is_empty
             ){
                 return now;
             }
@@ -591,7 +660,7 @@ private:
     bool open_pocket(int pocket){
         for (size_t c = 0; c < 20; c++){
             VideoSnapshot screen;
-            const std::optional<BagList> list = look(screen);
+            const std::optional<BagList> list = look(screen, true);
             if (!list || pocket >= list->pockets){
                 return false;
             }

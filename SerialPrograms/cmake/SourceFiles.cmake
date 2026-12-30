@@ -4403,6 +4403,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryCatch.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryCatch.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryLead.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryLead.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.cpp
