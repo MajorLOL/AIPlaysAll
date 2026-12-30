@@ -162,10 +162,12 @@ public:
     }
 
     //  GetMostSuitableMonToSwitchInto(): who comes in for a foe that fainted
-    //  (place "i" and later are still in its party). First whose types do the
-    //  least well against the player's Pokemon (the game's own mistake), if it
-    //  has a move that is super effective; else the move with the highest
-    //  damage, reckoned with the stats of the one that fainted, in a byte.
+    //  (place "i" and later are still in its party, in the order it has them).
+    //  First whose types do the least well against the player's Pokemon (the
+    //  game's own mistake), if it has a move that is super effective. Else the
+    //  first with the best move by type alone: AI_CalcDmg() reckons with the
+    //  stats of the one that fainted and the last move used in the battle, and
+    //  only the types are those of the move it looks at.
     size_t next_foe(const std::vector<Mon>& foes, size_t i, const Mon& mine) const{
         std::vector<size_t> left;
         for (size_t k = i; k < foes.size(); k++) left.push_back(k);
@@ -188,13 +190,19 @@ public:
             }
             left.erase(std::find(left.begin(), left.end(), best));
         }
-        int most = 0;
+        //  (The base damage is the same for all of them. It is kept in a byte,
+        //  which matters only above 255: not here.)
+        double most = 0;
         size_t best = i;
+        const Mon& out = foes[i - 1];
         for (size_t k = i; k < foes.size(); k++){
             for (const auto& m : foes[k].moves){
-                const int d = data.move(m).power == 1 ? 0 : (int)est_damage(data, foes[i - 1], mine, m);
+                const Move& move = data.move(m);
+                if (move.power == 1) continue;
+                double d = data.effectiveness(move.type, mine.types);
+                if (move.type == out.types.first || move.type == out.types.second) d *= 1.5;
                 if (most < d){
-                    most = d & 0xff;
+                    most = d;
                     best = k;
                 }
             }
@@ -244,7 +252,9 @@ public:
 
         for (size_t i = 0; i < foes.size(); i++){
             if (i > 0){
-                std::swap(foes[i], foes[next_foe(foes, i, *cur)]);
+                //  (The others keep their order: the first one wins a tie.)
+                const auto next = foes.begin() + (std::ptrdiff_t)next_foe(foes, i, *cur);
+                std::rotate(foes.begin() + (std::ptrdiff_t)i, next, next + 1);
             }
             Mon& foe = foes[i];
             bool switching = false;

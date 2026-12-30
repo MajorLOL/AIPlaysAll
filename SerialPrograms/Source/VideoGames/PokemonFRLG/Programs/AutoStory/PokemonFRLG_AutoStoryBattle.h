@@ -537,6 +537,21 @@ bool fixed_damage_hit_safe(double foe_hp, double share);
 //  the one that is out took so far (0 to 1; -1: none yet). Without one, a hit
 //  only at the start of the battle ("first"), or at a foe with most of its HP.
 bool story_weaken_hit_safe(double foe_hp, double drop, bool first);
+//  The slot of the move to weaken a Pokemon with: the one whose hit does the
+//  least damage, without "excluded" (bit mask) and without a hit of more than
+//  "strongest" (-1: any). Below 0: none that takes some of its HP, only one
+//  that is too strong, or no move was read. A hit's points (0: does nothing),
+//  and the most of them that surely leaves the foe some HP ("drop_per_score":
+//  the most a hit took so far for each point; -1: not known).
+constexpr int STORY_WEAKEN_NONE = -1;
+constexpr int STORY_WEAKEN_TOO_STRONG = -2;
+constexpr int STORY_WEAKEN_NOT_READ = -3;
+int story_weaken_move(
+    const int moves[4], const StoryBattleSettings& settings, const std::string& foe,
+    uint8_t excluded, double strongest
+);
+double story_hit_score(int move, const StoryBattleSettings& settings, const std::string& foe);
+double story_weaken_strongest(double foe_hp, double drop_per_score);
 bool fixed_damage_line(const std::set<std::string>& line);
 
 //  Few attacks left: the PP of the moves that do damage, counted from what

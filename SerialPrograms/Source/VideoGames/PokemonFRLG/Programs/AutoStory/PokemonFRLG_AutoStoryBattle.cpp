@@ -1110,23 +1110,41 @@ int best_move_slot(const int moves[4], const StoryBattleSettings& settings,
     return best < 0 ? 0 : best;
 }
 
-//  Weakest move that does damage, skipping "excluded" (bit mask): to bring a
-//  Pokemon's HP down without making it faint. -1: none that does damage.
-int weakest_move_slot(const StoryBattleMemory& memory, const StoryBattleSettings& settings,
-                      const SpeciesInfo* opponent, uint8_t excluded){
+//  What one hit of the move does, in the points of move_score(): those are for
+//  a turn, so half for FLY (two turns for one hit), and less for a move that
+//  often misses.
+double hit_score(int move, const StoryBattleSettings& settings, const SpeciesInfo* opponent){
+    const double score = move_score(move, settings, opponent);
+    if (score <= 0){
+        return score;
+    }
+    const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
+    return score * (info.move_class == MoveClass::HALF ? 2 : 1) / (info.accuracy > 0 ? info.accuracy / 100.0 : 1);
+}
+
+//  The slot of the move whose hit does the least damage, skipping "excluded"
+//  (bit mask): to bring a Pokemon's HP down without making it faint.
+//  "strongest": no hit of more than this hit_score() (-1: any).
+int weaken_slot(const int moves[4], const StoryBattleSettings& settings,
+                const SpeciesInfo* opponent, uint8_t excluded, double strongest){
     int best = -1;
     double best_score = 0;
+    bool any_read = false;
     for (int i = 0; i < 4; i++){
-        if ((excluded & (1 << i)) || memory.moves[i] < 0){
+        any_read |= moves[i] >= 0;
+        if ((excluded & (1 << i)) || moves[i] < 0){
             continue;
         }
-        const double score = move_score(memory.moves[i], settings, opponent);
+        const double score = hit_score(moves[i], settings, opponent);
         if (score > 0 && (best < 0 || score < best_score)){
             best_score = score;
             best = i;
         }
     }
-    return best;
+    if (best < 0){
+        return any_read ? STORY_WEAKEN_NONE : STORY_WEAKEN_NOT_READ;
+    }
+    return strongest >= 0 && best_score > strongest ? STORY_WEAKEN_TOO_STRONG : best;
 }
 
 //  The slot of LEECH SEED where it is worth its turn against this foe, with
@@ -1284,7 +1302,7 @@ bool may_swallow(const SpeciesInfo* foe, Type type){
 
 //  The move list is open: pick the best move and use it. "weakest": the
 //  weakest move that does damage instead (to weaken a Pokemon to catch).
-//  "strongest": with "weakest", no move with more than this move_score() (-1:
+//  "strongest": with "weakest", no move with more than this hit_score() (-1:
 //  any). False: no such move, none was used, and the battle menu is there.
 bool use_best_move(
     ConsoleHandle& console, ProControllerContext& context,
@@ -1445,11 +1463,14 @@ bool use_best_move(
     for (int attempt = 0; attempt < 4; attempt++){
         int slot = attempt == 0 ? seed_slot : -1;
         if (weakest){
-            slot = weakest_move_slot(memory, settings, opponent, excluded);
-            if (slot >= 0 && strongest >= 0 && move_score(memory.moves[slot], settings, opponent) > strongest){
+            slot = weaken_slot(memory.moves, settings, opponent, excluded, strongest);
+            if (slot == STORY_WEAKEN_NONE || slot == STORY_WEAKEN_TOO_STRONG){
+                //  (None: MEWTWO, 30 December 2026. ARTICUNO's ICE BEAM had no
+                //  PP left, and it used MIST 13 times until it fainted.)
                 console.log(
-                    std::string("The weakest move left, ") + AutoStoryDex::moves()[(size_t)memory.moves[slot]].name +
-                    ", could make it faint: not used.",
+                    slot == STORY_WEAKEN_NONE
+                        ? "No move left that takes some of its HP."
+                        : "The weakest move left could make it faint: not used.",
                     COLOR_BLUE
                 );
                 memory.last_slot = -1;
@@ -2384,6 +2405,18 @@ double move_value(int move, const StoryBattleSettings& settings){
     return score;
 }
 
+int story_weaken_move(
+    const int moves[4], const StoryBattleSettings& settings, const std::string& foe,
+    uint8_t excluded, double strongest
+){
+    return weaken_slot(moves, settings, find_species(foe), excluded, strongest);
+}
+double story_hit_score(int move, const StoryBattleSettings& settings, const std::string& foe){
+    return hit_score(move, settings, find_species(foe));
+}
+double story_weaken_strongest(double foe_hp, double drop_per_score){
+    return drop_per_score > 0 ? std::max(0.0, foe_hp - 0.06) / 1.25 / drop_per_score : -1;
+}
 int story_best_move(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
     return best_move_slot(moves, settings, find_species(foe), 0);
 }
@@ -2802,8 +2835,10 @@ StoryBattleResult run_story_battle(
     double weaken_max_drop = -1;
     int weaken_turns = 0;
     //  ... of the one that is out (lead_faints: another one came in), and the
-    //  most a hit took for each point of its move's score.
+    //  most a hit took for each point of its move's hit_score(). "Too strong":
+    //  what it has left could make the foe faint.
     uint64_t weaken_faints = memory.lead_faints;
+    bool weaken_too_strong = false;
     double weaken_score = -1;
     double weaken_per_score = -1;
     bool weaken_first = true;
@@ -3460,6 +3495,7 @@ StoryBattleResult run_story_battle(
                         //  December 2026: 5% with LAPRAS' ROCK SMASH, then
                         //  40% with ZAPDOS' DRILL PECK.)
                         weaken_faints = memory.lead_faints;
+                        weaken_too_strong = false;
                         weaken_first = false;
                         weaken_max_drop = -1;
                         weaken_hp_before = -1;
@@ -3471,7 +3507,7 @@ StoryBattleResult run_story_battle(
                             weaken_per_score = std::max(weaken_per_score, (weaken_hp_before - foe_hp) / weaken_score);
                         }
                     }
-                    const bool safe = story_weaken_hit_safe(foe_hp, weaken_max_drop, weaken_first);
+                    const bool safe = !weaken_too_strong && story_weaken_hit_safe(foe_hp, weaken_max_drop, weaken_first);
                     //  The member with SONICBOOM or DRAGON RAGE is out: those
                     //  hits, as long as one more surely leaves it some HP.
                     //  (They never vary and are never critical.)
@@ -3599,12 +3635,20 @@ StoryBattleResult run_story_battle(
                                 //  Its weaker move out of PP, the next one
                                 //  can take far more: only as far as the hits
                                 //  so far say that it leaves it some HP.
-                                const double strongest = weaken_per_score > 0 ? (foe_hp - 0.06) / 1.25 / weaken_per_score : -1;
+                                const double strongest = story_weaken_strongest(foe_hp, weaken_per_score);
                                 if (use_best_move(console, context, settings, memory, opponent, true, strongest)){
                                     weaken_turns++;
                                     weaken_hp_before = foe_hp;
                                     const int used = memory.last_slot >= 0 && memory.last_slot < 4 ? memory.moves[memory.last_slot] : -1;
-                                    weaken_score = used >= 0 ? move_score(used, settings, opponent) : -1;
+                                    weaken_score = used >= 0 ? hit_score(used, settings, opponent) : -1;
+                                    return true;
+                                }
+                                if (!fixed_tried && !settings.weaken_party.empty() &&
+                                    memory.lead_faints == x_lead_faints && weaken_turns > 0
+                                ){
+                                    //  Once more from the battle menu: the
+                                    //  member with SONICBOOM first (above).
+                                    weaken_too_strong = true;
                                     return true;
                                 }
                             }else{
@@ -3614,6 +3658,7 @@ StoryBattleResult run_story_battle(
                         }
                     }
                     weakened = true;
+                    weaken_too_strong = false;
                     balls_from_hp = foe_hp;
                     console.log(
                         foe_hp < 0

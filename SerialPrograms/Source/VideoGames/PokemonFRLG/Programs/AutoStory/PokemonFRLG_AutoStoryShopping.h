@@ -49,7 +49,8 @@ size_t mart_money_above(size_t money, int keep, int at_least = 0);
 
 //  "As many balls as the money allows, but keep some of it": this many balls
 //  come before what is kept. Without the healing items a League is lost and
-//  tried again; without balls the POKeDEX story ends (C15_01_ENOUGH).
+//  tried again; without balls the story ends: the POKeDEX (C15_01_ENOUGH), and
+//  ZAPDOS and ARTICUNO after 25 tries (ULTRA BALLs, so 36000 comes first there).
 constexpr int MART_BALLS_BEFORE_KEPT = 30;
 
 //  The presses ('U' up, 'D' down, 'R' right, 'L' left) that take the

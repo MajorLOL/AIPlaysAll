@@ -392,8 +392,9 @@ Json CHAPTER11(){
                 //  (quantity 0): for Zapdos, what is left for Articuno. Without
                 //  the money for the healing items of the League in chapter 13:
                 //  with 60 balls for all of it, Charmander had two MAX POTIONs
-                //  there and Squirtle none, and a try with fewer balls costs
-                //  little (the save in front of the bird brings them back).
+                //  there and Squirtle none. (The first thirty come before that
+                //  money: after a lost first League there is less than for both,
+                //  and the story stops when a bird is not caught in 25 tries.)
                 L(heal(PC("FUCHSIA"), "SaffronToFuchsiaPC"))
                 //  MAX REPELs first: the Power Plant, the Seafoam Islands.
                 + max_repels("MAP_FUCHSIA_CITY_MART", 2) + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 0, "BuyUltraBalls", {.keep = LEAGUE_MONEY})
@@ -538,10 +539,11 @@ Json CHAPTER12(){
                        {"flags", {"FLAG_HIDE_THREE_ISLAND_BIKERS", "FLAG_HIDE_THREE_ISLAND_LONE_BIKER"}}}),
                 pos("MAP_THREE_ISLAND", 9, 26, "up"),
                 heal("MAP_THREE_ISLAND_POKEMON_CENTER_1F", "BikersToThreeIslandPC"),
-                //  Ultra Balls here only for the starters whose story ends after
-                //  this chapter; Moltres with Charmander waits for chapter 13.
+                //  Ultra Balls for Moltres from what is left above the money for
+                //  the League. Not with Charmander, who has some left; with too
+                //  few it waits for chapter 13.
             } + max_repels("MAP_THREE_ISLAND_MART", 2) + L(
-                only(not_fly, buy("MAP_THREE_ISLAND_MART", {2, 3}, 0, 11, "BuyUltraBalls")),
+                only(not_fly, buy("MAP_THREE_ISLAND_MART", {2, 3}, 0, 11, "BuyUltraBalls", {.keep = LEAGUE_MONEY})),
                 heal("MAP_THREE_ISLAND_POKEMON_CENTER_1F", "MartToThreeIslandPC"),
                 save()
             )},
@@ -582,13 +584,10 @@ Json CHAPTER12(){
                 obj({{"boulder", obj({{"open_to", {{9, 7}, {8, 6}, {10, 6}}}})}, {"label", "SummitBoulders"}}),
                 go("MAP_MT_EMBER_SUMMIT", {{9, 7}}, "ToMoltres"),
                 save(),
-                //  With Charmander the story comes back for it (chapter 13)
-                //  when the bag has too few balls; with the others it ends
-                //  after this chapter.
-            } + each(STARTERS, [](const std::string& v){
-                return only(L(v), legendary("MAP_MT_EMBER_SUMMIT", {9, 6}, {"FLAG_FOUGHT_MOLTRES", "FLAG_HIDE_MOLTRES"}, "Moltres",
-                                            {.weaken = true, .heal = false, .later = can_fly(v)}));
-            }) + L(
+                //  The story comes back for it (chapter 13) when the bag has
+                //  too few balls.
+            } + legendary("MAP_MT_EMBER_SUMMIT", {9, 6}, {"FLAG_FOUGHT_MOLTRES", "FLAG_HIDE_MOLTRES"}, "Moltres",
+                          {.weaken = true, .heal = false, .later = true}) + L(
                 //  Caught (and saved): loaded again, so Strength is off whether
                 //  it took one try or several. The boulders stay where they were
                 //  pushed on the way up (loading a save keeps them there): the

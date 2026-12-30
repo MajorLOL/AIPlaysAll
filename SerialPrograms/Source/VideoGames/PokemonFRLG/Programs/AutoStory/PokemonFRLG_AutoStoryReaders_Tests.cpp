@@ -582,6 +582,68 @@ public:
         check(fixed_damage_line({"voltorb", "electrode"}), "the VOLTORB line can have SONICBOOM");
         check(fixed_damage_line({"magikarp", "gyarados"}), "GYARADOS can have DRAGON RAGE");
         check(!fixed_damage_line({"bulbasaur", "ivysaur", "venusaur"}), "the BULBASAUR line has neither");
+        //  The move to weaken with, by what one hit of it does.
+        auto numbers = [](const std::vector<std::string>& names, int (&moves)[4]){
+            for (size_t slot = 0; slot < 4; slot++){
+                moves[slot] = -1;
+                for (size_t i = 0; slot < names.size() && i < AutoStoryDex::moves().size(); i++){
+                    if (names[slot] == AutoStoryDex::moves()[i].name){
+                        moves[slot] = (int)i;
+                    }
+                }
+            }
+        };
+        {
+            StoryBattleSettings charizard;
+            charizard.lead_type1 = AutoStoryDex::Type::FIRE;
+            charizard.lead_type2 = AutoStoryDex::Type::FLYING;
+            int moves[4];
+            numbers({"CUT", "FLAMETHROWER", "SLASH", "FLY"}, moves);
+            check(story_weaken_move(moves, charizard, "mewtwo", 0, -1) == 0, "CHARIZARD: CUT is the weakest");
+            const double cut = story_hit_score(moves[0], charizard, "mewtwo");
+            const double fly = story_hit_score(moves[3], charizard, "mewtwo");
+            check(fly > 2.0 * cut && fly < 2.2 * cut, "a hit of FLY is 70 x 1.5 against CUT's 50");
+            //  CUT took 23% at most and is out of PP: at 42% nothing else, at
+            //  100% SLASH (70), not FLY.
+            check(
+                story_weaken_move(moves, charizard, "mewtwo", 1, story_weaken_strongest(0.42, 0.23 / cut)) == STORY_WEAKEN_TOO_STRONG,
+                "MEWTWO at 42% without CUT: the balls"
+            );
+            check(
+                story_weaken_move(moves, charizard, "mewtwo", 1, story_weaken_strongest(1.00, 0.23 / cut)) == 2,
+                "MEWTWO at 100% without CUT: SLASH"
+            );
+            check(
+                story_weaken_move(moves, charizard, "articuno", 1 | 4, story_weaken_strongest(0.67, 0.33 / cut)) == STORY_WEAKEN_TOO_STRONG,
+                "ARTICUNO at 67% after a CUT of 33%: no FLY"
+            );
+        }
+        {
+            StoryBattleSettings zapdos;
+            zapdos.lead_type1 = AutoStoryDex::Type::ELECTRIC;
+            zapdos.lead_type2 = AutoStoryDex::Type::FLYING;
+            int moves[4];
+            numbers({"THUNDER WAVE", "AGILITY", "FLY", "DRILL PECK"}, moves);
+            check(story_weaken_move(moves, zapdos, "mewtwo", 0, -1) == 2, "ZAPDOS: a hit of FLY (70), not of DRILL PECK (80)");
+            const double fly = story_hit_score(moves[2], zapdos, "mewtwo");
+            check(
+                story_weaken_move(moves, zapdos, "mewtwo", 4, story_weaken_strongest(1.00, 0.35 / fly)) == 3,
+                "MEWTWO at 100% without FLY: DRILL PECK"
+            );
+        }
+        {
+            StoryBattleSettings articuno;
+            articuno.lead_type1 = AutoStoryDex::Type::ICE;
+            articuno.lead_type2 = AutoStoryDex::Type::FLYING;
+            int moves[4];
+            numbers({"MIST", "AGILITY", "MIND READER", "ICE BEAM"}, moves);
+            check(story_weaken_move(moves, articuno, "mewtwo", 0, -1) == 3, "ARTICUNO: ICE BEAM");
+            check(story_weaken_move(moves, articuno, "mewtwo", 8, -1) == STORY_WEAKEN_NONE, "ICE BEAM out of PP: the balls, not MIST");
+            numbers({}, moves);
+            check(story_weaken_move(moves, articuno, "mewtwo", 0, -1) == STORY_WEAKEN_NOT_READ, "no move read");
+        }
+        check(story_weaken_strongest(0.5, -1) < 0, "no hit judged yet: any move");
+        check(story_weaken_strongest(0.05, 0.01) == 0, "at 5%: no move");
         if (failures.empty()){
             return true;
         }

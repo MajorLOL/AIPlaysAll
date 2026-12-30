@@ -1145,8 +1145,9 @@ void story_buy(
             pbf_mash_button(context, BUTTON_B, 3000ms);
             context.wait_for_all_requests();
             story_back_to_overworld(rt, "bag");
-            //  One or more: taken for half of what is wanted.
-            *have = found ? (quantity + 1) / 2 : 0;
+            //  One or more: taken for half of what is wanted, two at most (too
+            //  many bought costs money, too few costs a League).
+            *have = found ? std::min(2, (quantity + 1) / 2) : 0;
         }
         const int missing = quantity - *have;
         if (missing <= 0){

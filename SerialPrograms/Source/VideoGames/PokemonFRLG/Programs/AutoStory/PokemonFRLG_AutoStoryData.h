@@ -26056,7 +26056,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BuyMaxRepels_2", 1204, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BUY, "BuyMaxRepels", -1, 5, 2, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyUltraBalls", 1205, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BUY, "BuyUltraBalls", -1, 0, 11, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyUltraBalls", -1, 0, 11, -1, 16000, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MartToThreeIslandPC", 1206, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MartToThreeIslandPC_1", 1207, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MartToThreeIslandPC_2", 1208, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -26155,7 +26155,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "Moltres", 1253, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::TALK, "Moltres", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BATTLE, "Moltres", -1, 60000, 2, 1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Moltres", -1, 60000, 2, 5, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::RESET, "Reload after Moltres", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL_ITEMS, "Heal with items after Moltres", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -26692,7 +26692,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BuyPokeBalls", 1500, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyPokeBalls_1", 1501, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyPokeBalls_2", 1502, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BUY, "BuyPokeBalls", -1, 0, 0, -1, 16000, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyPokeBalls", -1, 0, 0, -1, 22000, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "DexRoute11_ToGrass", 1503, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "DexRoute11_ToGrass_1", 1504, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::DEX, "DexRoute11", -1, 25, 30, 0, 60, 5, DPAD_RIGHT, "ekans:40:0,drowzee:25:25,spearow:35:35,sandshrew:0:40", 0, 0, 0},
@@ -61188,7 +61188,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BuyMaxRepels_2", 1142, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BUY, "BuyMaxRepels", -1, 5, 2, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyUltraBalls", 1143, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BUY, "BuyUltraBalls", -1, 0, 11, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyUltraBalls", -1, 0, 11, -1, 16000, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MartToThreeIslandPC", 1144, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MartToThreeIslandPC_1", 1145, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MartToThreeIslandPC_2", 1146, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -61287,7 +61287,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "Moltres", 1191, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::TALK, "Moltres", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BATTLE, "Moltres", -1, 60000, 2, 1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Moltres", -1, 60000, 2, 5, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::RESET, "Reload after Moltres", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL_ITEMS, "Heal with items after Moltres", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -61824,7 +61824,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BuyPokeBalls", 1438, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyPokeBalls_1", 1439, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyPokeBalls_2", 1440, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BUY, "BuyPokeBalls", -1, 0, 0, -1, 16000, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyPokeBalls", -1, 0, 0, -1, 22000, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "DexRoute11_ToGrass", 1441, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "DexRoute11_ToGrass_1", 1442, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::DEX, "DexRoute11", -1, 25, 30, 0, 60, 5, DPAD_RIGHT, "ekans:40:0,drowzee:25:25,spearow:35:35,sandshrew:0:40", 0, 0, 0},
@@ -96014,7 +96014,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BuyPokeBalls", 1322, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyPokeBalls_1", 1323, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BuyPokeBalls_2", 1324, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::BUY, "BuyPokeBalls", -1, 0, 0, -1, 16000, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyPokeBalls", -1, 0, 0, -1, 22000, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "DexRoute11_ToGrass", 1325, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "DexRoute11_ToGrass_1", 1326, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::DEX, "DexRoute11", -1, 25, 30, 0, 60, 5, DPAD_RIGHT, "ekans:40:0,drowzee:25:25,spearow:35:35,sandshrew:0:40", 0, 0, 0},
@@ -105014,7 +105014,7 @@ inline const StoryScript& story_CHARMANDER(){
 }
 
 //  A digest of all of the above.
-inline constexpr const char* DATA_ID = "6095806f26";
+inline constexpr const char* DATA_ID = "7c14b7ee53";
 
 }
 }

@@ -32,7 +32,7 @@ Json LEAGUE_FLAGS(){
 //  (league_room_steps(again)); what is left goes into the battle with the
 //  Champion, the last one. (Four and four, and none in that battle: the third
 //  League was lost there 9 times in 10, with three or four MAX POTIONs still
-//  in the bag. From those saves, simulated: 60 won in 100, 86 with them
+//  in the bag. From those saves, simulated: 55 won in 100, 89 with them
 //  used, 99 with four more.) Only what is missing is bought, as far as the
 //  money goes, the REVIVEs first.
 static const int LEAGUE_REVIVES = 4;
@@ -236,15 +236,14 @@ Json safari_game(const std::string& area_map, const Json& tiles, const Json& spe
     );
 }
 
-//  As many POKe BALLs as the money allows (99 at most). "keep_kit": without
-//  the money for the League's healing items (LEAGUE_MONEY), for the last
-//  purchases before chapter 15. With
-//  Charmander, the game itself (30 December 2026), all of it went to balls:
-//  136 of them were left at the 60th species, there was 74 of money for the
-//  League, and that was lost. The program buys thirty all the same
-//  (MART_BALLS_BEFORE_KEPT): without balls the story ends at C15_01.
-Json poke_balls(const std::string& mart, const std::string& label, bool keep_kit){
-    return buy(mart, {2, 3}, 0, 0, label, {.keep = keep_kit ? LEAGUE_MONEY : 0});
+//  As many POKe BALLs as the money allows (99 at most). "keep": without the
+//  money for the League's healing items (LEAGUE_MONEY), for the last purchases
+//  before chapter 15. With Charmander, the game itself (30 December 2026), all
+//  of it went to balls: 136 of them were left at the 60th species, there was
+//  74 of money for the League, and that was lost. The program buys thirty all
+//  the same (MART_BALLS_BEFORE_KEPT): without balls the story ends at C15_01.
+Json poke_balls(const std::string& mart, const std::string& label, int keep){
+    return buy(mart, {2, 3}, 0, 0, label, {.keep = keep});
 }
 
 Json WHOLE(){
@@ -371,7 +370,10 @@ Json CHAPTER14(){
         obj({
             {"id", "C14_08_ROUTE11_DIGLETT"}, {"chapter", 14},
             {"title", "POKeDEX: Poke Balls in Vermilion City, Route 11, Diglett's Cave"},
-            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls", true) + L(
+            //  The next purchase (C14_10) takes thirty balls whatever is kept:
+            //  their money (200 each) stays here too.
+            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC"))
+                + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls", LEAGUE_MONEY + 30 * 200) + L(
                 dex("MAP_ROUTE11", WHOLE(), {"ekans", "drowzee", "spearow", "sandshrew"}, "DexRoute11"),
                 dex("MAP_DIGLETTS_CAVE_B1F", WHOLE(), {"diglett", "dugtrio"}, "DexDiglettsCave"),
                 heal(PC("VERMILION"), "DiglettToVermilionPC"),
@@ -394,7 +396,7 @@ Json CHAPTER14(){
         obj({
             {"id", "C14_10_KINDLE_ROAD"}, {"chapter", 14},
             {"title", "POKeDEX: Poke Balls, the ferry to One Island, Kindle Road"},
-            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls", true)
+            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls", LEAGUE_MONEY)
                 + vermilion_ferry(0, "MAP_ONE_ISLAND_HARBOR", "FerryToOneIsland") + L(
                 dex("MAP_ONE_ISLAND_KINDLE_ROAD", WHOLE(), {"ponyta", "meowth", "fearow", "persian", "rapidash", "psyduck",
                                                             "geodude", "spearow", "slowpoke"}, "DexKindleRoad"),
