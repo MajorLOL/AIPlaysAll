@@ -2113,6 +2113,12 @@ bool walk_run(
         const bool too_far =
             made > moves && a.measured && !scene_at_end &&
             a.pixels >= (moves * tiles_per_move) * AutoStoryScroll::TILE_PIXELS + AutoStoryScroll::TILE_PIXELS * 3 / 4;
+        //  The video counted more than the run has, and that is not believed
+        //  as it is: the map is asked at the end of the run. (Five Island, 30
+        //  December 2026: "Walked right: 2 of 1 - 27 px", one short of the 28
+        //  for a step back. It was a second step, the way down from there ended
+        //  at a roof 25 tiles too early, and it took a load of the save.)
+        bool maybe_too_far = made > moves && a.measured && !scene_at_end;
         if (too_far && a.unsure * 10 > a.frames){
             //  A whole tile more, seen on a picture that often did not
             //  tell: a repeating ground fooling the video, not a step too
@@ -2148,6 +2154,7 @@ bool walk_run(
             //  and the run after it hit a wall), that left the player one
             //  short.
             off = 1;
+            maybe_too_far = false;
         }
         if (made > 0){
             moved_unsure = a.unsure;
@@ -2494,7 +2501,8 @@ bool walk_run(
                 return false;
             }
         }
-        if (timed_on_water || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
+        maybe_too_far = maybe_too_far && remaining == 0 && a.event == RunEvent::NONE;
+        if (timed_on_water || maybe_too_far || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
             //  after Zapdos: 2 tiles too far left, and the run down missed
