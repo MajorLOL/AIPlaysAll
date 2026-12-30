@@ -238,7 +238,7 @@ Json dex(const std::string& map_id, const Json& tiles, const Json& species, cons
          int idle = 25, int minutes = 30, bool safari = false);
 Json safari_game(const std::string& area_map, const Json& tiles, const Json& species, const std::string& label,
                  const Json& catching = nullptr);
-Json poke_balls(const std::string& mart, const std::string& label);
+Json poke_balls(const std::string& mart, const std::string& label, bool keep_kit = false);
 Json WHOLE();
 Json CHAPTER16();
 Json CHAPTER17();

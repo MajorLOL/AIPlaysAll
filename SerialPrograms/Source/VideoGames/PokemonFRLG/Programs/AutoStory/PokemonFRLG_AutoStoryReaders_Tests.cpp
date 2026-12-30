@@ -842,6 +842,50 @@ public:
         check(leech_seed_saves_a_turn(1, 0.2) && !leech_seed_saves_a_turn(1, 0.3), "a turn sooner: 5 hits or 4, 4 or 4");
         check(!leech_seed_saves_a_turn(0, 0.2) && !leech_seed_saves_a_turn(1, 0), "nothing to compare");
 
+        //  A hit without damage: a miss, unless an ability can take it. (How
+        //  many species of the POKeDEX: a name written another way there would
+        //  go unnoticed.)
+        auto swallowers = [&](const std::string& type){
+            int count = 0;
+            for (const AutoStoryDex::SpeciesInfo& species : AutoStoryDex::species()){
+                count += story_foe_may_swallow(species.slug, type) ? 1 : 0;
+            }
+            return count;
+        };
+        const int any = swallowers("grass");
+        check(any == 8, "species that may change their type: " + std::to_string(any));
+        const std::vector<std::pair<std::string, int>> abilities{
+            {"fire", 9}, {"water", 9}, {"electric", 3}, {"ground", 17}, {"normal", 6},
+        };
+        for (const auto& [type, count] : abilities){
+            const int found = swallowers(type) - any;
+            check(found == count, "species that may swallow " + type + ": " + std::to_string(found));
+        }
+        check(!story_foe_may_swallow("dragonite", "electric"), "THUNDER on DRAGONITE missed");
+        check(story_foe_may_swallow("jolteon", "electric"), "THUNDER on JOLTEON (VOLT ABSORB)");
+        check(story_foe_may_swallow("gengar", "ground") && !story_foe_may_swallow("arbok", "ground"), "EARTHQUAKE at Agatha");
+        check(story_foe_may_swallow("", "electric"), "a foe that was not read");
+
+        //  LEVITATE is known: Venusaur's EARTHQUAKE is not for Agatha's
+        //  GENGARs and HAUNTER, though POISON is weak to it.
+        StoryBattleSettings venusaur;
+        venusaur.lead_type1 = AutoStoryDex::Type::GRASS;
+        venusaur.lead_type2 = AutoStoryDex::Type::POISON;
+        const std::vector<std::string> known{"CUT", "RAZOR LEAF", "SWEET SCENT", "EARTHQUAKE"};
+        int known_moves[4] = {-1, -1, -1, -1};
+        for (size_t slot = 0; slot < known.size(); slot++){
+            for (size_t i = 0; i < AutoStoryDex::moves().size(); i++){
+                if (known[slot] == AutoStoryDex::moves()[i].name){
+                    known_moves[slot] = (int)i;
+                }
+            }
+        }
+        for (const std::string foe : {"gengar", "haunter", "gastly", "weezing"}){
+            const int slot = story_best_move(known_moves, venusaur, foe);
+            check(slot >= 0 && slot < 3, "EARTHQUAKE on " + foe + ", which has LEVITATE");
+        }
+        check(story_best_move(known_moves, venusaur, "arbok") == 3, "EARTHQUAKE on ARBOK");
+
         if (failures.empty()){
             return true;
         }

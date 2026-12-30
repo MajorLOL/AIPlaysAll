@@ -332,12 +332,23 @@ struct StoryBattleMemory{
     //  the player's Pokemon) or the foe is immune. Left out until the foe
     //  changes. A turn without damage alone does not tell: the player's
     //  Pokemon may not have moved (asleep, paralyzed, confused) or missed.
-    //  So after such a turn another move is tried once ("probe"); only if
-    //  that one (or any other) did damage and the first one again did not,
-    //  the first one does nothing.
+    //  So after such a turn the same move is used again, for two turns in a
+    //  row. Where an ability of the species may take the move
+    //  (story_foe_may_swallow()), or from the third turn on, another move is
+    //  tried once ("probe"); only if that one (or any other) did damage and
+    //  the first one again did not, the first one does nothing.
     uint8_t useless = 0;
     uint8_t probe = 0;              //  left out for the next pick only
     uint8_t no_damage[4] = {0, 0, 0, 0};
+    //  The move of "slot" missed, or it was not used: the ones that took none
+    //  before it, which it was tried instead of, stay out for one more pick.
+    void suspects_left_out(int slot){
+        for (int i = 0; i < 4; i++){
+            if (i != slot && no_damage[slot] == 0 && no_damage[i] > 0){
+                probe |= (uint8_t)(1 << i);
+            }
+        }
+    }
     int damage_turns = 0;           //  turns in which the foe lost HP
     int damage_turns_at[4] = {0, 0, 0, 0};  //  ... when a slot first did nothing
     double foe_hp = -1;             //  the foe's HP bar when the last move was picked
@@ -553,6 +564,11 @@ int story_pick_move(
     const std::string& foe, double foe_hp
 );
 int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe);
+
+//  Can a hit of this type ("fire") do nothing to this foe (its slug) although
+//  its own types say it does damage: an ability takes it (WATER ABSORB), or the
+//  foe's type changes in the battle (DITTO). Yes for a foe that was not read.
+bool story_foe_may_swallow(const std::string& foe, const std::string& type);
 
 //  The value of a move without knowing the opponent (power, accuracy,
 //  same-type bonus). Used to decide what to learn.

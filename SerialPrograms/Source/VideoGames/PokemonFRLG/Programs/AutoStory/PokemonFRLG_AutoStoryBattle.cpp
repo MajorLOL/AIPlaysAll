@@ -8,6 +8,7 @@
 #include <cmath>
 #include <map>
 #include <mutex>
+#include <set>
 #include <cctype>
 #include <cstdlib>
 #include <functional>
@@ -774,9 +775,23 @@ bool menu_is_safari(ConsoleHandle& console){
 }
 
 
+//  LEVITATE is the only ability of these species: GROUND moves never hit them.
+//  (Agatha's GENGARs and HAUNTER are POISON types, and by the types alone
+//  EARTHQUAKE is the best move against them.)
+bool levitates(const char* slug){
+    static const std::set<std::string> species{
+        "gastly", "haunter", "gengar", "koffing", "weezing", "misdreavus", "unown", "baltoy", "claydol", "vibrava",
+        "flygon", "lunatone", "solrock", "duskull", "latias", "latios", "chimecho",
+    };
+    return species.count(slug) != 0;
+}
+
 double effectiveness(Type move_type, const SpeciesInfo* opponent){
     if (opponent == nullptr){
         return 1.0;
+    }
+    if (move_type == Type::GROUND && levitates(opponent->slug)){
+        return 0;
     }
     double m = AutoStoryDex::type_multiplier_x10(move_type, opponent->type1) / 10.0;
     if (opponent->type2 != opponent->type1){
@@ -835,7 +850,7 @@ double team_score(const StoryTeamMember& member, const SpeciesInfo* foe){
     }
     double offense = 0.25;
     for (Type t : member.attacks){
-        double e = type_effect(t, foe->type1, foe->type2);
+        double e = effectiveness(t, foe);
         if (t == member.type1 || t == member.type2){
             e *= 1.5;
         }
@@ -1220,6 +1235,49 @@ void tell_catching(const std::string& slug, StoryBattleMemory& memory){
     tell_stream(AIPlaysAll::FightTalk::Kind::CATCHING, true, memory);
 }
 
+}   //  namespace
+
+bool story_foe_may_swallow(const std::string& foe, const std::string& type){
+    //  src/data/pokemon/species_info.h, .abilities.
+    static const std::map<std::string, std::set<std::string>> table{
+        {"fire", {      //  FLASH FIRE
+            "vulpix", "ninetales", "growlithe", "arcanine", "ponyta", "rapidash", "flareon", "houndour", "houndoom",
+        }},
+        {"water", {     //  WATER ABSORB
+            "poliwag", "poliwhirl", "poliwrath", "lapras", "vaporeon", "politoed", "wooper", "quagsire", "mantine",
+        }},
+        {"electric", {  //  VOLT ABSORB
+            "jolteon", "chinchou", "lanturn",
+        }},
+        {"normal", {    //  SOUNDPROOF (HYPER VOICE, UPROAR, SNORE)
+            "voltorb", "electrode", "mr-mime", "whismur", "loudred", "exploud",
+        }},
+    };
+    //  Another type in the battle (TRANSFORM, SKETCH, COLOR CHANGE, FORECAST,
+    //  CONVERSION), WONDER GUARD, and a foe that was not read.
+    static const std::set<std::string> any{
+        "", "ditto", "mew", "smeargle", "kecleon", "castform", "porygon", "porygon2", "shedinja",
+    };
+    if (any.count(foe) != 0 || (type == "ground" && levitates(foe.c_str()))){
+        return true;
+    }
+    const auto iter = table.find(type);
+    return iter != table.end() && iter->second.count(foe) != 0;
+}
+
+namespace{
+
+//  The same by the program's own types.
+bool may_swallow(const SpeciesInfo* foe, Type type){
+    const char* name =
+        type == Type::FIRE ? "fire" :
+        type == Type::WATER ? "water" :
+        type == Type::ELECTRIC ? "electric" :
+        type == Type::GROUND ? "ground" :
+        type == Type::NORMAL ? "normal" : "";
+    return foe == nullptr || story_foe_may_swallow(foe->slug, name);
+}
+
 //  The move list is open: pick the best move and use it. "weakest": the
 //  weakest move that does damage instead (to weaken a Pokemon to catch).
 void use_best_move(
@@ -1291,7 +1349,21 @@ void use_best_move(
                 //  "took none" twice, and the weaker TACKLE was used from
                 //  then on (a tester's fights with Erika, 28 December 2026).
                 memory.dry_turns++;
+                memory.suspects_left_out(slot);
                 console.log(name + " took none of the foe's HP: it did not move, or it missed. The move is not judged by it.");
+            }else if (!weakest && memory.dry_turns < 2 && move_score(move, settings, opponent) > 0 &&
+                !may_swallow(opponent, AutoStoryDex::moves()[(size_t)move].type)
+            ){
+                //  No ability of this species swallows the move, and by its
+                //  types it does damage (best_move_slot()): a miss, or a turn
+                //  without moving. The same move again, for two turns in a
+                //  row: a weaker one was a turn for nothing. (The Elite Four
+                //  with Bulbasaur, the game itself, 30 December 2026: one
+                //  turn in eight went to CUT, TACKLE or DOUBLE KICK that way,
+                //  mostly after a THUNDER that missed.)
+                memory.dry_turns++;
+                memory.suspects_left_out(slot);
+                console.log(name + " took none of the foe's HP (a miss, or a turn without moving): the same move again.");
             }else if (memory.no_damage[slot] > 0 && memory.damage_turns > memory.damage_turns_at[slot]){
                 //  Again nothing, and since the first time another move did
                 //  damage: the player's Pokemon can attack, this move does
@@ -2601,9 +2673,16 @@ StoryBattleResult run_story_battle(
     auto note_no_hit = [&](const std::string& text){
         memory.no_hit_read |= story_says_no_hit(text);
     };
+    //  The foe that comes next, from the page before "Will PLAYER change
+    //  POKeMON?": the question itself does not name it.
+    const SpeciesInfo* coming = nullptr;
     //  The last texts of the battle, for the log of one whose end was not
     //  read.
     auto keep_text = [&](const std::string& text){
+        if (story_says_next_foe(text)){
+            const SpeciesInfo* next = species_in_text(text);
+            coming = next != nullptr ? next : coming;
+        }
         if (text.empty() || (!memory.last_texts.empty() && memory.last_texts.back() == text)){
             return;
         }
@@ -3969,10 +4048,14 @@ StoryBattleResult run_story_battle(
                 break;
             case Question::SWITCH:
                 if (team){
-                    //  "FOE is about to use X. Will PLAYER change POKeMON?":
-                    //  a free switch to the best answer.
-                    const SpeciesInfo* next = species_in_text(text);
-                    if (next != nullptr){
+                    //  "FOE is about to use X." and, on the next page, "Will
+                    //  PLAYER change POKeMON?": a free switch to the best
+                    //  answer.
+                    const SpeciesInfo* next = coming != nullptr ? coming : species_in_text(text);
+                    coming = nullptr;
+                    if (next == nullptr){
+                        console.log("The foe that comes next was not read: no change.", COLOR_ORANGE);
+                    }else{
                         foe = next;
                         evaluated = next->slug;
                         int pos = best_position(next, false);
@@ -3989,6 +4072,7 @@ StoryBattleResult run_story_battle(
                             }
                             break;
                         }
+                        console.log(std::string(next->name) + " comes next: no change.");
                     }
                 }
                 answer(context, false);

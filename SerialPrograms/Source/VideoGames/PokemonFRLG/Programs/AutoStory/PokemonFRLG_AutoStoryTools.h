@@ -554,6 +554,12 @@ struct StoryRuntime{
     //  screen (story_find_language()).
     bool find_language = false;
     bool options_unsaved = false;   //  ... and changed, but not saved yet: a reset loses them.
+    //  Battle Style: SET for the lead alone (nobody to change to, and no
+    //  question at each new foe). SHIFT once the whole team fights, from the
+    //  first League on: "Will PLAYER change POKeMON?" is a free switch to the
+    //  best answer, with SET each one costs a turn (story_battle_style_shift()).
+    bool want_battle_shift = false;
+    std::string battle_style;       //  What the option showed last ("set", "shift"; "" = not read).
     size_t step_index = 0;          //  The running step, in its segment.
     bool next_is_save = false;      //  The next step saves anyway.
 

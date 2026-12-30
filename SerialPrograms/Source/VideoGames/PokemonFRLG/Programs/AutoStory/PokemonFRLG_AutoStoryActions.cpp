@@ -189,7 +189,7 @@ int move_in_text(const std::string& text){
 
 //  On the summary's move list: the weakest of the 4 moves that is not an
 //  HM, by the names on the screen ("prefer": the first of those moves that is
-//  there). -1: not all read. "lead": the moves are the lead's (remembered).
+//  there, unless an option keeps it: SWEET SCENT). -1: not all read. "lead": the moves are the lead's (remembered).
 int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bool lead){
     int worst = -1;
     double worst_value = 1e9;
@@ -206,7 +206,7 @@ int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bo
             continue;
         }
         const size_t rank = (size_t)(std::find(prefer.begin(), prefer.end(), move) - prefer.begin());
-        if (rank < preferred_rank){
+        if (rank < preferred_rank && !story_keeps_move(move, rt.battle)){
             preferred_rank = rank;
             preferred = i;
         }

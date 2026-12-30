@@ -55,7 +55,9 @@ Json CHAPTER9(){
                        {"vars", obj({{"VAR_MAP_SCENE_ROUTE22", 3}})}}),
                 heal(PC("VIRIDIAN"), "GiovanniToViridianPC"),
                 save(),
-                //  Giovanni's TM26, for the POISON types of the rival and Agatha.
+                //  Giovanni's TM26: ten more turns of a strong move, for the foes
+                //  that GRASS does little to (Agatha's ARBOK, Lance's DRAGONAIRs,
+                //  the rival's ALAKAZAM).
                 short_story({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SOLARBEAM|VINE WHIP")), "TM26 for Venusaur?", true),
             }},
         }),
@@ -114,12 +116,19 @@ Json CHAPTER9(){
                        {"script_tiles", {{"MAP_VICTORY_ROAD_2F", "VictoryRoad_2F_EventScript_FloorSwitch2"}}}}),
                 heal(PC("INDIGO"), "VictoryRoadToIndigoPC"),
                 save(),
-                //  Hidden on Route 23, for the lead's PP after Bruno.
+                //  Hidden on Route 23, for the lead's PP after Bruno. Venusaur
+                //  needs it in the whole story too: RAZOR LEAF was used up at
+                //  Lance, and CUT does little to his Dragonite.
                 short_story(
-                    STARTERS,
+                    {"SQUIRTLE", "CHARMANDER"},
                     candy("MAP_ROUTE23", {9, 8}, "FLAG_HIDDEN_ITEM_ROUTE23_MAX_ELIXIR", "Pick up item: Max Elixir (Route 23)")
                         + L(heal(PC("INDIGO"), "Route23ToIndigoPC")),
                     "Max Elixir for the Elite Four?"
+                ),
+                only(
+                    {"BULBASAUR"},
+                    candy("MAP_ROUTE23", {9, 8}, "FLAG_HIDDEN_ITEM_ROUTE23_MAX_ELIXIR", "Pick up item: Max Elixir (Route 23)")
+                        + L(heal(PC("INDIGO"), "Route23ToIndigoPC"), save())
                 ),
             }},
         }),
@@ -220,7 +229,22 @@ Json CHAPTER10(){
                       //  left, 6 of the 15, then 4 each time; the League was won
                       //  at the 5th try, a day later).
                       + buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 0, 5, "BuyUltraBalls", {.keep = 45000})
-                      + Json{heal(PC("INDIGO"), "ShopToIndigoNurse"), save()}},
+                      + Json{heal(PC("INDIGO"), "ShopToIndigoNurse"), save(),
+                             //  Giovanni's TM26 for Venusaur, when it does not
+                             //  have it yet (the short story teaches it in
+                             //  chapter 9). Here and not in chapter 9: SOLARBEAM
+                             //  is learned at level 65, in the training before
+                             //  this, and would take RAZOR LEAF's place (58 in
+                             //  100). In place of SOLARBEAM: the other two are
+                             //  RAZOR LEAF and SWEET SCENT, which "Keep Sweet
+                             //  Scent" keeps; without that option in place of
+                             //  VINE WHIP. After the last save, so no other step
+                             //  gets another number.
+                             //  (team-sim --gauntlet, level 70, Battle Style
+                             //  Shift, the MAX ELIXIR after Bruno: 88 with
+                             //  SOLARBEAM and SWEET SCENT, 95 with EARTHQUAKE for
+                             //  SOLARBEAM, 96 for SWEET SCENT.)
+                             only({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SWEET SCENT|VINE WHIP|SOLARBEAM"), save()))}},
         }),
         obj({
             {"id", "C10_03_ELITE_FOUR"}, {"chapter", 10},

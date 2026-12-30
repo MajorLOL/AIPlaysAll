@@ -7537,6 +7537,7 @@ int check_short_story(Logger& logger){
         const bool charmander = script == &AutoStoryData::story_CHARMANDER();
         const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
         std::string only_short;
+        std::string venusaur;
         int elixirs = 0;
         int trainings = 0;
         int skipped = 0;
@@ -7548,6 +7549,15 @@ int check_short_story(Logger& logger){
                 const StoryStep& step = script->step(segment, k);
                 if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
                     elixirs++;
+                }
+                //  What Venusaur gets for the Elite Four in the whole story
+                //  too, with a save after it at the end of the segment.
+                const std::string label = step.label == nullptr ? "" : step.label;
+                if ((step.type == StepType::TALK && label.find("Max Elixir (Route 23)") != std::string::npos) ||
+                    (step.type == StepType::TEACH_HM && segment.chapter == 10)
+                ){
+                    venusaur += std::string(segment.id) + " " + label +
+                        (script->step(segment, segment.step_count - 1).type == StepType::SAVE ? ";" : " not saved;");
                 }
                 if (step.type == StepType::SKIP_UNLESS_SHORT){
                     //  After the segment's last save, to its end, and with a
@@ -7610,8 +7620,13 @@ int check_short_story(Logger& logger){
         );
         check(
             only_short == (charmander || squirtle ? "C9_04_VICTORY_ROAD:;" :
-                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;"),
             "the steps that are only for it: " + only_short
+        );
+        check(
+            venusaur == (charmander || squirtle ? "" :
+                "C9_04_VICTORY_ROAD Pick up item: Max Elixir (Route 23);C10_02_ITEMS Teach EARTHQUAKE;"),
+            "what Venusaur gets for the Elite Four: " + venusaur
         );
         check(elixirs == 1, "the MAX ELIXIR once, in the first League");
     }

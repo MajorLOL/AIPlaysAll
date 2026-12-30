@@ -283,6 +283,10 @@ void Check::charging_move(){
     equal("RAZOR LEAF before SOLARBEAM", lead_choice(data, venusaur, slowbro), "MOVE_RAZOR_LEAF");
     venusaur.pp = {{"MOVE_SOLAR_BEAM", 10}, {"MOVE_RAZOR_LEAF", 0}, {"MOVE_CUT", 30}};
     equal("SOLARBEAM before CUT", lead_choice(data, venusaur, slowbro), "MOVE_SOLAR_BEAM");
+    //  LEVITATE: not EARTHQUAKE, though POISON is weak to it.
+    venusaur = mon("SPECIES_VENUSAUR", 70, {"MOVE_EARTHQUAKE", "MOVE_RAZOR_LEAF", "MOVE_CUT"});
+    equal("not EARTHQUAKE at LEVITATE",
+          lead_choice(data, venusaur, mon("SPECIES_GENGAR", 58, {"MOVE_LICK"}, "LEVITATE")), "MOVE_RAZOR_LEAF");
 }
 
 void Check::between_the_rooms(){

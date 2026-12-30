@@ -232,9 +232,14 @@ Json safari_game(const std::string& area_map, const Json& tiles, const Json& spe
     );
 }
 
-//  As many POKe BALLs as the money allows (99 at most).
-Json poke_balls(const std::string& mart, const std::string& label){
-    return buy(mart, {2, 3}, 0, 0, label);
+//  As many POKe BALLs as the money allows (99 at most). "keep_kit": without
+//  the money for the League's healing items (league_kit(): four REVIVEs and
+//  four MAX POTIONs), for the last purchases before chapter 15. With
+//  Charmander, the game itself (30 December 2026), all of it went to balls:
+//  136 of them were left at the 60th species, there was 74 of money for the
+//  League, and that was lost.
+Json poke_balls(const std::string& mart, const std::string& label, bool keep_kit){
+    return buy(mart, {2, 3}, 0, 0, label, {.keep = keep_kit ? LEAGUE_KIT * (1500 + 2500) : 0});
 }
 
 Json WHOLE(){
@@ -361,7 +366,7 @@ Json CHAPTER14(){
         obj({
             {"id", "C14_08_ROUTE11_DIGLETT"}, {"chapter", 14},
             {"title", "POKeDEX: Poke Balls in Vermilion City, Route 11, Diglett's Cave"},
-            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls") + L(
+            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls", true) + L(
                 dex("MAP_ROUTE11", WHOLE(), {"ekans", "drowzee", "spearow", "sandshrew"}, "DexRoute11"),
                 dex("MAP_DIGLETTS_CAVE_B1F", WHOLE(), {"diglett", "dugtrio"}, "DexDiglettsCave"),
                 heal(PC("VERMILION"), "DiglettToVermilionPC"),
@@ -384,7 +389,7 @@ Json CHAPTER14(){
         obj({
             {"id", "C14_10_KINDLE_ROAD"}, {"chapter", 14},
             {"title", "POKeDEX: Poke Balls, the ferry to One Island, Kindle Road"},
-            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls")
+            {"steps", L(heal(PC("VERMILION"), "ToVermilionPC")) + poke_balls("MAP_VERMILION_CITY_MART", "BuyPokeBalls", true)
                 + vermilion_ferry(0, "MAP_ONE_ISLAND_HARBOR", "FerryToOneIsland") + L(
                 dex("MAP_ONE_ISLAND_KINDLE_ROAD", WHOLE(), {"ponyta", "meowth", "fearow", "persian", "rapidash", "psyduck",
                                                             "geodude", "spearow", "slowpoke"}, "DexKindleRoad"),

@@ -84,9 +84,9 @@ void story_buy(
 //  if it fainted) and on the second one.
 void story_heal_with_items(StoryRuntime& rt, int mode = 0);
 
-//  The option "Short story", in the League: a MAX ELIXIR (or ELIXIR) from the
-//  bag for the lead, which fights nearly all of it with the PP of one visit
-//  to the nurse. None in the bag: the story goes on without it.
+//  In the League, Venusaur and with the option "Short story" every starter: a
+//  MAX ELIXIR (or ELIXIR) from the bag for the lead, which fights most of it
+//  with the PP of one visit to the nurse. None in the bag: the story goes on without it.
 void story_restore_lead_pp(StoryRuntime& rt);
 
 //  After a legendary Pokemon (the save right after it): REVIVE on party
