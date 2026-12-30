@@ -70,7 +70,7 @@ StoryTrainingPlace make_place(
 ){
     return {
         std::move(name), checkpoint, lowest_level, highest_level,
-        nullptr, std::move(walks), open_country, std::nullopt, std::nullopt
+        nullptr, nullptr, std::move(walks), open_country, std::nullopt, std::nullopt
     };
 }
 const bool OPEN_COUNTRY = true;
@@ -869,7 +869,7 @@ bool Training::is_away() const{
 }
 void Training::fly_back(ProControllerContext& context, bool to_story){
     if (m_place.go_there){
-        m_place.go_there(m_env, context);
+        m_place.go_there(m_env, context, to_story);
         return;
     }
     const std::optional<MapPlace> target = to_story ? m_story : m_home;
@@ -1503,6 +1503,14 @@ void Training::heal(){
 
 //  At some of them the player lands behind the building, and nobody answers there.
 bool Training::train_at_next_pokecenter(){
+    if (m_place.go_to_other_desk){
+        if (!m_place.go_to_other_desk()){
+            return false;
+        }
+        tell("nobody can be asked here. Healing at another Pokemon Center.", COLOR_ORANGE);
+        round(nullptr);
+        return true;
+    }
     if (!m_story || is_away()){
         return false;
     }

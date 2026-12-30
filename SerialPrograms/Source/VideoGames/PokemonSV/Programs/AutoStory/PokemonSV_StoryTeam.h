@@ -69,6 +69,8 @@ public:
 
 private:
     void prepare_once(size_t checkpoint, bool remember_moves);
+    //  Only where the story and the desk are at two Pokemon Centers.
+    void go_to_story_pokecenter(size_t checkpoint);
     //  True if it was needed: then the player is healed too.
     bool train(size_t checkpoint, std::optional<int>& level);
     void set_moves(std::optional<int> level, bool remember_moves);
