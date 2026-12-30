@@ -340,6 +340,13 @@ bool known_bot(const std::string& login);
 //  Where the run is, for viewers: "chapter 3, Mt. Moon, 1 of 8 badges, 1h 5m
 //  in". Empty when no story runs.
 std::string story_status(const StoryProgress& story, int64_t now);
+//  The program has told which part of the story it is at. Not at once: it goes
+//  back to the save first, and until then nothing is known of the badges.
+bool story_part_known(const StoryProgress& story);
+//  The hello at the start of a stream (live since "stream_since") waits a
+//  little longer: a program has just started, and how far its game is comes in
+//  a moment.
+bool hello_waits(const StoryProgress& story, const ProgramRun& run, int64_t stream_since, int64_t now);
 //  The first sentence of the AI's thought, cut for a line: "I'll walk into
 //  the tall grass. Then..." -> "I'll walk into the tall grass".
 std::string thought_for_viewers(const std::string& text);

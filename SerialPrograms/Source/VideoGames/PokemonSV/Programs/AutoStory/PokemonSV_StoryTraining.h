@@ -6,10 +6,12 @@
  *  it battles with Let's Go around a Pokemon Center, and heals and saves there. The loop is the
  *  one of the Material Farmer, without its sandwiches.
  *
- *  Experimental. On a Switch it trained from level 10 to 13 at the first place on 29 December 2026,
- *  but slowly: 27 knock-outs in 81 minutes. Half of the rounds walked into the desk of the Pokemon
- *  Center, and the others waited more than they walked. What came out of that is tried in a made-up
- *  game only.
+ *  Experimental. On a Switch, on 29 and 30 December 2026:
+ *    - From level 10 to 13 at the first place, slowly: half of the rounds walked into the desk of the
+ *      Pokemon Center. Since it looks for the best way itself, from level 15 to 17 in 44 minutes.
+ *    - From level 19 at the second place: 52 knock-outs in 36 minutes, of which it walked only 16.
+ *      Most rounds were over after one to three knock-outs, since the HP was low. What came out of
+ *      that (StoryTrainingLowHp) is tried in a made-up game only.
  *
  */
 
@@ -76,8 +78,13 @@ const StoryTrainingPlace* story_training_place(size_t checkpoint);
 
 
 struct StoryTrainingSettings{
-    //  Go back to heal below this part of the HP.
+    //  Below this part of the HP a round ends sooner, and then it heals.
     double heal_below = 0.5;
+    //  With Let's Go it goes on until so many times in a row nothing was knocked out, see
+    //  StoryTrainingLowHp. 0: back at once.
+    size_t low_hp_misses = 4;
+    //  Back at once from then on, if so many times with little HP gave almost nothing.
+    size_t low_hp_tries = 24;
     //  Heal after so many rounds in any case.
     size_t rounds_per_heal = 10;
 
@@ -176,6 +183,32 @@ public:
 private:
     const Milliseconds m_longest;
     Milliseconds m_expected = Milliseconds(2500);
+};
+
+
+//  Whether a round goes on with little HP. A battle of Let's Go that is lost costs half of the HP, but
+//  the Pokemon cannot faint in one, and going back to heal takes three quarters of a minute. So it
+//  goes on while it still wins. Nobody wrote down whether little HP makes it lose more of them, so it
+//  counts.
+class StoryTrainingLowHp{
+public:
+    StoryTrainingLowHp(size_t max_misses, size_t tries) : m_max_misses(max_misses), m_tries(tries) {}
+
+    void start_round(){ m_misses = 0; }
+    //  Whether to go on at all when the HP gets low.
+    bool is_worth_it() const;
+    //  The Pokemon was sent out with little HP. Returns true if the round goes on.
+    bool go_on(bool won);
+
+    //  For the log.
+    std::string text() const;
+
+private:
+    const size_t m_max_misses;
+    const size_t m_tries;
+    size_t m_misses = 0;    //  In a row, in this round.
+    size_t m_sent = 0;
+    size_t m_won = 0;
 };
 
 

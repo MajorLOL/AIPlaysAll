@@ -5196,6 +5196,49 @@ int check_updates(Logger& logger){
         check(got.state == UpdateState::NO_BUILDS && got.channel == UpdateChannel::DEV, "no build at all: nothing to offer, and no error");
     }
     {
+        //  The page with the settings: asks at once, in any installation, and
+        //  not again within a minute.
+        ScriptedTransport transport;
+        const char NEWEST[] =
+            "{\"tag_name\":\"v0.1.0.88\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-30T08:00:00Z\","
+            "\"body\":\"## What's new\\n\\n* Eighty-eight\\n\"}";
+        const auto answers = [&](int status){
+            transport.answer = releases_answer(status, RELEASES_JSON);
+            transport.answers_by_end = {{"/releases/latest", releases_answer(status, NEWEST)}};
+        };
+        QWidget window;
+        const auto ask = [&](const char* build, bool pressed) -> size_t{
+            const size_t before = transport.requests.size();
+            look_for_update(&window, PROJECT_URL, build, pressed, &transport);
+            const bool looking = update_look().state == UpdateLook::State::LOOKING || !update_look().build.isEmpty();
+            const size_t sent = transport.requests.size() - before;
+            check(sent == 0 || looking, "it says that it looks");
+            look_for_update(&window, PROJECT_URL, build, true, &transport);
+            check(transport.requests.size() == before + sent || sent == 0, "one check at a time");
+            let_run(50);
+            return sent;
+        };
+        answers(500);
+        check(ask("0.1.0.88", false) == 1 && update_look().state == UpdateLook::State::FAILED, "no answer: it does not say that this is the newest one");
+        answers(200);
+        check(ask("0.1.0.88", false) == 1 && update_look().state == UpdateLook::State::NEWEST, "after no answer it asks again, and this is the newest one");
+        const size_t before = transport.requests.size();
+        look_for_update(&window, PROJECT_URL, "0.1.0.88", false, &transport);
+        check(transport.requests.size() == before, "not again within a minute");
+        check(ask("0.1.0.80", true) == 1, "the button asks at any time");
+        check(
+            update_look().state == UpdateLook::State::NEWER && update_look().build == "0.1.0.88" && !update_look().skipped && newer_build() == "0.1.0.88",
+            "a newer build is told, and is in the top bar"
+        );
+        check(newer_build_tip().contains("0.1.0.88"), "with what is new in it");
+        answers(500);
+        check(ask("0.1.0.80", true) == 1 && update_look().state == UpdateLook::State::NEWER, "without an answer the newer build stays");
+        answers(200);
+        check(ask("0.1.0.88", true) == 1 && update_look().state == UpdateLook::State::NEWEST && newer_build().isEmpty(), "and it goes when there is none");
+        look_for_update(&window, PROJECT_URL, "a build without a number", true, &transport);
+        check(update_look().state == UpdateLook::State::OWN_BUILD, "a build without a number is not compared");
+    }
+    {
         //  Stopped by its end: nothing is called afterwards.
         ScriptedTransport transport;
         transport.answer = releases_answer(200, RELEASES_JSON);
@@ -5856,6 +5899,35 @@ int check_updater(const QString& out, Logger& logger){
         check(panel->is_open() && shown != nullptr && shown->objectName() == "ppUpdateWindow", "the update opens in the panel of the window");
         check(shown != nullptr && !shown->isWindow(), "and not as a window of its own");
         if (shown != nullptr){
+            //  The download shows its progress in it, and the buttons stay in
+            //  sight (29 December 2026: they fell off the bottom).
+            QProgressBar* progress = shown->findChild<QProgressBar*>("ppUpdateProgress");
+            QLabel* status = shown->findChild<QLabel*>("ppUpdateStatus");
+            QPushButton* later = shown->findChild<QPushButton*>("ppUpdateLater");
+            check(progress != nullptr && status != nullptr && later != nullptr, "the update has its progress and its buttons");
+            if (progress != nullptr && status != nullptr && later != nullptr){
+                host.resize(1000, 1000);
+                let_run(50);
+                const auto in_sight = [&]{
+                    return later->visibleRegion().boundingRect().height() == later->height();
+                };
+                const int before = panel->card_rect().height();
+                check(in_sight(), "the buttons are in sight");
+                const QString one_line = "47 / 142 MB";
+                const QString three_lines = QStringList{one_line, one_line, one_line}.join("<br>");
+                progress->show();
+                status->setText(three_lines);
+                let_run(100);
+                const int during = panel->card_rect().height();
+                check(during > before && in_sight(), ("the panel grows with the download: " + std::to_string(before) + ", " + std::to_string(during)).c_str());
+                host.grab().save(out + "/updater-panel-download.png");
+                status->setText(one_line);
+                let_run(100);
+                check(panel->card_rect().height() == during, "and does not jump back while it is open");
+                host.resize(1000, 500);
+                let_run(100);
+                check(panel->card_rect().height() <= 500, "it stays inside a small window");
+            }
             shown->setProperty("ppUpdateBusy", true);
             panel->hide_panel();
             check(panel->is_open(), "the panel stays while the update is busy");

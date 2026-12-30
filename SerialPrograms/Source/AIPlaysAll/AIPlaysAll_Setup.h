@@ -445,6 +445,21 @@ struct StreamButtonState{
     qint64 live_since = 0;  //  live: since when (ms since 1970), for the other installations
 };
 
+//  What the page with the settings says about a newer build (AIPlaysAll_UpdateDialog.h).
+struct UpdateLook{
+    enum class State{
+        NOT_YET,    //  nothing was asked yet
+        LOOKING,
+        NEWEST,
+        NEWER,      //  "build" is out
+        OWN_BUILD,  //  a build without a number: nothing to compare
+        FAILED,     //  no answer
+    };
+    State state = State::NOT_YET;
+    QString build;          //  "0.3.0.89"
+    bool skipped = false;   //  "Skip this build" was chosen for it
+};
+
 //  What the main window does for the screens when they are its own screen.
 //  Every action may be empty: the button is drawn, and does nothing.
 struct AppActions{
@@ -518,6 +533,10 @@ struct AppActions{
     std::function<void()> update_pressed;
     //  Its tool tip: what is new in it (newer_build_tip()).
     std::function<QString()> update_tip;
+    //  Asks for a newer build now, for the page with the settings: when it
+    //  opens, or with its button ("pressed"). And what is known about it.
+    std::function<void(bool pressed)> look_for_update;
+    std::function<UpdateLook()> update_look;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
     //  The new look: the same panel, with these words in its field ("Say what
