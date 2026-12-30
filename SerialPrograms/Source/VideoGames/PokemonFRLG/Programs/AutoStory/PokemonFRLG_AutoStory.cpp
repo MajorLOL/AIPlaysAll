@@ -891,6 +891,21 @@ bool daycare_segment(const StoryScript& script, const StorySegment& segment){
     return segment_has(script, segment, StepType::DAYCARE_OUT);
 }
 
+//  A segment that needs the party's sixth place: for a Pokemon of the PC that
+//  is trained or traded, or for an egg.
+bool sixth_place_segment(const StoryScript& script, const StorySegment& segment){
+    return segment_has(script, segment, StepType::LEVEL_OUT) ||
+        segment_has(script, segment, StepType::BOX_OUT) ||
+        segment_has(script, segment, StepType::EGG_ROOM);
+}
+//  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the one that flies
+//  there and back): none of them is put into a box, so such a segment has
+//  nothing to do. Known only at the PC, each of them cost the flight there and
+//  a save: some 80 segments of 80 seconds in the run of 30 December 2026.
+bool no_sixth_place(const StoryRuntime& rt, const StoryScript& script, const StorySegment& segment){
+    return rt.team.size() >= 6 && sixth_place_segment(script, segment);
+}
+
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
 //  the Pokemon of the box that has the most levels to go rides through the
 //  League in the party's sixth place with the EXP. SHARE on it, and the
@@ -2430,13 +2445,14 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
-            }else if (i == 0 && segment_has(script, segment, StepType::EGG_ROOM) && rt.team.size() >= 6){
-                //  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the
-                //  one that flies there and back): story_egg_room() does not
-                //  put it into a box. Not known at the PC first either.
+            }else if (i == 0 && no_sixth_place(rt, script, segment)){
+                //  Not known at the PC first either.
                 env.log(
-                    label + ": the POKeDEX table has no " + slug + " yet, but all six of the party are of the team: "
-                    "the egg has no room in it. The next " + std::to_string(step.p0) + " steps are skipped.",
+                    label + ": the POKeDEX table has no " + slug + " yet, but all six of the party are of the team: " +
+                    (segment_has(script, segment, StepType::EGG_ROOM)
+                        ? "the egg has no room in it"
+                        : "the one to trade has no room in it") +
+                    ". The next " + std::to_string(step.p0) + " steps are skipped.",
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
@@ -2820,14 +2836,22 @@ void AutoStory::run_segment(
                 i += skip;
                 break;
             }
+            const bool no_room = i == 0 && no_sixth_place(rt, script, segment);
             env.log(
                 label + ": " + std::to_string(targets.size()) + " of the boxes can evolve by " + by +
                 " (experimental): " +
                 (by_exp ? AutoStoryBoxes::exp_targets_text(targets) :
                     friendship ? AutoStoryBoxes::friend_targets_text(targets) : AutoStoryBoxes::level_targets_text(targets)) +
-                ". The first one now.",
-                COLOR_BLUE
+                (no_room
+                    ? ". But all six of the party are of the team: there is no room in it for one of these. The next " +
+                        std::to_string(skip) + " steps are skipped."
+                    : std::string(". The first one now.")),
+                no_room ? COLOR_ORANGE : COLOR_BLUE
             );
+            if (no_room){
+                i += skip;
+                break;
+            }
             if (i == 0 && story_once_segment(script, segment)){
                 //  A failure from here to the segment's end counts for that one.
                 rt.trip_place = by_exp ? story_exp_place(targets.front().slug) :
@@ -5947,12 +5971,26 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         std::string at_places;
         left_on_route(at_places);
         std::string missing;
+        std::string missing_no_room;
         size_t missing_count = 0;
+        //  What a segment brings that has no room in the party (no_sixth_place()).
+        std::set<std::string> no_room;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StoryStep& check = script.step(script.segments[s], 0);
+            if (check.type == StepType::SKIP_IF_OWNED && (no_sixth_place(rt, script, script.segments[s]) ||
+                (daycare_segment(script, script.segments[s]) && !story_daycare_room(rt).fits))
+            ){
+                no_room.insert(check.text);
+            }
+        }
         if (rt.collection != nullptr){
             for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
                 if (COLLECTION.needed(info.slug) > 0 && COLLECTION.wants(info.slug)){
                     missing += (missing.empty() ? "" : ", ") + std::string(info.name);
                     missing_count++;
+                    if (no_room.count(info.slug) != 0){
+                        missing_no_room += (missing_no_room.empty() ? "" : ", ") + std::string(info.name);
+                    }
                 }
             }
         }
@@ -5966,7 +6004,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? story_next_start(
                     script, resume_segment, resume_step == 0,
                     [&](const std::string& slug){
-                        return rt.collection == nullptr ? 99 : rt.collection->caught(slug);     //  No table: none open.
+                        return rt.collection == nullptr || no_room.count(slug) != 0
+                            ? 99 : rt.collection->caught(slug);     //  No table: none open.
                     },
                     rt.fossil, at_places,
                     collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id
@@ -5976,7 +6015,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             (missing_count == 0
                 ? std::string(" The POKeDEX table has everything it wants.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
-                    " species: " + missing + "."),
+                    " species: " + missing + "." +
+                    (missing_no_room.empty() ? std::string() :
+                        " Not with this starter, as they need a free place in the party (an egg, a trade) and its "
+                        "team takes it: " + missing_no_room + ".")),
             COLOR_BLUE
         );
     }
