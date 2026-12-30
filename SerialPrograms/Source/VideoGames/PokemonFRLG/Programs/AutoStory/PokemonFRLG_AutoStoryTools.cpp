@@ -2501,7 +2501,6 @@ bool walk_run(
                 return false;
             }
         }
-        maybe_too_far = maybe_too_far && remaining == 0 && a.event == RunEvent::NONE;
         if (timed_on_water || maybe_too_far || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
