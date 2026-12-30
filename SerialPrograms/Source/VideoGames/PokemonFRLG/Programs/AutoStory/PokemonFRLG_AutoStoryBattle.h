@@ -537,6 +537,14 @@ bool fixed_damage_hit_safe(double foe_hp, double share);
 //  the one that is out took so far (0 to 1; -1: none yet). Without one, a hit
 //  only at the start of the battle ("first"), or at a foe with most of its HP.
 bool story_weaken_hit_safe(double foe_hp, double drop, bool first);
+//  Whether a legendary Pokemon still has to lose HP before the balls: the game
+//  counts its HP for a ball in steps for them, and the last one is a quarter.
+bool story_weaken_more(double foe_hp);
+//  Whether it knows RECOVER at the level the game gives it.
+bool story_legendary_heals(const std::string& slug);
+//  Whether hits that took at most "drop" (-1: not known) are worth their
+//  turns against it.
+bool story_weaken_worth(const std::string& slug, double drop);
 //  The slot of the move to weaken a Pokemon with: the one whose hit does the
 //  least damage, without "excluded" (bit mask) and without a hit of more than
 //  "strongest" (-1: any). Below 0: none that takes some of its HP, only one

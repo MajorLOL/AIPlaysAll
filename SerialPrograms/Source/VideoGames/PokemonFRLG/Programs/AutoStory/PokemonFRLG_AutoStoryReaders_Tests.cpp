@@ -574,6 +574,12 @@ public:
         check(fixed_damage_share("pikachu", 20) < 0, "PIKACHU: no level known");
         check(!fixed_damage_hit_safe(0.9, fixed_damage_share("pikachu", 20)), "unknown share: no hit");
         //  Damage that varies: the most a hit took so far, and a quarter more.
+        check(story_weaken_more(0.27) && story_weaken_more(0.25), "25% on the bar can be more than a quarter: one step to go");
+        check(!story_weaken_more(0.23) && !story_weaken_more(0.05), "under a quarter: the balls");
+        check(!story_weaken_more(-1), "HP not read: the balls");
+        check(story_weaken_worth("mewtwo", 0.21) && story_weaken_worth("mewtwo", -1), "MEWTWO: a hit of 21%, or not known yet");
+        check(!story_weaken_worth("mewtwo", 0.05), "MEWTWO: RECOVER is faster than hits of 5%");
+        check(story_weaken_worth("zapdos", 0.05), "ZAPDOS does not heal itself: small hits add up");
         check(story_weaken_hit_safe(1.0, -1, true), "the first hit at full HP");
         check(story_weaken_hit_safe(0.52, 0.21, true), "52%, a hit took 21% at most: once more");
         check(!story_weaken_hit_safe(0.31, 0.21, true), "31%, a hit took 21% at most: no more");

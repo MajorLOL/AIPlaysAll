@@ -523,6 +523,23 @@ bool story_weaken_hit_safe(double foe_hp, double drop, bool first){
     //  A quarter more for the random factor, and 6% left.
     return drop >= 0 ? foe_hp - drop * 1.25 > 0.06 : first || foe_hp >= 0.6;
 }
+bool story_weaken_more(double foe_hp){
+    //  catch rate 3 * 2 (ULTRA BALL) * (3 * max - 2 * HP) / (3 * max), in
+    //  whole numbers: 2, with at most 75% of its HP 3, 50% 4 and 25% 5, which
+    //  is 0.8, 1.2, 1.6 and 2.1% a ball. Under a quarter nothing more is won.
+    //  (The HP bar has 48 pixels, and 12 of them are 25 to 27%.)
+    return foe_hp > 0.24;
+}
+bool story_legendary_heals(const std::string& slug){
+    return slug == "mewtwo" || slug == "ho-oh" || slug == "lugia";
+}
+bool story_weaken_worth(const std::string& slug, double drop){
+    //  RECOVER, a quarter of MEWTWO's turns, gives half its HP back. LAPRAS
+    //  took 2 to 6% a hit with ROCK SMASH, for five turns, and fainted from
+    //  it (30 December 2026). Simulated with that team: 7% less time until it
+    //  is caught without hits like those.
+    return drop < 0 || drop >= 0.15 || !story_legendary_heals(slug);
+}
 bool fixed_damage_line(const std::set<std::string>& line){
     for (const char* slug : {"voltorb", "electrode", "magnemite", "magneton", "dratini", "dragonair", "dragonite", "gyarados"}){
         if (line.count(slug) != 0){
@@ -3424,7 +3441,9 @@ StoryBattleResult run_story_battle(
                         foe_hp = read_foe_hp(screen);
                     }
                 }
-                if (foe_hp >= 0.5 && foe_hp > balls_from_hp + 0.1){
+                if (foe_hp >= 0.5 && foe_hp > balls_from_hp + 0.1 &&
+                    (memory.lead_faints != weaken_faints || story_weaken_worth(settings.legendary_species, weaken_max_drop))
+                ){
                     console.log(
                         "Its HP is up again (" + std::to_string((int)(foe_hp * 100 + 0.5)) + "%): weakening it again.",
                         COLOR_BLUE
@@ -3507,6 +3526,7 @@ StoryBattleResult run_story_battle(
                             weaken_per_score = std::max(weaken_per_score, (weaken_hp_before - foe_hp) / weaken_score);
                         }
                     }
+                    const bool more = story_weaken_more(foe_hp);
                     const bool safe = !weaken_too_strong && story_weaken_hit_safe(foe_hp, weaken_max_drop, weaken_first);
                     //  The member with SONICBOOM or DRAGON RAGE is out: those
                     //  hits, as long as one more surely leaves it some HP.
@@ -3516,7 +3536,7 @@ StoryBattleResult run_story_battle(
                         fixed_out = false;
                     }
                     if (fixed_out){
-                        if (!fixed_damage_hit_safe(foe_hp, fixed_share) || fixed_turns >= 6){
+                        if (!more || !fixed_damage_hit_safe(foe_hp, fixed_share) || fixed_turns >= 6){
                             fixed_out = false;
                         }else if (move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
                             pbf_press_button(context, BUTTON_A, 160ms, 640ms);
@@ -3564,7 +3584,8 @@ StoryBattleResult run_story_battle(
                         }else{
                             fixed_out = false;
                         }
-                    }else if (!fixed_tried && !(foe_hp > 0.2 && safe) && !settings.weaken_party.empty() &&
+                    }else if (!fixed_tried && more && !safe && !settings.weaken_party.empty() &&
+                        !story_legendary_heals(settings.legendary_species) &&
                         memory.lead_faints == x_lead_faints && weaken_turns > 0 && weaken_turns < 40
                     ){
                         //  The weakest move of the lead could make it faint
@@ -3573,7 +3594,9 @@ StoryBattleResult run_story_battle(
                         //  order while the lead has not left. ZAPDOS, 13
                         //  December 2026: VINE WHIP took it to 27%, then 58
                         //  balls (some 1.6% each) did not catch it; SONICBOOM
-                        //  takes it to some 14% (2% each).
+                        //  takes it to some 14% (2% each). (Not for one
+                        //  that heals itself: it has its HP back before the
+                        //  switch and those small hits have paid off.)
                         fixed_tried = true;
                         int pos = -1;
                         for (size_t i = 1; i < settings.weaken_party.size() && i < 6 && pos < 0; i++){
@@ -3620,7 +3643,9 @@ StoryBattleResult run_story_battle(
                             context.wait_for_all_requests();
                         }
                     }
-                    if (foe_hp > 0.2 && safe && weaken_turns < 40){
+                    if (more && safe && weaken_turns < 40 &&
+                        story_weaken_worth(settings.legendary_species, weaken_max_drop)
+                    ){
                         std::string slug;
                         const SpeciesInfo* opponent = read_opponent(console, slug, settings.legendary_species);
                         if (move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
@@ -3644,6 +3669,7 @@ StoryBattleResult run_story_battle(
                                     return true;
                                 }
                                 if (!fixed_tried && !settings.weaken_party.empty() &&
+                                    !story_legendary_heals(settings.legendary_species) &&
                                     memory.lead_faints == x_lead_faints && weaken_turns > 0
                                 ){
                                     //  Once more from the battle menu: the
