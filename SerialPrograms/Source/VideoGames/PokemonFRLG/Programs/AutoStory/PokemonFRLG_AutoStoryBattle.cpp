@@ -3492,7 +3492,8 @@ StoryBattleResult run_story_battle(
                     : (legendary ? 99 : (dex_catch ? std::max(1, settings.dex_max_throws) : 60));
                 if (balls_thrown >= max_throws || throw_failures >= 4){
                     console.log(
-                        dex_catch ? "No more balls thrown at it: running." : "No more balls thrown at the shiny.",
+                        dex_catch ? "No more balls thrown at it: running."
+                            : legendary ? "No more balls thrown at it." : "No more balls thrown at the shiny.",
                         COLOR_ORANGE
                     );
                     shiny_catching = false;
