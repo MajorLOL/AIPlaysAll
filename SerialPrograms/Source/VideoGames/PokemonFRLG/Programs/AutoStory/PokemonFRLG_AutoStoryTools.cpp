@@ -1651,8 +1651,9 @@ namespace{
 //  Walk around it: a step aside, past it, and back into line. With one move
 //  left (the trainer stands on the tile where the route turns), only a step
 //  aside the way the route turns next gets past: then that next run is one
-//  shorter ("next_reduce"). Returns the moves of this run made that way (0:
-//  no way around).
+//  shorter ("next_reduce"). Is that side shut too, then around the outside of
+//  the corner, to that same tile. Returns the moves of this run made that way
+//  (0: no way around).
 int walk_around(
     StoryRuntime& rt, DpadPosition direction, int remaining,
     DpadPosition next_direction, uint16_t& next_reduce
@@ -1721,7 +1722,47 @@ int walk_around(
         }
         attempt_moves(rt, opposite(side), 1, WALK_FRAMES, 1, false, false, true);
     }
-    return 0;
+
+    //  The trainer stands on the corner, and a fence is on its inside: past
+    //  the trainer on the outside, up beside them, and onto the first tile
+    //  of the next run. (The pier of Route 13, 30 December 2026: SEBASTIAN on
+    //  the corner, the railing above the player. 10 tries, three recoveries,
+    //  and back to the save.)
+    if (remaining != 1 || (next_direction != sides[0] && next_direction != sides[1])){
+        return 0;
+    }
+    const std::pair<DpadPosition, int> outside[] = {
+        {opposite(next_direction), 1},
+        {direction, 2},
+        {next_direction, 2},
+        {opposite(direction), 1},
+    };
+    rt.console.log("Trying to walk around: past the outside of the corner.", COLOR_ORANGE);
+    std::vector<std::pair<DpadPosition, int>> made;
+    for (const auto& [way, tiles] : outside){
+        RunAttempt part = attempt_moves(rt, way, tiles, WALK_FRAMES, 1, false, false, true);
+        if (moved(part, tiles)){
+            made.emplace_back(way, tiles);
+            continue;
+        }
+        if (part.event != RunEvent::NONE || part.lost){
+            return 0;
+        }
+        //  Shut there too: back the way the player came.
+        if (part.moves > 0){
+            made.emplace_back(way, part.moves);
+        }
+        for (auto iter = made.rbegin(); iter != made.rend(); ++iter){
+            attempt_moves(rt, opposite(iter->first), iter->second, WALK_FRAMES, 1, false, false, true);
+        }
+        return 0;
+    }
+    rt.console.log(
+        "Walked around someone in the way: past the outside of the corner. The next run is one shorter.",
+        COLOR_ORANGE
+    );
+    next_reduce = 1;
+    return 1;
 }
 
 //  The run before stopped by a battle where the video could not tell how far
