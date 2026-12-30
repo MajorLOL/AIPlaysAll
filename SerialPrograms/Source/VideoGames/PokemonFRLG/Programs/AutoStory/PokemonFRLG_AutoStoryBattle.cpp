@@ -2723,6 +2723,10 @@ StoryBattleResult run_story_battle(
     memory.learner.clear();
     memory.player_hp = -1;
     memory.reset_foe();
+    //  (Of the one that was out at the end of the last battle. Who has no PP
+    //  left is in team_no_moves.)
+    memory.no_moves_left = false;
+    memory.no_list_in_row = 0;
     memory.menu_seen = false;
     memory.win_read = false;
     memory.last_texts.clear();
@@ -3951,6 +3955,11 @@ StoryBattleResult run_story_battle(
                     if (wait_until(console, context, 3000ms, { party }) == 0){
                         if (send_member(pos, true, has_moves) != 1){
                             close_switch_menu();
+                            if (cannot_leave){
+                                //  Not a switch: tried again on the next turn
+                                //  (FIRE SPIN and SAND TOMB end).
+                                struggle_switches--;
+                            }
                         }
                     }else{
                         console.log("The party menu did not open.", COLOR_ORANGE);
@@ -4211,6 +4220,10 @@ StoryBattleResult run_story_battle(
                 }
                 fight_one_turn(console, context, settings, memory);
                 cannot_leave = false;
+                if (team && !other_active && memory.no_list_in_row == 0){
+                    //  Its move list opened: it has PP.
+                    memory.team_no_moves.erase(order[0]);
+                }
             }
             break;
         }

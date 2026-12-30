@@ -1880,7 +1880,9 @@ void story_restore_lead_pp(StoryRuntime& rt){
     if (select_bag_item(rt, BagPocket::ITEMS, {"all moves", "pp of all"}, {}, "MAX ELIXIR", false, false, true) &&
         use_item_on(rt, 1, "MAX ELIXIR")
     ){
-        rt.memory.pp_restored();
+        //  (The lead's only: another member without PP still has none.)
+        rt.memory.forget_pp();
+        rt.memory.team_no_moves.erase(0);
     }
     pbf_mash_button(context, BUTTON_B, 3000ms);
     context.wait_for_all_requests();
