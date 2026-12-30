@@ -625,15 +625,15 @@ public:
             );
         }
         {
-            StoryBattleSettings zapdos;
-            zapdos.lead_type1 = AutoStoryDex::Type::ELECTRIC;
-            zapdos.lead_type2 = AutoStoryDex::Type::FLYING;
+            StoryBattleSettings zapdos_flying;
+            zapdos_flying.lead_type1 = AutoStoryDex::Type::ELECTRIC;
+            zapdos_flying.lead_type2 = AutoStoryDex::Type::FLYING;
             int moves[4];
             numbers({"THUNDER WAVE", "AGILITY", "FLY", "DRILL PECK"}, moves);
-            check(story_weaken_move(moves, zapdos, "mewtwo", 0, -1) == 2, "ZAPDOS: a hit of FLY (70), not of DRILL PECK (80)");
-            const double fly = story_hit_score(moves[2], zapdos, "mewtwo");
+            check(story_weaken_move(moves, zapdos_flying, "mewtwo", 0, -1) == 2, "ZAPDOS: a hit of FLY (70), not of DRILL PECK (80)");
+            const double fly = story_hit_score(moves[2], zapdos_flying, "mewtwo");
             check(
-                story_weaken_move(moves, zapdos, "mewtwo", 4, story_weaken_strongest(1.00, 0.35 / fly)) == 3,
+                story_weaken_move(moves, zapdos_flying, "mewtwo", 4, story_weaken_strongest(1.00, 0.35 / fly)) == 3,
                 "MEWTWO at 100% without FLY: DRILL PECK"
             );
         }
