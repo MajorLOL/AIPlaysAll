@@ -164,6 +164,8 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
 }
 
 void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
+    go_to_story_pokecenter(checkpoint);
+
     std::optional<int> level = lead_level(m_env.program_info(), m_env.console, m_context);
     m_env.log("The first Pokemon is level " + (level ? std::to_string(*level) : std::string("?")) + ".", COLOR_BLUE);
 
@@ -177,6 +179,21 @@ void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
         heal(checkpoint);
     }
     save_game_from_overworld(m_env.program_info(), m_env.console, m_context);
+}
+
+//  Builds before 0.3.26.9 saved at the Pokemon Center where they healed, and the story knows no way from there.
+void StoryTeamKeeper::go_to_story_pokecenter(size_t checkpoint){
+    const StoryTrainingPlace* place = story_training_place(checkpoint);
+    if (place == nullptr || !place->story_pokecenter){
+        return;
+    }
+    const MapPlace story = *place->story_pokecenter;
+    const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+    if (!here || paldea_distance(closest_pokecenter(*here), story) < 1){
+        return;
+    }
+    m_env.log("The save is at another Pokemon Center than the one where the story goes on. Flying to that one.", COLOR_BLUE);
+    fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, story, {here, 80});
 }
 
 bool StoryTeamKeeper::train(size_t checkpoint, std::optional<int>& level){
