@@ -287,6 +287,33 @@ void StoryTrainingPace::first_knockout(Milliseconds after){
 
 
 //
+//  Little HP
+//
+
+bool StoryTrainingLowHp::is_worth_it() const{
+    if (m_max_misses == 0){
+        return false;
+    }
+    //  On a Switch the rounds, with the way back and the healing, gave one knock-out in 42 seconds.
+    //  In that time it is sent out 7 times. A time that wins gives almost two of them, so one in 12
+    //  is as good.
+    return m_sent < m_tries || m_won * 12 >= m_sent;
+}
+bool StoryTrainingLowHp::go_on(bool won){
+    m_sent++;
+    m_won += won;
+    m_misses = won ? 0 : m_misses + 1;
+    return m_misses < m_max_misses && is_worth_it();
+}
+std::string StoryTrainingLowHp::text() const{
+    if (m_sent == 0){
+        return "";
+    }
+    return " Sent out with little HP: " + std::to_string(m_sent) + " times so far, and " + std::to_string(m_won) + " times it won.";
+}
+
+
+//
 //  The evolution
 //
 
@@ -450,7 +477,10 @@ private:
     void walk_and_battle(ProControllerContext& context, const StoryTrainingWalk& walk, WalkProgress& progress);
     void turn_to(ProControllerContext& context, double north);
     void look_around();
-    void lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride);
+    //  Returns true if something was knocked out.
+    bool lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride);
+    //  After a step. Returns true if the HP is a reason to go back.
+    bool back_for_hp(bool was_low, bool won);
     void wait_for_knockouts(ProControllerContext& context, const LetsGoKillWatcher& kill_picture);
     void throw_step(ProControllerContext& context, Milliseconds stride);
 
@@ -486,6 +516,7 @@ private:
     StoryTrainingWatch m_watch;
     StoryTrainingWays m_ways;
     StoryTrainingPace m_pace;
+    StoryTrainingLowHp m_low_hp;
     std::optional<size_t> m_way;    //  Of the round that runs now.
     StoryEvolution m_evolution;
     bool m_lets_go = true;          //  Since the last reading of the level.
@@ -527,6 +558,7 @@ Training::Training(
     , m_watch(goal, settings, m_start)
     , m_ways(place)
     , m_pace(settings.wait_per_step)
+    , m_low_hp(settings.low_hp_misses, settings.low_hp_tries)
     , m_evolution(settings.evolves_at, settings.evolution_rounds, settings.evolution_empty_rounds)
     , m_heard(0)
     , m_seen(0)
@@ -780,6 +812,7 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
             knocked_out();
         }
     );
+    m_low_hp.start_round();
     run_until<ProControllerContext>(
         m_console, context,
         [&](ProControllerContext& context){
@@ -799,13 +832,14 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
                 }
                 while (progress.steps < leg.steps){
                     progress.steps++;
+                    const bool was_low = hp_is_low();
+                    bool won = false;
                     if (m_evolution.due()){
                         throw_step(context, leg.stride);
                     }else{
-                        lets_go_step(context, kill_picture, leg.stride);
+                        won = lets_go_step(context, kill_picture, leg.stride);
                     }
-                    if (hp_is_low()){
-                        tell("low on HP, back to the Pokemon Center.", COLOR_ORANGE);
+                    if (back_for_hp(was_low, won)){
                         return;
                     }
                 }
@@ -845,7 +879,7 @@ void Training::look_around(){
 
 //  As use_lets_go_to_clear_in_front(), but knock-outs that are only seen count too: that one needs
 //  the sound. And it walks on as soon as nothing is there to battle.
-void Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride){
+bool Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride){
     const double hp_before = m_hp.last_known_value();
     const WallClock start = current_time();
     m_first_of_step = WallClock::min();
@@ -870,9 +904,29 @@ void Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatch
     wait_for_knockouts(context, kill_picture);
 
     const WallClock first = m_first_of_step.load();
-    if (first != WallClock::min()){
-        m_pace.first_knockout(std::chrono::duration_cast<Milliseconds>(first - start));
+    if (first == WallClock::min()){
+        return false;
     }
+    m_pace.first_knockout(std::chrono::duration_cast<Milliseconds>(first - start));
+    return true;
+}
+
+bool Training::back_for_hp(bool was_low, bool won){
+    if (!hp_is_low()){
+        return false;
+    }
+    //  In a battle of its own it can faint.
+    if (!m_evolution.due()){
+        if (!was_low && m_low_hp.is_worth_it()){
+            tell("low on HP. Going on while it still wins.");
+            return false;
+        }
+        if (was_low && m_low_hp.go_on(won)){
+            return false;
+        }
+    }
+    tell("low on HP, back to the Pokemon Center." + m_low_hp.text(), COLOR_ORANGE);
+    return true;
 }
 
 //  Until there was none for a while.
@@ -914,6 +968,9 @@ void Training::wild_battle(){
         tell("a battle of its own. Winning it with the first move.");
         win_by_mashing();
         m_wins++;
+    }else if (hp_is_low()){
+        tell("a wild Pokemon started a battle, with little HP left. Running away.");
+        run_from_battle(m_console, m_context);
     }else if (m_settings.win_battles && (m_settings.win_without_sound || has_sound())){
         tell("a wild Pokemon started a battle. Winning it with the first move.");
         if (m_settings.evolves_at.empty()){
@@ -1383,6 +1440,55 @@ public:
     }
 };
 
+class Test_StoryTrainingLowHp : public UnitTest{
+public:
+    Test_StoryTrainingLowHp() : UnitTest("PokemonSV::AutoStory - a training goes on with little HP while it wins") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        {
+            StoryTrainingLowHp low(3, 24);
+            if (!low.is_worth_it() || !low.text().empty()){
+                return "At the start.";
+            }
+            if (!low.go_on(false) || !low.go_on(false) || !low.go_on(true) || !low.go_on(false) || !low.go_on(false) || low.go_on(false)){
+                return "Three misses in a row.";
+            }
+            if (!low.is_worth_it() || low.text() != " Sent out with little HP: 6 times so far, and 1 times it won."){
+                return "After the first round:" + low.text();
+            }
+            low.start_round();
+            if (!low.go_on(false)){
+                return "The next round.";
+            }
+        }
+        {
+            //  Nothing at all: it stops trying.
+            StoryTrainingLowHp low(4, 24);
+            size_t rounds = 0;
+            for (; low.is_worth_it() && rounds < 100; rounds++){
+                low.start_round();
+                while (low.go_on(false)){}
+            }
+            if (rounds != 6){
+                return "Tried for " + std::to_string(rounds) + " rounds.";
+            }
+        }
+        {
+            //  One in four, as with enough HP.
+            StoryTrainingLowHp low(4, 24);
+            for (size_t c = 0; c < 200; c++){
+                if (!low.go_on(c % 4 == 3)){
+                    return "One in four: stopped after " + std::to_string(c + 1) + ".";
+                }
+            }
+        }
+        if (StoryTrainingLowHp(0, 24).is_worth_it()){
+            return "Turned off.";
+        }
+        return true;
+    }
+};
+
 class Test_StoryTrainingPlaces : public UnitTest{
 public:
     Test_StoryTrainingPlaces() : UnitTest("PokemonSV::AutoStory - the training places") {}
@@ -1424,6 +1530,7 @@ void add_tests_StoryTraining(UnitTestDatabase& database){
     database.add<Test_StoryEvolution>();
     database.add<Test_StoryTrainingWays>();
     database.add<Test_StoryTrainingPace>();
+    database.add<Test_StoryTrainingLowHp>();
     database.add<Test_StoryTrainingPlaces>();
 }
 
