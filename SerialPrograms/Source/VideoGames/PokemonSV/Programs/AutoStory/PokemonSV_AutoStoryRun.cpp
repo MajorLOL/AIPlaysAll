@@ -9,6 +9,8 @@
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Exceptions/UnexpectedBattleException.h"
+#include "CommonFramework/Notifications/ProgramInfo.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
 #include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
@@ -74,7 +76,22 @@ size_t SameFailures::failed(const std::string& message){
     const std::string key = PartCounts::reason_key(message);
     m_in_a_row = m_in_a_row > 0 && key == m_last ? m_in_a_row + 1 : 1;
     m_last = key;
+    m_total++;
+    m_kinds.insert(key);
     return m_in_a_row;
+}
+
+std::string SameFailures::stop_reason(size_t limit) const{
+    if (limit == 0){
+        return "";
+    }
+    if (m_in_a_row >= limit){
+        return "failed " + std::to_string(m_in_a_row) + " times in a row with the same error";
+    }
+    if (m_total >= 2 * limit){
+        return "failed " + std::to_string(m_total) + " times in a row, with " + std::to_string(kinds()) + " different errors";
+    }
+    return "";
 }
 
 
@@ -108,14 +125,19 @@ void CheckpointTries::failed(VideoStream& stream, const std::string& message){
         m_go->failed(message);
         m_go.reset();
     }
-    const size_t limit = m_stats.m_same_failure_limit;
-    const size_t in_a_row = m_same_failures.failed(message);
-    if (limit == 0 || in_a_row < limit){
+    const size_t kinds = m_same_failures.kinds();
+    m_same_failures.failed(message);
+    if (m_same_failures.kinds() > kinds){
+        //  Else there is no picture of what went wrong: the next one is after the reset.
+        dump_image(stream.logger(), ProgramInfo("AutoStory"), stream.video(), "CheckpointFailed");
+    }
+    const std::string reason = m_same_failures.stop_reason(m_stats.m_same_failure_limit);
+    if (reason.empty()){
         return;
     }
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
-        "Auto Story checkpoint failed " + std::to_string(in_a_row) + " times in a row with the same error.\n" +
+        "Auto Story checkpoint " + reason + ".\n" +
         m_checkpoint_text + "\n"
         "Make sure you selected the correct Start Point, and your character is in the exactly correct starting position. "
         "Also, make sure you have set the correct Language.\n" + message,
@@ -246,6 +268,26 @@ public:
                 return message + " Counted: " + std::to_string(counted);
             }
         }
+        if (failures.total() != STEPS.size() || failures.kinds() != 2){
+            return "In all: " + std::to_string(failures.total()) + ", kinds: " + std::to_string(failures.kinds());
+        }
+
+        //  On a Switch checkpoint 033 failed 23 times in a row with four errors in turns.
+        SameFailures in_turns;
+        for (size_t c = 1; c <= 20; c++){
+            in_turns.failed(c % 2 == 0 ? "Stuck in overworld." : "Timed out after 60 seconds.");
+            if (in_turns.stop_reason(10).empty() != (c < 20) || !in_turns.stop_reason(0).empty()){
+                return "In turns, " + std::to_string(c) + " times: " + in_turns.stop_reason(10);
+            }
+        }
+        SameFailures same;
+        for (size_t c = 1; c <= 10; c++){
+            same.failed("Stuck in overworld.");
+            if (same.stop_reason(10).empty() != (c < 10)){
+                return "The same, " + std::to_string(c) + " times: " + same.stop_reason(10);
+            }
+        }
+
         if (checkpoint_name_in("Checkpoint:: 002 - 01: Pick Starter. Start point: In the room.") != "002 - 01: Pick Starter"){
             return "The name of the checkpoint is wrong.";
         }
