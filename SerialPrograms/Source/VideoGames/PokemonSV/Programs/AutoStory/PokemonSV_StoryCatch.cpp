@@ -159,10 +159,18 @@ bool StoryCatcher::trip_to_ponds(bool has_lechonk){
 
     struct Trip{
         PaldeaGuess here;       //  Where the player is, about.
+        MapPlace desk;          //  The Pokemon Center where it heals.
+        bool other_desk = false;
         std::optional<PaldeaWalk> walk;
     };
     auto trip = std::make_shared<Trip>();
     trip->here = {home, 40};
+    trip->desk = home;
+    for (const StoryTrainingPlace& known : story_training_places()){
+        if (known.story_pokecenter && known.pokecenter && paldea_distance(*known.story_pokecenter, home) < 1){
+            trip->desk = *known.pokecenter;
+        }
+    }
 
     StoryTrainingWalk to_the_ponds;
     to_the_ponds.goes_on = true;
@@ -190,14 +198,23 @@ bool StoryCatcher::trip_to_ponds(bool has_lechonk){
     place.checkpoint = 0;
     place.lowest_level = 1;
     place.highest_level = 100;
-    place.go_there = [trip, home](SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    place.go_there = [trip, home](SingleSwitchProgramEnvironment& env, ProControllerContext& context, bool to_story){
         if (trip->walk){
             //  Maybe in the middle of a step.
             trip->here = {trip->walk->expected(), 300};
         }
-        fly_to_pokecenter_with_retries(env.program_info(), env.console, context, home, trip->here);
-        trip->here = {home, 40};
+        const MapPlace target = to_story ? home : trip->desk;
+        fly_to_pokecenter_with_retries(env.program_info(), env.console, context, target, trip->here);
+        trip->here = {target, 40};
         trip->walk.reset();
+    };
+    place.go_to_other_desk = [trip, home]{
+        if (trip->other_desk){
+            return false;
+        }
+        trip->other_desk = true;
+        trip->desk = paldea_distance(trip->desk, los_platos_pokecenter()) > 1 ? los_platos_pokecenter() : next_pokecenter(home);
+        return true;
     };
     place.walks.emplace_back(std::move(to_the_ponds));
 

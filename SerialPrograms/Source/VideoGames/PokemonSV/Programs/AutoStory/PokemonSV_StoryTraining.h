@@ -70,8 +70,11 @@ struct StoryTrainingPlace{
     int lowest_level;
     int highest_level;
     //  From outdoors to the Pokemon Center of this place: also used after each round. Empty: it looks
-    //  at the map where the story is, and flies there.
-    std::function<void(SingleSwitchProgramEnvironment& env, ProControllerContext& context)> go_there;
+    //  at the map where the story is, and flies there. `to_story`: to where the story goes on, and
+    //  otherwise to where it heals.
+    std::function<void(SingleSwitchProgramEnvironment& env, ProControllerContext& context, bool to_story)> go_there;
+    //  With go_there: nobody answers at the desk where it heals. True if it goes to another one from now on.
+    std::function<bool()> go_to_other_desk;
     //  The ways that the story knows here. See StoryTrainingWays for how one is chosen.
     std::vector<StoryTrainingWalk> walks;
     //  No doors around it, so any way from the Pokemon Center can be tried.
