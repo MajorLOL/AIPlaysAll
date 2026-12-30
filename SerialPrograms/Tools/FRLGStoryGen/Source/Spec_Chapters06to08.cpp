@@ -265,6 +265,12 @@ Json CHAPTER7(){
                 setst({{"flags", {"FLAG_HIDE_SILPH_CO_5F_CARD_KEY"}}}),
                 heal(PC("SAFFRON"), "CardKeyToSaffronPC"),
                 save(),
+                //  Five HYPER POTIONs against the rival's VENUSAUR: BLASTOISE
+                //  loses some 50 HP a turn to it, which is all that a SUPER
+                //  POTION gives back (30 December 2026, the real game). After
+                //  the last save, as before Koga.
+                only({"SQUIRTLE"}, buy("MAP_SAFFRON_CITY_MART", {2, 3}, 1, 5, "BuyHyperPotionsForSilph")
+                    + L(heal(PC("SAFFRON"), "HyperPotionsToSaffronPC"), save())),
             }},
         }),
         obj({

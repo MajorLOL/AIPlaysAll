@@ -7390,7 +7390,10 @@ int check_spare_hp(Logger& logger){
                 const StoryStep& step = script.step(segment, k);
                 battles |= step.type == StepType::BATTLE;
                 const std::string label = step.label == nullptr ? "" : step.label;
-                if (step.type == StepType::BUY && (label == "BuyPotions" || label.find("SuperPotions") != std::string::npos)){
+                if (step.type == StepType::BUY && (
+                    label == "BuyPotions" || label.find("SuperPotions") != std::string::npos ||
+                    label.find("HyperPotions") != std::string::npos
+                )){
                     potions += std::string(segment.id) + " " + label + " " + std::to_string(step.p0) + " " +
                         std::to_string(step.p1) + (battles ? " late;" : ";");
                 }
@@ -7401,8 +7404,9 @@ int check_spare_hp(Logger& logger){
                 std::string("C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;") +
                 (starter == "CHARMANDER" ? "" : "C3_02_SS_ANNE BuySuperPotionsForSSAnne 1 3;") +
                 "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;" +
-                (starter == "CHARMANDER" ? "" : "C6_03_GRIND_KOGA BuySuperPotionsForKoga 2 8;"),
-            starter + ": the POTIONs for Mt. Moon, the rival, Rock Tunnel and Koga: " + potions
+                (starter == "CHARMANDER" ? "" : "C6_03_GRIND_KOGA BuySuperPotionsForKoga 2 8;") +
+                (starter == "SQUIRTLE" ? "C7_02_SILPH_CARD_KEY BuyHyperPotionsForSilph 1 5;" : ""),
+            starter + ": the POTIONs for Mt. Moon, the rival, Rock Tunnel, Koga and Silph Co.: " + potions
         );
     }
 
