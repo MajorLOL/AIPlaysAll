@@ -4,8 +4,6 @@
  *
  */
 
-#include <cstdint>
-#include <limits>
 #include "Common/Cpp/Logging/GlobalLogger.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -23,8 +21,6 @@ namespace PokemonAutomation{
 using namespace std::chrono_literals;
 
 namespace {
-
-constexpr auto MAX_ID = std::numeric_limits<std::uint64_t>::max();
 
 bool allow_commands_while_running(const PanelDescriptor& descriptor){
     if (auto* console = dynamic_cast<const GameConsole::ConsoleProgramDescriptor*>(&descriptor)){
@@ -204,8 +200,7 @@ std::string ProgramTracker::start_program(uint64_t program_id){
     if (program == nullptr){
         return error;
     }
-    program->async_start();
-    return "";
+    return program->async_start();
 }
 std::string ProgramTracker::stop_program(uint64_t program_id){
     std::string header = make_header("stop_program", program_id);
@@ -215,8 +210,7 @@ std::string ProgramTracker::stop_program(uint64_t program_id){
     if (program == nullptr){
         return error;
     }
-    program->async_stop();
-    return "";
+    return program->async_stop();
 }
 std::string ProgramTracker::run_controller_command(
     uint64_t console_id, uint64_t controller_index,

@@ -11,6 +11,8 @@
 #ifndef PokemonAutomation_ProgramTracker_H
 #define PokemonAutomation_ProgramTracker_H
 
+#include <cstdint>
+#include <limits>
 #include <vector>
 #include <map>
 #include <memory>
@@ -55,6 +57,9 @@ struct ProgramTrackingState{
 
 class ProgramTracker{
 public:
+    //  An ID that means "the only one".
+    static constexpr uint64_t MAX_ID = std::numeric_limits<uint64_t>::max();
+
     static ProgramTracker& instance();
 
     //  Return all added panels, keyed by panel ID.
