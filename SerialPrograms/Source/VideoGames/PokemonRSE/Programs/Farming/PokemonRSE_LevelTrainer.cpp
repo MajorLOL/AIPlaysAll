@@ -21,6 +21,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
@@ -312,6 +313,7 @@ private:
         m_story.just_seen = false;
         m_story.seen_clearly = false;
         m_lead = report.lead;
+        AIPlaysAll::Commentary::fight_over(fight_of(report, where, settings.starter));
         m_stats.battles++;
         m_stats.levels += (uint64_t)std::max(0, report.levels_gained);
         m_env.update_stats();

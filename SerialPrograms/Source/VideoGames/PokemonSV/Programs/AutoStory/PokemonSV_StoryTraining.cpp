@@ -15,6 +15,7 @@
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Exceptions/UnexpectedBattleException.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
@@ -455,6 +456,8 @@ private:
 
     void wild_battle();
     void win_by_mashing();
+    void choose_battle(ProControllerContext& context);
+    bool can_still_battle(const VideoSnapshot& screen, size_t& lists_closed);
     void shiny_battle();
     [[noreturn]] void stop_in_shiny_battle(const std::string& why);
 
@@ -503,6 +506,7 @@ private:
     size_t m_rounds_since_heal = 0;
     size_t m_wins = 0;              //  Of battles of its own.
     std::optional<bool> m_has_sound;
+    bool m_kept_list = false;       //  A picture of what can_still_battle() was asked about.
 };
 
 
@@ -580,6 +584,7 @@ void Training::run(){
         }catch (OperationFailedException& e){
             //  A lost battle, a flight that failed, no answer at the desk, ...
             go.failed(e.message());
+            dump_image(m_console.logger(), m_env.program_info(), m_console.video(), "TrainingWentWrong");
             if (m_way){
                 m_ways.failed(*m_way);
                 m_way.reset();
@@ -912,6 +917,7 @@ void Training::wild_battle(){
     }else if (m_settings.win_battles && (m_settings.win_without_sound || has_sound())){
         tell("a wild Pokemon started a battle. Winning it with the first move.");
         if (m_settings.evolves_at.empty()){
+            choose_battle(m_context);
             run_wild_battle_press_A(m_console, m_context, BattleStopCondition::STOP_OVERWORLD, {}, true);
         }else{
             //  A late evolution can come in any battle.
@@ -929,28 +935,36 @@ void Training::wild_battle(){
 //  does not know that screen. A chooses the first move every time. B is not pressed: it would stop
 //  the evolution.
 void Training::win_by_mashing(){
-    SwapMenuWatcher fainted(COLOR_PURPLE);
-    OverworldWatcher overworld(m_console.logger(), COLOR_CYAN);
-    //  Without another Pokemon that can battle.
-    WipeoutWatcher wipeout(COLOR_RED);
-    const int ret = run_until<ProControllerContext>(
-        m_console, m_context,
-        [this](ProControllerContext& context){
-            OverworldDetector is_over;
-            const WallClock deadline = current_time() + std::chrono::minutes(5);
-            while (current_time() < deadline){
-                //  Not in the overworld: that could talk to a trainer.
-                const VideoSnapshot screen = m_console.video().snapshot();
-                if (screen && is_over.detect(screen)){
-                    context.wait_for(std::chrono::milliseconds(500));
-                    continue;
+    const WallClock deadline = current_time() + std::chrono::minutes(5);
+    int ret = -1;
+    size_t lists_closed = 0;
+    while (true){
+        SwapMenuWatcher fainted(COLOR_PURPLE);
+        OverworldWatcher overworld(m_console.logger(), COLOR_CYAN);
+        //  Without another Pokemon that can battle.
+        WipeoutWatcher wipeout(COLOR_RED);
+        ret = run_until<ProControllerContext>(
+            m_console, m_context,
+            [&](ProControllerContext& context){
+                OverworldDetector is_over;
+                while (current_time() < deadline){
+                    //  Not in the overworld: that could talk to a trainer.
+                    const VideoSnapshot screen = m_console.video().snapshot();
+                    if (screen && is_over.detect(screen)){
+                        context.wait_for(std::chrono::milliseconds(500));
+                        continue;
+                    }
+                    choose_battle(context);
+                    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                    context.wait_for_all_requests();
                 }
-                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
-                context.wait_for_all_requests();
-            }
-        },
-        {fainted, overworld, wipeout}
-    );
+            },
+            {fainted, overworld, wipeout}
+        );
+        if (ret != 0 || !can_still_battle(m_console.video().snapshot(), lists_closed)){
+            break;
+        }
+    }
     if (ret != 1){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
@@ -960,6 +974,46 @@ void Training::win_by_mashing(){
             m_console
         );
     }
+}
+
+//  The stick of the walk can have moved the cursor of the battle menu. A would open the list of your
+//  Pokemon then, or run away.
+void Training::choose_battle(ProControllerContext& context){
+    NormalBattleMenuDetector menu(COLOR_RED);
+    const VideoSnapshot screen = m_console.video().snapshot();
+    if (screen && menu.detect(screen) && menu.detect_slot(screen) != 0){
+        m_console.log("The cursor of the battle menu is not on the first line. Moving it there.", COLOR_ORANGE);
+        menu.move_to_slot(m_console, context, 0);
+    }
+}
+
+//  An arrow at the left is not always the list that comes after a lost battle. It can be the same
+//  list from the battle menu, which B closes, or a part of the battle that looks like an arrow. On a
+//  Switch a battle was "lost" 0.7 seconds after it began.
+bool Training::can_still_battle(const VideoSnapshot& screen, size_t& lists_closed){
+    if (screen && !m_kept_list){
+        m_kept_list = true;
+        dump_image(m_console.logger(), m_env.program_info(), "TrainingListInBattle", screen);
+    }
+
+    //  No B if it is gone by itself: that would stop an evolution.
+    auto wait_for_list = [this](Milliseconds duration){
+        SwapMenuWatcher list(COLOR_PURPLE);
+        return wait_until(m_console, m_context, duration, {list}) == 0;
+    };
+    m_context.wait_for(std::chrono::milliseconds(1000));
+    if (!wait_for_list(1000ms)){
+        tell("that was not the list of your Pokemon. The battle goes on.", COLOR_ORANGE);
+        return true;
+    }
+    pbf_press_button(m_context, BUTTON_B, 160ms, 1840ms);
+    m_context.wait_for_all_requests();
+    //  After a lost battle B can go back too, to the question before the list. A opens it again then.
+    if (++lists_closed > 3 || wait_for_list(1000ms)){
+        return false;
+    }
+    tell("the list of your Pokemon was open. The battle goes on.", COLOR_ORANGE);
+    return true;
 }
 
 void Training::shiny_battle(){

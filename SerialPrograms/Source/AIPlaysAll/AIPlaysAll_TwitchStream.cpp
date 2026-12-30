@@ -693,7 +693,7 @@ TwitchStreamOption::TwitchStreamOption()
         "lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is "
         "beaten. Written by the AI of the panel \"AI Assistant\" (with a Claude API key: Claude Haiku) within the budget "
         "below; without an AI or over the budget, a line of the program's own. Shown on the stream without "
-        "OBS and in the chat (when the program may answer there).",
+        "OBS; the two options below also speak it and write it in the chat.",
         LockMode::UNLOCK_WHILE_RUNNING,
         //  On by default (MajorLOL, 15 December 2026: no commentary was seen
         //  on the stream, as it was off). It costs at most the day budget.
@@ -702,6 +702,13 @@ TwitchStreamOption::TwitchStreamOption()
     , COMMENTARY_VOICE(
         "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without "
         "OBS (the game is quieter while it speaks). Windows only.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , COMMENTARY_CHAT(
+        "<b>Write the commentary in the chat:</b><br>Each line is a message in the Twitch chat too (when the "
+        "program may answer there). Off: only a viewer who asks something (the avatar by its name, or !fight) "
+        "gets an answer in the chat.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
@@ -777,6 +784,14 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
+    , COMMENTARY_FIGHT_TALK(
+        "<b>Talk Through the Fights (experimental):</b><br>With \"Speak the commentary\" on: the commentator says "
+        "that a battle comes, which move is next, how much HP it cost, and with \"Fight Recaps\" how it went, "
+        "also after every wild one. Only spoken: not on the picture and not in the chat. For the Auto Story of "
+        "FireRed/LeafGreen and Emerald, and the Level Trainer of Ruby/Sapphire/Emerald.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -806,6 +821,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(STREAM_BUDGET);
     PA_ADD_OPTION(COMMENTARY);
     PA_ADD_OPTION(COMMENTARY_VOICE);
+    PA_ADD_OPTION(COMMENTARY_CHAT);
     PA_ADD_OPTION(COMMENTARY_DAY_BUDGET);
     PA_ADD_OPTION(COMMENTARY_PER_HOUR);
     PA_ADD_OPTION(COMMENTARY_AVATAR);
@@ -816,6 +832,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_PREDICTIONS);
     PA_ADD_OPTION(COMMENTARY_SUMMARY_MINUTES);
     PA_ADD_OPTION(COMMENTARY_FIGHTS);
+    PA_ADD_OPTION(COMMENTARY_FIGHT_TALK);
 }
 
 namespace{

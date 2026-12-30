@@ -60,6 +60,17 @@ bool legendary(const std::string& name){
     return std::any_of(std::begin(LEGENDARY), std::end(LEGENDARY), [&](const char* one){ return name == one; });
 }
 
+//  "name": without what is in brackets behind it. nullptr: none of them.
+const Big* find_big(const std::string& name){
+    const std::string low = lower(name);
+    for (const Big& big : BIG){
+        if (low == big.label || starts_with(low, std::string(big.label) + " ") || starts_with(low, std::string(big.label) + "&")){
+            return &big;
+        }
+    }
+    return nullptr;
+}
+
 //  "Lt. Surge", "Rival (Cerulean)": the name, and what is in the brackets.
 void split_label(const std::string& label, std::string& name, std::string& note){
     const size_t open = label.find(" (");
@@ -103,10 +114,6 @@ std::string place_of_note(const std::string& note){
 std::string count_of(size_t count, const char* one, const char* more){
     return std::to_string(count) + " " + (count == 1 ? one : more);
 }
-std::string percent(double share){
-    return std::to_string((int)(std::clamp(share, 0., 1.) * 100 + 0.5)) + "%";
-}
-
 //  "Voltorb, Pikachu and Raichu", "2 Koffing and Weezing"; more than "most"
 //  kinds: "Pidgey, Rattata and 3 more".
 std::string names_of(const std::vector<std::string>& names, size_t most){
@@ -171,28 +178,44 @@ void FightNotes::start(){
     m_beaten.clear();
     m_last_move.clear();
     m_moved = false;
+    m_doubt = false;
+    m_turn = Turn();
+    m_foe_new = false;
+    m_foe_read = false;
+    m_foe_now = -1;
+    m_foe_picked = -1;
+    m_own_now = -1;
+    m_own_picked = -1;
+    m_own_read = false;
+    m_own_start = -1;
+    m_own_count = 0;
 }
 void FightNotes::foe(const std::string& name){
     const std::string shown = plain_name(name);
     if (shown.empty()){
         return;
     }
+    m_foe_read = true;
     //  The one that is out, or one that comes back (the trainer switched).
     for (size_t c = m_fight.foes.size(); c-- > 0;){
         Foe& known = m_fight.foes[c];
         if (!known.down && known.name == shown){
             //  (The last one is the one that is out.)
+            m_foe_new |= c + 1 != m_fight.foes.size();
             std::rotate(m_fight.foes.begin() + (std::ptrdiff_t)c, m_fight.foes.begin() + (std::ptrdiff_t)c + 1, m_fight.foes.end());
             return;
         }
     }
     m_fight.foes.push_back(Foe{shown, false});
     m_fight.foe_hp = -1;
+    m_foe_new = true;
 }
-void FightNotes::foe_down(){
-    if (!m_fight.foes.empty()){
-        m_fight.foes.back().down = true;
+bool FightNotes::foe_down(){
+    if (m_fight.foes.empty() || m_fight.foes.back().down){
+        return false;
     }
+    m_fight.foes.back().down = true;
+    return true;
 }
 void FightNotes::own(const std::string& name){
     const std::string shown = plain_name(name);
@@ -203,28 +226,92 @@ void FightNotes::own(const std::string& name){
     }
 }
 void FightNotes::move(const std::string& name){
+    if (m_doubt){
+        m_doubt = false;
+        const auto went_down = [](double before, double now){ return before >= 0 && now >= 0 && now < before - 0.01; };
+        if (!m_foe_new && !went_down(m_foe_picked, m_foe_now) && !went_down(m_own_picked, m_own_now)){
+            take_back(m_fight);
+            m_moved = false;
+        }
+    }
+
+    Turn turn;
+    turn.move = plain_name(name);
+    turn.first = !m_moved && m_fight.turns == 0;
+    turn.new_foe = m_foe_new;
+    turn.foe_number = m_fight.foes.size();
+    turn.same_move = !turn.move.empty() && turn.move == m_last_move;
+    if (!m_fight.foes.empty() && !m_fight.foes.back().down){
+        turn.foe = m_fight.foes.back().name;
+    }
+    if (m_moved){
+        //  (Without its name it may be another one by now.)
+        if (!m_foe_new && m_foe_read && !turn.foe.empty()){
+            turn.last_move = m_last_move;
+            turn.foe_before = m_foe_picked;
+            turn.foe_now = m_foe_now;
+        }
+        turn.own_before = m_own_picked;
+    }
+    //  (Not read: what the last turn cost comes with the next one.)
+    turn.own_now = m_own_read ? m_own_now : -1;
+    m_turn = std::move(turn);
+
+    m_foe_new = false;
+    m_foe_read = false;
+    m_foe_picked = m_foe_now;
+    m_foe_now = -1;
+    if (m_own_read){
+        m_own_picked = m_own_now;
+        m_own_read = false;
+    }
+
     m_fight.turns++;
-    m_last_move = plain_name(name);
+    m_last_move = m_turn.move;
     m_moved = true;
     if (!m_last_move.empty()){
         m_fight.moves[m_last_move]++;
     }
 }
 void FightNotes::no_move(){
-    if (!m_moved){
-        return;
-    }
-    m_moved = false;
-    m_fight.turns--;
-    const auto iter = m_fight.moves.find(m_last_move);
-    if (iter != m_fight.moves.end() && --iter->second == 0){
-        m_fight.moves.erase(iter);
+    m_doubt = m_moved;
+}
+void FightNotes::take_back(Fight& fight) const{
+    fight.turns--;
+    const auto iter = fight.moves.find(m_last_move);
+    if (iter != fight.moves.end() && --iter->second == 0){
+        fight.moves.erase(iter);
     }
 }
 void FightNotes::foe_hp(double share){
+    m_foe_now = share;
     if (share >= 0){
         m_fight.foe_hp = share;
     }
+}
+void FightNotes::own_hp(double share, bool menu){
+    if (share < 0){
+        return;
+    }
+    if (m_own_start < 0){
+        if (!menu){
+            return;
+        }
+        m_own_start = share;
+        m_own_count++;
+    }
+    m_own_now = share;
+    m_own_read |= menu;
+}
+double FightNotes::lost() const{
+    //  (An item at the end leaves one bar too: then there is none now.)
+    return m_own_count == 1 && m_own_start >= 0 ? std::max(0., m_own_start - m_own_now) : -1;
+}
+void FightNotes::own_changed(){
+    m_own_start = -1;
+    m_own_now = -1;
+    m_own_picked = -1;
+    m_own_read = false;
 }
 void FightNotes::beaten(const std::string& text, const std::string& after){
     const std::string low = lower(text);
@@ -262,8 +349,12 @@ void FightNotes::beaten(const std::string& text, const std::string& after){
 
 Fight FightNotes::finish(End end, bool wild, const std::string& label) const{
     Fight fight = m_fight;
+    if (m_doubt){
+        take_back(fight);
+    }
     fight.end = end;
     fight.wild = wild;
+    fight.lost = lost();
     fight.ended = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()
     ).count();
@@ -275,14 +366,11 @@ Fight FightNotes::finish(End end, bool wild, const std::string& label) const{
         fight.big = std::any_of(fight.foes.begin(), fight.foes.end(), [](const Foe& foe){ return legendary(foe.name); });
         return fight;
     }
-    const std::string low = lower(name);
-    for (const Big& big : BIG){
-        if (low == big.label || starts_with(low, std::string(big.label) + " ") || starts_with(low, std::string(big.label) + "&")){
-            fight.big = true;
-            fight.who = big.who;
-            fight.place = place_of_note(note);
-            return fight;
-        }
+    if (const Big* big = find_big(name)){
+        fight.big = true;
+        fight.who = big->who;
+        fight.place = place_of_note(note);
+        return fight;
     }
     const size_t on = name.find(" on ");
     if (starts_with(name, "Trainer ") && on != std::string::npos){
@@ -313,6 +401,24 @@ std::string plain_name(const std::string& name){
         begin = c == ' ' || c == '-' || c == '.';
     }
     return out;
+}
+
+std::string with_article(const std::string& name){
+    if (name.empty() || legendary(name)){
+        return name;
+    }
+    const bool vowel = std::string("AEIOU").find(name[0]) != std::string::npos;
+    return (vowel ? "an " : "a ") + name;
+}
+std::string big_name(const std::string& label){
+    std::string name;
+    std::string note;
+    split_label(label, name, note);
+    const Big* big = find_big(name);
+    return big == nullptr ? std::string() : std::string(big->who);
+}
+std::string percent(double share){
+    return std::to_string((int)(std::clamp(share, 0., 1.) * 100 + 0.5)) + "%";
 }
 
 std::string place_of_map(const std::string& map){

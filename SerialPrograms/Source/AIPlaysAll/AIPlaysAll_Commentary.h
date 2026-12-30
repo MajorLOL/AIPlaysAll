@@ -15,11 +15,14 @@
  *  Where it goes:
  *    - a card at the bottom of the game on the picture of the stream without
  *      OBS (AIPlaysAll_DirectStream.cpp), for SHOW_MS;
+ *    - spoken, when "Speak the commentary" is on: a voice of Windows (SAPI;
+ *      an English one if there is any, as the lines are English), mixed into
+ *      the sound of the stream without OBS. Not on Linux and Mac;
  *    - the Twitch chat, while the stream is live and a program reads the
  *      chat with a token that may answer (Twitch::Stream adds itself with
- *      add_chat_sink());
- *    - spoken, when "Speak the commentary" is on: Windows' own voice (SAPI),
- *      mixed into the sound of the stream without OBS. Not on Linux and Mac.
+ *      add_chat_sink()): the answer to a viewer who asked something, and the
+ *      other lines only with "Write the commentary in the chat" on
+ *      (MajorLOL, 29 December 2026: to hear, not to read in the chat).
  *
  *  Off unless the option "Commentary" of the panel Twitch is on, and quiet
  *  while the stream is not live: no line, no tokens. (Until 29 December 2026
@@ -48,6 +51,7 @@
 #include <string>
 #include <vector>
 #include "AIPlaysAll_FightRecap.h"
+#include "AIPlaysAll_FightTalk.h"
 #include "AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
@@ -103,6 +107,13 @@ void comment_on(Event event, const std::string& what);
 //  asks for it ("!fight"). Any thread, returns at once; also without a stream
 //  (a viewer may ask once it is live).
 void fight_over(const FightRecap::Fight& fight);
+
+//  What happens in a battle right now, to be said at once (option "Talk through
+//  the fights"): only heard on the stream, no card and no chat. Left out when
+//  the voice is still busy and it is old news by then. Any thread, returns at
+//  once. Not for the end of a battle: that is fight_over(), which has the
+//  overview said of every fight that gets no card.
+void fight_talk(FightTalk::Moment moment);
 
 //  A message in the chat of the stream (the chat column of the stream
 //  without OBS reads it, AIPlaysAll_DirectStreamScene.cpp): its writer is
@@ -162,7 +173,8 @@ size_t take_voice(float* out, size_t count);
 double voice_level(int64_t now);
 
 
-//  The Twitch chat: each line goes to every sink (Twitch::Stream::say()).
+//  The Twitch chat: each line that goes_to_chat() goes to every sink
+//  (Twitch::Stream::say()).
 uint64_t add_chat_sink(std::function<void(const std::string& line)> sink);
 void remove_chat_sink(uint64_t id);
 
@@ -243,6 +255,8 @@ public:
     void told(int64_t ended, int64_t now);
     //  A lost one is about to be told.
     bool lost_waits(int64_t now) const;
+    //  This one (by its end) is about to be told, on the card too.
+    bool waits_for(int64_t ended) const{ return m_waits && m_next.ended == ended; }
     //  For a viewer who asks. False: none yet.
     bool last(FightRecap::Fight& out) const;
 private:
@@ -279,6 +293,17 @@ std::string summary_text(const RunTally& tally, int64_t now, bool end);
 
 //  The program's own line for an event ("variant": which of a few).
 std::string standard_line(Event event, const std::string& what, size_t variant);
+
+//  The line is written in the chat too: with the option, or as the answer to a
+//  viewer ("who": who asked for the overview of a fight).
+bool goes_to_chat(Event event, const std::string& who, bool option);
+
+//  The line as a voice says it: "1h 5m" -> "1 hour 5 minutes", "12 min" -> "12
+//  minutes".
+std::string spoken_line(const std::string& line);
+//  The languages of a voice of Windows ("409", "409;9": hexadecimal, with a ";"
+//  between them): one of them is English, of any country.
+bool speaks_english(const std::string& languages);
 
 //  What Claude wrote, made a line for viewers: one line, without quotes
 //  around it, markup, emoji or other letters outside plain ASCII (a few are

@@ -186,6 +186,9 @@ public:
     //  lost battle, a shiny, the chat's vote... Off unless turned on.
     BooleanCheckBoxOption COMMENTARY;
     BooleanCheckBoxOption COMMENTARY_VOICE;
+    //  Off (MajorLOL, 29 December 2026: Blob is to be heard, not read in the
+    //  chat): only who asks something gets an answer there.
+    BooleanCheckBoxOption COMMENTARY_CHAT;
     //  What Claude's lines may cost a day (US dollars). 0: only the
     //  program's own lines.
     FloatingPointOption COMMENTARY_DAY_BUDGET;
@@ -206,6 +209,8 @@ public:
     BooleanCheckBoxOption COMMENTARY_PREDICTIONS;
     SimpleIntegerOption<uint16_t> COMMENTARY_SUMMARY_MINUTES;
     BooleanCheckBoxOption COMMENTARY_FIGHTS;
+    //  Talking through a fight while it goes on (AIPlaysAll_FightTalk.h).
+    BooleanCheckBoxOption COMMENTARY_FIGHT_TALK;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();

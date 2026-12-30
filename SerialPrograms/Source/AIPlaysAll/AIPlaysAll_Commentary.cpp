@@ -11,12 +11,14 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <utility>
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
@@ -27,6 +29,7 @@
 #include <QString>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
+#include "Common/Cpp/PrettyPrint.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll/Assistant/Assistant_Budget.h"
@@ -93,6 +96,10 @@ const size_t FIGHT_LINE_MOST = 260;
 const int64_t ANSWER_EVERY_VIEWER_MS = 60000;
 //  How often the commentator looks whether it is time for small talk.
 const int64_t TICK_MS = 1000;
+//  ... and while a line about a fight waits for the voice.
+const int64_t TALK_TICK_MS = 100;
+//  No try to talk through a fight for this long after the voice did not work.
+const int64_t VOICE_FAILED_MS = 5 * 60 * 1000;
 
 std::string lower(std::string text){
     for (char& c : text){
@@ -360,6 +367,13 @@ bool from_viewer(Event event){
 
 
 
+//  A line that was said.
+struct Spoken{
+    std::vector<float> samples; //  mono, 48 kHz
+    std::string voice;          //  "Microsoft Zira Desktop - English (United States)"
+    bool english = false;       //  that voice speaks English
+};
+
 #ifdef _WIN32
 //  {C31ADBAE-527F-4ff5-A230-F62BB61FF70C}: SPDFID_WaveFormatEx of sapi.h,
 //  here so that no import library is needed.
@@ -373,8 +387,86 @@ void release(Type*& pointer){
     }
 }
 
-//  "text" spoken by Windows' default voice, as samples (mono, 48 kHz).
-bool speak(const std::string& text, std::vector<float>& out, std::string& error){
+//  A text of a voice's entry in Windows' registry ("name": null for the name of
+//  the voice). Empty: none.
+std::string voice_text(ISpDataKey* key, const wchar_t* name){
+    LPWSTR text = nullptr;
+    if (key == nullptr || FAILED(key->GetStringValue(name, &text)) || text == nullptr){
+        return "";
+    }
+    const std::string out = QString::fromWCharArray(text).toStdString();
+    CoTaskMemFree(text);
+    return out;
+}
+bool is_english(ISpObjectToken* token){
+    ISpDataKey* attributes = nullptr;
+    const bool english = token != nullptr && SUCCEEDED(token->OpenKey(L"Attributes", &attributes)) &&
+        speaks_english(voice_text(attributes, L"Language"));
+    release(attributes);
+    return english;
+}
+//  The first English voice of one of Windows' lists. Null: none.
+ISpObjectToken* find_english_voice(const wchar_t* list){
+    ISpObjectTokenCategory* category = nullptr;
+    IEnumSpObjectTokens* tokens = nullptr;
+    ISpObjectToken* found = nullptr;
+    if (SUCCEEDED(CoCreateInstance(
+            __uuidof(SpObjectTokenCategory), nullptr, CLSCTX_ALL, __uuidof(ISpObjectTokenCategory), (void**)&category
+        )) &&
+        SUCCEEDED(category->SetId(list, FALSE)) &&
+        SUCCEEDED(category->EnumTokens(nullptr, nullptr, &tokens)) && tokens != nullptr
+    ){
+        ISpObjectToken* token = nullptr;
+        ULONG got = 0;
+        while (found == nullptr && tokens->Next(1, &token, &got) == S_OK && token != nullptr){
+            if (is_english(token)){
+                found = token;
+                token = nullptr;
+            }
+            release(token);
+        }
+    }
+    release(tokens);
+    release(category);
+    return found;
+}
+//  The lines are English, and the default voice of a Windows in another
+//  language reads them as if they were not: an English one, if there is any.
+//  True: it is not the default voice any more.
+bool take_english_voice(ISpVoice* voice, Spoken& out){
+    ISpObjectToken* token = nullptr;
+    bool changed = false;
+    if (FAILED(voice->GetVoice(&token))){
+        token = nullptr;
+    }
+    out.english = is_english(token);
+    for (const wchar_t* list : {
+        L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices",
+        //  (The voices of Windows' own settings: "Add voices".)
+        L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech_OneCore\\Voices",
+    }){
+        if (out.english){
+            break;
+        }
+        ISpObjectToken* other = find_english_voice(list);
+        if (other != nullptr && SUCCEEDED(voice->SetVoice(other))){
+            std::swap(token, other);
+            out.english = true;
+            changed = true;
+        }
+        release(other);
+    }
+    out.voice = voice_text(token, nullptr);
+    if (out.voice.empty()){
+        out.voice = "the default voice";
+    }
+    release(token);
+    return changed;
+}
+
+//  "text" spoken by a voice of Windows, as samples (mono, 48 kHz).
+bool speak(const std::string& text, Spoken& spoken, std::string& error){
+    std::vector<float>& out = spoken.samples;
     out.clear();
     const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     const bool uninit = SUCCEEDED(init);
@@ -387,6 +479,7 @@ bool speak(const std::string& text, std::vector<float>& out, std::string& error)
             error = "Windows has no voice (SAPI) here.";
             break;
         }
+        const bool changed = take_english_voice(voice, spoken);
         if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, &memory)) ||
             FAILED(CoCreateInstance(__uuidof(SpStream), nullptr, CLSCTX_ALL, __uuidof(ISpStream), (void**)&stream))
         ){
@@ -408,7 +501,14 @@ bool speak(const std::string& text, std::vector<float>& out, std::string& error)
             break;
         }
         const std::wstring wide = QString::fromStdString(text).toStdWString();
-        if (FAILED(voice->Speak(wide.c_str(), SPF_DEFAULT | SPF_IS_NOT_XML, nullptr))){
+        HRESULT said = voice->Speak(wide.c_str(), SPF_DEFAULT | SPF_IS_NOT_XML, nullptr);
+        if (FAILED(said) && changed && SUCCEEDED(voice->SetVoice(nullptr))){
+            //  Not that one after all: the default voice.
+            spoken.voice = "the default voice";
+            spoken.english = false;
+            said = voice->Speak(wide.c_str(), SPF_DEFAULT | SPF_IS_NOT_XML, nullptr);
+        }
+        if (FAILED(said)){
             error = "the voice could not say the line.";
             break;
         }
@@ -446,8 +546,8 @@ bool speak(const std::string& text, std::vector<float>& out, std::string& error)
     return ok;
 }
 #else
-bool speak(const std::string&, std::vector<float>& out, std::string& error){
-    out.clear();
+bool speak(const std::string&, Spoken& spoken, std::string& error){
+    spoken.samples.clear();
     error = "a spoken commentary is only made on Windows.";
     return false;
 }
@@ -504,8 +604,41 @@ public:
     }
 
     void fight_over(const FightRecap::Fight& fight){
-        std::lock_guard<std::mutex> lg(m_lock);
-        m_fights.over(fight);
+        bool card;
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_fights.over(fight);
+            card = m_fights.waits_for(fight.ended);
+        }
+        //  Every other one is only heard, and at once: the next one may come
+        //  in a moment.
+        if (!card && fight.end != FightRecap::End::NONE && Twitch::global_twitch_settings().COMMENTARY_FIGHTS){
+            FightTalk::Moment moment;
+            moment.kind = FightTalk::Kind::OVER;
+            moment.wild = fight.wild;
+            moment.fight = fight;
+            fight_talk(std::move(moment));
+        }
+    }
+
+    void fight_talk(FightTalk::Moment moment){
+        const Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        if (!settings.COMMENTARY || !settings.COMMENTARY_VOICE || !settings.COMMENTARY_FIGHT_TALK || !audience()){
+            return;
+        }
+        moment.when = now_ms();
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (m_stopping){
+                return;
+            }
+            if (!m_thread.joinable()){
+                m_thread = std::thread([this]{ run(); });
+            }
+            m_talk.add(moment);
+            m_talk_new = true;
+        }
+        m_cv.notify_all();
     }
 
     void detour_thought(const std::string& text){
@@ -753,15 +886,21 @@ private:
     }
 
     void run(){
+        int64_t ticked = 0;
         while (true){
             Waiting next;
             bool have = false;
             {
                 std::unique_lock<std::mutex> lg(m_lock);
-                m_cv.wait_for(lg, std::chrono::milliseconds(TICK_MS), [this]{ return m_stopping || !m_waiting.empty(); });
+                //  (What is to be said of a fight waits for the voice.)
+                m_cv.wait_for(
+                    lg, std::chrono::milliseconds(m_talk.waiting() ? TALK_TICK_MS : TICK_MS),
+                    [this]{ return m_stopping || !m_waiting.empty() || m_talk_new; }
+                );
                 if (m_stopping){
                     return;
                 }
+                m_talk_new = false;
                 if (!m_waiting.empty()){
                     next = std::move(m_waiting.front());
                     m_waiting.pop_front();
@@ -769,14 +908,53 @@ private:
                 }
             }
             try{
+                //  (The fight first: that is made in a moment, and it is about
+                //  now. A line of the AI's can take seconds.)
+                talk();
                 if (have){
                     handle(next);
                 }
-                tick();
+                const int64_t now = now_ms();
+                if (have || now - ticked >= TICK_MS || now < ticked){
+                    ticked = now;
+                    tick();
+                }
             }catch (...){
                 //  (A cancelled request as the program closes.)
             }
         }
+    }
+
+    //  What happens in the fight, as soon as the voice is free.
+    void talk(){
+        FightTalk::Moment moment;
+        const int64_t voice = voice_left_ms();
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (!m_talk.take(moment, now_ms(), voice)){
+                return;
+            }
+        }
+        const Twitch::TwitchStreamOption& settings = Twitch::global_twitch_settings();
+        if (!settings.COMMENTARY || !settings.COMMENTARY_FIGHT_TALK || !audience()){
+            return;
+        }
+        const std::string line = m_words.line(moment);
+        if (line.empty() || !recap_allowed(line, Twitch::word_list(settings.BLOCKED_WORDS))){
+            return;
+        }
+        if (say_aloud(line, true)){
+            global_logger_tagged().log("Commentary (the fight): " + line, COLOR_BLUE);
+        }
+    }
+
+    //  How long the voice still talks with what it has.
+    int64_t voice_left_ms(){
+        std::lock_guard<std::mutex> lg(m_voice_lock);
+        if (now_ms() - m_voice_taken > VOICE_UNTAKEN_MS){
+            return 0;
+        }
+        return (int64_t)(m_voice.size() * 1000 / VOICE_RATE);
     }
 
     //  Between events: the welcome of the names gathered, a line at a new
@@ -1196,34 +1374,66 @@ private:
             Discord::send_message("Stream: " + line, 0x2f7dff, {}, {"Stream"});
             Twitch::channel_marker("Summary");
         }
-        {
+        if (goes_to_chat(next.event, next.who, settings.COMMENTARY_CHAT)){
             std::lock_guard<std::mutex> lg(m_sink_lock);
             for (auto& item : m_sinks){
                 item.second("[commentary] " + line);
             }
         }
-        if (settings.COMMENTARY_VOICE && DirectStream::running()){
-            std::vector<float> samples;
-            std::string error;
-            if (speak(line, samples, error)){
-                std::lock_guard<std::mutex> lg(m_voice_lock);
-                if (now_ms() - m_voice_taken > VOICE_UNTAKEN_MS){
-                    m_voice.clear();
-                }
-                //  A short pause between two lines.
-                if (!m_voice.empty()){
-                    m_voice.insert(m_voice.end(), (size_t)VOICE_RATE / 3, 0.0f);
-                }
-                m_voice.insert(m_voice.end(), samples.begin(), samples.end());
-                if (m_voice.size() > VOICE_MOST){
-                    m_voice.erase(m_voice.begin(), m_voice.begin() + (std::ptrdiff_t)(m_voice.size() - VOICE_MOST));
-                }
-                //  The stream takes from now on.
-                m_voice_taken = now_ms();
-            }else{
-                global_logger_tagged().log("Commentary: not spoken: " + error, COLOR_ORANGE);
-            }
+        say_aloud(line);
+    }
+
+    //  The line in the sound of the stream, if the option is on. It waits until
+    //  the voice has made the sound (not until the stream has played it). Only
+    //  on the commentator's own thread. "often": not a line in the log about
+    //  the voice each time. False: not said.
+    bool say_aloud(const std::string& line, bool often = false){
+        if (!Twitch::global_twitch_settings().COMMENTARY_VOICE || !DirectStream::running()){
+            return false;
         }
+        //  Not one after the other in the log of a computer without a voice.
+        if (often && m_voice_failed > 0 && now_ms() - m_voice_failed < VOICE_FAILED_MS){
+            return false;
+        }
+        Spoken spoken;
+        std::string error;
+        if (!speak(spoken_line(line), spoken, error)){
+            m_voice_failed = now_ms();
+            global_logger_tagged().log("Commentary: not spoken: " + error, COLOR_ORANGE);
+            return false;
+        }
+        m_voice_failed = 0;
+        const std::vector<float>& samples = spoken.samples;
+        if (!often){
+            global_logger_tagged().log(
+                "Commentary: said in the sound of the stream, " +
+                tostr_fixed((double)samples.size() / VOICE_RATE, 1) + " seconds, by: " + spoken.voice,
+                COLOR_GRAY
+            );
+        }
+        if (!spoken.english && !m_told_voice){
+            m_told_voice = true;
+            global_logger_tagged().log(
+                "Commentary: Windows has no English voice, and the lines are English. Add one in the settings of "
+                "Windows: Time & language, Speech, Manage voices.",
+                COLOR_ORANGE
+            );
+        }
+        std::lock_guard<std::mutex> lg(m_voice_lock);
+        if (now_ms() - m_voice_taken > VOICE_UNTAKEN_MS){
+            m_voice.clear();
+        }
+        //  A short pause between two lines.
+        if (!m_voice.empty()){
+            m_voice.insert(m_voice.end(), (size_t)VOICE_RATE / 3, 0.0f);
+        }
+        m_voice.insert(m_voice.end(), samples.begin(), samples.end());
+        if (m_voice.size() > VOICE_MOST){
+            m_voice.erase(m_voice.begin(), m_voice.begin() + (std::ptrdiff_t)(m_voice.size() - VOICE_MOST));
+        }
+        //  The stream takes from now on.
+        m_voice_taken = now_ms();
+        return true;
     }
 
     //  One line of Claude's, or empty. "viewers": a viewer started it. "cost":
@@ -1333,6 +1543,7 @@ private:
     HourLimit m_answer_hours;
     HourLimit m_fight_hours;
     size_t m_variant = 0;
+    FightTalk::Words m_words{(uint32_t)now_ms()};
     int64_t m_last_line_when = 0;
     int64_t m_quiet_since = 0;
     int m_chapter = 0;
@@ -1355,6 +1566,8 @@ private:
     int64_t m_next_goal_when = 0;
     //  (Under m_lock.)
     FightsToTell m_fights;
+    FightTalk::Pace m_talk;
+    bool m_talk_new = false;
     RunTally m_tally;
     Prediction m_prediction;
     std::map<std::string, int64_t> m_points;
@@ -1409,6 +1622,8 @@ private:
     std::mutex m_voice_lock;
     std::deque<float> m_voice;
     int64_t m_voice_taken = 0;
+    bool m_told_voice = false;      //  (the commentator's thread)
+    int64_t m_voice_failed = 0;     //  (the same)
     double m_level = 0;
     int64_t m_level_when = 0;
 };
@@ -1455,6 +1670,11 @@ void comment_on(Event event, const std::string& what){
     }catch (...){}
 }
 
+void fight_talk(FightTalk::Moment moment){
+    try{
+        Commentator::instance().fight_talk(std::move(moment));
+    }catch (...){}
+}
 void fight_over(const FightRecap::Fight& fight){
     try{
         Commentator::instance().fight_over(fight);
@@ -1506,6 +1726,66 @@ void remove_chat_sink(uint64_t id){
 }
 bool has_audience(){
     return DirectStream::on_air();
+}
+bool goes_to_chat(Event event, const std::string& who, bool option){
+    const bool answer = event == Event::VIEWER_ASKS ||
+        ((event == Event::FIGHT_WON || event == Event::FIGHT_LOST) && !who.empty());
+    return option || answer;
+}
+
+std::string spoken_line(const std::string& line){
+    const auto digit = [&](size_t at){ return at < line.size() && std::isdigit((unsigned char)line[at]) != 0; };
+    const auto letter = [&](size_t at){ return at < line.size() && std::isalpha((unsigned char)line[at]) != 0; };
+    std::string out;
+    for (size_t at = 0; at < line.size();){
+        if (!digit(at) || (at > 0 && (digit(at - 1) || letter(at - 1)))){
+            out += line[at++];
+            continue;
+        }
+        size_t end = at;
+        while (digit(end)){
+            end++;
+        }
+        const std::string count = line.substr(at, end - at);
+        out += count;
+        at = end;
+        const size_t unit = end + (end < line.size() && line[end] == ' ' ? 1 : 0);
+        size_t after = unit;
+        while (letter(after)){
+            after++;
+        }
+        const std::string word = line.substr(unit, after - unit);
+        const char* said = nullptr;
+        if (digit(after)){
+            continue;
+        }else if (word == "min" || (word == "m" && unit == end)){
+            said = " minute";
+        }else if (word == "h" && unit == end){
+            said = " hour";
+        }else if (word == "s" && unit == end){
+            said = " second";
+        }
+        if (said != nullptr){
+            out += said;
+            out += count == "1" ? "" : "s";
+            at = after;
+        }
+    }
+    return out;
+}
+
+bool speaks_english(const std::string& languages){
+    //  Windows' numbers of languages, hexadecimal: 409 (United States), 809
+    //  (United Kingdom), 9... The last ten bits are the language itself.
+    for (size_t at = 0; at < languages.size();){
+        const size_t end = std::min(languages.find(';', at), languages.size());
+        const std::string number = languages.substr(at, end - at);
+        if ((std::strtoul(number.c_str(), nullptr, 16) & 0x3ff) == 0x09){
+            return true;
+        }
+        at = end + 1;
+    }
+    return false;
 }
 
 
@@ -2185,6 +2465,7 @@ std::string commentary_test_failures(){
 
     //  The overview of the last fight.
     failures += FightRecap::fight_recap_test_failures();
+    failures += FightTalk::fight_talk_test_failures();
     {
         using FightRecap::End;
         const auto one = [](End end, bool wild, const char* label, int64_t ended){
@@ -2254,6 +2535,21 @@ std::string commentary_test_failures(){
         check(has_audience() == DirectStream::on_air(), "the commentary is quiet while the stream is not live");
         remove_chat_sink(sink);
     }
+    //  The lines are heard, not read: in the chat only for who asks.
+    //  (MajorLOL, 29 December 2026.)
+    for (int e = 0; e <= (int)Event::FIGHT_LOST; e++){
+        const Event event = (Event)e;
+        const bool fight = event == Event::FIGHT_WON || event == Event::FIGHT_LOST;
+        const std::string name = event_name(event);
+        check(goes_to_chat(event, "", true), "in the chat with the option: " + name);
+        check(goes_to_chat(event, "", false) == (event == Event::VIEWER_ASKS), "not in the chat without it: " + name);
+        check(goes_to_chat(event, "Anna", false) == (event == Event::VIEWER_ASKS || fight), "an answer to a viewer: " + name);
+    }
+    check(spoken_line("We're 1h 15m in with 4 of 8 badges!") == "We're 1 hour 15 minutes in with 4 of 8 badges!", "the time as it is said: " + spoken_line("We're 1h 15m in with 4 of 8 badges!"));
+    check(spoken_line("Anna, the last fight (12 min ago): 1 min, 2h, 45s") == "Anna, the last fight (12 minutes ago): 1 minute, 2 hours, 45 seconds", "more times: " + spoken_line("Anna, the last fight (12 min ago): 1 min, 2h, 45s"));
+    check(spoken_line("Route 15 monsters, 3 mints, 2 m, HM01s, 10min30, 50") == "Route 15 monsters, 3 mints, 2 m, HM01s, 10min30, 50", "what is no time stays: " + spoken_line("Route 15 monsters, 3 mints, 2 m, HM01s, 10min30, 50"));
+    check(speaks_english("409") && speaks_english("809") && speaks_english("413;409") && speaks_english("409;9"), "an English voice");
+    check(!speaks_english("413") && !speaks_english("40C;411") && !speaks_english("") && !speaks_english("9009413"), "a voice of another language");
     return failures;
 }
 
