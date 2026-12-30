@@ -38,6 +38,10 @@ MapPlace los_platos_pokecenter();
 //  In meters.
 double paldea_distance(const MapPlace& a, const MapPlace& b);
 
+MapPlace closest_pokecenter(const MapPlace& place);
+//  The one closest to this Pokemon Center, and with `nth` the ones after that.
+MapPlace next_pokecenter(const MapPlace& pokecenter, size_t nth = 0);
+
 
 //  What is known before looking at the map.
 struct PaldeaGuess{
@@ -45,6 +49,9 @@ struct PaldeaGuess{
     std::optional<MapPlace> place;
     //  How far it can be from there, in pixels of MapPlace.
     double within = 200;
+    //  After a walk every place within it is as likely as the next one. Otherwise the closest one is
+    //  taken if two places look the same.
+    bool anywhere = false;
 };
 
 //  The place in the middle of the map, from the icons of the Pokemon Centers on it. Nothing if they do
@@ -59,11 +66,19 @@ std::optional<MapPlace> locate_player(
     const PaldeaGuess& guess
 );
 
-//  Flies to this Pokemon Center, and looks at the map there. `from`: where the player is now.
+//  Flies to this Pokemon Center, and looks at the map there. `from`: where the player is now. That can
+//  be this Pokemon Center too: then the player stands where a flight ends after it.
 //  Throws an OperationFailedException if that did not work, or an UnexpectedBattleException.
+//  `check_landing`: without that look it is 8 seconds faster. The cursor was seen on this Pokemon
+//  Center then, but not where the player landed.
 void fly_to_pokecenter_at(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    const MapPlace& pokecenter, const PaldeaGuess& from
+    const MapPlace& pokecenter, const PaldeaGuess& from, bool check_landing = true
+);
+//  The same with more than one try, and by way of another Pokemon Center if the direct way fails.
+void fly_to_pokecenter_with_retries(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, PaldeaGuess from, bool check_landing = true
 );
 
 

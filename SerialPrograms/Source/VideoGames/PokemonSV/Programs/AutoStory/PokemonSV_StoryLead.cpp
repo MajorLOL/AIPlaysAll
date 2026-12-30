@@ -584,6 +584,12 @@ public:
             if (!open_pocket(pocket)){
                 return {};
             }
+            VideoSnapshot screen;
+            const std::optional<BagList> list = look(screen, true);
+            if (list && list->cursor < 0){
+                m_stream.log("This pocket of the bag is empty.");
+                continue;
+            }
             std::map<std::string, int> amounts = count_candies();
             if (!amounts.empty()){
                 m_pocket = pocket;
@@ -607,9 +613,12 @@ private:
     };
 
     //  The list once it stands still. Nothing if the bag is not open or has no cursor.
-    std::optional<BagList> look(VideoSnapshot& screen){
+    //  `can_be_empty`: a pocket without items has no cursor either, and that is fine.
+    std::optional<BagList> look(VideoSnapshot& screen, bool can_be_empty = false){
         m_context.wait_for_all_requests();
         const WallClock deadline = current_time() + std::chrono::seconds(4);
+        //  For a moment the cursor is gone in any pocket that opens.
+        const WallClock is_empty = current_time() + std::chrono::milliseconds(1500);
         BagList last;
         do{
             screen = m_stream.video().snapshot();
@@ -619,6 +628,11 @@ private:
             }
             if (now.cursor >= 0 && now.pocket >= 0 && now.cursor == last.cursor && now.pocket == last.pocket &&
                 std::abs(now.scrolled - last.scrolled) < 0.005 && std::abs(now.shift - last.shift) < 0.003
+            ){
+                return now;
+            }
+            if (can_be_empty && now.cursor < 0 && now.pocket >= 0 &&
+                last.cursor < 0 && now.pocket == last.pocket && current_time() >= is_empty
             ){
                 return now;
             }
@@ -646,7 +660,7 @@ private:
     bool open_pocket(int pocket){
         for (size_t c = 0; c < 20; c++){
             VideoSnapshot screen;
-            const std::optional<BagList> list = look(screen);
+            const std::optional<BagList> list = look(screen, true);
             if (!list || pocket >= list->pockets){
                 return false;
             }

@@ -14,6 +14,7 @@
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/FatalProgramException.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/UnexpectedBattleException.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
@@ -22,6 +23,7 @@
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
 #include "PokemonSV_StoryLead.h"
 #include "PokemonSV_StoryTeam.h"
 #include "PokemonSV_StoryTraining.h"
@@ -172,7 +174,7 @@ void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
     const bool made_trip = m_catch_as_speedrunners && m_catcher.go(checkpoint, level);
     const bool caught = fill_party(checkpoint);
     if (!trained && !made_trip && !caught){
-        heal();
+        heal(checkpoint);
     }
     save_game_from_overworld(m_env.program_info(), m_env.console, m_context);
 }
@@ -266,10 +268,27 @@ bool StoryTeamKeeper::fill_party(size_t checkpoint){
     return true;
 }
 
-void StoryTeamKeeper::heal(){
+void StoryTeamKeeper::heal(size_t checkpoint){
     //  Also for the PP: the best moves have 10, and items do not give them back.
     m_env.log("Healing at the Pokemon Center.");
-    heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+    const StoryTrainingPlace* place = story_training_place(checkpoint);
+    if (place != nullptr && place->pokecenter && place->story_pokecenter){
+        heal_at_other_pokecenter(*place->story_pokecenter, {*place->pokecenter});
+        return;
+    }
+    try{
+        heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+    }catch (OperationFailedException& e){
+        m_env.log("That failed. " + e.message(), COLOR_ORANGE);
+        press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
+        const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+        if (!here){
+            throw;
+        }
+        const MapPlace pokecenter = closest_pokecenter(*here);
+        heal_at_other_pokecenter(pokecenter, {next_pokecenter(pokecenter), next_pokecenter(pokecenter, 1)});
+        return;
+    }
     //  Back from the desk. The checkpoints start where a flight ends.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
     //  To this one, and not to the closest icon on the map: the player covers the icon of this one,
@@ -277,9 +296,35 @@ void StoryTeamKeeper::heal(){
     if (attempt_fly_to_overlapping_flypoint(m_env.program_info(), m_env.console, m_context)){
         return;
     }
-    m_env.log("There is no Pokemon Center on the map where the player is. Flying to the closest one.", COLOR_ORANGE);
     press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
+    const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+    if (here){
+        m_env.log("The map did not let the player fly to where it is. Trying it another way.", COLOR_ORANGE);
+        fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, closest_pokecenter(*here), {here, 80});
+        return;
+    }
+    m_env.log("There is no Pokemon Center on the map where the player is. Flying to the closest one.", COLOR_ORANGE);
     reset_to_pokecenter(m_env.program_info(), m_env.console, m_context);
+}
+
+void StoryTeamKeeper::heal_at_other_pokecenter(const MapPlace& story, const std::vector<MapPlace>& others){
+    m_env.log("Healing at another Pokemon Center: here the player lands behind the building, where nobody answers.", COLOR_BLUE);
+    for (size_t c = 0;; c++){
+        try{
+            fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, others[c], {story, 700});
+            heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+            break;
+        }catch (UnexpectedBattleException&){
+            throw;
+        }catch (OperationFailedException& e){
+            if (c + 1 >= others.size()){
+                throw;
+            }
+            m_env.log("That failed too. " + e.message(), COLOR_ORANGE);
+            press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
+        }
+    }
+    fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, story, {story, 700});
 }
 
 

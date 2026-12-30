@@ -122,6 +122,26 @@ public:
     {}
 };
 
+//  AIPlaysAll: "Choose next Pokemon" or "Run", after your Pokemon fainted in a battle with a wild one
+//  and there are others in the party. The list of your Pokemon comes after this.
+class NextPokemonOrRunDetector : public StaticScreenDetector{
+public:
+    NextPokemonOrRunDetector(Color color);
+
+    virtual void make_overlays(VideoOverlaySet& items) const override;
+    virtual bool detect(const ImageViewRGB32& screen) override;
+
+private:
+    GradientArrowDetector m_arrow;
+    ImageFloatBox m_below;
+};
+class NextPokemonOrRunWatcher : public DetectorToFinder<NextPokemonOrRunDetector>{
+public:
+    NextPokemonOrRunWatcher(Color color)
+        : DetectorToFinder("NextPokemonOrRunWatcher", std::chrono::milliseconds(500), color)
+    {}
+};
+
 class WipeoutDetector : public StaticScreenDetector{
 public:
     WipeoutDetector(Color color = COLOR_CYAN);
