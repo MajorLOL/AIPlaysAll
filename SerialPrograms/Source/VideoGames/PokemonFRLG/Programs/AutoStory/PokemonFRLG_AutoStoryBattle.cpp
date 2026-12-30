@@ -2676,6 +2676,7 @@ StoryBattleResult run_story_battle(
     //  The foe that comes next, from the page before "Will PLAYER change
     //  POKeMON?": the question itself does not name it.
     const SpeciesInfo* coming = nullptr;
+    WallClock change_answered = WallClock::min();
     //  The last texts of the battle, for the log of one whose end was not
     //  read.
     auto keep_text = [&](const std::string& text){
@@ -4053,8 +4054,15 @@ StoryBattleResult run_story_battle(
                     //  answer.
                     const SpeciesInfo* next = coming != nullptr ? coming : species_in_text(text);
                     coming = nullptr;
+                    const WallClock now = current_time();
+                    const bool again = change_answered != WallClock::min() && now - change_answered < 6s;
+                    change_answered = now;
                     if (next == nullptr){
-                        console.log("The foe that comes next was not read: no change.", COLOR_ORANGE);
+                        //  (The question stays on screen for a moment after
+                        //  its answer, and is answered once more.)
+                        if (!again){
+                            console.log("The foe that comes next was not read: no change.", COLOR_ORANGE);
+                        }
                     }else{
                         foe = next;
                         evaluated = next->slug;
