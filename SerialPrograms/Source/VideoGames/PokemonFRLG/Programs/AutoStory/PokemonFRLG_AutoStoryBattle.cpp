@@ -1581,11 +1581,20 @@ void fight_one_turn(
     context.wait_for_all_requests();
 
     BattleSelectionArrowWatcher move_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
-    if (wait_until(console, context, 3000ms, { move_list }) < 0){
-        //  (The old man's catching demo: the player has no say.)
+    AdvanceBattleDialogWatcher text(COLOR_RED);
+    if (wait_until(console, context, 3000ms, { move_list, text }) != 0){
+        //  (The old man's catching demo: the player has no say. Or "X has no
+        //  moves left!", which is read as any other line of the battle.)
         console.log("The move list did not open.", COLOR_ORANGE);
+        if (++memory.no_list_in_row >= 2 && settings.trainer_battle && !memory.no_moves_left){
+            //  (Not read, or a language whose words for it are not known.)
+            console.log("Twice in a row: no PP left for any move, most likely.", COLOR_ORANGE);
+            memory.no_moves_left = true;
+        }
         return;
     }
+    memory.no_list_in_row = 0;
+    memory.no_moves_left = false;
     use_best_move(console, context, settings, memory, opponent);
 }
 
@@ -2144,10 +2153,14 @@ const char* heal_name(int rank){
 //  At the battle menu: the best healing item on the Pokemon that is out
 //  (the first one in the party menu, which shows the battle order).
 //  "restore": it was one that restores all HP (FULL RESTORE, MAX POTION).
-BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, bool& restore){
+//  "last_rank": what was used last in this battle (0: nothing yet). The bag
+//  opens on it, and it was the best one there: going through the whole pocket
+//  again took some 25 seconds for each item.
+BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, bool& restore, int& last_rank){
     int rank = 0;
     restore = false;
-    BagUse ret = pick_in_battle_bag(console, context, 0, heal_rank, "healing item", rank);
+    BagUse ret = pick_in_battle_bag(console, context, 0, heal_rank, "healing item", rank, last_rank);
+    last_rank = 0;
     if (ret != BagUse::USED){
         return ret;
     }
@@ -2178,6 +2191,7 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
     restore = rank >= 999;
+    last_rank = rank;
     return BagUse::USED;
 }
 
@@ -2610,6 +2624,14 @@ StoryBattleResult run_story_battle(
         memory.reset_active();
         other_active = false;
     };
+    //  One without PP for any move (only STRUGGLE) comes last.
+    auto member_score = [&](int index, const SpeciesInfo* against){
+        const double score = team_score(settings.team[(size_t)index], against);
+        return memory.team_no_moves.count(index) != 0 ? score * 0.01 : score;
+    };
+    auto has_moves = [&](int pos){
+        return memory.team_no_moves.count(order[(size_t)pos]) == 0;
+    };
     //  The battle position of the best member against "against" (-1: none).
     auto best_position = [&](const SpeciesInfo* against, bool with_active){
         int best = -1;
@@ -2619,7 +2641,7 @@ StoryBattleResult run_story_battle(
             if (down[(size_t)index] || !settings.team[(size_t)index].fights){
                 continue;
             }
-            double score = team_score(settings.team[(size_t)index], against);
+            double score = member_score(index, against);
             if (score > best_score){
                 best_score = score;
                 best = (int)p;
@@ -2632,7 +2654,7 @@ StoryBattleResult run_story_battle(
             return 0.0;
         }
         int index = order[(size_t)pos];
-        return down[(size_t)index] ? 0.0 : team_score(settings.team[(size_t)index], against);
+        return down[(size_t)index] ? 0.0 : member_score(index, against);
     };
     //  The game refused the last switch, because the one that is out cannot
     //  leave (MEAN LOOK, FIRE SPIN...): no other try before it has attacked.
@@ -2822,6 +2844,12 @@ StoryBattleResult run_story_battle(
     //  The POKeDEX page seen again and again after it was closed.
     int dex_page_in_row = 0;
     WallClock deadline = current_time() + 20min;
+    //  Team play, and another foe is out: the battle goes on. (The Champion's
+    //  six, with healing items: 14 to 16 minutes in the emulator, and a console
+    //  is slower.)
+    auto another_foe = [&](){
+        deadline = std::max(deadline, current_time() + 10min);
+    };
     WallClock last_activity = current_time();
 
     //  A shiny: its sound played in the intro of a wild battle. Looked at on
@@ -2892,7 +2920,9 @@ StoryBattleResult run_story_battle(
     size_t safari_turn = 0;
     int heals_used = 0;
     int dry_switches = 0;       //  switches after turns in a row without damage
+    int struggle_switches = 0;  //  ... because the one that was out had no PP left
     int heal_failures = 0;
+    int heal_last_rank = 0;     //  the healing item used last
     //  "X items instead of training": items of settings.x_items used, tries
     //  that failed; the lead's faints at the start (it is out only until one).
     size_t x_used = 0;
@@ -2961,6 +2991,14 @@ StoryBattleResult run_story_battle(
         note_no_hit(text);
         note_pc(text);
         disabled_read |= story_says_disabled(text);
+        //  "X has no moves left!": the foe's Pokemon cannot say it.
+        if (battle_confirmed && story_says(text, "moves left")){
+            console.log("No PP left for any move: " + text, COLOR_ORANGE);
+            memory.no_moves_left = true;
+            if (team && !other_active){
+                memory.team_no_moves.insert(order[0]);
+            }
+        }
         if (story_says(text, "grew to")){
             memory.level_up_seen = true;
             memory.level_ups++;
@@ -3086,6 +3124,18 @@ StoryBattleResult run_story_battle(
         }
         list_may_open = false;
         bool own_list = false;
+        //  The trainer's words before and after the battle, in the white text
+        //  box: a page with its arrow. None of the above sees it, and the wait
+        //  ran out first, page after page: a minute of AGATHA's words before the
+        //  battle, 45 seconds after it (a Switch, 30 December 2026). The last
+        //  page has no arrow: that one is still waited out.
+        AdvanceWhiteDialogWatcher white_page(COLOR_RED);
+        int white_index = -1;
+        if (lost || foe_beaten || (kind == StoryBattleKind::TRAINER && !battle_confirmed)){
+            white_index = (int)callbacks.size();
+            callbacks.emplace_back(white_page);
+        }
+        bool white_arrow = false;
         context.wait_for_all_requests();
         const bool exp_look = settings.fast_end && exp_read && exp_looks < 2 && !lost &&
             balls_thrown == 0 && !shiny_catching && !shiny_caught && !legendary;
@@ -3125,6 +3175,11 @@ StoryBattleResult run_story_battle(
                 COLOR_ORANGE
             );
             continue;
+        }
+        if (white_index >= 0 && ret == white_index){
+            //  As when the wait ran out: the white text box is looked at there.
+            white_arrow = true;
+            ret = -1;
         }
         if (list_index >= 0 && ret == list_index){
             if (!move_names_readable(console)){
@@ -3466,7 +3521,7 @@ StoryBattleResult run_story_battle(
                     COLOR_BLUE
                 );
                 bool restore = false;
-                switch (heal_in_battle(console, context, restore)){
+                switch (heal_in_battle(console, context, restore, heal_last_rank)){
                 case BagUse::USED:
                     heals_used++;
                     memory.fight.heal();
@@ -3870,6 +3925,40 @@ StoryBattleResult run_story_battle(
                     break;
                 }
             }
+            //  No PP left for any move: STRUGGLE does next to nothing, and each
+            //  healing item only buys more of it. Another team member comes in.
+            //  (The Champion of the second League on a Switch, build 0.3.26.8, 30
+            //  December 2026: BLASTOISE used up its last PP on the fifth of six,
+            //  then 26 turns of STRUGGLE and all ten healing items, until the
+            //  battle's 20 minutes were over. LAPRAS, hardly used so far, was
+            //  never sent in. In the emulator: 18 turns of it in the first
+            //  League, and the member after it won in a minute and a half.)
+            if (team && !other_active && memory.no_moves_left){
+                memory.team_no_moves.insert(order[0]);
+                const int pos = best_position(foe, false);
+                if (pos > 0 && has_moves(pos) && struggle_switches < 5 && !cannot_leave &&
+                    move_cursor_to_option(console, context, BattleMenuOption::POKEMON)
+                ){
+                    struggle_switches++;
+                    console.log(
+                        "The one that is out has no PP left: team member " +
+                        std::to_string(order[(size_t)pos] + 1) + " comes in.",
+                        COLOR_ORANGE
+                    );
+                    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                    PartyMenuWatcher party(COLOR_RED);
+                    context.wait_for_all_requests();
+                    if (wait_until(console, context, 3000ms, { party }) == 0){
+                        if (send_member(pos, true, has_moves) != 1){
+                            close_switch_menu();
+                        }
+                    }else{
+                        console.log("The party menu did not open.", COLOR_ORANGE);
+                        pbf_mash_button(context, BUTTON_B, 1000ms);
+                    }
+                    break;
+                }
+            }
             //  Four turns in a row without damage to this foe: the active one
             //  cannot hit it (confused, asleep, or the foe's evasion up), and
             //  a healing item only buys more such turns. Another team member
@@ -3922,7 +4011,7 @@ StoryBattleResult run_story_battle(
                     COLOR_BLUE
                 );
                 bool restore = false;
-                switch (heal_in_battle(console, context, restore)){
+                switch (heal_in_battle(console, context, restore, heal_last_rank)){
                 case BagUse::USED:
                     heals_used++;
                     memory.fight.heal();
@@ -4029,6 +4118,7 @@ StoryBattleResult run_story_battle(
                 }
                 if (seen != nullptr && slug != evaluated){
                     evaluated = slug;
+                    another_foe();
                     int pos = best_position(foe, false);
                     if (pos > 0 && !cannot_leave && score_at(pos, foe) >= score_at(0, foe) * 1.5 + 0.5 &&
                         move_cursor_to_option(console, context, BattleMenuOption::POKEMON)
@@ -4191,13 +4281,19 @@ StoryBattleResult run_story_battle(
                     }else{
                         foe = next;
                         evaluated = next->slug;
+                        another_foe();
                         int pos = best_position(next, false);
-                        if (pos > 0 && score_at(pos, next) >= score_at(0, next) * 1.25 + 0.25){
+                        //  (No PP left for the one that is out: anyone who has some.)
+                        const bool spent = !other_active && !has_moves(0);
+                        auto better = [&](int p){
+                            return spent ? has_moves(p) : score_at(p, next) >= score_at(0, next) * 1.25 + 0.25;
+                        };
+                        if (pos > 0 && better(pos)){
                             console.log("Switching to team member " + std::to_string(order[(size_t)pos] + 1) + " against " + next->name + ".");
                             answer(context, true);
                             PartyMenuWatcher party(COLOR_RED);
                             if (wait_until(console, context, 3000ms, { party }) == 0){
-                                if (send_member(pos, true, [&](int p){ return score_at(p, next) >= score_at(0, next) * 1.25 + 0.25; }) != 1){
+                                if (send_member(pos, true, better) != 1){
                                     close_switch_menu();
                                 }
                             }else{
@@ -4397,7 +4493,7 @@ StoryBattleResult run_story_battle(
             //  gains, then the new stats). It hides the advance arrow. A
             //  goes on.
             BattleLevelUpDetector level_up(COLOR_RED, BattleLevelUpDialog::either, story_language());
-            if (level_up.detect(screen)){
+            if (!white_arrow && level_up.detect(screen)){
                 seen_battle = true;
                 battle_confirmed = true;
                 memory.level_up_seen = true;
@@ -4417,7 +4513,7 @@ StoryBattleResult run_story_battle(
             //  circles with the battle menu.
             {
                 BattleSelectionArrowWatcher move_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
-                bool list_open = wait_until(console, context, 500ms, { move_list }) == 0;
+                bool list_open = !white_arrow && wait_until(console, context, 500ms, { move_list }) == 0;
                 if (list_open && !move_names_readable(console)){
                     console.log("Looked like the move list, but no move name is there.", COLOR_ORANGE);
                     list_open = false;
@@ -4588,7 +4684,7 @@ StoryBattleResult run_story_battle(
             }
 
             BattleDialogDetector battle_text(COLOR_RED);
-            if (battle_text.detect(screen)){
+            if (!white_arrow && battle_text.detect(screen)){
                 //  Two lines of a battle that is lost have no arrow either
                 //  ("Player lost against ...!", "PLAYER whited out!").
                 const bool while_catching = balls_thrown > 0 && shiny_catching && !shiny_caught;
@@ -4667,7 +4763,7 @@ StoryBattleResult run_story_battle(
             //  B advances it, and unlike A it never starts a new conversation
             //  with whoever the player faces once the text is over.
             WhiteDialogDetector white_dialog(COLOR_RED);
-            if (white_dialog.detect(screen)){
+            if (white_arrow || white_dialog.detect(screen)){
                 //  A scene follows the battle that was won. After one that
                 //  was lost there is none: the player whited out to the
                 //  last Pokemon Center, and this text is the nurse's ("First,
@@ -4689,10 +4785,12 @@ StoryBattleResult run_story_battle(
                 }
                 //  Again and again: some places look like a text box all the
                 //  time (Pokemon Tower 7F after a HAUNTER was caught: B for
-                //  14 minutes). Look whether the player is free to move.
+                //  14 minutes). Look whether the player is free to move. (A page
+                //  with its arrow is text for sure: not looked at so soon there,
+                //  it takes seven seconds.)
                 white_last = true;
                 white_in_row = white_before ? white_in_row + 1 : 1;
-                if (white_in_row % 4 == 0 && in_overworld(console, context)){
+                if (white_in_row % (white_arrow ? 12 : 4) == 0 && in_overworld(console, context)){
                     if (lost){
                         return StoryBattleResult::LOST;
                     }
