@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
@@ -46,9 +47,19 @@ std::string checkpoint_name_in(const std::string& checkpoint_text);
 class SameFailures{
 public:
     size_t failed(const std::string& message);
+    //  In all, whatever the message was.
+    size_t total() const{ return m_total; }
+    //  How many different messages.
+    size_t kinds() const{ return m_kinds.size(); }
+
+    //  Why another try makes no sense. Empty: go on. `limit`: so many times in a row the same, or
+    //  twice as many times with different ones. 0: never.
+    std::string stop_reason(size_t limit) const;
 private:
     std::string m_last;
     size_t m_in_a_row = 0;
+    size_t m_total = 0;
+    std::set<std::string> m_kinds;
 };
 
 
@@ -60,7 +71,8 @@ public:
 
     void start();
     void passed();
-    //  Throws if it failed AutoStoryStats::m_same_failure_limit times in a row with this message.
+    //  Keeps a picture of each new kind of failure. Throws if it failed too often, see
+    //  SameFailures::stop_reason() with AutoStoryStats::m_same_failure_limit.
     void failed(VideoStream& stream, const std::string& message);
     //  The game was reset for another try, `to` where.
     void went_back(const std::string& to = "the last save");

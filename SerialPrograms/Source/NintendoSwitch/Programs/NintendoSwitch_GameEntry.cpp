@@ -4,6 +4,7 @@
  *
  */
 
+#include <atomic>
 #include <optional>
 #include "Common/Cpp/Exceptions.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
@@ -588,7 +589,10 @@ template <typename ControllerContext>
 void answer_game_update(ConsoleHandle& console, ControllerContext& context, GameUpdateWindow window, size_t& times){
     const size_t LIMIT = 8;
     times++;
-    if (times == 1){
+    //  A console without internet can show the window with only OK at each start of the game: a
+    //  shiny hunt or a story would fill the disk with the same picture.
+    static std::atomic<bool> has_picture_of_ok(false);
+    if (times == 1 && (window != GameUpdateWindow::ONE_BUTTON || !has_picture_of_ok.exchange(true))){
         dump_image(console.logger(), ProgramInfo(), console.video(), "GameUpdateWindow");
     }
     if (times >= LIMIT){

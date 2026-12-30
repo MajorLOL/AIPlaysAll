@@ -645,8 +645,8 @@ AutoStory::AutoStory()
     //  one time in four), and most go on after a reset. 10 in a row are then no bad luck any more.
     , SAME_FAILURE_LIMIT(
         "<b>Stop after the Same Error:</b><br>"
-        "Stop when a checkpoint fails this many times in a row with the same error. 0: never. "
-        "With other errors in between, it stops after 100 tries.",
+        "Stop when a checkpoint fails this many times in a row with the same error, "
+        "or twice as many times with different errors. 0: only after 100 tries.",
         LockMode::LOCK_WHILE_RUNNING,
         10, 0, 100
     )

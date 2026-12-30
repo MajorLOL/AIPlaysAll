@@ -1,4 +1,4 @@
 {
  "@what": "AIPlaysAll: 朱／紫的 Auto Story 在总是出现同样的失败时停止。",
- "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error. 0: never. With other errors in between, it stops after 100 tries.": "<b>同一错误后停止：</b><br>当一个检查点因同一错误连续失败这么多次时停止。0：从不。如果中间有其他错误，则在尝试 100 次后停止。"
+ "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error, or twice as many times with different errors. 0: only after 100 tries.": "<b>同一错误后停止：</b><br>当一个检查点因同一错误连续失败这么多次，或因不同错误连续失败两倍次数时停止。0：仅在尝试 100 次后停止。"
 }
