@@ -5065,7 +5065,32 @@ void story_seagallop(StoryRuntime& rt, int row, const std::string& what){
             //  (The list's box also takes in the right half of the tickets'
             //  menu: "ISLANDS", "ROCK", "ISLAND".)
             const std::string islands = read_story_text(console, ISLAND_MENU, false);
-            if (!ticket_mode && has(islands, "island") && (has(islands, "other") || has(islands, "exit")) && !has(islands, "rock")){
+            const bool island_list =
+                has(islands, "island") && (has(islands, "other") || has(islands, "exit")) && !has(islands, "rock");
+            //  (OTHER ISLANDS is on this list only, not on the tickets' menu.)
+            if (ticket_mode && island_list && has(islands, "other")){
+                //  The sailor only asks where to when there is a ticket in the
+                //  bag. The Switch version gives both after the Hall of Fame,
+                //  the cartridge has them from an event only. (FireRed 1.0 in
+                //  the built-in mGBA, 30 December 2026: 90 seconds in front of
+                //  this list, twice for each of the three Pokemon, after the
+                //  trip for the money each time.)
+                for (const char* slug : {"ho-oh", "lugia", "deoxys"}){
+                    const std::string place = story_once_place(slug);
+                    if (place == rt.trip_place){
+                        rt.places.cannot_work(place);
+                    }else{
+                        rt.places.leave_out(place);
+                    }
+                }
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "This game has no MYSTIC TICKET or AURORA TICKET: the sailor goes to the Sevii Islands only (" +
+                    what + "). HO-OH, LUGIA and DEOXYS are left out for this run.",
+                    console
+                );
+            }
+            if (!ticket_mode && island_list){
                 console.log("The Sevii Islands list: row " + std::to_string(row) + ".", COLOR_BLUE);
                 for (int i = 0; i < row; i++){
                     pbf_press_dpad(context, DPAD_DOWN, 160ms, 340ms);
