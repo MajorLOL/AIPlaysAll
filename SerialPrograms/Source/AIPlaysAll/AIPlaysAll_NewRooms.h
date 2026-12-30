@@ -5376,7 +5376,20 @@ class SettingsRoom : public Room{
 public:
     explicit SettingsRoom(Canvas& canvas)
         : m_test(canvas.test_mode())
-    {}
+        , m_canvas(canvas)
+        , m_times_shown(canvas.times_shown())
+    {
+        look_for_update(false);
+    }
+    //  Whether a newer build is out is asked when the page opens, and when its
+    //  window comes back on the screen with the page open.
+    virtual void step(double dt) override{
+        Room::step(dt);
+        if (m_times_shown != m_canvas.times_shown()){
+            m_times_shown = m_canvas.times_shown();
+            look_for_update(false);
+        }
+    }
     virtual const char* name() const override{
         return "preferences";
     }
@@ -5422,6 +5435,8 @@ public:
             flip(settings.WATCH_PAGE);
         }else if (id == "set-screen"){
             flip(settings.KEEP_SCREEN_ON);
+        }else if (id == "look-update"){
+            look_for_update(true);
         }else if (id == "update"){
             if (canvas.app().update_pressed){
                 canvas.app().update_pressed();
@@ -5506,23 +5521,49 @@ public:
         kit.box(up, 18, s.panel);
         kit.icon("down", up.left() + 36, up.top() + 34, 22, s.mut, 2.2);
         kit.text(T("Updates"), up.left() + 58, up.top() + 34, 20, 600, s.tx);
-        const QString newer = canvas.app().update_build ? canvas.app().update_build() : QString();
+        using Look = UpdateLook::State;
+        UpdateLook found;
+        if (canvas.app().update_look){
+            found = canvas.app().update_look();
+        }else if (m_test){
+            found.state = Look::NEWEST;
+        }
         kit.text(T("You have"), up.left() + 26, up.top() + 84, 16, 500, s.mut);
         kit.head(
             QString::fromStdString(PROGRAM_BUILD),
             up.left() + 26, up.top() + 122, 46, s.tx, up.width() - 52
         );
-        if (newer.isEmpty()){
+        switch (found.state){
+        case Look::NOT_YET:
+            break;
+        case Look::LOOKING:
+            kit.text(T("Checking..."), up.left() + 26, up.top() + 174, 17, 500, s.mut, Qt::AlignLeft, up.width() - 52);
+            break;
+        case Look::NEWEST:
             kit.icon("ok", up.left() + 40, up.top() + 174, 22, NEW_OK, 3);
             kit.text(T("That is the newest one."), up.left() + 62, up.top() + 174, 17, 500, s.tx);
-        }else{
-            kit.text(T("New: %1").arg(newer), up.left() + 26, up.top() + 174, 18, 600, s.tx);
-            const QString tip = canvas.app().update_tip ? canvas.app().update_tip() : QString();
+            break;
+        case Look::NEWER:{
+            kit.text(T("New: %1").arg(found.build), up.left() + 26, up.top() + 174, 18, 600, s.tx);
+            const QString tip = found.skipped ? T("You chose to skip this one.") : canvas.app().update_tip ? canvas.app().update_tip() : QString();
             kit.para(tip, up.left() + 26, up.top() + 196, up.width() - 52, 15.5, s.mut, 21, 8);
             kit.button("update", T("Look at the update"), QRectF(up.left() + 26, up.bottom() - 76, up.width() - 52, 50), Press::BLUE, "down");
+            break;
         }
-        const QString about = T("About AIPlaysAll");
-        if (newer.isEmpty()){
+        case Look::OWN_BUILD:
+            kit.para(T("This build has no number, so there is nothing to compare."), up.left() + 26, up.top() + 164, up.width() - 52, 16, s.mut, 22, 3);
+            break;
+        case Look::FAILED:
+            kit.icon("warn", up.left() + 38, up.top() + 174, 22, NEW_WARN, 2.2);
+            kit.para(T("GitHub gave no answer, so there may be a newer one."), up.left() + 62, up.top() + 163, up.width() - 88, 16, s.tx, 22, 4);
+            break;
+        }
+        if (found.state == Look::NEWEST || found.state == Look::FAILED){
+            const QString again = T("Check for updates");
+            kit.button("look-update", again, QRectF(up.left() + 26, up.bottom() - 132, Kit::button_w(again), 46), Press::PLAIN);
+        }
+        if (found.state != Look::NEWER){
+            const QString about = T("About AIPlaysAll");
             kit.button("about", about, QRectF(up.left() + 26, up.bottom() - 74, Kit::button_w(about), 46), Press::PLAIN);
         }
 
@@ -5551,7 +5592,15 @@ public:
     }
 
 private:
+    void look_for_update(bool pressed){
+        if (m_canvas.app().look_for_update){
+            m_canvas.app().look_for_update(pressed);
+        }
+    }
+
     const bool m_test;
+    Canvas& m_canvas;
+    int m_times_shown;
 };
 
 

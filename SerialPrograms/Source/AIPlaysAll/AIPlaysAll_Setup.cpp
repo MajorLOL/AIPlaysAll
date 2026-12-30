@@ -924,6 +924,9 @@ public:
     //  This window is on the screen again: what it shows is read again and
     //  drawn, before what it had drawn last can be seen.
     void come_on_screen();
+    int times_shown() const{
+        return m_times_shown;
+    }
     const std::vector<InstanceInfo>& installations() const{
         return m_consoles;
     }
@@ -1995,6 +1998,7 @@ private:
     bool m_covered = false;
     //  The window is on the screen (see tick()).
     bool m_on_screen = true;
+    int m_times_shown = 0;                  //  (come_on_screen())
     QPointer<QWindow> m_window_looked_at;   //  (its events, see eventFilter())
     double m_screen_wait = 0;
     double m_hidden_time = 0;
@@ -17783,6 +17787,7 @@ void Canvas::paintEvent(QPaintEvent* event){
 
 void Canvas::come_on_screen(){
     m_on_screen = true;
+    m_times_shown++;
     m_screen_wait = 0;
     m_hidden_time = 0;
     m_timer.setTimerType(Qt::PreciseTimer);
@@ -20859,6 +20864,82 @@ void test_other_consoles(Checker& checker, const QString& folder, const SetupReq
     checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
 }
 
+//  The page with the settings asks for a newer build when it opens, and says
+//  what came of it.
+void test_settings_update(Checker& checker, const QString& folder, const SetupRequest& given){
+    using Look = UpdateLook::State;
+    int asked = 0;
+    int by_button = 0;
+    int offered = 0;
+    UpdateLook now;
+    AppActions actions;
+    actions.look_for_update = [&](bool pressed){
+        asked++;
+        by_button += pressed ? 1 : 0;
+        now.state = Look::LOOKING;
+    };
+    actions.update_look = [&]{ return now; };
+    actions.update_pressed = [&]{ offered++; };
+    actions.update_tip = []{ return QString("Build 0.3.25.15 is out.\n") + QChar(0x2022) + " Fixed: a Pokemon with exactly three moves can use its third one"; };
+    SetupRequest request = given;
+    request.console_code = "switch";
+    Canvas canvas(request, true, nullptr, &actions);
+    canvas.set_new_look(true);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(1.0);
+    checker.check(asked == 0, "nothing is asked before the settings open");
+    Ink ink;
+    const auto look = [&](const char* name){
+        canvas.wait(1.2);
+        ink = Ink();
+        g_ink = &ink;
+        canvas.picture();
+        g_ink = nullptr;
+        checker.check(ink.over.isEmpty(), QString("the settings, ") + name + ": texts over each other: " + ink.over.join("; "));
+        save(canvas, folder, QString("update-") + name);
+    };
+    canvas.go_room("settings");
+    look("01-looking");
+    checker.check(asked == 1 && by_button == 0, "the settings ask for a newer build when they open: " + QString::number(asked));
+    checker.check(!canvas.has_hit("look-update") && !canvas.has_hit("update"), "while it looks there is nothing to press for it");
+    now.state = Look::NEWEST;
+    look("02-newest");
+    checker.check(asked == 1 && canvas.has_hit("look-update") && canvas.has_hit("about"), "the newest one: it can be asked again");
+    canvas.click("look-update");
+    checker.check(asked == 2 && by_button == 1, "and the button asks");
+    now.state = Look::FAILED;
+    look("03-no-answer");
+    checker.check(canvas.has_hit("look-update"), "without an answer it can be asked again");
+    now.state = Look::NEWER;
+    now.build = "0.3.25.15";
+    look("04-newer");
+    checker.check(canvas.has_hit("update") && !canvas.has_hit("look-update"), "a newer build has the button to look at it");
+    canvas.click("update");
+    checker.check(offered == 1, "which offers it");
+    now.skipped = true;
+    look("05-skipped");
+    checker.check(canvas.has_hit("update"), "a build that was skipped is still told");
+    now = UpdateLook();
+    now.state = Look::OWN_BUILD;
+    look("06-own-build");
+    checker.check(!canvas.has_hit("look-update") && !canvas.has_hit("update"), "a build without a number has nothing to look for");
+    asked = 0;
+    canvas.come_on_screen();
+    canvas.wait(0.5);
+    checker.check(asked == 1, "back on the screen with the settings open it asks again: " + QString::number(asked));
+    canvas.go_room("now");
+    canvas.wait(0.5);
+    canvas.come_on_screen();
+    canvas.wait(0.5);
+    checker.check(asked == 1, "but not on another page");
+    canvas.go_room("settings");
+    canvas.wait(0.5);
+    checker.check(asked == 2, "and when they are opened again it asks again");
+}
+
 int run_new_design_pictures(QApplication& application, const QString& folder, const SetupRequest& request){
     (void)application;
     Checker checker;
@@ -20898,6 +20979,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     }
     preview_language("en");
     test_other_consoles(checker, folder, request);
+    test_settings_update(checker, folder, request);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
