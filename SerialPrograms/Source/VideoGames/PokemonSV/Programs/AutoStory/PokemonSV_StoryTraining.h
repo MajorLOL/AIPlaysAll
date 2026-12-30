@@ -55,6 +55,8 @@ struct StoryTrainingWalk{
     std::vector<StoryTrainingLeg> legs;
     //  If given, first this, to where the walk starts.
     std::function<void(SingleSwitchProgramEnvironment& env, ProControllerContext& context)> go_to_start;
+    //  After a battle on the way, go_to_start() goes on from there when it is called again.
+    bool goes_on = false;
 };
 
 struct StoryTrainingPlace{
@@ -124,6 +126,8 @@ struct StoryTrainingSettings{
     std::string catch_ball = "poke-ball";
     uint16_t balls_per_battle = 6;
     size_t rounds_without_catch = 20;
+    //  After so many battles in one round, something is wrong.
+    size_t battles_per_round = 10;
 
     //  The levels at which the first Pokemon evolves. Near them the rounds are battles of its own.
     std::vector<int> evolves_at;
@@ -328,6 +332,28 @@ void catch_for_party(
     const std::function<std::optional<size_t>()>& read_party_size,
     const StoryTrainingPlace& place,
     const StoryTrainingSettings& settings
+);
+
+//  Throws the first Pokemon at a wild one in sight, which starts a battle with it, and walks on ahead
+//  for so long. Without one in sight the ball lands in the grass.
+void throw_ball_and_walk(ProControllerContext& context, Milliseconds stride);
+
+struct StoryWanted{
+    std::vector<std::string> goals;     //  Such as "flamigo". It is done with one of these.
+    std::vector<std::string> also;      //  Once each, if one of these comes first.
+};
+//  Catches these wild Pokemon around this place. Others that start a battle are beaten. It starts and
+//  ends as the training does, healed and saved. After `rounds_without_catch` rounds, or without balls,
+//  it goes back without one: the story does not need them.
+//  Returns the ones that it caught. `out_of_balls`: there are none left.
+//  Throws an OperationFailedException if something went wrong on the way.
+std::vector<std::string> catch_wanted(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    AutoStoryStats& stats,
+    const StoryWanted& wanted,
+    const StoryTrainingPlace& place,
+    const StoryTrainingSettings& settings,
+    bool& out_of_balls
 );
 
 

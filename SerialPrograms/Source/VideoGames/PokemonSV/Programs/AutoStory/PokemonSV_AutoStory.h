@@ -130,6 +130,7 @@ private:
     BooleanCheckBoxOption GO_ON_WITH_MAIN_STORY;
     EnumDropdownOption<MainStoryTeam> MAIN_STORY_TEAM;
     SimpleIntegerOption<uint8_t> EXTRA_LEVELS;
+    BooleanCheckBoxOption CATCH_AS_SPEEDRUNNERS;
     StaticTextOption STARTER_NOTE;
 
     StaticTextOption SETUP_NOTE;

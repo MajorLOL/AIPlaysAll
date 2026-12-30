@@ -78,16 +78,16 @@ double distance_to_line(const MapPlace& place, const MapPlace& start, const MapP
     return distance(place, {start.x + part * (end.x - start.x), start.y + part * (end.y - start.y)});
 }
 
-//  How much larger a pixel at this zoom level is than one at zoom level 2.
-double map_scale(int zoom_level){
-    return zoom_level == 1 ? 2.32 : zoom_level == 3 ? 0.53 : 1;
-}
-
 std::string to_string(const MapPlace& place){
     return std::to_string((int)std::lround(place.x)) + " east, " +
         std::to_string((int)std::lround(place.y)) + " north of the Pokecenter";
 }
 
+}
+
+
+double map_scale(int zoom_level){
+    return zoom_level == 1 ? 2.32 : zoom_level == 3 ? 0.53 : 1;
 }
 
 
@@ -209,9 +209,6 @@ WalkStep WalkByMapPlanner::next(const std::optional<MapPlace>& place){
 }
 
 
-namespace{
-
-//  The map is open. Brings it to this zoom level: false if it did not get there.
 bool zoom_map_to(VideoStream& stream, ProControllerContext& context, int zoom_level){
     for (size_t c = 0; c < 6; c++){
         context.wait_for_all_requests();
@@ -227,6 +224,9 @@ bool zoom_map_to(VideoStream& stream, ProControllerContext& context, int zoom_le
     }
     return false;
 }
+
+
+namespace{
 
 //  Opens the map, looks where the player is, and closes it again.
 std::optional<MapPlace> look_at_map(
