@@ -41,6 +41,10 @@ std::vector<int> read_party_levels(Logger& logger, const ImageViewRGB32& screen)
 //  in two pictures in a row.
 std::optional<int> lead_level(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
 
+//  How many Pokemon are in the party, without eggs. Starts and ends in the overworld. Nothing if three
+//  pictures in a row do not say the same.
+std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
+
 
 //  One picture of the list in the bag.
 struct BagList{

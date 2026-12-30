@@ -12,6 +12,8 @@
  *    - From level 19 at the second place: 52 knock-outs in 36 minutes, of which it walked only 16.
  *      Most rounds were over after one to three knock-outs, since the HP was low. What came out of
  *      that (StoryTrainingLowHp) is tried in a made-up game only.
+ *    - Up to level 27 there in 2 hours and 43 minutes, and from 28 to 30 at the third place in 1 hour.
+ *  Catching for the party is tried in a made-up game only.
  *
  */
 
@@ -76,6 +78,12 @@ const std::vector<StoryTrainingPlace>& story_training_places();
 //  The one where the story is at the start of this checkpoint. Null if there is none.
 const StoryTrainingPlace* story_training_place(size_t checkpoint);
 
+//  Nobody gets into a base of Team Star with fewer Pokemon that can battle.
+const size_t TEAM_STAR_PARTY = 3;
+//  Where to catch them, if the story goes from a Pokemon Center to a base at the start of this
+//  checkpoint. Null for all others.
+const StoryTrainingPlace* story_catching_place(size_t checkpoint);
+
 
 struct StoryTrainingSettings{
     //  Below this part of the HP a round ends sooner, and then it heals.
@@ -110,6 +118,12 @@ struct StoryTrainingSettings{
     uint16_t shiny_ball_limit = 30;
     //  For the message about a shiny.
     EventNotificationOption* notif_status_update = nullptr;
+
+    //  For catch_for_party(): what to throw, how often in one battle before it runs away, and after
+    //  how many rounds in a row without a catch it stops.
+    std::string catch_ball = "poke-ball";
+    uint16_t balls_per_battle = 6;
+    size_t rounds_without_catch = 20;
 
     //  The levels at which the first Pokemon evolves. Near them the rounds are battles of its own.
     std::vector<int> evolves_at;
@@ -298,6 +312,22 @@ void train_lead_to_level(
     const std::function<std::optional<int>()>& read_level,
     const StoryTrainingPlace& place,
     const StoryTrainingSettings& settings = StoryTrainingSettings()
+);
+
+//  Catches wild Pokemon around this place until `read_party_size` gives `wanted`. `party`: how many
+//  there are now. It walks and battles as the training does where it evolves, but throws balls. It
+//  starts and ends as the training does, healed and saved, and saves after each catch.
+//
+//  Throws a FatalProgramException if you have to do it yourself: without balls for example. The
+//  player stands at the Pokemon Center then. After an OperationFailedException another try from the
+//  last save can help, it has the balls again.
+void catch_for_party(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    AutoStoryStats& stats,
+    size_t party, size_t wanted,
+    const std::function<std::optional<size_t>()>& read_party_size,
+    const StoryTrainingPlace& place,
+    const StoryTrainingSettings& settings
 );
 
 
