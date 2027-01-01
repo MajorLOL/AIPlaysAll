@@ -130,7 +130,7 @@ void AudioSpectrumHolder::clear(){
 //        cout << "AudioSpectrumHolder::clear()" << endl;
     }
 
-    m_listeners.run_method(&Listener::state_changed);
+    m_listeners.run_method(&Listener::history_cleared);
 }
 
 //void AudioSpectrumHolder::reset(){}
