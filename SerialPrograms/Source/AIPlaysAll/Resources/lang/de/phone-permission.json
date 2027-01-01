@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: die Meldung, dass das Handy diesen Computer noch nicht zulässt, in dieser Sprache.",
+ "Look at your phone": "Schau auf dein Handy",
+ "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick 'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on.": "Entsperre das Handy und schau auf den Bildschirm. Nach einem Neustart dieses Computers kann es erneut um deine Erlaubnis bitten: Tippe auf Zulassen und setze den Haken bei 'Von diesem Computer immer zulassen', falls er da ist. Fragt es nichts? Ziehe das Handy ab, stecke es wieder ein und prüfe, ob USB-Debugging an ist.",
+ "Then press Start again.": "Drücke danach erneut auf Start.",
+ "Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.": "Startet von selbst, sobald das Handy diesen Computer zulässt. Schließe diese Meldung, um das zu verhindern.",
+ "The phone is there. Starts by itself in %1 s. Close this message to prevent it.": "Das Handy ist da. Startet von selbst in %1 s. Schließe diese Meldung, um das zu verhindern."
+}

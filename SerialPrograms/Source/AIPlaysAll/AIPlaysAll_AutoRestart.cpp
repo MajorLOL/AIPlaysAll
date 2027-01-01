@@ -179,6 +179,14 @@ void restart_started(){
     s.open = false;
 }
 
+void forget_restarts(){
+    State& s = state();
+    std::lock_guard<std::mutex> lg(s.lock);
+    s.rules = RestartRules();
+    s.pending = false;
+    s.open = false;
+}
+
 
 }
 }

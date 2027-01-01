@@ -403,11 +403,20 @@ bool set_mobile_token(const QString& token, QString& error);
 //  14, 1080 x 2400.") or why not, in plain words. True when it works. Does
 //  not touch the phone.
 //  What to do about an error of the agent or the connection, in plain words, one step a line (empty: nothing to say).
-QString mobile_advice(const QString& error);
+//  "plugged_in": the phone is on this computer, also when adb does not see it (phone_plugged_in()).
+QString mobile_advice(const QString& error, bool plugged_in = false);
 //  Is this the error of a phone that is there, but whose Android takes no touches from a computer?
 bool phone_refuses_touches(const QString& error);
 //  What went wrong, in one line of plain words, without adb's own talk.
-QString mobile_problem(const QString& error);
+QString mobile_problem(const QString& error, bool plugged_in = false);
+//  A program cannot start because the phone does not let this computer in (yet), which only a person can change, on the
+//  phone: what to tell them, not an error (MajorLOL, 31 December 2026: after a restart of the computer the phone waited for
+//  their permission, and the page showed adb's own words and a test log). Empty: "error" is another one.
+//  It ends with what to do: phone_permission_advice().
+QString phone_permission_text(const QString& error, bool plugged_in);
+QString phone_permission_advice();
+//  Is this what phone_permission_text() gave (also on one line)?
+bool phone_waits_for_person(const QString& text);
 //  The phone is always the one on this computer's USB: "host" and "port" are not used, "found" is not filled in.
 bool check_mobile(const QString& host, int port, const QString& token, QString& message, QString* found = nullptr);
 

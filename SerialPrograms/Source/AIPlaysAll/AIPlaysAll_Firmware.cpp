@@ -815,6 +815,13 @@ bool is_phone_port(const PortInfo& port){
         return false;
     }
 }
+bool phone_plugged_in(){
+    if (keep_off_devices()){
+        return false;
+    }
+    const std::vector<PortInfo> ports = find_ports();
+    return std::any_of(ports.begin(), ports.end(), is_phone_port);
+}
 PortUser phone_port_user(const std::vector<InstanceInfo>& installations){
     PortUser user;
     const QString me = QString::fromStdString(current_instance());

@@ -30,6 +30,7 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PcAlert.h"
 #include "AIPlaysAll_ShortSounds.h"
 
@@ -58,6 +59,12 @@ Alert alert_of(const std::string& title, const Fields& fields, const std::vector
         alert.kind = Kind::FAILED;
         if (alert.title.startsWith("Program Stopped", Qt::CaseInsensitive)){
             alert.title = tr_ui("The program stopped by an error");
+        }
+        //  A phone that waits for its owner is no error.
+        for (const std::pair<std::string, std::string>& field : fields){
+            if (phone_waits_for_person(QString::fromStdString(field.second))){
+                alert.title = tr_ui("Look at your phone");
+            }
         }
     }else if (alert.title.compare("Program Finished", Qt::CaseInsensitive) == 0){
         alert.kind = Kind::FINISHED;
@@ -500,6 +507,10 @@ public:
         check(alert_of("Program Finished", {{"Message:", ""}}, {"Notifs"}).kind == Kind::FINISHED, "a program that is done");
         check(alert_of("Program Stopped (Fatal Error)", {}, {"Notifs"}).kind == Kind::FAILED, "an error");
         check(alert_of("FireRed stopped by an error", {}, {"Programs"}).kind == Kind::FAILED, "an error of a story program");
+        check(
+            alert_of("Program Stopped (Fatal Error)", {{"Message:", phone_permission_text("adb: device unauthorized.", true).toStdString()}}, {"Notifs"}).title == tr_ui("Look at your phone"),
+            "a phone that waits for its owner"
+        );
         const Alert full = alert_of("The storage is full", {{"What to do:", "Search `age0`:\n" + std::string(400, 'x')}, {"A:", "1"}, {"B:", "2"}}, {"Stuck"});
         check(full.kind == Kind::ATTENTION && full.title == "The storage is full", "a program that needs the person");
         check(full.text.startsWith("What to do: Search age0:\nxxx") && full.text.count('\n') == 2 && full.text.size() < 200, "no more than fits");

@@ -1820,6 +1820,18 @@ int checkup_tests(QStringList& report){
         "what went wrong, in plain words, without adb's own talk");
     check(mobile_problem("first line.\nsecond line") == "first line", "an error of several lines: its first");
     check(mobile_advice("adb: device unauthorized.").count('\n') == 3, "what to do: one step a line");
+    //  A Samsung that asks for permission again after a restart of the computer: adb finds no phone at all, but its cable is in.
+    const QString no_phone = "adb: adb.exe: no devices/emulators found";
+    check(mobile_problem(no_phone, true) == tr_ui("the phone has not allowed this computer yet") && mobile_problem(no_phone) == tr_ui("no phone is found on the USB of this computer"),
+        "no phone for adb, while its cable is in: it has to allow this computer");
+    check(mobile_advice(no_phone, true).startsWith(tr_ui("Unlock the phone and look at its screen.")), "then its owner looks at the phone first");
+    for (const QString& waits : {no_phone, QString("adb: device unauthorized.\nTry 'adb kill-server' if that seems wrong."), QString("adb: device still authorizing"), QString("adb: device offline")}){
+        const QString told = phone_permission_text(waits, true);
+        check(told.contains(phone_permission_advice()) && phone_waits_for_person(told) && phone_waits_for_person(told.simplified()) && !told.contains("adb"),
+            "what a program says about it, without adb's own words");
+    }
+    check(phone_permission_text("adb: more than one device/emulator", true).isEmpty() && phone_permission_text("the picture stopped", false).isEmpty() &&
+        !phone_waits_for_person(no_phone), "other errors stay errors");
     const QString refuses = "the phone refuses touches from this computer (java.lang.SecurityException: Injecting input events requires ... INJECT_EVENTS permission.)";
     check(mobile_problem(refuses) == tr_ui("the phone refuses touches from this computer") && mobile_advice(refuses).contains(
         tr_ui("Start the phone again, then press Test the connection again.")), "a phone that refuses touches: its Developer options");
