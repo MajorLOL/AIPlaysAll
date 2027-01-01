@@ -750,7 +750,12 @@ std::string story_field_move_described(const std::string& text){
     size_t best = std::string::npos;
     size_t next = std::string::npos;
     for (const FieldMove& x : moves){
+        //  At most one letter in three wrong. (Of any other, not as the next
+        //  nearest either: the seven letters of "Share HP" are never far away.)
         const size_t wrong = letters_wrong(letters, x.letters);
+        if (wrong * 3 > std::char_traits<char>::length(x.letters)){
+            continue;
+        }
         if (wrong < best){
             next = best;
             best = wrong;
@@ -759,8 +764,8 @@ std::string story_field_move_described(const std::string& text){
             next = std::min(next, wrong);
         }
     }
-    //  At most one letter in three wrong, and clearly nearer than any other.
-    if (found == nullptr || best * 3 > std::char_traits<char>::length(found->letters) || best + 2 > next){
+    //  Clearly nearer than any other.
+    if (found == nullptr || best + 2 > next){
         return "";
     }
     return found->move;

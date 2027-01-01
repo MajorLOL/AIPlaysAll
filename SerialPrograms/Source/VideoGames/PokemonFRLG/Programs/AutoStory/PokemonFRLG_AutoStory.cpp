@@ -892,10 +892,11 @@ bool daycare_segment(const StoryScript& script, const StorySegment& segment){
 }
 
 //  A segment that needs the party's sixth place: for a Pokemon of the PC that
-//  is trained or traded, or for an egg.
+//  is trained, traded or given a stone, or for an egg.
 bool sixth_place_segment(const StoryScript& script, const StorySegment& segment){
     return segment_has(script, segment, StepType::LEVEL_OUT) ||
         segment_has(script, segment, StepType::BOX_OUT) ||
+        segment_has(script, segment, StepType::STONES) ||
         segment_has(script, segment, StepType::EGG_ROOM);
 }
 //  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the one that flies
@@ -904,6 +905,27 @@ bool sixth_place_segment(const StoryScript& script, const StorySegment& segment)
 //  a save: some 80 segments of 80 seconds in the run of 30 December 2026.
 bool no_sixth_place(const StoryRuntime& rt, const StoryScript& script, const StorySegment& segment){
     return rt.team.size() >= 6 && sixth_place_segment(script, segment);
+}
+//  The same for anything that the segment gets: the trip to the Day Care needs
+//  two places, and the vitamins of C20_79B are for the egg of the segment after
+//  it, which the POKeDEX table is asked the same species for.
+bool no_party_room(const StoryRuntime& rt, const StoryScript& script, const StorySegment& segment){
+    if (daycare_segment(script, segment)){
+        return !story_daycare_room(rt).fits;
+    }
+    if (no_sixth_place(rt, script, segment)){
+        return true;
+    }
+    const size_t next = (size_t)(&segment - script.segments) + 1;
+    if (!segment_has(script, segment, StepType::BUY) || next >= script.segment_count ||
+        !daycare_segment(script, script.segments[next])
+    ){
+        return false;
+    }
+    const StoryStep& check = script.step(segment, 0);
+    const StoryStep& check_next = script.step(script.segments[next], 0);
+    return check.type == StepType::SKIP_IF_OWNED && check_next.type == StepType::SKIP_IF_OWNED &&
+        std::string(check.text) == check_next.text && !story_daycare_room(rt).fits;
 }
 
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
@@ -2460,6 +2482,14 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
+            }else if (i == 0 && no_party_room(rt, script, segment)){
+                env.log(
+                    label + ": the POKeDEX table has no " + slug + " yet, but the two parents of the next segment have "
+                    "no room in the party: nothing is bought for it. The next " + std::to_string(step.p0) +
+                    " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
             }else{
                 env.log(
                     label + ": the POKeDEX table has " + (other_game ? "" : "no ") + slug +
@@ -2567,6 +2597,16 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip - 1;
+            }else if (i == 0 && no_sixth_place(rt, script, segment)){
+                //  Before anything is bought or fetched: story_stones() would
+                //  find it at the PC.
+                env.log(
+                    label + ": " + std::to_string(targets.size()) + " of the boxes can evolve with a stone (" +
+                    AutoStoryBoxes::stone_targets_text(targets) + "). But all six of the party are of the team: there "
+                    "is no room in it for one of these. The next " + std::to_string(skip) + " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += skip;
             }else{
                 env.log(
                     label + ": " + std::to_string(targets.size()) + " of the boxes can evolve with " +
@@ -3525,7 +3565,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 start_is_save = true;
             }else if (
                 (segment != START_SEGMENT.current_value() || step != (int)(uint16_t)START_STEP) &&
-                m_refused_segment == START_SEGMENT.current_value() && m_refused_step == (int)(uint16_t)START_STEP
+                m_refused_segment == START_SEGMENT.current_value() && m_refused_step == (int)(uint16_t)START_STEP &&
+                m_refused_save == text
             ){
                 //  The start was set to the program's save when it refused this
                 //  one: it has been chosen again by hand since. (30 December
@@ -3551,6 +3592,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  from there.
                 m_refused_segment = START_SEGMENT.current_value();
                 m_refused_step = (uint16_t)START_STEP;
+                m_refused_save = text;
                 START_SEGMENT.set_value(segment);
                 START_STEP.set((uint16_t)step);
                 const std::string save =
@@ -3573,7 +3615,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
 
-    m_refused_step = 0;
+    //  (Not after a start that was chosen again: when that run stops before its
+    //  first save, the next press of Start goes there as well.)
+    if (new_game || start_is_save){
+        m_refused_step = 0;
+    }
 
     //  The birds this game caught early (StoryRuntime::birds_caught_early): only
     //  from the program's own save, also with the check of the start turned off.
@@ -6001,15 +6047,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         std::string missing;
         std::string missing_no_room;
         size_t missing_count = 0;
-        //  What a segment brings that has no room in the party (no_sixth_place()).
+        //  What only segments bring that have no room in the party for it.
         std::set<std::string> no_room;
+        std::set<std::string> with_room;
         for (size_t s = 0; s < script.segment_count; s++){
             const StoryStep& check = script.step(script.segments[s], 0);
-            if (check.type == StepType::SKIP_IF_OWNED && (no_sixth_place(rt, script, script.segments[s]) ||
-                (daycare_segment(script, script.segments[s]) && !story_daycare_room(rt).fits))
-            ){
-                no_room.insert(check.text);
+            if (check.type == StepType::SKIP_IF_OWNED && !story_other_fossil(check, rt.fossil)){
+                (no_party_room(rt, script, script.segments[s]) ? no_room : with_room).insert(check.text);
             }
+        }
+        for (const std::string& slug : with_room){
+            no_room.erase(slug);
         }
         if (rt.collection != nullptr){
             for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){

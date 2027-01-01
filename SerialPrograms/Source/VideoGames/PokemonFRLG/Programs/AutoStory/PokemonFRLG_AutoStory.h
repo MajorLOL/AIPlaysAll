@@ -160,9 +160,11 @@ private:
 
 private:
     //  The start that CONTINUE_FROM_SAVE refused last (step 0: none since the
-    //  last run that began): chosen again by hand, it is meant.
+    //  last run from the program's own save), and what the file of that save
+    //  said: chosen again by hand, it is meant, until the program saves again.
     size_t m_refused_segment = 0;
     int m_refused_step = 0;
+    std::string m_refused_save;
 };
 
 
