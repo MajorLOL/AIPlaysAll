@@ -452,13 +452,35 @@ bool Memory::safari_battle(){
 bool Memory::window_open(){
     return read8(m_at.hWY) < 0x90;
 }
+//  The first bytes of the header in the memory are those of the map that the
+//  game says it is on. While the screen goes dark after a door they are still
+//  the ones of the map before.
+bool Memory::map_loaded(){
+    const CartridgePlaces& places = cartridge_places(edition());
+    const uint8_t number = map();
+    if (number >= Maps::COUNT){
+        return true;
+    }
+    const std::vector<uint8_t> pointer = rom(places.header_pointers_bank, (uint16_t)(places.header_pointers + 2 * number), 2);
+    const std::vector<uint8_t> banks = rom(places.header_banks_bank, (uint16_t)(places.header_banks + number), 1);
+    if (pointer.empty() || banks.empty()){
+        return true;
+    }
+    const std::vector<uint8_t> header = rom(banks[0], small16(pointer, 0), 5);
+    const std::vector<uint8_t> now = read(m_at.wCurMapTileset, 5);
+    const uint16_t blocks = small16(now, 3);
+    return header.empty() || (
+        (now[0] & 0x7f) == header[0] && now[1] == header[1] && now[2] == header[2] &&
+        (blocks == 0 || blocks == small16(header, 3))
+    );
+}
 bool Memory::free_to_walk(){
     return
         read8(m_at.wIsInBattle) == 0 && !window_open() &&
         //  (Down the Cycling Road the bicycle rolls by itself, always.)
         (read8(m_at.wWalkCounter) == 0 || map() == Maps::ROUTE_17) && read8(m_at.wSimulatedJoypadStatesIndex) == 0 &&
         read8(m_at.wJoyIgnore) == 0 && read8(m_at.wNPCMovementScriptPointerTableNum) == 0 &&
-        (read8(m_at.wStatusFlags5) & 0xa1) == 0 && (read8(m_at.wMovementFlags) & 0x40) == 0;
+        (read8(m_at.wStatusFlags5) & 0xa1) == 0 && (read8(m_at.wMovementFlags) & 0x40) == 0 && map_loaded();
 }
 
 Screen Memory::screen(){
@@ -560,6 +582,11 @@ Menu Memory::menu(){
         return ret;
     }
 
+    //  Some lists stay on the screen, with their cursor, while a text goes on
+    //  after the choice: a text that waits for a button, or what came of a drink.
+    if (battle() == 0 && now.waits_for_button()){
+        return ret;
+    }
     ret.kind = Menu::Kind::PLAIN;
     for (int c = 0; c <= last && y + c * step < Screen::HEIGHT; c++){
         int width = 0;
@@ -571,6 +598,13 @@ Menu Memory::menu(){
             width++;
         }
         ret.entries.push_back(now.text(x + 1, y + c * step, width));
+    }
+    const std::string first = ret.entries.empty() ? "" : short_form(ret.entries[0]);
+    if (x == 1 && (first == "freshwater" || first == "sodapop" || first == "lemonade")){
+        const std::string asked = short_form(now.text(1, 14, 18) + now.text(1, 16, 18));
+        if (asked.find("menu") == std::string::npos && asked.find("drink") == std::string::npos){
+            return Menu();
+        }
     }
     return ret;
 }
@@ -860,12 +894,20 @@ bool way_through(const MapData& map, Tile place, bool& by_itself, Step& step){
             map.number == Maps::ROCKET_HIDEOUT_B1F || map.number == Maps::ROCKET_HIDEOUT_B2F ||
             map.number == Maps::ROCKET_HIDEOUT_B4F || map.number == Maps::ROCK_TUNNEL_1F
         );
-    for (const Step way : {Step::DOWN, Step::UP, Step::LEFT, Step::RIGHT}){
-        const Tile ahead = next_tile(place, way);
-        const uint8_t tile = map.tile(ahead);
-        if (looks_ahead ? (is_way_out(way, tile) || (map.number == Maps::SS_ANNE_BOW && tile == 0x15)) : !map.inside(ahead)){
-            step = way;
-            return true;
+    //  Where the next place can be walked on, the player only walks there: first
+    //  the ways on which something stops him (the entrance of the S.S. Anne).
+    for (const bool stops : {true, false}){
+        for (const Step way : {Step::DOWN, Step::UP, Step::LEFT, Step::RIGHT}){
+            const Tile ahead = next_tile(place, way);
+            const uint8_t tile = map.tile(ahead);
+            const Ground ground = map.inside(ahead) ? map.ground(ahead) : Ground::WALL;
+            if ((ground != Ground::FLOOR && ground != Ground::GRASS) != stops){
+                continue;
+            }
+            if (looks_ahead ? (is_way_out(way, tile) || (map.number == Maps::SS_ANNE_BOW && tile == 0x15)) : !map.inside(ahead)){
+                step = way;
+                return true;
+            }
         }
     }
     return false;
@@ -942,6 +984,24 @@ std::unique_ptr<MapData> World::read_map(uint8_t number){
     const uint16_t shapes = small16(shape, 1);
     const int across = ret->width + 2 * MapData::BORDER;
     ret->tiles.assign((size_t)across * (size_t)(ret->height + 2 * MapData::BORDER), 0xff);
+    //  Around the map stands the same block again and again. Some ways out only
+    //  work when it is in front of the player (the entrance of the S.S. Anne).
+    const std::vector<uint8_t> around = m_memory.rom(bank, small16(header, at), 1);
+    for (size_t c = 0; c < 4 && !around.empty(); c++){
+        const std::vector<uint8_t> tile = m_memory.rom(shape[0], (uint16_t)(shapes + around[0] * 16 + (c / 2 * 2 + 1) * 4 + c % 2 * 2), 1);
+        if (tile.empty()){
+            break;
+        }
+        for (size_t spot = 0; spot < ret->tiles.size(); spot++){
+            const size_t x = spot % (size_t)across;
+            const size_t y = spot / (size_t)across;
+            //  (The border begins an even number of steps outside.)
+            const bool same = (x + MapData::BORDER) % 2 == c % 2 && (y + MapData::BORDER) % 2 == c / 2;
+            if (same){
+                ret->tiles[spot] = tile[0];
+            }
+        }
+    }
     for (int y = 0; y < ret->height; y++){
         for (int x = 0; x < ret->width; x++){
             const uint8_t block = blocks[(size_t)(y / 2 * blocks_wide + x / 2)];
@@ -1046,6 +1106,32 @@ void World::update(){
             }
         }
     }
+    remember_doors();
+}
+void World::remember_doors(){
+    if (!m_live.live || m_live.tiles == m_compared || !knows_the_world() || !m_memory.map_loaded()){
+        return;
+    }
+    const std::map<uint8_t, std::unique_ptr<MapData>>::iterator found = m_maps.find(m_live.number);
+    const std::unique_ptr<MapData>& kept = found != m_maps.end() ? found->second : m_maps.emplace(m_live.number, read_map(m_live.number)).first->second;
+    if (!kept || kept->tiles.size() != m_live.tiles.size()){
+        return;
+    }
+    m_compared = m_live.tiles;
+    std::map<int, bool>& closed = m_closed[m_live.number];
+    closed.clear();
+    for (int y = 0; y < m_live.height; y++){
+        for (int x = 0; x < m_live.width; x++){
+            const Tile place{x, y};
+            const Ground now = m_live.ground(place);
+            if ((now == Ground::WALL || now == Ground::LOCKED) && kept->ground(place) == Ground::FLOOR){
+                closed[y * 256 + x] = now == Ground::LOCKED;
+            }
+        }
+    }
+    if (closed.empty()){
+        m_closed.erase(m_live.number);
+    }
 }
 bool World::lead_where(const MapData& map, const Exit& exit, uint8_t& number) const{
     number = exit.map;
@@ -1094,7 +1180,24 @@ Route World::find(
     const std::vector<Tile>& blocked, bool people_move, bool through_walls,
     const std::function<bool(const MapData&, Tile)>& is_there
 ){
+    //  What was closed may be open now: so without it when there is no way.
+    bool remember = !through_walls && !m_closed.empty();
+    if (remember){
+        const Route ret = search(from, surfing, abilities, blocked, people_move, through_walls, remember, is_there);
+        if (ret.found || !remember){
+            return ret;
+        }
+        remember = false;
+    }
+    return search(from, surfing, abilities, blocked, people_move, through_walls, remember, is_there);
+}
+Route World::search(
+    Tile from, bool surfing, const Abilities& abilities,
+    const std::vector<Tile>& blocked, bool people_move, bool through_walls, bool& remember,
+    const std::function<bool(const MapData&, Tile)>& is_there
+){
     Route ret;
+    bool in_the_way = false;
     struct Entry{
         double cost;
         uint32_t key;
@@ -1120,7 +1223,9 @@ Route World::find(
     uint32_t end = 0;
 
     const auto add = [&](uint32_t key, const Node& node, const Hop& hop, double cost, bool walled){
-        const uint32_t to = key_of(hop.map, hop.to);
+        //  Who comes out on a teleporter pad can walk on from it; who walks onto
+        //  it is carried off. So these are two places (Silph Co.'s CARD KEY).
+        const uint32_t to = key_of(hop.map, hop.to) + (hop.way == Way::EXIT ? 0x1000000 : 0);
         double total = node.cost + cost;
         if (!node.first && node.hop.step != hop.step){
             //  Of two ways that are as long, the one with fewer turns.
@@ -1175,7 +1280,7 @@ Route World::find(
                 if (exit->number < other.exits.size()){
                     hop.to = other.exits[exit->number].at;
                 }
-                if (other.width == 0 || exit->number < other.exits.size()){
+                if (!m_stay && (other.width == 0 || exit->number < other.exits.size())){
                     add(entry.key, node, hop, 3, false);
                 }
                 if (by_itself && !node.first && node.hop.way != Way::EXIT){
@@ -1195,7 +1300,7 @@ Route World::find(
             hop.step = step;
             if (!now.inside(to)){
                 const Connection& side = now.connections[(size_t)step];
-                if (!side.there){
+                if (!side.there || m_stay){
                     continue;
                 }
                 const bool upright = step == Step::UP || step == Step::DOWN;
@@ -1270,6 +1375,20 @@ Route World::find(
             if (target->live && std::find(blocked.begin(), blocked.end(), hop.to) != blocked.end()){
                 continue;
             }
+            //  Nobody walks over a hole; into one only when that is what is wanted.
+            if (is_hole(target->number, hop.to) && !is_there(*target, hop.to)){
+                continue;
+            }
+            if (remember && !target->live){
+                const std::map<uint8_t, std::map<int, bool>>::const_iterator doors = m_closed.find(target->number);
+                if (doors != m_closed.end()){
+                    const std::map<int, bool>::const_iterator door = doors->second.find(hop.to.y * 256 + hop.to.x);
+                    if (door != doors->second.end() && !(door->second && abilities.card_key)){
+                        in_the_way = true;
+                        closed = true;
+                    }
+                }
+            }
             switch (target->number){
             case Maps::ROUTE_5_GATE:
             case Maps::ROUTE_6_GATE:
@@ -1304,6 +1423,7 @@ Route World::find(
         }
     }
 
+    remember = in_the_way;
     if (ret.found){
         for (uint32_t key = end; key != start; key = nodes[key].from){
             ret.hops.push_back(nodes[key].hop);
@@ -2044,15 +2164,13 @@ PlayResult RedBlueYellowExpert::run(const PlayCall& call, PlayConsole& console){
 }
 
 
-std::unique_ptr<GameExpert> make_red_blue_yellow_expert(GameBus& bus, const CartridgeHeader& header){
-    using namespace RedBlueYellow;
+bool RedBlueYellow::find_edition(GameBus& bus, const CartridgeHeader& header, Edition& edition){
     if (!header.game_boy || header.destination == 0){
-        return nullptr;
+        return false;
     }
     const auto begins = [&](const char* title){
         return header.title.compare(0, std::string(title).size(), title) == 0;
     };
-    Edition edition = Edition::RED;
     if (begins("POKEMON RED")){
         edition = Edition::RED;
     }else if (begins("POKEMON BLUE")){
@@ -2060,7 +2178,7 @@ std::unique_ptr<GameExpert> make_red_blue_yellow_expert(GameBus& bus, const Cart
     }else if (begins("POKEMON YEL")){
         edition = Edition::YELLOW;
     }else{
-        return nullptr;
+        return false;
     }
     //  The French, German, Italian and Spanish editions have the same titles,
     //  but other addresses: two places of the program tell them apart.
@@ -2070,10 +2188,15 @@ std::unique_ptr<GameExpert> make_red_blue_yellow_expert(GameBus& bus, const Cart
     };
     const auto low = [](uint16_t value){ return (uint8_t)(value & 0xff); };
     const auto high = [](uint16_t value){ return (uint8_t)(value >> 8); };
-    if (
-        !is(places.loop, {0xcd, low(places.frame), high(places.frame)}) ||
-        !is(places.menu_input, {0xaf, 0xea, low(places.shaking), high(places.shaking)})
-    ){
+    return
+        is(places.loop, {0xcd, low(places.frame), high(places.frame)}) &&
+        is(places.menu_input, {0xaf, 0xea, low(places.shaking), high(places.shaking)});
+}
+
+std::unique_ptr<GameExpert> make_red_blue_yellow_expert(GameBus& bus, const CartridgeHeader& header){
+    using namespace RedBlueYellow;
+    Edition edition = Edition::RED;
+    if (!find_edition(bus, header, edition)){
         return nullptr;
     }
     return std::make_unique<RedBlueYellowExpert>(bus, edition);

@@ -1092,3 +1092,8 @@ if(PA_PYTHON_BINDINGS)
     # Python bindings (GUI-free) from subdirectory
     include(Source/PythonBindings/PythonBindings.cmake)
 endif()
+
+if(AIPLAYSALL_GB_PLAY)
+    # AIPlaysAll: plays the Game Boy stories on a model of the games (Tools/GBStoryGen/README.md)
+    include(Tools/GBStoryGen/Model/GbPlay.cmake)
+endif()

@@ -36,6 +36,7 @@
 #include "ComputerPrograms/ComputerProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll_Discord.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PhoneView.h"
@@ -942,6 +943,12 @@ private:
         //  The agent must be one that knows the kinds of a tap and the app (0.2.0 and later).
         MobileInfo info;
         if (!agent.info(info, &error)){
+            //  The phone did not let this computer in: that is for the person, and adb's own words are for the log.
+            const QString ask = PhoneUsb::is_usb(address) ? phone_permission_text(error, phone_plugged_in()) : QString();
+            if (!ask.isEmpty()){
+                env.log("The phone on this computer's USB (" + where + "): " + error.toStdString());
+                throw UserSetupError(env.logger(), ask.toStdString());
+            }
             throw UserSetupError(
                 env.logger(),
                 (PhoneUsb::is_usb(address) ? "Cannot reach the phone on this computer's USB (" + where + "): " : "Cannot reach the agent at " + where + ": ") +

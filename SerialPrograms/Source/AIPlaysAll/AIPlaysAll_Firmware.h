@@ -288,6 +288,10 @@ PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& i
 //  claim on it: the installation that uses the phone says so in its status
 //  (MajorLOL, 22 December 2026: COM6 did not say that installation 1 used it).
 bool is_phone_port(const PortInfo& port);
+//  A phone is plugged into this computer: its COM port is there, also when adb
+//  does not see it because the phone did not let this computer in. (False says
+//  nothing: most phones of other makers than Samsung have no such port.)
+bool phone_plugged_in();
 PortUser phone_port_user(const std::vector<InstanceInfo>& installations);
 //  Either of the two, by what is on the port.
 PortUser port_user(const PortInfo& port, const std::vector<InstanceInfo>& installations);
