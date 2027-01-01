@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <set>
 #include <utility>
 #include "ClaudePlays_RedBlueYellow.h"
@@ -160,7 +161,11 @@ Routines::Now Routines::read_on(int frames){
         note_page(now);
         if (menu.kind != Menu::Kind::NONE){
             still = same ? still + 4 : 0;
-            if (still >= 8){
+            //  A list that was answered may stay on the screen with its cursor
+            //  while the text goes on (the fossils of Cinnabar): then the arrow of
+            //  the text only blinks.
+            const bool answered = menu.kind == Menu::Kind::PLAIN && menu.entries == m_answered && now.has_text_box();
+            if (still >= (answered ? 60 : 8)){
                 const bool fights = menu.kind == Menu::Kind::BATTLE || menu.kind == Menu::Kind::SAFARI;
                 return fights ? Now::BATTLE : Now::MENU;
             }
@@ -196,9 +201,10 @@ bool Routines::press_and_see(const std::string& button){
     const Screen before = m_memory.screen();
     const uint8_t window = m_memory.read8(m_memory.at().hWY);
     press(button, 4, 8);
+    //  A vending machine rumbles for two seconds before anything is written.
     return wait_until([&]{
         return m_memory.screen().tiles != before.tiles || m_memory.read8(m_memory.at().hWY) != window;
-    }, 60);
+    }, button == "A" ? 150 : 60);
 }
 
 bool Routines::move_cursor(int entry){
@@ -228,7 +234,11 @@ bool Routines::move_cursor(int entry){
     return false;
 }
 bool Routines::pick(int entry){
-    return move_cursor(entry) && press_and_see("A");
+    if (!move_cursor(entry)){
+        return false;
+    }
+    m_answered = m_memory.menu().entries;
+    return press_and_see("A");
 }
 bool Routines::pick(const std::string& word){
     const int entry = m_memory.menu().find(word);
@@ -369,6 +379,10 @@ bool Routines::battle_on_the_way(){
 Routines::Arrival Routines::go(const Goal& goal){
     std::vector<Tile> blocked;
     int without_progress = 0;
+    //  Where he came onto a map, and how many times: doors that are open in the
+    //  game's own map and closed now can send him to and fro.
+    std::map<std::pair<uint8_t, std::pair<int, int>>, int> arrivals;
+    int last_map = -1;
     while (!out_of_time()){
         m_memory.fresh();
         if (!wait_free(16)){
@@ -397,6 +411,11 @@ Routines::Arrival Routines::go(const Goal& goal){
         const Tile from = m_memory.player();
         const uint8_t map = m_memory.map();
         const bool surfing = m_memory.surfing();
+        if (last_map >= 0 && last_map != map && ++arrivals[{map, {from.x, from.y}}] >= 4){
+            m_why = " The way there goes round in circles: something on it is closed.";
+            return Arrival::NO_WAY;
+        }
+        last_map = map;
         const Abilities able = abilities();
         Route route = m_world.find(from, surfing, able, blocked, false, false, goal);
         if (!route.found && !blocked.empty()){
@@ -418,8 +437,15 @@ Routines::Arrival Routines::go(const Goal& goal){
         if (route.hops.empty()){
             return Arrival::THERE;
         }
+        const bool stays = std::all_of(route.hops.begin(), route.hops.end(), [&](const Hop& hop){ return hop.map == map; });
         take_hops(route, blocked);
         m_memory.fresh();
+        if (stays && m_memory.battle() == 0 && m_memory.map() != map){
+            //  A hole in the floor, a trap door: that may be what was wanted.
+            wait_free(300);
+            m_why = "the way over " + place_words(route.hops.back().to) + " ended on another map";
+            return Arrival::STOPPED;
+        }
         if (m_memory.map() == map && m_memory.player() == from && m_memory.surfing() == surfing){
             without_progress++;
             if (without_progress >= 8 && m_memory.free_to_walk()){
@@ -558,11 +584,16 @@ bool Routines::take_hops(const Route& route, std::vector<Tile>& blocked){
 }
 
 Routines::Arrival Routines::go_to_face(const std::function<Tile()>& place, bool from_below){
+    //  The way may lead over other maps and back: it stays on this one.
+    const uint8_t number = m_memory.map();
+    Tile last{-100, -100};
     for (int c = 0; c < 4; c++){
         const Arrival arrival = go([&](const MapData& map, Tile here){
+            if (m_memory.map() == number){
+                last = place();
+            }
             Step step = Step::UP;
-            const Tile thing = place();
-            return map.live && here != thing && World::can_face(map, here, thing, step) && (!from_below || step == Step::UP);
+            return map.number == number && here != last && World::can_face(map, here, last, step) && (!from_below || step == Step::UP);
         });
         if (from_below && arrival == Arrival::NO_WAY){
             return go_to_face(place, false);
@@ -591,10 +622,33 @@ std::string Routines::place_now(){
     return map_name(m_memory.map()) + " " + place_words(m_memory.player());
 }
 
+Routines::Target Routines::target_by_number(const ToolInput& input){
+    using Kind = Target::Kind;
+    Target ret;
+    const int number = input.integer("map_number", 0, 0, 0xffff);
+    ret.maps = {(uint8_t)number};
+    ret.name = map_name((uint8_t)number);
+    ret.person = input.integer("person_number", 0, 0, 15);
+    if (ret.person > 0){
+        ret.kind = Kind::PERSON;
+        ret.name = "person " + to_string(ret.person) + " of " + ret.name;
+    }else if (input.has("x") && input.has("y")){
+        ret.kind = Kind::TILE;
+        ret.tile = Tile{input.integer("x", 0, 0, 255), input.integer("y", 0, 0, 255)};
+        ret.name = place_words(ret.tile) + " of " + ret.name;
+    }else{
+        ret.kind = Kind::MAP;
+    }
+    return ret;
+}
+
 Routines::Target Routines::find_target(const ToolInput& input, const std::string& key){
     using Kind = Target::Kind;
     Target ret;
     look();
+    if (input.has("map_number")){
+        return target_by_number(input);
+    }
     const MapData& map = m_world.live();
     if (input.has("x") && input.has("y")){
         ret.kind = Kind::TILE;
@@ -767,17 +821,35 @@ Routines::Target Routines::find_target(const ToolInput& input, const std::string
 
 Routines::Arrival Routines::go_to(const Target& target){
     using Kind = Target::Kind;
-    switch (target.kind){
-    case Kind::TILE:{
-        const uint8_t number = m_memory.map();
-        return go([&](const MapData& map, Tile here){ return map.number == number && here == target.tile; });
+    const uint8_t number = target.maps.empty() ? m_memory.map() : target.maps[0];
+    while ((target.kind == Kind::FACE || target.kind == Kind::PERSON) && m_memory.map() != number){
+        //  On another map: first to where it stands as the cartridge has it.
+        const Arrival arrival = go([&](const MapData& map, Tile here){
+            if (map.number != number){
+                return false;
+            }
+            Tile thing = target.tile;
+            for (const Person& person : map.people){
+                if (target.kind == Kind::PERSON && person.number == target.person){
+                    thing = person.at;
+                }
+            }
+            Step step = Step::UP;
+            return here != thing && World::can_face(map, here, thing, step);
+        });
+        if (arrival != Arrival::THERE){
+            return arrival;
+        }
+        m_memory.fresh();
     }
+    switch (target.kind){
+    case Kind::TILE:
+        return go([&](const MapData& map, Tile here){ return map.number == number && here == target.tile; });
     case Kind::FACE:
         //  (A switch or a machine on a wall only answers from below; a sign and a
         //  person from every side.)
         return go_to_face([&]{ return target.tile; }, short_form(target.name).compare(0, 4, "sign") != 0);
-    case Kind::PERSON:{
-        const uint8_t number = m_memory.map();
+    case Kind::PERSON:
         return go_to_face([&]{
             for (const Person& person : m_world.live().people){
                 if (person.number == target.person && !person.gone && m_world.live().number == number){
@@ -786,7 +858,6 @@ Routines::Arrival Routines::go_to(const Target& target){
             }
             return Tile{-100, -100};
         }, false);
-    }
     case Kind::MAP:
         return go([&](const MapData& map, Tile){
             return std::find(target.maps.begin(), target.maps.end(), map.number) != target.maps.end();
@@ -797,9 +868,7 @@ Routines::Arrival Routines::go_to(const Target& target){
         });
     case Kind::CENTER:
         return go([&](const MapData& map, Tile){
-            return std::any_of(map.people.begin(), map.people.end(), [&](const Person& person){
-                return short_form(person_name(m_memory.edition(), person.picture)) == "thenurse";
-            });
+            return is_center(map) && std::find(target.leave_out.begin(), target.leave_out.end(), map.number) == target.leave_out.end();
         });
     default:
         m_why = target.problem;
@@ -856,7 +925,7 @@ PlayResult Routines::talk(const ToolInput& input){
         return finish(now == Now::BATTLE ? "A battle has begun." : now == Now::BUSY ? "Something still runs: call talk again to read on." : "");
     }
     Tile thing = next_tile(m_memory.player(), m_memory.facing());
-    if (input.has("to") || (input.has("x") && input.has("y"))){
+    if (input.has("to") || input.has("map_number") || (input.has("x") && input.has("y"))){
         Target target = find_target(input, "to");
         if (target.kind == Target::Kind::TILE){
             target.kind = Target::Kind::FACE;
@@ -875,10 +944,16 @@ PlayResult Routines::talk(const ToolInput& input){
     }
     const size_t bag = m_memory.bag().size();
     for (int c = 0; c < 3; c++){
+        const std::string before = m_said;
+        const uint8_t map = m_memory.map();
         press("A", 5, 5);
         if (wait_until([&]{ return !m_memory.free_to_walk(); }, 30)){
             const Now now = read_on(MOST_FRAMES - std::min(MOST_FRAMES - 600, m_pad.frames()));
             look();
+            if (now == Now::FREE && m_said == before && m_memory.map() == map && c < 2){
+                //  That was only the end of a battle on the way.
+                continue;
+            }
             std::string text =
                 now == Now::BATTLE ? "A battle has begun." :
                 now == Now::BUSY ? "Something still runs: call talk again to read on." : "";
@@ -924,7 +999,7 @@ PlayResult Routines::choose(const ToolInput& input){
             bool good = false;
             if (menu.kind == Menu::Kind::QUANTITY){
                 const int count = std::atoi(entry.c_str());
-                good = count > 0 && set_quantity(count) && press_and_see("A");
+                good = count > 0 && answer_quantity(count);
             }else{
                 if (menu.find(entry) < 0){
                     return finish("\"" + entry + "\" is not in this menu." + (done.empty() ? done : " Done before: " + done + "."), true);
@@ -980,7 +1055,7 @@ bool plan_pushes(const MapData& map, Tile player, int number, Tile to, std::vect
             open.pop_front();
             for (const Step step : STEPS){
                 const Tile next = next_tile(here, step);
-                if (next == boulder || !open_to(next) || not_level(map.tileset, map.tile(here), map.tile(next), false)){
+                if (next == boulder || !open_to(next) || is_hole(map.number, next) || not_level(map.tileset, map.tile(here), map.tile(next), false)){
                     continue;
                 }
                 if (seen.insert({next.x, next.y}).second){
@@ -1012,7 +1087,8 @@ bool plan_pushes(const MapData& map, Tile player, int number, Tile to, std::vect
             const Tile next = next_tile(state.boulder, step);
             const Tile behind{2 * state.boulder.x - next.x, 2 * state.boulder.y - next.y};
             if (
-                places.count({behind.x, behind.y}) == 0 || !open_to(next) || (map.exit_at(next) != nullptr && next != to) ||
+                places.count({behind.x, behind.y}) == 0 || !open_to(next) ||
+                ((map.exit_at(next) != nullptr || is_hole(map.number, next)) && next != to) ||
                 not_level(map.tileset, map.tile(state.boulder), map.tile(next), false)
             ){
                 continue;
@@ -1102,6 +1178,13 @@ PlayResult Routines::push_boulder(const ToolInput& input){
         return finish("STRENGTH could not be used" + (m_why.empty() ? std::string(".") : ": " + m_why), true);
     }
     take_said();
+    struct Stay{
+        World& world;
+        explicit Stay(World& here) : world(here){ world.stay_here(true); }
+        ~Stay(){ world.stay_here(false); }
+        Stay(const Stay&) = delete;
+        Stay& operator=(const Stay&) = delete;
+    } stay(m_world);
     size_t done = 0;
     for (const Push& one : pushes){
         look();
@@ -1416,7 +1499,15 @@ bool Routines::fight_turn(const Orders& orders){
         return false;
     }
     const BattleBrain::Situation situation = m_memory.situation(to_catch);
-    const std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    if (to_catch){
+        //  Who throws the balls stays: with a switch as the best choice a ball is
+        //  better than the attack that comes after it.
+        choices.erase(
+            std::remove_if(choices.begin(), choices.end(), [](const BattleBrain::Choice& choice){ return choice.kind == Kind::SWITCH; }),
+            choices.end()
+        );
+    }
     if (to_catch && (ball == Items::MASTER_BALL || BattleBrain::time_for_a_ball(choices))){
         return take_item(ball, "");
     }
@@ -1595,6 +1686,22 @@ bool Routines::set_quantity(int count){
     return false;
 }
 
+//  The box with the number stays on the screen while the text of the next question
+//  runs, and that text may wait for a button of its own.
+bool Routines::answer_quantity(int count){
+    if (!set_quantity(count) || !press_and_see("A")){
+        return false;
+    }
+    for (int c = 0; c < 150 && m_memory.menu().kind == Menu::Kind::QUANTITY; c++){
+        if (m_memory.screen().waits_for_button()){
+            press("B");
+        }else{
+            wait(4);
+        }
+    }
+    return true;
+}
+
 Routines::Now Routines::learn(const std::string& forget){
     for (int c = 0; c < 12; c++){
         const Now now = read_on(1200);
@@ -1696,7 +1803,7 @@ bool Routines::toss(uint8_t item, int count){
         pick(item_name(item)) &&
         wait_until([&]{ return m_memory.menu().kind == Menu::Kind::PLAIN; }, 40) && pick("TOSS");
     if (good && wait_until([&]{ return m_memory.menu().kind == Menu::Kind::QUANTITY; }, 60)){
-        good = set_quantity(std::max(1, count)) && press_and_see("A") && read_on(600) == Now::MENU && pick("YES");
+        good = answer_quantity(std::max(1, count)) && read_on(600) == Now::MENU && pick("YES");
         read_on(600);
     }
     close_menus();
@@ -1813,7 +1920,7 @@ PlayResult Routines::shop(const ToolInput& input){
         problem += ".";
     }else if (!pick(item_name(item)) || !wait_until([&]{ return m_memory.menu().kind == Menu::Kind::QUANTITY; }, 90)){
         problem = "It could not be chosen.";
-    }else if (!set_quantity(count) || !press_and_see("A") || read_on(600) != Now::MENU || !pick("YES")){
+    }else if (!answer_quantity(count) || read_on(600) != Now::MENU || !pick("YES")){
         problem = "It could not be done.";
     }else{
         read_on(600);
@@ -1829,6 +1936,43 @@ PlayResult Routines::shop(const ToolInput& input){
     return finish((said.empty() ? "" : "The clerk said: \"" + said + "\" ") + (problem.empty() ? std::string("Nothing was traded.") : problem), true);
 }
 
+bool Routines::is_center(const MapData& map) const{
+    //  (The woman in Silph Co. heals only until its president is free.)
+    return map.number != Maps::SILPH_CO_9F && std::any_of(map.people.begin(), map.people.end(), [&](const Person& person){
+        return short_form(person_name(m_memory.edition(), person.picture)) == "thenurse";
+    });
+}
+std::vector<uint8_t> Routines::new_centers(){
+    look();
+    const Tile from = m_memory.player();
+    const bool surfing = m_memory.surfing();
+    const Abilities able = abilities();
+    const StoryState story = m_memory.story();
+    std::vector<uint8_t> ret;
+    size_t first = 0;
+    for (int c = 0; c < 4; c++){
+        const Route route = m_world.find(from, surfing, able, {}, false, false, [&](const MapData& map, Tile){
+            return is_center(map) && std::find(ret.begin(), ret.end(), map.number) == ret.end();
+        });
+        if (!route.found || route.hops.empty()){
+            break;
+        }
+        //  The map in front of its door.
+        const uint8_t center = route.hops.back().map;
+        uint8_t town = m_memory.map();
+        for (const Hop& hop : route.hops){
+            town = hop.map == center ? town : hop.map;
+        }
+        const bool is_new = town < Maps::FIRST_ROUTE && town != m_memory.map() && !story.town(town);
+        if (!is_new){
+            return first > 0 && first * 4 < route.hops.size() ? std::vector<uint8_t>() : ret;
+        }
+        first = first == 0 ? route.hops.size() : first;
+        ret.emplace_back(center);
+    }
+    return {};
+}
+
 PlayResult Routines::heal(const ToolInput& input){
     set_wild(input);
     if (!m_memory.in_game() || m_memory.battle() != 0){
@@ -1839,6 +1983,7 @@ PlayResult Routines::heal(const ToolInput& input){
     }
     Target target;
     target.kind = Target::Kind::CENTER;
+    target.leave_out = new_centers();
     const Arrival there = go_to(target);
     if (there != Arrival::THERE){
         return arrival_result(there, "the Pokemon Center");
@@ -1961,9 +2106,17 @@ PlayResult Routines::fly_to(const std::string& town){
         const Menu menu = m_memory.menu();
         const std::string name = menu.entries.empty() ? std::string() : menu.entries[0];
         if (holds(short_form(name), wanted)){
-            const uint8_t map = m_memory.map();
-            press("A", 5, 30);
-            wait_until([&]{ return m_memory.map() != map; }, 600, 10);
+            //  (Right after it opened, the map does not take a button yet.)
+            bool flies = false;
+            for (int press_number = 0; press_number < 4 && !flies; press_number++){
+                press("A", 5, 30);
+                flies = wait_until([&]{ return m_memory.menu().kind != Menu::Kind::FLY; }, 60, 10);
+            }
+            if (!flies){
+                close_menus();
+                return finish("The map for FLY does not take " + name + ".", true);
+            }
+            wait_until([&]{ return m_memory.free_to_walk(); }, 900, 10);
             wait_free(600);
             return finish("Flew to " + name + ". At " + place_now() + ".");
         }

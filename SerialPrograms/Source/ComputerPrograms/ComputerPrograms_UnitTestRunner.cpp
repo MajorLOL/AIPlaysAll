@@ -64,6 +64,7 @@
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_Gen2Memory.h"
 #include "AIPlaysAll/AIPlaysAll_Gen2Shiny.h"
+#include "AIPlaysAll/GameBoyStory/GameBoyStory_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
 #include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
@@ -307,6 +308,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
     AIPlaysAll::Gen2Memory::add_tests_Gen2Memory(ret);
     AIPlaysAll::add_tests_Gen2Shiny(ret);
+    AIPlaysAll::GameBoyStory::add_tests_GameBoyStory(ret);
     AIPlaysAll::add_tests_Gen3Wild(ret);
     AIPlaysAll::add_tests_HuntLog(ret);
     AIPlaysAll::add_tests_SaveBackup(ret);
