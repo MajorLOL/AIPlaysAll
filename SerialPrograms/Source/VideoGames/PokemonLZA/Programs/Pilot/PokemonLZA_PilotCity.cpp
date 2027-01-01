@@ -385,6 +385,9 @@ void PilotCityGame::start_scene(){
 }
 
 void PilotCityGame::next_scene(){
+    if (m_scenes.front().kind == PilotScene::ROOM){
+        m_longest_room = std::max(m_longest_room, m_time - m_scene_start);
+    }
     m_scenes.pop_front();
     m_selling = m_selling && !m_scenes.empty();
     start_scene();
@@ -540,6 +543,7 @@ void PilotCityGame::stick(double degrees, Milliseconds duration, Milliseconds re
     const double speed = m_options.speed / (running ? 1 : RUN_SPEEDUP);
     m_facing = std::fmod(m_camera + degrees + 720, 360);
     constexpr double STEP = 0.2;
+    bool camera_follows = true;
     if (m_scenes.empty()){
         for (double gone = 0; gone < seconds * speed; gone += STEP){
             const CityPoint next = moved(m_player, m_facing, STEP);
@@ -565,13 +569,15 @@ void PilotCityGame::stick(double degrees, Milliseconds duration, Milliseconds re
         const double depth = m_scenes.front().count + 2;
         for (double gone = 0; gone < seconds * speed; gone += STEP){
             const CityPoint next = moved(m_in_room, m_facing, STEP);
-            m_in_room.east = std::clamp(next.east, -8.0, 8.0);
-            m_in_room.south = std::clamp(next.south, -depth, 1.0);
+            const CityPoint to{std::clamp(next.east, -8.0, 8.0), std::clamp(next.south, -depth, 1.0)};
+            const bool free = !m_options.desk || to.east > 5.5 || std::abs(to.south + 0.5 * (depth - 2)) > 1;
+            m_in_room = free ? to : CityPoint{to.east, m_in_room.south};    //  Along the desk.
         }
         m_still = distance(before, m_in_room) < 0.2;
+        camera_follows = !m_still || !m_options.desk;
     }
     //  The camera slowly turns after the player.
-    m_camera = std::fmod(m_camera + std::remainder(m_facing - m_camera, 360.0) * 0.1 + 720, 360);
+    m_camera = !camera_follows ? m_camera : std::fmod(m_camera + std::remainder(m_facing - m_camera, 360.0) * 0.1 + 720, 360);
     time_passes(Milliseconds((int64_t)(seconds * 1000)) + release);
     FakeStoryBackend::stick(degrees, duration, release, pace);
 }
@@ -615,7 +621,7 @@ ScreenObservation PilotCityGame::observe(){
     case PilotScene::ROOM:
         look.events.set(ScreenEvent::PLAYER_CAN_MOVE, true);
         look.events.set(ScreenEvent::INTERACT_PROMPT, at_talker() || at_other_guest());
-        look.events.set(ScreenEvent::SCREEN_STILL, m_still);
+        look.events.set(ScreenEvent::SCREEN_STILL, m_still && !m_options.desk);
         break;
     case PilotScene::FILM:
     case PilotScene::SHOP:

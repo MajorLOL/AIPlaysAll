@@ -66,8 +66,8 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "checks them and confirms. "
         "Later checkpoints load the latest save first, unless that is turned off. "
         "Parts of your own can be added as files (docs/LZA-AUTOSTORY.md).",
-        //  AIPlaysAll: the story is dayfine's, played on their console; not
-        //  tested with AIPlaysAll yet.
+        //  AIPlaysAll: the story is dayfine's, played on their console. One run
+        //  with AIPlaysAll on a console came to its end (31 December 2026).
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,

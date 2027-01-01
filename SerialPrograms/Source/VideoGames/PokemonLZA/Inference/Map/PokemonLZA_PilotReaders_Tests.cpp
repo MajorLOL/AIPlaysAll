@@ -424,6 +424,32 @@ private:
     std::string m_path;
 };
 
+//  A marker by day, painted on another picture with its middle at (`to_x`, `to_y`).
+//  `shown` makes of its color there what the picture shows.
+template <typename Shown>
+void paint_marker(ImageRGB32& screen, int to_x, int to_y, Shown&& shown){
+    const ImageRGB32 marker = picture("AutoStoryScreenEvents/it_0308_zone1_road_no_battle.png");
+    for (int y = -26; y <= 38; y++){
+        for (int x = -22; x <= 26; x++){
+            const bool hexagon = std::abs(x) <= 22 && std::abs(y) <= 25 - std::abs(x) * 0.55;
+            const bool flag = x >= 6 && y <= 4;
+            const bool tail = y > 10 && std::abs(x) <= (39 - y) * 0.75;
+            if (hexagon || flag || tail){
+                uint32_t& pixel = screen.pixel((size_t)(to_x + x), (size_t)(to_y + y));
+                pixel = shown(to_x + x, to_y + y, Color(marker.pixel((size_t)(74 + x), (size_t)(180 + y))), Color(pixel));
+            }
+        }
+    }
+}
+
+//  `view` (0 to 1) of the view's blue over a color.
+uint32_t under_blue(Color color, double view, int red, int green, int blue){
+    const auto mixed = [&](int from, int to){
+        return (uint8_t)std::clamp(from + view * (to - from), 0.0, 255.0);
+    };
+    return combine_rgb(mixed(color.red(), red), mixed(color.green(), green), mixed(color.blue(), blue));
+}
+
 //  At night the view of the camera colors the marker of a mission ahead much more
 //  than by day. No picture has shown that yet: a marker by day is painted on
 //  one, with half of the view's blue over it.
@@ -433,22 +459,10 @@ public:
         : UnitTest("PokemonLZA::Minimap - a mission ahead at night, painted")
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        const ImageRGB32 marker = picture("AutoStoryScreenEvents/it_0308_zone1_road_no_battle.png");
         ImageRGB32 screen = picture("AlertEyeDetector/InitialFrames/zone_6_1_False.png");
-        constexpr int TO_X = 190, TO_Y = 105;
-        for (int y = -26; y <= 38; y++){
-            for (int x = -22; x <= 26; x++){
-                const bool hexagon = std::abs(x) <= 22 && std::abs(y) <= 25 - std::abs(x) * 0.55;
-                const bool flag = x >= 6 && y <= 4;
-                const bool tail = y > 10 && std::abs(x) <= (39 - y) * 0.75;
-                if (hexagon || flag || tail){
-                    const Color color(marker.pixel((size_t)(74 + x), (size_t)(180 + y)));
-                    screen.pixel((size_t)(TO_X + x), (size_t)(TO_Y + y)) = combine_rgb(
-                        (uint8_t)((color.red() + 115) / 2), (uint8_t)((color.green() + 210) / 2), (uint8_t)((color.blue() + 255) / 2)
-                    );
-                }
-            }
-        }
+        paint_marker(screen, 190, 105, [](int, int, Color marker, Color){
+            return under_blue(marker, 0.5, 115, 210, 255);
+        });
         return check_through_cards(screen, check);
     }
 private:
@@ -458,6 +472,41 @@ private:
             return view ? "no mission" : "no minimap";
         }
         if (!view->night || !view->mission->on_map || std::hypot(view->mission->east - 5, view->mission->south + 19) > 3){
+            return std::format("the mission is at ({:.1f}, {:.1f})", view->mission->east, view->mission->south);
+        }
+        return true;
+    }
+};
+
+//  By day the view is as strong as that beside the player, and their arrow lies
+//  over the marker. The program stood 33 m from the mission once and saw no
+//  marker (a tester's log of 31 December 2026). This is that picture, painted.
+class BesidePlayerTest : public UnitTest{
+public:
+    BesidePlayerTest()
+        : UnitTest("PokemonLZA::Minimap - a mission under the player's arrow, painted")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        ImageRGB32 screen = picture("AlertEyeDetector/zone_17_burrow_alert_True.png");
+        //  The view goes to 33 degrees there.
+        paint_marker(screen, 199, 161, [](int x, int y, Color marker, Color was){
+            const double east = x - 180;
+            const double north = 181 - y;
+            if (std::hypot(east, north) < 22 && was.red() < 110 && was.blue() > 200){
+                return (uint32_t)was;
+            }
+            const double aside = std::atan2(east, north) * 180 / std::numbers::pi - 33;
+            return std::abs(aside) > 30 ? (uint32_t)marker : under_blue(marker, 0.47, 75, 210, 320);
+        });
+        return check_through_cards(screen, check);
+    }
+private:
+    static UnitTestResult check(const ImageViewRGB32& screen){
+        const std::optional<MinimapView> view = read_minimap(screen);
+        if (!view || !view->mission){
+            return view ? "no mission" : "no minimap";
+        }
+        if (view->night || !view->mission->on_map || std::hypot(view->mission->east - 9.5, view->mission->south - 9) > 3){
             return std::format("the mission is at ({:.1f}, {:.1f})", view->mission->east, view->mission->south);
         }
         return true;
@@ -577,6 +626,7 @@ void add_tests_PilotReaders(UnitTestDatabase& database){
         database.add<NoMinimapTest>(path);
     }
     database.add<NightMarkerTest>();
+    database.add<BesidePlayerTest>();
     database.add<NorthTest>("AlertEyeDetector/zone_17_burrow_alert_True.png");
     database.add<NorthTest>("AlertEyeDetector/zone_17_chespin_alert_True.png");
     for (const MarkerCase& test : MARKER_CASES){

@@ -130,6 +130,9 @@ struct PilotCityOptions{
     int far = 60;
     //  The marker in the picture of a room reads in this part of the looks.
     double room_marker = 1;
+    //  A desk across each room, open at one end. The player runs on the spot
+    //  before it: the picture does not stand still, and the camera stays.
+    bool desk = false;
     //  The camera's direction on the minimap reads in this part of the looks.
     double camera_reads = 1;
     //  A metre at an edge reads as what is beside it in this part of the looks.
@@ -202,6 +205,9 @@ public:
         return m_bought;
     }
     bool fly_to_center();
+    Milliseconds longest_room() const{
+        return m_longest_room;
+    }
 
 private:
     bool at_mission() const;
@@ -242,6 +248,7 @@ private:
     CityPoint m_other_guest;
     size_t m_guest_talks = 0;
     bool m_room_open = false;
+    Milliseconds m_longest_room = Milliseconds(0);
     bool m_still = false;
 };
 
