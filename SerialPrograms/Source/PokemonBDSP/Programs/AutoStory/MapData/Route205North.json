@@ -1,0 +1,59 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "Route205North",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0043.bin; zone_event narc_0334; decomp only, not checked on the console",
+        "revision": "b623abef1b4dfe204ca50aab42447ac00c134290",
+        "date": "2026-12-29"
+    },
+    "tiles": [
+        "################################",
+        "################################",
+        "################################",
+        "################################",
+        "################################",
+        "########~~~~~~~~~###############",
+        "########~~~~~~~~~###############",
+        "########~~~~~~~~~###############",
+        "######~~~~~~~~~~~~~.......~~~.##",
+        "######~~~~~~~~~~~..........~~~##",
+        "######~~~~~~~~~~~wwwwwwww...~~##",
+        "######S~~~~~~~~~~wwwwwwww.##~~##",
+        "###D...~~~~~~~~~~wwwwwwww.##~~##",
+        "###D...~~~~~~~~~~wwwwwwww.....##",
+        "####....~########wwwwwwww~~~..##",
+        "####.....########wwwwwwww~~~~...",
+        "####.....wwwwwwwwwwwwwwww~~~....",
+        "####.....wwwwwwwwwwwwwwww~~~....",
+        "####...............wwwwww~~.....",
+        "####...............wwwwww~......",
+        "...................wwwwwwS......",
+        ".........wwwwwww................",
+        "######...wwwwwww................",
+        "######...wwwwwww................",
+        "######...wwwwwwwwwwwwwwww.......",
+        "######...wwwwwwwwwwwwwwww.....##",
+        "########.wwwwwwwwwwwwwwww.....##",
+        "########.wwwwwwwwwwwwwwww.....##",
+        "##################wwwwwww.....##",
+        "##################............##",
+        "################################",
+        "################################"
+    ],
+    "points": {
+        "warp_0": [3, 13],
+        "warp_1": [3, 12]
+    },
+    "regions": {
+        "berry_soils": [[21, 7], [22, 7], [23, 7], [24, 7]]
+    },
+    "npcs": [
+        {"name": "fisherman_0", "coord": [18, 19], "facing": "east"},
+        {"name": "fisherman_1", "coord": [14, 20], "facing": "south"},
+        {"name": "fisherman_2", "coord": [21, 23], "facing": "south"},
+        {"name": "fisherman_5", "coord": [11, 20], "facing": "south"}
+    ],
+    "items": [
+        {"name": "item_6", "coord": [18, 29], "source_event": 6, "hide_flag": "flag 1009"}
+    ]
+}

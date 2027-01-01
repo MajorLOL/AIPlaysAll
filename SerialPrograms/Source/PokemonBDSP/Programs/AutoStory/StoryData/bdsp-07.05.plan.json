@@ -1,0 +1,188 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "07.05",
+    "title": "Lake Acuity: Jupiter and Barry",
+    "start": {
+      "facing": "south",
+      "map": "SnowpointCity",
+      "tiles": [
+        [
+          27,
+          42
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_snowpoint_city_01",
+        "action": "route",
+        "why": "go to ACUITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                18,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_02",
+        "action": "route",
+        "why": "go to ACUITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                4,
+                47
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_acuity_lakefront_03",
+        "action": "route",
+        "why": "go to LAKE_ACUITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                54,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_acuity_lakefront_04",
+        "action": "route",
+        "why": "go to LAKE_ACUITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                47,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_acuity_lakefront_05",
+        "action": "route",
+        "why": "go to LAKE_ACUITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                23,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_lake_acuity_06",
+        "action": "step",
+        "why": "go to LAKE_ACUITY",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "LakeAcuity",
+            "tiles": [
+              [
+                15,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_07",
+        "action": "scene",
+        "why": "go to LAKE_ACUITY",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "LakeAcuity",
+            "tiles": [
+              [
+                16,
+                45
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_lake_acuity_08",
+        "action": "route",
+        "why": "go to ACUITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "LakeAcuity",
+            "tiles": [
+              [
+                15,
+                49
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_acuity_lakefront_09",
+        "action": "step",
+        "why": "go to ACUITY_LAKEFRONT",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                23,
+                47
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Snowpoint City"
+  }
+}

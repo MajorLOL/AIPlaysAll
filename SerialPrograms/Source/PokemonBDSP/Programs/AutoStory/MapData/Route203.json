@@ -1,0 +1,94 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "Route203",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0016.bin, files/fielddata/land_data/land_data_release/narc_0019.bin, files/fielddata/land_data/land_data_release/narc_0020.bin; zone_event narc_0329",
+        "revision": "default branch",
+        "date": "2026-10-31",
+        "item_identities": {
+            "repository": "pret/pokediamond",
+            "revision": "b623abef1b4dfe204ca50aab42447ac00c134290",
+            "events": "files/fielddata/eventdata/zone_event_release/narc_0329.bin",
+            "events_sha256": "a5538e7025f82793f546381e76af7037daadad62b3ae2aed817aecb1578389aa",
+            "catalog": "data/maps/item-identities.json",
+            "catalog_sha256": "97b4ec9c9cc4fc999274e583d97be7dc3ef310887726208c92c51eda417b07be",
+            "source_game": "diamond",
+            "target_game": "bdsp",
+            "target_game_relation": "remake_baseline",
+            "verification": "Diamond baseline; not verified against BDSP item data"
+        }
+    },
+    "tiles": [
+        "#############################################################",
+        "#############################################################",
+        "#############################################################",
+        "#############################################################",
+        "#####..............###########..~~~~#########################",
+        "#####..............###########...~~~..~~~~~~~~~~~~~~#########",
+        "#####..................#######........~~~~~~~~~~~~~.....#####",
+        "#####..................#######wwwwww##~~~~~~~~~~~....S..#####",
+        "#####~~~~##...####.....#......wwwwww##~~~~~~~~~~~.......#####",
+        "#####~~~~##...####.....#......wwwwww##~~~~~~~~~~~.......D####",
+        "#####~~~~##...####.....#..S...wwwwww##~~~~~~~~~~~.......#####",
+        "#####~~~~##...####.....#......wwwwww##~~~~~~~~~~~.......#####",
+        "#####~~~~##...####.....#....~~~~~~~~##~~~~~~~~~S...~~~..#####",
+        "#####~~~~##...####vvvvv#...~~...~.~~##~~~~~~~~~....~~~..#####",
+        "#####~~................#....######~~##.....~~....##~~~..#####",
+        "#####..................#....######~~##vvvvvvvvvvv##~~~..#####",
+        "#####....S.............#....~~~..~~~.............~~~~~..#####",
+        "...........................~~~~...~~.............~~~~~..#####",
+        "...........................~~.....~~.............~~~~~..#####",
+        "..........................~~~~.....~##..........~~~~~~..#####",
+        "..........................~~~~~.~~~~#########################",
+        "#############################################################",
+        "#############################################################",
+        "#############################################################"
+    ],
+    "points": {
+        "gate_exit.1": [55, 9],
+        "gate_exit.2": [54, 9],
+        "gate_exit.3": [55, 8],
+        "gate_exit.4": [55, 10],
+        "west_line.1": [24, 18],
+        "west_line.2": [25, 18],
+        "west_line.3": [26, 18],
+        "west_line.4": [27, 18],
+        "west_line.5": [28, 18],
+        "west_line.6": [29, 18],
+        "west_line.7": [30, 18],
+        "west_line.8": [31, 18],
+        "west_line.9": [32, 18],
+        "west_line.10": [33, 18],
+        "west_line.11": [34, 18],
+        "west_line.12": [35, 18],
+        "west_line.13": [36, 18],
+        "west_line.14": [37, 18],
+        "west_line.15": [38, 18],
+        "west_line.16": [39, 18],
+        "west_line.17": [40, 18],
+        "west_line.18": [41, 18],
+        "west_line.19": [42, 18]
+    },
+    "coord_events": [
+        {
+            "name": "coord_event_0",
+            "coord": [5, 17],
+            "width": 1,
+            "length": 4,
+            "var": "VAR_ROUTE_203_RIVAL_STATE",
+            "value": 0,
+            "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0329.bin coord_events[0] (196, 757), script 6"
+        }
+    ],
+    "npcs": [
+        {"name": "youngster_1", "coord": [13, 10], "facing": "west"},
+        {"name": "lass_2", "coord": [43, 17], "facing": "west"},
+        {"name": "youngster_3", "coord": [31, 16], "facing": "south"},
+        {"name": "lass_4", "coord": [49, 8], "facing": "south"},
+        {"name": "lass_12", "coord": [15, 17], "wander": {"min": [14, 17], "max": [16, 17]}}
+    ],
+    "items": [
+        {"coord": [31, 5], "source_event": 10, "hide_flag": "flag 987", "item": "repel"},
+        {"coord": [20, 10], "source_event": 11, "hide_flag": "flag 988", "item": "poke_ball"}
+    ]
+}

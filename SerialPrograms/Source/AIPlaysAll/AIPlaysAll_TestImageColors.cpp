@@ -19,7 +19,10 @@ const std::map<std::string, std::string>& more_test_image_labels(){
     //  The Elgato HD60 X that the FRLG pictures in TesterPictures come from.
     static const std::string HD60X = "Win-Elgato";
     static const std::map<std::string, std::string> LABELS{
+        {"NintendoSwitch/HomeTileReader",           DAYFINE},
         {"NintendoSwitch/SystemKeyboardDetector",   DAYFINE},
+        {"PokemonBDSP/AutoStory",                   DAYFINE},
+        {"PokemonBDSP/MenuDetector/FrenchCursorOnMap_True.png", DAYFINE},
         {"PokemonFRLG/BattleTextBoxDetector",       DAYFINE},
         {"PokemonFRLG/ItemListReader",              DAYFINE},
         {"PokemonFRLG/OptionMenuReader",            DAYFINE},

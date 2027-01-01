@@ -1,0 +1,96 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.08",
+    "title": "Jubilife to the Ravaged Path",
+    "start": {
+      "map": "JubilifeCity",
+      "tiles": [
+        [
+          46,
+          5
+        ],
+        [
+          47,
+          5
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "west_to_the_wall",
+        "action": "route",
+        "why": "west along row 5 to the wall",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                44,
+                5
+              ]
+            ]
+          },
+          "pose_after": {
+            "facing": "west",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                44,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_ravaged_path",
+        "action": "route",
+        "why": "north out of Jubilife, up Route 204's street and grass to below the door (11, 1)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route204South",
+            "tiles": [
+              [
+                11,
+                2
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "into_the_ravaged_path",
+        "action": "step",
+        "why": "the door (11, 1)",
+        "args": {
+          "direction": "north",
+          "variant": "to_banner",
+          "pose_after": {
+            "facing": "north",
+            "map": "RavagedPath",
+            "tiles": [
+              [
+                19,
+                50
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Jubilife City"
+  }
+}

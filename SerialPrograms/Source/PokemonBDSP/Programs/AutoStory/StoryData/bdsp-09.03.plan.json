@@ -1,0 +1,236 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "09.03",
+    "title": "The Pokemon League: Barry",
+    "start": {
+      "facing": "west",
+      "map": "PokemonLeague",
+      "tiles": [
+        [
+          21,
+          38
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_pokemon_league_01",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_NORTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                15,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_02",
+        "action": "field_move",
+        "why": "go to POKEMON_LEAGUE_NORTH_POKECENTER_1F",
+        "args": {
+          "move": "surf",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                15,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_03",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_NORTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                15,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "waterfall_04",
+        "action": "field_move",
+        "why": "go to POKEMON_LEAGUE_NORTH_POKECENTER_1F",
+        "args": {
+          "move": "waterfall",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                15,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_05",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_NORTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                15,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_north_pokecenter_1f_06",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_NORTH_POKECENTER_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                11,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_north_pokecenter_1f_07",
+        "action": "route",
+        "why": "heal",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                4,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_pokecenter_nurse_3_08",
+        "action": "talk",
+        "why": "heal"
+      },
+      {
+        "id": "scene_09",
+        "action": "scene",
+        "why": "heal",
+        "args": {
+          "variant": "a"
+        }
+      },
+      {
+        "id": "onto_the_scene_10",
+        "action": "route",
+        "why": "start scene 4",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                10,
+                4
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "fight_481_11",
+        "action": "battle",
+        "why": "start scene 4",
+        "args": {
+          "foe": "trainer:481",
+          "pose_after": {
+            "facing": "south",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                10,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_north_pokecenter_1f_12",
+        "action": "route",
+        "why": "heal",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                4,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_pokecenter_nurse_3_13",
+        "action": "talk",
+        "why": "heal"
+      },
+      {
+        "id": "scene_14",
+        "action": "scene",
+        "why": "heal",
+        "args": {
+          "variant": "a"
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Pok\u00e9mon League"
+  }
+}

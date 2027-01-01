@@ -1,0 +1,609 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "03.02",
+    "title": "The Explorer Kit, the Bicycle and the Cycling Road",
+    "start": {
+      "facing": "south",
+      "map": "EternaCity",
+      "tiles": [
+        [
+          17,
+          19
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "turn_01",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_02",
+        "action": "heal",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_03",
+        "action": "route",
+        "why": "go to ROUTE_211_WEST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                27,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_04",
+        "action": "route",
+        "why": "go to ROUTE_211_WEST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                31,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_05",
+        "action": "route",
+        "why": "go to ROUTE_211_WEST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                61,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_211_west_06",
+        "action": "route",
+        "why": "walk to (358, 535)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route211West",
+            "tiles": [
+              [
+                6,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_07",
+        "action": "train",
+        "why": "walk to (358, 535)",
+        "args": {
+          "level": 28
+        }
+      },
+      {
+        "id": "to_eterna_city_08",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                46,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_09",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                27,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_10",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_11",
+        "action": "heal",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_12",
+        "action": "route",
+        "why": "go to ETERNA_CITY_UNDERGROUND_MAN_HOUSE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                22,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_city_underground_man_house_13",
+        "action": "step",
+        "why": "go to ETERNA_CITY_UNDERGROUND_MAN_HOUSE",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "EternaCityUndergroundManHouse",
+            "tiles": [
+              [
+                4,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_underground_man_house_14",
+        "action": "route",
+        "why": "talk to object 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCityUndergroundManHouse",
+            "tiles": [
+              [
+                5,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_expert_m_2_15",
+        "action": "talk",
+        "why": "talk to object 2"
+      },
+      {
+        "id": "scene_16",
+        "action": "scene",
+        "why": "talk to object 2",
+        "args": {
+          "variant": "a"
+        }
+      },
+      {
+        "id": "to_eterna_city_underground_man_house_17",
+        "action": "route",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "EternaCityUndergroundManHouse",
+            "tiles": [
+              [
+                4,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_city_18",
+        "action": "step",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                22,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_19",
+        "action": "route",
+        "why": "go to CYCLE_SHOP",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                22,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_cycle_shop_20",
+        "action": "step",
+        "why": "go to CYCLE_SHOP",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "CycleShop",
+            "tiles": [
+              [
+                7,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_cycle_shop_21",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CycleShop",
+            "tiles": [
+              [
+                3,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_pokefan_m_0_22",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "scene_23",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_cycle_shop_24",
+        "action": "route",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "CycleShop",
+            "tiles": [
+              [
+                7,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_city_25",
+        "action": "step",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                22,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_26",
+        "action": "route",
+        "why": "go to ROUTE_206_CYCLING_ROAD_NORTH_GATE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_27",
+        "action": "route",
+        "why": "go to ROUTE_206_CYCLING_ROAD_NORTH_GATE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                56
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_206_cycling_road_north_gate_28",
+        "action": "step",
+        "why": "go to ROUTE_206_CYCLING_ROAD_NORTH_GATE",
+        "args": {
+          "direction": "south",
+          "back": [
+            "south",
+            "north"
+          ],
+          "pose_after": {
+            "facing": "south",
+            "map": "Route206CyclingRoadNorthGate",
+            "tiles": [
+              [
+                5,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_206_cycling_road_north_gate_29",
+        "action": "route",
+        "why": "go to ROUTE_206",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route206CyclingRoadNorthGate",
+            "tiles": [
+              [
+                5,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_206_30",
+        "action": "step",
+        "why": "go to ROUTE_206",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route206",
+            "tiles": [
+              [
+                16,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "ride_south_31",
+        "action": "ride",
+        "why": "go to ROUTE_206_CYCLING_ROAD_SOUTH_GATE",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route206CyclingRoadSouthGate",
+            "tiles": [
+              [
+                8,
+                2
+              ],
+              [
+                7,
+                2
+              ],
+              [
+                6,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_206_cycling_road_south_gate_32",
+        "action": "route",
+        "why": "warp 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route206CyclingRoadSouthGate",
+            "tiles": [
+              [
+                6,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_206_33",
+        "action": "step",
+        "why": "warp 1",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route206",
+            "tiles": [
+              [
+                14,
+                112
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_34",
+        "action": "route",
+        "why": "start scene 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route207",
+            "tiles": [
+              [
+                14,
+                4
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_35",
+        "action": "scene",
+        "why": "start scene 2",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "Route207",
+            "tiles": [
+              [
+                14,
+                4
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Eterna City"
+  }
+}

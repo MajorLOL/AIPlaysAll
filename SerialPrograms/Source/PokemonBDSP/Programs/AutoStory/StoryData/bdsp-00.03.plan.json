@@ -1,0 +1,139 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.03",
+    "title": "Back to Sandgem: Rowan, Dawn and the Pokedex",
+    "start": {
+      "map": "VerityLakefront",
+      "tiles": [
+        [
+          17,
+          14
+        ],
+        [
+          17,
+          15
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "into_rowans_scene",
+        "action": "route",
+        "why": "not planned: south to the Lakefront's wall, then east onto Route 201 until Rowan's scene starts: 20 tiles, 22 at most",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 22
+            }
+          ],
+          "target": {
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                17,
+                21
+              ]
+            ]
+          },
+          "variant": "into_scene"
+        }
+      },
+      {
+        "id": "rowan_and_dawn",
+        "action": "scene",
+        "why": "Rowan and Dawn come back; Barry, then home for the Running Shoes",
+        "args": {
+          "pose_after": {
+            "facing": "east",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "out_of_the_house_again",
+        "action": "step",
+        "why": "not planned: south onto the door's tile (6, 10), and out; from column 5, east onto the mat first",
+        "args": {
+          "direction": "south",
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 1
+            }
+          ],
+          "variant": "or_legs",
+          "pose_after": {
+            "facing": "south",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_dawns_scene",
+        "action": "route",
+        "why": "not planned: Twinleaf, then east along Route 201 to its edge and on into Sandgem until Dawn's scene starts",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 8
+            }
+          ],
+          "target": {
+            "facing": "east",
+            "map": "Route201",
+            "tiles": [
+              [
+                63,
+                5
+              ]
+            ]
+          },
+          "variant": "into_scene"
+        }
+      },
+      {
+        "id": "rowan_gives_pokedex",
+        "action": "scene",
+        "why": "Dawn walks us to the lab: Rowan, no nickname, the Pokedex",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "RowansLab",
+            "tiles": [
+              [
+                7,
+                6
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Verity Lakefront"
+  }
+}
