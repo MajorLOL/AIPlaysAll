@@ -2006,7 +2006,9 @@ public:
             const bool moved = is_free(side, step);
             text += moved ? side : (char)(side + 'a' - 'A');
             const double before = detour.turn();
-            if (detour.stepped(!moved) != (detour.gave_up() || detour.turn() != before)){
+            //  On a line of its own: in one comparison, each compiler has its own order.
+            const bool told = detour.stepped(!moved);
+            if (told != (detour.gave_up() || detour.turn() != before)){
                 return text + " turned without a word";
             }
         }
