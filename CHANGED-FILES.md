@@ -1927,6 +1927,12 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (one picture of the window without an update, not one for each reset)
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
 
+## Rides along the map in the desert, in the Auto Story of Scarlet and Violet (1 January 2027)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_16.cpp`, `PokemonSV_AutoStory_Segment_18.cpp`, `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h`, `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_WalkByMap.cpp`, `PokemonSV_WalkByMap.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The Pokémon of speedrunners, in the Auto Story of Scarlet and Violet (30 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryCatch.cpp`, `PokemonSV_StoryCatch.h` (with tests)

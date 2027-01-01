@@ -13,6 +13,7 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_StoryRide.h"
 #include "PokemonSV_AutoStory_Segment_16.h"
 
 //#include <iostream>
@@ -139,6 +140,13 @@ void checkpoint_36(
 
         // fly from Cascarrafa Gym to Cascarrafa North Pokecenter
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_IN, -0.219, +1, 640ms});
+
+        //  AIPlaysAll: along the map. The way below leads against a large rock: on a Switch it failed
+        //  20 of 20 times. It is still taken now and then, in case something is in the way of the other one.
+        if (attempt_number % 3 != 2){
+            ride_to_porto_marinada(env.program_info(), env.console, context);
+            return;
+        }
 
         // section 1
         // warning: can't reliably set the marker when in Cascarrafa, possibly due to too many NPCs. worse when sandstorm is up.

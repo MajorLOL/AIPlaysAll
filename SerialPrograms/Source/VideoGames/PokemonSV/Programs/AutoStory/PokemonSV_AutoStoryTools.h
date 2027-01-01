@@ -209,7 +209,8 @@ void overworld_navigation(const ProgramInfo& info, VideoStream& stream, ProContr
     double x, double y,
     uint16_t seconds_timeout = 60, uint16_t seconds_realign = 60,
     bool auto_heal = false,
-    bool detect_wipeout = true      //  AIPlaysAll: was false.
+    bool detect_wipeout = true,     //  AIPlaysAll: was false.
+    bool skip_phone_calls = false   //  AIPlaysAll: a call on the way to a marker is not an error.
 );
 
 void config_option(ProControllerContext& context, int change_option_value);
