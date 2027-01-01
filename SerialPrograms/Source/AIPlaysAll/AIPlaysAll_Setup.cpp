@@ -25140,6 +25140,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             int claude_width = 0;
             int started = 0;
             int stopped = 0;
+            std::function<void()> on_start;
             int open_game = -1;
             QString open_program;
             QString console;
@@ -25185,7 +25186,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             screen->show_claude(show);
         };
         actions.claude_width_changed = [&](int width){ record.claude_width = width; };
-        actions.start_program = [&]{ record.started++; };
+        actions.start_program = [&]{
+            record.started++;
+            if (record.on_start){
+                record.on_start();
+            }
+        };
         actions.stop_program = [&]{ record.stopped++; };
         actions.program_keyboard = [&](bool on){
             if (on){
@@ -25427,6 +25433,13 @@ int run_setup_test(QApplication& application, const QString& folder){
             ProgramTracker& tracker = ProgramTracker::instance();
             const uint64_t panel_id = tracker.new_panel_id();
             bool open = false;
+            //  What the main window does: the program is open when Start is done.
+            record.on_start = [&]{
+                if (!open){
+                    open = true;
+                    tracker.add_panel(panel_id, open_panel, &open_program);
+                }
+            };
             const auto from_server = [&](const std::function<std::string(CancellableScope&)>& ask){
                 std::string answer;
                 std::atomic<bool> done{false};
@@ -25445,11 +25458,7 @@ int run_setup_test(QApplication& application, const QString& folder){
                     QCoreApplication::processEvents();
                     QThread::msleep(5);
                     window_screen.wait(0.016);
-                    //  What the main window does: the program is open from Start on.
-                    if (!open && record.started == started + 2){
-                        open = true;
-                        tracker.add_panel(panel_id, open_panel, &open_program);
-                    }else if (open){
+                    if (open){
                         open_program.state.store(ProgramState::RUNNING);
                     }
                 }
@@ -25477,6 +25486,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             answer = from_server(start_program);
             checker.check(answer.startsWith("Refused: The program \"Test:PushJoySticks\" already runs.") && record.started == started + 2,
                 "it does not start a program that runs: " + answer);
+            record.on_start = nullptr;
             if (open){
                 tracker.remove_panel(panel_id);
             }
