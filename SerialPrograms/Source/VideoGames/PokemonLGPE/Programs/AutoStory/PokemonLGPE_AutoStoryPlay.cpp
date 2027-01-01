@@ -426,13 +426,13 @@ bool StoryPlayer::came_through(const Route& route, const Route* next){
             //  A wild Pokemon or a trainer right before the door is no door.
             return !(now.screen.shows == StoryShows::CATCH_MENU || now.screen.battle);
         }
-        if (next == nullptr || at_start(*next, now)){
+        if (next != nullptr && at_start(*next, now)){
             return true;
         }
         if (find_on_route(route, now.ground, route.length() - 4, route.length())){
             return false;
         }
-        if (m_now - known > 3 * SECOND){
+        if (m_now - known > (next == nullptr ? 1 : 3) * SECOND){
             //  The next walk looks for the player with more patience.
             return true;
         }
@@ -440,18 +440,24 @@ bool StoryPlayer::came_through(const Route& route, const Route* next){
     return true;
 }
 
+bool StoryPlayer::somebody_answers(){
+    m_backend.tap(BUTTON_A, 100ms);
+    look();
+    const double pressed = m_now;
+    while (m_now - pressed < 1.3 * SECOND){
+        if (look().screen.shows != StoryShows::OTHER){
+            return true;
+        }
+    }
+    return false;
+}
+
 StoryResult StoryPlayer::talk(const Route& route, double degrees){
     for (size_t c = 0; c < 8; c++){
         //  Turns to it, and goes a bit nearer each time.
         m_backend.stick(degrees, Milliseconds(80 + 40 * c), 250ms, Pokemon::StoryPace::RUN);
-        m_backend.tap(BUTTON_A, 100ms);
-        look();
-        const double pressed = m_now;
-        while (m_now - pressed < 1.3 * SECOND){
-            const StoryShows shows = look().screen.shows;
-            if (shows != StoryShows::OTHER){
-                return std::nullopt;
-            }
+        if (somebody_answers()){
+            return std::nullopt;
         }
     }
     return failed("nobody_answers", std::format(
@@ -670,6 +676,83 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
             break;
         }
     }
+}
+
+
+StoryResult StoryPlayer::heal(const Route& outside){
+    //  Every Pokemon Center is the same inside: the nurse stands behind the
+    //  counter, straight ahead of the door.
+    constexpr double UP = 0;
+    constexpr double DOWN = 180;
+    //  A bit to one side and then to the other: the way, and how long.
+    struct Aside{
+        double degrees;
+        Milliseconds time;
+    };
+    static constexpr Aside ASIDE[] = {
+        {UP, 1300ms}, {UP, 400ms}, {270, 120ms}, {90, 240ms}, {270, 360ms}, {90, 480ms}, {270, 600ms}, {90, 720ms},
+    };
+    bool answered = false;
+    m_backend.let_go();
+    for (const Aside& aside : ASIDE){
+        m_backend.stick(aside.degrees, aside.time, 150ms, Pokemon::StoryPace::RUN);
+        if (aside.degrees != UP){
+            m_backend.stick(UP, 200ms, 150ms, Pokemon::StoryPace::RUN);
+        }
+        answered = somebody_answers();
+        if (answered){
+            break;
+        }
+    }
+    if (!answered){
+        return failed("nobody_answers", "the nurse of the Pokemon Center does not answer");
+    }
+
+    //  She asks whether she should, and it takes a moment without a text.
+    constexpr double SILENCE = 6 * SECOND;
+    look();
+    const double talked = m_now;
+    m_busy = m_now;
+    while (m_now - m_busy < SILENCE){
+        if (m_now - talked > 2 * MINUTE){
+            return failed("nurse_keeps_talking", "the talk with the nurse of the Pokemon Center did not end within 2 minutes");
+        }
+        act(look());
+    }
+    tell("the party is healed");
+
+    //  Out again. Beside the door, it goes along the wall.
+    static constexpr double WAYS[] = {DOWN, 200, 160, 215, 145};
+    look();
+    const double leaves = m_now;
+    double dark = -1;
+    while (m_now - leaves < 40 * SECOND){
+        const StoryLook now = look();
+        const StoryShows shows = now.screen.shows;
+        if (shows == StoryShows::BLACK || shows == StoryShows::WHITE){
+            m_backend.let_go();
+            dark = m_now;
+            continue;
+        }
+        if (shows != StoryShows::OTHER){
+            m_backend.let_go();
+            act(now);
+            continue;
+        }
+        if (dark >= 0){
+            if (at_start(outside, now)){
+                in_the_world();
+                return std::nullopt;
+            }
+            if (m_now - dark < 8 * SECOND){
+                continue;
+            }
+            break;
+        }
+        m_backend.steer(WAYS[(size_t)((m_now - leaves) / (4 * SECOND)) % std::size(WAYS)], 1);
+    }
+    m_backend.let_go();
+    return failed("not_outside", "the player did not come out of the Pokemon Center");
 }
 
 

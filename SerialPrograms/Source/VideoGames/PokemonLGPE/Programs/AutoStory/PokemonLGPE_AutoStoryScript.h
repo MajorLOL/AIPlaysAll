@@ -63,6 +63,9 @@ enum class StepType{
     //  are caught. "text": the ones to catch ("oddish|bellsprout"), or "" for
     //  any. It ends somewhere on "walk".
     CATCH,
+    //  The player has just come into a Pokemon Center: to the nurse, who heals
+    //  the party, and out again. "walk": the one that starts at its door.
+    HEAL,
 };
 
 struct StepData{

@@ -10,6 +10,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <functional>
 #include <optional>
@@ -18,14 +19,17 @@
 #include <utility>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Color.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_StoryEngine.h"
 #include "PokemonLGPE_AutoStoryConsoleBackend.h"
 #include "PokemonLGPE_AutoStoryData.h"
 #include "PokemonLGPE_AutoStoryPlan.h"
 #include "PokemonLGPE_AutoStoryPlay.h"
 #include "PokemonLGPE_AutoStoryRoute.h"
+#include "PokemonLGPE_AutoStoryScreens.h"
 #include "PokemonLGPE_AutoStory_MadeUpGame.h"
 #include "PokemonLGPE_AutoStory_Tests.h"
 
@@ -225,7 +229,8 @@ constexpr Part PARTS[] = {
     {"to Viridian City and back",   "01.01", "01.02", "01.03", 2},
     {"through Viridian Forest",     "01.03", "01.03", "01.04", 3},
     {"the catches of Route 2",      "01.04", "01.04", "01.05", 4},
-    {"Brock",                       "01.05", "01.06", "",      5},
+    {"Brock",                       "01.05", "01.06", "02.01", 5},
+    {"over Route 3",                "02.01", "02.01", "",      6},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
@@ -252,6 +257,34 @@ UnitTestResult check_part(const Part& part, CancellableScope& scope){
             return "the options are not set";
         }
     }
+    size_t nurses = 0;
+    for (const SegmentData& segment : AutoStoryData::SEGMENTS){
+        for (size_t c = 0; c < segment.count && from <= segment.id && std::string(part.to) >= segment.id; c++){
+            nurses += segment.steps[c].type == StepType::HEAL ? 1 : 0;
+        }
+    }
+    if (game.healed() != nurses){
+        return std::format("healed {} times, not {}", game.healed(), nurses);
+    }
+    return true;
+}
+
+//  A nurse who does not stand straight ahead of the door.
+UnitTestResult check_nurse(CancellableScope& scope){
+    const Route& outside = route_of(AutoStoryData::Route4_ToMtMoon);
+    for (double nurse : {-0.8, -0.3, 0.3, 0.8}){
+        MadeUpLetsGo::Settings settings;
+        settings.nurse = nurse;
+        MadeUpLetsGo game(scope, settings);
+        game.start_inside("02.01");
+        StoryPlayer player(game);
+        if (const StoryResult failure = player.heal(outside)){
+            return std::format("{:.1f} to the right: {}: {}", nurse, failure->code, failure->detail);
+        }
+        if (game.healed() != 1){
+            return std::format("{:.1f} to the right: healed {} times", nurse, game.healed());
+        }
+    }
     return true;
 }
 
@@ -268,6 +301,94 @@ UnitTestResult check_has_save(CancellableScope& scope){
     }
     if (played.reloads != 0){
         return "it tried it again";
+    }
+    return true;
+}
+
+//  A text in front of something that is nearly as white as its box: the floor of
+//  the lab, the pavement of a city, the counter of a Pokemon Center.
+class LightScreen{
+public:
+    LightScreen(double floor, double around)
+        : m_image(480, 270)
+    {
+        for (size_t r = 0; r < m_image.height(); r++){
+            for (size_t c = 0; c < m_image.width(); c++){
+                const double wave = std::sin((double)c / 19) + std::sin((double)r / 9 + (double)c / 37);
+                const bool counter = c > 90 && c < 390;
+                const double value = (counter ? floor : around) + 4 * wave;
+                m_image.pixel(c, r) = (uint32_t)Color((uint8_t)value, (uint8_t)value, (uint8_t)value);
+            }
+        }
+    }
+    LightScreen& box(double x, double y, double width, double height, Color color){
+        const ImageFloatBox place(x, y, width, height);
+        const ImagePixelBox dots = floatbox_to_pixelbox(m_image.width(), m_image.height(), place);
+        for (size_t r = dots.min_y; r < dots.max_y; r++){
+            for (size_t c = dots.min_x; c < dots.max_x; c++){
+                m_image.pixel(c, r) = (uint32_t)color;
+            }
+        }
+        return *this;
+    }
+    LightScreen& words(double x, double y){
+        for (size_t c = 0; c < 15; c++){
+            box(x + 0.02 * (double)c, y, 0.005, 0.030, Color(70, 70, 80));
+        }
+        return *this;
+    }
+    LightScreen& talk(){
+        return box(0.195, 0.800, 0.610, 0.160, Color(244, 246, 243)).words(0.215, 0.840);
+    }
+    LightScreen& answers(){
+        return box(0.840, 0.600, 0.110, 0.190, Color(244, 246, 243)).box(0.845, 0.625, 0.100, 0.060, Color(255, 245, 130));
+    }
+    //  What the player gets.
+    LightScreen& present(){
+        return box(0.195, 0.800, 0.610, 0.160, Color(214, 236, 226))
+            .box(0.440, 0.800, 0.365, 0.060, Color(204, 242, 208))
+            .box(0.680, 0.880, 0.125, 0.080, Color(214, 208, 245))
+            .words(0.215, 0.840);
+    }
+    LightScreen& battle(){
+        return box(0, 0.825, 0.750, 0.175, Color(232, 240, 246))
+            .box(0.460, 0.825, 0.290, 0.070, Color(206, 244, 210))
+            .words(0.010, 0.870);
+    }
+    StoryScreen read() const{ return read_story_screen(m_image); }
+private:
+    ImageRGB32 m_image;
+};
+
+UnitTestResult check_light_floor(CancellableScope&){
+    struct Case{
+        const char* name;
+        StoryScreen screen;
+        StoryShows shows;
+        bool battle;
+    };
+    const std::vector<Case> cases{
+        {"a floor", LightScreen(206, 206).read(), StoryShows::OTHER, false},
+        {"a floor with light on it", LightScreen(206, 206)
+            .box(0.205, 0.800, 0.400, 0.160, Color(222, 222, 222))
+            .box(0.605, 0.800, 0.200, 0.160, Color(246, 246, 246)).read(), StoryShows::OTHER, false},
+        {"a text", LightScreen(206, 206).talk().read(), StoryShows::TEXT, false},
+        {"a text at a counter", LightScreen(222, 120).talk().read(), StoryShows::TEXT, false},
+        {"a question", LightScreen(206, 206).talk().answers().read(), StoryShows::CHOICE, false},
+        {"a present", LightScreen(224, 224).present().read(), StoryShows::TEXT, false},
+        {"a battle", LightScreen(206, 206).battle().read(), StoryShows::TEXT, true},
+        {"a battle on dark ground", LightScreen(110, 110).battle().read(), StoryShows::TEXT, true},
+        {"a text on dark ground", LightScreen(110, 110).talk().read(), StoryShows::TEXT, false},
+        {"a page", LightScreen(110, 110).box(0, 0.955, 1, 0.045, Color(252, 252, 252)).read(), StoryShows::PAGE, false},
+    };
+    for (const Case& c : cases){
+        if (c.screen.shows != c.shows || c.screen.battle != c.battle){
+            return std::format(
+                "{}: {}{}, not {}{}", c.name,
+                name_of(c.screen.shows), c.screen.battle ? " of a battle" : "",
+                name_of(c.shows), c.battle ? " of a battle" : ""
+            );
+        }
     }
     return true;
 }
@@ -295,12 +416,14 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("each place of the walks", check_places);
     database.add<Test>("the plan", check_plan);
     database.add<Test>("names", check_names);
+    database.add<Test>("texts on a light floor", check_light_floor);
     for (const Part& part : PARTS){
         database.add<Test>(
             std::string("made-up game: ") + part.name,
             [&part](CancellableScope& scope){ return check_part(part, scope); }
         );
     }
+    database.add<Test>("made-up game: a nurse to one side", check_nurse);
     database.add<Test>("made-up game: a user with a save", check_has_save);
     database.add<Test>("made-up game: a player that does not move", check_frozen);
 }
