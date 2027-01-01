@@ -329,6 +329,11 @@ struct StoryPlaceFailures{
     void leave_out(const std::string& place){
         left_out.insert(place);
     }
+    //  The trip to "place" cannot work in this game, whatever is tried: its
+    //  next failure is the last one.
+    void cannot_work(const std::string& place){
+        in_a_row[place] = std::max(failures(place), STORY_PLACE_FAILURES - 1);
+    }
     //  A trip to "place" ended well.
     void went_well(const std::string& place){
         in_a_row.erase(place);

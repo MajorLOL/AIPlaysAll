@@ -223,8 +223,11 @@ Json CHAPTER17(){
                 save(),
                 //  CutMoveRuinValleyCheck: CUT from the party menu at (24, 25),
                 //  facing north; the door opens (CutMoveOpenDottedHoleDoor).
-                go("MAP_SIX_ISLAND_RUIN_VALLEY", {{24, 25}}, "ToDottedHoleDoor"),
-                obj({{"field_move", "CUT"}, {"slot", 1}, {"face", "up"}, {"label", "Cut the braille"}}),
+                //  Squirtle's CUT is with its helper in slot 2.
+                go("MAP_SIX_ISLAND_RUIN_VALLEY", {{24, 25}}, "ToDottedHoleDoor")
+            ) + each(STARTERS, [](const std::string& v){
+                return only({v}, L(obj({{"field_move", "CUT"}, {"slot", CUT_SLOT(v)}, {"face", "up"}, {"label", "Cut the braille"}})));
+            }) + L(
                 cutscene(2000, 20000, "The door opens"),
                 setst({{"flags", {"FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE"}},
                        {"script_tiles", {{"MAP_SIX_ISLAND_RUIN_VALLEY", "SixIsland_RuinValley_EventScript_OpenDottedHoleDoor"}}}}),

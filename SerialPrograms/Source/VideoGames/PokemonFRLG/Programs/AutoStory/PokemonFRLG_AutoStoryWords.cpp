@@ -54,6 +54,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"exp", "puntos de exp|de exp."},
     {"explosion", "explosion"},
     {"trying to learn", "intenta aprender|quiere aprender"},
+    {"moves left", "mas movimientos"},
     {"evolved into", "ha convertido en"},
     //  (Not "atrapado": "Parecia que lo habias atrapado!" is a BALL that
     //  failed. Not "ya esta": "ya esta confuso!".)
