@@ -76,6 +76,10 @@
         "args": {
           "items": [
             {
+              "item": "poke-ball",
+              "quantity": 6
+            },
+            {
               "item": "super-potion",
               "quantity": 9
             }
@@ -266,7 +270,7 @@
         "action": "train",
         "why": "walk to (358, 535)",
         "args": {
-          "level": 33
+          "level": 20
         }
       },
       {

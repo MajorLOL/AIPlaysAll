@@ -54,37 +54,6 @@
       {
         "id": "to_veilstone_store_1f_03",
         "action": "route",
-        "why": "talk to object 5",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "VeilstoneStore1F",
-            "tiles": [
-              [
-                3,
-                10
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "buy_04",
-        "action": "buy",
-        "why": "talk to object 5",
-        "args": {
-          "items": [
-            {
-              "item": "super-potion",
-              "quantity": 12
-            }
-          ]
-        }
-      },
-      {
-        "id": "to_veilstone_store_1f_05",
-        "action": "route",
         "why": "go to VEILSTONE_STORE_2F",
         "args": {
           "fight_wild": false,
@@ -101,7 +70,7 @@
         }
       },
       {
-        "id": "into_veilstone_store_2f_06",
+        "id": "into_veilstone_store_2f_04",
         "action": "step",
         "why": "go to VEILSTONE_STORE_2F",
         "args": {
@@ -123,7 +92,7 @@
         }
       },
       {
-        "id": "to_veilstone_store_2f_07",
+        "id": "to_veilstone_store_2f_05",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -141,28 +110,36 @@
         }
       },
       {
-        "id": "buy_08",
+        "id": "buy_06",
         "action": "buy",
         "why": "talk to object 4",
         "args": {
           "items": [
             {
-              "item": "x-speed",
-              "quantity": 6
+              "item": "x-attack",
+              "quantity": 2
             },
             {
-              "item": "x-attack",
-              "quantity": 12
+              "item": "x-defense",
+              "quantity": 3
             },
             {
               "item": "x-sp-atk",
-              "quantity": 12
+              "quantity": 6
+            },
+            {
+              "item": "x-sp-def",
+              "quantity": 2
+            },
+            {
+              "item": "x-speed",
+              "quantity": 4
             }
           ]
         }
       },
       {
-        "id": "to_veilstone_store_2f_09",
+        "id": "to_veilstone_store_2f_07",
         "action": "route",
         "why": "go to VEILSTONE_STORE_1F",
         "args": {
@@ -180,7 +157,7 @@
         }
       },
       {
-        "id": "into_veilstone_store_1f_10",
+        "id": "into_veilstone_store_1f_08",
         "action": "step",
         "why": "go to VEILSTONE_STORE_1F",
         "args": {
@@ -199,6 +176,41 @@
               ]
             ]
           }
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_09",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_10",
+        "action": "buy",
+        "why": "talk to object 5",
+        "args": {
+          "items": [
+            {
+              "item": "super-potion",
+              "quantity": 12
+            },
+            {
+              "item": "revive",
+              "quantity": 3
+            }
+          ]
         }
       },
       {

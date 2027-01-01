@@ -2113,6 +2113,12 @@ bool walk_run(
         const bool too_far =
             made > moves && a.measured && !scene_at_end &&
             a.pixels >= (moves * tiles_per_move) * AutoStoryScroll::TILE_PIXELS + AutoStoryScroll::TILE_PIXELS * 3 / 4;
+        //  The video counted more than the run has, and that is not believed
+        //  as it is: the map is asked at the end of the run. (Five Island, 30
+        //  December 2026: "Walked right: 2 of 1 - 27 px", one short of the 28
+        //  for a step back. It was a second step, the way down from there ended
+        //  at a roof 25 tiles too early, and it took a load of the save.)
+        bool maybe_too_far = made > moves && a.measured && !scene_at_end;
         if (too_far && a.unsure * 10 > a.frames){
             //  A whole tile more, seen on a picture that often did not
             //  tell: a repeating ground fooling the video, not a step too
@@ -2148,6 +2154,7 @@ bool walk_run(
             //  and the run after it hit a wall), that left the player one
             //  short.
             off = 1;
+            maybe_too_far = false;
         }
         if (made > 0){
             moved_unsure = a.unsure;
@@ -2494,7 +2501,7 @@ bool walk_run(
                 return false;
             }
         }
-        if (timed_on_water || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
+        if (timed_on_water || maybe_too_far || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
             //  after Zapdos: 2 tiles too far left, and the run down missed
@@ -2944,6 +2951,75 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
 }
 
 
+//  A run of "count" steps ended on a spinner, which carries the player off
+//  without input. The video does not follow that: a trainer who saw the player
+//  before the last of those steps was noticed only on the run after it, which
+//  then started from the wrong place. (Rocket Warehouse, 30 December 2026: the
+//  grunt beside the spinner turned to the player just before the step onto it.
+//  After the battle the route went on from where the spinner would have ended,
+//  over other spinners into a corner, and it took a load of the save.)
+//  "before": the screen at the start of the run. Returns how many of its steps
+//  are still to be made: 0 when the player was carried off (or the screen does
+//  not tell).
+int steps_left_before_spinner(
+    StoryRuntime& rt, const StoryRun& run, int count,
+    const AutoStoryScroll::Screen& before, const std::string& where
+){
+    const int dx = run.direction == DPAD_LEFT ? -1 : (run.direction == DPAD_RIGHT ? 1 : 0);
+    const int dy = run.direction == DPAD_UP ? -1 : (run.direction == DPAD_DOWN ? 1 : 0);
+    auto steps_left = [&](int looks){
+        for (int look = 0; look < looks; look++){
+            if (look > 0){
+                rt.context.wait_for(700ms);
+            }
+            AutoStoryScroll::Screen now;
+            if (!story_take_picture(rt, now)){
+                break;
+            }
+            const AutoStoryScroll::TileOffset offset =
+                AutoStoryScroll::tile_offset_along(before, now, dx, dy, std::min(count, dx != 0 ? 10 : 6));
+            const int made = offset.x * dx + offset.y * dy;
+            if (offset.likely && made >= 0 && made < count){
+                rt.console.log(
+                    "Not on the spinner: " + std::to_string(made) + " of " + std::to_string(count) +
+                    " steps to it were made, " + offset.summary() + ": " + where,
+                    COLOR_ORANGE
+                );
+                return count - made;
+            }
+        }
+        return 0;
+    };
+    auto talks = [&](){
+        VideoSnapshot screen = rt.console.video().snapshot();
+        AdvanceWhiteDialogDetector arrow(COLOR_RED);
+        WhiteDialogDetector text_box(COLOR_RED);
+        return screen && (arrow.detect(screen) || text_box.detect(screen));
+    };
+    int left = 0;
+    if (!talks()){
+        left = steps_left(1);
+        if (left == 0){
+            return 0;
+        }
+        //  The trainer is still on the way to the player.
+        AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+        BattleMenuWatcher battle_menu(COLOR_RED);
+        WhiteDialogWatcher dialog(COLOR_RED);
+        rt.context.wait_for_all_requests();
+        if (wait_until(rt.console, rt.context, 4000ms, { battle_text, battle_menu, dialog }) < 0){
+            return left;
+        }
+    }
+    if (!story_close_repel_text(rt)){
+        rt.console.log("Someone is talking.", COLOR_ORANGE);
+        story_battle(rt, StoryBattleKind::TRAINER, where);
+        rt.facing = DPAD_NONE;
+    }
+    return steps_left(2);
+}
+
+
 //  With the video check, runs one after the other in the same direction
 //  are walked as one (walking onto grass and on through it), without a stop
 //  in between. Each kind keeps its own handling otherwise.
@@ -3047,6 +3123,9 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     bool warped = false;
     bool warped_early = false;
     uint16_t reduce_next = 0;   //  a walk around someone made part of the next run
+    //  The screen before a run that ends on a spinner, and the steps of it.
+    AutoStoryScroll::Screen before_spinner;
+    uint16_t steps_to_spinner = 0;
     //  Where the player is along the leg, for Claude if the chat's detour
     //  stops it in the middle (from the route's map data).
     int at_x = leg.start_x;
@@ -3131,6 +3210,12 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
                 rt.run_end_x -= run.direction == DPAD_RIGHT ? 1 : (run.direction == DPAD_LEFT ? -1 : 0);
                 rt.run_end_y -= run.direction == DPAD_DOWN ? 1 : (run.direction == DPAD_UP ? -1 : 0);
             }
+            steps_to_spinner = 0;
+            if (next == RunKind::SPIN && count > 0 && !leg.dark && run.kind != RunKind::JUMP &&
+                story_take_picture(rt, before_spinner)
+            ){
+                steps_to_spinner = count;
+            }
             if (count > 0){
                 warped_early = walk_run(
                     rt, leg, run, count, track, scene_at_end, warp_at_end, leg.name,
@@ -3194,11 +3279,31 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             bump_run(rt, leg, run, leg.name);
             break;
         case RunKind::SPIN:
-            //  The step onto the spinner was the end of the last run. The
-            //  player is carried without input, then stops.
-            pbf_wait(rt.context, frames_to_ms(SPIN_FRAMES * run.count + 20) + 300ms);
-            rt.context.wait_for_all_requests();
-            rt.facing = run.direction;
+            for (int again = 0;; again++){
+                //  The step onto the spinner was the end of the last run. The
+                //  player is carried without input, then stops.
+                pbf_wait(rt.context, frames_to_ms(SPIN_FRAMES * run.count + 20) + 300ms);
+                rt.context.wait_for_all_requests();
+                rt.facing = run.direction;
+                if (steps_to_spinner == 0 || again == 3){
+                    break;
+                }
+                //  Unless a trainer stopped them before it.
+                const StoryRun& to_spinner = runs[r - 1];
+                const uint16_t left = (uint16_t)steps_left_before_spinner(
+                    rt, to_spinner, steps_to_spinner, before_spinner, leg.name
+                );
+                if (left == 0){
+                    break;
+                }
+                steps_to_spinner = story_take_picture(rt, before_spinner) ? left : (uint16_t)0;
+                uint16_t no_reduce = 0;
+                walk_run(
+                    rt, leg, to_spinner, left, false, false, false, leg.name,
+                    run.direction, no_reduce, (uint16_t)(to_spinner.count - left)
+                );
+            }
+            steps_to_spinner = 0;
             break;
         case RunKind::DISMOUNT:{
             //  A wild battle set off by the last tile on the water shows

@@ -2202,6 +2202,15 @@ Not counted in the table above.
 - What went wrong stays inside its panel on Runs, and the card of a console whose window is not on the screen is no longer grey on Devices: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`; "Auto Story" instead of "Autostory" in three errors of Scarlet and Violet: M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryTools.cpp`
 - The badges of a game with many of them leave room for the text next to them, and the timeline has the colours of the look: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp` (its test looks at every page in all languages for texts over each other)
 
+## Auto Story for Pokémon Red, Blue, Yellow, Gold, Silver and Crystal (1 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/GameBoyStory/` (all of it)
+- A `SerialPrograms/Tools/GBStoryGen/` (all of it), `.github/workflows/gb-storygen.yml`, `docs/RBY-AUTOSTORY.md`, `docs/GSC-AUTOSTORY.md`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/gameboy-autostory.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow*`, `ClaudePlays_GoldSilverCrystal*` (walking, healing, shopping and what the battle needs, for AI Plays too)
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.cpp`, `ClaudePlays_BattleBrain_Tests.cpp`, `ClaudePlays_Games.cpp`, `ClaudePlays_Program.cpp` (the program in the two lists), `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `SerialPrograms/CMakeLists.txt` (`AIPLAYSALL_GB_PLAY`, off by default)
+
 ## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
 
 - A `SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/` (the program, its checkpoints in `StoryData/`, its maps in `MapData/`, its simulation in `Simulation/`, with their tests)

@@ -16,7 +16,114 @@
     },
     "events": [
       {
-        "id": "fly_to_hearthome_city_01",
+        "id": "to_veilstone_city_01",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_1f_02",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                10,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_03",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 5",
+        "args": {
+          "items": [
+            {
+              "item": "hyper-potion",
+              "quantity": 8
+            },
+            {
+              "item": "max-potion",
+              "quantity": 8
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_05",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                10,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_06",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "fly_to_hearthome_city_07",
         "action": "fly",
         "why": "fly to HEARTHOME_CITY",
         "args": {
@@ -34,7 +141,7 @@
         }
       },
       {
-        "id": "to_hearthome_city_02",
+        "id": "to_hearthome_city_08",
         "action": "route",
         "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
         "args": {
@@ -52,7 +159,7 @@
         }
       },
       {
-        "id": "to_hearthome_city_03",
+        "id": "to_hearthome_city_09",
         "action": "route",
         "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
         "args": {
@@ -70,7 +177,7 @@
         }
       },
       {
-        "id": "to_hearthome_city_04",
+        "id": "to_hearthome_city_10",
         "action": "route",
         "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
         "args": {
@@ -88,7 +195,7 @@
         }
       },
       {
-        "id": "to_hearthome_city_05",
+        "id": "to_hearthome_city_11",
         "action": "route",
         "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
         "args": {
@@ -106,7 +213,7 @@
         }
       },
       {
-        "id": "into_route_208_gate_to_hearthome_city_06",
+        "id": "into_route_208_gate_to_hearthome_city_12",
         "action": "step",
         "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
         "args": {
@@ -124,7 +231,7 @@
         }
       },
       {
-        "id": "to_route_208_gate_to_hearthome_city_07",
+        "id": "to_route_208_gate_to_hearthome_city_13",
         "action": "route",
         "why": "go to ROUTE_208",
         "args": {
@@ -142,7 +249,7 @@
         }
       },
       {
-        "id": "into_route_208_08",
+        "id": "into_route_208_14",
         "action": "step",
         "why": "go to ROUTE_208",
         "args": {
@@ -160,7 +267,7 @@
         }
       },
       {
-        "id": "to_route_208_09",
+        "id": "to_route_208_15",
         "action": "route",
         "why": "go to MT_CORONET_1F_SOUTH",
         "args": {
@@ -178,7 +285,7 @@
         }
       },
       {
-        "id": "to_route_208_10",
+        "id": "to_route_208_16",
         "action": "route",
         "why": "go to MT_CORONET_1F_SOUTH",
         "args": {
@@ -196,7 +303,7 @@
         }
       },
       {
-        "id": "to_route_208_11",
+        "id": "to_route_208_17",
         "action": "route",
         "why": "go to MT_CORONET_1F_SOUTH",
         "args": {
@@ -214,7 +321,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_1fsouth_12",
+        "id": "into_mt_coronet_1fsouth_18",
         "action": "step",
         "why": "go to MT_CORONET_1F_SOUTH",
         "args": {
@@ -232,7 +339,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_1fsouth_13",
+        "id": "to_mt_coronet_1fsouth_19",
         "action": "route",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -250,7 +357,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_1fsouth_14",
+        "id": "to_mt_coronet_1fsouth_20",
         "action": "route",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -268,7 +375,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_1fsouth_15",
+        "id": "to_mt_coronet_1fsouth_21",
         "action": "route",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -286,7 +393,7 @@
         }
       },
       {
-        "id": "surf_16",
+        "id": "surf_22",
         "action": "field_move",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -305,7 +412,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_1fsouth_17",
+        "id": "to_mt_coronet_1fsouth_23",
         "action": "route",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -323,7 +430,7 @@
         }
       },
       {
-        "id": "rock_climb_18",
+        "id": "rock_climb_24",
         "action": "field_move",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -342,7 +449,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_1fsouth_19",
+        "id": "to_mt_coronet_1fsouth_25",
         "action": "route",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -360,7 +467,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_2f_20",
+        "id": "into_mt_coronet_2f_26",
         "action": "step",
         "why": "go to MT_CORONET_2F",
         "args": {
@@ -378,7 +485,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_2f_21",
+        "id": "to_mt_coronet_2f_27",
         "action": "route",
         "why": "warp 2",
         "args": {
@@ -396,7 +503,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_2f_22",
+        "id": "to_mt_coronet_2f_28",
         "action": "route",
         "why": "warp 2",
         "args": {
@@ -414,7 +521,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_2f_23",
+        "id": "to_mt_coronet_2f_29",
         "action": "route",
         "why": "warp 2",
         "args": {
@@ -432,7 +539,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_2f_24",
+        "id": "to_mt_coronet_2f_30",
         "action": "route",
         "why": "warp 2",
         "args": {
@@ -450,7 +557,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_2f_25",
+        "id": "to_mt_coronet_2f_31",
         "action": "route",
         "why": "warp 2",
         "args": {
@@ -468,7 +575,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_2f_26",
+        "id": "into_mt_coronet_2f_32",
         "action": "step",
         "why": "warp 2",
         "args": {
@@ -486,7 +593,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_2f_27",
+        "id": "to_mt_coronet_2f_33",
         "action": "route",
         "why": "go to MT_CORONET_3F",
         "args": {
@@ -504,7 +611,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_3f_28",
+        "id": "into_mt_coronet_3f_34",
         "action": "step",
         "why": "go to MT_CORONET_3F",
         "args": {
@@ -522,7 +629,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_3f_29",
+        "id": "to_mt_coronet_3f_35",
         "action": "route",
         "why": "go to MT_CORONET_OUTSIDE_SOUTH",
         "args": {
@@ -540,7 +647,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_3f_30",
+        "id": "to_mt_coronet_3f_36",
         "action": "route",
         "why": "go to MT_CORONET_OUTSIDE_SOUTH",
         "args": {
@@ -558,7 +665,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_outside_south_31",
+        "id": "into_mt_coronet_outside_south_37",
         "action": "step",
         "why": "go to MT_CORONET_OUTSIDE_SOUTH",
         "args": {
@@ -580,7 +687,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_south_32",
+        "id": "to_mt_coronet_outside_south_38",
         "action": "route",
         "why": "warp 1",
         "args": {
@@ -598,7 +705,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_south_33",
+        "id": "to_mt_coronet_outside_south_39",
         "action": "route",
         "why": "warp 1",
         "args": {
@@ -616,7 +723,7 @@
         }
       },
       {
-        "id": "rock_climb_34",
+        "id": "rock_climb_40",
         "action": "field_move",
         "why": "warp 1",
         "args": {
@@ -635,7 +742,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_south_35",
+        "id": "to_mt_coronet_outside_south_41",
         "action": "route",
         "why": "warp 1",
         "args": {
@@ -653,7 +760,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_south_36",
+        "id": "to_mt_coronet_outside_south_42",
         "action": "route",
         "why": "warp 1",
         "args": {
@@ -671,7 +778,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_4frooms_1_and_2_37",
+        "id": "into_mt_coronet_4frooms_1_and_2_43",
         "action": "step",
         "why": "warp 1",
         "args": {
@@ -689,7 +796,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_4frooms_1_and_2_38",
+        "id": "to_mt_coronet_4frooms_1_and_2_44",
         "action": "route",
         "why": "go to MT_CORONET_OUTSIDE_NORTH",
         "args": {
@@ -707,7 +814,7 @@
         }
       },
       {
-        "id": "rock_climb_39",
+        "id": "rock_climb_45",
         "action": "field_move",
         "why": "go to MT_CORONET_OUTSIDE_NORTH",
         "args": {
@@ -726,7 +833,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_4frooms_1_and_2_40",
+        "id": "to_mt_coronet_4frooms_1_and_2_46",
         "action": "route",
         "why": "go to MT_CORONET_OUTSIDE_NORTH",
         "args": {
@@ -744,7 +851,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_4frooms_1_and_2_41",
+        "id": "to_mt_coronet_4frooms_1_and_2_47",
         "action": "route",
         "why": "go to MT_CORONET_OUTSIDE_NORTH",
         "args": {
@@ -762,7 +869,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_outside_north_42",
+        "id": "into_mt_coronet_outside_north_48",
         "action": "step",
         "why": "go to MT_CORONET_OUTSIDE_NORTH",
         "args": {
@@ -780,7 +887,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_north_43",
+        "id": "to_mt_coronet_outside_north_49",
         "action": "route",
         "why": "go to MT_CORONET_4F_ROOM_3",
         "args": {
@@ -798,7 +905,7 @@
         }
       },
       {
-        "id": "rock_climb_44",
+        "id": "rock_climb_50",
         "action": "field_move",
         "why": "go to MT_CORONET_4F_ROOM_3",
         "args": {
@@ -817,7 +924,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_north_45",
+        "id": "to_mt_coronet_outside_north_51",
         "action": "route",
         "why": "go to MT_CORONET_4F_ROOM_3",
         "args": {
@@ -835,7 +942,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_outside_north_46",
+        "id": "to_mt_coronet_outside_north_52",
         "action": "route",
         "why": "go to MT_CORONET_4F_ROOM_3",
         "args": {
@@ -853,7 +960,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_4froom_3_47",
+        "id": "into_mt_coronet_4froom_3_53",
         "action": "step",
         "why": "go to MT_CORONET_4F_ROOM_3",
         "args": {
@@ -871,7 +978,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_4froom_3_48",
+        "id": "to_mt_coronet_4froom_3_54",
         "action": "route",
         "why": "go to MT_CORONET_5F",
         "args": {
@@ -889,7 +996,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_5f_49",
+        "id": "into_mt_coronet_5f_55",
         "action": "step",
         "why": "go to MT_CORONET_5F",
         "args": {
@@ -907,7 +1014,7 @@
         }
       },
       {
-        "id": "to_mt_coronet_5f_50",
+        "id": "to_mt_coronet_5f_56",
         "action": "route",
         "why": "go to MT_CORONET_6F",
         "args": {
@@ -925,7 +1032,7 @@
         }
       },
       {
-        "id": "into_mt_coronet_6f_51",
+        "id": "into_mt_coronet_6f_57",
         "action": "step",
         "why": "go to MT_CORONET_6F",
         "args": {

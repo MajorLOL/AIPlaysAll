@@ -53,6 +53,9 @@ std::unique_ptr<GameExpert> make_gold_silver_crystal_expert(GameBus& bus, const 
 namespace GoldSilverCrystal{
 
 
+//  Which of the English editions it is. False: none of them.
+bool find_edition(GameBus& bus, const CartridgeHeader& header, Edition& edition);
+
 //  A letter of the game's own set, as text ("POKe" for its one sign of that).
 std::string letter_text(uint8_t letter);
 //  A name in the memory, up to its end sign.
@@ -80,6 +83,9 @@ public:
     //  The large box at the bottom in which the game talks.
     bool has_text_box() const;
     std::array<std::string, 2> box_lines() const;
+    //  The hour, the minutes or the day of the week, between two arrows: UP and
+    //  DOWN turn it, A takes it.
+    bool has_dial() const;
     bool waits_for_button() const{ return at(18, 17) == ARROW_DOWN; }
 };
 
@@ -213,6 +219,14 @@ struct MapData{
     std::vector<Exit> exits;
     std::vector<Sign> signs;
     std::vector<Person> people;
+    //  The game's script that changes blocks of the map when the player comes
+    //  onto it: the stairs behind a shelf, a door that a password opened. Empty:
+    //  it has none. "before": the tiles without it.
+    std::vector<uint8_t> changes;
+    uint16_t changes_at = 0;            //  Where it stands in its bank
+    uint8_t shapes_bank = 0;            //  The collision bytes of its blocks
+    uint16_t shapes = 0;
+    std::vector<uint8_t> before;
     //  It is the one the player is on, as it is in the memory now.
     bool live = false;
 
@@ -383,6 +397,9 @@ public:
         const std::vector<Tile>& blocked, bool people_move, bool through_walls,
         const std::function<bool(const MapData&, Tile)>& is_there
     );
+    //  The ways do not leave the map: whoever comes back finds its boulders at
+    //  their first places.
+    void stay_here(bool on){ m_stay = on; }
     //  Beside a place, or across a counter from it: whether the player can talk
     //  to what is on it from here, and which way he has to look.
     static bool can_face(const MapData& map, Tile from, Tile place, Step& step);
@@ -392,8 +409,11 @@ private:
     MapData m_live;
     std::map<uint16_t, std::unique_ptr<MapData>> m_maps;
     int m_readable = -1;
+    bool m_stay = false;
 
     std::unique_ptr<MapData> read_map(uint16_t number);
+    //  Makes the changes of the map's script, by the events of now.
+    void change_blocks(MapData& map);
     //  "exit" there: from 1.
     bool lead_where(const MapData& map, const Exit& exit, uint16_t& number, uint8_t& there) const;
 };
@@ -498,6 +518,7 @@ private:
     using Goal = std::function<bool(const MapData&, Tile)>;
     Arrival go(const Goal& goal);
     //  Takes the first steps of a way; true: they went as they should.
+    bool ride(const Hop& hop);
     bool take_hops(const Route& route, std::vector<Tile>& blocked);
     //  Holds a direction for so many steps.
     void hold_steps(Step step, int count);
@@ -519,11 +540,16 @@ private:
         Tile tile;
         bool from_below = false;    //  It answers best to who stands below it.
         int person = 0;
+        //  MAP: any of these. TILE, FACE and PERSON: on this one (none: where the
+        //  player is).
         std::vector<uint16_t> maps;
         std::string name;
         std::string problem;
     };
     Target find_target(const ToolInput& input, const std::string& key);
+    //  The same by numbers ("map_number", "person_number", "x" and "y"), for a
+    //  program: also on another map (GameBoyStory/).
+    Target target_by_number(const ToolInput& input);
     Arrival go_to(const Target& target);
     PlayResult arrival_result(Arrival arrival, const std::string& where);
     std::string place_now();

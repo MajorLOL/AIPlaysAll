@@ -16,301 +16,7 @@
     },
     "events": [
       {
-        "id": "turn_01",
-        "action": "route",
-        "why": "go to PASTORIA_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                24,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "heal_02",
-        "action": "heal",
-        "why": "go to PASTORIA_CITY_POKECENTER_1F",
-        "args": {
-          "pose_after": {
-            "facing": "south",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                24,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_pastoria_city_03",
-        "action": "route",
-        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                27,
-                13
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_pastoria_city_04",
-        "action": "route",
-        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                57,
-                13
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_pastoria_city_05",
-        "action": "route",
-        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                62,
-                13
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_route_213_gate_to_pastoria_city_06",
-        "action": "step",
-        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "Route213GateToPastoriaCity",
-            "tiles": [
-              [
-                1,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_213_gate_to_pastoria_city_07",
-        "action": "route",
-        "why": "go to ROUTE_213",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "Route213GateToPastoriaCity",
-            "tiles": [
-              [
-                9,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_route_213_08",
-        "action": "step",
-        "why": "go to ROUTE_213",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "Route213",
-            "tiles": [
-              [
-                6,
-                12
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_213_09",
-        "action": "route",
-        "why": "walk to (647, 821)",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "south",
-            "map": "Route213",
-            "tiles": [
-              [
-                7,
-                21
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "train_10",
-        "action": "train",
-        "why": "walk to (647, 821)",
-        "args": {
-          "level": 40
-        }
-      },
-      {
-        "id": "to_route_213_11",
-        "action": "route",
-        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "Route213",
-            "tiles": [
-              [
-                7,
-                13
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_route_213_gate_to_pastoria_city_12",
-        "action": "step",
-        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
-        "args": {
-          "direction": "west",
-          "pose_after": {
-            "facing": "west",
-            "map": "Route213GateToPastoriaCity",
-            "tiles": [
-              [
-                10,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_213_gate_to_pastoria_city_13",
-        "action": "route",
-        "why": "go to PASTORIA_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "Route213GateToPastoriaCity",
-            "tiles": [
-              [
-                2,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_pastoria_city_14",
-        "action": "step",
-        "why": "go to PASTORIA_CITY",
-        "args": {
-          "direction": "west",
-          "pose_after": {
-            "facing": "west",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                63,
-                12
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_pastoria_city_15",
-        "action": "route",
-        "why": "go to PASTORIA_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                33,
-                12
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_pastoria_city_16",
-        "action": "route",
-        "why": "go to PASTORIA_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                24,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "heal_17",
-        "action": "heal",
-        "why": "go to PASTORIA_CITY_POKECENTER_1F",
-        "args": {
-          "pose_after": {
-            "facing": "south",
-            "map": "PastoriaCity",
-            "tiles": [
-              [
-                24,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_pastoria_city_18",
+        "id": "to_pastoria_city_01",
         "action": "route",
         "why": "go to PASTORIA_CITY_GYM",
         "args": {
@@ -328,7 +34,7 @@
         }
       },
       {
-        "id": "into_pastoria_city_gym_19",
+        "id": "into_pastoria_city_gym_02",
         "action": "step",
         "why": "go to PASTORIA_CITY_GYM",
         "args": {
@@ -346,7 +52,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_20",
+        "id": "to_pastoria_city_gym_03",
         "action": "route",
         "why": "talk to object 0",
         "args": {
@@ -364,7 +70,7 @@
         }
       },
       {
-        "id": "press_the_floor_21",
+        "id": "press_the_floor_04",
         "action": "slide",
         "why": "talk to object 0",
         "args": {
@@ -382,7 +88,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_22",
+        "id": "to_pastoria_city_gym_05",
         "action": "route",
         "why": "talk to object 0",
         "args": {
@@ -400,7 +106,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_23",
+        "id": "to_pastoria_city_gym_06",
         "action": "route",
         "why": "talk to object 0",
         "args": {
@@ -418,7 +124,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_24",
+        "id": "to_pastoria_city_gym_07",
         "action": "route",
         "why": "talk to object 0",
         "args": {
@@ -436,7 +142,7 @@
         }
       },
       {
-        "id": "press_the_floor_25",
+        "id": "press_the_floor_08",
         "action": "slide",
         "why": "talk to object 0",
         "args": {
@@ -454,7 +160,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_26",
+        "id": "to_pastoria_city_gym_09",
         "action": "route",
         "why": "talk to object 0",
         "args": {
@@ -472,7 +178,7 @@
         }
       },
       {
-        "id": "press_the_floor_27",
+        "id": "press_the_floor_10",
         "action": "slide",
         "why": "talk to object 0",
         "args": {
@@ -490,7 +196,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_28",
+        "id": "to_pastoria_city_gym_11",
         "action": "route",
         "why": "talk to object 0",
         "args": {
@@ -508,12 +214,12 @@
         }
       },
       {
-        "id": "talk_to_crasher_wake_0_29",
+        "id": "talk_to_crasher_wake_0_12",
         "action": "talk",
         "why": "talk to object 0"
       },
       {
-        "id": "fight_316_30",
+        "id": "fight_316_13",
         "action": "battle",
         "why": "talk to object 0",
         "args": {
@@ -521,12 +227,12 @@
         }
       },
       {
-        "id": "scene_31",
+        "id": "scene_14",
         "action": "scene",
         "why": "talk to object 0"
       },
       {
-        "id": "to_pastoria_city_gym_32",
+        "id": "to_pastoria_city_gym_15",
         "action": "route",
         "why": "go to PASTORIA_CITY",
         "args": {
@@ -544,7 +250,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_33",
+        "id": "to_pastoria_city_gym_16",
         "action": "route",
         "why": "go to PASTORIA_CITY",
         "args": {
@@ -562,7 +268,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_gym_34",
+        "id": "to_pastoria_city_gym_17",
         "action": "route",
         "why": "go to PASTORIA_CITY",
         "args": {
@@ -580,7 +286,7 @@
         }
       },
       {
-        "id": "into_pastoria_city_35",
+        "id": "into_pastoria_city_18",
         "action": "step",
         "why": "go to PASTORIA_CITY",
         "args": {
@@ -598,7 +304,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_36",
+        "id": "to_pastoria_city_19",
         "action": "route",
         "why": "go to PASTORIA_CITY_POKECENTER_1F",
         "args": {
@@ -616,7 +322,7 @@
         }
       },
       {
-        "id": "heal_37",
+        "id": "heal_20",
         "action": "heal",
         "why": "go to PASTORIA_CITY_POKECENTER_1F",
         "args": {

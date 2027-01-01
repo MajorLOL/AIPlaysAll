@@ -8,6 +8,7 @@
 #include <cmath>
 #include <utility>
 #include <vector>
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonTools/ImageMatch/WaterfillTemplateMatcher.h"
@@ -29,6 +30,10 @@ using ColorRanges = std::vector<std::pair<uint32_t, uint32_t>>;
 //  one, 229 on one that clips) and over the light pixels that touch the hand (up to 169, 159 and 199).
 const ColorRanges WHITE_HAND{{0xffa5a5a5, 0xffffffff}, {0xffb4b4b4, 0xffffffff}, {0xffd2d2d2, 0xffffffff}};
 const ColorRanges GOLD_HAND{{0xffb47800, 0xffffff96}};
+//  In a sharp picture (every pixel of the game a clean block, as the built-in emulator shows it) two
+//  white pixels of the closed hand touch the rest only at their corners. The hand is whole there with
+//  its gray (165) included, which is still above the gray of its outline (148).
+const ColorRanges SHARP_WHITE_HAND{{0xff9c9c9c, 0xffffffff}};
 
 class SelectionHandMatcher : public ImageMatch::WaterfillTemplateMatcher{
 public:
@@ -64,6 +69,8 @@ const auto& hand_styles(){
             BoxSelectionMode::Relocate, true, GOLD_HAND},
         {{"PokemonFRLG/Box/SelectionHand_Closed_White.png", Color(180, 180, 180), Color(255, 255, 255)},
             BoxSelectionMode::Normal, false, WHITE_HAND, true},
+        {{"PokemonFRLG/Box/SelectionHand_Closed_White.png", Color(156, 156, 156), Color(255, 255, 255)},
+            BoxSelectionMode::Normal, false, SHARP_WHITE_HAND, true},
         {{"PokemonFRLG/Box/SelectionHand_Closed_Gold.png", Color(180, 120, 0), Color(255, 255, 150)},
             BoxSelectionMode::Relocate, false, GOLD_HAND, true},
     };
@@ -210,9 +217,61 @@ private:
     BoxSelection m_expected;
 };
 
+//  The closed hand on the first cell, drawn from the template in clean blocks as the built-in emulator shows it.
+class Test_BoxSelectionSharpHand : public UnitTest{
+public:
+    Test_BoxSelectionSharpHand()
+        : UnitTest("PokemonFRLG::BoxSelectionModeDetector - closed hand in a sharp picture")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        constexpr double SCALE = 6.5;   //  240 x 160 pixels of the game in 1560 x 1040.
+        constexpr size_t HAND_X = 92;   //  Where the hand's picture starts, in pixels of the game.
+        constexpr size_t HAND_Y = 24;
+        const ImageRGB32 hand(RESOURCE_PATH() + "PokemonFRLG/Box/SelectionHand_Closed_White.png");
+        ImageRGB32 screen(1920, 1080);
+        screen.fill(0xff000000);
+        const ImagePixelBox game(180, 5, 1740, 1045);
+        auto block = [&](size_t x, size_t y, uint32_t color){
+            const size_t end_x = game.min_x + size_t(double(x + 1) * SCALE);
+            const size_t end_y = game.min_y + size_t(double(y + 1) * SCALE);
+            for (size_t r = game.min_y + size_t(double(y) * SCALE); r < end_y; r++){
+                for (size_t c = game.min_x + size_t(double(x) * SCALE); c < end_x; c++){
+                    screen.pixel(c, r) = color;
+                }
+            }
+        };
+        for (size_t y = 0; y < 160; y++){
+            for (size_t x = 0; x < 240; x++){
+                block(x, y, 0xff60a068);
+            }
+        }
+        for (size_t y = 0; size_t((double(y) + 0.5) * SCALE) < hand.height(); y++){
+            for (size_t x = 0; size_t((double(x) + 0.5) * SCALE) < hand.width(); x++){
+                const uint32_t color = hand.pixel(
+                    size_t((double(x) + 0.5) * SCALE), size_t((double(y) + 0.5) * SCALE)
+                );
+                if ((color >> 24) == 0xff){
+                    block(HAND_X + x, HAND_Y + y, color);
+                }
+            }
+        }
+        const std::optional<BoxSelection> result = BoxSelectionModeDetector().detect(screen);
+        if (!result){
+            return "No hand.";
+        }
+        if (result->mode != BoxSelectionMode::Normal || result->location != BoxSelectionLocation::Grid
+            || !result->closed || result->row != 0 || result->column != 0){
+            return "Expected: Normal Closed Grid(0, 0), received: " + selection_string(*result);
+        }
+        return true;
+    }
+};
+
 void add_tests_BoxSelectionModeDetector(UnitTestDatabase& database){
     using Mode = BoxSelectionMode;
     using Location = BoxSelectionLocation;
+    database.add<Test_BoxSelectionSharpHand>();
     database.add<Test_BoxSelectionModeDetector>("PokemonFRLG/Box/Arcanine_M_100_White.png", Mode::Normal, Location::Grid, 0, 4);
     database.add<Test_BoxSelectionModeDetector>("PokemonFRLG/Box/BoxHand_Closed_Gold.png", Mode::Relocate, Location::Grid, 0, 2, true);
     database.add<Test_BoxSelectionModeDetector>("PokemonFRLG/Box/BoxHand_Closed_White.png", Mode::Normal, Location::OpenPartyButton, 0, 0, true);

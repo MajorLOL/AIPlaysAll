@@ -96,6 +96,10 @@
             {
               "item": "hyper-potion",
               "quantity": 10
+            },
+            {
+              "item": "revive",
+              "quantity": 3
             }
           ]
         }
@@ -139,419 +143,23 @@
       {
         "id": "to_snowpoint_city_08",
         "action": "route",
-        "why": "go to SNOWPOINT_CITY_GYM",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
         "args": {
           "fight_wild": false,
           "target": {
-            "facing": "north",
+            "facing": "east",
             "map": "SnowpointCity",
             "tiles": [
               [
-                15,
-                31
+                20,
+                39
               ]
             ]
           }
         }
       },
       {
-        "id": "into_snowpoint_city_gym_09",
-        "action": "step",
-        "why": "go to SNOWPOINT_CITY_GYM",
-        "args": {
-          "direction": "north",
-          "pose_after": {
-            "facing": "north",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                11,
-                28
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_snowpoint_city_gym_10",
-        "action": "route",
-        "why": "talk to object 0",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                10,
-                25
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_west_11",
-        "action": "slide",
-        "why": "talk to object 0",
-        "args": {
-          "direction": "west",
-          "pose_after": {
-            "facing": "west",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                2,
-                25
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_snowpoint_city_gym_12",
-        "action": "route",
-        "why": "talk to object 0",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                2,
-                24
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_east_13",
-        "action": "slide",
-        "why": "talk to object 0",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                4,
-                24
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "turn_14",
-        "action": "route",
-        "why": "talk to object 0",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                4,
-                24
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_north_15",
-        "action": "slide",
-        "why": "talk to object 0",
-        "args": {
-          "direction": "north",
-          "pose_after": {
-            "facing": "north",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                4,
-                6
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_north_16",
-        "action": "slide",
-        "why": "talk to object 0",
-        "args": {
-          "direction": "north",
-          "pose_after": {
-            "facing": "north",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                4,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "turn_17",
-        "action": "route",
-        "why": "talk to object 0",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                4,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_east_18",
-        "action": "slide",
-        "why": "talk to object 0",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                9,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_snowpoint_city_gym_19",
-        "action": "route",
-        "why": "talk to object 0",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                10,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "talk_to_candice_0_20",
-        "action": "talk",
-        "why": "talk to object 0"
-      },
-      {
-        "id": "fight_319_21",
-        "action": "battle",
-        "why": "talk to object 0",
-        "args": {
-          "foe": "trainer:319"
-        }
-      },
-      {
-        "id": "scene_22",
-        "action": "scene",
-        "why": "talk to object 0"
-      },
-      {
-        "id": "to_snowpoint_city_gym_23",
-        "action": "route",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                13,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_east_24",
-        "action": "slide",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                17,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "turn_25",
-        "action": "route",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "south",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                17,
-                3
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_south_26",
-        "action": "slide",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "direction": "south",
-          "pose_after": {
-            "facing": "south",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                17,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "turn_27",
-        "action": "route",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                17,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_west_28",
-        "action": "slide",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "direction": "west",
-          "pose_after": {
-            "facing": "west",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                13,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "turn_29",
-        "action": "route",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "south",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                13,
-                16
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "slide_south_30",
-        "action": "slide",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "direction": "south",
-          "pose_after": {
-            "facing": "south",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                13,
-                26
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_snowpoint_city_gym_31",
-        "action": "route",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "south",
-            "map": "SnowpointCityGym",
-            "tiles": [
-              [
-                11,
-                27
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_snowpoint_city_32",
-        "action": "step",
-        "why": "go to SNOWPOINT_CITY",
-        "args": {
-          "direction": "south",
-          "pose_after": {
-            "facing": "south",
-            "map": "SnowpointCity",
-            "tiles": [
-              [
-                15,
-                31
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_snowpoint_city_33",
+        "id": "to_snowpoint_city_09",
         "action": "route",
         "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
         "args": {
@@ -569,7 +177,625 @@
         }
       },
       {
-        "id": "heal_34",
+        "id": "heal_10",
+        "action": "heal",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                27,
+                42
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_11",
+        "action": "route",
+        "why": "go to ACUITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                18,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_12",
+        "action": "route",
+        "why": "go to ACUITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                4,
+                47
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_acuity_lakefront_13",
+        "action": "route",
+        "why": "walk to (338, 241)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                54,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_acuity_lakefront_14",
+        "action": "route",
+        "why": "walk to (338, 241)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                50,
+                49
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_15",
+        "action": "train",
+        "why": "walk to (338, 241)",
+        "args": {
+          "level": 55
+        }
+      },
+      {
+        "id": "to_acuity_lakefront_16",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "AcuityLakefront",
+            "tiles": [
+              [
+                56,
+                46
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_17",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                4,
+                47
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_18",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                18,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_19",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                27,
+                42
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_20",
+        "action": "heal",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                27,
+                42
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_21",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY_GYM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                15,
+                31
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_snowpoint_city_gym_22",
+        "action": "step",
+        "why": "go to SNOWPOINT_CITY_GYM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                11,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_gym_23",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                10,
+                25
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_west_24",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                2,
+                25
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_gym_25",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                2,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_east_26",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                4,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_27",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                4,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_north_28",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                4,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_north_29",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_30",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_east_31",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                9,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_gym_32",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                10,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_candice_0_33",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_319_34",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:319"
+        }
+      },
+      {
+        "id": "scene_35",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_snowpoint_city_gym_36",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                13,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_east_37",
+        "action": "slide",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                17,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_38",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                17,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_south_39",
+        "action": "slide",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                17,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_40",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                17,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_west_41",
+        "action": "slide",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                13,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_42",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                13,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "slide_south_43",
+        "action": "slide",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                13,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_gym_44",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SnowpointCityGym",
+            "tiles": [
+              [
+                11,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_snowpoint_city_45",
+        "action": "step",
+        "why": "go to SNOWPOINT_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                15,
+                31
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_snowpoint_city_46",
+        "action": "route",
+        "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SnowpointCity",
+            "tiles": [
+              [
+                27,
+                42
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_47",
         "action": "heal",
         "why": "go to SNOWPOINT_CITY_POKECENTER_1F",
         "args": {

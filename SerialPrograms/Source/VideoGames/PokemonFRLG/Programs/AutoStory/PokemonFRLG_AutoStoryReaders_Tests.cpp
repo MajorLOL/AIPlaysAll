@@ -58,6 +58,7 @@
 #include "PokemonFRLG_AutoStoryRescue.h"
 #include "PokemonFRLG_AutoStoryTools.h"
 #include "PokemonFRLG_AutoStoryWalkTracker.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryReaders_Tests.h"
 
 namespace PokemonAutomation{
@@ -876,6 +877,21 @@ public:
             check(!refused.refuse(0, false, 3, 35) && !refused.refuse(0, false, 3, 35), "it went through in between");
             check(!refused.refuse(0, true, 40, 35), "DISABLE read, whatever the PP");
             check(!refused.refuse(-1, false, 0, 0) && !refused.refuse(4, false, 0, 0), "no such slot");
+        }
+        //  Who has no PP left for any move is known until the party is healed,
+        //  also while another one is out.
+        {
+            check(story_says("blastoise has no moves left!", "moves left"), "no moves left");
+            check(!story_says("lapras has no energy left to battle!", "moves left"), "no energy left is not that");
+            StoryBattleMemory memory;
+            memory.no_moves_left = true;
+            memory.no_list_in_row = 2;
+            memory.team_no_moves.insert(0);
+            memory.reset_active();
+            check(!memory.no_moves_left && memory.no_list_in_row == 0, "the one that comes in has its moves");
+            check(memory.team_no_moves.count(0) == 1, "the one before it still has none");
+            memory.pp_restored();
+            check(memory.team_no_moves.empty(), "healed: all PP back");
         }
 
         //  LEECH SEED: in a trainer battle, where it saves a turn.

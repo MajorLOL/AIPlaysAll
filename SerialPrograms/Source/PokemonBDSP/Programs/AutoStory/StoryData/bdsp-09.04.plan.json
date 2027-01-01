@@ -40,12 +40,12 @@
         "args": {
           "items": [
             {
-              "item": "full-restore",
-              "quantity": 25
-            },
-            {
               "item": "revive",
               "quantity": 3
+            },
+            {
+              "item": "full-restore",
+              "quantity": 25
             }
           ]
         }

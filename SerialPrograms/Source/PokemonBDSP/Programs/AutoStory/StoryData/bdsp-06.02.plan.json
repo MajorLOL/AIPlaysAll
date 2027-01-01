@@ -16,301 +16,7 @@
     },
     "events": [
       {
-        "id": "turn_01",
-        "action": "route",
-        "why": "go to CANALAVE_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                26,
-                19
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "heal_02",
-        "action": "heal",
-        "why": "go to CANALAVE_CITY_POKECENTER_1F",
-        "args": {
-          "pose_after": {
-            "facing": "south",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                26,
-                19
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_canalave_city_03",
-        "action": "route",
-        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "south",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                27,
-                48
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_canalave_city_04",
-        "action": "route",
-        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                30,
-                50
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_route_218_gate_to_canalave_city_05",
-        "action": "step",
-        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "Route218GateToCanalaveCity",
-            "tiles": [
-              [
-                1,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_218_gate_to_canalave_city_06",
-        "action": "route",
-        "why": "go to ROUTE_218",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "Route218GateToCanalaveCity",
-            "tiles": [
-              [
-                9,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_route_218_07",
-        "action": "step",
-        "why": "go to ROUTE_218",
-        "args": {
-          "direction": "east",
-          "pose_after": {
-            "facing": "east",
-            "map": "Route218",
-            "tiles": [
-              [
-                6,
-                18
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_218_08",
-        "action": "route",
-        "why": "walk to (79, 763)",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "east",
-            "map": "Route218",
-            "tiles": [
-              [
-                15,
-                27
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "train_09",
-        "action": "train",
-        "why": "walk to (79, 763)",
-        "args": {
-          "level": 50
-        }
-      },
-      {
-        "id": "to_route_218_10",
-        "action": "route",
-        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "Route218",
-            "tiles": [
-              [
-                7,
-                19
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_route_218_gate_to_canalave_city_11",
-        "action": "step",
-        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
-        "args": {
-          "direction": "west",
-          "pose_after": {
-            "facing": "west",
-            "map": "Route218GateToCanalaveCity",
-            "tiles": [
-              [
-                10,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_218_gate_to_canalave_city_12",
-        "action": "route",
-        "why": "go to CANALAVE_CITY",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "west",
-            "map": "Route218GateToCanalaveCity",
-            "tiles": [
-              [
-                2,
-                7
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "into_canalave_city_13",
-        "action": "step",
-        "why": "go to CANALAVE_CITY",
-        "args": {
-          "direction": "west",
-          "pose_after": {
-            "facing": "west",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                31,
-                50
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_canalave_city_14",
-        "action": "route",
-        "why": "go to CANALAVE_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                27,
-                50
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_canalave_city_15",
-        "action": "route",
-        "why": "go to CANALAVE_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                26,
-                21
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_canalave_city_16",
-        "action": "route",
-        "why": "go to CANALAVE_CITY_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                26,
-                19
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "heal_17",
-        "action": "heal",
-        "why": "go to CANALAVE_CITY_POKECENTER_1F",
-        "args": {
-          "pose_after": {
-            "facing": "south",
-            "map": "CanalaveCity",
-            "tiles": [
-              [
-                26,
-                19
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_canalave_city_18",
+        "id": "to_canalave_city_01",
         "action": "route",
         "why": "go to CANALAVE_CITY_GYM",
         "args": {
@@ -328,7 +34,7 @@
         }
       },
       {
-        "id": "to_canalave_city_19",
+        "id": "to_canalave_city_02",
         "action": "route",
         "why": "go to CANALAVE_CITY_GYM",
         "args": {
@@ -346,7 +52,7 @@
         }
       },
       {
-        "id": "into_canalave_city_gym_20",
+        "id": "into_canalave_city_gym_03",
         "action": "step",
         "why": "go to CANALAVE_CITY_GYM",
         "args": {
@@ -364,7 +70,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_21",
+        "id": "to_canalave_city_gym_04",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -382,7 +88,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_22",
+        "id": "to_canalave_city_gym_05",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -400,7 +106,7 @@
         }
       },
       {
-        "id": "ride_the_floor_23",
+        "id": "ride_the_floor_06",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -418,7 +124,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_24",
+        "id": "to_canalave_city_gym_07",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -436,7 +142,7 @@
         }
       },
       {
-        "id": "ride_the_floor_25",
+        "id": "ride_the_floor_08",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -454,7 +160,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_26",
+        "id": "to_canalave_city_gym_09",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -472,7 +178,7 @@
         }
       },
       {
-        "id": "ride_the_floor_27",
+        "id": "ride_the_floor_10",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -490,7 +196,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_28",
+        "id": "to_canalave_city_gym_11",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -508,7 +214,7 @@
         }
       },
       {
-        "id": "ride_the_floor_29",
+        "id": "ride_the_floor_12",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -526,7 +232,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_30",
+        "id": "to_canalave_city_gym_13",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -544,7 +250,7 @@
         }
       },
       {
-        "id": "ride_the_floor_31",
+        "id": "ride_the_floor_14",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -562,7 +268,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_32",
+        "id": "to_canalave_city_gym_15",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -580,7 +286,7 @@
         }
       },
       {
-        "id": "ride_the_floor_33",
+        "id": "ride_the_floor_16",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -598,7 +304,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_34",
+        "id": "to_canalave_city_gym_17",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -616,7 +322,7 @@
         }
       },
       {
-        "id": "ride_the_floor_35",
+        "id": "ride_the_floor_18",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -634,7 +340,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_36",
+        "id": "to_canalave_city_gym_19",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -652,7 +358,7 @@
         }
       },
       {
-        "id": "ride_the_floor_37",
+        "id": "ride_the_floor_20",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -670,7 +376,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_38",
+        "id": "to_canalave_city_gym_21",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -688,7 +394,7 @@
         }
       },
       {
-        "id": "ride_the_floor_39",
+        "id": "ride_the_floor_22",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -706,7 +412,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_40",
+        "id": "to_canalave_city_gym_23",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -724,7 +430,7 @@
         }
       },
       {
-        "id": "ride_the_floor_41",
+        "id": "ride_the_floor_24",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -742,7 +448,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_42",
+        "id": "to_canalave_city_gym_25",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -760,7 +466,7 @@
         }
       },
       {
-        "id": "ride_the_floor_43",
+        "id": "ride_the_floor_26",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -778,7 +484,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_44",
+        "id": "to_canalave_city_gym_27",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -796,7 +502,7 @@
         }
       },
       {
-        "id": "ride_the_floor_45",
+        "id": "ride_the_floor_28",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -814,7 +520,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_46",
+        "id": "to_canalave_city_gym_29",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -832,7 +538,7 @@
         }
       },
       {
-        "id": "ride_the_floor_47",
+        "id": "ride_the_floor_30",
         "action": "slide",
         "why": "talk to object 4",
         "args": {
@@ -850,7 +556,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_48",
+        "id": "to_canalave_city_gym_31",
         "action": "route",
         "why": "talk to object 4",
         "args": {
@@ -868,12 +574,12 @@
         }
       },
       {
-        "id": "talk_to_byron_4_49",
+        "id": "talk_to_byron_4_32",
         "action": "talk",
         "why": "talk to object 4"
       },
       {
-        "id": "fight_250_50",
+        "id": "fight_250_33",
         "action": "battle",
         "why": "talk to object 4",
         "args": {
@@ -881,12 +587,12 @@
         }
       },
       {
-        "id": "scene_51",
+        "id": "scene_34",
         "action": "scene",
         "why": "talk to object 4"
       },
       {
-        "id": "to_canalave_city_gym_52",
+        "id": "to_canalave_city_gym_35",
         "action": "route",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -904,7 +610,7 @@
         }
       },
       {
-        "id": "ride_the_floor_53",
+        "id": "ride_the_floor_36",
         "action": "slide",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -922,7 +628,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_54",
+        "id": "to_canalave_city_gym_37",
         "action": "route",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -940,7 +646,7 @@
         }
       },
       {
-        "id": "ride_the_floor_55",
+        "id": "ride_the_floor_38",
         "action": "slide",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -958,7 +664,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_56",
+        "id": "to_canalave_city_gym_39",
         "action": "route",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -976,7 +682,7 @@
         }
       },
       {
-        "id": "ride_the_floor_57",
+        "id": "ride_the_floor_40",
         "action": "slide",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -994,7 +700,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_58",
+        "id": "to_canalave_city_gym_41",
         "action": "route",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1012,7 +718,7 @@
         }
       },
       {
-        "id": "ride_the_floor_59",
+        "id": "ride_the_floor_42",
         "action": "slide",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1030,7 +736,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_60",
+        "id": "to_canalave_city_gym_43",
         "action": "route",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1048,7 +754,7 @@
         }
       },
       {
-        "id": "ride_the_floor_61",
+        "id": "ride_the_floor_44",
         "action": "slide",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1066,7 +772,7 @@
         }
       },
       {
-        "id": "to_canalave_city_gym_62",
+        "id": "to_canalave_city_gym_45",
         "action": "route",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1084,7 +790,7 @@
         }
       },
       {
-        "id": "into_canalave_city_63",
+        "id": "into_canalave_city_46",
         "action": "step",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1102,7 +808,7 @@
         }
       },
       {
-        "id": "scene_64",
+        "id": "scene_47",
         "action": "scene",
         "why": "go to CANALAVE_CITY",
         "args": {
@@ -1119,7 +825,7 @@
         }
       },
       {
-        "id": "to_canalave_city_65",
+        "id": "to_canalave_city_48",
         "action": "route",
         "why": "go to CANALAVE_CITY_POKECENTER_1F",
         "args": {
@@ -1137,7 +843,7 @@
         }
       },
       {
-        "id": "to_canalave_city_66",
+        "id": "to_canalave_city_49",
         "action": "route",
         "why": "go to CANALAVE_CITY_POKECENTER_1F",
         "args": {
@@ -1155,7 +861,7 @@
         }
       },
       {
-        "id": "heal_67",
+        "id": "heal_50",
         "action": "heal",
         "why": "go to CANALAVE_CITY_POKECENTER_1F",
         "args": {

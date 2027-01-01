@@ -78,6 +78,10 @@
             {
               "item": "hyper-potion",
               "quantity": 10
+            },
+            {
+              "item": "revive",
+              "quantity": 3
             }
           ]
         }
@@ -119,7 +123,301 @@
         }
       },
       {
-        "id": "fly_to_pastoria_city_07",
+        "id": "to_canalave_city_07",
+        "action": "route",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_08",
+        "action": "heal",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_city_09",
+        "action": "route",
+        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                27,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_city_10",
+        "action": "route",
+        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                30,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_218_gate_to_canalave_city_11",
+        "action": "step",
+        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route218GateToCanalaveCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_218_gate_to_canalave_city_12",
+        "action": "route",
+        "why": "go to ROUTE_218",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route218GateToCanalaveCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_218_13",
+        "action": "step",
+        "why": "go to ROUTE_218",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route218",
+            "tiles": [
+              [
+                6,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_218_14",
+        "action": "route",
+        "why": "walk to (79, 763)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route218",
+            "tiles": [
+              [
+                15,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_15",
+        "action": "train",
+        "why": "walk to (79, 763)",
+        "args": {
+          "level": 44
+        }
+      },
+      {
+        "id": "to_route_218_16",
+        "action": "route",
+        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route218",
+            "tiles": [
+              [
+                7,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_218_gate_to_canalave_city_17",
+        "action": "step",
+        "why": "go to ROUTE_218_GATE_TO_CANALAVE_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route218GateToCanalaveCity",
+            "tiles": [
+              [
+                10,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_218_gate_to_canalave_city_18",
+        "action": "route",
+        "why": "go to CANALAVE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route218GateToCanalaveCity",
+            "tiles": [
+              [
+                2,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_city_19",
+        "action": "step",
+        "why": "go to CANALAVE_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                31,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_city_20",
+        "action": "route",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                27,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_city_21",
+        "action": "route",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_city_22",
+        "action": "route",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_23",
+        "action": "heal",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "fly_to_pastoria_city_24",
         "action": "fly",
         "why": "fly to PASTORIA_CITY",
         "args": {
@@ -137,7 +435,7 @@
         }
       },
       {
-        "id": "turn_08",
+        "id": "turn_25",
         "action": "route",
         "why": "go to PASTORIA_CITY_POKECENTER_1F",
         "args": {
@@ -155,7 +453,7 @@
         }
       },
       {
-        "id": "heal_09",
+        "id": "heal_26",
         "action": "heal",
         "why": "go to PASTORIA_CITY_POKECENTER_1F",
         "args": {
@@ -172,7 +470,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_10",
+        "id": "to_pastoria_city_27",
         "action": "route",
         "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
         "args": {
@@ -190,7 +488,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_11",
+        "id": "to_pastoria_city_28",
         "action": "route",
         "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
         "args": {
@@ -208,7 +506,7 @@
         }
       },
       {
-        "id": "to_pastoria_city_12",
+        "id": "to_pastoria_city_29",
         "action": "route",
         "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
         "args": {
@@ -226,7 +524,7 @@
         }
       },
       {
-        "id": "into_route_213_gate_to_pastoria_city_13",
+        "id": "into_route_213_gate_to_pastoria_city_30",
         "action": "step",
         "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
         "args": {
@@ -244,7 +542,7 @@
         }
       },
       {
-        "id": "to_route_213_gate_to_pastoria_city_14",
+        "id": "to_route_213_gate_to_pastoria_city_31",
         "action": "route",
         "why": "go to ROUTE_213",
         "args": {
@@ -262,7 +560,7 @@
         }
       },
       {
-        "id": "into_route_213_15",
+        "id": "into_route_213_32",
         "action": "step",
         "why": "go to ROUTE_213",
         "args": {
@@ -280,7 +578,7 @@
         }
       },
       {
-        "id": "to_route_213_16",
+        "id": "to_route_213_33",
         "action": "route",
         "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
         "args": {
@@ -298,7 +596,7 @@
         }
       },
       {
-        "id": "to_route_213_17",
+        "id": "to_route_213_34",
         "action": "route",
         "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
         "args": {
@@ -316,7 +614,7 @@
         }
       },
       {
-        "id": "to_route_213_18",
+        "id": "to_route_213_35",
         "action": "route",
         "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
         "args": {
@@ -334,7 +632,7 @@
         }
       },
       {
-        "id": "to_route_213_19",
+        "id": "to_route_213_36",
         "action": "route",
         "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
         "args": {
@@ -352,7 +650,7 @@
         }
       },
       {
-        "id": "to_route_213_20",
+        "id": "to_route_213_37",
         "action": "route",
         "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
         "args": {
@@ -370,7 +668,7 @@
         }
       },
       {
-        "id": "into_grand_lake_route_213_lobby_21",
+        "id": "into_grand_lake_route_213_lobby_38",
         "action": "step",
         "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
         "args": {
@@ -388,7 +686,7 @@
         }
       },
       {
-        "id": "to_grand_lake_route_213_lobby_22",
+        "id": "to_grand_lake_route_213_lobby_39",
         "action": "route",
         "why": "warp 0",
         "args": {
@@ -406,7 +704,7 @@
         }
       },
       {
-        "id": "into_route_213_23",
+        "id": "into_route_213_40",
         "action": "step",
         "why": "warp 0",
         "args": {
@@ -424,7 +722,7 @@
         }
       },
       {
-        "id": "to_valor_lakefront_24",
+        "id": "to_valor_lakefront_41",
         "action": "route",
         "why": "go to LAKE_VALOR_DRAINED",
         "args": {
@@ -442,7 +740,7 @@
         }
       },
       {
-        "id": "to_valor_lakefront_25",
+        "id": "to_valor_lakefront_42",
         "action": "route",
         "why": "go to LAKE_VALOR_DRAINED",
         "args": {
@@ -460,7 +758,7 @@
         }
       },
       {
-        "id": "to_valor_lakefront_26",
+        "id": "to_valor_lakefront_43",
         "action": "route",
         "why": "go to LAKE_VALOR_DRAINED",
         "args": {
@@ -478,7 +776,7 @@
         }
       },
       {
-        "id": "into_lake_valor_drained_27",
+        "id": "into_lake_valor_drained_44",
         "action": "step",
         "why": "go to LAKE_VALOR_DRAINED",
         "args": {
@@ -496,7 +794,7 @@
         }
       },
       {
-        "id": "to_lake_valor_drained_28",
+        "id": "to_lake_valor_drained_45",
         "action": "route",
         "why": "go to VALOR_CAVERN",
         "args": {
@@ -514,7 +812,7 @@
         }
       },
       {
-        "id": "to_lake_valor_drained_29",
+        "id": "to_lake_valor_drained_46",
         "action": "route",
         "why": "go to VALOR_CAVERN",
         "args": {
@@ -532,7 +830,7 @@
         }
       },
       {
-        "id": "to_lake_valor_drained_30",
+        "id": "to_lake_valor_drained_47",
         "action": "route",
         "why": "go to VALOR_CAVERN",
         "args": {
@@ -550,7 +848,7 @@
         }
       },
       {
-        "id": "into_valor_cavern_31",
+        "id": "into_valor_cavern_48",
         "action": "step",
         "why": "go to VALOR_CAVERN",
         "args": {
@@ -568,7 +866,7 @@
         }
       },
       {
-        "id": "to_valor_cavern_32",
+        "id": "to_valor_cavern_49",
         "action": "route",
         "why": "talk to object 1",
         "args": {
@@ -586,12 +884,12 @@
         }
       },
       {
-        "id": "talk_to_saturn_1_33",
+        "id": "talk_to_saturn_1_50",
         "action": "talk",
         "why": "talk to object 1"
       },
       {
-        "id": "fight_408_34",
+        "id": "fight_408_51",
         "action": "battle",
         "why": "talk to object 1",
         "args": {
@@ -599,7 +897,7 @@
         }
       },
       {
-        "id": "to_valor_cavern_35",
+        "id": "to_valor_cavern_52",
         "action": "route",
         "why": "go to LAKE_VALOR_DRAINED",
         "args": {
@@ -617,7 +915,7 @@
         }
       },
       {
-        "id": "into_lake_valor_drained_36",
+        "id": "into_lake_valor_drained_53",
         "action": "step",
         "why": "go to LAKE_VALOR_DRAINED",
         "args": {
@@ -635,7 +933,7 @@
         }
       },
       {
-        "id": "to_lake_valor_drained_37",
+        "id": "to_lake_valor_drained_54",
         "action": "route",
         "why": "go to VALOR_LAKEFRONT",
         "args": {
@@ -653,7 +951,7 @@
         }
       },
       {
-        "id": "to_lake_valor_drained_38",
+        "id": "to_lake_valor_drained_55",
         "action": "route",
         "why": "go to VALOR_LAKEFRONT",
         "args": {
@@ -671,7 +969,7 @@
         }
       },
       {
-        "id": "to_lake_valor_drained_39",
+        "id": "to_lake_valor_drained_56",
         "action": "route",
         "why": "go to VALOR_LAKEFRONT",
         "args": {
@@ -689,7 +987,7 @@
         }
       },
       {
-        "id": "into_valor_lakefront_40",
+        "id": "into_valor_lakefront_57",
         "action": "step",
         "why": "go to VALOR_LAKEFRONT",
         "args": {

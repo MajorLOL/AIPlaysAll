@@ -78,6 +78,10 @@
             {
               "item": "hyper-potion",
               "quantity": 8
+            },
+            {
+              "item": "revive",
+              "quantity": 3
             }
           ]
         }

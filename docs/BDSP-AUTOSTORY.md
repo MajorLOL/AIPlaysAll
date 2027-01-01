@@ -99,27 +99,27 @@ Each one starts from the save at the end of the one before it. The small plans a
 | Checkpoint | Starts in | What happens |
 |---|---|---|
 | `02.01` | Floaroma Town, facing north<br><img src="images/bdsp-autostory/FloaromaTown_4_26_north.svg" width="170" alt="Plan of where 02.01 starts"> | Floaroma Meadow: two Grunts and the Works Key<br>2 trainers, up to level 11<br>Gets Works Key, Honey |
-| `02.02` | Floaroma Town, facing south<br><img src="images/bdsp-autostory/FloaromaTown_16_27_south.svg" width="170" alt="Plan of where 02.02 starts"> | Valley Windworks: Commander Mars<br>Shops, to have 5 Super Potions, 5 Repels<br>2 trainers, up to level 11<br>**Battle:** Commander Mars (Zubat 14, Purugly 16) |
-| `02.03` | Floaroma Town, facing south<br><img src="images/bdsp-autostory/FloaromaTown_16_27_south.svg" width="170" alt="Plan of where 02.03 starts"> | Eterna Forest with Cheryl, to Eterna City<br>Trains to level 18: Route 205<br>5 trainers, up to level 15 |
-| `02.04` | Eterna City, facing south<br><img src="images/bdsp-autostory/EternaCity_17_19_south.svg" width="170" alt="Plan of where 02.04 starts"> | Eterna Gym: Gardenia<br>4 trainers, up to level 17<br>**Battle:** Gardenia (Cherubi 19, Turtwig 19, Roserade 22)<br>**Forest Badge**<br>Gets TM86, TM93 Cut |
+| `02.02` | Floaroma Town, facing south<br><img src="images/bdsp-autostory/FloaromaTown_16_27_south.svg" width="170" alt="Plan of where 02.02 starts"> | Valley Windworks: Commander Mars<br>Shops, to have 6 Super Potions<br>2 trainers, up to level 11<br>**Battle:** Commander Mars (Zubat 14, Purugly 16) |
+| `02.03` | Floaroma Town, facing south<br><img src="images/bdsp-autostory/FloaromaTown_16_27_south.svg" width="170" alt="Plan of where 02.03 starts"> | Eterna Forest with Cheryl, to Eterna City<br>Trains to level 17: Route 205<br>5 trainers, up to level 15 |
+| `02.04` | Eterna City, facing south<br><img src="images/bdsp-autostory/EternaCity_17_19_south.svg" width="170" alt="Plan of where 02.04 starts"> | Eterna Gym: Gardenia<br>Shops, to have 6 Poké Balls, 9 Super Potions<br>Trains to level 20: Route 211<br>4 trainers, up to level 17<br>**Battle:** Gardenia (Cherubi 19, Turtwig 19, Roserade 22)<br>**Forest Badge**<br>Gets TM86, TM93 Cut |
 
 ### Veilstone City, the third badge (Fighting)
 
 | Checkpoint | Starts in | What happens |
 |---|---|---|
-| `03.01` | Eterna City, facing south<br><img src="images/bdsp-autostory/EternaCity_17_19_south.svg" width="170" alt="Plan of where 03.01 starts"> | Team Galactic's building in Eterna City: Commander Jupiter<br>Uses Cut<br>4 trainers, up to level 15<br>**Battle:** Commander Jupiter (Zubat 18, Skuntank 20) |
-| `03.02` | Eterna City, facing south<br><img src="images/bdsp-autostory/EternaCity_17_19_south.svg" width="170" alt="Plan of where 03.02 starts"> | The Explorer Kit, the Bicycle and the Cycling Road<br>Gets Explorer Kit, Bicycle, Vs. Seeker |
+| `03.01` | Eterna City, facing south<br><img src="images/bdsp-autostory/EternaCity_17_19_south.svg" width="170" alt="Plan of where 03.01 starts"> | Team Galactic's building in Eterna City: Commander Jupiter<br>Shops, to have 8 Super Potions<br>Trains to level 23: Route 211<br>Uses Cut<br>4 trainers, up to level 15<br>**Battle:** Commander Jupiter (Zubat 18, Skuntank 20) |
+| `03.02` | Eterna City, facing south<br><img src="images/bdsp-autostory/EternaCity_17_19_south.svg" width="170" alt="Plan of where 03.02 starts"> | The Explorer Kit, the Bicycle and the Cycling Road<br>Trains to level 28: Route 211<br>Gets Explorer Kit, Bicycle, Vs. Seeker |
 | `03.03` | Route 207, facing north<br><img src="images/bdsp-autostory/Route207_14_4_north.svg" width="170" alt="Plan of where 03.03 starts"> | Mt. Coronet to Hearthome City: Barry<br>5 trainers, up to level 19<br>**Battle:** Barry (Starly 19, Roselia 20, Ponyta 20, Prinplup 21) |
-| `03.04` | Hearthome City, facing south<br><img src="images/bdsp-autostory/HearthomeCity_17_26_south.svg" width="170" alt="Plan of where 03.04 starts"> | Route 209 and the Lost Tower: Strength<br>3 trainers, up to level 19<br>Gets TM96 Strength, Cleanse Tag |
-| `03.05` | Solaceon Town, facing south<br><img src="images/bdsp-autostory/SolaceonTown_22_17_south.svg" width="170" alt="Plan of where 03.05 starts"> | Route 210 and Route 215 to Veilstone City<br>Uses Cut<br>4 trainers, up to level 23 |
-| `03.06` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 03.06 starts"> | Veilstone Gym: Maylene<br>4 trainers, up to level 28<br>**Battle:** Maylene (Meditite 27, Machoke 27, Lucario 30)<br>**Cobble Badge**<br>Gets TM60 |
+| `03.04` | Hearthome City, facing south<br><img src="images/bdsp-autostory/HearthomeCity_17_26_south.svg" width="170" alt="Plan of where 03.04 starts"> | Route 209 and the Lost Tower: Strength<br>Shops, to have 8 Super Potions<br>3 trainers, up to level 19<br>Gets TM96 Strength, Cleanse Tag |
+| `03.05` | Solaceon Town, facing south<br><img src="images/bdsp-autostory/SolaceonTown_22_17_south.svg" width="170" alt="Plan of where 03.05 starts"> | Route 210 and Route 215 to Veilstone City<br>Trains to level 35: Route 209<br>Uses Cut<br>4 trainers, up to level 23 |
+| `03.06` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 03.06 starts"> | Veilstone Gym: Maylene<br>Shops, to have 1 Tm35<br>Shops, to have 2 X Defenses, 2 X Sp. Atks, 1 X Speed<br>Shops, to have 10 Super Potions<br>Trains to level 32: Route 215<br>4 trainers, up to level 28<br>**Battle:** Maylene (Meditite 27, Machoke 27, Lucario 30)<br>**Cobble Badge**<br>Gets TM60 |
 
 ### Pastoria City, the fourth badge (Water), and Celestic Town
 
 | Checkpoint | Starts in | What happens |
 |---|---|---|
 | `04.01` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_12_36_south.svg" width="170" alt="Plan of where 04.01 starts"> | The warehouse of Veilstone City with Dawn: Fly<br>**Battle:** two Grunts, together with Dawn (Beautifly 25, Stunky 25; Dustox 25, Croagunk 25)<br>Gets TM94 Fly |
-| `04.02` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 04.02 starts"> | Route 214, Valor Lakefront and Route 213 to Pastoria City<br>5 trainers, up to level 24 |
+| `04.02` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 04.02 starts"> | Route 214, Valor Lakefront and Route 213 to Pastoria City<br>Shops, to have 2 X Attacks, 3 X Defenses, 6 X Sp. Atks, 2 X Sp. Defs, 4 X Speeds<br>Shops, to have 12 Super Potions, 3 Revives<br>5 trainers, up to level 24 |
 | `04.03` | Pastoria City, facing south<br><img src="images/bdsp-autostory/PastoriaCity_24_16_south.svg" width="170" alt="Plan of where 04.03 starts"> | Pastoria Gym: Wake<br>1 trainer, up to level 24<br>**Battle:** Wake (Gyarados 27, Quagsire 27, Floatzel 30)<br>**Fen Badge**<br>Gets TM55 |
 | `04.04` | Pastoria City, facing south<br><img src="images/bdsp-autostory/PastoriaCity_24_16_south.svg" width="170" alt="Plan of where 04.04 starts"> | After the Grunt to Valor Lakefront: the Secret Medicine<br>Fly to Solaceon Town<br>1 trainer, up to level 25<br>**Battle:** Barry (Starly 26, Roselia 25, Ponyta 25, Prinplup 28)<br>Gets Secret Medicine |
 | `04.05` | Solaceon Town, facing south<br><img src="images/bdsp-autostory/SolaceonTown_22_17_south.svg" width="170" alt="Plan of where 04.05 starts"> | The Psyduck of Route 210, to Celestic Town<br>Uses Cut<br>5 trainers, up to level 29<br>Gets Old Charm |
@@ -135,7 +135,7 @@ Each one starts from the save at the end of the one before it. The small plans a
 
 | Checkpoint | Starts in | What happens |
 |---|---|---|
-| `06.01` | Hearthome City, facing south<br><img src="images/bdsp-autostory/HearthomeCity_17_26_south.svg" width="170" alt="Plan of where 06.01 starts"> | Route 218 to Canalave City: Barry<br>Fly to Jubilife City<br>Uses Surf<br>**Battle:** Barry (Staravia 31, Roselia 32, Heracross 30, Ponyta 32, Prinplup 35) |
+| `06.01` | Hearthome City, facing south<br><img src="images/bdsp-autostory/HearthomeCity_17_26_south.svg" width="170" alt="Plan of where 06.01 starts"> | Route 218 to Canalave City: Barry<br>Shops, to have 8 Hyper Potions, 3 Revives<br>Fly to Jubilife City<br>Uses Surf<br>**Battle:** Barry (Staravia 31, Roselia 32, Heracross 30, Ponyta 32, Prinplup 35) |
 | `06.02` | Canalave City, facing south<br><img src="images/bdsp-autostory/CanalaveCity_26_19_south.svg" width="170" alt="Plan of where 06.02 starts"> | Canalave Gym: Byron<br>6 trainers, up to level 33<br>**Battle:** Byron (Bronzor 36, Steelix 36, Bastiodon 39)<br>**Mine Badge**<br>Gets TM91 |
 | `06.03` | Canalave City, facing south<br><img src="images/bdsp-autostory/CanalaveCity_26_19_south.svg" width="170" alt="Plan of where 06.03 starts"> | The library of Canalave City: the three lakes |
 
@@ -143,10 +143,10 @@ Each one starts from the save at the end of the one before it. The small plans a
 
 | Checkpoint | Starts in | What happens |
 |---|---|---|
-| `07.01` | Canalave City, facing south<br><img src="images/bdsp-autostory/CanalaveCity_26_19_south.svg" width="170" alt="Plan of where 07.01 starts"> | Lake Valor: Commander Saturn<br>Fly to Pastoria City<br>1 trainer, up to level 36<br>**Battle:** Commander Saturn (Kadabra 35, Bronzor 35, Toxicroak 37) |
+| `07.01` | Canalave City, facing south<br><img src="images/bdsp-autostory/CanalaveCity_26_19_south.svg" width="170" alt="Plan of where 07.01 starts"> | Lake Valor: Commander Saturn<br>Shops, to have 10 Hyper Potions, 3 Revives<br>Trains to level 44: Route 218<br>Fly to Pastoria City<br>1 trainer, up to level 36<br>**Battle:** Commander Saturn (Kadabra 35, Bronzor 35, Toxicroak 37) |
 | `07.02` | Valor Lakefront, facing east<br><img src="images/bdsp-autostory/ValorLakefront_45_25_east.svg" width="170" alt="Plan of where 07.02 starts"> | Lake Verity: Commander Mars<br>Fly to Twinleaf Town<br>Uses Surf<br>2 trainers, up to level 33<br>**Battle:** Commander Mars (Golbat 37, Bronzor 37, Purugly 39) |
 | `07.03` | Verity Lakefront, facing south<br><img src="images/bdsp-autostory/VerityLakefront_17_11_south.svg" width="170" alt="Plan of where 07.03 starts"> | Through Mt. Coronet to Route 217: Rock Climb<br>Fly to Celestic Town<br>Uses Strength<br>4 trainers, up to level 38<br>Gets TM100 Rock Climb |
-| `07.04` | Snowpoint City, facing south<br><img src="images/bdsp-autostory/SnowpointCity_27_42_south.svg" width="170" alt="Plan of where 07.04 starts"> | Snowpoint Gym: Candice<br>**Battle:** Candice (Snover 38, Sneasel 38, Medicham 40, Abomasnow 42)<br>**Icicle Badge**<br>Gets TM72 |
+| `07.04` | Snowpoint City, facing south<br><img src="images/bdsp-autostory/SnowpointCity_27_42_south.svg" width="170" alt="Plan of where 07.04 starts"> | Snowpoint Gym: Candice<br>Shops, to have 10 Hyper Potions, 3 Revives<br>Trains to level 55: Acuity Lakefront<br>**Battle:** Candice (Snover 38, Sneasel 38, Medicham 40, Abomasnow 42)<br>**Icicle Badge**<br>Gets TM72 |
 | `07.05` | Snowpoint City, facing south<br><img src="images/bdsp-autostory/SnowpointCity_27_42_south.svg" width="170" alt="Plan of where 07.05 starts"> | Lake Acuity: Jupiter and Barry |
 
 ### Team Galactic and the Spear Pillar
@@ -154,8 +154,8 @@ Each one starts from the save at the end of the one before it. The small plans a
 | Checkpoint | Starts in | What happens |
 |---|---|---|
 | `08.01` | Acuity Lakefront, facing south<br><img src="images/bdsp-autostory/AcuityLakefront_23_47_south.svg" width="170" alt="Plan of where 08.01 starts"> | The Storage Key and the Galactic Key<br>Fly to Veilstone City<br>3 trainers, up to level 37<br>Gets Storage Key, Galactic Key |
-| `08.02` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 08.02 starts"> | Galactic HQ: Cyrus and Commander Saturn<br>4 trainers, up to level 36<br>**Battle:** Cyrus (Murkrow 40, Golbat 40, Sneasel 43); then Commander Saturn (Kadabra 38, Bronzor 38, Toxicroak 40)<br>Gets Master Ball |
-| `08.03` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 08.03 starts"> | Up Mt. Coronet<br>Fly to Hearthome City<br>Uses Surf, Rock Climb<br>5 trainers, up to level 40 |
+| `08.02` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 08.02 starts"> | Galactic HQ: Cyrus and Commander Saturn<br>Shops, to have 1 Tm13, 1 Tm24<br>Shops, to have 3 X Attacks, 7 X Defenses, 14 X Sp. Atks, 5 X Sp. Defs, 8 X Speeds<br>Shops, to have 3 Revives, 8 Hyper Potions<br>4 trainers, up to level 36<br>**Battle:** Cyrus (Murkrow 40, Golbat 40, Sneasel 43); then Commander Saturn (Kadabra 38, Bronzor 38, Toxicroak 40)<br>Gets Master Ball |
+| `08.03` | Veilstone City, facing south<br><img src="images/bdsp-autostory/VeilstoneCity_45_36_south.svg" width="170" alt="Plan of where 08.03 starts"> | Up Mt. Coronet<br>Shops, to have 8 Hyper Potions, 8 Max Potions<br>Fly to Hearthome City<br>Uses Surf, Rock Climb<br>5 trainers, up to level 40 |
 | `08.04` | Mt. Coronet (Mt Coronet 6F), facing west<br><img src="images/bdsp-autostory/MtCoronet6F_10_24_west.svg" width="170" alt="Plan of where 08.04 starts"> | Spear Pillar: Mars, Jupiter, Cyrus and Dialga or Palkia<br>3 trainers, up to level 38<br>**Battle:** Commander Mars and Commander Jupiter, together with Barry (Bronzor 41, Golbat 42, Purugly 45; Bronzor 41, Golbat 41, Skuntank 46); then Cyrus (Honchkrow 45, Crobat 46, Gyarados 45, Weavile 48); then Dialga (Shining Pearl: Palkia) 47 |
 
 ### Sunyshore City, the eighth badge (Electric)
@@ -163,18 +163,18 @@ Each one starts from the save at the end of the one before it. The small plans a
 | Checkpoint | Starts in | What happens |
 |---|---|---|
 | `08.05` | Mt. Coronet (Mt Coronet Outside North), facing west<br><img src="images/bdsp-autostory/MtCoronetOutsideNorth_13_19_west.svg" width="170" alt="Plan of where 08.05 starts"> | Route 222 to Sunyshore City<br>Fly to Pastoria City<br>Uses Rock Smash<br>1 trainer, up to level 43 |
-| `08.06` | Sunyshore City, facing south<br><img src="images/bdsp-autostory/SunyshoreCity_28_49_south.svg" width="170" alt="Plan of where 08.06 starts"> | Sunyshore Gym: Volkner<br>7 trainers, up to level 44<br>**Battle:** Volkner (Raichu 46, Ambipom 47, Octillery 47, Luxray 49)<br>**Beacon Badge**<br>Gets TM57, TM99 Waterfall |
+| `08.06` | Sunyshore City, facing south<br><img src="images/bdsp-autostory/SunyshoreCity_28_49_south.svg" width="170" alt="Plan of where 08.06 starts"> | Sunyshore Gym: Volkner<br>Shops, to have 12 Hyper Potions<br>7 trainers, up to level 44<br>**Battle:** Volkner (Raichu 46, Ambipom 47, Octillery 47, Luxray 49)<br>**Beacon Badge**<br>Gets TM57, TM99 Waterfall |
 
 ### Victory Road
 
 | Checkpoint | Starts in | What happens |
 |---|---|---|
-| `09.01` | Sunyshore City, facing south<br><img src="images/bdsp-autostory/SunyshoreCity_28_49_south.svg" width="170" alt="Plan of where 09.01 starts"> | Route 223 to the Pokemon League<br>Uses Surf, Waterfall<br>2 trainers, up to level 43 |
-| `09.02` | Pokémon League, facing south<br><img src="images/bdsp-autostory/PokemonLeague_10_55_south.svg" width="170" alt="Plan of where 09.02 starts"> | Victory Road<br>Uses Rock Climb, Rock Smash, Strength, Surf, Waterfall<br>8 trainers, up to level 49 |
+| `09.01` | Sunyshore City, facing south<br><img src="images/bdsp-autostory/SunyshoreCity_28_49_south.svg" width="170" alt="Plan of where 09.01 starts"> | Route 223 to the Pokemon League<br>Shops, to have 16 Full Restores<br>Uses Surf, Waterfall<br>2 trainers, up to level 43 |
+| `09.02` | Pokémon League, facing south<br><img src="images/bdsp-autostory/PokemonLeague_10_55_south.svg" width="170" alt="Plan of where 09.02 starts"> | Victory Road<br>Trains to level 70: Victory Road<br>Uses Rock Climb, Rock Smash, Strength, Surf, Waterfall<br>8 trainers, up to level 49 |
 
 ### The Pokémon League
 
 | Checkpoint | Starts in | What happens |
 |---|---|---|
 | `09.03` | Pokémon League, facing west<br><img src="images/bdsp-autostory/PokemonLeague_21_38_west.svg" width="170" alt="Plan of where 09.03 starts"> | The Pokemon League: Barry<br>Uses Surf, Waterfall<br>**Battle:** Barry (Staraptor 49, Roserade 49, Heracross 51, Rapidash 49, Snorlax 52, Empoleon 55) |
-| `09.04` | Pokémon League (Pokemon League North Pokecenter 1F), facing north<br><img src="images/bdsp-autostory/PokemonLeagueNorthPokecenter1F_4_6_north.svg" width="170" alt="Plan of where 09.04 starts"> | The Elite Four and Cynthia<br>**Battle:** Aaron (Dustox 53, Beautifly 53, Vespiquen 54, Heracross 54, Drapion 57); then Bertha (Quagsire 55, Sudowoodo 56, Golem 56, Whiscash 55, Hippowdon 59); then Flint (Rapidash 58, Steelix 57, Drifblim 58, Lopunny 57, Infernape 61); then Lucian (Mr. Mime 59, Girafarig 59, Medicham 60, Alakazam 60, Bronzong 63); then Cynthia (Spiritomb 61, Roserade 60, Gastrodon 60, Lucario 63, Milotic 63, Garchomp 66) |
+| `09.04` | Pokémon League (Pokemon League North Pokecenter 1F), facing north<br><img src="images/bdsp-autostory/PokemonLeagueNorthPokecenter1F_4_6_north.svg" width="170" alt="Plan of where 09.04 starts"> | The Elite Four and Cynthia<br>Shops, to have 3 Revives, 25 Full Restores<br>**Battle:** Aaron (Dustox 53, Beautifly 53, Vespiquen 54, Heracross 54, Drapion 57); then Bertha (Quagsire 55, Sudowoodo 56, Golem 56, Whiscash 55, Hippowdon 59); then Flint (Rapidash 58, Steelix 57, Drifblim 58, Lopunny 57, Infernape 61); then Lucian (Mr. Mime 59, Girafarig 59, Medicham 60, Alakazam 60, Bronzong 63); then Cynthia (Spiritomb 61, Roserade 60, Gastrodon 60, Lucario 63, Milotic 63, Garchomp 66) |

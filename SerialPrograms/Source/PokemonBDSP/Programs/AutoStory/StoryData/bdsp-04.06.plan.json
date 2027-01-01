@@ -16,103 +16,7 @@
     },
     "events": [
       {
-        "id": "turn_01",
-        "action": "route",
-        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "CelesticTown",
-            "tiles": [
-              [
-                24,
-                27
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "heal_02",
-        "action": "heal",
-        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
-        "args": {
-          "pose_after": {
-            "facing": "south",
-            "map": "CelesticTown",
-            "tiles": [
-              [
-                24,
-                27
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "to_route_210_north_03",
-        "action": "route",
-        "why": "walk to (485, 535)",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "south",
-            "map": "Route210North",
-            "tiles": [
-              [
-                5,
-                23
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "train_04",
-        "action": "train",
-        "why": "walk to (485, 535)",
-        "args": {
-          "level": 47
-        }
-      },
-      {
-        "id": "to_celestic_town_05",
-        "action": "route",
-        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
-        "args": {
-          "fight_wild": false,
-          "target": {
-            "facing": "north",
-            "map": "CelesticTown",
-            "tiles": [
-              [
-                24,
-                27
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "heal_06",
-        "action": "heal",
-        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
-        "args": {
-          "pose_after": {
-            "facing": "south",
-            "map": "CelesticTown",
-            "tiles": [
-              [
-                24,
-                27
-              ]
-            ]
-          }
-        }
-      },
-      {
-        "id": "onto_the_scene_07",
+        "id": "onto_the_scene_01",
         "action": "route",
         "why": "talk to object 2",
         "args": {
@@ -131,7 +35,7 @@
         }
       },
       {
-        "id": "scene_08",
+        "id": "scene_02",
         "action": "scene",
         "why": "talk to object 2",
         "args": {
@@ -148,7 +52,7 @@
         }
       },
       {
-        "id": "to_celestic_town_09",
+        "id": "to_celestic_town_03",
         "action": "route",
         "why": "talk to object 2",
         "args": {
@@ -166,12 +70,12 @@
         }
       },
       {
-        "id": "talk_to_grunt_m_2_10",
+        "id": "talk_to_grunt_m_2_04",
         "action": "talk",
         "why": "talk to object 2"
       },
       {
-        "id": "choose_11",
+        "id": "choose_05",
         "action": "choose",
         "why": "talk to object 2",
         "args": {
@@ -179,7 +83,7 @@
         }
       },
       {
-        "id": "fight_416_12",
+        "id": "fight_416_06",
         "action": "battle",
         "why": "talk to object 2",
         "args": {
@@ -197,7 +101,7 @@
         }
       },
       {
-        "id": "to_celestic_town_13",
+        "id": "to_celestic_town_07",
         "action": "route",
         "why": "go to CELESTIC_TOWN_CAVE",
         "args": {
@@ -215,7 +119,7 @@
         }
       },
       {
-        "id": "into_celestic_town_cave_14",
+        "id": "into_celestic_town_cave_08",
         "action": "step",
         "why": "go to CELESTIC_TOWN_CAVE",
         "args": {
@@ -233,7 +137,7 @@
         }
       },
       {
-        "id": "to_celestic_town_cave_15",
+        "id": "to_celestic_town_cave_09",
         "action": "route",
         "why": "check (9, 2)",
         "args": {
@@ -251,12 +155,12 @@
         }
       },
       {
-        "id": "talk_to_the_thing_16",
+        "id": "talk_to_the_thing_10",
         "action": "talk",
         "why": "check (9, 2)"
       },
       {
-        "id": "scene_17",
+        "id": "scene_11",
         "action": "scene",
         "why": "check (9, 2)",
         "args": {
@@ -273,7 +177,7 @@
         }
       },
       {
-        "id": "to_celestic_town_cave_18",
+        "id": "to_celestic_town_cave_12",
         "action": "route",
         "why": "go to CELESTIC_TOWN",
         "args": {
@@ -291,7 +195,7 @@
         }
       },
       {
-        "id": "into_celestic_town_19",
+        "id": "into_celestic_town_13",
         "action": "step",
         "why": "go to CELESTIC_TOWN",
         "args": {
@@ -309,7 +213,7 @@
         }
       },
       {
-        "id": "scene_20",
+        "id": "scene_14",
         "action": "scene",
         "why": "go to CELESTIC_TOWN"
       }
