@@ -233,11 +233,11 @@ Pictures Stream::latest() const{
 }
 int64_t Stream::without_ms() const{
     std::lock_guard<std::mutex> lg(m_lock);
-    return clock_ms() - std::max({m_started_ms, m_pictures.top_ms, m_pictures.bottom_ms});
+    return clock_ms() - std::max({m_started_ms, m_pictures.top_last_ms, m_pictures.bottom_last_ms});
 }
 int64_t Stream::without_bottom_ms() const{
     std::lock_guard<std::mutex> lg(m_lock);
-    return clock_ms() - std::max(m_started_ms, m_pictures.bottom_ms);
+    return clock_ms() - std::max(m_started_ms, m_pictures.bottom_last_ms);
 }
 bool Stream::wait_newer(uint64_t count, int msec) const{
     QElapsedTimer timer;
@@ -268,10 +268,11 @@ void Stream::set_error(const QString& error){
 void Stream::publish(bool top, const QImage& picture){
     publish(top, picture, clock_ms());
 }
-void Stream::publish(bool top, const QImage& picture, int64_t when_ms){
+void Stream::publish(bool top, const QImage& picture, int64_t first_ms){
     std::lock_guard<std::mutex> lg(m_lock);
     (top ? m_pictures.top : m_pictures.bottom) = picture;
-    (top ? m_pictures.top_ms : m_pictures.bottom_ms) = when_ms;
+    (top ? m_pictures.top_ms : m_pictures.bottom_ms) = first_ms;
+    (top ? m_pictures.top_last_ms : m_pictures.bottom_last_ms) = clock_ms();
     m_pictures.count++;
     m_error.clear();
 }
@@ -279,7 +280,7 @@ void Stream::publish(const QImage& top, const QImage& bottom){
     std::lock_guard<std::mutex> lg(m_lock);
     m_pictures.top = top;
     m_pictures.bottom = bottom;
-    m_pictures.top_ms = m_pictures.bottom_ms = clock_ms();
+    m_pictures.top_ms = m_pictures.bottom_ms = m_pictures.top_last_ms = m_pictures.bottom_last_ms = clock_ms();
     m_pictures.count++;
     m_error.clear();
 }

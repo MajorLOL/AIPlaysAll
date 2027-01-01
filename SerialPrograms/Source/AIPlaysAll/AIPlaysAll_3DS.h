@@ -127,6 +127,13 @@ bool ask_stream_again(int64_t no_picture_ms, int64_t since_last_try_ms, int trie
 //  are new.
 std::string old_picture_note(int64_t top_age_ms, int64_t bottom_age_ms);
 
+struct Pictures;
+//  When the lower screen became what "now" shows (clock_ms()); "before" is the
+//  picture of it before that one. An older 3DS sends one or two pictures a second,
+//  in strips from left to right, each as the screen was at that moment: the
+//  strips at the right of "before" that are as in "now" came after the change.
+int64_t lower_screen_since(const Pictures& before, const Pictures& now);
+
 //  Two pictures of the lower screen show the same screen.
 bool same_screen(const ClaudePlays::ScreenThumb& first, const ClaudePlays::ScreenThumb& second);
 //  The picture at the end of the first battle can be the battle's menu: it is

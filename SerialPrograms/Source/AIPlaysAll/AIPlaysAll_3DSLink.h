@@ -118,12 +118,16 @@ public:
 
 
 //  The latest pictures (upright), when each of them came (clock_ms(), -1 for
-//  none yet), and how many have come.
+//  none yet), and how many have come. The picture of an older 3DS comes in
+//  strips, one after the other: "..._ms" is when its first one came, and
+//  "..._last_ms" its last one.
 struct Pictures{
     QImage top;
     QImage bottom;
     int64_t top_ms = -1;
     int64_t bottom_ms = -1;
+    int64_t top_last_ms = -1;
+    int64_t bottom_last_ms = -1;
     uint64_t count = 0;
 
     QImage both() const{
@@ -162,8 +166,8 @@ protected:
     void begin();
     void set_error(const QString& error);
     void publish(bool top, const QImage& picture);
-    //  "when_ms": how old the picture is (clock_ms()), when it took a while to come.
-    void publish(bool top, const QImage& picture, int64_t when_ms);
+    //  A picture that took a while to come: from "first_ms" on, until now.
+    void publish(bool top, const QImage& picture, int64_t first_ms);
     void publish(const QImage& top, const QImage& bottom);
 
 private:

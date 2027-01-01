@@ -84,7 +84,7 @@ Tell us: the ID that was expected, the ID that you got, and what the program sai
 | Your 3DS | The program for it | What AIPlaysAll gets |
 |---|---|---|
 | New 3DS, New 2DS | [NTR-HR](https://github.com/xzn/ntr-hr), started with BootNTR Selector | Both screens, fast |
-| An older 3DS or 2DS | [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/releases), what HzMod became | Both screens, a few pictures a second |
+| An older 3DS or 2DS | [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/releases), what HzMod became | Both screens, one or two pictures a second of each |
 | The same, with HzMod | [HzMod](https://wiki.hacks.guide/wiki/3DS:Wireless_streaming/HzMod) | **Only the top screen.** Enough for *Connect the 3DS* and *AI Plays*; the shiny hunts look at the lower one |
 
 All of these are separate projects. Only one program on the computer can take the picture, so close Snickerstream and other viewers first.
@@ -129,7 +129,7 @@ Send the report of *Connect the 3DS*, the log (**Copy for AI** under the log), a
 - How long a press takes over Wi-Fi, and how much that changes. A 3DS close to the router is best.
 - By how many places the trainer ID is off.
 - Whether the debugger, InputRedirection and the program that sends the picture work together at the same time.
-- How well the picture of HzMod and ChirunoMod comes in with AIPlaysAll: it was tried with a made-up 2DS only. One player gets 6 to 8 pictures a second of the top screen of a 2DS, with HzMod and another viewer.
+- How well the picture of HzMod and ChirunoMod comes in with AIPlaysAll: it was tried with a made-up 2DS only. With other viewers, one player with a 2DS gets 6 to 8 pictures a second of the top screen with HzMod, and 1.7 a second of each screen with ChirunoMod (1 January 2027, on the HOME menu; with a game open it can be less).
 - Whether an older 3DS or 2DS also restarts when the game is **reset** with L + R + START + SELECT. Then *Shiny RNG* cannot go on after its first try there, and ChirunoMod may have to be started again. Tell us what you see.
 
 The other programs for the 3DS, such as *Shiny Hunt - Soft Reset* and *AI Plays*, do need [the picture of the 3DS](#the-picture-of-the-3ds); more about them is in [CONSOLES.md](CONSOLES.md). All tests for the 3DS are in section 4 of [HARDWARE-TESTS.md](HARDWARE-TESTS.md).

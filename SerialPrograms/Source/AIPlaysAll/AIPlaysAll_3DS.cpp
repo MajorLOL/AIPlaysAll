@@ -1314,11 +1314,16 @@ public:
             }
 
             int64_t elapsed = -1;
+            Pictures before;                //  the picture of the lower screen before "seen"
             Pictures seen;
             for (;;){
-                seen = new_picture(env, scope, stream, started, paused);
+                const Pictures now = new_picture(env, scope, stream, started, paused);
+                if (now.bottom_ms != seen.bottom_ms){
+                    before = seen;
+                }
+                seen = now;
                 if (same_screen(thumb_of(seen.bottom), menu)){
-                    elapsed = seen.bottom_ms - started;
+                    elapsed = lower_screen_since(before, seen) - started;
                     break;
                 }
                 if (clock_ms() - started >= 45000){
@@ -1580,6 +1585,27 @@ bool same_screen(const ScreenThumb& first, const ScreenThumb& second){
     //  (Without a picture of one of them the difference is 1.)
     return thumb_difference(first, second) <= 0.08;
 }
+int64_t lower_screen_since(const Pictures& before, const Pictures& now){
+    constexpr int STRIPS = 8;
+    if (before.bottom.isNull() || before.bottom_last_ms <= before.bottom_ms || before.bottom.size() != now.bottom.size()){
+        return now.bottom_ms;
+    }
+    const int width = now.bottom.width() / STRIPS;
+    int first = STRIPS;
+    //  (A strip is narrower than the cells of a ScreenThumb.)
+    const auto strip = [&](const QImage& picture){
+        return thumb_of(picture.copy((first - 1) * width, 0, width, picture.height()).scaled(4 * width, picture.height()));
+    };
+    while (first > 0){
+        if (!same_screen(strip(before.bottom), strip(now.bottom))){
+            break;
+        }
+        first--;
+    }
+    return first == STRIPS
+        ? now.bottom_ms
+        : before.bottom_ms + (before.bottom_last_ms - before.bottom_ms) * first / (STRIPS - 1);
+}
 bool can_be_menu(const ScreenThumb& picture, const ScreenThumb& before_battle){
     return picture.valid() && !thumb_is_black(picture) && !same_screen(picture, before_battle);
 }
@@ -1692,6 +1718,27 @@ public:
         check(can_be_menu(battle, black), "... also when it was black before");
         check(!can_be_menu(world, world), "the world is not the menu (no battle started, or no button arrives)");
         check(!can_be_menu(black, world) && !can_be_menu(none, world), "a black screen or no picture is not the menu");
+
+        //  A picture in eight strips, 70 ms apart: the new screen came at the sixth.
+        const auto lower_screen = [](int old_strips, int64_t first_ms, int64_t last_ms){
+            Pictures pictures;
+            pictures.bottom = QImage(BOTTOM_WIDTH, BOTTOM_HEIGHT, QImage::Format_RGB32);
+            pictures.bottom.fill(qRgb(40, 160, 220));
+            for (int y = 0; y < BOTTOM_HEIGHT; y++){
+                for (int x = 0; x < old_strips * BOTTOM_WIDTH / 8; x++){
+                    pictures.bottom.setPixel(x, y, qRgb(0, 0, 0));
+                }
+            }
+            pictures.bottom_ms = first_ms;
+            pictures.bottom_last_ms = last_ms;
+            return pictures;
+        };
+        const Pictures menu_picture = lower_screen(0, 5600, 6090);
+        check(lower_screen_since(lower_screen(5, 5000, 5490), menu_picture) == 5350, "the sixth strip has the new screen already");
+        check(lower_screen_since(lower_screen(7, 5000, 5490), menu_picture) == 5490, "only the last one has");
+        check(lower_screen_since(lower_screen(8, 5000, 5490), menu_picture) == 5600, "none has: it came with the new picture");
+        check(lower_screen_since(lower_screen(5, 5000, 5000), menu_picture) == 5600, "pictures that come whole have one time");
+        check(lower_screen_since(Pictures(), menu_picture) == 5600, "the first picture");
 
         const std::vector<int64_t> normal{9000, 9100, 8950};
         check(judge_time({}, 9000, 900) == BattleTime::NORMAL, "the first time is taken as it is");
