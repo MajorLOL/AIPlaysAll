@@ -256,6 +256,10 @@ void MadeUpLetsGo::enter_step(bool keep_place){
         show(text());
         meet_wild(true);
         break;
+    case StepType::HEAL:
+        //  Just inside the door.
+        m_at = {(chance() - 0.5) * 0.4, 0.2};
+        break;
     case StepType::CATCH:
         m_to_catch = step.count;
         m_walked = 0;
@@ -278,6 +282,14 @@ void MadeUpLetsGo::start_at(const std::string& checkpoint_id){
     m_at = {};
     enter_step(true);
     m_save = {m_step, m_at};
+}
+void MadeUpLetsGo::start_inside(const std::string& checkpoint_id){
+    start_at(checkpoint_id);
+    while (!checkpoint().empty() && !inside()){
+        m_step++;
+    }
+    m_cards.clear();
+    enter_step(false);
 }
 bool MadeUpLetsGo::load_save(){
     if (!m_save){
@@ -315,6 +327,10 @@ void MadeUpLetsGo::move(double ms){
         return;
     }
     const GroundPoint way = way_of(m_degrees) * (m_settings.speed * m_tilt * ms / 1000);
+    if (inside()){
+        move_inside(way);
+        return;
+    }
     const Route& walk = route();
     auto free = [&](const GroundPoint& at){
         const double along = walk.nearest(at, m_along - 1.5, m_along + 2);
@@ -330,6 +346,38 @@ void MadeUpLetsGo::move(double ms){
     m_along = walk.nearest(m_at, m_along - 1.5, m_along + 2);
     m_walked += (m_at - before).length();
     check_place();
+}
+bool MadeUpLetsGo::inside() const{
+    return m_step < m_steps.size() && m_steps[m_step]->type == StepType::HEAL;
+}
+void MadeUpLetsGo::move_inside(const GroundPoint& way){
+    //  The counter is 2.2 tiles ahead, and the door is in the wall behind.
+    m_at.x = std::clamp(m_at.x + way.x, -3.5, 3.5);
+    m_at.y = std::clamp(m_at.y + way.y, 0., 2.2);
+    if (m_at.y <= 0 && way.y < 0 && std::abs(m_at.x) < 0.6){
+        Card black = pause(StoryShows::BLACK, 900);
+        black.then = [this]{ next_step(); };
+        show(black);
+    }
+}
+void MadeUpLetsGo::ask_nurse(){
+    if (m_at.y < 1.9 || std::abs(m_at.x - m_settings.nurse) > 0.5){
+        return;
+    }
+    show(text());
+    show(question([this](bool yes){
+        if (!yes){
+            return;
+        }
+        std::vector<Card> cards;
+        cards.emplace_back(text());
+        Card heals = pause(StoryShows::OTHER, 3800);
+        heals.then = [this]{ m_healed++; };
+        cards.emplace_back(heals);
+        cards.emplace_back(text());
+        show_first(std::move(cards));
+    }));
+    show(text());
 }
 void MadeUpLetsGo::check_place(){
     const StepData& step = *m_steps[m_step];
@@ -422,6 +470,8 @@ void MadeUpLetsGo::button(Button button){
         const StepData& step = *m_steps[m_step];
         if (button == BUTTON_X){
             open_menu();
+        }else if (button == BUTTON_A && inside()){
+            ask_nurse();
         }else if (button == BUTTON_A && step.type == StepType::WALK && step.end == WalkEnd::SCENE
             && (route().end() - m_at).length() < 1.4
         ){
@@ -871,7 +921,8 @@ ImageRGB32 MadeUpLetsGo::draw() const{
         const Ground* here = there ? &ground() : nullptr;
         for (size_t i = 0; i < PLACES.size(); i++){
             const GroundPoint p = m_at + PLACES[i];
-            const double cell = here ? here->at(p.x, p.y) : 0;
+            const double cell = inside() ? 2 * std::sin(1.7 * p.x) * std::sin(1.1 * p.y + 0.6)
+                : here ? here->at(p.x, p.y) : 0;
             ret.pixel(i % SCREEN_WIDTH, i / SCREEN_WIDTH) = (uint32_t)gray(115 + 26 * cell);
         }
         //  The player.
@@ -914,7 +965,8 @@ ImageRGB32 MadeUpLetsGo::draw() const{
             paint_words(ret, 0.215, 0.83, 0.40);
         }
         if (card->shows == StoryShows::CHOICE){
-            paint(ret, 0.840, 0.680, 0.110, 0.115, PAPER);
+            paint(ret, 0.840, 0.600, 0.110, 0.195, PAPER);
+            paint(ret, 0.845, 0.625, 0.100, 0.060, Color(255, 245, 130));
         }
         break;
     case StoryShows::BATTLE_MENU:

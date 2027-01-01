@@ -34,6 +34,8 @@ const char* const NEW_GAME_ACTION = "new_game";
 //  From this checkpoint on the player's own strong Pokemon leads, with moves
 //  that nobody knows here.
 const char* const FIRST_WITH_OWN_LEAD = "02.01";
+//  Up to this one the battles are known to be won by pressing one move.
+const char* const LAST_WON_BY_PRESSING = "08.04";
 
 using Play = std::function<StoryResult(SwShStoryBackend& backend)>;
 
@@ -117,6 +119,15 @@ StoryWalkLeg read_leg(const JsonValue& value){
         .degrees = read_heading(leg[0]),
         .duration = Milliseconds(read_integer(leg[1], "the time of a leg", 1, MAX_MS)),
     };
+}
+
+//  "first" in the first try. After a lost battle a Dynamax at once, and then the
+//  other style.
+void start_with_style(StoryBattlePlan& plan, StoryBattleStyle first){
+    const size_t way = plan.lost % 3;
+    const bool choose = way == 1 || (first == StoryBattleStyle::CHOOSE) == (way == 0);
+    plan.style = choose ? StoryBattleStyle::CHOOSE : StoryBattleStyle::PRESS;
+    plan.dynamax_at_once = way == 1;
 }
 
 StoryMash read_mash(const JsonObject& args){
@@ -306,6 +317,28 @@ void add_talks(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
             return expect_new_story_goal(backend, backend.noted_goal, what);
         };
     });
+    actions["battle_style"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"style"});
+        const std::string& style = args.get_string_throw("style");
+        if (style != "press" && style != "choose"){
+            throw ParseException(std::format("a battle is fought with \"press\" or \"choose\", not \"{}\"", style));
+        }
+        return [choose = style == "choose"](SwShStoryBackend& backend) -> StoryResult{
+            StoryBattlePlan& plan = backend.battle_plan;
+            if (choose){
+                start_with_style(plan, StoryBattleStyle::CHOOSE);
+                return std::nullopt;
+            }
+            //  It stays with pressing, such as for a double battle: after a lost one it
+            //  starts with another move.
+            plan.style = StoryBattleStyle::PRESS;
+            plan.dynamax_at_once = false;
+            if (plan.change_move){
+                plan.move = plan.lost % BATTLE_MOVES;
+            }
+            return std::nullopt;
+        };
+    });
     actions["choose_move"] = with_args(hooks, [](const JsonObject& args) -> Play{
         Pokemon::reject_unknown_keys(args, {"move"});
         const size_t move = read_size(args, "move", 1, 4) - 1;
@@ -396,25 +429,62 @@ void add_gyms(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
     });
 }
 
+//  A battle that does not end is no better than a lost one. A scene that does not
+//  end says nothing about how to fight.
+bool is_lost_battle(const StoryResult& result, StoryBattleEnd last){
+    return result && (
+        result->code == "battle_lost" || result->code == "battle_not_won" ||
+        (result->code == "mash_timeout" && last != StoryBattleEnd::NO_BATTLE)
+    );
+}
+
+//  A battle that the story may lose only shows afterwards: in the goal, or in where
+//  the player is.
+bool is_lost_battle_before(const StoryResult& result, bool maybe_lost){
+    return maybe_lost && result && (result->code == "same_goal" || result->code == "wrong_place");
+}
+
 //  Each checkpoint can be the first one of a run, so none counts on the battles
-//  of the one before it.
+//  of the one before it. What it lost itself does count: the same battle again in
+//  the same way can only be lost again.
 void start_with_battle_plan(Pokemon::StoryCheckpoint& checkpoint, const SwShStoryHooks& hooks){
-    if (checkpoint.steps.empty()){
-        return;
+    for (size_t c = 0; c < checkpoint.steps.size(); c++){
+        Pokemon::StoryStep& step = checkpoint.steps[c];
+        step.run = [&hooks, id = checkpoint.id, first = c == 0, run = std::move(step.run)](
+            Pokemon::StoryBackend& backend, Pokemon::RunState& state
+        ) mutable -> StoryResult{
+            if (hooks.backend == nullptr){
+                return run(backend, state);
+            }
+            SwShStoryBackend& game = *hooks.backend;
+            if (first){
+                game.battle_plan = story_battle_plan(id, game.battles_lost[id]);
+                game.battle_end = StoryBattleEnd::NO_BATTLE;
+                game.maybe_lost = false;
+                game.unread_battles = 0;
+            }
+            StoryResult result = run(backend, state);
+            if (is_lost_battle(result, game.battle_end) || is_lost_battle_before(result, game.maybe_lost)){
+                game.battles_lost[id]++;
+            }
+            return result;
+        };
     }
-    const StoryBattlePlan plan = checkpoint.id < FIRST_WITH_OWN_LEAD
-        ? StoryBattlePlan{}
-        : StoryBattlePlan{.move = 0, .change_move = true};
-    Pokemon::StoryStep& step = checkpoint.steps.front();
-    step.run = [&hooks, plan, run = std::move(step.run)](Pokemon::StoryBackend& backend, Pokemon::RunState& state) mutable{
-        if (hooks.backend != nullptr){
-            hooks.backend->battle_plan = plan;
-        }
-        return run(backend, state);
-    };
 }
 
 }   //  namespace
+
+
+StoryBattlePlan story_battle_plan(const std::string& checkpoint_id, size_t lost){
+    StoryBattlePlan ret;
+    ret.lost = lost;
+    if (checkpoint_id >= FIRST_WITH_OWN_LEAD){
+        ret.move = 0;
+        ret.change_move = true;
+    }
+    start_with_style(ret, checkpoint_id <= LAST_WON_BY_PRESSING ? StoryBattleStyle::PRESS : StoryBattleStyle::CHOOSE);
+    return ret;
+}
 
 
 StoryWalk read_story_walk(const JsonObject& args, bool clear_battles){

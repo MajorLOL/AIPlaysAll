@@ -45,7 +45,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "PokemonLGPE:AutoStory",
         STRING_POKEMON + " LGPE", "Auto Story",
         "",
-        "Play the story of Let's Go, Pikachu! or Let's Go, Eevee! from a new game through the first badge (checkpoints 00.01 through 01.06). "
+        "Play the story of Let's Go, Pikachu! or Let's Go, Eevee! from a new game through the first badge and over Route 3 (checkpoints 00.01 through 02.01). "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.01 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
         "A game that is running gets closed without saving. "

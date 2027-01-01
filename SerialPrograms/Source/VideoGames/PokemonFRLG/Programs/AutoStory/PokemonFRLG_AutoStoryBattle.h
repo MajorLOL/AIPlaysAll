@@ -656,6 +656,10 @@ double read_hp_bar(const ImageViewRGB32& frame, double left, double top, double 
 //  left). 1 is a full bar, -1: no bar to be read.
 double read_player_hp(const ImageViewRGB32& frame);
 double read_foe_hp(const ImageViewRGB32& frame);
+//  Both HP boxes are on the screen, and the player's Pokemon has HP left. (A
+//  bar alone is not enough: the dark background of an evolution goes brighter
+//  and darker, and reads as two bars now and then.)
+bool both_hp_boxes(const ImageViewRGB32& frame);
 //  The ball mark in the foe's box (the species is caught already): 1 the mark,
 //  0 the box without it, -1 no box to be read.
 int read_caught_mark(const ImageViewRGB32& frame);

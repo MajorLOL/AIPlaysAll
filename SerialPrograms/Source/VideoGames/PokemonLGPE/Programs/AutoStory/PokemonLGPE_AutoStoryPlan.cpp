@@ -63,6 +63,7 @@ const char* action_of(StepType type){
     case StepType::SCENE_CATCH: return "scene_catch";
     case StepType::OPTIONS:     return "options";
     case StepType::CATCH:       return "catch";
+    case StepType::HEAL:        return "heal";
     }
     return "?";
 }
@@ -81,12 +82,15 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
             }
         }
         return player.new_game(hooks.new_game, route_of(*step.walk));
-    case StepType::WALK:
+    case StepType::WALK:{
+        //  The walk of HEAL starts outside, at the door that this one goes in by.
+        const bool known = next != nullptr && next->walk != nullptr && next->type != StepType::HEAL;
         return player.walk(
             route_of(*step.walk), step.end,
             step.degrees < 0 ? std::nullopt : std::optional<double>(step.degrees),
-            next != nullptr && next->walk != nullptr ? &route_of(*next->walk) : nullptr
+            known ? &route_of(*next->walk) : nullptr
         );
+    }
     case StepType::SCENE:
         return player.scene(route_of(*step.walk));
     case StepType::SCENE_CATCH:
@@ -95,6 +99,8 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
         return player.set_options();
     case StepType::CATCH:
         return player.catch_wild(route_of(*step.walk), names_of(step.text), step.count);
+    case StepType::HEAL:
+        return player.heal(route_of(*step.walk));
     }
     return StoryFailure{.code = "no_such_step", .detail = "", .repeats = true};
 }

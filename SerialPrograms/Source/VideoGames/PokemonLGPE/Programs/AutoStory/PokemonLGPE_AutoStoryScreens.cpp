@@ -6,6 +6,8 @@
  */
 
 #include <algorithm>
+#include <numeric>
+#include <vector>
 #include "Common/Cpp/Color.h"
 #include "PokemonLGPE_AutoStoryScreens.h"
 
@@ -56,25 +58,113 @@ bool is_black(const Shade& p){
     return p.most() < 32;
 }
 
-//  The box in the middle, with nothing white around it.
-bool middle_box(const ImageViewRGB32& frame){
-    return share(frame, {0.205, 0.810, 0.590, 0.145}, is_white) >= 0.74
-        && share(frame, {0.250, 0.745, 0.500, 0.025}, is_white) < 0.60
-        && std::min(
-            share(frame, {0.150, 0.830, 0.030, 0.100}, is_white),
-            share(frame, {0.820, 0.830, 0.030, 0.100}, is_white)
-        ) < 0.60;
+//  The brightness of each dot of a box, from dark to light.
+std::vector<int> brightness(const ImageViewRGB32& frame, const ImageFloatBox& box){
+    std::vector<int> dots;
+    share(frame, box, [&](const Shade& p){
+        dots.emplace_back(p.least());
+        return true;
+    });
+    std::sort(dots.begin(), dots.end());
+    return dots;
 }
+double mean_brightness(const ImageViewRGB32& frame, const ImageFloatBox& box){
+    const std::vector<int> dots = brightness(frame, box);
+    return std::accumulate(dots.begin(), dots.end(), 0.) / (double)dots.size();
+}
+//  One side of a white box: inside it is lighter than right outside.
+bool is_edge(
+    const ImageViewRGB32& frame,
+    const ImageFloatBox& inside, const ImageFloatBox& outside, double by
+){
+    return mean_brightness(frame, inside) >= mean_brightness(frame, outside) + by;
+}
+
+//  The box in the middle of something that the player gets or puts away: its top
+//  goes over into green on the right, and below that into lilac.
+bool middle_box_in_colors(const ImageViewRGB32& frame){
+    return share(frame, {0.205, 0.810, 0.590, 0.145}, [](const Shade& p){
+            return p.least() >= 180;
+        }) >= 0.74
+        && share(frame, {0.450, 0.815, 0.250, 0.030}, [](const Shade& p){
+            return p.g - p.r >= 10;
+        }) >= 0.60
+        && share(frame, {0.740, 0.900, 0.040, 0.040}, [](const Shade& p){
+            return p.b - p.g >= 8;
+        }) >= 0.60;
+}
+
+//  The box in the middle.
+bool middle_box(const ImageViewRGB32& frame){
+    if (middle_box_in_colors(frame)){
+        return true;
+    }
+    if (share(frame, {0.205, 0.810, 0.590, 0.145}, is_white) < 0.74){
+        return false;
+    }
+    const double left = share(frame, {0.150, 0.830, 0.030, 0.100}, is_white);
+    const double right = share(frame, {0.820, 0.830, 0.030, 0.100}, is_white);
+    const double above = share(frame, {0.250, 0.745, 0.500, 0.025}, is_white);
+    if (above < 0.60 && std::min(left, right) < 0.60){
+        return true;
+    }
+    //  The floor of the lab, the pavement of a city and the counter of a Pokemon
+    //  Center are nearly white too. The box is lighter than those on all four
+    //  sides, and equally light everywhere.
+    if (!is_edge(frame, {0.215, 0.840, 0.030, 0.090}, {0.155, 0.840, 0.030, 0.090}, 8)
+        || !is_edge(frame, {0.760, 0.840, 0.030, 0.090}, {0.815, 0.840, 0.030, 0.090}, 8)
+        || !is_edge(frame, {0.250, 0.812, 0.500, 0.020}, {0.250, 0.745, 0.500, 0.030}, 14)
+        || !is_edge(frame, {0.250, 0.920, 0.500, 0.030}, {0.250, 0.975, 0.500, 0.020}, 8)
+    ){
+        return false;
+    }
+    const std::vector<int> dots = brightness(frame, {0.215, 0.835, 0.570, 0.105});
+    const int median = dots[dots.size() / 2];
+    return median >= 200 && dots[dots.size() * 9 / 10] - median <= 12;
+}
+//  The bar with what the buttons do: whiter than any table or wall, from the
+//  left edge up to the hints on the right, and than what is above it. A question
+//  can stand in it.
+bool hint_bar(const ImageViewRGB32& frame){
+    auto bright = [](const Shade& p){
+        return p.least() >= 222;
+    };
+    return share(frame, {0.020, 0.965, 0.560, 0.029}, bright) >= 0.70
+        && share(frame, {0.020, 0.920, 0.560, 0.020}, bright) < 0.45;
+}
+
 //  The bar of a battle, from the left edge.
 bool battle_bar(const ImageViewRGB32& frame){
-    return share(frame, {0.010, 0.850, 0.520, 0.135}, is_white) >= 0.76
-        && share(frame, {0.050, 0.765, 0.400, 0.030}, is_white) < 0.60
-        && share(frame, {0.720, 0.850, 0.260, 0.130}, is_white) < 0.50;
+    if (share(frame, {0.010, 0.850, 0.520, 0.135}, is_white) < 0.76){
+        return false;
+    }
+    if (share(frame, {0.050, 0.765, 0.400, 0.030}, is_white) < 0.60
+        && share(frame, {0.720, 0.850, 0.260, 0.130}, is_white) < 0.50
+    ){
+        return true;
+    }
+    //  On a light floor, such as that of the lab: it is lighter than the floor
+    //  above it, and its top goes over into light green on the right. The box in
+    //  the middle can have that green too, but begins further to the right.
+    return share(frame, {0.010, 0.860, 0.160, 0.115}, is_white) >= 0.70
+        && (is_edge(frame, {0.010, 0.870, 0.160, 0.090}, {0.010, 0.770, 0.160, 0.035}, 8)
+            || (is_edge(frame, {0.250, 0.870, 0.250, 0.090}, {0.250, 0.770, 0.250, 0.035}, 12)
+                && !is_edge(frame, {0.215, 0.870, 0.030, 0.080}, {0.155, 0.870, 0.030, 0.080}, 20)))
+        && share(frame, {0.500, 0.835, 0.180, 0.050}, [](const Shade& p){
+            return p.g >= 200 && p.g - p.r >= 10 && p.least() >= 165;
+        }) >= 0.55
+        && !hint_bar(frame);
 }
-//  The small box of the answers, above the right end of the text.
+
+//  The small box of the answers, above the right end of the text. The answer
+//  under the cursor is yellow.
 bool choice_box(const ImageViewRGB32& frame){
-    return share(frame, {0.868, 0.715, 0.070, 0.045}, is_white) >= 0.60
-        && share(frame, {0.965, 0.690, 0.020, 0.070}, is_white) < 0.60;
+    const ImageFloatBox answer{0.868, 0.715, 0.070, 0.045};
+    return share(frame, answer, is_white) >= 0.60
+        && is_edge(frame, answer, {0.965, 0.690, 0.020, 0.070}, 12)
+        && share(frame, {0.840, 0.600, 0.110, 0.170}, [](const Shade& p){
+            return p.r >= 200 && p.g >= 190 && p.r - p.b >= 30 && p.g - p.b >= 20;
+        }) >= 0.05;
 }
 
 bool battle_menu(const ImageViewRGB32& frame){
@@ -216,13 +306,6 @@ bool experience_cards(const ImageViewRGB32& frame){
         && share(frame, {0.010, 0.200, 0.980, 0.020}, is_white) < 0.50;
 }
 
-//  The bar with what the buttons do: whiter than any table or wall, from the
-//  left edge up to the hints on the right. A question can stand in it.
-bool hint_bar(const ImageViewRGB32& frame){
-    return share(frame, {0.020, 0.965, 0.560, 0.029}, [](const Shade& p){
-        return p.least() >= 222;
-    }) >= 0.70;
-}
 constexpr double MENU_ICONS[] = {0.170, 0.334, 0.497, 0.661, 0.825};
 bool main_menu(const ImageViewRGB32& frame){
     //  The purple tile to save is never gray.
@@ -307,7 +390,7 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
     }else if (const std::optional<size_t> language = language_cursor(frame)){
         ret.shows = StoryShows::LANGUAGES;
         ret.cursor = language;
-    }else if (const std::optional<size_t> action = catch_cursor(frame)){
+    }else if (const std::optional<size_t> action = catch_cursor(frame); action && !battle_bar(frame)){
         ret.shows = StoryShows::CATCH_MENU;
         ret.cursor = action;
     }else if (battle_menu(frame)){

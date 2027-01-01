@@ -1439,9 +1439,17 @@ GameRescueResult play_game_rescue(
 
     //  A scope of its own, that ends with its time.
     ProControllerContext sub(context);
-    ProConsole console(env, sub, game_id, text_language, nullptr, rules);
+    std::unique_ptr<PlayConsole> console;
+    if (profile.pad == PadKind::GAMECUBE_CONTROLLER){
+        //  A GameCube: its buttons are elsewhere on the board's controller.
+        console = std::make_unique<WiredPadConsole>(
+            env, sub, text_language, nullptr, pad_layout(profile.pad), &gamecube_button_of
+        );
+    }else{
+        console = std::make_unique<ProConsole>(env, sub, game_id, text_language, nullptr, rules);
+    }
     //  (With the game's own tools, as in AI Plays.)
-    AnyGame game(console, facts, options, make_screen_expert(game_id));
+    AnyGame game(*console, facts, options, make_screen_expert(game_id));
     RescueHost host(env, sub);
     PlaySession claude(make_setup(game, Model::HAIKU));
     host.show(title, COLOR_GREEN);

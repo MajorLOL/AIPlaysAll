@@ -4,7 +4,7 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Plays the story of Let's Go, Pikachu! and Let's Go, Eevee! from a new game
- *  through the first badge.
+ *  through the first badge and over Route 3.
  *
  */
 

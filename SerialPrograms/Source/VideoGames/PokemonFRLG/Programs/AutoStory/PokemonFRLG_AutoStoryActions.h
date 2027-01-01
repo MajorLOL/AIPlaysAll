@@ -75,6 +75,11 @@ void story_buy(
     int kind = 0, bool up_to = false, int keep = 0
 );
 
+//  Facing a Poke Mart clerk: sell one of an item of the ITEMS pocket. "words":
+//  of its description, "a|b": one of them. False: it is not in the bag, or the
+//  clerk's words were not read. Nothing is sold then.
+bool story_sell(StoryRuntime& rt, const std::string& words, const std::string& what, const std::string& label);
+
 //  Between two battles, with items from the bag. The team (team play): a
 //  REVIVE for everyone who is down, then FULL RESTOREs (or MAX POTIONs):
 //  "mode" 0, the first League: for everyone below 60% of its HP;

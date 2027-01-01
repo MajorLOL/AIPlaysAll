@@ -12,9 +12,12 @@
 #define PokemonAutomation_PokemonSwSh_AutoStoryBackend_H
 
 #include <stddef.h>
+#include <array>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
+#include <vector>
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -22,6 +25,7 @@
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
 #include "VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleScreens.h"
 #include "PokemonSwSh_AutoStoryAreaBanner.h"
+#include "PokemonSwSh_AutoStoryFighters.h"
 #include "PokemonSwSh_AutoStoryGoal.h"
 #include "PokemonSwSh_AutoStoryMotion.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
@@ -46,8 +50,16 @@ struct StoryWalkFrame{
 };
 
 
+enum class StoryBattleStyle{
+    //  A on the move that the plan names, turn after turn. Also for double
+    //  battles.
+    PRESS,
+    //  The program reads the battle and chooses each move.
+    CHOOSE,
+};
 //  How a battle is fought.
 struct StoryBattlePlan{
+    StoryBattleStyle style = StoryBattleStyle::PRESS;
     //  The move of the first turn, 0 to 3 down the list. The next turns use it
     //  too.
     size_t move = 2;
@@ -55,6 +67,10 @@ struct StoryBattlePlan{
     //  move that does nothing to this opponent. For a lead whose moves are not
     //  known.
     bool change_move = false;
+    //  CHOOSE: Dynamax in the first turn that offers it, instead of at the end.
+    bool dynamax_at_once = false;
+    //  How often this checkpoint lost a battle before.
+    size_t lost = 0;
 };
 
 //  How the last battle ended, from what showed after its last menu.
@@ -108,6 +124,18 @@ public:
     virtual BattleView read_battle(){
         return {};
     }
+    //  The PP and the words of the list of moves that shows. Slow (OCR).
+    virtual BattleMoves read_moves(){
+        return {};
+    }
+    //  Who fights, while the battle menu shows. Slow (OCR).
+    virtual StoryFighters read_fighters(){
+        return {};
+    }
+    //  The species on these rows of the list of the Pokemon. Slow (OCR).
+    virtual std::array<std::string, BATTLE_PARTY> read_party_names(const std::vector<size_t>& rows){
+        return {};
+    }
     //  What the text box says, when it can be read. Slow (OCR).
     virtual std::string read_text_box(){
         return "";
@@ -150,6 +178,18 @@ public:
     StoryBattlePlan battle_plan = {};
     //  How the last battle of the last mash_story() ended.
     StoryBattleEnd battle_end = StoryBattleEnd::NO_BATTLE;
+    //  Whether the last battle that was fought since the checkpoint started can have
+    //  been lost. This also holds when a step without a battle came after it.
+    bool maybe_lost = false;
+    //  How often a battle of each checkpoint was lost in this run, by its id. The
+    //  next try fights in another way.
+    std::map<std::string, size_t> battles_lost = {};
+    //  Battles in a row that the program which chooses the moves could not read, since
+    //  the checkpoint started. After two it does not wait for the next one.
+    size_t unread_battles = 0;
+    //  Since this was last set to false the game refused a move, because it has no
+    //  PP left, or the attacks were about out of PP.
+    bool move_refused = false;
     //  The goal of the story that the last note_goal step saw.
     StoryGoal noted_goal = {};
 };

@@ -33,7 +33,8 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"Pewter_ToGym", {{1024.9, 1035.9}}},
     {"PewterGym_ToBrock", {{1055.3, 1061.2}}},
     {"PewterGym_FromBrock", {{1133.2, 1138.6}}},
-    {"Pewter_FromGym", {{1160.2, 1162.6}}},
+    {"Pewter_ToRoute4", {{1160.2, 1162.6}, {1034.3, 1030.5}, {1165.5, 1168.3}, {1197.8, 1207.9}, {1211.0, 1219.9}, {1256.0, 1257.9}, {1261.8, 1262.4}, {1332.7, 1346.7}}},
+    {"Route4_ToMtMoon", {{1367.8, 1370.3}}},
 };
 
 namespace{
@@ -53,6 +54,10 @@ Step scene(const std::string& next, const std::string& label){
 }
 Step scene_catch(const std::string& next, const std::string& label){
     return {.type = "SCENE_CATCH", .label = label, .walk = next};
+}
+//  "outside": the walk that starts before the door.
+Step heal(const std::string& outside, const std::string& label){
+    return {.type = "HEAL", .label = label, .walk = outside};
 }
 Step catch_wild(const std::string& grass, const std::string& label, const std::string& names, int count){
     return {.type = "CATCH", .label = label, .walk = grass, .text = names, .count = count};
@@ -118,8 +123,14 @@ const std::vector<Chapter> STORY = {
             walk("PewterGym_ToBrock", "SCENE", "Past the trainers to Brock"),
             scene("PewterGym_FromBrock", "The battle with Brock"),
             walk("PewterGym_FromBrock", "DOOR", "Out of the gym", 180),
-            scene("Pewter_FromGym", "Blue, before the gym"),
+            scene("Pewter_ToRoute4", "Blue, before the gym"),
         }, "Boulder"},
+    }},
+    {"Route 3 and Mt. Moon", {
+        {"02.01", "Route 3", "Pewter City, before the gym", {
+            walk("Pewter_ToRoute4", "DOOR", "Through Pewter City and over Route 3 to the Pokemon Center at Mt. Moon", 0),
+            heal("Route4_ToMtMoon", "The nurse heals the party"),
+        }},
     }},
 };
 

@@ -3,12 +3,12 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The Professor Oak Challenge without a console: the species of the part
- *  before Brock and where they come from, what it does next, the table and its
- *  way into the settings and back, and the whole challenge from the first
- *  Poke Ball to the last evolution and Brock, played on a pretend game. That one keeps the
- *  party, the boxes, the balls, the money, the experience and the last save,
- *  and complains about everything that the real game would not do.
+ *  The Professor Oak Challenge without a console: the species of each part and
+ *  where they come from, what it does next, the table and its way into the
+ *  settings and back, and the whole challenge from the first Poke Ball to
+ *  Misty, played on a pretend game. That one keeps the place, the party, the
+ *  boxes, the bag, the money, the experience and the last save, and complains
+ *  about everything that the real game would not do.
  *
  */
 
@@ -63,7 +63,20 @@ private:
 };
 
 const OakPart& brock(){
-    return oak_challenge_parts().front();
+    return oak_challenge_parts()[0];
+}
+const OakPart& misty(){
+    return oak_challenge_parts()[1];
+}
+//  Of any part. (The starters are the same in all of them.)
+const OakLine* line_of(const std::string& slug, size_t& form){
+    for (const OakPart& part : oak_challenge_parts()){
+        size_t line = 0;
+        if (oak_find(part, slug, line, form)){
+            return &part.lines[line];
+        }
+    }
+    return nullptr;
 }
 
 
@@ -78,8 +91,7 @@ struct Wild{
     int exp;
     int catch_rate;
 };
-const std::vector<Wild>& wild_of(const char* place){
-    const std::string segment = place;
+const std::vector<Wild>& wild_in_firered(const char* segment){
     static const std::vector<Wild> ROUTE1{
         {"pidgey", 10, 2, 55, 255}, {"pidgey", 35, 3, 55, 255}, {"pidgey", 4, 4, 55, 255}, {"pidgey", 1, 5, 55, 255},
         {"rattata", 10, 2, 57, 255}, {"rattata", 35, 3, 57, 255}, {"rattata", 5, 4, 57, 255},
@@ -95,7 +107,73 @@ const std::vector<Wild>& wild_of(const char* place){
         {"metapod", 5, 5, 72, 120}, {"kakuna", 4, 4, 71, 120}, {"kakuna", 5, 5, 71, 120}, {"kakuna", 1, 6, 71, 120},
         {"pikachu", 4, 3, 82, 190}, {"pikachu", 1, 5, 82, 190},
     };
-    return segment == "ROUTE1" ? ROUTE1 : segment == "FOREST" ? FOREST : ROUTE22;
+    static const std::vector<Wild> ROUTE3{
+        {"spearow", 20, 6, 58, 255}, {"spearow", 10, 7, 58, 255}, {"spearow", 5, 8, 58, 255},
+        {"pidgey", 20, 6, 55, 255}, {"pidgey", 10, 7, 55, 255}, {"mankey", 10, 7, 74, 190},
+        {"nidoran-m", 10, 6, 60, 235}, {"nidoran-m", 4, 7, 60, 235}, {"nidoran-f", 1, 6, 59, 235},
+        {"jigglypuff", 5, 3, 76, 170}, {"jigglypuff", 4, 5, 76, 170}, {"jigglypuff", 1, 7, 76, 170},
+    };
+    static const std::vector<Wild> MT_MOON{
+        {"zubat", 20, 8, 54, 255}, {"zubat", 10, 9, 54, 255}, {"zubat", 10, 10, 54, 255}, {"zubat", 9, 11, 54, 255},
+        {"geodude", 20, 9, 86, 255}, {"geodude", 10, 10, 86, 255}, {"paras", 10, 10, 70, 190}, {"paras", 5, 12, 70, 190},
+        {"clefairy", 5, 10, 68, 150}, {"clefairy", 1, 12, 68, 150},
+    };
+    static const std::vector<Wild> ROUTE4{
+        {"spearow", 10, 8, 58, 255}, {"spearow", 20, 10, 58, 255}, {"spearow", 5, 12, 58, 255},
+        {"rattata", 10, 8, 57, 255}, {"rattata", 20, 10, 57, 255}, {"rattata", 5, 12, 57, 255},
+        {"ekans", 10, 6, 62, 255}, {"ekans", 4, 8, 62, 255}, {"ekans", 10, 10, 62, 255}, {"ekans", 1, 12, 62, 255},
+        {"mankey", 4, 10, 74, 190}, {"mankey", 1, 12, 74, 190},
+    };
+    static const std::vector<Wild> ROUTE24{
+        {"weedle", 20, 7, 52, 255}, {"caterpie", 20, 7, 53, 255}, {"pidgey", 10, 11, 55, 255}, {"pidgey", 5, 13, 55, 255},
+        {"oddish", 10, 12, 78, 255}, {"oddish", 10, 13, 78, 255}, {"oddish", 5, 14, 78, 255},
+        {"abra", 4, 8, 73, 200}, {"abra", 10, 10, 73, 200}, {"abra", 1, 12, 73, 200},
+        {"kakuna", 4, 8, 71, 120}, {"metapod", 1, 8, 72, 120},
+    };
+    static const std::vector<Wild> ROUTE6{
+        {"meowth", 20, 10, 69, 255}, {"meowth", 10, 12, 69, 255}, {"meowth", 4, 14, 69, 255}, {"meowth", 1, 16, 69, 255},
+        {"pidgey", 20, 13, 55, 255}, {"pidgey", 15, 15, 55, 255}, {"pidgey", 5, 16, 55, 255},
+        {"oddish", 10, 13, 78, 255}, {"oddish", 10, 15, 78, 255}, {"oddish", 5, 16, 78, 255},
+    };
+    static const std::vector<Wild> ROUTE11{
+        {"ekans", 15, 12, 62, 255}, {"ekans", 20, 14, 62, 255}, {"ekans", 5, 15, 62, 255},
+        {"spearow", 10, 13, 58, 255}, {"spearow", 20, 15, 58, 255}, {"spearow", 5, 17, 58, 255},
+        {"drowzee", 10, 11, 102, 190}, {"drowzee", 10, 13, 102, 190}, {"drowzee", 5, 15, 102, 190},
+    };
+    static const std::vector<Wild> DIGLETTS_CAVE{
+        {"diglett", 10, 15, 81, 255}, {"diglett", 10, 16, 81, 255}, {"diglett", 15, 17, 81, 255}, {"diglett", 20, 18, 81, 255},
+        {"diglett", 20, 19, 81, 255}, {"diglett", 10, 20, 81, 255}, {"diglett", 5, 21, 81, 255}, {"diglett", 5, 22, 81, 255},
+        {"dugtrio", 4, 29, 153, 50}, {"dugtrio", 1, 31, 153, 50},
+    };
+    static const std::map<std::string, const std::vector<Wild>*> PLACES{
+        {"ROUTE1", &ROUTE1}, {"ROUTE22", &ROUTE22}, {"TRAIN", &ROUTE22}, {"FOREST", &FOREST}, {"ROUTE3", &ROUTE3},
+        {"MT_MOON", &MT_MOON}, {"ROUTE4", &ROUTE4}, {"ROUTE24", &ROUTE24}, {"ROUTE6", &ROUTE6}, {"ROUTE11", &ROUTE11},
+        {"TRAIN_ROUTE11", &ROUTE11}, {"DIGLETTS_CAVE", &DIGLETTS_CAVE},
+    };
+    return *PLACES.at(segment);
+}
+const std::vector<Wild>& wild_of(const char* segment, OakVersion version = OakVersion::FIRERED){
+    if (version != OakVersion::LEAFGREEN){
+        return wild_in_firered(segment);
+    }
+    //  The other one of each pair, as often and at the same level.
+    static std::map<std::string, std::vector<Wild>> in_leafgreen;
+    auto iter = in_leafgreen.find(segment);
+    if (iter == in_leafgreen.end()){
+        static const std::map<std::string, Wild> TWINS{
+            {"nidoran-m", {"nidoran-f", 0, 0, 59, 235}}, {"nidoran-f", {"nidoran-m", 0, 0, 60, 235}},
+            {"ekans", {"sandshrew", 0, 0, 93, 255}}, {"oddish", {"bellsprout", 0, 0, 84, 255}},
+        };
+        std::vector<Wild> list = wild_in_firered(segment);
+        for (Wild& wild : list){
+            auto twin = TWINS.find(wild.slug);
+            if (twin != TWINS.end()){
+                wild = {twin->second.slug, wild.percent, wild.level, twin->second.exp, twin->second.catch_rate};
+            }
+        }
+        iter = in_leafgreen.emplace(segment, std::move(list)).first;
+    }
+    return iter->second;
 }
 
 //  The console is turned off in the middle of it.
@@ -112,6 +190,13 @@ struct World{
     std::set<std::string> dex;
     int balls = 5;
     int money = 3000;
+    //  The nurse: of oak_challenge_parts(), and of its stages.
+    size_t part = 0;
+    size_t stage = 0;
+    int stones = 0;
+    int star_pieces = 0;
+    int nuggets = 0;
+    std::set<std::string> done;     //  Ways, trainers and trades that come once.
 };
 
 class PretendGame : public OakChallengeIO{
@@ -129,7 +214,15 @@ public:
     World world;
     World saved;
     double loss = 0;                //  chance in each training battle
-    bool gym_loss = false;          //  the way to Brock ends at a nurse
+    int gym_losses = 0;             //  ways to a gym leader that end at the last nurse
+    bool gym_loss_there = false;    //  and at the one of his town
+    int way_losses = 0;             //  ways to the next town that end at the last nurse
+    OakVersion version = OakVersion::FIRERED;
+    bool no_stones = false;         //  they were used before
+    int missed_stones = 0;          //  stones that change nothing
+    bool no_gift = false;
+    bool no_town = false;           //  outside nothing is recognized
+    std::set<std::string> skipped{"wigglytuff", "clefable"};
     bool brock_beaten = false;      //  before: he only talks
     int cut_after = 0;              //  battles until the console is turned off
     int stop_after = 0;             //  battles until the stop button is pressed
@@ -146,6 +239,11 @@ public:
     //  What it saw.
     OakTable kept;
     int kept_starter = -1;
+    size_t kept_part = 0;
+    size_t kept_stage = 0;
+    OakVersion kept_version = OakVersion::FIRERED;
+    int money_trips = 0;
+    int sold = 0;
     int times_saved = 0;
     int times_kept = 0;
     int pc_visits = 0;
@@ -160,27 +258,55 @@ public:
     uint64_t fought = 0;
 
     static int level_of(const Mon& mon){
-        size_t line = 0;
         size_t form = 0;
-        if (!oak_find(brock(), mon.slug, line, form)){
+        const OakLine* line = line_of(mon.slug, form);
+        if (line == nullptr){
             return 5;
         }
         int level = 1;
-        while (level < 100 && oak_exp(brock().lines[line].medium_slow, level + 1) <= mon.exp){
+        while (level < 100 && oak_exp(line->growth, level + 1) <= mon.exp){
             level++;
         }
         return level;
     }
     static Mon make(const std::string& slug, int level){
-        size_t line = 0;
         size_t form = 0;
-        const bool slow = oak_find(brock(), slug, line, form) && brock().lines[line].medium_slow;
-        return {slug, oak_exp(slow, level)};
+        const OakLine* line = line_of(slug, form);
+        return {slug, oak_exp(line == nullptr ? OakGrowth::MEDIUM_FAST : line->growth, level)};
+    }
+    const OakStage& here() const{
+        return oak_challenge_parts()[world.part].stages[world.stage];
+    }
+    //  Right after Brock, with what the real game had there.
+    void after_brock(int starter){
+        world = World();
+        static const std::vector<Mon> LEADS{make("venusaur", 33), make("blastoise", 36), make("charizard", 36)};
+        world.party = {
+            LEADS[(size_t)starter], make("raticate", 20), make("primeape", 28), make("fearow", 20), make("pidgeot", 36),
+            make("pikachu", 4),
+        };
+        world.box = {make("butterfree", 10), make("beedrill", 10)};
+        for (const std::string& slug : oak_species(brock(), starter)){
+            world.dex.insert(slug);
+            kept.set(slug, OakStatus::CAUGHT);
+        }
+        for (const char* slug : {"wigglytuff", "clefable"}){
+            kept.set(slug, oak_first_status(slug));
+        }
+        world.balls = 4;
+        world.money = 1588;
+        world.part = kept_part = 1;
+        world.stage = kept_stage = 0;
+        saved = world;
     }
 
     virtual void begin() override{
         must(!m_begun, "began twice");
         m_begun = true;
+    }
+    virtual std::string town() override{
+        at_nurse();
+        return no_town ? "" : here().town;
     }
     virtual std::vector<OakMember> read_party() override{
         at_nurse();
@@ -204,10 +330,17 @@ public:
         }
         std::swap(at(a), at(b));
     }
-    virtual OakPurchase buy_balls(int count) override{
-        at_nurse();
+    virtual OakPurchase buy_balls(const OakStage& stage, int count, int keep) override{
+        at_nurse(stage);
+        must(stage.balls_segment[0] != '\0', "there is no Mart");
         must(count > 0, "bought nothing");
-        int can = std::min(count, world.money / OAK_BALL_PRICE);
+        for (const std::string& item : stage.sells){
+            int& items = item == "STAR PIECE" ? world.star_pieces : world.nuggets;
+            sold += items;
+            world.money += items * (item == "STAR PIECE" ? 4900 : 5000);
+            items = 0;
+        }
+        int can = std::min(count, std::max(0, world.money - keep) / OAK_BALL_PRICE);
         purchases++;
         if (empty_purchases > 0){
             empty_purchases--;
@@ -226,11 +359,26 @@ public:
     }
 
     virtual OakTrip catch_at(
-        const OakPlace& place, const std::vector<std::string>& species, const OakMember& starter
+        const OakPlace& place, const std::vector<std::string>& species, const std::vector<std::string>& more,
+        const OakMember& starter
     ) override{
         at_nurse();
         must(!species.empty(), "went to catch nothing");
-        must(at(1).slug == starter.slug && is_starter(starter.slug), "the starter does not lead to the catch");
+        must(
+            std::count_if(here().places.begin(), here().places.end(), [&](const OakPlace& each){ return &each == &place; }) == 1 &&
+                place.source == OakSource::GRASS,
+            std::string(place.name) + " is not around " + here().town
+        );
+        for (const std::string& slug : species){
+            must(
+                std::find(place.species.begin(), place.species.end(), slug) != place.species.end(),
+                slug + " is not on the list of " + place.name
+            );
+        }
+        for (const std::string& slug : more){
+            must(std::find(species.begin(), species.end(), slug) != species.end(), slug + " is not to be caught at all");
+        }
+        leads(starter, "the catch");
         trips[place.segment]++;
         const bool hit = oak_hit_is_safe(brock(), place, starter.slug, starter.level, 12);
         std::set<std::string> wanted(species.begin(), species.end());
@@ -238,10 +386,13 @@ public:
         for (int battle = 0; battle < 60 && !wanted.empty(); battle++){
             const Wild& wild = meet(place.segment);
             another_battle();
+            const bool mark = world.dex.count(wild.slug) != 0;
             if (wanted.count(wild.slug) == 0){
-                continue;       //  Run from.
-            }
-            if (world.dex.count(wild.slug) != 0){
+                //  Run from: but not from one of the place's list that is new.
+                if (mark || std::find(place.species.begin(), place.species.end(), wild.slug) == place.species.end()){
+                    continue;
+                }
+            }else if (mark && std::find(more.begin(), more.end(), wild.slug) == more.end()){
                 trip.owned.emplace_back(wild.slug);     //  The ball mark.
                 wanted.erase(wild.slug);
                 continue;
@@ -277,27 +428,26 @@ public:
         return trip;
     }
 
-    virtual OakTrip train(const OakTraining& training) override{
+    virtual OakTrip train(const OakStage& stage, const OakTraining& training) override{
         const int slot = training.slot;
         const int level = training.level;
         const OakLine& line = *training.line;
-        at_nurse();
-        must(
-            at(1).slug == training.starter.slug && is_starter(training.starter.slug),
-            "the starter is not in front before a training"
-        );
+        at_nurse(stage);
+        must(stage.training_segment[0] != '\0', std::string("no training around ") + stage.town);
+        leads(training.starter, "a training");
         must(at(slot).slug == training.member.slug && level_of(at(slot)) == training.member.level, "another one trains");
         must(training.heal_every >= 12 && training.heal_every % 4 == 0, "heals too late or never");
         size_t l = 0;
         size_t form = 0;
-        must(oak_find(brock(), at(slot).slug, l, form) && &brock().lines[l] == &line, "another Pokemon is to train");
-        must(form + 1 < line.forms.size(), at(slot).slug + " trains, and it is done");
+        const OakPart& part = oak_challenge_parts()[world.part];
+        must(oak_find(part, at(slot).slug, l, form) && &part.lines[l] == &line, "another Pokemon is to train");
+        must(form + 1 < line.forms.size() && !line.forms[form + 1].stone, at(slot).slug + " trains, and it is done");
         must(level > level_of(at(slot)), "trains to a level that it has");
         trips["TRAIN"]++;
         //  It fights in front.
         std::swap(at(1), at(slot));
         for (int battle = 0; battle < training.most_battles; battle++){
-            const Wild& wild = meet("ROUTE22");
+            const Wild& wild = meet(stage.training_segment);
             another_battle();
             if (loss > 0 && chance(loss)){
                 //  (The game's halving of the money.)
@@ -321,8 +471,9 @@ public:
         return OakTrip();
     }
 
-    virtual std::vector<OakMember> look_in_pc() override{
-        at_nurse();
+    virtual std::vector<OakMember> look_in_pc(const OakStage& stage) override{
+        at_nurse(stage);
+        must(stage.pc_segment[0] != '\0', "no walks to the PC");
         pc_visits++;
         std::vector<OakMember> ret;
         for (const Mon& mon : world.box){
@@ -330,17 +481,20 @@ public:
         }
         return ret;
     }
-    virtual void take_out(const std::string& slug) override{
-        at_nurse();
+    virtual void take_out(const OakStage& stage, const std::string& slug) override{
+        at_nurse(stage);
+        must(stage.pc_segment[0] != '\0', "no walks to the PC");
         pc_visits++;
         must(world.party.size() == 6, "took one out with a place free in the party");
         must(!is_starter(at(6).slug), "the starter goes into a box");
         size_t line = 0;
         size_t form = 0;
-        if (oak_find(brock(), at(6).slug, line, form)){
-            for (size_t f = form + 1; f < brock().lines[line].forms.size(); f++){
+        const OakPart& part = oak_challenge_parts()[world.part];
+        if (oak_find(part, at(6).slug, line, form)){
+            for (size_t f = form + 1; f < part.lines[line].forms.size(); f++){
+                const OakForm& each = part.lines[line].forms[f];
                 must(
-                    world.dex.count(brock().lines[line].forms[f].slug) != 0,
+                    world.dex.count(each.slug) != 0 || skipped.count(each.slug) != 0 || (each.stone && world.stones == 0),
                     at(6).slug + " goes into a box, and is not done"
                 );
             }
@@ -354,21 +508,117 @@ public:
         must(false, slug + " is in no box");
     }
 
-    virtual bool beat_leader(const OakMember& starter, bool save) override{
+    virtual void trip(const std::string& segment, const OakMember& starter) override{
         at_nurse();
-        must(at(1).slug == starter.slug && is_starter(starter.slug), "the starter does not lead to the gym");
+        leads(starter, segment);
+        trips[segment]++;
+        if (segment == here().money_segment){
+            money_trips++;
+            if (world.done.insert(segment).second){
+                world.money += 950;
+                world.star_pieces++;
+            }
+            return;
+        }
+        const OakPlace& place = place_here(segment, OakSource::GIFT);
+        if (no_gift || world.money < OAK_GIFT_PRICE || !world.done.insert(segment).second){
+            return;
+        }
+        world.money -= OAK_GIFT_PRICE;
+        world.dex.insert(place.species[0]);
+        (world.party.size() < 6 ? world.party : world.box).push_back(make(place.species[0], 5));
+    }
+    virtual void trade(
+        const OakPlace& place, const std::string& give, const std::string& get, const OakMember& starter
+    ) override{
+        at_nurse();
+        leads(starter, "a trade");
+        must(&place_here(place.segment, OakSource::TRADE) == &place, "a trade of another place");
+        must(give == place.give && get == place.species[0], "a trade of " + give + " for " + get);
+        must(world.party.size() == 6 && at(6).slug == give, "the last one of the party is no " + give);
+        must(world.done.insert(get).second, "the trade for " + get + " was made before");
+        trips[place.segment]++;
+        at(6) = make(get, level_of(at(6)));
+        world.dex.insert(get);
+    }
+    virtual bool use_stone(int slot) override{
+        at_nurse();
+        Mon& mon = at(slot);
+        size_t form = 0;
+        const OakLine* line = line_of(mon.slug, form);
+        must(
+            line != nullptr && form + 1 < line->forms.size() && line->forms[form + 1].stone,
+            "a stone for " + mon.slug
+        );
+        if (world.stones == 0){
+            return false;
+        }
+        if (missed_stones > 0){
+            missed_stones--;
+            return true;
+        }
+        world.stones--;
+        mon.slug = line->forms[form + 1].slug;
+        world.dex.insert(mon.slug);
+        return true;
+    }
+    virtual void way(const OakStage& stage, const OakMember& starter) override{
+        at_nurse(stage);
+        leads(starter, "the next town");
+        const OakPart& part = oak_challenge_parts()[world.part];
+        must(world.stage + 1 < part.stages.size(), "no way on from the last town");
+        for (const OakPlace& place : stage.places){
+            for (const std::string& slug : place.species){
+                size_t line = 0;
+                size_t form = 0;
+                if (oak_find(part, slug, line, form) && lives(part.lines[line])){
+                    must(world.dex.count(slug) != 0 || skipped.count(slug) != 0, "left " + std::string(stage.town) + " without " + slug);
+                }
+            }
+        }
+        trips[stage.way_segment]++;
+        if (way_losses > 0){
+            way_losses--;
+            world.money -= world.money / 2;
+            throw OakLost{};
+        }
+        if (world.done.insert(stage.way_segment).second){
+            const std::string from = stage.slug;
+            world.money += from == "pewter-city" ? 750 : from == "cerulean-rival" ? 1400 : 300;
+            world.nuggets += from == "cerulean-rival" ? 1 : 0;
+            world.stones += from == "route-4" && !no_stones ? 2 : 0;
+        }
+        world.stage++;
+    }
+
+    virtual bool beat_leader(const OakPart& part, const OakMember& starter, bool save) override{
+        at_nurse();
+        must(&part == &oak_challenge_parts()[world.part] && world.stage + 1 == part.stages.size(), "another gym");
+        leads(starter, "the gym");
         must(level_of(at(1)) >= 32, "to the gym with a weak starter");
-        for (const std::string& slug : oak_species(brock(), oak_starter_in(brock(), {look(at(1))}))){
-            must(world.dex.count(slug) != 0, "to the gym without " + slug);
+        for (size_t p = 0; p <= world.part; p++){
+            for (const std::string& slug : oak_species(oak_challenge_parts()[p], oak_starter_in(brock(), {look(at(1))}), version)){
+                must(world.dex.count(slug) != 0 || skipped.count(slug) != 0, "to the gym without " + slug);
+            }
         }
         must(save == saves, "the save in the gym");
         must(!save || saved.dex == world.dex, "to the gym, and the last evolution is not saved");
         gym_visits++;
-        if (gym_loss){
+        if (gym_loss_there || gym_losses > 0){
+            if (gym_loss_there && world.part + 1 < oak_challenge_parts().size()){
+                world.part++;
+                world.stage = 0;
+            }
+            gym_losses -= gym_loss_there ? 0 : 1;
             throw OakLost{};
         }
         gym_saves += save ? 1 : 0;
-        return !brock_beaten;
+        const bool battle = !brock_beaten && world.done.insert(part.gym_leader).second;
+        if (world.part + 1 < oak_challenge_parts().size()){
+            world.part++;
+            world.stage = 0;
+        }
+        return battle;
     }
 
     virtual void save(const OakState& state) override{
@@ -377,11 +627,13 @@ public:
         times_saved++;
         saved = world;
         keep(state);
-        for (const std::string& slug : oak_species(brock(), state.starter)){
-            must(
-                !state.table.had(slug) || state.table.get(slug) == OakStatus::SKIP || saved.dex.count(slug) != 0,
-                "the table has " + slug + ", and the save has not"
-            );
+        for (const OakPart& part : oak_challenge_parts()){
+            for (const std::string& slug : oak_species(part, state.starter, state.version)){
+                must(
+                    !state.table.had(slug) || state.table.get(slug) == OakStatus::SKIP || saved.dex.count(slug) != 0,
+                    "the table has " + slug + ", and the save has not"
+                );
+            }
         }
     }
     virtual void store(const OakState& state) override{
@@ -414,6 +666,24 @@ private:
     void at_nurse() const{
         must(m_begun, "did something before it began");
     }
+    void at_nurse(const OakStage& stage) const{
+        at_nurse();
+        must(&stage == &here(), std::string("thinks that it is here: ") + stage.where + ". It is here: " + here().where);
+    }
+    void leads(const OakMember& starter, const std::string& to){
+        must(at(1).slug == starter.slug && is_starter(starter.slug), "the starter does not lead to " + to);
+    }
+    const OakPlace& place_here(const std::string& segment, OakSource source) const{
+        for (const OakPlace& place : here().places){
+            if (segment == place.segment && place.source == source){
+                return place;
+            }
+        }
+        throw std::runtime_error(segment + " is not around " + here().town);
+    }
+    bool lives(const OakLine& line) const{
+        return line.version == OakVersion::BOTH || line.version == version;
+    }
     static bool is_starter(const std::string& slug){
         size_t line = 0;
         size_t form = 0;
@@ -438,7 +708,7 @@ private:
         return (double)(m_random() % 1000000) < part * 1000000;
     }
     const Wild& meet(const char* segment){
-        const std::vector<Wild>& list = wild_of(segment);
+        const std::vector<Wild>& list = wild_of(segment, version);
         int roll = pick(0, 99);
         for (const Wild& wild : list){
             roll -= wild.percent;
@@ -459,13 +729,13 @@ private:
         const int before = level_of(mon);
         mon.exp += exp;
         const int now = level_of(mon);
-        size_t line = 0;
         size_t form = 0;
-        if (now == before || !oak_find(brock(), mon.slug, line, form)){
+        const OakLine* line = line_of(mon.slug, form);
+        if (now == before || line == nullptr){
             return;
         }
-        const std::vector<OakForm>& forms = brock().lines[line].forms;
-        if (form + 1 < forms.size() && now >= forms[form + 1].level){
+        const std::vector<OakForm>& forms = line->forms;
+        if (form + 1 < forms.size() && !forms[form + 1].stone && now >= forms[form + 1].level){
             if (misses > 0){
                 misses--;
                 return;
@@ -478,6 +748,9 @@ private:
         times_kept++;
         kept = state.table;
         kept_starter = state.starter;
+        kept_part = state.part;
+        kept_stage = state.stage;
+        kept_version = state.version;
     }
 
     std::mt19937_64 m_random;
@@ -493,13 +766,17 @@ struct Run{
 };
 Run play(
     PretendGame& game, const OakTable& table, const OakRules& rules = OakRules(), bool can_buy = true,
-    OakGym gym = OakGym::OFF
+    OakGym gym = OakGym::OFF, size_t until = 0
 ){
     Run run;
+    run.state.part = game.kept_part;
+    run.state.stage = game.kept_stage;
+    run.state.version = game.kept_version;
+    run.state.until = until;
     run.state.gym = gym;
     run.state.table = table;
     run.state.can_buy = can_buy;
-    OakSession session(game, brock(), run.state, rules);
+    OakSession session(game, run.state, rules);
     run.end = session.run();
     run.counts = session.counts();
     run.why = session.why();
@@ -515,10 +792,12 @@ int count_of(const World& world, const std::string& slug){
     }
     return ret;
 }
-bool everything(const World& world, int starter){
-    for (const std::string& slug : oak_species(brock(), starter)){
-        if (world.dex.count(slug) == 0){
-            return false;
+bool everything(const World& world, int starter, size_t until = 0, OakVersion version = OakVersion::FIRERED){
+    for (size_t p = 0; p <= until; p++){
+        for (const std::string& slug : oak_species(oak_challenge_parts()[p], starter, version)){
+            if (world.dex.count(slug) == 0 && oak_first_status(slug) != OakStatus::SKIP){
+                return false;
+            }
         }
     }
     return true;
@@ -535,70 +814,123 @@ public:
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Checks check;
-        const OakPart& part = brock();
-        const std::vector<std::string> wild{
-            "pidgey", "pidgeotto", "pidgeot", "rattata", "raticate", "spearow", "fearow", "mankey", "primeape",
-            "caterpie", "metapod", "butterfree", "weedle", "kakuna", "beedrill", "pikachu",
-        };
         const std::vector<std::vector<std::string>> starters{
             {"bulbasaur", "ivysaur", "venusaur"}, {"squirtle", "wartortle", "blastoise"},
             {"charmander", "charmeleon", "charizard"},
         };
-        for (int starter = 0; starter < OAK_STARTERS; starter++){
-            const std::string who = oak_starter_name(starter);
-            std::vector<std::string> species = oak_species(part, starter);
-            std::vector<std::string> should = wild;
-            should.insert(should.end(), starters[(size_t)starter].begin(), starters[(size_t)starter].end());
-            std::sort(species.begin(), species.end());
-            std::sort(should.begin(), should.end());
-            check(species == should, who + ": the species");
-
-            for (const std::string& slug : species){
-                //  In both games, as the AutoStory's list of what one save can
-                //  register has it.
-                bool known = false;
-                std::string how;
-                size_t entries = 0;
-                const AutoStoryDex::CollectionEntry* entry = AutoStoryDex::collection(entries);
-                for (size_t i = 0; i < entries; i++){
-                    if (slug == entry[i].slug){
-                        known = (entry[i].available & (1u << starter)) != 0 &&
-                            (entry[i].available & (1u << (3 + starter))) != 0;
-                        how = std::string(entry[i].how[0]) + "|" + entry[i].how[1] + "|";
-                    }
-                }
-                check(known, who + ": " + slug + " is in both games");
-                bool info = false;
-                for (const AutoStoryDex::SpeciesInfo& each : AutoStoryDex::species()){
-                    info |= slug == each.slug;
-                }
-                check(info, slug + ": its types and stats");
-
-                size_t l = 0;
-                size_t form = 0;
-                check(oak_find(part, slug, l, form), slug + " is in a line");
-                const OakLine& line = part.lines[l];
-                if (form > 0){
-                    //  A way there that ends: a level that is higher than the
-                    //  one before, and a number of battles.
-                    check(line.forms[form].level > line.forms[form - 1].level, slug + ": its level");
-                    if (how.find("evolve from") != std::string::npos){
-                        check(
-                            how.find("level " + std::to_string(line.forms[form].level) + "|") != std::string::npos,
-                            slug + ": its level, the list says " + how
-                        );
-                    }
-                    check(oak_battles_for(part, line, form) > 0, slug + ": its battles");
-                }else if (line.starter < 0){
-                    bool place = false;
-                    for (const OakPlace& each : part.places){
-                        place |= std::find(each.species.begin(), each.species.end(), slug) != each.species.end();
-                    }
-                    check(place, slug + " has a place where it is caught");
+        //  Of both games, and of one of them.
+        const std::vector<std::vector<std::string>> wild{
+            {
+                "pidgey", "pidgeotto", "pidgeot", "rattata", "raticate", "spearow", "fearow", "mankey", "primeape",
+                "caterpie", "metapod", "butterfree", "weedle", "kakuna", "beedrill", "pikachu",
+            },
+            {
+                "magikarp", "gyarados", "nidoran-m", "nidorino", "nidoking", "nidoran-f", "nidorina", "nidoqueen",
+                "jigglypuff", "wigglytuff", "zubat", "golbat", "geodude", "graveler", "paras", "parasect", "clefairy",
+                "clefable", "abra", "kadabra", "meowth", "persian", "drowzee", "hypno", "diglett", "dugtrio",
+                "farfetch-d", "mr-mime",
+            },
+        };
+        const std::vector<std::vector<std::vector<std::string>>> only{
+            {{}, {}},
+            {{"ekans", "arbok", "oddish", "gloom"}, {"sandshrew", "sandslash", "bellsprout", "weepinbell"}},
+        };
+        check.same((int64_t)oak_challenge_parts().size(), (int64_t)wild.size(), "parts");
+        for (size_t p = 0; p < wild.size(); p++){
+            const OakPart& part = oak_challenge_parts()[p];
+            for (int starter = 0; starter < OAK_STARTERS; starter++){
+                for (const OakVersion version : {OakVersion::FIRERED, OakVersion::LEAFGREEN}){
+                    const int game = version == OakVersion::FIRERED ? 0 : 1;
+                    species_of(check, part, starter, version, wild[p], only[p][(size_t)game], starters[(size_t)starter]);
                 }
             }
+            walks_of(check, p);
         }
+        return check.result();
+    }
 
+private:
+    static void species_of(
+        Checks& check, const OakPart& part, int starter, OakVersion version,
+        std::vector<std::string> should, const std::vector<std::string>& only, const std::vector<std::string>& lead
+    ){
+        const int game = version == OakVersion::FIRERED ? 0 : 1;
+        const std::string who = std::string(oak_starter_name(starter)) + ", " + oak_version_name(version);
+        std::vector<std::string> species = oak_species(part, starter, version);
+        should.insert(should.end(), only.begin(), only.end());
+        should.insert(should.end(), lead.begin(), lead.end());
+        std::sort(species.begin(), species.end());
+        std::sort(should.begin(), should.end());
+        check(species == should, who + ": the species");
+
+        for (const std::string& slug : species){
+            //  In this game, as the AutoStory's list of what one save can
+            //  register has it.
+            bool known = false;
+            std::string how;
+            size_t entries = 0;
+            const AutoStoryDex::CollectionEntry* entry = AutoStoryDex::collection(entries);
+            for (size_t i = 0; i < entries; i++){
+                if (slug == entry[i].slug){
+                    known = (entry[i].available & (1u << (3 * game + starter))) != 0;
+                    how = std::string(entry[i].how[game]) + "|";
+                }
+            }
+            check(known, who + ": " + slug + " is in this game");
+            bool info = false;
+            for (const AutoStoryDex::SpeciesInfo& each : AutoStoryDex::species()){
+                info |= slug == each.slug;
+            }
+            check(info, slug + ": its types and stats");
+
+            size_t l = 0;
+            size_t form = 0;
+            check(oak_find(part, slug, l, form), slug + " is in a line");
+            const OakLine& line = part.lines[l];
+            if (form > 0 && line.forms[form].stone){
+                check(how.find("Moon Stone") != std::string::npos, slug + ": its stone, the list says " + how);
+                check.same(oak_battles_for(part, line, form), 0, slug + ": no battles");
+            }else if (form > 0){
+                //  A way there that ends: a level that is higher than the
+                //  one before, and a number of battles.
+                check(line.forms[form].level > line.forms[form - 1].level, slug + ": its level");
+                if (how.find("evolve from") != std::string::npos){
+                    check(
+                        how.find("level " + std::to_string(line.forms[form].level) + "|") != std::string::npos,
+                        slug + ": its level, the list says " + how
+                    );
+                }
+                check(oak_battles_for(part, line, form) > 0, slug + ": its battles");
+            }else if (line.starter < 0){
+                int places = 0;
+                for (const OakStage& stage : part.stages){
+                    for (const OakPlace& place : stage.places){
+                        if (std::find(place.species.begin(), place.species.end(), slug) == place.species.end()){
+                            continue;
+                        }
+                        places++;
+                        if (place.source != OakSource::GRASS){
+                            continue;
+                        }
+                        bool there = false;
+                        for (const Wild& each : wild_of(place.segment, version)){
+                            there |= slug == each.slug;
+                            check(
+                                each.level >= place.lowest_level || std::find(place.species.begin(), place.species.end(), each.slug) ==
+                                    place.species.end(),
+                                std::string(place.name) + ": the lowest level"
+                            );
+                        }
+                        check(there, who + ": " + slug + " lives on " + place.name);
+                    }
+                }
+                check(places > 0, slug + " has a place where it is caught");
+            }
+        }
+    }
+
+    static void walks_of(Checks& check, size_t number){
+        const OakPart& part = oak_challenge_parts()[number];
         //  The walks: from the nurse, and back to her.
         const StoryScript& script = part.script();
         auto segment_of = [&](const std::string& id) -> const StorySegment*{
@@ -609,12 +941,32 @@ public:
             }
             return nullptr;
         };
-        std::vector<std::string> ids{part.balls_segment, part.training_segment, part.pc_segment, part.gym_segment};
-        for (const OakPlace& place : part.places){
-            ids.emplace_back(place.segment);
+        //  The nurse of each segment.
+        std::map<std::string, std::string> ids;
+        for (const OakStage& stage : part.stages){
+            std::vector<std::string> of_stage{
+                stage.door_segment, stage.balls_segment, stage.training_segment, stage.pc_segment, stage.money_segment,
+                stage.way_segment,
+            };
+            for (const OakPlace& place : stage.places){
+                of_stage.emplace_back(place.segment);
+            }
+            for (const std::string& id : of_stage){
+                if (!id.empty()){
+                    auto iter = ids.emplace(id, stage.town).first;
+                    check.same(iter->second, stage.town, id + ": its town");
+                }
+            }
+            check(stage.door_segment[0] != '\0' && stage.way_segment[0] != '\0', std::string(stage.where) + ": a door and a way");
+            check(stage.money_segment[0] == '\0' || stage.balls_segment[0] != '\0', std::string(stage.where) + ": money for a Mart");
+            bool grass = false;
+            for (const OakPlace& place : stage.places){
+                grass |= place.source == OakSource::GRASS;
+            }
+            check(grass == (stage.balls_segment[0] != '\0'), std::string(stage.where) + ": a Mart where there is something to catch");
         }
         check.same((int64_t)script.segment_count, (int64_t)ids.size(), "segments");
-        for (const std::string& id : ids){
+        for (const auto& [id, town] : ids){
             const StorySegment* segment = segment_of(id);
             check(segment != nullptr, id + " is in the walks");
             if (segment == nullptr){
@@ -629,43 +981,56 @@ public:
                 }
                 if (step.type == StepType::GRIND){
                     first = script.leg_list(step.legs_a).front();
-                    check.same((int64_t)script.leg_list(step.legs_b).size(), 2, id + ": the way back");
-                    check(step.dir == DPAD_LEFT && (step.p4 & 0xff) == 5, id + ": its grass");
-                    //  The grass of the training starts at (39, 13). The rival
-                    //  waits at x = 33: the line ends before him.
-                    const StoryLeg& back = script.leg(script.leg_list(step.legs_b).front());
-                    check.same(back.start_x, 39, id + ": x of the grass");
-                    check(back.start_x - ((step.p4 & 0xff) - 1) > 33, id + ": not to the rival");
+                    check((int64_t)script.leg_list(step.legs_b).size() >= 2, id + ": the way back");
+                    if (number == 0){
+                        check(step.dir == DPAD_LEFT && (step.p4 & 0xff) == 5, id + ": its grass");
+                        //  The grass of the training starts at (39, 13). The rival
+                        //  waits at x = 33: the line ends before him.
+                        const StoryLeg& back = script.leg(script.leg_list(step.legs_b).front());
+                        check.same(back.start_x, 39, id + ": x of the grass");
+                        check(back.start_x - ((step.p4 & 0xff) - 1) > 33, id + ": not to the rival");
+                    }
+                }
+                if (step.type == StepType::TRADE){
+                    check.same(step.text, trade_of(part, id), id + ": what comes out of the trade");
                 }
                 if (step.type == StepType::DEX){
-                    for (const OakPlace& place : part.places){
-                        if (id != place.segment){
-                            continue;
-                        }
-                        std::string listed = std::string(",") + step.text;
-                        for (const std::string& slug : place.species){
-                            check(listed.find("," + slug + ":") != std::string::npos, id + ": " + slug + " lives there");
+                    for (const OakStage& stage : part.stages){
+                        for (const OakPlace& place : stage.places){
+                            if (id != place.segment){
+                                continue;
+                            }
+                            std::string listed = std::string(",") + step.text;
+                            for (const std::string& slug : place.species){
+                                check(listed.find("," + slug + ":") != std::string::npos, id + ": " + slug + " lives there");
+                            }
+                            check.same(
+                                std::count(listed.begin(), listed.end(), ','), (int64_t)place.species.size(), id + ": nothing else"
+                            );
                         }
                     }
                 }
             }
             check(first >= 0, id + " has a walk");
-            const StoryLeg& leg = script.leg(first);
-            check(
-                script.leg_start(leg) == script.leg_start(script.leg(0)) && leg.start_x == 7 && leg.start_y == 4,
-                id + " starts at " + script.leg_start(leg)
-            );
+            if (first >= 0){
+                check.same(script.leg_start(script.leg(first)), town + " Pokemon Center 1F (7, 4)", id + " starts at");
+            }
         }
-        check(
-            script.leg_start(script.leg(0)).find("Viridian City") != std::string::npos,
-            "the nurse is that of " + script.leg_start(script.leg(0))
-        );
-        return check.result();
+    }
+    static std::string trade_of(const OakPart& part, const std::string& segment){
+        for (const OakStage& stage : part.stages){
+            for (const OakPlace& place : stage.places){
+                if (segment == place.segment && place.source == OakSource::TRADE){
+                    return place.species[0];
+                }
+            }
+        }
+        return "";
     }
 };
 
 
-//  The game's screen with the player on this tile, from the map data. False:
+//  The game's screen with//  The game's screen with the player on this tile, from the map data. False:
 //  not known.
 bool screen_at(AutoStoryScroll::Screen& screen, const StoryTile& tile){
     int16_t cells[AutoStoryPlace::CELLS_X * AutoStoryPlace::CELLS_Y];
@@ -694,35 +1059,14 @@ public:
         const std::string nurse = "Viridian City Pokemon Center 1F (7, 4)";
 
         //  Every trip ends where it starts, and so does each way of the training.
-        //  The one to the gym ends at the nurse of that town.
-        int trips = 0;
-        for (size_t s = 0; s < script.segment_count; s++){
-            const StorySegment& segment = script.segments[s];
-            const std::string id = segment.id;
-            const StoryLeg* last = nullptr;
-            for (size_t k = 0; k < segment.step_count; k++){
-                const StoryStep& step = script.step(segment, k);
-                if (step.type == StepType::WALK){
-                    last = &script.leg(step.leg);
-                }
-                if (step.type == StepType::GRIND){
-                    last = &script.leg(script.leg_list(step.legs_b).back());
-                    const StoryTile there = story_leg_end_tile(script, script.leg(script.leg_list(step.legs_a).back()));
-                    const StoryTile again = story_leg_end_tile(script, script.leg(script.leg_list(step.legs_c).back()));
-                    check(there.words() == again.words(), id + ": the second way to the grass");
-                }
+        //  The one to the next town ends at the nurse there.
+        for (const OakPart& part : oak_challenge_parts()){
+            std::map<std::string, std::string> ends;
+            for (size_t s = 0; s < part.stages.size(); s++){
+                ends[part.stages[s].way_segment] = s + 1 < part.stages.size() ? part.stages[s + 1].town : part.gym_town;
             }
-            check(last != nullptr, id + ": a walk");
-            if (last != nullptr){
-                const StoryTile end = story_leg_end_tile(script, *last);
-                check(
-                    end.known && end.words() == (id == brock().gym_segment ? "Pewter City Pokemon Center 1F (7, 4)" : nurse),
-                    id + " ends at " + end.words()
-                );
-                trips++;
-            }
+            trips_of(check, part.script(), ends);
         }
-        check.same(trips, (int64_t)script.segment_count, "trips");
 
         //  On Route 22 the rival waits at x = 33. The walk to its grass comes
         //  from the right, and never goes further left than where it ends: at
@@ -747,31 +1091,54 @@ public:
         }
         check.same(to_route22, 3, "walks to Route 22");
 
-        //  In front of another Pokemon Center it does not go on.
-        AutoStoryScroll::Screen screen;
-        const StoryTile door = story_leg_start_tile(script, script.leg(1));
-        check.same(door.map, "Viridian City", "out of the door");
-        check(screen_at(screen, door), "Viridian City on the video");
-        AutoStoryPlace::Place place = AutoStoryPlace::find_place(screen, door.map, door.x, door.y);
-        check(place.clear && place.x == 0 && place.y == 0, "Viridian City: " + place.summary());
+        //  Outside it knows which Pokemon Center it is.
+        std::vector<StoryTile> doors;
+        std::set<std::string> towns;
+        for (const OakPart& part : oak_challenge_parts()){
+            for (const OakStage& stage : part.stages){
+                if (towns.insert(stage.town).second){
+                    doors.push_back(door_of(part, stage));
+                    check.same(doors.back().map, stage.town, "out of the door");
+                }
+            }
+        }
+        check.same((int64_t)doors.size(), 5, "towns");
         const StoryScript& story = autostory_routes();
-        std::set<std::string> others;
+        std::vector<StoryTile> outside = doors;
+        std::set<std::string> seen;
+        for (const StoryTile& door : doors){
+            seen.insert(door.words());
+        }
         for (size_t s = 0; s + 1 < story.step_count; s++){
             if (story.steps[s].type != StepType::WALK || story.steps[s + 1].type != StepType::WALK){
                 continue;
             }
             const StoryTile from = story_leg_start_tile(story, story.leg(story.steps[s].leg));
             const StoryTile to = story_leg_start_tile(story, story.leg(story.steps[s + 1].leg));
-            if (from.map.find("Pokemon Center 1F") == std::string::npos || to.map.find("Pokemon Center") != std::string::npos ||
-                to.map == door.map || !others.insert(to.words()).second || !screen_at(screen, to)
+            if (from.map.find("Pokemon Center 1F") != std::string::npos && to.map.find("Pokemon Center") == std::string::npos &&
+                towns.count(to.map) == 0 && seen.insert(to.words()).second
             ){
+                outside.push_back(to);
+            }
+        }
+        AutoStoryScroll::Screen screen;
+        int looked = 0;
+        for (const StoryTile& there : outside){
+            if (!screen_at(screen, there)){
+                check(towns.count(there.map) == 0, there.words() + " on the video");
                 continue;
             }
-            place = AutoStoryPlace::find_place(screen, door.map, door.x, door.y);
-            check(!(place.clear && place.x == 0 && place.y == 0), to.words() + " is taken for Viridian City: " + place.summary());
+            looked++;
+            for (const StoryTile& door : doors){
+                const AutoStoryPlace::Place place = AutoStoryPlace::find_place(screen, door.map, door.x, door.y);
+                check(
+                    (place.clear && place.x == 0 && place.y == 0) == (there.words() == door.words()),
+                    "At " + there.words() + ", is it " + door.words() + "? " + place.summary()
+                );
+            }
         }
-        logger.log("Looked at " + std::to_string(others.size()) + " other places outside a Pokemon Center.");
-        check(others.size() > 10, "other places");
+        logger.log("Looked at " + std::to_string(looked) + " places outside a Pokemon Center.");
+        check(looked > 12, "other places");
 
         //  The way to Brock, and to the nurse after him, is the AutoStory's: the
         //  same tiles, the same battles.
@@ -805,7 +1172,7 @@ public:
                 }
                 return ret;
             };
-            const std::string way = of(script, {brock().gym_segment});
+            const std::string way = of(script, {brock().stages.back().way_segment});
             check(std::count(way.begin(), way.end(), '\n') > 15, "the way to Brock has its steps");
             check(way == of(autostory_routes(), {"C1_03_VIRIDIAN_FOREST", "C1_05_BROCK"}), "the way to Brock is the Auto Story's");
             int brocks = 0;
@@ -821,11 +1188,42 @@ public:
             check.same(brocks, 1, "battles with Brock");
             check.same(saves_after, 1, "saves after the badge");
         }
+        //  Misty: the same. And no other save, and the two stones on the way.
+        {
+            const StoryScript& second = misty().script();
+            int mistys = 0;
+            int saves = 0;
+            int stones = 0;
+            for (size_t s = 0; s < second.segment_count; s++){
+                for (size_t k = 0; k < second.segments[s].step_count; k++){
+                    const StoryStep& step = second.step(second.segments[s], k);
+                    mistys += step.type == StepType::BATTLE && std::string(step.label) == misty().gym_leader ? 1 : 0;
+                    if (step.type == StepType::SAVE){
+                        saves++;
+                        check(mistys == 1, "a save before the badge of Misty");
+                    }
+                    if (step.type == StepType::TALK && std::string(step.label).find("Moon Stone") != std::string::npos){
+                        stones++;
+                        check.same(second.segments[s].id, "TO_CERULEAN", "the way with the stones");
+                    }
+                }
+            }
+            check.same(mistys, 1, "battles with Misty");
+            check.same(saves, 1, "saves after her badge");
+            check.same(stones, 2, "Moon Stones");
+        }
 
         //  The AutoStory ends its segment C1_02 where this starts, and starts the
         //  next one there. After Brock it goes on from the nurse of Pewter City.
+        //  After Misty from the one of Cerulean City.
         bool after_brock = false;
+        bool after_misty = false;
         for (size_t s = 0; s < story.segment_count; s++){
+            if (std::string(story.segments[s].id) == "C3_01_TO_VERMILION"){
+                const StoryStep& step = story.step(story.segments[s], 0);
+                after_misty = step.type == StepType::WALK &&
+                    story.leg_start(story.leg(step.leg)) == "Cerulean City Pokemon Center 1F (7, 4)";
+            }
             if (std::string(story.segments[s].id) == "C2_01_RUNNING_SHOES_ROUTE3"){
                 const StoryStep& step = story.step(story.segments[s], 0);
                 after_brock = step.type == StepType::WALK &&
@@ -833,6 +1231,7 @@ public:
             }
         }
         check(after_brock, "the Auto Story goes on after Brock from the nurse of Pewter City");
+        check(after_misty, "the Auto Story goes on after Misty from the nurse of Cerulean City");
         for (size_t s = 0; s < story.segment_count; s++){
             if (std::string(story.segments[s].id) != "C1_03_VIRIDIAN_FOREST"){
                 continue;
@@ -849,6 +1248,50 @@ public:
         check(false, "the Auto Story has no segment C1_03_VIRIDIAN_FOREST");
         return check.result();
     }
+
+private:
+    //  Where the player stands outside.
+    static StoryTile door_of(const OakPart& part, const OakStage& stage){
+        const StoryScript& script = part.script();
+        for (size_t s = 0; s < script.segment_count; s++){
+            if (std::string(script.segments[s].id) == stage.door_segment){
+                return story_leg_start_tile(script, script.leg(script.step(script.segments[s], 1).leg));
+            }
+        }
+        return StoryTile();
+    }
+    static void trips_of(Checks& check, const StoryScript& script, const std::map<std::string, std::string>& ends){
+        const std::string nurse = " Pokemon Center 1F (7, 4)";
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            const std::string id = segment.id;
+            const StoryLeg* first = nullptr;
+            const StoryLeg* last = nullptr;
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script.step(segment, k);
+                if (step.type == StepType::WALK){
+                    last = &script.leg(step.leg);
+                    first = first == nullptr ? last : first;
+                }
+                if (step.type == StepType::GRIND){
+                    first = &script.leg(script.leg_list(step.legs_a).front());
+                    last = &script.leg(script.leg_list(step.legs_b).back());
+                    const StoryTile there = story_leg_end_tile(script, script.leg(script.leg_list(step.legs_a).back()));
+                    const StoryTile again = story_leg_end_tile(script, script.leg(script.leg_list(step.legs_c).back()));
+                    check(there.words() == again.words(), id + ": the second way to the grass");
+                }
+            }
+            check(last != nullptr, id + ": a walk");
+            if (last != nullptr){
+                const auto way = ends.find(id);
+                const StoryTile end = story_leg_end_tile(script, *last);
+                check(
+                    end.known && end.words() == (way == ends.end() ? script.leg_start(*first) : way->second + nurse),
+                    id + " ends at " + end.words()
+                );
+            }
+        }
+    }
 };
 
 
@@ -861,26 +1304,31 @@ public:
         Checks check;
         const OakPart& part = brock();
         //  experience_tables.h
-        check.same(oak_exp(true, 1), 0, "level 1");
-        check.same(oak_exp(true, 8), 314, "medium slow, level 8");
-        check.same(oak_exp(true, 16), 2535, "medium slow, level 16");
-        check.same(oak_exp(true, 32), 27021, "medium slow, level 32");
-        check.same(oak_exp(true, 36), 40007, "medium slow, level 36");
-        check.same(oak_exp(false, 10), 1000, "medium fast, level 10");
-        check.same(oak_exp(false, 28), 21952, "medium fast, level 28");
+        check.same(oak_exp(OakGrowth::MEDIUM_SLOW, 1), 0, "level 1");
+        check.same(oak_exp(OakGrowth::MEDIUM_SLOW, 8), 314, "medium slow, level 8");
+        check.same(oak_exp(OakGrowth::MEDIUM_SLOW, 16), 2535, "medium slow, level 16");
+        check.same(oak_exp(OakGrowth::MEDIUM_SLOW, 32), 27021, "medium slow, level 32");
+        check.same(oak_exp(OakGrowth::MEDIUM_SLOW, 36), 40007, "medium slow, level 36");
+        check.same(oak_exp(OakGrowth::MEDIUM_FAST, 10), 1000, "medium fast, level 10");
+        check.same(oak_exp(OakGrowth::MEDIUM_FAST, 28), 21952, "medium fast, level 28");
+        check.same(oak_exp(OakGrowth::FAST, 20), 6400, "fast, level 20");
+        check.same(oak_exp(OakGrowth::SLOW, 20), 10000, "slow, level 20");
 
         //  The experience of a battle at the training place: its wild Pokemon,
         //  each as often as it comes.
-        {
+        for (const OakPart& each : oak_challenge_parts()){
+            const auto stage = std::find_if(each.stages.begin(), each.stages.end(), [](const OakStage& one){
+                return one.training_segment[0] != '\0';
+            });
             double alone = 0;
             double shared = 0;
-            for (const Wild& wild : wild_of("ROUTE22")){
+            for (const Wild& wild : wild_of(stage->training_segment)){
                 const int exp = wild.exp * wild.level / 7;
                 alone += exp * wild.percent / 100.0;
                 shared += (exp / 2) * wild.percent / 100.0;
             }
-            check(std::abs(alone - part.exp_alone) < 0.01, "experience alone: " + std::to_string(alone));
-            check(std::abs(shared - part.exp_shared) < 0.01, "experience shared: " + std::to_string(shared));
+            check(std::abs(alone - each.exp_alone) < 0.01, "experience alone: " + std::to_string(alone));
+            check(std::abs(shared - each.exp_shared) < 0.01, "experience shared: " + std::to_string(shared));
         }
 
         for (int starter = 0; starter < OAK_STARTERS; starter++){
@@ -890,6 +1338,8 @@ public:
             const int hours = starter == 0 ? OakChallenge::PAGE_HOURS_BULBASAUR : OakChallenge::PAGE_HOURS;
             check(std::abs(total * OAK_SECONDS_PER_BATTLE - hours * 3600) < 3600, "the page says " + std::to_string(hours) + " hours");
             check(std::abs(total - page) <= 50, "the page says " + std::to_string(page) + " battles, it is " + std::to_string(total));
+            const int more = oak_battles_total(misty(), starter);
+            logger.log("To Misty: " + std::to_string(more) + " battles, " + oak_duration(more));
         }
         check.same(oak_duration(3700), "40 h", "a long time");
         check.same(oak_duration(100), "1 h 5 min", "a short time");
@@ -900,7 +1350,7 @@ public:
             if (line.alone_from > 0 && line.forms.size() > 1){
                 check(
                     oak_battles(part, line, 3, line.alone_from) > (int)(
-                        (double)(oak_exp(line.medium_slow, line.alone_from) - oak_exp(line.medium_slow, 3)) / part.exp_alone
+                        (double)(oak_exp(line.growth, line.alone_from) - oak_exp(line.growth, 3)) / part.exp_alone
                     ) * 3 / 2,
                     std::string(line.forms[0].slug) + ": learning along"
                 );
@@ -914,8 +1364,8 @@ public:
         check.same(oak_heal_every(part.lines[0], 8), 12, "heal: the starter");
 
         //  One hit before the first ball.
-        const OakPlace& route22 = part.places[0];
-        const OakPlace& forest = part.places[2];
+        const OakPlace& route22 = part.stages[0].places[0];
+        const OakPlace& forest = part.stages[0].places[2];
         check(oak_hit_is_safe(part, route22, "squirtle", 8, 12), "Squirtle at level 8 may hit");
         check(oak_hit_is_safe(part, route22, "bulbasaur", 8, 13), "Bulbasaur at level 8 may hit");
         check(oak_hit_is_safe(part, forest, "charmander", 9, 14), "Charmander at level 9 may hit");
@@ -1050,9 +1500,9 @@ public:
         state.gym = OakGym::BEATEN;
         is(state, OakDo::DONE, "Brock too");
         check(
-            oak_summary(part, state, OakEnd::DONE, "").find("Brock is beaten. The player stands in front of the nurse of Pewter City.")
+            oak_summary(state, OakEnd::DONE, "").find("Brock is beaten. The player stands in front of the nurse of Pewter City.")
                 != std::string::npos,
-            oak_summary(part, state, OakEnd::DONE, "")
+            oak_summary(state, OakEnd::DONE, "")
         );
 
         //  The one that trained is still in front (a restart): the starter back.
@@ -1121,27 +1571,50 @@ public:
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Checks check;
         const OakPart& part = brock();
-        OakChallengeTable table(part);
-        check.same((int64_t)table.table().size(), 19, "rows");
+        const std::vector<OakPart>& parts = oak_challenge_parts();
+        OakChallengeTable table(parts);
+        check.same((int64_t)table.table().size(), 19 + 36, "rows");
         check.same((int64_t)table.make_header().size(), (int64_t)table.table().front()->make_cells().size(), "columns");
         for (int starter = 0; starter < OAK_STARTERS; starter++){
             table.show_starter(starter);
             for (const StaticTableRow* each : table.table()){
                 const OakChallengeRow& row = static_cast<const OakChallengeRow&>(*each);
                 check(!row.species.text().empty() && !row.source.text().empty(), row.slug() + " has its texts");
+                check(starter > 0 ||
+                    (OakStatus)row.status == (row.slug() == "wigglytuff" || row.slug() == "clefable"
+                        ? OakStatus::SKIP : OakStatus::TODO),
+                    row.slug() + ": at first"
+                );
+                const std::string source = row.source.text();
+                if (row.slug() == "nidoking"){
+                    check(source == "Moon Stone" && row.battles.text().empty() && row.time.text().empty(), "a stone: " + source);
+                }else if (row.slug() == "sandshrew"){
+                    check.same(source, "Route 4 (LeafGreen)", "one of LeafGreen");
+                }else if (row.slug() == "mr-mime"){
+                    check.same(source, "Route 2, for an Abra", "a trade");
+                }else if (row.slug() == "spearow"){
+                    check.same(source, "Route 22", "the first place");
+                }
             }
             const OakChallengeRow& last = static_cast<const OakChallengeRow&>(*table.table()[2]);
             check.same(last.source.text(), starter == 0 ? "Level 32" : "Level 36", "the last form");
 
             //  Written, into the settings, out of them, read.
+            OakChallengeTable fresh(parts);
+            check(fresh.read(starter).get("clefable") == OakStatus::SKIP, "no stone for it");
             OakTable progress;
-            const std::vector<std::string> species = oak_species(part, starter);
+            std::vector<std::string> species = oak_species(part, starter);
+            for (const std::string& slug : oak_species(misty(), starter, OakVersion::LEAFGREEN)){
+                if (std::find(species.begin(), species.end(), slug) == species.end()){
+                    species.push_back(slug);
+                }
+            }
             for (size_t i = 0; i < species.size(); i++){
                 progress.set(species[i], i % 3 == 0 ? OakStatus::EVOLVED : i % 3 == 1 ? OakStatus::CAUGHT : OakStatus::TODO);
             }
             table.write(progress, starter);
             const std::string text = table.to_json().dump();
-            OakChallengeTable other(part);
+            OakChallengeTable other(parts);
             other.load_json(parse_json(text));
             const OakTable back = other.read(starter);
             for (const std::string& slug : species){
@@ -1160,6 +1633,19 @@ public:
         page.load_json(parse_json(settings));
         check.same(page.to_json().dump(), settings, "the page's settings");
         check(page.check_validity().empty(), "the page's settings are valid");
+        //  The option for where it is: each stage of each part has its name there.
+        std::set<std::string> slugs;
+        for (const OakPart& each : parts){
+            for (const OakStage& stage : each.stages){
+                check(slugs.insert(stage.slug).second, std::string(stage.slug) + ": a name of its own");
+                std::string there = settings;
+                const std::string first = "\"viridian-city\"";
+                check(there.find(first) != std::string::npos, "it starts in Viridian City");
+                there.replace(there.find(first), first.size(), "\"" + std::string(stage.slug) + "\"");
+                page.load_json(parse_json(there));
+                check.same(page.to_json().dump(), there, std::string("the page's settings in ") + stage.where);
+            }
+        }
         return check.result();
     }
 };
@@ -1274,9 +1760,9 @@ public:
                         restarts++;
                         game.restart();
                         //  Through the settings file.
-                        OakChallengeTable page(brock());
+                        OakChallengeTable page(oak_challenge_parts());
                         page.write(game.kept, starter);
-                        OakChallengeTable again(brock());
+                        OakChallengeTable again(oak_challenge_parts());
                         again.load_json(parse_json(page.to_json().dump()));
                         table = again.read(starter);
                     }
@@ -1320,39 +1806,67 @@ public:
                 check.same((int64_t)play(game, game.kept).end, (int64_t)OakEnd::DONE, "and on");
             }
 
-            //  Brock: a loss on the way ends the program, a start later goes to
-            //  him at once, and one who was beaten before does not battle.
+            //  Brock: a loss on the way is tried again. One in Pewter City ends the
+            //  program there. And one who was beaten before does not battle.
             {
                 PretendGame game(2, 9);
                 game.world.balls = 60;
-                game.gym_loss = true;
+                game.gym_losses = 2;
                 Run run = play(game, OakTable(), OakRules(), true, OakGym::TO_DO);
-                check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "a loss on the way to Brock");
-                check(run.why.find("Viridian City or in Pewter City") != std::string::npos, "it says where: " + run.why);
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "losses on the way to Brock: " + run.why);
+                check.same((int64_t)run.counts.losses, 2, "two losses");
+                check.same(game.gym_visits, 3, "three ways to Brock");
+                check.same(game.gym_saves, 1, "the save in the gym");
+                check(run.state.gym == OakGym::BEATEN, "Brock is beaten");
+            }
+            {
+                PretendGame game(2, 9);
+                game.world.balls = 60;
+                game.gym_loss_there = true;
+                Run run = play(game, OakTable(), OakRules(), true, OakGym::TO_DO);
+                check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "a loss against Brock");
+                check(run.why.find("The party fainted in Pewter City") != std::string::npos, "it says where: " + run.why);
                 check(everything(game.saved, 2), "everything is saved before Brock");
                 check.same((int64_t)run.counts.losses, 1, "one loss");
-                const uint64_t fought = game.fought;
-                game.gym_loss = false;
+                check(game.saved.stage == 0 && game.saved.part == 0, "saved in front of the nurse before that");
+                //  In front of the nurse of Pewter City, with the same end.
+                game.gym_loss_there = false;
+                game.saved = game.world;
                 game.restart();
                 run = play(game, game.kept, OakRules(), true, OakGym::TO_DO);
-                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "Brock after a loss");
-                check(run.state.gym == OakGym::BEATEN, "Brock is beaten");
-                check.same((int64_t)game.fought, (int64_t)fought, "no training for it");
-                check.same(game.gym_saves, 1, "the save in the gym");
-                game.restart();
+                check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "past the end");
+                check(run.why.find("How far") != std::string::npos, "it names the option: " + run.why);
+            }
+            {
+                PretendGame game(2, 9);
+                game.world.balls = 60;
                 game.brock_beaten = true;
-                run = play(game, game.kept, OakRules(), true, OakGym::TO_DO);
+                Run run = play(game, OakTable(), OakRules(), true, OakGym::TO_DO);
                 check(run.end == OakEnd::DONE && run.state.gym == OakGym::NO_BATTLE, "Brock was beaten before");
                 check(
-                    oak_summary(brock(), run.state, run.end, run.why).find("no battle with Brock") != std::string::npos,
+                    oak_summary(run.state, run.end, run.why).find("no battle with Brock") != std::string::npos,
                     "it says that there was no battle"
                 );
+            }
+            {
                 //  The stop button before the way to him.
+                PretendGame game(2, 9);
+                game.world.balls = 60;
+                Run run = play(game, OakTable());
+                check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "everything before Brock");
+                check.same(game.gym_visits, 0, "Brock is left to the player");
                 game.restart();
                 game.stop_after = 1;
                 run = play(game, game.kept, OakRules(), true, OakGym::TO_DO);
                 check.same((int64_t)run.end, (int64_t)OakEnd::BUTTON, "the button before Brock");
-                check.same(game.gym_visits, 3, "not to Brock after the button");
+                check.same(game.gym_visits, 0, "not to Brock after the button");
+                //  And on: to him at once.
+                const uint64_t fought = game.fought;
+                game.stop_after = 0;
+                game.restart();
+                run = play(game, game.kept, OakRules(), true, OakGym::TO_DO);
+                check(run.end == OakEnd::DONE && run.state.gym == OakGym::BEATEN, "then Brock");
+                check.same((int64_t)game.fought, (int64_t)fought, "no training for it");
             }
 
             //  Without saving: the table is kept all the same, the game not.
@@ -1406,7 +1920,7 @@ public:
                 const Run run = play(game, OakTable());
                 check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "no money");
                 check(run.why.find("no Poke Ball left") != std::string::npos, "it says so: " + run.why);
-                const std::string text = oak_summary(brock(), run.state, run.end, run.why);
+                const std::string text = oak_summary(run.state, run.end, run.why);
                 check(text.find("Still to do: ") != std::string::npos && text.find("Pikachu") != std::string::npos, text);
                 check(game.world.dex == game.saved.dex, "what was caught is saved");
                 //  The player brings balls: it goes on.
@@ -1506,7 +2020,7 @@ public:
                 Run run = play(game, table);
                 check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a BEEDRILL that is not there: " + run.why);
                 check(count_of(game.world, "beedrill") == 1, "KAKUNA trains for it");
-                check(oak_summary(brock(), run.state, run.end, "").find("Skipped: Weedle.") != std::string::npos, "WEEDLE is skipped");
+                check(oak_summary(run.state, run.end, "").find("Skipped: Weedle.") != std::string::npos, "WEEDLE is skipped");
                 table.set("beedrill", OakStatus::SKIP);
                 run = play(skips, table);
                 check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a BEEDRILL to skip: " + run.why);
@@ -1525,7 +2039,7 @@ public:
                 run = play(game, table);
                 check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a full table");
                 check.same(game.times_saved, saved, "nothing to save");
-                check(oak_summary(brock(), run.state, run.end, "").find("Registered (19): ") != std::string::npos, "the list");
+                check(oak_summary(run.state, run.end, "").find("Registered (19): ") != std::string::npos, "the list");
 
                 for (int next = 0; next < OAK_STARTERS; next++){
                     PretendGame other(next, 260);
@@ -1673,7 +2187,7 @@ public:
             {
                 PretendGame game(0, 28);
                 game.world.balls = 60;
-                for (const char* slug : {"abra", "clefairy", "jigglypuff", "paras", "zubat"}){
+                for (const char* slug : {"mew", "clefairy", "jigglypuff", "paras", "zubat"}){
                     game.world.party.push_back({slug, 0});
                 }
                 const Run run = play(game, OakTable());
@@ -1684,6 +2198,553 @@ public:
             return UnitTestResult(std::string("The pretend game: ") + e.what());
         }
         return check.result();
+    }
+};
+
+
+
+//  ---- From Brock to Misty
+
+class Test_OakMistyDecisions : public UnitTest{
+public:
+    Test_OakMistyDecisions()
+        : UnitTest("PokemonFRLG::OakChallenge - what to do next, to Misty")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const OakPart& part = misty();
+        auto stage_of = [&](const std::string& slug){
+            for (size_t s = 0; s < part.stages.size(); s++){
+                if (slug == part.stages[s].slug){
+                    return s;
+                }
+            }
+            check(false, "no stage " + slug);
+            return (size_t)0;
+        };
+        auto had = [&](OakState& state, const std::vector<std::string>& species){
+            for (const std::string& slug : species){
+                state.table.set(slug, OakStatus::CAUGHT);
+            }
+        };
+        auto is = [&](const OakState& state, OakDo what, const std::string& name){
+            const OakNext next = oak_next(part, state);
+            check.same((int64_t)next.what, (int64_t)what, name);
+            return next;
+        };
+        auto place = [&](const OakState& state, const OakNext& next){
+            return std::string(part.stages[state.stage].places.at(next.place).segment);
+        };
+
+        OakState state;
+        state.starter = 1;
+        state.part = 1;
+        state.until = 1;
+        state.gym = OakGym::TO_DO;
+        for (const char* slug : {"wigglytuff", "clefable"}){
+            state.table.set(slug, oak_first_status(slug));
+        }
+        had(state, oak_species(brock(), 1));
+        state.party = {{"blastoise", 36}, {"raticate", 20}, {"primeape", 28}, {"fearow", 20}, {"pidgeot", 36}, {"pikachu", 4}};
+
+        //  Nothing to do in Pewter City. In front of Mt. Moon: money, balls and
+        //  the MAGIKARP (that money stays), then the grass.
+        state.stage = stage_of("pewter-city");
+        is(state, OakDo::WAY, "on from Pewter City");
+        state.stage = stage_of("route-4");
+        is(state, OakDo::EARN, "money first");
+        state.earned = true;
+        OakNext next = is(state, OakDo::BUY, "balls");
+        check.same(next.count, 36, "balls for seven");
+        check.same(next.keep, 500, "the money for MAGIKARP");
+        state.bought = true;
+        check.same(is(state, OakDo::GIFT, "MAGIKARP").slug, "magikarp", "the gift");
+        state.can_buy = false;
+        state.bought = false;
+        is(state, OakDo::GIFT, "without the Mart: no trip for money either");
+        had(state, {"magikarp"});
+        next = is(state, OakDo::CATCH, "then the grass");
+        check.same(place(state, next), "ROUTE3", "Route 3 first");
+        check(next.species == std::vector<std::string>{"nidoran-m", "nidoran-f", "jigglypuff"} && next.more.empty(), "three there");
+        state.no_balls = true;
+        is(state, OakDo::STUCK, "no ball and no money");
+        state.no_balls = false;
+        had(state, {"nidoran-m", "nidoran-f", "jigglypuff", "zubat", "geodude", "paras"});
+        check.same(place(state, is(state, OakDo::CATCH, "CLEFAIRY")), "MT_MOON", "in Mt. Moon");
+        had(state, {"clefairy"});
+        is(state, OakDo::WAY, "through Mt. Moon");
+
+        //  Cerulean City: the other game's twin is not looked for.
+        state.stage = stage_of("cerulean-rival");
+        is(state, OakDo::WAY, "to the rival");
+        state.stage = stage_of("cerulean-bridge");
+        state.can_buy = true;
+        next = is(state, OakDo::BUY, "balls again");
+        //  EKANS, ODDISH, and ABRA twice: one goes for MR. MIME.
+        check.same(next.count, 21, "balls for four");
+        check.same(next.keep, 0, "nothing to keep");
+        state.bought = true;
+        next = is(state, OakDo::CATCH, "EKANS");
+        check(next.species == std::vector<std::string>{"ekans"}, "no SANDSHREW in FireRed");
+        {
+            OakState other = state;
+            other.version = OakVersion::LEAFGREEN;
+            check(is(other, OakDo::CATCH, "SANDSHREW").species == std::vector<std::string>{"sandshrew"}, "no EKANS in LeafGreen");
+        }
+        had(state, {"ekans", "oddish"});
+        next = is(state, OakDo::CATCH, "ABRA");
+        check(next.species == std::vector<std::string>{"abra"} && next.more.empty(), "the first ABRA");
+        had(state, {"abra"});
+        is(state, OakDo::LOOK_IN_PC, "how many ABRA are there?");
+        state.boxes_known = true;
+        state.boxes = {{"ekans", 8}, {"abra", 9}};
+        next = is(state, OakDo::CATCH, "another ABRA");
+        check(next.species == std::vector<std::string>{"abra"} && next.more == next.species, "one more than the Pokedex asks for");
+        state.boxes.push_back({"abra", 10});
+        is(state, OakDo::WAY, "two ABRA: to Bill");
+        {
+            //  A KADABRA is there: one ABRA is enough.
+            OakState other = state;
+            other.boxes.pop_back();
+            other.table.set("kadabra", OakStatus::EVOLVED);
+            is(other, OakDo::WAY, "one ABRA for the trade");
+            other.boxes.pop_back();
+            is(other, OakDo::CATCH, "none for the trade");
+            other.table.set("mr-mime", OakStatus::SKIP);
+            is(other, OakDo::WAY, "no trade, no ABRA");
+        }
+
+        //  Vermilion City: SPEAROW is there for FARFETCH'D only.
+        state.stage = stage_of("vermilion-city");
+        state.bought = true;
+        next = is(state, OakDo::CATCH, "MEOWTH");
+        check.same(place(state, next), "ROUTE6", "Route 6");
+        had(state, {"meowth"});
+        next = is(state, OakDo::CATCH, "DROWZEE and SPEAROW");
+        check.same(place(state, next), "ROUTE11", "Route 11");
+        check(
+            next.species == std::vector<std::string>{"drowzee", "spearow"} && next.more == std::vector<std::string>{"spearow"},
+            "a SPEAROW although the Pokedex has one"
+        );
+        had(state, {"drowzee", "diglett"});
+        state.boxes.push_back({"spearow", 15});
+        //  The trades before the training: the last one of six goes.
+        next = is(state, OakDo::TAKE_OUT, "SPEAROW out of the box");
+        check.same(next.slug, "spearow", "for the trade");
+        check(next.slot >= 2, "the starter stays");
+        state.party[5] = {"spearow", 15};
+        next = is(state, OakDo::TRADE, "FARFETCH'D");
+        check.same(next.slot, 6, "the SPEAROW");
+        check.same(place(state, next), "FARFETCHD", "his house");
+        state.party[5] = {"farfetch-d", 15};
+        had(state, {"farfetch-d"});
+        check.same(is(state, OakDo::TAKE_OUT, "ABRA out of the box").slug, "abra", "for MR. MIME");
+        state.party[5] = {"abra", 10};
+        state.boxes.erase(state.boxes.begin() + 2);
+        check.same(place(state, is(state, OakDo::TRADE, "MR. MIME")), "MR_MIME", "on Route 2");
+        {
+            //  Only one ABRA, and no KADABRA yet: it is not given away.
+            OakState other = state;
+            other.boxes = {{"ekans", 8}};
+            check(oak_next(part, other).what != OakDo::TRADE, "the last ABRA is for KADABRA");
+        }
+        state.party[5] = {"mr-mime", 10};
+        had(state, {"mr-mime"});
+        state.boxes = {{"ekans", 8}, {"abra", 9}};
+
+        //  What went in a trade is nowhere any more, and that is no other game.
+        {
+            OakState other = state;
+            other.party = {{"blastoise", 36}, {"mr-mime", 10}, {"farfetch-d", 15}};
+            other.boxes = {{"kadabra", 16}};
+            const std::vector<std::string> unproven = oak_unproven(brock(), other);
+            check(std::find(unproven.begin(), unproven.end(), "spearow") == unproven.end(), "SPEAROW went for FARFETCH'D");
+            check(std::find(unproven.begin(), unproven.end(), "fearow") != unproven.end(), "FEAROW did not");
+            other.party.pop_back();
+            const std::vector<std::string> more = oak_unproven(brock(), other);
+            check(std::find(more.begin(), more.end(), "spearow") != more.end(), "no trade, no excuse");
+        }
+
+        //  The stones: at once when the form before is there, and only for what
+        //  is wanted.
+        state.party[1] = {"nidorino", 16};
+        had(state, {"nidorino"});
+        next = is(state, OakDo::STONE, "NIDOKING");
+        check.same(next.slot, 2, "NIDORINO");
+        state.party[1] = {"jigglypuff", 5};
+        check(oak_next(part, state).what != OakDo::STONE, "no stone for JIGGLYPUFF");
+        state.table.set("wigglytuff", OakStatus::TODO);
+        is(state, OakDo::STONE, "a stone for JIGGLYPUFF");
+        state.no_stone = true;
+        check(oak_next(part, state).what != OakDo::STONE, "no stone in the bag");
+        state.table.set("wigglytuff", OakStatus::SKIP);
+        state.no_stone = false;
+        //  NIDORAN trains to NIDORINO, not further.
+        state.party[1] = {"nidoran-f", 6};
+        next = is(state, OakDo::TAKE_OUT, "someone is done sooner");
+        state.party[2] = {"abra", 9};
+        state.party[3] = {"ekans", 8};
+        state.party[4] = {"meowth", 10};
+        state.party[5] = {"drowzee", 11};
+        state.boxes.clear();
+        next = is(state, OakDo::TRAIN, "the shortest way");
+        check(next.level == 16 || next.level == 22, "to its next form: " + std::to_string(next.level));
+
+        //  Everything but the stones, and they were used.
+        for (const std::string& slug : oak_species(part, 1)){
+            if (slug != "nidoqueen" && !state.table.had(slug)){
+                state.table.set(slug, OakStatus::EVOLVED);
+            }
+        }
+        state.party[1] = {"nidorina", 16};
+        is(state, OakDo::STONE, "NIDOQUEEN");
+        state.no_stone = true;
+        check(is(state, OakDo::STUCK, "no stone").why.find("no Moon Stone in the bag for: Nidoqueen") != std::string::npos, "it says so");
+        state.table.set("nidoqueen", OakStatus::EVOLVED);
+        is(state, OakDo::WAY, "back to Cerulean City");
+        state.stage = stage_of("cerulean-misty");
+        is(state, OakDo::GYM, "to Misty");
+        state.gym = OakGym::OFF;
+        is(state, OakDo::DONE, "without Misty");
+        return check.result();
+    }
+};
+
+
+class Test_OakMisty : public UnitTest{
+public:
+    Test_OakMisty()
+        : UnitTest("PokemonFRLG::OakChallenge - from Brock to Misty")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        Checks check;
+        try{
+            plays(check, logger);
+            stops(check, logger);
+            odd(check);
+        }catch (std::runtime_error& e){
+            return UnitTestResult(std::string("The pretend game: ") + e.what());
+        }
+        return check.result();
+    }
+
+private:
+    static Run on(PretendGame& game, const OakTable& table, OakGym gym = OakGym::TO_DO, bool can_buy = true){
+        return play(game, table, OakRules(), can_buy, gym, 1);
+    }
+
+    static void plays(Checks& check, Logger& logger){
+        for (int starter = 0; starter < OAK_STARTERS; starter++){
+            for (const OakVersion version : {OakVersion::FIRERED, OakVersion::LEAFGREEN}){
+                const std::string who = std::string(oak_starter_name(starter)) + ", " + oak_version_name(version);
+                uint64_t battles = 0;
+                int done = 0;
+                int balls_left = 1000;
+                constexpr int GAMES = 10;
+                for (int seed = 0; seed < GAMES; seed++){
+                    const std::string name = who + ", game " + std::to_string(seed);
+                    PretendGame game(starter, (uint64_t)(7000 + 100 * starter + seed));
+                    game.version = version;
+                    game.after_brock(starter);
+                    const Run run = on(game, game.kept, seed % 2 == 0 ? OakGym::TO_DO : OakGym::OFF);
+                    if (run.end == OakEnd::STUCK && game.world.balls == 0 && game.world.money < OAK_BALL_PRICE + OAK_GIFT_PRICE){
+                        check(run.why.find("no Poke Ball left") != std::string::npos, name + ": " + run.why);
+                        check(game.saved.dex == game.world.dex, name + ": saved before it stopped");
+                        continue;
+                    }
+                    done++;
+                    check.same((int64_t)run.end, (int64_t)OakEnd::DONE, name + ": the end (" + run.why + ")");
+                    check(everything(game.saved, starter, 1, version), name + ": everything is in the save");
+                    check(run.state.version == version && game.kept_version == version, name + ": it found out which game this is");
+                    check(oak_missing(misty(), run.state).empty(), name + ": the table is full");
+                    for (const std::string& slug : oak_species(misty(), starter, version)){
+                        check(game.kept.had(slug), name + ": " + slug + " is kept in the table");
+                    }
+                    check.same((int64_t)game.world.party.size(), 6, name + ": the party");
+                    //  Nothing is caught that is not needed: 13 new ones, a
+                    //  SPEAROW and a second ABRA.
+                    check.same((int64_t)game.catches, 15, name + ": catches");
+                    check.same((int64_t)(game.world.party.size() + game.world.box.size()), 8 + 15 + 1, name + ": all of them");
+                    check.same(game.world.stones, 0, name + ": the stones");
+                    check.same(count_of(game.world, "nidoking") + count_of(game.world, "nidoqueen"), 2, name + ": for whom");
+                    check(game.world.party.front().slug == oak_species(brock(), starter)[2], name + ": the starter leads");
+                    check.same(game.gym_visits, seed % 2 == 0 ? 1 : 0, name + ": to Misty");
+                    check(run.state.gym == (seed % 2 == 0 ? OakGym::BEATEN : OakGym::OFF), name + ": Misty");
+                    //  Without her: where the last species was had.
+                    check.same(
+                        game.kept_stage, misty().stages.size() - (seed % 2 == 0 ? 1 : 2), name + ": where it is"
+                    );
+                    check.same(game.money_trips, 1, name + ": trips for money");
+                    check.same(game.sold, 2, name + ": sold");
+                    battles += game.fought;
+                    balls_left = std::min(balls_left, game.world.balls);
+                }
+                check(done >= GAMES - 1, who + ": nearly all games come to the end, not only " + std::to_string(done));
+                const double average = (double)battles / std::max(1, done);
+                const double page = oak_battles_total(misty(), starter, version);
+                logger.log(
+                    who + ": " + std::to_string((int)average) + " battles in the game, " + std::to_string((int)page) +
+                    " worked out, " + std::to_string(done) + " of " + std::to_string(GAMES) + " games done, at least " +
+                    std::to_string(balls_left) + " balls left."
+                );
+                //  (With those of the catching. In LeafGreen the training gives
+                //  more: there it takes less.)
+                check(average > page * 0.9 && average < page * 1.25, who + ": battles: " + std::to_string(average));
+                if (version == OakVersion::FIRERED){
+                    check(
+                        std::abs(average - OakChallenge::PAGE_BATTLES_MISTY) <= 100,
+                        "the page says " + std::to_string(OakChallenge::PAGE_BATTLES_MISTY) + " battles, it is " + std::to_string(average)
+                    );
+                    check(
+                        std::abs(average * OAK_SECONDS_PER_BATTLE - OakChallenge::PAGE_HOURS_MISTY * 3600) < 3600,
+                        "the page says " + std::to_string(OakChallenge::PAGE_HOURS_MISTY) + " hours"
+                    );
+                }
+            }
+        }
+
+        //  All of it: from Viridian City to Misty.
+        for (int starter = 0; starter < OAK_STARTERS; starter++){
+            PretendGame game(starter, (uint64_t)(7700 + starter));
+            game.world.balls = 30;
+            OakTable table;
+            for (const char* slug : {"wigglytuff", "clefable"}){
+                table.set(slug, oak_first_status(slug));
+            }
+            const Run run = on(game, table);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "from the start: " + run.why);
+            check(everything(game.saved, starter, 1), "from the start: everything");
+            check.same(game.gym_visits, 2, "two gyms");
+            check.same(game.gym_saves, 2, "a save in each");
+            check.same((int64_t)game.catches, 22, "from the start: catches");
+            const std::string text = oak_summary(run.state, run.end, run.why);
+            check(text.find("Registered (49): ") != std::string::npos, text);
+            check(text.find("Skipped: Wigglytuff, Clefable.") != std::string::npos, text);
+            check(text.find("Misty is beaten. The player stands in front of the nurse of Cerulean City.") != std::string::npos, text);
+        }
+    }
+
+    static void stops(Checks& check, Logger& logger){
+        //  The console is turned off again and again.
+        for (int seed = 0; seed < 6; seed++){
+            const int starter = seed % 3;
+            const OakVersion version = seed < 3 ? OakVersion::FIRERED : OakVersion::LEAFGREEN;
+            PretendGame game(starter, (uint64_t)(8000 + seed));
+            game.version = version;
+            game.after_brock(starter);
+            game.world.balls = game.saved.balls = 60;
+            game.loss = seed % 2 == 0 ? 0.002 : 0;
+            std::mt19937 random((uint32_t)seed);
+            OakTable table = game.kept;
+            int restarts = 0;
+            OakEnd end = OakEnd::STUCK;
+            while (restarts < 60){
+                game.cut_after = 70 + (int)(random() % 200);
+                try{
+                    end = on(game, table).end;
+                    break;
+                }catch (const PowerCut&){
+                    restarts++;
+                    game.restart();
+                    table = game.kept;
+                }
+            }
+            logger.log("To Misty: turned off " + std::to_string(restarts) + " times, " + std::to_string(game.fought) + " battles.");
+            check.same((int64_t)end, (int64_t)OakEnd::DONE, "turned off " + std::to_string(restarts) + " times");
+            check(restarts > 4, "it was turned off");
+            check(everything(game.saved, starter, 1, version), "everything in spite of it");
+            //  (What was caught on a trip that the power cut ended is gone.)
+            check.same((int64_t)(game.saved.party.size() + game.saved.box.size()), 8 + 15 + 1, "nothing is caught twice");
+        }
+        //  A loss on a way: the same way again. And again and again: the end.
+        {
+            PretendGame game(2, 8100);
+            game.after_brock(2);
+            game.world.balls = 60;
+            game.way_losses = 3;
+            const Run run = on(game, game.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "losses on the ways: " + run.why);
+            check.same((int64_t)run.counts.losses, 3, "three losses");
+            PretendGame never(2, 8100);
+            never.after_brock(2);
+            never.way_losses = 1000;
+            check.same((int64_t)on(never, never.kept).end, (int64_t)OakEnd::LOSSES, "it does not come through");
+        }
+        //  Misty wins: her town has the nurse, so it tries again.
+        {
+            PretendGame game(2, 8200);
+            game.after_brock(2);
+            game.world.balls = 60;
+            game.gym_losses = 2;
+            const Run run = on(game, game.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "two losses against Misty: " + run.why);
+            check.same(game.gym_visits, 3, "three battles with her");
+        }
+        //  The player took the next way: the town tells where it goes on. In
+        //  Cerulean City the next stage that it has there.
+        {
+            PretendGame game(0, 8300);
+            game.after_brock(0);
+            game.world.balls = 60;
+            Run run = on(game, game.kept, OakGym::OFF);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "everything: " + run.why);
+            check.same(std::string(game.here().slug), "vermilion-city", "the last one was had here");
+            game.world.stage++;
+            game.saved = game.world;
+            game.restart();
+            run = on(game, game.kept);
+            check(run.end == OakEnd::DONE && run.state.gym == OakGym::BEATEN, "on from Cerulean City: " + run.why);
+            //  Her again: there is no battle.
+            game.restart();
+            run = on(game, game.kept);
+            check(run.end == OakEnd::DONE && run.state.gym == OakGym::NO_BATTLE, "Misty was beaten before");
+        }
+        {
+            PretendGame game(0, 8301);
+            game.after_brock(0);
+            game.world.balls = 60;
+            game.kept_part = game.kept_stage = 0;
+            check.same((int64_t)on(game, game.kept).end, (int64_t)OakEnd::DONE, "a new settings file: it is in Pewter City");
+            //  A new game with the old settings.
+            PretendGame other(1, 8302);
+            other.world.balls = 60;
+            other.kept_part = 1;
+            other.kept_stage = 6;
+            check.same((int64_t)on(other, game.kept).end, (int64_t)OakEnd::DONE, "a new game with the old table");
+            check(everything(other.saved, 1, 1), "everything in the new game");
+        }
+    }
+
+    static void odd(Checks& check){
+        //  Nowhere.
+        {
+            PretendGame game(0, 9000);
+            game.after_brock(0);
+            game.no_town = true;
+            const Run run = on(game, game.kept);
+            check(run.end == OakEnd::STUCK && run.why.find("one of the towns") != std::string::npos, "nowhere: " + run.why);
+        }
+        //  The other game than the page says.
+        for (const OakVersion version : {OakVersion::FIRERED, OakVersion::LEAFGREEN}){
+            PretendGame game(1, 9100);
+            game.after_brock(1);
+            game.world.balls = 60;
+            game.version = version;
+            game.kept_version = version == OakVersion::FIRERED ? OakVersion::LEAFGREEN : OakVersion::FIRERED;
+            const Run run = on(game, game.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "the other game: " + run.why);
+            check(game.kept_version == version, "the page is corrected");
+            check.same(game.catches, 15, "the other game: catches");
+        }
+        //  No money and no Mart.
+        {
+            PretendGame game(1, 9200);
+            game.after_brock(1);
+            game.world.balls = 3;
+            const Run run = on(game, game.kept, OakGym::TO_DO, false);
+            check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "no Mart");
+            check(run.why.find("no Poke Ball left") != std::string::npos, run.why);
+            check(game.money_trips == 0 && game.bought == 0 && game.sold == 0, "nothing for the Mart");
+            check(game.world.dex.count("magikarp") == 1, "MAGIKARP all the same");
+        }
+        //  The MAGIKARP does not come.
+        {
+            PretendGame game(1, 9300);
+            game.after_brock(1);
+            game.no_gift = true;
+            const Run run = on(game, game.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "no MAGIKARP");
+            check(run.why.find("Magikarp") != std::string::npos, run.why);
+            check.same(game.trips["MAGIKARP"], OakSession::MOST_EMPTY_GIFTS, "asked for it");
+        }
+        //  The stones were used, or one does nothing at first.
+        {
+            PretendGame game(1, 9400);
+            game.after_brock(1);
+            game.world.balls = 60;
+            game.no_stones = true;
+            Run run = on(game, game.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "no stones");
+            check(run.why.find("no Moon Stone in the bag for: Nidoking, Nidoqueen") != std::string::npos, run.why);
+            OakTable table = game.kept;
+            for (const char* slug : {"nidoking", "nidoqueen"}){
+                table.set(slug, OakStatus::SKIP);
+                game.skipped.insert(slug);
+            }
+            game.restart();
+            check.same((int64_t)on(game, table).end, (int64_t)OakEnd::DONE, "without them");
+            PretendGame late(1, 9401);
+            late.after_brock(1);
+            late.world.balls = 60;
+            late.missed_stones = 2;
+            run = on(late, late.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "a stone that did nothing at first: " + run.why);
+        }
+        //  The stones for the other two.
+        {
+            PretendGame game(1, 9500);
+            game.after_brock(1);
+            game.world.balls = 60;
+            game.skipped = {"nidoking", "nidoqueen"};
+            OakTable table = game.kept;
+            for (const char* slug : {"nidoking", "nidoqueen", "wigglytuff", "clefable"}){
+                table.set(slug, game.skipped.count(slug) != 0 ? OakStatus::SKIP : OakStatus::TODO);
+            }
+            const Run run = on(game, table);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "the other two: " + run.why);
+            check.same(count_of(game.world, "wigglytuff") + count_of(game.world, "clefable"), 2, "they have the stones");
+        }
+        //  One from before Brock is missing: everything else, and then it says so.
+        {
+            PretendGame game(1, 9600);
+            game.after_brock(1);
+            game.world.balls = 60;
+            game.world.dex.erase("pikachu");
+            game.world.party.pop_back();
+            game.saved = game.world;
+            OakTable table = game.kept;
+            table.set("pikachu", OakStatus::TODO);
+            game.skipped.insert("pikachu");
+            Run run = on(game, table);
+            check.same((int64_t)run.end, (int64_t)OakEnd::STUCK, "no PIKACHU");
+            check(run.why.find("before the last gym: Pikachu") != std::string::npos, run.why);
+            check.same(game.gym_visits, 0, "not to Misty");
+            table = game.kept;
+            table.set("pikachu", OakStatus::SKIP);
+            game.restart();
+            check.same((int64_t)on(game, table).end, (int64_t)OakEnd::DONE, "without PIKACHU");
+        }
+        //  No trades: the ABRA is for KADABRA, and no SPEAROW is caught.
+        {
+            PretendGame game(1, 9700);
+            game.after_brock(1);
+            game.world.balls = 60;
+            OakTable table = game.kept;
+            for (const char* slug : {"farfetch-d", "mr-mime"}){
+                table.set(slug, OakStatus::SKIP);
+                game.skipped.insert(slug);
+            }
+            const Run run = on(game, table);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "no trades: " + run.why);
+            check.same(game.catches, 13, "no trades: catches");
+        }
+        //  Each species is to do, and the party has a place free: the trade
+        //  waits until it is full.
+        {
+            PretendGame game(2, 9800);
+            game.after_brock(2);
+            game.world.balls = 60;
+            game.world.party.resize(1);
+            game.world.box.clear();
+            for (const std::string& slug : oak_species(brock(), 2)){
+                if (slug != "charmander" && slug != "charmeleon" && slug != "charizard"){
+                    game.kept.set(slug, OakStatus::SKIP);
+                }
+            }
+            game.saved = game.world;
+            const Run run = on(game, game.kept);
+            check.same((int64_t)run.end, (int64_t)OakEnd::DONE, "the starter alone: " + run.why);
+        }
     }
 };
 
@@ -1699,6 +2760,8 @@ void add_tests_OakChallenge(UnitTestDatabase& database){
     database.add<Test_OakPlay>();
     database.add<Test_OakStops>();
     database.add<Test_OakOdd>();
+    database.add<Test_OakMistyDecisions>();
+    database.add<Test_OakMisty>();
 }
 
 

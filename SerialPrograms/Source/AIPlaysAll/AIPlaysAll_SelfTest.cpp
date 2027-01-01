@@ -496,9 +496,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (forza){
                     forza_ok = listed_game.programs == 3 && only("steam");
                 }else if (xd){
-                    xd_ok = listed_game.programs == 9 && listed_game.consoles == QStringList{"switch2", "gamecube"};
+                    xd_ok = listed_game.programs == 10 && listed_game.consoles == QStringList{"switch2", "gamecube"};
                 }else if (colosseum){
-                    colosseum_ok = listed_game.programs == 10 && only("gamecube");
+                    colosseum_ok = listed_game.programs == 11 && only("gamecube");
                 }else if (showdown){
                     showdown_ok = listed_game.programs == 1 && only("steam");
                 }else if (android){

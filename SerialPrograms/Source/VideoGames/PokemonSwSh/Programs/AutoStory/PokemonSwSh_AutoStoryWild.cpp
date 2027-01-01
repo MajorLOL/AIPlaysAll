@@ -221,7 +221,7 @@ StoryResult finish_battle(SwShStoryBackend& backend, bool catch_it){
         }
     }
     //  After a catch as well: a scene can follow.
-    return mash_story(backend, StoryMash{.timeout = BATTLE_TIMEOUT});
+    return mash_story(backend, StoryMash{.timeout = backend.fitted_timeout(BATTLE_TIMEOUT)});
 }
 
 }   //  namespace

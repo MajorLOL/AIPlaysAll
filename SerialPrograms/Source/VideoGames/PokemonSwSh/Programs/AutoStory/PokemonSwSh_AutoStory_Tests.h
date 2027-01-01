@@ -17,6 +17,7 @@ namespace PokemonSwSh{
 void add_tests_AutoStory(UnitTestDatabase& database);
 
 //  Its parts.
+void add_tests_AutoStoryBattle(UnitTestDatabase& database);
 void add_tests_AutoStoryTravel(UnitTestDatabase& database);
 void add_tests_AutoStoryBoxes(UnitTestDatabase& database);
 void add_tests_AutoStoryWild(UnitTestDatabase& database);

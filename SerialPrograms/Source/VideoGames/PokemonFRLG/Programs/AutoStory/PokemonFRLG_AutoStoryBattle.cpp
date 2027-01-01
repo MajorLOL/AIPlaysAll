@@ -212,6 +212,33 @@ double read_foe_hp(const ImageViewRGB32& frame){
     return read_hp_bar(frame, 52, 33.8, 36.2);
 }
 
+bool both_hp_boxes(const ImageViewRGB32& frame){
+    ImageViewRGB32 game = extract_box_reference(frame, GameSettings::instance().GAME_BOX);
+    const size_t width = game.width();
+    const size_t height = game.height();
+    if (width < 240 || height < 160){
+        return false;
+    }
+    //  The cream of the box, in the margin left of the bar: nothing is ever
+    //  drawn there.
+    auto cream = [&](int left, int top, int right, int bottom){
+        int found = 0;
+        int total = 0;
+        for (int y = top; y <= bottom; y++){
+            for (int x = left; x <= right; x++){
+                const size_t px = std::min(width - 1, (size_t)((x + 0.5) * (double)width / 240.0));
+                const size_t py = std::min(height - 1, (size_t)((y + 0.5) * (double)height / 160.0));
+                const uint32_t p = game.pixel(px, py);
+                found += ((p >> 16) & 0xff) > 200 && ((p >> 8) & 0xff) > 200 && (p & 0xff) > 150 ? 1 : 0;
+                total++;
+            }
+        }
+        return found * 10 >= total * 9;
+    };
+    return cream(15, 31, 18, 37) && cream(148, 89, 154, 94) &&
+        read_foe_hp(frame) >= 0 && read_player_hp(frame) > 0;
+}
+
 //  The ball mark in the foe's box (wild battles): the game draws it when the
 //  species is caught already (TryAddPokeballIconToHealthbox: tile 8 of the
 //  HP bar sprite, an 8x8 subsprite 32 pixels left of the bar sprite's
@@ -4785,9 +4812,11 @@ StoryBattleResult run_story_battle(
                 //  without a look at the HP (FireRed in the built-in mGBA, 29
                 //  December 2026). B does nothing in the battle menu. The
                 //  question above, a move to learn and an evolution all come when
-                //  one of the two has fainted, and its box is gone.
+                //  one of the two has fainted, and its box is gone. (The bars
+                //  alone were not enough: an evolution was stopped with B, an
+                //  ABRA stayed one up to level 19, 1 January 2027.)
                 const bool both_boxes = battle_confirmed && !lost &&
-                    read_foe_hp(screen) >= 0 && read_player_hp(screen) > 0 && !story_says(text, "next");
+                    both_hp_boxes(screen) && !story_says(text, "next");
                 pbf_press_button(context, both_boxes ? BUTTON_B : BUTTON_A, 160ms, 840ms);
                 context.wait_for_all_requests();
                 list_may_open = !both_boxes;

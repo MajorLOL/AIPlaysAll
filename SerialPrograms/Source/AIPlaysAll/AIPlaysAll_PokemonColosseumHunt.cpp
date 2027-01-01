@@ -202,6 +202,9 @@ constexpr auto NO_TEXT_LIMIT = 30s;
 //  A turn takes longer than this, and the choices of one turn do not.
 constexpr auto SHORTEST_TURN = 6s;
 constexpr uint32_t MOST_THROWS = 15;
+//  Only the other Pokemon of a turn needs one: with more of them, the turns are
+//  shorter than that.
+constexpr uint32_t MOST_CALLS = 4;
 
 bool says_one_of(const std::string& text, std::initializer_list<const char*> phrases){
     return std::any_of(phrases.begin(), phrases.end(), [&](const char* phrase){
@@ -422,6 +425,7 @@ void ColosseumSnag::thrown(bool ok, WallClock now){
     m_last_menu_at = now;
     if (ok){
         m_threw = true;
+        m_calls = 0;
         m_throws++;
         m_no_ball = 0;
     }else if (++m_no_ball >= 3){
@@ -446,6 +450,7 @@ ColosseumSnag::Next ColosseumSnag::command(const OrreLook& look){
     }
     m_directions = 0;
     if (m_threw){
+        m_calls++;
         return press(OrrePress::A, 800);
     }
     Next ret;
@@ -469,21 +474,28 @@ ColosseumSnag::Next ColosseumSnag::next(const OrreLook& look, const std::string&
             m_snagged = true;
         }
         read_before(look.text);
+        m_blocked |= m_threw && says_one_of(look.text, {"blocked the ball", "be a thief"});
         m_reached |= m_threw && says_one_of(look.text, {
             "broke free", "escaped", "popped out", "so close", "appeared to be caught", "almost had it",
         });
     }
 
     if (screen == OrreScreen::COMMAND || screen == OrreScreen::MOVES){
-        const bool next_turn = now - m_last_menu_at >= SHORTEST_TURN;
+        const bool next_turn = now - m_last_menu_at >= SHORTEST_TURN || m_calls >= MOST_CALLS;
         m_last_menu_at = now;
         if (next_turn && m_threw){
             //  Without a word that it got out, the ball went to the other one.
             if (!m_reached){
                 m_second_target = !m_second_target;
             }
+            m_refused = m_blocked && !m_reached ? m_refused + 1 : 0;
+            m_blocked = false;
             m_threw = false;
             m_reached = false;
+            if (!m_snagged && m_refused >= 3){
+                //  Both of them were tried: the player has one with that name.
+                return failed("the trainer does not have " + m_pokemon);
+            }
             if (!m_snagged && m_throws >= MOST_THROWS){
                 return failed("no ball held " + m_pokemon);
             }
@@ -621,11 +633,11 @@ public:
             std::string above;
             if (battle.looks_for_it() && (screen == OrreScreen::COMMAND || (screen == OrreScreen::MOVES && !command_seen))){
                 //  Two looks: an attack at it could be one too many.
-                above = names_above();
+                above = m_player.names_above();
                 if (!orre_says(above, m_pokemon)){
                     m_player.press(OrrePress::NOTHING, 300ms);
                     m_player.snapshot();
-                    above += "\n" + names_above();
+                    above += "\n" + m_player.names_above();
                 }
             }
             const ColosseumSnag::Next next = battle.next(look, above, current_time());
@@ -635,7 +647,8 @@ public:
                 m_player.do_step(next.step, look.chosen);
                 break;
             case ColosseumSnag::Action::THROW:{
-                const std::string problem = throw_ball(battle.second_target());
+                std::string thrown;
+                const std::string problem = m_player.throw_ball({m_ball}, battle.second_target(), thrown);
                 battle.thrown(problem.empty(), current_time());
                 m_player.env().log(
                     problem.empty()
@@ -659,7 +672,7 @@ public:
         std::string problem;
         for (int tries = 0; tries < 3; tries++){
             m_player.press_menu(1200ms);
-            if (!choose("POKEMON")){
+            if (!m_player.choose_words("POKEMON")){
                 problem = "the menu of the game did not open";
             }else{
                 m_player.press(OrrePress::A, 1500ms);
@@ -701,16 +714,9 @@ private:
         }
         return false;
     }
-    std::string names_above() const{
-        std::string ret;
-        for (const OrreLine& line : m_player.read_lines(m_player.view().box(0, 0, 1, 0.70))){
-            ret += line.text + "\n";
-        }
-        return ret;
-    }
     void take_line(const std::string& words){
         //  (After this many presses the mark of a list of two is where it was.)
-        if (!choose(words, 11)){
+        if (!m_player.choose_words(words, 11)){
             m_player.env().log(
                 "The program could not see if " + words + " is chosen. It takes the line that was chosen already.",
                 COLOR_ORANGE
@@ -739,26 +745,6 @@ private:
         }
     }
 
-    //  A line with only these words, and the number of them maybe.
-    static int line_with(const std::vector<OrreLine>& lines, const std::string& words){
-        for (size_t c = 0; c < lines.size(); c++){
-            std::string letters;
-            for (char ch : lines[c].text){
-                if (ch < '0' || ch > '9'){
-                    letters += ch;
-                }
-            }
-            if (letters.size() <= words.size() + 4 && orre_says(letters, words)){
-                return (int)c;
-            }
-        }
-        return -1;
-    }
-    bool choose(const std::string& words, int max_presses = 30){
-        return m_player.choose_line(
-            [&](const std::vector<OrreLine>& lines){ return line_with(lines, words); }, max_presses
-        );
-    }
     //  It is not known what comes first: the Pokemon, or SUMMARY, SWITCH and
     //  ITEMS. Each of the two is taken once.
     std::string summary_from_party(){
@@ -772,12 +758,12 @@ private:
                 return "";
             }
             const std::vector<OrreLine> lines = m_player.read_lines(m_player.view().game());
-            const bool summary = !took_summary && line_with(lines, "SUMMARY") >= 0;
-            if (!summary && (took_pokemon || line_with(lines, m_pokemon) < 0)){
+            const bool summary = !took_summary && orre_line_with(lines, "SUMMARY") >= 0;
+            if (!summary && (took_pokemon || orre_line_with(lines, m_pokemon) < 0)){
                 m_player.press(OrrePress::NOTHING, 700ms);
                 continue;
             }
-            if (!choose(summary ? "SUMMARY" : m_pokemon)){
+            if (!m_player.choose_words(summary ? "SUMMARY" : m_pokemon)){
                 return (summary ? "SUMMARY" : m_pokemon) + " could not be chosen in the party";
             }
             (summary ? took_summary : took_pokemon) = true;
@@ -796,66 +782,13 @@ private:
         return words >= 2;
     }
 
-    std::string throw_ball(bool second_target){
-        m_player.press(OrrePress::A, 1200ms);
-        auto line_of_ball = [&]{
-            m_player.snapshot();
-            m_lines = m_player.read_lines(m_player.view().game());
-            return line_with(m_lines, m_ball);
-        };
-        int line = line_of_ball();
-        for (int pockets = 0; line < 0 && pockets < 7; pockets++){
-            m_player.press(OrrePress::RIGHT, 700ms);
-            line = line_of_ball();
-        }
-        if (line < 0){
-            for (int c = 0; c < 3; c++){
-                m_player.press(OrrePress::B, 700ms);
-            }
-            return m_ball + " was not found in the bag";
-        }
-        //  The mark is at the top of a pocket that was not opened before.
-        const ImageFloatBox& place = m_lines[(size_t)line].box;
-        const bool first = std::none_of(m_lines.begin(), m_lines.end(), [&](const OrreLine& x){
-            return x.box.y < place.y - 0.02 && std::abs(x.box.x - place.x) < 0.03;
-        });
-        if (!first && !choose(m_ball) && ++m_not_chosen < 2){
-            for (int c = 0; c < 3; c++){
-                m_player.press(OrrePress::B, 700ms);
-            }
-            return "the program could not see which line of the bag is chosen";
-        }
-        //  (The second time it takes what is chosen: a reset undoes it.)
-
-        //  Some menus ask once more if it should be used.
-        for (int c = 0; c < 4; c++){
-            m_player.press(OrrePress::A, 900ms);
-            if (line_of_ball() < 0){
-                break;
-            }
-        }
-        const std::string text = m_player.read(m_player.view().text());
-        const OrreScreen screen = orre_screen(text);
-        if (screen == OrreScreen::COMMAND){
-            return "";
-        }
-        //  At whom.
-        if (second_target){
-            m_player.press(OrrePress::RIGHT, 500ms);
-        }
-        m_player.press(OrrePress::A, 900ms);
-        return "";
-    }
-
 private:
     OrrePlayer& m_player;
     const std::string m_pokemon;
     const std::string m_ball;
     const std::vector<DqWords>& m_favourites;
     const std::vector<ColosseumStep>& m_way;
-    std::vector<OrreLine> m_lines;
     std::string m_sent_out;
-    int m_not_chosen = 0;
     bool m_snagged = false;
 };
 
@@ -1272,6 +1205,7 @@ struct MadeUpShadowBattle{
     bool dies = false;              //  The own Pokemon hit it.
     bool no_call = false;           //  CALL does nothing.
     bool unread = false;            //  That it is snagged can't be read.
+    bool quick = false;             //  The turns are shorter than the program thinks.
     int needs = 1;                  //  Throws that reach it.
     int pokemon = 0;
     int own = 2;
@@ -1311,7 +1245,7 @@ struct MadeUpShadowBattle{
             go(Place::SENT);
         }else if (place == Place::SENT && time > 3s){
             go(Place::COMMAND);
-        }else if (place == Place::THROWN && time > 5s){
+        }else if (place == Place::THROWN && time > (quick ? 2500ms : 5000ms)){
             const bool at_it = there && threw_at == (shadow_is_second ? 1 : 0);
             threw_at = -1;
             reached += at_it;
@@ -1320,7 +1254,7 @@ struct MadeUpShadowBattle{
                 there = false;
             }
             go(Place::TURN);
-        }else if (place == Place::TURN && time > 9s){
+        }else if (place == Place::TURN && time > (quick ? 1s : 9s)){
             turn++;
             if (dies){
                 go(Place::FAINTED);
@@ -1369,7 +1303,7 @@ struct MadeUpShadowBattle{
             ret.pp = 9;
             break;
         case Place::THROWN:
-            if (now - since < 2s) ret.text = "KEV used the\nULTRA BALL!";
+            if (now - since < (quick ? 1s : 2s)) ret.text = "KEV used the\nULTRA BALL!";
             else if (threw_at != (shadow_is_second ? 1 : 0)) ret.text = "The TRAINER blocked the BALL!";
             else if (unread) ret.text = "MAKUHITA wxxx";
             else ret.text = reached + 1 >= needs ? "MAKUHITA was\nsuccessfully Snagged!" : "Oh, no!\nThe POKEMON broke free!";
@@ -1474,6 +1408,26 @@ public:
         game.no_call = true;
         if (play(game) == "it does not end"){
             failures += "CALL does nothing: it does not end\n";
+        }
+        game = {};
+        game.quick = true;
+        game.needs = 3;
+        check("quick turns", game, true, 3);
+
+        //  The balls in the bag.
+        auto lines = [](std::initializer_list<const char*> texts){
+            std::vector<OrreLine> ret;
+            for (const char* text : texts){
+                ret.emplace_back(OrreLine{text, {}});
+            }
+            return ret;
+        };
+        if (orre_line_of_ball(lines({"POK\xC3\xA9 BALLS", "GREAT BALL x4", "POK\xC3\xA9 BALL x 12", "CANCEL"}), "POKE BALL") != 2 ||
+            orre_line_of_ball(lines({"Poke Balls", "GREAT BALL", "POKe BALL"}), "POKE BALL") != 2 ||
+            orre_line_of_ball(lines({"POK\xC3\xA9 BALLS", "CANCEL"}), "POKE BALL") >= 0 ||
+            orre_line_of_ball(lines({"POK\xC3\xA9 BALLS", "ULTRA BALL x3"}), "ULTRA BALL") != 1
+        ){
+            failures += "the name of the pocket is no ball\n";
         }
 
         if (failures.empty()){
