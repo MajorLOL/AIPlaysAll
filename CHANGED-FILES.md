@@ -2220,6 +2220,21 @@ Not counted in the table above.
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/STREAMING.md`
 
+## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
+
+- A `SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/` (the program, its checkpoints in `StoryData/`, its maps in `MapData/`, its simulation in `Simulation/`, with their tests)
+- A `SerialPrograms/Source/Pokemon/Navigation/` (walks on a map of tiles, with their tests)
+- A new files in `SerialPrograms/Source/Pokemon/AutoStory/` (what this story shares with the others)
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_HomeScreenObserver.*`, `NintendoSwitch_HomeTileReader.*`, `SerialPrograms/Source/NintendoSwitch/Programs/MenuCursor/`
+- A `SerialPrograms/Source/Pokemon/Options/Pokemon_GameLanguages.*`, `SerialPrograms/Source/PokemonBDSP/Inference/PokemonBDSP_NameListDetector.*`, `PokemonBDSP_TransitionWatchers.*`, `SerialPrograms/Source/PokemonBDSP/Options/PokemonBDSP_PlayerModelOption.*`
+- A `SerialPrograms/Tools/SinnohStoryGen/` (the generator of the story from 02.01 on, its maps and its guide)
+- A `docs/BDSP-AUTOSTORY.md`, `docs/images/bdsp-autostory/`, `.github/workflows/sinnoh-storygen.yml`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-auto-story.json`
+- M `SerialPrograms/Source/PokemonBDSP/Inference/PokemonBDSP_MenuDetector.cpp`, `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp`, `NintendoSwitch_SystemKeyboardDetector.h`, `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStory_Tests.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp`
+- M `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/aiplaysall-windows.yml`, `.github/workflows/aiplaysall-linux-mac.yml`
+
 ## The window with the cross (29 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)

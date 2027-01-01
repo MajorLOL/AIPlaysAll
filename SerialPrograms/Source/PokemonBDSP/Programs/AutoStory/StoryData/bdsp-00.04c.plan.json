@@ -1,0 +1,56 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.04c",
+    "title": "Poke Mart lady for Potions, back to Route 202's save spot",
+    "start": {
+      "map": "SandgemTown",
+      "tiles": [
+        [
+          16,
+          11
+        ],
+        [
+          17,
+          11
+        ],
+        [
+          18,
+          11
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "potions",
+        "action": "sandgem_potions",
+        "why": "Potions before Route 202's trainers: the Poke Mart lady's 10 (she stands still, as in the decomp)",
+        "args": {
+          "items": [
+            {
+              "item": "potion",
+              "quantity": 10
+            }
+          ],
+          "pose_after": {
+            "map": "Route202",
+            "tiles": [
+              [
+                30,
+                24
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Sandgem Town"
+  }
+}

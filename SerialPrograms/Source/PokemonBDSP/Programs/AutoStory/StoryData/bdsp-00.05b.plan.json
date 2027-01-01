@@ -1,0 +1,220 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.05b",
+    "title": "Jubilife: the president and the clowns' coupons",
+    "start": {
+      "facing": "south",
+      "map": "JubilifeCity",
+      "tiles": [
+        [
+          40,
+          41
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "below_the_presidents_trigger",
+        "action": "route",
+        "why": "east along the School's row",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                46,
+                41
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "presidents_trigger",
+        "action": "legs",
+        "why": "not planned: north onto the trigger (44..48, 40) until his scene starts, from row 41 or a row low (00.05's save a tile past the School's door, lab-B 2026-11-22)",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 2
+            }
+          ],
+          "variant": "to_dialogue",
+          "pose_after": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                46,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "president_walks_up",
+        "action": "scene",
+        "why": "he walks down to (46, 39) and sends us for the coupons",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                46,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "past_the_president",
+        "action": "route",
+        "why": "east of his column",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                48,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_mart_clown",
+        "action": "route",
+        "why": "up the road east of the Center",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                55,
+                34
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "mart_clown",
+        "action": "talk_to_wanderer",
+        "why": "the clown by the Mart: 'Do Pokemon grow by defeating others?' Yes; Coupon 1",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                55,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_tv_clown",
+        "action": "route",
+        "why": "west and north to the TV station",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                36,
+                17
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "tv_clown",
+        "action": "talk",
+        "why": "the clown below the TV station's door"
+      },
+      {
+        "id": "tv_clowns_coupon",
+        "action": "scene",
+        "why": "\"Can a Pokemon hold an item?\" Yes; Coupon 3",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                36,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_company_clown",
+        "action": "route",
+        "why": "west along the long road, north beside the sign",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                15,
+                19
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "company_clown",
+        "action": "talk_to_wanderer",
+        "why": "the clown by the Poketch Company: 'Do moves have types?' Yes; Coupon 2",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                15,
+                19
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Jubilife City"
+  }
+}

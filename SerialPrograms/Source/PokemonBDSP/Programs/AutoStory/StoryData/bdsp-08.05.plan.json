@@ -1,0 +1,589 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "08.05",
+    "title": "Route 222 to Sunyshore City",
+    "start": {
+      "facing": "west",
+      "map": "MtCoronetOutsideNorth",
+      "tiles": [
+        [
+          13,
+          19
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "fly_to_pastoria_city_01",
+        "action": "fly",
+        "why": "fly to PASTORIA_CITY",
+        "args": {
+          "to": "PastoriaCity",
+          "pose_after": {
+            "facing": "south",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_02",
+        "action": "route",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_03",
+        "action": "heal",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_04",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                27,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_05",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                57,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_06",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                62,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_gate_to_pastoria_city_07",
+        "action": "step",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route213GateToPastoriaCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_gate_to_pastoria_city_08",
+        "action": "route",
+        "why": "go to ROUTE_213",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213GateToPastoriaCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_09",
+        "action": "step",
+        "why": "go to ROUTE_213",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                6,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_10",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_11",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                30,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_12",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                39,
+                32
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_13",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                60,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_14",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route213",
+            "tiles": [
+              [
+                66,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_grand_lake_route_213_lobby_15",
+        "action": "step",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "GrandLakeRoute213Lobby",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_grand_lake_route_213_lobby_16",
+        "action": "route",
+        "why": "warp 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "GrandLakeRoute213Lobby",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_17",
+        "action": "step",
+        "why": "warp 0",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "Route213",
+            "tiles": [
+              [
+                66,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_18",
+        "action": "route",
+        "why": "go to ROUTE_222",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                34,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_19",
+        "action": "route",
+        "why": "go to ROUTE_222",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route222",
+            "tiles": [
+              [
+                0,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_20",
+        "action": "route",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route222",
+            "tiles": [
+              [
+                22,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_21",
+        "action": "route",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route222",
+            "tiles": [
+              [
+                52,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_22",
+        "action": "route",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route222",
+            "tiles": [
+              [
+                53,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_smash_23",
+        "action": "field_move",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "move": "rock_smash",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route222",
+            "tiles": [
+              [
+                53,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_24",
+        "action": "route",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route222",
+            "tiles": [
+              [
+                80,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_25",
+        "action": "route",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route222",
+            "tiles": [
+              [
+                88,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_222_gate_to_sunyshore_city_26",
+        "action": "step",
+        "why": "go to ROUTE_222_GATE_TO_SUNYSHORE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route222GateToSunyshoreCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_222_gate_to_sunyshore_city_27",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route222GateToSunyshoreCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_28",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                0,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_29",
+        "action": "scene",
+        "why": "go to SUNYSHORE_CITY"
+      },
+      {
+        "id": "to_sunyshore_city_30",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                8,
+                51
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_31",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                28,
+                49
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_32",
+        "action": "heal",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                28,
+                49
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Mt. Coronet"
+  }
+}

@@ -232,7 +232,8 @@ jobs:
             ' Arduino-Source/.github/workflows/aiplaysall-linux-mac.yml
           }
           for PIN in "packages Arduino-Source/Packages" "tests CommandLineTests" \
-                     "frlg dayfine-CommandLineTests" "lza dayfine-CommandLineTests-LZA" "swsh dayfine-GamePilot"; do
+                     "frlg dayfine-CommandLineTests" "lza dayfine-CommandLineTests-LZA" "swsh dayfine-GamePilot" \
+                     "bdsp dayfine-CommandLineTests-BDSP" "bdsp_battle dayfine-CommandLineTests-BDSP-battle"; do
             COMMIT=$(pin "${PIN#* }")
             echo "${PIN#* }: ${COMMIT:-not in the build of then, as below}"
             echo "${PIN%% *}=$COMMIT" >> "$GITHUB_OUTPUT"
@@ -572,6 +573,51 @@ jobs:
           mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/{images/board,scenes/{area_banner,cup_lane,menus,pens,wooloo,y_comm}} "$screens/"
           mv dayfine-GamePilot/src/games/pokemon/plza/readers/test/images/mystery-gift/* "$gifts/"
 
+      #  And of the Auto Story of Brilliant Diamond and Shining Pearl, from two more
+      #  branches of dayfine's CommandLineTests: the tile that is selected on the HOME
+      #  screen, the X menu in French, and the moves in a battle.
+      - name: Checkout dayfine's BDSP test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: ${{ steps.pins.outputs.bdsp || '248d24fc7d1803c5187aae680d37ad1c5c0f13e7' }}  # the same as the Windows build
+          path: 'dayfine-CommandLineTests-BDSP'
+          sparse-checkout: |
+            /NintendoSwitch/HomeTileReader/
+            /NintendoSwitch/SystemKeyboardDetector/BDSP-Dialog.png
+            /NintendoSwitch/SystemKeyboardDetector/HomeMenu.png
+            /NintendoSwitch/SystemKeyboardDetector/HomeMenu-OnlineLicensePopup.png
+            /NintendoSwitch/SystemKeyboardDetector/UserSelect.png
+            /PokemonBDSP/MenuDetector/FrenchCursorOnMap_True.png
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout dayfine's BDSP battle test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: ${{ steps.pins.outputs.bdsp_battle || '4452dd6b2d46891dca46fd0b97058cadeb9fa8ab' }}  # the same as the Windows build
+          path: 'dayfine-CommandLineTests-BDSP-battle'
+          sparse-checkout: |
+            /PokemonBDSP/AutoStory/
+          sparse-checkout-cone-mode: false
+
+      - name: Add dayfine's BDSP test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
+        shell: bash
+        run: |
+          for from in dayfine-CommandLineTests-BDSP dayfine-CommandLineTests-BDSP-battle; do
+            while IFS= read -r file; do
+              to="CommandLineTests/$file"
+              if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
+              mkdir -p "$(dirname "$to")"
+              mv "$from/$file" "$to"
+              echo "Added $to"
+            done < <(cd "$from" && find NintendoSwitch PokemonBDSP -type f 2>/dev/null)
+          done
+
       - name: Pokemon Automation's tests
         if: always() && steps.own_tests.outcome != 'skipped'
         shell: bash
@@ -586,6 +632,10 @@ jobs:
             EXE="./AIPlaysAll"
           fi
           cd Arduino-Source/SerialPrograms/bin
+          #  The tests that read numbers and names need Tesseract's English
+          #  data, which Packages has in a zip: without it they are skipped.
+          mkdir -p DownloadedResources/Tesseract
+          unzip -q -o ../../Packages/DownloadedResources/Tesseract.zip eng.traineddata -d DownloadedResources/Tesseract
           "$EXE" --command-line-test-mode --disable-file-logger ${OTHER_CARDS:+"$OTHER_CARDS"}
 
       #  Qt for ARM also brings the GStreamer media plugin, without the

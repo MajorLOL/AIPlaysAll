@@ -1,0 +1,439 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "02.02",
+    "title": "Valley Windworks: Commander Mars",
+    "start": {
+      "facing": "south",
+      "map": "FloaromaTown",
+      "tiles": [
+        [
+          16,
+          27
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_floaroma_town_01",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_MART",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                24,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_floaroma_town_mart_02",
+        "action": "step",
+        "why": "go to FLOAROMA_TOWN_MART",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaTownMart",
+            "tiles": [
+              [
+                3,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_mart_03",
+        "action": "route",
+        "why": "talk to object 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTownMart",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 2",
+        "args": {
+          "items": [
+            {
+              "item": "super-potion",
+              "quantity": 6
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_floaroma_town_mart_05",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "FloaromaTownMart",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_floaroma_town_06",
+        "action": "step",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                24,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_07",
+        "action": "route",
+        "why": "go to VALLEY_WINDWORKS_OUTSIDE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                0,
+                86
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_08",
+        "action": "route",
+        "why": "go to VALLEY_WINDWORKS_OUTSIDE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                30,
+                86
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valley_windworks_outside_09",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValleyWindworksOutside",
+            "tiles": [
+              [
+                18,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_0_10",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_843_11",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:843"
+        }
+      },
+      {
+        "id": "to_valley_windworks_outside_12",
+        "action": "route",
+        "why": "check (243, 654)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "ValleyWindworksOutside",
+            "tiles": [
+              [
+                19,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_the_thing_13",
+        "action": "talk",
+        "why": "check (243, 654)"
+      },
+      {
+        "id": "scene_14",
+        "action": "scene",
+        "why": "check (243, 654)",
+        "args": {
+          "variant": "a"
+        }
+      },
+      {
+        "id": "into_valley_windworks_building_15",
+        "action": "step",
+        "why": "go to VALLEY_WINDWORKS_BUILDING",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "ValleyWindworksBuilding",
+            "tiles": [
+              [
+                12,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_16",
+        "action": "scene",
+        "why": "go to VALLEY_WINDWORKS_BUILDING"
+      },
+      {
+        "id": "to_valley_windworks_building_17",
+        "action": "route",
+        "why": "start scene 4",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValleyWindworksBuilding",
+            "tiles": [
+              [
+                5,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_18",
+        "action": "route",
+        "why": "start scene 4",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValleyWindworksBuilding",
+            "tiles": [
+              [
+                19,
+                7
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "fight_295_19",
+        "action": "battle",
+        "why": "start scene 4",
+        "args": {
+          "foe": "trainer:295"
+        }
+      },
+      {
+        "id": "to_valley_windworks_building_20",
+        "action": "route",
+        "why": "go to VALLEY_WINDWORKS_OUTSIDE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValleyWindworksBuilding",
+            "tiles": [
+              [
+                3,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valley_windworks_building_21",
+        "action": "route",
+        "why": "go to VALLEY_WINDWORKS_OUTSIDE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "ValleyWindworksBuilding",
+            "tiles": [
+              [
+                12,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_valley_windworks_outside_22",
+        "action": "step",
+        "why": "go to VALLEY_WINDWORKS_OUTSIDE",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "ValleyWindworksOutside",
+            "tiles": [
+              [
+                19,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valley_windworks_outside_23",
+        "action": "route",
+        "why": "go to ROUTE_205_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "ValleyWindworksOutside",
+            "tiles": [
+              [
+                16,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_24",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route205South",
+            "tiles": [
+              [
+                18,
+                86
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_25",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_26",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_27",
+        "action": "heal",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Floaroma Town"
+  }
+}
