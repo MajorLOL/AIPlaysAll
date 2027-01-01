@@ -10,6 +10,7 @@
 #include "Controllers/ControllerSession.h"
 #include "GameConsole/ConsoleProgram.h"
 #include "GameConsole/MultiConsoleProgram.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
 #include "ProgramTracker.h"
 
 //#include <iostream>
@@ -23,6 +24,12 @@ using namespace std::chrono_literals;
 namespace {
 
 bool allow_commands_while_running(const PanelDescriptor& descriptor){
+    //  AIPlaysAll: AI Plays lets the keyboard of the user take over. An agent
+    //  plays through its own MCP server, with its token and the limits of the
+    //  user (Assistant/Assistant_McpServer.h), not past them.
+    if (dynamic_cast<const AIPlaysAll::ClaudePlays::GameProgram_Descriptor*>(&descriptor) != nullptr){
+        return false;
+    }
     if (auto* console = dynamic_cast<const GameConsole::ConsoleProgramDescriptor*>(&descriptor)){
         return console->allow_commands_while_running();
     }

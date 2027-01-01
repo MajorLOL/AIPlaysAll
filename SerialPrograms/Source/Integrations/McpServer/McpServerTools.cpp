@@ -64,7 +64,8 @@ const std::string MCP_TOOL_INSTRUCTIONS =
     "- run_controller_commands is refused while a program runs on the console, unless get_status "
     "says that the program allows controller commands. "
     "If the user wants you to take over, ask them to stop the program in SerialPrograms.\n"
-    "- start_program and stop_program start and stop the program of the open panel. "
+    "- start_program starts the program of the open panel, or the one that get_status says is picked. "
+    "stop_program stops it. "
     "Only call them when the user asks for it: a program can control the Switch by itself.\n"
     "- Menus usually need a short press (80 ms) and 300 to 800 ms to animate. "
     "Walk by tilting a stick for a duration.\n"
@@ -414,13 +415,18 @@ std::string describe_panel(uint64_t panel_id, const ProgramTrackingState& panel)
 //  Return the get_status text: SerialPrograms' version, the open panel with
 //  its program's state and stats if it has a program, how its run goes, and
 //  each console's video size.
-std::string describe_status(){
+//  AIPlaysAll: "scope" for a question to the window.
+std::string describe_status(CancellableScope& scope){
     const std::map<uint64_t, ProgramTrackingState> panels = ProgramTracker::instance().all_panels();
     const std::map<uint64_t, uint64_t> console_to_panel = panel_consoles(panels);
 
     std::string status = "SerialPrograms " + PROGRAM_VERSION + "\n\nOpen programs:\n";
     if (panels.empty()){
-        status += "- None. Ask the user to open a panel in SerialPrograms.\n";
+        //  AIPlaysAll: a program is opened when it is started.
+        const std::string picked = AIPlaysAll::pa_mcp_picked_program(scope);
+        status += picked.empty()
+            ? "- None. Ask the user to open a panel in SerialPrograms.\n"
+            : "- None. \"" + picked + "\" is picked in the window: start_program starts it.\n";
     }
     for (const auto& [panel_id, panel] : panels){
         status += "- " + describe_panel(panel_id, panel) + "\n";
@@ -484,8 +490,8 @@ void register_mcp_tools(
         "and list its consoles with their video sizes. For a run that has them also the part "
         "of the story, the badges, the resets back to the last save and what failed.",
         parse_json(no_arguments_schema),
-        [](const JsonValue&){
-            return McpToolResult::text(describe_status());
+        [&tool_scope](const JsonValue&){
+            return McpToolResult::text(describe_status(tool_scope));
         }
     );
 
@@ -601,19 +607,23 @@ void register_mcp_tools(
 
     tools.add_tool(
         "start_program",
-        "Start the program of the open panel, like its Start button does, and return the status. "
+        "Start the program of the open panel, or the one that get_status says is picked, "
+        "like its Start button does, and return the status. "
         "Only call this when the user asks for it: many programs control the Switch by themselves.",
         parse_json(program_panel_schema),
         [&tool_scope](const JsonValue& arguments_value){
             const uint64_t panel_id = get_panel_id_argument(arguments_value.to_object_throw());
-            const std::string error = ProgramTracker::instance().start_program(panel_id);
-            if (!error.empty()){
-                throw std::runtime_error(error);
+            //  AIPlaysAll: the Start button of its window opens the program first.
+            if (!AIPlaysAll::pa_mcp_start_program(panel_id, tool_scope)){
+                const std::string error = ProgramTracker::instance().start_program(panel_id);
+                if (!error.empty()){
+                    throw std::runtime_error(error);
+                }
             }
             tool_scope.wait_for(PROGRAM_START_CHECK_DELAY);
             return McpToolResult::text(
                 "Started the program. If it is already stopped below, call get_logs to see why.\n\n"
-                + describe_status()
+                + describe_status(tool_scope)
             );
         }
     );

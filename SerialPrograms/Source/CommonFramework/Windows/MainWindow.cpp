@@ -71,6 +71,7 @@
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_LetGo.h"
 #include "AIPlaysAll/AIPlaysAll_Logo.h"
+#include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "AIPlaysAll/AIPlaysAll_Setup.h"
 #include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
@@ -308,6 +309,7 @@ MainWindow::~MainWindow(){
     }
     //  AIPlaysAll: player 2 over the internet ends with the window.
     AIPlaysAll::RemotePlay::stop_all();
+    AIPlaysAll::set_pa_mcp_window(nullptr);
     AIPlaysAll::set_game_opener(nullptr);
     AIPlaysAll::set_panel_opener(nullptr);
     AIPlaysAll::set_idle_check(nullptr);
@@ -1747,6 +1749,8 @@ void MainWindow::make_app_view(bool test){
             return "";
         };
         AIPlaysAll::set_watch_opener(std::move(opener));
+        //  AIPlaysAll: what an AI agent may start (AIPlaysAll_PaMcpServer.h).
+        AIPlaysAll::set_pa_mcp_window(m_app);
     }
     //  As it was left the last time.
     if (!test && GlobalSettings::instance().KEEP_SCREEN_ON){

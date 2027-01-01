@@ -33,7 +33,7 @@ The program listens only for what you switch on, and by default only on this com
 | --- | --- | --- |
 | The picture of the capture card for another installation (CardFeed) | 8767, and 8772 and up for installations 2 and up | Only this computer |
 | The MCP server of AI Plays, for an AI program of your own that plays (Claude Code, Codex) | 28417, or the one you set | Only this computer, and only with its token |
-| Pokémon Automation's MCP server (*MCP server for AI agents*, off by default) | 20545, one higher for each next installation, or the one you set | Only this computer, but **without a password**: any program on it can then see the picture, read the log and press the console's buttons while no program runs |
+| Pokémon Automation's MCP server (*MCP server for AI agents*, off by default) | 20545, one higher for each next installation, or the one you set | Only this computer, but **without a password**: any program on it can then see the picture, save it as a file in the program's folder, read the log, start and stop the program of the open page, and press the console's buttons while no program runs or while one runs that allows it |
 | The emulator that is built in (mGBA) | 47811 and up | Only this computer |
 | The agent for the phone on USB | a free one | Only this computer, and only with its token |
 | The address that your browser comes back to when you sign in with ChatGPT or OpenRouter | a free one, for at most 10 minutes | Only this computer, and only with the secret of that sign-in |

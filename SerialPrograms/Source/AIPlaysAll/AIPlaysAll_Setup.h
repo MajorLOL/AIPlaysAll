@@ -586,6 +586,14 @@ struct AppActions{
 //  the steps, and the window shows them once more.
 constexpr const char* TOUR_NEWS_ID = "2026-12-12";
 
+//  What AppView::start_picked() did.
+enum class StartPicked{
+    NOTHING,    //  no program is picked on the page that is shown
+    BUSY,       //  a program runs there, or is just being closed
+    REFUSED,    //  it could not be opened
+    STARTED,
+};
+
 //  The screens as the main window's own screen: a child of "parent", it stays
 //  until the window is closed. The window owns it through its parent, as it
 //  owns any widget.
@@ -611,6 +619,13 @@ public:
     virtual void host(QWidget* content, int game, const QString& game_name, const QString& title) = 0;
     virtual void unhost(QWidget* content) = 0;
     virtual bool hosting() const = 0;
+
+    //  For an AI agent (AIPlaysAll_PaMcpServer.h). The program that Start on
+    //  the page with the programs starts, such as "Pokemon FRLG: Auto Story":
+    //  it is not open until then. Empty: none, or one runs there.
+    virtual QString picked_program() const = 0;
+    //  Presses that Start.
+    virtual StartPicked start_picked() = 0;
 
     //  The program of the last time ("Continue with ..." on the games): the
     //  game's name and the program's. Empty: none.
