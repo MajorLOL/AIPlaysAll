@@ -24,13 +24,17 @@
  *
  *  After an update (by the program, or a newer build unpacked by hand), the
  *  first start shows once what is new in the builds since the one that ran
- *  before (the "What's new" of their releases), so testers see what it fixes.
+ *  before (the "What's new" of their releases), so testers see what it fixes:
+ *  in the installation that the user looks at first (show_whats_new_once()).
+ *  Until 1 January 2027 only installation 1 showed it, so it came up when that
+ *  one was opened, hours after the update, and seemed to belong to its phone.
  *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_UpdateDialog_H
 #define PokemonAutomation_AIPlaysAll_UpdateDialog_H
 
+#include <functional>
 #include <memory>
 #include <QString>
 #include <QStringList>
@@ -83,10 +87,31 @@ std::unique_ptr<QDialog> make_update_dialog(
 void show_update_dialog(QWidget* parent, const UpdateResult& result, bool at_start);
 
 
-//  At the start of installation 1, once its window is up: says how the last
-//  update went (when one ran), cleans up after it, and checks for a newer
-//  build (see above). Does nothing in a test run.
+//  At the start of an installation, once its window is up: what is new after
+//  an update (see above). In installation 1 it also says how the last update
+//  went (when one ran), cleans up after it, and checks for a newer build. Does
+//  nothing in a test run.
 void start_update_check_at_start(QWidget* window, const QString& project_url, const QString& build);
+
+//  What show_whats_new_once() looks at. Only the tests give something else
+//  than what is here.
+struct WhatsNewSource{
+    //  The build that last showed what is new in it (a version_number()), for
+    //  all installations together. Both or none.
+    std::function<int()> seen;
+    std::function<void(int build)> set_seen;
+    //  The user can see this window now (window_on_screen()).
+    std::function<bool(QWidget* window)> on_screen;
+    Assistant::HttpTransport* transport = nullptr;
+    int look_ms = 1500;
+};
+//  Shows what is new in this build in the panel of "window" as soon as the
+//  user looks at it, unless another installation showed it before that.
+//  "updated": the program was updated just now.
+void show_whats_new_once(
+    QWidget* window, const QString& project_url, const QString& build, bool updated,
+    WhatsNewSource source = WhatsNewSource()
+);
 
 //  The newer build that a check found and that is not installed or skipped
 //  ("0.3.0.89"), for the top bar; empty when there is none.

@@ -43,6 +43,7 @@
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_UpdateDialog.h"
+#include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_OldSettings.h"
 
 namespace PokemonAutomation{
@@ -850,8 +851,137 @@ void show_update_dialog(QWidget* parent, const UpdateResult& result, bool at_sta
 }
 
 
+namespace{
+
+//  Waits until the user looks at the window of this installation, with no
+//  panel open in it, and shows what is new there. Each installation has one
+//  of these after an update; the first that shows it writes it down, and the
+//  others end.
+class WhatsNewOnce : public QObject{
+public:
+    WhatsNewOnce(
+        QWidget* window, const QString& project_url, int build, bool updated, const QString& done_text,
+        WhatsNewSource source
+    )
+        : QObject(window)
+        , m_window(window)
+        , m_project_url(project_url)
+        , m_build(build)
+        , m_updated(updated)
+        , m_done_text(done_text)
+        , m_source(std::move(source))
+    {
+        m_timer.setInterval(m_source.look_ms);
+        connect(&m_timer, &QTimer::timeout, this, [this]{
+            look();
+        });
+        m_timer.start();
+    }
+    ~WhatsNewOnce(){
+        m_check.reset();
+        m_own_transport.reset();
+    }
+
+private:
+    void look(){
+        const int after = news_shown_after(m_source.seen(), m_build, m_updated);
+        if (after < 0){
+            end();      //  Another installation showed it.
+            return;
+        }
+        PanelOverlay* panel = PanelOverlay::of(m_window);
+        if (!m_source.on_screen(m_window) || (panel != nullptr && panel->is_open())){
+            return;
+        }
+        if (m_news){
+            show();
+        }else if (m_check == nullptr){
+            ask(after);
+        }
+    }
+    void ask(int after){
+        HttpTransport* transport = m_source.transport;
+        if (transport == nullptr){
+            m_own_transport = make_network_transport();
+            transport = m_own_transport.get();
+        }
+        m_check = std::make_unique<UpdateCheck>(*transport, m_project_url, version_text(after), UpdateChannel::DEV);
+        m_check->start([this](const UpdateResult& answer){
+            UpdateResult news = answer;
+            news.news.erase(
+                std::remove_if(news.news.begin(), news.news.end(), [this](const ReleaseNotes& notes){
+                    return notes.build > m_build;
+                }),
+                news.news.end()
+            );
+            if (answer.state == UpdateState::FAILED || news.news.empty()){
+                log_line("what is new in build " + version_text(m_build).toStdString() + " could not be read: " + answer.error.toStdString());
+                if (m_updated){
+                    show_notice(m_window, m_done_text, false);
+                }
+                end();
+                return;
+            }
+            //  The user may have gone to another installation meanwhile.
+            m_news = std::move(news);
+            look();
+        });
+    }
+    void show(){
+        m_source.set_seen(m_build);
+        log_line("shows what is new in " + std::to_string(m_news->news.size()) + " build(s) up to " + version_text(m_build).toStdString() + ".");
+        show_whats_new(m_window, m_done_text, *m_news);
+        end();
+    }
+    //  (Not at once: this may run inside the connection.)
+    void end(){
+        m_timer.stop();
+        deleteLater();
+    }
+
+    QWidget* m_window;      //  (Its parent: it is there as long as this is.)
+    const QString m_project_url;
+    const int m_build;
+    const bool m_updated;
+    const QString m_done_text;
+    const WhatsNewSource m_source;
+    QTimer m_timer;
+    std::unique_ptr<HttpTransport> m_own_transport;
+    std::unique_ptr<UpdateCheck> m_check;
+    std::optional<UpdateResult> m_news;
+};
+
+}
+
+
+void show_whats_new_once(
+    QWidget* window, const QString& project_url, const QString& build, bool updated,
+    WhatsNewSource source
+){
+    if (!source.on_screen){
+        source.on_screen = window_on_screen;
+    }
+    if (!source.seen){
+        source.seen = news_seen_build;
+        source.set_seen = set_news_seen_build;
+    }
+    const int this_build = build_of_this_program(build);
+    if (window == nullptr || news_shown_after(source.seen(), this_build, updated) < 0){
+        return;
+    }
+    const QString text = (updated ? tr_ui("AIPlaysAll is updated to build %1.") : tr_ui("This is build %1 now."))
+        .arg(version_text(this_build));
+    new WhatsNewOnce(window, project_url, this_build, updated, text, std::move(source));
+}
+
+
 void start_update_check_at_start(QWidget* window, const QString& project_url, const QString& build){
-    if (window == nullptr || is_test_run() || !is_main_instance()){
+    if (window == nullptr || is_test_run()){
+        return;
+    }
+    if (!is_main_instance()){
+        //  The rest is for installation 1 alone.
+        show_whats_new_once(window, project_url, build, false);
         return;
     }
     //  Settles which builds this copy follows before anything below writes
@@ -895,57 +1025,20 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     //  and the news comes at the next start.
     const int this_build = build_of_this_program(build);
     const bool updated = had_outcome && ok;
-    const int after = news_shown_after(news_seen_build(), this_build, updated);
-    const QString done_text = updated
-        ? tr_ui("AIPlaysAll is updated to build %1.").arg(updated_build)
-        : tr_ui("This is build %1 now.").arg(version_text(this_build));
-    if (after < 0){
-        if (this_build > 0 && news_seen_build() != this_build){
-            set_news_seen_build(this_build);    //  The first start: nothing to show.
-        }
+    const int seen = news_seen_build();
+    if (news_shown_after(seen, this_build, updated) >= 0){
+        show_whats_new_once(window, project_url, build, updated);
+    }else if (this_build > 0 && seen != this_build){
+        set_news_seen_build(this_build);    //  The first start, or an older build: nothing to show.
         if (updated){
             QPointer<QWidget> pointer(window);
+            const QString done_text = tr_ui("AIPlaysAll is updated to build %1.").arg(updated_build);
             QTimer::singleShot(1500, window, [pointer, done_text]{
                 if (pointer != nullptr){
                     show_notice(pointer, done_text, false);
                 }
             });
         }
-    }else{
-        QPointer<QWidget> pointer(window);
-        QTimer::singleShot(1500, window, [pointer, project_url, after, this_build, updated, done_text]{
-            if (pointer == nullptr){
-                return;
-            }
-            DownloadHolder* holder = new DownloadHolder(pointer);
-            holder->transport = make_network_transport();
-            holder->check = std::make_unique<UpdateCheck>(*holder->transport, project_url, version_text(after), UpdateChannel::DEV);
-            QPointer<QObject> holder_pointer(holder);
-            holder->check->start([pointer, holder_pointer, this_build, updated, done_text](const UpdateResult& answer){
-                if (holder_pointer != nullptr){
-                    holder_pointer->deleteLater();
-                }
-                UpdateResult news = answer;
-                news.news.erase(
-                    std::remove_if(news.news.begin(), news.news.end(), [this_build](const ReleaseNotes& notes){
-                        return notes.build > this_build;
-                    }),
-                    news.news.end()
-                );
-                if (answer.state == UpdateState::FAILED || news.news.empty()){
-                    log_line("what is new in build " + version_text(this_build).toStdString() + " could not be read: " + answer.error.toStdString());
-                    if (updated && pointer != nullptr){
-                        show_notice(pointer, done_text, false);
-                    }
-                    return;
-                }
-                set_news_seen_build(this_build);
-                log_line("shows what is new in " + std::to_string(news.news.size()) + " build(s) up to " + version_text(this_build).toStdString() + ".");
-                if (pointer != nullptr){
-                    show_whats_new(pointer, done_text, news);
-                }
-            });
-        });
     }
 
     if (build_of_this_program(build) == 0){

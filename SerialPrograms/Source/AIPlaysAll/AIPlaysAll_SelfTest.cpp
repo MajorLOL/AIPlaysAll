@@ -5997,6 +5997,100 @@ int check_updater(const QString& out, Logger& logger){
         let_run(50);
     }
 
+    //  What is new after an update: once, in the installation that the user
+    //  looks at. (Until 1 January 2027 always in installation 1, when that
+    //  one was opened.)
+    {
+        ScriptedTransport transport;
+        transport.answer = answer;
+        QWidget one;
+        QWidget two;
+        for (QWidget* window : {&one, &two}){
+            window->setAttribute(Qt::WA_DontShowOnScreen, true);
+            window->resize(1000, 760);
+            window->show();
+        }
+        PanelOverlay* panel_one = new PanelOverlay(&one);
+        PanelOverlay* panel_two = new PanelOverlay(&two);
+        const QWidget* looked_at = nullptr;
+        int seen = version_number("0.2.0.10");
+        WhatsNewSource source;
+        source.seen = [&]{ return seen; };
+        source.set_seen = [&](int build){ seen = build; };
+        source.on_screen = [&](QWidget* window){ return window == looked_at; };
+        source.transport = &transport;
+        source.look_ms = 10;
+        const auto start_both = [&]{
+            show_whats_new_once(&one, PROJECT_URL, "0.2.0.12", true, source);
+            show_whats_new_once(&two, PROJECT_URL, "0.2.0.12", false, source);
+        };
+
+        start_both();
+        let_run(100);
+        check(
+            !panel_one->is_open() && !panel_two->is_open() && transport.requests.empty() && seen == version_number("0.2.0.10"),
+            "nobody looks at an installation yet: nothing is shown or asked"
+        );
+        QWidget about;
+        panel_two->show_panel("About", &about);
+        looked_at = &two;
+        let_run(100);
+        check(panel_two->content() == &about && transport.requests.empty(), "a panel that is open stays");
+        panel_two->hide_panel();
+        let_run(200);
+        const QLabel* news = two.findChild<QLabel*>("ppUpdateNews");
+        check(
+            panel_two->is_open() && news != nullptr && news->text().contains("Updates from the program"),
+            "what is new is shown in installation 2, which the user looks at"
+        );
+        check(seen == version_number("0.2.0.12") && transport.requests.size() == 1, "and it is written down");
+        two.grab().save(out + "/whats-new-installation-2.png");
+        panel_two->hide_panel();
+        looked_at = &one;
+        let_run(200);
+        check(!panel_one->is_open() && transport.requests.size() == 1, "installation 1 does not show it again");
+        start_both();
+        let_run(100);
+        looked_at = &two;
+        let_run(100);
+        check(!panel_one->is_open() && !panel_two->is_open() && transport.requests.size() == 1, "nor does any at the next start");
+
+        //  Gone to the other installation while GitHub was asked.
+        seen = version_number("0.2.0.10");
+        looked_at = &one;
+        int looks = 0;
+        source.on_screen = [&](QWidget* window){
+            if (window == looked_at && ++looks == 1){
+                looked_at = nullptr;
+                return true;
+            }
+            return window == looked_at;
+        };
+        start_both();
+        let_run(200);
+        check(transport.requests.size() == 2 && !panel_one->is_open() && seen == version_number("0.2.0.10"), "an answer that nobody looks at waits");
+        looked_at = &one;
+        let_run(200);
+        check(panel_one->is_open() && !panel_two->is_open() && transport.requests.size() == 2, "and is shown when the user is back");
+        panel_one->hide_panel();
+
+        //  No answer from GitHub.
+        seen = version_number("0.2.0.10");
+        transport.answer = releases_answer(500, "{}");
+        looked_at = &two;
+        start_both();
+        let_run(200);
+        check(!panel_two->is_open() && transport.requests.size() == 3, "without an answer nothing is shown, and it is asked once");
+        looked_at = &one;
+        let_run(200);
+        check(
+            panel_one->is_open() && one.findChild<QLabel*>("ppUpdateNews") == nullptr && seen == version_number("0.2.0.10"),
+            "the installation that was updated says only that, and the news comes at the next start"
+        );
+        panel_one->hide_panel();
+        let_run(50);
+    }
+
     reset_update_public_key_for_test();
     check(update_signature_required() == (QByteArray(AIPLAYSALL_UPDATE_PUBLIC_KEY).size() == 64), "the key of this build is back");
 
