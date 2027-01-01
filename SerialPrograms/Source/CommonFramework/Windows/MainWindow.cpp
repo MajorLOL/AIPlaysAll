@@ -53,6 +53,7 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "Common/Cpp/Color.h"
+#include "AIPlaysAll/AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll/AIPlaysAll_About.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
@@ -1582,7 +1583,8 @@ void MainWindow::make_app_view(bool test){
             }
             VideoSession* session = m_current_panel->console_video_session(0);
             if (session == nullptr){
-                return QImage();
+                //  A program for the 3DS gets its picture from the console itself.
+                return AIPlaysAll::ThreeDS::page_picture(fps, wanted_width, full);
             }
             fps = session->fps_source();
             const VideoSnapshot snapshot = session->snapshot_recent_nonblocking(current_time() - std::chrono::seconds(2));

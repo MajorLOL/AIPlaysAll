@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 #include <QByteArray>
+#include <QColor>
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QPainter>
@@ -227,6 +228,28 @@ void Pad::release(){
 }
 
 
+namespace{
+
+//  The stream of the program that runs (page_picture()), and what the page had
+//  of it.
+struct Shown{
+    const Stream* stream = nullptr;
+    uint64_t count = 0;
+    uint64_t counted_from = 0;
+    int64_t counted_from_ms = 0;
+    double fps = 0;
+};
+std::mutex& shown_lock(){
+    static std::mutex lock;
+    return lock;
+}
+Shown& shown(){
+    static Shown shown;
+    return shown;
+}
+
+}
+
 Pictures Stream::latest() const{
     std::lock_guard<std::mutex> lg(m_lock);
     return m_pictures;
@@ -258,8 +281,54 @@ QString Stream::error() const{
     return m_error;
 }
 void Stream::begin(){
-    std::lock_guard<std::mutex> lg(m_lock);
-    m_started_ms = clock_ms();
+    {
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_started_ms = clock_ms();
+    }
+    std::lock_guard<std::mutex> lg(shown_lock());
+    shown() = Shown{this, 0, 0, clock_ms(), 0};
+}
+Stream::~Stream(){
+    std::lock_guard<std::mutex> lg(shown_lock());
+    if (shown().stream == this){
+        shown() = Shown();
+    }
+}
+
+QImage page_picture(double& fps, int width, QSize& full){
+    fps = 0;
+    full = QSize();
+    Pictures now;
+    {
+        std::lock_guard<std::mutex> lg(shown_lock());
+        Shown& shows = shown();
+        if (shows.stream == nullptr){
+            return QImage();
+        }
+        now = shows.stream->latest();
+        if (now.count == 0){
+            fps = -1;
+            return QImage();
+        }
+        //  Counted over three seconds and more: an older 3DS sends one or two.
+        const int64_t counted_ms = clock_ms() - shows.counted_from_ms;
+        if (counted_ms >= 3000 || shows.fps <= 0){
+            const int screens = now.top.isNull() || now.bottom.isNull() ? 1 : 2;
+            shows.fps = counted_ms <= 0 ? 0 : (double)(now.count - shows.counted_from) * 1000 / (double)counted_ms / screens;
+        }
+        if (counted_ms >= 3000){
+            shows.counted_from = now.count;
+            shows.counted_from_ms = clock_ms();
+        }
+        fps = shows.fps;
+        if (now.count == shows.count){
+            return QImage();
+        }
+        shows.count = now.count;
+    }
+    const QImage both = now.both();
+    full = both.size();
+    return width > 0 && width < both.width() ? both.scaledToWidth(width, Qt::FastTransformation) : both;
 }
 void Stream::set_error(const QString& error){
     std::lock_guard<std::mutex> lg(m_lock);
@@ -1095,10 +1164,15 @@ public:
                 //  Another program on this computer has the port.
                 return true;
             }
-            const std::unique_ptr<Stream> stream = make_wifi_stream("127.0.0.1", 75, true);
+            double fps = 0;
+            QSize size;
+            std::unique_ptr<Stream> stream = make_wifi_stream("127.0.0.1", 75, true);
             stream->start();
             try{
                 wait_for_pictures(scope, *stream, 20000, true);
+                //  The page that the program runs on has the same picture.
+                const QImage shown = page_picture(fps, 1200, size);
+                check(!shown.isNull() && size == stream->latest().both().size() && fps > 0, name + "the page of the program shows it");
                 check(stream->top_only() == hzmod, name + "the screens that it sends");
                 check(stream->latest().bottom.isNull() == hzmod, name + "the lower screen");
                 check(hzmod || console.connections() == 2, name + "the second command was the right one");
@@ -1115,6 +1189,38 @@ public:
             check(stream->latest().count == before, name + "no pictures during a reset");
             check(stream->wait_newer(before, 10000), name + "the pictures come back after a reset");
             stream->stop();
+            stream.reset();
+            check(page_picture(fps, 1200, size).isNull() && fps == 0, name + "and nothing once the program is done");
+        }
+        {
+            //  A program that gets no picture: the page shows none, also not
+            //  that of a program before it.
+            class Silent : public Stream{
+            public:
+                virtual void start() override{ begin(); }
+                virtual void stop() override{}
+                virtual std::string advice() const override{ return std::string(); }
+                void send(const QColor& color){
+                    QImage screen(400, 240, QImage::Format_RGB32);
+                    screen.fill(color);
+                    publish(true, screen);
+                }
+            };
+            double fps = 0;
+            QSize size;
+            Silent silent;
+            silent.start();
+            check(page_picture(fps, 300, size).isNull() && fps < 0, "no picture came yet");
+            silent.send(Qt::red);
+            const QImage first = page_picture(fps, 200, size);
+            check(first.width() == 200 && size == QSize(400, 480) && first.pixelColor(50, 50) == QColor(Qt::red), "a new picture, as wide as it is drawn");
+            check(page_picture(fps, 200, size).isNull() && fps >= 0, "the same picture is given once");
+            {
+                Silent next;
+                next.start();
+                check(page_picture(fps, 200, size).isNull() && fps < 0, "the next program does not show the picture of the one before");
+            }
+            check(page_picture(fps, 200, size).isNull() && fps == 0, "no program plays");
         }
         if (failures.empty()){
             return true;

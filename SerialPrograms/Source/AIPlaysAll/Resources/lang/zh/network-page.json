@@ -1,0 +1,5 @@
+{
+ "This console needs no capture card: a program takes its picture over the network.": "此主机不需要采集卡：程序会通过网络获取画面。",
+ "No capture card needed": "无需采集卡",
+ "this console needs no board": "此主机不需要开发板"
+}

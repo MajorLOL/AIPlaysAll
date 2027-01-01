@@ -481,7 +481,8 @@ struct AppActions{
     //  The newest picture of the program that is open (of its first console),
     //  for the page with the programs while it runs there: null when there is
     //  no new one since the last call. "fps": how many pictures come in a
-    //  second. "width": as wide as the page draws it (made smaller in one
+    //  second, -1 while it has no picture of its own yet (the page then shows
+    //  none, not the last one of a capture card). "width": as wide as the page draws it (made smaller in one
     //  step, without a copy of the whole frame first); "full": the size of
     //  the frame itself. Empty: the page keeps its own picture.
     std::function<QImage(double& fps, int width, QSize& full)> program_picture;

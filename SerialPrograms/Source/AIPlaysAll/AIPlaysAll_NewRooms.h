@@ -1996,7 +1996,7 @@ protected:
             kit.box(r, radius, QColor(10, 11, 14));
             const QString why = m_input.phone() ? (m_input.error().isEmpty() ? T("Waiting for the phone.") : m_input.error())
                 : m_input.card_missing() ? m_input.card_notice()
-                : m_input.no_card() ? T("Choose your game file with the button in the options of AI Plays.")
+                : m_input.no_card() ? m_input.no_card_text()
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.")
                 : m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error();
             const double px = large ? 19 : 14;
@@ -2011,7 +2011,7 @@ protected:
                 }
             }
         }
-        if (large && (m_input.video_index() >= 0 || m_shows_game)){
+        if (large && (m_input.video_index() >= 0 || m_shows_game || (m_input.network() && m_input.has_picture()))){
             const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") + (m_input.picture_size().isEmpty() ? QString() : "  " + picture_note()) : T("No signal");
             const double w = text_width(ui_font(15, 600), text) + 40;
@@ -2164,7 +2164,8 @@ protected:
         //  What the picture comes from, and the board.
         double y = 290;
         {
-            const QString source = m_shows_game || m_input.no_card() ? T("Built-in emulator")
+            const QString source = m_shows_game ? T("Built-in emulator")
+                : m_input.no_card() ? m_input.no_card_source()
                 : m_input.phone() ? T("Phone (USB)")
                 : m_input.video_index() >= 0 && m_input.video_index() < m_input.video_names().size() ? m_input.video_names()[m_input.video_index()]
                 : m_input.card_missing() ? m_input.missing_card() : T("No capture card");
@@ -2173,7 +2174,7 @@ protected:
             const bool over = list && kit.hit("source", r);
             const bool live = m_input.live() && !m_input.bars();
             kit.p.setPen(Qt::NoPen);
-            kit.p.setBrush(live ? NEW_OK : NEW_WARN);
+            kit.p.setBrush(live ? NEW_OK : m_input.no_card() ? s.dim : NEW_WARN);
             kit.p.drawEllipse(QPointF(r.left() + 7, y + 1), 5, 5);
             const double w = kit.text(source, r.left() + 20, y + 1, 15, 500, over ? s.tx : s.mut, Qt::AlignLeft, 250);
             if (list){
@@ -2254,7 +2255,10 @@ protected:
             std::vector<Light> all;
             const bool live = m_input.live() && !m_input.bars();
             all.push_back({live ? NEW_OK : NEW_WARN, T("Picture")});
-            all.push_back({m_input.audio_ok() ? NEW_OK : NEW_WARN, T("Sound")});
+            //  (No sound comes from a console over the network.)
+            if (!m_input.network()){
+                all.push_back({m_input.audio_ok() ? NEW_OK : NEW_WARN, T("Sound")});
+            }
             if (!m_input.phone() && !m_input.no_card()){
                 all.push_back({m_board_ok ? NEW_OK : NEW_BAD, T("Board")});
             }

@@ -108,6 +108,7 @@
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
+#include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -6226,11 +6227,16 @@ public:
     //  starts on a card that no other installation has open.
     //  "no_card": a console that needs none (the Game Boy, in the built-in
     //  emulator): no card is looked for, and no webcam is opened instead.
-    explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false, bool no_card = false)
+    //  "network": neither does one that sends its picture itself (the 3DS, the
+    //  Vita, the Wii U): its page showed the card of the Switch (1 January 2027).
+    explicit LiveInput(
+        bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false, bool no_card = false, bool network = false
+    )
         : m_synthetic(synthetic)
         , m_phone_mode(phone.active)
         , m_choosing(choosing)
-        , m_no_card(no_card)
+        , m_no_card(no_card || network)
+        , m_network(network)
     {
         m_clock.start();
         if (m_choosing){
@@ -6408,6 +6414,20 @@ public:
     bool no_card() const{
         return m_no_card;
     }
+    //  ... because it sends its picture to the program that plays.
+    bool network() const{
+        return m_network;
+    }
+    //  For a console without a card: why there is no picture, and what it
+    //  comes from.
+    QString no_card_text() const{
+        return m_network
+            ? T("This console needs no capture card: a program takes its picture over the network.")
+            : T("Choose your game file with the button in the options of AI Plays.");
+    }
+    QString no_card_source() const{
+        return m_network ? T("No capture card needed") : T("Built-in emulator");
+    }
     void select_video(int index, bool remember = true){
         if (m_phone_mode){
             return;
@@ -6482,7 +6502,7 @@ public:
     //  warning for as long as the program ran (build 145). The phone's picture
     //  comes from its agent to both: it is kept.
     void borrow(std::function<QImage(double& fps, int width, QSize& full)> source){
-        if (m_phone_mode || m_synthetic || !source){
+        if (m_phone_mode || (m_synthetic && !m_network) || !source){
             return;
         }
         if (m_borrowed){
@@ -6576,12 +6596,14 @@ public:
     //  (Until 22 December 2026 the picture went dark after two still seconds,
     //  with "No signal", and could not be touched.)
     bool live() const{
-        if (m_synthetic){
+        if (m_synthetic && !m_network){
             return m_video_index >= 0;
         }
         //  (Not on the screen, a program's picture is asked for once a second:
         //  see step_borrowed().)
-        const double patience = (m_borrowed || waits_for_program()) && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
+        //  (An older 3DS sends one or two a second, and fewer on a slow Wi-Fi.)
+        const double patience = m_network ? 6.0
+            : (m_borrowed || waits_for_program()) && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
         return m_has_picture && (
             (double)m_clock.elapsed() / 1000.0 - m_last_frame < patience ||
             (m_phone_mode && m_phone_video != nullptr && m_phone_video->follows_screen())
@@ -6642,7 +6664,7 @@ public:
             step_phone(dt);
             return;
         }
-        if (m_synthetic){
+        if (m_synthetic && !m_network){
             m_synthetic_time += dt;
             if (m_video_index >= 0){
                 const double wave = 0.5 + 0.5 * std::sin(m_synthetic_time * 3.1) * std::sin(m_synthetic_time * 0.9 + 1.0);
@@ -6758,8 +6780,15 @@ private:
         //  the whole frame, 8 MB at 1080p, and then made smaller, 15 times
         //  a second on the window's thread).
         const QImage image = m_borrowed(fps, seen ? m_preview_w : std::min(m_preview_w, 640), full);
-        m_fps = fps;
+        m_fps = std::max(fps, 0.0);
         if (image.isNull()){
+            if (fps < 0 && m_has_picture){
+                //  The program has a picture of its own, and none came yet: the
+                //  last one of a card would be that of another console.
+                m_picture = QImage();
+                m_has_picture = false;
+                m_picture_serial++;
+            }
             return;
         }
         m_last_frame = (double)m_clock.elapsed() / 1000.0;
@@ -7341,6 +7370,7 @@ private:
     bool m_choosing = false;
     //  The console needs no card (see the constructor).
     bool m_no_card = false;
+    bool m_network = false;
     bool m_suspended = false;
     std::unique_ptr<MobileVideo> m_phone_video;
     std::shared_ptr<MobileAudio> m_phone_audio;
@@ -7584,7 +7614,7 @@ public:
         , m_game_info(&canvas.request().games[(size_t)game])
         , m_game_name(canvas.request().games[(size_t)game].name)
         , m_build(canvas.request().build)
-        , m_input(canvas.test_mode(), phone_source(canvas), false, canvas.console_code() == "mgba")
+        , m_input(canvas.test_mode(), phone_source(canvas), false, canvas.console_code() == "mgba", is_net_console(canvas.console_code()))
         , m_probe(canvas.app_folder(), canvas.scan_override())
         , m_test_probe(canvas.test_mode())
     {
@@ -8585,7 +8615,7 @@ protected:
     //  in its panel). Escape gives the keyboard back (and closes what was only
     //  opened for it); Start starts the program that is open.
     bool keys_offered(Canvas& canvas) const{
-        if (!canvas.app_mode() || !canvas.app().program_key || m_input.phone() || !m_input.has_picture()){
+        if (!canvas.app_mode() || !canvas.app().program_key || m_input.phone() || m_input.network() || !m_input.has_picture()){
             return false;
         }
         if (m_run == RunState::NONE){
@@ -9515,6 +9545,8 @@ protected:
         }else if (m_input.phone()){
             const QString why = m_input.phone_sound_error();
             out << "Audio: the phone's sound has not come in" + (why.isEmpty() ? QString(" (yet; Android 11 or newer sends it while this window is on the screen)") : " (" + why + ")");
+        }else if (m_input.network()){
+            out << QString("Audio: none (this console sends no sound)");
         }else{
             out << "Audio: " + (m_input.audio_name().isEmpty() ? QString("no input found for this card") : m_input.audio_name() + ", cannot be read");
         }
@@ -9532,6 +9564,7 @@ protected:
             out << QString("Phone (USB): the agent of this computer did not answer since the start (or was not asked)");
         }
         out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps over USB)")
+            : m_input.network() ? QString("not needed (this console is played over the network)")
             : m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
@@ -10562,7 +10595,7 @@ protected:
         painter.drawRect(box);
         if (m_input.has_picture() && !m_input.picture().isNull()){
             const QImage& image = m_input.picture();
-            const double scale = m_input.phone() ? std::min(box.width() / image.width(), box.height() / image.height())
+            const double scale = m_input.phone() || m_input.network() ? std::min(box.width() / image.width(), box.height() / image.height())
                 : std::max(box.width() / image.width(), box.height() / image.height());
             const double w = image.width() * scale;
             const double h = image.height() * scale;
@@ -10587,7 +10620,7 @@ protected:
             QString sub = m_input.phone()
                 ? (m_input.error().isEmpty() ? T("Waiting for the phone.") : m_input.error())
                 : m_input.card_missing() ? m_input.card_notice()
-                : m_input.no_card() ? T("Choose your game file with the button in the options of AI Plays.")
+                : m_input.no_card() ? m_input.no_card_text()
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.") : (m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error());
             draw_text_cy(painter, title, box.center().x(), box.center().y() - 18, ui_font(34, 600), white(0.75 * a), Qt::AlignHCenter);
             int line = 0;
@@ -10607,7 +10640,7 @@ protected:
         panel(painter, box, 24, QColor(), white(0.26 * a), 1.6);
 
         //  "Live", and the size of the picture.
-        if (m_input.video_index() >= 0 || m_shows_game){
+        if (m_input.video_index() >= 0 || m_shows_game || (m_input.network() && m_input.has_picture())){
             const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") : T("No signal");
             const QFont font = ui_font(21, 600);
@@ -10664,7 +10697,8 @@ protected:
         }
 
         //  The name of the card (a list when there are more), and the sound.
-        const QString source = m_shows_game || m_input.no_card() ? T("Built-in emulator")
+        const QString source = m_shows_game ? T("Built-in emulator")
+            : m_input.no_card() ? m_input.no_card_source()
             : m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()]
             : m_input.card_missing() ? m_input.missing_card() : T("No capture card");
         const QFont font = ui_font(25, 600);
@@ -11535,7 +11569,15 @@ protected:
         return m_input.phone() && m_input.live() && std::lround(m_input.fps()) <= 0;
     }
     //  Over the live picture: "1080p, 60 fps".
+    QString picture_rate() const{
+        //  (One or two a second of an older 3DS: "1.7" says more than "2".)
+        const double fps = m_input.fps();
+        return tr_ui("%1 fps").arg(m_input.network() && fps < 9.95 ? QString::number(fps, 'f', 1) : QString::number((int)std::lround(fps)));
+    }
     QString picture_note() const{
+        if (m_input.network()){
+            return picture_rate();
+        }
         const QString size = QString::number(m_input.picture_size().height()) + "p";
         return phone_stands_still() ? size : size + ", " + QString::number((int)std::lround(m_input.fps())) + " fps";
     }
@@ -11546,12 +11588,15 @@ protected:
             if (phone_stands_still()){
                 return T("the screen stands still");
             }
-            return m_input.live() ? tr_ui("%1 fps").arg((int)std::lround(m_input.fps())) : T("no picture");
+            return m_input.live() ? picture_rate() : T("no picture");
         case Lane::AUDIO:
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");
         case Lane::BOARD:
             if (m_input.phone()){
                 return T("a phone needs no board");
+            }
+            if (m_input.network()){
+                return T("this console needs no board");
             }
             if (m_shows_game || m_input.no_card()){
                 return T("the emulator needs no board");
@@ -15145,9 +15190,10 @@ public:
         if (out.on && m_canvas->app().program_picture){
             QSize full;
             const QImage image = m_canvas->app().program_picture(out.fps, 640, full);
-            if (!image.isNull()){
+            if (!image.isNull() || out.fps < 0){
                 m_last_picture = image;
             }
+            out.fps = std::max(out.fps, 0.0);
             out.picture = m_last_picture;
         }
         return out;
@@ -21077,6 +21123,130 @@ void test_other_consoles(Checker& checker, const QString& folder, const SetupReq
     checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
 }
 
+//  A console that sends its picture over the network (an older 2DS showed the game
+//  of the Switch, from its capture card, 1 January 2027): its page opens no card,
+//  says so, and shows the two screens of the console while a program plays it.
+void test_network_page(Checker& checker, const QString& folder, const SetupRequest& given, bool new_look){
+    const QString name = new_look ? "network-page" : "setup-64k-network-page";
+    enum class Comes{ NOTHING_YET, SCREENS };
+    Comes comes = Comes::NOTHING_YET;
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    int asked = 0;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        screen->host(label, game, screen->request().games[(size_t)game].name, program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = []{};
+    actions.stop_program = []{};
+    actions.program_picture = [&](double& fps, int, QSize& size) -> QImage{
+        asked++;
+        fps = comes == Comes::SCREENS ? 1.7 : -1;
+        if (comes == Comes::NOTHING_YET){
+            return QImage();
+        }
+        QImage top(400, 240, QImage::Format_ARGB32);
+        QImage bottom(320, 240, QImage::Format_ARGB32);
+        top.fill(QColor(20, 160, 60));
+        bottom.fill(QColor(30, 60, 200));
+        const QImage both = ThreeDS::both_screens(top, bottom);
+        size = both.size();
+        return both;
+    };
+    SetupRequest request = given;
+    request.console_code = "3ds";
+    int game = -1;
+    for (size_t c = 0; c < request.games.size(); c++){
+        if (request.games[c].consoles.contains("3ds") && request.games[c].name.contains("Ultra Sun")){
+            game = (int)c;
+        }
+    }
+    checker.check(game >= 0, "Ultra Sun and Ultra Moon is one of the games");
+    if (game < 0){
+        return;
+    }
+    const QString before = current_language_code();
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(new_look);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.pick_program(game, "Shiny Hunt - Soft Reset");
+    canvas.wait(1.5);
+    QImage picture;
+    const auto words = [&]{
+        Ink ink;
+        g_ink = &ink;
+        picture = canvas.picture();
+        g_ink = nullptr;
+        QString out;
+        for (const Ink::Item& item : ink.items){
+            out += item.words;
+        }
+        checker.check(ink.over.isEmpty(), name + ": texts over each other: " + ink.over.join("; "));
+        return out.remove(' ');
+    };
+    //  How much of the page has the color of a screen of the console.
+    const auto part = [&](const QColor& color){
+        int seen = 0;
+        int all = 0;
+        for (int y = 0; y < picture.height(); y += 6){
+            for (int x = 0; x < picture.width(); x += 6){
+                seen += picture.pixelColor(x, y) == color ? 1 : 0;
+                all++;
+            }
+        }
+        return all == 0 ? 0.0 : (double)seen / all;
+    };
+    const auto shows = [&]{
+        return part(QColor(20, 160, 60)) > 0.01 && part(QColor(30, 60, 200)) > 0.01;
+    };
+    for (const char* code : {"nl", "de", "fr", "es", "ja", "zh", "en"}){
+        preview_language(code);
+        canvas.wait(0.3);
+        const QString says = words();
+        checker.check(says.contains(T("This console needs no capture card: a program takes its picture over the network.").remove(' ')),
+            name + ": why there is no picture, in " + code + ": " + says.left(400));
+        save(canvas, folder, name + "-" + code);
+    }
+    checker.check(asked == 0 && !shows(), name + ": no picture before a program plays");
+    checker.check(!canvas.has_hit("source"), name + ": there is no list of capture cards to pick from");
+
+    canvas.click("start");
+    canvas.wait(0.5);
+    canvas.set_state(true, "Running Shiny Hunt - Soft Reset 0:00:04");
+    canvas.wait(1.0);
+    (void)words();
+    checker.check(asked > 0 && !shows(), name + ": the console sent nothing yet, and the page shows nothing");
+    comes = Comes::SCREENS;
+    canvas.wait(1.0);
+    const QString plays = words();
+    checker.check(shows(), name + ": both screens of the console are on the page: " + QString::number(part(QColor(20, 160, 60))) + ", " + QString::number(part(QColor(30, 60, 200))));
+    checker.check(plays.contains("1.7"), name + ": and how many pictures come in a second: " + plays.left(400));
+    save(canvas, folder, name + "-plays");
+    comes = Comes::NOTHING_YET;
+    canvas.wait(0.6);
+    (void)words();
+    checker.check(!shows(), name + ": the next program starts without the last picture of the one before");
+    canvas.set_state(false, "Ready");
+    canvas.wait(0.6);
+    preview_language(before);
+}
+
 //  The phone does not let this computer in (after a restart of the computer it
 //  asks for permission again): the page says to look at the phone, without an
 //  error and a test log. What started by itself goes on when the phone is there.
@@ -21347,6 +21517,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     test_other_consoles(checker, folder, request);
     test_settings_update(checker, folder, request);
     test_phone_permission(checker, folder, request, true);
+    test_network_page(checker, folder, request, true);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
@@ -23858,6 +24029,23 @@ int run_setup_test(QApplication& application, const QString& folder){
         auto_play.description = "Plays by itself.";
         phone_request.programs.push_back(auto_play);
         test_phone_permission(checker, folder, phone_request, false);
+    }
+
+    //  ---- a 3DS: its page shows its own picture, and no capture card
+    {
+        SetupRequest n3ds_request;
+        n3ds_request.games = test_games_with_consoles();
+        HomeGame usum;
+        usum.name = "Ultra Sun and Ultra Moon";
+        usum.consoles = QStringList{"3ds"};
+        usum.programs = 1;
+        n3ds_request.games.push_back(usum);
+        HomeProgram hunt;
+        hunt.game = (int)n3ds_request.games.size() - 1;
+        hunt.name = "Shiny Hunt - Soft Reset";
+        hunt.description = "Resets for a shiny.";
+        n3ds_request.programs.push_back(hunt);
+        test_network_page(checker, folder, n3ds_request, false);
     }
 
     //  ---- the phone, picked again from the games
