@@ -71,8 +71,9 @@ With *Start again by itself after an error* the programs page then presses Start
 
 - **Walks** go by the tiles of the map. The screen does not say on which tile the player stands, so a walk runs into walls on purpose now and then: there the program knows again where it is.
 - **Trainers** who can see the player are fought where they stand; the list below has the ones that the walks pass. Wild battles on the way are run from.
-- **Battles** use the best move against the Pokémon of that trainer, and Potions when the HP gets low.
-- **Training and shopping** come at the start of a checkpoint: battles in the grass until the team has the level that the list names, and medicine from a Poké Mart.
+- **Battles** use the best move against the Pokémon of that trainer, Potions when the HP gets low, and in the hard ones X items and Revives. The starter does nearly all of the work.
+- **A second Pokémon:** with Turtwig or Piplup the program catches a Ponyta on Route 211 and trains it for Gardenia. From `08.05` on the Dialga or Palkia of the story helps.
+- **Training and shopping** come at the start of a checkpoint: battles in the grass until the team has the level that the list names, and medicine from a Poké Mart. The levels come from [a simulation of the battles](../SerialPrograms/Tools/SinnohStoryGen/BattleSim/README.md), and are the highest of the three starters; [the table](../SerialPrograms/Tools/SinnohStoryGen/BattleSim/levels.md) has them for each starter, with the chance to win at a try.
 - **Hidden moves** (Cut, Surf, Rock Climb and the others) are in the Pokétch in these games: no Pokémon has to know them, only the badge and the item count.
 - **Pokémon Centers** are where most checkpoints end: healed, and saved in front of the door.
 - **The end:** after the Champion the program watches the Hall of Fame and the credits. The game saves by itself there.
@@ -341,6 +342,12 @@ std::string Happenings::text() const{
 
 //  "x-sp-atk": "X Sp. Atk".
 std::string shop_name(const std::string& slug){
+    static const std::map<std::string, std::string> TMS{
+        {"tm13", "TM13 Ice Beam"}, {"tm24", "TM24 Thunderbolt"}, {"tm35", "TM35 Flamethrower"},
+    };
+    if (auto found = TMS.find(slug); found != TMS.end()){
+        return found->second;
+    }
     std::string ret;
     std::string word;
     for (size_t i = 0; i <= slug.size(); i++){
@@ -357,14 +364,20 @@ std::string shop_name(const std::string& slug){
 //  What the plans add at the start of a checkpoint (PlanTeam.h).
 std::string trips_text(const Decomp& decomp, int start_map, const std::string& id){
     std::vector<std::string> parts;
+    std::vector<std::string> items;
     for (const PlanShopping& trip : plan_shopping()){
         if (id == trip.checkpoint){
-            std::vector<std::string> items;
             for (const PlanItem& item : trip.items){
-                items.push_back(std::to_string(item.count) + " " + shop_name(item.item) + (item.count == 1 ? "" : "s"));
+                const std::string name = shop_name(item.item);
+                items.push_back(
+                    name.rfind("TM", 0) == 0 ? name
+                        : std::to_string(item.count) + " " + name + (item.count == 1 ? "" : "s")
+                );
             }
-            parts.push_back("Shops, to have " + joined(items));
         }
+    }
+    if (!items.empty()){
+        parts.push_back("Shops, to have " + joined(items));
     }
     for (const PlanTraining& trip : plan_training()){
         if (id == trip.checkpoint){

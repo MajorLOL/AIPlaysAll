@@ -430,6 +430,18 @@ const cell = row => {
     const level = row.level ? `${row.entry} to ${row.level} (${row.battles} battles)` : String(row.entry);
     return `${level}: ${row.chances.map(percent).join(', ')}`;
 };
+const HEAD = `# The levels for each starter
+
+<!-- Made by write.js (README.md). Do not edit by hand. -->
+
+What the simulation of the battles gave: at which level the lead comes to a checkpoint, to
+which level it trains first and in how many wild battles, and how often a try wins
+after that, per battle. The program tries a checkpoint three times. 40 players for each starter
+and game; nothing of it was played on a console. "Diamond" under *Their team*: the team of
+the remakes is not known, so it is the one of Diamond. A checkpoint that is not here needs
+no training and has no battle that counts.
+
+`;
 const lines = ['| Checkpoint | Who counts | Their team | Turtwig | Chimchar | Piplup |', '|---|---|---|---|---|---|'];
 for (const id of ids.filter(id => id >= '02.')){
     const rows = STARTERS.map(s => row_of(s, id));
@@ -443,4 +455,4 @@ const total = s => plan[s].rows.reduce((sum, row) => sum + (row.id < '02.' ? 0 :
 const total_palkia = s => plan[s].rows.reduce((sum, row) => sum + (row.id < '02.' || row_of(s, row.id, palkia) ? 0 : row.battles), 0) +
     palkia[s].rows.reduce((sum, row) => sum + row.battles, 0);
 lines.push(`| | Wild battles in all | | ${STARTERS.map(s => `${total(s)}; Palkia ${total_palkia(s)}`).join(' | ')} |`);
-process.stdout.write(lines.join('\n') + '\n');
+process.stdout.write(HEAD + lines.join('\n') + '\n');

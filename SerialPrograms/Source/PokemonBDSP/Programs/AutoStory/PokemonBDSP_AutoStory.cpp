@@ -218,7 +218,7 @@ std::set<std::string> rows_that_stop(const std::vector<PlanCheckpoint>& rows){
 
 std::string bdsp_rescue_goal(const StoryCheckpoint& checkpoint, const std::string& failure, uint16_t minutes){
     std::string goal = std::format(
-        "The program that plays the story of this game by itself (the AutoStory) is stuck in the part \"{}\". "
+        "The program that plays the story of this game by itself (the Auto Story) is stuck in the part \"{}\". "
         "The game is at the start of that part now. Play the part for it. These are its steps, in order:\n",
         checkpoint.title
     );
@@ -347,7 +347,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     ConsoleHandle& console = env.console;
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
     AIPlaysAll::PartCounts::tells_its_parts();
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)attempts - 1);
 
     const std::vector<PlanCheckpoint>& story = story_checkpoints();
     if (const std::string missing = RANGE.missing_checkpoint(); !missing.empty()){
@@ -390,7 +390,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
     }
 
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Brilliant Diamond and Shining Pearl: AutoStory", bdsp_story_badges());
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Brilliant Diamond and Shining Pearl: Auto Story", bdsp_story_badges());
 
     //  The checkpoint (in "story") whose start the save is at. None: this
     //  run started a new game, and that has not saved yet.
@@ -494,7 +494,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     try{
         if (!new_game){
             if (const std::optional<StoryFailure> failure = load_start(console, context, story[first])){
-                stop_with_error(console, context, std::format("AutoStory could not start {}: {}", story[first].id, *failure));
+                stop_with_error(console, context, std::format("Auto Story could not start {}: {}", story[first].id, *failure));
             }
         }
         executor.run_state() = BdspRunState{.pose = {}, .save_loaded = !new_game};
@@ -520,20 +520,20 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
                 //  The step matters more than that there was no way back.
                 what = failed_step + " (and there was no save to go back to)";
             }
-            env.log("AutoStory: " + what, COLOR_RED);
+            env.log("Auto Story: " + what, COLOR_RED);
 
             //  Only from a save right before it, and a step that failed.
             const bool can_rescue =
                 ai_rescue && save_at == failed && failure->event_index && !failure->failure.repeats &&
                 rescued.size() < RESCUE_COUNT && !rescued.contains(failed);
             if (!can_rescue){
-                stop_with_error(console, context, "AutoStory stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what);
             }
             rescued.insert(failed);
             stats.rescues++;
             AIPlaysAll::story_progress_note(std::format("Stuck in {}: the AI tries to get past it", story[failed].id));
             if (!reload()){
-                stop_with_error(console, context, "AutoStory stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what);
             }
             const AIPlaysAll::ClaudePlays::GameRescueResult rescue = AIPlaysAll::ClaudePlays::play_game_rescue(
                 env, context, AIPlaysAll::ClaudePlays::GameId::BRILLIANT_DIAMOND_SHINING_PEARL, GAME_LANGUAGE,
@@ -543,7 +543,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
             );
             if (!rescue.reached || rescue.actions == 0){
                 env.log(std::format("The AI did not get past {}: {}", story[failed].id, rescue.note), COLOR_RED);
-                stop_with_error(console, context, "AutoStory stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what);
             }
 
             //  The AI can be wrong, and a save in the wrong place would lose
@@ -560,7 +560,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
             once.save = [&](StoryBackend& backend, const EngineCheckpoint& passed){ return game.save(backend, passed); };
             if (const std::optional<CheckpointFailure> wrong = play(failed + 1, failed + 1, once)){
                 stop_with_error(console, context, std::format(
-                    "AutoStory stopped at {}. The AI said that it got past it, but then it stopped at {}. The save is still the one before {}.",
+                    "Auto Story stopped at {}. The AI said that it got past it, but then it stopped at {}. The save is still the one before {}.",
                     what, failure_for_people(*wrong, checkpoints[failed + 1 - first]), story[failed].id
                 ));
             }
@@ -575,7 +575,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         throw;
     }
 
-    env.log(std::format("AutoStory: done through {}.", story[last].id), COLOR_BLUE);
+    env.log(std::format("Auto Story: done through {}.", story[last].id), COLOR_BLUE);
     std::string message = not_saved.empty() ? story_end : not_saved;
     if (!not_saved.empty() && last + 1 < story.size()){
         //  The start checkpoint is still the one of the last save.
@@ -587,7 +587,7 @@ void BDSPAutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerCo
             "When it is done, play on until you can walk at the lake again, save, and start this program at 00.03.";
     }
     if (!message.empty()){
-        env.log("AutoStory: " + message, COLOR_ORANGE);
+        env.log("Auto Story: " + message, COLOR_ORANGE);
         console.overlay().add_log(message);
     }
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, message);

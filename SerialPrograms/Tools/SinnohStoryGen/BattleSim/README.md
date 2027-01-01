@@ -10,7 +10,8 @@ medicine that the program has. Made with it:
   program's tables;
 - `.../PokemonBDSP_AutoStoryTeamCases.h`, cases that hold the program's choices (which move,
   which one to forget, when to heal) to those of the simulation;
-- the levels and the amounts in [../Source/PlanTeam.h](../Source/PlanTeam.h).
+- the levels and the amounts in [../Source/PlanTeam.h](../Source/PlanTeam.h), and the table of
+  them for each starter: [levels.md](levels.md).
 
 ## What it needs
 
