@@ -6,9 +6,11 @@
  *  Two routes, and the programs do not see the difference:
  *
  *    WIFI    A 3DS with Luma3DS: the buttons over UDP to its InputRedirection,
- *            the picture from NTR-HR (AIPlaysAll_3DS.h). No board and no
- *            capture card, but only the 3DS's own games: neither of the two
- *            runs while the 3DS plays a game of the DS or the GBA.
+ *            the picture from NTR-HR (AIPlaysAll_3DS.h) or, on a 3DS or 2DS that
+ *            is not a New one, from ChirunoMod or HzMod (AIPlaysAll_3DSHzMod.h):
+ *            whichever answers. No board and no capture card, but only the 3DS's
+ *            own games: none of them runs while the 3DS plays a game of the DS or
+ *            the GBA.
  *    BOARD   A 3DS or a DS that was opened, with a control board on its buttons
  *            and a capture board on its screens, both on USB. No change to the
  *            software of the console, and it plays games of the DS and GBA too.
@@ -145,6 +147,13 @@ public:
     bool wait_newer(uint64_t count, int msec) const;
     QString error() const;
 
+    //  The lower screen does not come with this stream at all (HzMod).
+    virtual bool top_only() const{ return false; }
+    //  Before the game is reset: no pictures for "msec" from a stream that the 3DS
+    //  can freeze on while it starts a game (ChirunoMod on an older 3DS). Comes back
+    //  once the stream has stopped. It goes on by itself.
+    virtual void rest(int msec){ (void)msec; }
+
     //  What to look at when no picture comes, for a message.
     virtual std::string advice() const = 0;
     virtual std::string first_advice() const{ return advice(); }
@@ -153,6 +162,8 @@ protected:
     void begin();
     void set_error(const QString& error);
     void publish(bool top, const QImage& picture);
+    //  "when_ms": how old the picture is (clock_ms()), when it took a while to come.
+    void publish(bool top, const QImage& picture, int64_t when_ms);
     void publish(const QImage& top, const QImage& bottom);
 
 private:
@@ -164,8 +175,14 @@ private:
 
 //  What is said when the pictures stopped coming.
 std::string no_picture_text(const Stream& stream, const char* what);
-//  Waits for the first pictures of both screens, or throws.
-void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec);
+//  Waits for the first pictures of both screens, or throws. "top_is_enough": for a
+//  program that can do without the lower screen, when the stream never has it.
+void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec, bool top_is_enough = false);
+//  What to do about a stream with the top screen only.
+extern const char* const TOP_ONLY_ADVICE;
+
+//  How long the games get for a reset before the picture of an older 3DS goes on.
+constexpr int RESET_REST_MS = 5000;
 
 
 //  The address of the 3DS on the network, as it was given in the setup. (A
@@ -177,6 +194,10 @@ std::unique_ptr<Pad> open_wifi_pad(Logger& logger);
 //  The buttons through a control board. Opens the port (a UserSetupError says
 //  what to do when it cannot), and lets go of everything at the end.
 std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, const std::string& port);
+
+//  The picture over Wi-Fi, from the 3DS at "host": from ChirunoMod, HzMod or NTR-HR,
+//  whichever runs there.
+std::unique_ptr<Stream> make_wifi_stream(QString host, int quality, bool top_first);
 
 //  The picture of a window.
 std::unique_ptr<Stream> make_window_stream(std::string title, WindowLayout layout);
@@ -198,7 +219,7 @@ public:
     bool ds_game() const;
 
     std::unique_ptr<Pad> open_pad(Logger& logger, CancellableScope& scope) const;
-    //  "quality" and "top_first" are for NTR-HR.
+    //  "quality" is for the picture over Wi-Fi, and "top_first" for NTR-HR.
     std::unique_ptr<Stream> make_stream(Logger& logger, int quality, bool top_first) const;
 
 private:

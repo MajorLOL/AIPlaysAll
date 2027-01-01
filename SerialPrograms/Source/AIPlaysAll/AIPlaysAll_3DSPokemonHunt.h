@@ -68,6 +68,8 @@ public:
     //  without a gap, release() lets go. Throws when the program is stopped.
     virtual void keep(const PadState& state, int ms) = 0;
     virtual void release() = 0;
+    //  The game is going to be reset (Stream::rest()).
+    virtual void before_reset(){}
     virtual void wait(int ms) = 0;
     virtual int64_t now_ms() const = 0;
     virtual Shot latest() = 0;

@@ -11,7 +11,8 @@
  *  - The picture comes from NTR-HR (GPL-2.0, a separate project, a New 3DS
  *    recommended): a command over TCP to port 8000 of the 3DS starts the
  *    stream, and the 3DS sends both screens as JPEG to UDP port 8001 of the
- *    computer.
+ *    computer. Or from ChirunoMod or HzMod, for a 3DS or 2DS that is not a New
+ *    one (AIPlaysAll_3DSHzMod.h).
  *
  *  Both protocols are written here from what their open clients do
  *  (InputRedirectionClient-Qt, Snickerstream, Chokistream); no code of

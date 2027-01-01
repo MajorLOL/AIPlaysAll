@@ -301,8 +301,11 @@ public:
         if (m_stream.without_ms() >= NO_PICTURE_MS){
             throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, no_picture_text(m_stream, "both screens"));
         }
-        m_old_picture = old_picture_note(age_of(now.top_ms), age_of(now.bottom_ms));
-        m_new_picture = pictures_are_new(age_of(now.top_ms), age_of(now.bottom_ms));
+        //  (A lower screen that never comes is not an old one: the AI knows.)
+        const int64_t top_age = age_of(now.top_ms);
+        const int64_t bottom_age = lower_screen_missing() ? top_age : age_of(now.bottom_ms);
+        m_old_picture = old_picture_note(top_age, bottom_age);
+        m_new_picture = pictures_are_new(top_age, bottom_age);
         if (now.top.isNull() && now.bottom.isNull()){
             return false;
         }
@@ -314,6 +317,10 @@ public:
     //  it is old. Empty: it is new.
     const std::string& old_picture() const{
         return m_old_picture;
+    }
+    //  The program on the 3DS sends the top screen only.
+    bool lower_screen_missing() const{
+        return m_stream.top_only();
     }
     virtual bool picture_is_new() const override{
         return m_new_picture;
@@ -372,7 +379,11 @@ public:
         return m_any.instructions() +
             "\n\nThe pictures show both screens of the 3DS: the top screen above, the lower screen (a touch "
             "screen) below it, narrower, with black on both sides. Many 3DS games have their menus or a map on "
-            "the lower screen: use the tool \"touch\" for it.";
+            "the lower screen: use the tool \"touch\" for it." +
+            (m_console.lower_screen_missing()
+                ? " This time the lower screen cannot be shown: its half of the picture stays black, whatever is on it. It "
+                  "does work. Go by the top screen, and touch only where you know what is there."
+                : "");
     }
     virtual std::string screen() override{
         const std::string text = m_any.screen();
@@ -453,14 +464,16 @@ const std::string EXPERIMENTAL =
 
 //  On its own in the options, like BOARD_NEEDS: that way it can be translated.
 const char* const WIFI_NEEDS =
-    "<b>What it needs, over Wi-Fi:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
-    "at a few frames a second). For the buttons, turn on InputRedirection in the Rosalina menu (L, DOWN and "
-    "SELECT, then Miscellaneous options). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
-    "(GPL-2.0, a separate project), started with BootNTR Selector. Then the 3DS's address in the setup (Settings, "
-    "\"Open the setup\"). The 3DS and the computer on the same home network, and the firewall of this "
-    "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
-    "can take the stream. Games of the DS and the GBA cannot be played this way: Luma3DS and NTR-HR do not run next to "
-    "them.";
+    "<b>What it needs, over Wi-Fi:</b> a 3DS or 2DS with Luma3DS. For the buttons, turn on InputRedirection in the Rosalina "
+    "menu (L, DOWN and SELECT, then Miscellaneous options). For the picture, a program on the 3DS; AIPlaysAll finds out which "
+    "one runs. On a New 3DS or New 2DS: <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a>, started with BootNTR Selector. On "
+    "an older 3DS or 2DS: <a href=\"https://github.com/ChainSwordCS/ChirunoMod\">ChirunoMod</a>, with a few pictures a second; "
+    "HzMod works there too, but sends only the top screen. (All of these are separate projects.) "
+    "<a href=\"https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/3DS-TESTING.md#the-picture-of-the-3ds\">How to start it, "
+    "step by step</a>. Then the address of the 3DS in the setup (Settings, \"Open the setup\"). The 3DS and the computer on the "
+    "same home network; for NTR-HR the firewall of this computer has to let UDP port 8001 in (Windows asks the first time). "
+    "Close other 3DS viewers: only one program can take the picture. Games of the DS and the GBA cannot be played this way: "
+    "Luma3DS and these programs do not run next to them.";
 
 //  A screen as a small picture, to compare it with another.
 ScreenThumb thumb_of(const QImage& picture){
@@ -543,7 +556,7 @@ public:
             "it presses nothing: there HOME asks to close the game, and a DS has no HOME."
         )
         , QUALITY(
-            "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.",
+            "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures over Wi-Fi. Lower is quicker.",
             LockMode::LOCK_WHILE_RUNNING,
             75, 10, 100
         )
@@ -560,7 +573,7 @@ public:
         )
         , TEST_PICTURE(
             "<b>Test the picture:</b><br>Off: for who only wants Shiny RNG and Trainer ID RNG (Ultra Sun and Ultra Moon). Those need no "
-            "picture, and no NTR-HR.",
+            "picture: no NTR-HR and no ChirunoMod.",
             LockMode::LOCK_WHILE_RUNNING,
             true
         )
@@ -626,9 +639,17 @@ private:
         stream.start();
         QElapsedTimer timer;
         timer.start();
-        wait_for_pictures(scope, stream, 20000);
+        wait_for_pictures(scope, stream, 20000, true);
         const Pictures first = stream.latest();
-        report.say("The picture works: both screens came in " + std::to_string(timer.elapsed()) + " ms.", COLOR_BLUE);
+        const bool top_only = stream.top_only();
+        report.say(
+            std::string("The picture works: ") + (top_only ? "the top screen" : "both screens") + " came in " +
+            std::to_string(timer.elapsed()) + " ms.",
+            COLOR_BLUE
+        );
+        if (top_only){
+            report.say(std::string("The shiny hunts need the lower screen too. ") + TOP_ONLY_ADVICE, COLOR_ORANGE);
+        }
 
         //  How many pictures come, and how much the screens move by themselves.
         const ScreenThumb first_top = thumb_of(first.top);
@@ -666,8 +687,8 @@ private:
         env.log("Pressing HOME, and HOME again to go back...");
         bool home_came = false;
         bool back_came = false;
-        const Pictures home = press_home(scope, pad, stream, home_came);
-        const Pictures back = press_home(scope, pad, stream, back_came);
+        const Pictures home = press_home(scope, pad, stream, top_only, home_came);
+        const Pictures back = press_home(scope, pad, stream, top_only, back_came);
         stream.stop();
 
         const ScreenThumb top = thumb_of(before.top);
@@ -678,11 +699,10 @@ private:
             ? ButtonTest::UNSURE
             : std::max(
                 button_test(top_moved, top_changed, thumb_difference(top, thumb_of(back.top))),
-                button_test(bottom_moved, bottom_changed, thumb_difference(bottom, thumb_of(back.bottom)))
+                top_only ? ButtonTest::NOTHING : button_test(bottom_moved, bottom_changed, thumb_difference(bottom, thumb_of(back.bottom)))
             );
-        const std::string changed =
-            "after HOME " + percent_text(top_changed) + " of the top screen and " + percent_text(bottom_changed) +
-            " of the lower screen were different";
+        const std::string changed = "after HOME " + percent_text(top_changed) + " of the top screen" +
+            (top_only ? std::string(" was") : " and " + percent_text(bottom_changed) + " of the lower screen were") + " different";
         const std::string redirection = LINK.route() == LinkOption::Route::BOARD
             ? "The port and the kind of control board in the options have to be those of the board in the 3DS"
             : "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Miscellaneous options), and it can be "
@@ -690,7 +710,7 @@ private:
         switch (test){
         case ButtonTest::WORKS:
             report.say(
-                "The 3DS works: both screens come in, and HOME opened another screen and went back (" + changed + "). "
+                std::string("The 3DS works: ") + (top_only ? "the top screen comes" : "both screens come") + " in, and HOME opened another screen and went back (" + changed + "). "
                 "The other buttons, the circle pad and the touch were not tried; they go the same way. "
                 "AI Plays (Nintendo 2DS/3DS) can play now.",
                 COLOR_GREEN
@@ -711,7 +731,7 @@ private:
         }
         throw OperationFailedException(
             ErrorReportMode::NO_ERROR_REPORT,
-            "The picture works, but the buttons do not seem to arrive: HOME changed nothing on the two screens. " + redirection +
+            "The picture works, but the buttons do not seem to arrive: HOME changed nothing on the screen. " + redirection +
             ". (Was the 3DS on its HOME menu with no game open, or in a game that refuses HOME at that moment? Then this "
             "says nothing: open a game and run it again.)"
         );
@@ -719,14 +739,14 @@ private:
 
     //  Presses HOME and gives the screens four seconds to change. "came": a
     //  picture came after the press.
-    static Pictures press_home(CancellableScope& scope, Pad& pad, const Stream& stream, bool& came){
+    static Pictures press_home(CancellableScope& scope, Pad& pad, const Stream& stream, bool top_only, bool& came){
         PadState state;
         state.buttons = {"HOME"};
         pad.hold(scope, state, std::chrono::milliseconds(200));
         const int64_t pressed = clock_ms();
         scope.wait_for(std::chrono::seconds(4));
         const Pictures now = stream.latest();
-        came = now.top_ms > pressed && now.bottom_ms > pressed;
+        came = now.top_ms > pressed && (top_only || now.bottom_ms > pressed);
         return now;
     }
     void save(ProgramEnvironment& env, const Pictures& pictures, const std::string& what) const{
@@ -870,7 +890,7 @@ public:
             0.50, 0, 1000
         )
         , QUALITY(
-            "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.",
+            "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures over Wi-Fi. Lower is quicker.",
             LockMode::LOCK_WHILE_RUNNING,
             75, 10, 100
         )
@@ -982,7 +1002,10 @@ public:
         Stream& stream = *link_stream;
         stream.start();
         try{
-            wait_for_pictures(scope, stream, 20000);
+            wait_for_pictures(scope, stream, 20000, true);
+            if (stream.top_only()){
+                env.log(std::string("The AI sees only the top screen. ") + TOP_ONLY_ADVICE, COLOR_ORANGE);
+            }
             ThreeDSConsole console(scope, pad, stream, text_language);
             //  Measured on this setup first, when asked (a menu that DOWN and UP
             //  move in on the screen).
@@ -1387,12 +1410,13 @@ private:
     //  screen has to go: else the buttons do not arrive, and the same battle
     //  would be "judged" again and again.
     static void reset_game(
-        ProgramEnvironment& env, CancellableScope& scope, Pad& pad, const Stream& stream, const ScreenThumb& menu, int title_ms
+        ProgramEnvironment& env, CancellableScope& scope, Pad& pad, Stream& stream, const ScreenThumb& menu, int title_ms
     ){
         for (int attempt = 0;; attempt++){
             bool paused = false;
             const Pictures before = new_picture(env, scope, stream, -1, paused);
             bool gone = !menu.valid() || !same_screen(thumb_of(before.bottom), menu);
+            stream.rest(RESET_REST_MS);
             press(pad, scope, {"L", "R", "START", "SELECT"}, 600, 0);
             const int64_t released = clock_ms();
             while (clock_ms() - released < title_ms){

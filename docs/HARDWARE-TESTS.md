@@ -364,9 +364,9 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 - [ ] **3.21 Balatro** (Switch). Do: AI Plays for a few hands with jokers. Expect: the score that `score_hand` gives is the game's own. Send the ones that differ.
 - [ ] **3.22 Nintendo DS games in an emulator** (Windows, melonDS or DeSmuME, your own game). Do: follow the steps on the page of AI Plays, run *Set the Emulator's Buttons*, then AI Plays with a goal that needs the touch screen. Expect: the two frames on the video fit the two screens, a touch lands where the AI aims, and the mouse comes back to where it was. Say which emulator and version, and whether Windows scales your screen.
 
-## 4. Nintendo 3DS and DS (Luma3DS with InputRedirection and NTR-HR, or boards built in)
+## 4. Nintendo 3DS and DS (Luma3DS with InputRedirection and a program that sends the picture, or boards built in)
 
-New here? [3DS-TESTING.md](3DS-TESTING.md) goes through 4.7, 4.8 and 4.9 step by step. Those need no NTR-HR.
+New here? [3DS-TESTING.md](3DS-TESTING.md) goes through 4.7, 4.8 and 4.9 step by step. Those need no picture.
 
 - [ ] **4.1 Connect the 3DS.** Do: run *Connect the 3DS* with the 3DS's address. Expect: a picture of both screens saved, the HOME menu opens and goes away again (have a game open), and the log says *The 3DS works*.
 - [ ] **4.2 Touch screen.** Do: run 3DS *AI Plays* with a goal that needs a touch (for example, open the map in Ultra Sun). Expect: the touch lands where the AI aimed on the lower screen.
@@ -379,6 +379,8 @@ New here? [3DS-TESTING.md](3DS-TESTING.md) goes through 4.7, 4.8 and 4.9 step by
 - [ ] **4.7 Connect the 3DS, the debugger of Luma3DS** (experimental; a 3DS with Luma3DS, Ultra Sun or Ultra Moon 1.2 best). Do: open the game, load a save, turn on *Start InputRedirection* and *Enable debugger* in the Rosalina menu, and run *Connect the 3DS* with *Test the picture* off. Expect: the log says that the memory is as expected, how many blink and that the buttons arrive. Send the file `3DS-report-...txt` from the folder *3DS* of the user files, also when it fails.
 - [ ] **4.8 Ultra Sun and Ultra Moon, Shiny RNG** (experimental; after 4.7). Do: save right in front of an Ultra Beast or a legendary, load the save, and run it with the right *Shiny Charm*. Expect: the log names a shiny with its nature and IVs and the time until it; after a few resets at the most the program stops at that Pokémon. Send the log, how many resets it took, and whether the Pokémon was the one it named.
 - [ ] **4.9 Ultra Sun and Ultra Moon, Trainer ID RNG** (experimental; after 4.7; **needs a new game**). Do: stand on the keyboard for the name, and run it with `**7***`. Expect: a round (a letter, the key for done, B) goes well each time, the program stops and says that the ID is next, and after your name it says which ID you got. Send the log: how many places further the ID came from is what nobody knows yet.
+- [ ] **4.10 The picture of an older 3DS or 2DS** (experimental; not a New 3DS or New 2DS). Do: start ChirunoMod as in [The picture of the 3DS](3DS-TESTING.md#the-picture-of-the-3ds), open a game, and run *Connect the 3DS*. Then the same with HzMod, if you have it. Expect: with ChirunoMod a picture of both screens, in the right colors and with no half pictures; with HzMod the top screen only, and the log says so. Send the log, the saved pictures, how many pictures a second it says, and which 3DS or 2DS you have.
+- [ ] **4.11 A shiny hunt on an older 3DS or 2DS** (experimental; after 4.10 with ChirunoMod). Do: run 4.3 for ten resets. Expect: the picture stops for a few seconds at each reset and comes back by itself. Watch whether the 3DS restarts or freezes at a reset. Send the log.
 
 ## 5. Phone on this computer's USB
 

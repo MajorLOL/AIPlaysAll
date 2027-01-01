@@ -31,6 +31,7 @@
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_WindowPicture.h"
 #include "AIPlaysAll_WindowVideo.h"
+#include "AIPlaysAll_3DSHzMod.h"
 #include "AIPlaysAll_3DSLink.h"
 
 namespace PokemonAutomation{
@@ -265,9 +266,12 @@ void Stream::set_error(const QString& error){
     m_error = error;
 }
 void Stream::publish(bool top, const QImage& picture){
+    publish(top, picture, clock_ms());
+}
+void Stream::publish(bool top, const QImage& picture, int64_t when_ms){
     std::lock_guard<std::mutex> lg(m_lock);
     (top ? m_pictures.top : m_pictures.bottom) = picture;
-    (top ? m_pictures.top_ms : m_pictures.bottom_ms) = clock_ms();
+    (top ? m_pictures.top_ms : m_pictures.bottom_ms) = when_ms;
     m_pictures.count++;
     m_error.clear();
 }
@@ -286,13 +290,27 @@ std::string no_picture_text(const Stream& stream, const char* what){
     return "No new picture of " + std::string(what) + " came from the console for " + std::to_string(NO_PICTURE_MS / 1000) +
         " seconds" + (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") + ". " + stream.advice();
 }
-void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec){
+const char* const TOP_ONLY_ADVICE =
+    "HzMod sends only the top screen of the 3DS. ChirunoMod, what HzMod became, sends both, also on a 3DS or 2DS that is not "
+    "a New one: install that, and start it instead of HzMod. How: "
+    "https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/3DS-TESTING.md#the-picture-of-the-3ds";
+
+void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec, bool top_is_enough){
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < msec){
         const Pictures now = stream.latest();
         if (!now.top.isNull() && !now.bottom.isNull()){
             return;
+        }
+        if (!now.top.isNull() && stream.top_only()){
+            if (top_is_enough){
+                return;
+            }
+            throw OperationFailedException(
+                ErrorReportMode::NO_ERROR_REPORT,
+                std::string("This program needs the lower screen of the 3DS too. ") + TOP_ONLY_ADVICE
+            );
         }
         scope.wait_for(std::chrono::milliseconds(50));
     }
@@ -330,17 +348,18 @@ private:
 };
 
 
-//  NTR's stream: the command that starts it, and the pictures of both
-//  screens as they come, on a thread of its own.
-class NtrStream : public Stream{
+//  The stream over Wi-Fi: of ChirunoMod, HzMod or NTR-HR, whichever runs on the
+//  3DS, on a thread of its own. What it finds first is used, and after a while
+//  without pictures it looks again.
+class WifiStream : public Stream{
 public:
-    NtrStream(QString host, int quality, bool top_first)
+    WifiStream(QString host, int quality, bool top_first)
         : m_host(std::move(host))
         , m_quality(quality)
         , m_top_first(top_first)
     {}
-    ~NtrStream(){
-        NtrStream::stop();
+    ~WifiStream(){
+        WifiStream::stop();
     }
 
     virtual void start() override{
@@ -354,25 +373,169 @@ public:
             m_thread.join();
         }
     }
+    virtual bool top_only() const override{
+        //  (The first builds of HzMod sent both screens. So it is known after a
+        //  few pictures, and not at the first one.)
+        return m_source == Source::HZMOD && m_hz_tops >= 6 && !m_hz_bottom;
+    }
+    virtual void rest(int msec) override{
+        if (m_source != Source::HZMOD && m_source != Source::CHIRUNOMOD){
+            return;
+        }
+        m_rest_until = clock_ms() + msec;
+        for (int c = 0; c < 200 && m_hz_open; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+    }
+
     virtual std::string advice() const override{
-        return
-            "Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi? (A 3DS freezes when its Wi-Fi "
-            "drops while InputRedirection is on: hold POWER to turn it off.)";
+        const std::string freeze =
+            " (A 3DS freezes when its Wi-Fi drops while InputRedirection is on: hold POWER to turn it off.)";
+        if (m_source == Source::HZMOD || m_source == Source::CHIRUNOMOD){
+            return
+                "Is the 3DS awake and on the Wi-Fi, and does ChirunoMod still run on it? A 3DS or 2DS that is not a New one "
+                "also restarts when a big game opens or closes: then start ChirunoMod and turn on InputRedirection again." + freeze;
+        }
+        return "Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi?" + freeze;
     }
     virtual std::string first_advice() const override{
+        if (m_source == Source::NTR){
+            return
+                "NTR-HR answers, but its pictures do not arrive: does the firewall of this computer let UDP port 8001 in, and is no "
+                "other 3DS viewer open?";
+        }
         return
-            "Is NTR-HR started on the 3DS (BootNTR Selector), is the address right, and does the firewall of this "
-            "computer let UDP port 8001 in?";
+            "Does a program for the picture run on the 3DS (ChirunoMod on a 3DS or 2DS that is not a New one, NTR-HR on a New 3DS "
+            "or New 2DS), is the 3DS awake and on the same network, and is the address right?";
     }
 
 private:
-    //  Sends the command that starts the stream. The TCP connection stays
+    enum class Source{ NONE, NTR, HZMOD, CHIRUNOMOD };
+
+    void pause(int64_t msec) const{
+        const int64_t end = clock_ms() + msec;
+        while (!m_stop && clock_ms() < end){
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+    }
+    bool resting() const{
+        return clock_ms() < m_rest_until;
+    }
+
+    void run(){
+        HzKind kind = HzKind::HZMOD;
+        while (!m_stop){
+            if (resting()){
+                pause(20);
+                continue;
+            }
+            QTcpSocket socket;
+            socket.connectToHost(m_host, (quint16)HZMOD_PORT);
+            if (socket.waitForConnected(2500)){
+                if (resting()){
+                    socket.abort();
+                    continue;
+                }
+                if (!run_hz(socket, kind) && !resting()){
+                    //  A command that it does not know closes the connection: it
+                    //  is the other one of the two.
+                    kind = kind == HzKind::HZMOD ? HzKind::CHIRUNOMOD : HzKind::HZMOD;
+                }
+                //  (It takes one connection at a time, and needs a moment to be
+                //  ready for the next one.)
+                pause(700);
+                continue;
+            }
+            const QString hz_error = socket.errorString();
+            socket.abort();
+            if (m_stop){
+                return;
+            }
+            QTcpSocket control;
+            if (open_control(control, 2500)){
+                run_ntr(control);
+            }else{
+                set_error(
+                    "nothing for the picture answers at " + m_host + ": not ChirunoMod or HzMod (port " + QString::number(HZMOD_PORT) + ": " +
+                    hz_error + "), and not NTR-HR (port " + QString::number(NTR_PORT) + ": " + control.errorString() + ")"
+                );
+            }
+            pause(700);
+        }
+    }
+
+    //  HzMod or ChirunoMod, until the connection ends. False: no picture came.
+    bool run_hz(QTcpSocket& socket, HzKind kind){
+        const Source source = kind == HzKind::HZMOD ? Source::HZMOD : Source::CHIRUNOMOD;
+        m_hz_open = true;
+        socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
+        (void)socket.write(hz_start(kind, m_quality));
+        (void)socket.waitForBytesWritten(2000);
+
+        bool came = false;
+        HzScreens screens(kind);
+        QByteArray buffer;
+        QElapsedTimer silent;
+        silent.start();
+        while (!m_stop && !resting()){
+            if (socket.bytesAvailable() == 0 && !socket.waitForReadyRead(50)){
+                if (socket.state() != QAbstractSocket::ConnectedState){
+                    break;
+                }
+                if (silent.elapsed() > (came ? 10000 : 5000)){
+                    break;
+                }
+                continue;
+            }
+            buffer += socket.readAll();
+            (void)silent.restart();
+            HzPacket packet;
+            HzRead read = HzRead::PACKET;
+            while ((read = take_hz_packet(kind, buffer, packet)) == HzRead::PACKET){
+                bool top = false;
+                QImage picture;
+                int64_t since_ms = 0;
+                if (screens.add(packet, clock_ms(), top, picture, since_ms)){
+                    came = true;
+                    m_source = source;
+                    if (top){
+                        m_hz_tops++;
+                    }else{
+                        m_hz_bottom = true;
+                    }
+                    publish(top, picture, since_ms);
+                }
+            }
+            if (read == HzRead::NONSENSE){
+                break;
+            }
+        }
+        if (!m_stop && !resting()){
+            set_error(
+                came
+                    ? "the connection with the program for the picture on the 3DS ended"
+                    : "something answers on port " + QString::number(HZMOD_PORT) + " of the 3DS, but no picture came from it"
+            );
+        }
+        if (socket.state() == QAbstractSocket::ConnectedState){
+            (void)socket.write(hz_goodbye(kind));
+            (void)socket.waitForBytesWritten(300);
+            socket.disconnectFromHost();
+            if (socket.state() != QAbstractSocket::UnconnectedState){
+                (void)socket.waitForDisconnected(300);
+            }
+        }
+        socket.abort();
+        m_hz_open = false;
+        return came;
+    }
+
+    //  NTR: sends the command that starts the stream. The TCP connection stays
     //  open, for the heartbeat.
     bool open_control(QTcpSocket& control, int msec){
         control.abort();
         control.connectToHost(m_host, (quint16)NTR_PORT);
         if (!control.waitForConnected(msec)){
-            set_error("NTR does not answer at " + m_host + ":" + QString::number(NTR_PORT) + " (" + control.errorString() + ")");
             return false;
         }
         const QByteArray start = ntr_start_packet(m_top_first, 5, m_quality, 105);
@@ -381,15 +544,14 @@ private:
         return true;
     }
 
-    void run(){
+    //  The pictures of NTR, until it does not answer any more.
+    void run_ntr(QTcpSocket& control){
         QUdpSocket video;
         if (!video.bind(QHostAddress::AnyIPv4, (quint16)STREAM_PORT)){
             set_error("UDP port " + QString::number(STREAM_PORT) + " of this computer is taken (" + video.errorString() + "): close other 3DS viewers");
             return;
         }
-        //  (No answer: asked again below, as when the pictures stop.)
-        QTcpSocket control;
-        (void)open_control(control, 5000);
+        m_source = Source::NTR;
         FrameAssembler assembler;
         QElapsedTimer since_picture;
         since_picture.start();
@@ -420,7 +582,10 @@ private:
             //  only then, and one that was started again has to be asked).
             if (ask_stream_again(since_picture.elapsed(), since_try.elapsed(), tries)){
                 tries++;
-                (void)open_control(control, 2000);
+                if (!open_control(control, 2000)){
+                    set_error("NTR does not answer at " + m_host + ":" + QString::number(NTR_PORT) + " (" + control.errorString() + ")");
+                    return;
+                }
                 (void)since_try.restart();
             }
             //  The heartbeat, every two seconds; its answer is NTR's log.
@@ -437,6 +602,12 @@ private:
     const QString m_host;
     const int m_quality;
     const bool m_top_first;
+    std::atomic<Source> m_source{Source::NONE};
+    //  (HzMod, ChirunoMod)
+    std::atomic<bool> m_hz_open{false};
+    std::atomic<int> m_hz_tops{0};
+    std::atomic<bool> m_hz_bottom{false};
+    std::atomic<int64_t> m_rest_until{0};
     std::atomic<bool> m_stop{false};
     std::thread m_thread;
 };
@@ -648,6 +819,9 @@ std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, cons
     }
     return std::make_unique<BoardPad>(logger, board, find_typed_port(logger, port));
 }
+std::unique_ptr<Stream> make_wifi_stream(QString host, int quality, bool top_first){
+    return std::make_unique<WifiStream>(std::move(host), quality, top_first);
+}
 std::unique_ptr<Stream> make_window_stream(std::string title, WindowLayout layout){
     return std::make_unique<WindowStream>(std::move(title), layout);
 }
@@ -664,7 +838,7 @@ LinkOption::LinkOption(bool ds_only)
     , ROUTE(
         "<b>How the console is connected:</b>",
         {
-            {Route::WIFI,   "wifi",     "Over Wi-Fi: a 3DS with Luma3DS and NTR-HR"},
+            {Route::WIFI,   "wifi",     "Over Wi-Fi: a 3DS or 2DS with Luma3DS"},
             {Route::BOARD,  "board",    "With USB: a 3DS or DS with a control board and a capture board built in"},
         },
         LockMode::LOCK_WHILE_RUNNING,
@@ -743,7 +917,7 @@ std::unique_ptr<Pad> LinkOption::open_pad(Logger& logger, CancellableScope& scop
 }
 std::unique_ptr<Stream> LinkOption::make_stream(Logger& logger, int quality, bool top_first) const{
     if (route() == Route::WIFI){
-        return std::make_unique<NtrStream>(wifi_host(logger), quality, top_first);
+        return make_wifi_stream(wifi_host(logger), quality, top_first);
     }
     return make_window_stream(WINDOW, LAYOUT);
 }
@@ -900,12 +1074,61 @@ public:
     }
 };
 
+class Test_ThreeDSLink_Wifi : public UnitTest{
+public:
+    Test_ThreeDSLink_Wifi()
+        : UnitTest("AIPlaysAll::ThreeDS - the stream finds HzMod and ChirunoMod by itself")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
+        std::string failures;
+        const auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        for (HzKind kind : {HzKind::CHIRUNOMOD, HzKind::HZMOD}){
+            const bool hzmod = kind == HzKind::HZMOD;
+            const std::string name = hzmod ? "HzMod: " : "ChirunoMod: ";
+            MadeUpHzMod console(kind);
+            if (!console.listening()){
+                //  Another program on this computer has the port.
+                return true;
+            }
+            const std::unique_ptr<Stream> stream = make_wifi_stream("127.0.0.1", 75, true);
+            stream->start();
+            try{
+                wait_for_pictures(scope, *stream, 20000, true);
+                check(stream->top_only() == hzmod, name + "the screens that it sends");
+                check(stream->latest().bottom.isNull() == hzmod, name + "the lower screen");
+                check(hzmod || console.connections() == 2, name + "the second command was the right one");
+                wait_for_pictures(scope, *stream, 20000);
+                check(!hzmod, name + "both screens are asked for, and only one comes");
+            }catch (OperationFailedException& e){
+                check(hzmod && e.message().find("ChirunoMod") != std::string::npos, name + e.message());
+            }
+
+            //  The reset of a game: the stream stops first, and comes back by itself.
+            stream->rest(1000);
+            const uint64_t before = stream->latest().count;
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            check(stream->latest().count == before, name + "no pictures during a reset");
+            check(stream->wait_newer(before, 10000), name + "the pictures come back after a reset");
+            stream->stop();
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
 }
 
 
 void add_tests_ThreeDSLink(UnitTestDatabase& database){
     database.add<Test_ThreeDSLink_Boards>();
     database.add<Test_ThreeDSLink_Window>();
+    database.add<Test_ThreeDSLink_Wifi>();
 }
 
 

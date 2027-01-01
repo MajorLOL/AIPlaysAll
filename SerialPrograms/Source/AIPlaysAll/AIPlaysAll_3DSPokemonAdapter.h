@@ -8,7 +8,7 @@
  *
  *  Pad needs:     void send(const PadState&); void release();
  *  Stream needs:  latest() with top, bottom (QImage), top_ms, bottom_ms on the
- *                 clock of "clock_ms"; error() (QString); stop().
+ *                 clock of "clock_ms"; error() (QString); rest(ms); stop().
  *
  */
 
@@ -22,6 +22,7 @@
 #include <string>
 #include <utility>
 #include "Common/Cpp/CancellableScope.h"
+#include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DSPokemonHunt.h"
 
 namespace PokemonAutomation{
@@ -58,6 +59,9 @@ public:
     }
     virtual void release() override{
         m_pad->release();
+    }
+    virtual void before_reset() override{
+        m_stream->rest(RESET_REST_MS);
     }
     virtual void wait(int ms) override{
         m_scope.wait_for(std::chrono::milliseconds(ms));
