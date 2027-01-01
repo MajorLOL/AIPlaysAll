@@ -1033,8 +1033,9 @@ public:
     //  ---- the test log: one zip with the debug report, the error pictures
     //  and videos of the run and the end of the log (AIPlaysAll_TestLog.h)
     //  Not made yet for this error (once per error and run).
+    //  Not when the phone waits for a person: there is nothing to look into.
     bool test_log_due(const QString& error) const{
-        return !error.isEmpty() && error != m_test_log_error;
+        return !error.isEmpty() && error != m_test_log_error && !phone_waits_for_person(error);
     }
     //  Makes it in the folder Debug and, when "show", Explorer shows it there.
     //  "since": the start of the run (ms since the epoch); 0: the start of the
@@ -6200,6 +6201,8 @@ std::atomic<bool> g_window_on_screen{true};
 //  The test of the interface: the capture card that "is not connected"
 //  (LiveInput::missing_card()), as its made-up cards never come or go.
 QString g_test_missing_card;
+//  The phone that "does not let this computer in" (LiveInput::phone_missing()).
+bool g_test_no_phone = false;
 //  The board that "came loose" (ProgramsPage::board_away()).
 QString g_test_lost_board;
 //  And how far (ms) it is ahead of the clock, for a restart that waits.
@@ -6389,6 +6392,11 @@ public:
     //  The picture is that of a phone (a tall one: the page fits it in, it does not cut it).
     bool phone() const{
         return m_phone_mode;
+    }
+    //  And it gives no picture: it is not there, or it does not let this
+    //  computer in (yet). Also right while the window is not on the screen.
+    bool phone_missing() const{
+        return m_phone_mode && (m_synthetic ? g_test_no_phone : !live());
     }
     //  The console needs no capture card.
     bool no_card() const{
@@ -8862,6 +8870,13 @@ protected:
             m_restart_at_msec = restart_clock() + CARD_BACK_WAIT_MS;
             m_restart_program = m_run_program;
         }
+        if (m_restart_at_msec == 0 && m_by_itself && m_input.phone_missing() && phone_waits_for_person(error)){
+            //  The same for a phone that does not let this computer in yet
+            //  (after a restart of the computer it asks again).
+            m_restart_on_phone = true;
+            m_restart_at_msec = restart_clock() + CARD_BACK_WAIT_MS;
+            m_restart_program = m_run_program;
+        }
         if (!error.isEmpty()){
             //  A card over the picture that stays until it is closed or the
             //  next start (a toast went by unread), with what to do.
@@ -8870,6 +8885,9 @@ protected:
             //  again by itself: nobody may be there, and a stream may be on).
             if (m_not_started){
                 //  It did not play: there is nothing to look into.
+            }else if (phone_waits_for_person(error)){
+                //  Nor here. (A message that waits for the test log goes without.)
+                Discord::story_stop_test_log(QString());
             }else if (canvas.test_log_due(error)){
                 save_test_log(canvas, error, m_restart_at_msec == 0);
             }else{
@@ -8881,7 +8899,7 @@ protected:
     //  The restart that waits is not done (the card was closed, another
     //  program was picked or started).
     void cancel_auto_restart(){
-        if (m_restart_at_msec != 0 && !m_restart_on_card){
+        if (m_restart_at_msec != 0 && !m_restart_on_card && !m_restart_on_phone){
             if (m_resume_card){
                 resume_cancelled();
             }else{
@@ -8890,6 +8908,7 @@ protected:
         }
         m_resume_card = false;
         m_restart_on_card = false;
+        m_restart_on_phone = false;
         m_restart_at_msec = 0;
         m_restart_program.clear();
         m_restart_why.clear();
@@ -8911,6 +8930,10 @@ protected:
             m_restart_at_msec = now + CARD_BACK_WAIT_MS;
             return;
         }
+        if (m_restart_on_phone && m_input.phone_missing()){
+            m_restart_at_msec = now + CARD_BACK_WAIT_MS;
+            return;
+        }
         if (m_restart_board_away){
             m_restart_at_msec = std::max(m_restart_at_msec, now + BOARD_BACK_WAIT_MS);
             return;
@@ -8923,6 +8946,15 @@ protected:
             m_restart_on_card = false;
             global_logger_tagged().log(
                 "Starting " + m_restart_program.toStdString() + " again by itself: the capture card of this installation is connected again.",
+                COLOR_BLUE
+            );
+            start(canvas, false);
+            return;
+        }
+        if (m_restart_on_phone){
+            m_restart_on_phone = false;
+            global_logger_tagged().log(
+                "Starting " + m_restart_program.toStdString() + " again by itself: the phone lets this computer in now.",
                 COLOR_BLUE
             );
             start(canvas, false);
@@ -11753,6 +11785,9 @@ public:
         if (error.contains(missing_card_advice())){
             return missing_card_advice();
         }
+        if (phone_waits_for_person(error)){
+            return phone_permission_advice() + " " + T("Then press Start again.");
+        }
         const QString e = error.toLower();
         const QString no_buttons = no_buttons_advice(error);
         if (!no_buttons.isEmpty()){
@@ -11811,20 +11846,33 @@ public:
         return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.");
     }
 protected:
+    //  The phone did not let this computer in: the card asks to look at the
+    //  phone. Not an error, so nothing to copy or to report.
+    bool phone_card() const{
+        return !m_resume_card && phone_waits_for_person(m_error_card);
+    }
+    //  When it starts again by itself, for a card that waits for the phone.
+    QString phone_restart_text(qint64 left) const{
+        return m_input.phone_missing()
+            ? T("Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.")
+            : T("The phone is there. Starts by itself in %1 s. Close this message to prevent it.").arg(left);
+    }
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
         const QRectF card = m_video_rect.united(m_checks_rect);
         //  Blue for a start again after a crash or a restart of the computer
         //  (AIPlaysAll_Resume.h): nothing went wrong in the game.
-        const QColor edge = m_resume_card ? QColor(120, 190, 255) : ERROR_RED;
+        const bool phone = phone_card();
+        const QColor edge = m_resume_card || phone ? QColor(120, 190, 255) : ERROR_RED;
         panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.97 * a), with_alpha(edge, 0.9 * a), 2.0);
         const double x = card.left() + 28;
         const double w = card.width() - 56;
         double y = card.top() + 26;
-        draw_text(painter, m_resume_card ? T("Going on where it was") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
+        draw_text(painter, m_resume_card ? T("Going on where it was") : phone ? T("Look at your phone") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
         y += 42;
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
-        const QString error = no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
+        const QString error = phone ? QString(m_error_card).remove(phone_permission_advice()).trimmed()
+            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
             ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
             : m_error_card.simplified().section(". ", 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
@@ -11841,7 +11889,8 @@ protected:
         if (m_restart_at_msec != 0){
             //  It starts again by itself (AIPlaysAll_AutoRestart.h).
             const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
-            const QString restart = m_restart_on_card && m_input.card_missing()
+            const QString restart = m_restart_on_phone ? phone_restart_text(left)
+                : m_restart_on_card && m_input.card_missing()
                 ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
                 : m_restart_board_away
                 ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
@@ -11857,6 +11906,7 @@ protected:
         const QString advice = m_resume_card
             ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
             : m_restart_on_card ? QString()     //  (What it waits for is said above.)
+            : m_restart_on_phone ? phone_permission_advice()
             : m_restart_at_msec != 0 && !board_lost_advice(m_error_card).isEmpty()
             ? board_lost_advice(m_error_card, true)
             : error_advice(m_error_card);
@@ -11882,6 +11932,10 @@ protected:
             y += line_height;
         }
         const double by = card.bottom() - 74;
+        if (phone){
+            draw_button(canvas, painter, "errcard:close", T("Close"), x - 4, by, ButtonKind::PRIMARY, a);
+            return;
+        }
         const QString copy = T("Copy for AI");
         const double copy_w = button_width(copy, ButtonKind::PRIMARY);
         draw_button(canvas, painter, "errcard:copy", copy, x - 4, by, ButtonKind::PRIMARY, a);
@@ -11972,6 +12026,8 @@ protected:
     //  that is back.
     static constexpr qint64 CARD_BACK_WAIT_MS = 10000;
     bool m_restart_on_card = false;
+    //  The same for the phone that does not let this computer in yet.
+    bool m_restart_on_phone = false;
     qint64 m_restart_at_msec = 0;
     QString m_restart_program;
     QString m_restart_why;
@@ -14782,7 +14838,7 @@ public:
             ChipKind state_kind = busy ? ChipKind::ORANGE_FILL : ChipKind::RING;
             if (!busy && !canvas.app_error().isEmpty()){
                 //  It stopped with an error: that, instead of "Ready".
-                text = QFontMetricsF(ui_font(21, 600)).elidedText(
+                text = phone_waits_for_person(canvas.app_error()) ? T("Look at your phone") : QFontMetricsF(ui_font(21, 600)).elidedText(
                     T("Stopped with an error: %1").arg(canvas.app_error()), Qt::ElideRight, 760
                 );
                 state_kind = ChipKind::ORANGE_RING;
@@ -20864,6 +20920,159 @@ void test_other_consoles(Checker& checker, const QString& folder, const SetupReq
     checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
 }
 
+//  The phone does not let this computer in (after a restart of the computer it
+//  asks for permission again): the page says to look at the phone, without an
+//  error and a test log. What started by itself goes on when the phone is there.
+void test_phone_permission(Checker& checker, const QString& folder, const SetupRequest& given, bool new_look){
+    const QString name = new_look ? "phone-permission" : "setup-64j-phone-permission";
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    int started = 0;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        screen->host(label, game, screen->request().games[(size_t)game].name, program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = [&]{ started++; };
+    actions.stop_program = []{};
+    TestLog log;
+    SetupRequest request = given;
+    request.console_code = "mobile";
+    request.log_poll = log.source();
+    int go = -1;
+    for (size_t c = 0; c < request.games.size(); c++){
+        const QStringList& consoles = request.games[c].consoles;
+        if (consoles.contains("mobile") && request.games[c].name.contains("GO")){
+            go = (int)c;
+        }
+    }
+    checker.check(go >= 0, "Pokemon GO is one of the games");
+    if (go < 0){
+        return;
+    }
+    const QString before = current_language_code();
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(new_look);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.pick_program(go, "Auto play");
+    canvas.wait(2.0);
+    checker.check(canvas.page_name() == "programs" && canvas.page_state().contains(";source=phone;"), "the page of the phone: " + canvas.page_name() + " " + canvas.page_state());
+
+    //  As the main window gives it: on one line.
+    const auto asks = []{
+        return phone_permission_text("adb: adb.exe: no devices/emulators found", true).simplified();
+    };
+    const auto runs_and_fails = [&](const QString& error){
+        canvas.wait(1.0);
+        canvas.set_state(true, "Running Auto play 0:01");
+        canvas.wait(0.3);
+        log.add(2, "[Program]: UserSetupError: " + error);
+        log.add(2, "[Program]: Program stopped with an exception!");
+        canvas.wait(0.3);
+        canvas.set_error(error);
+        canvas.set_state(false, "Ready");
+        canvas.wait(0.6);
+        canvas.set_error(QString());
+    };
+    //  Started by a person, who is told. It waits for nothing.
+    g_test_no_phone = true;
+    canvas.click("start");
+    runs_and_fails(asks());
+    checker.check(started == 1 && canvas.has_hit("errcard:close"), "the card about the phone is there");
+    checker.check(!canvas.has_hit("errcard:copy") && !canvas.has_hit("errcard:report"), "there is nothing to copy or to report");
+    checker.check(canvas.last_test_log().isEmpty(), "and no test log is made: " + canvas.last_test_log());
+    for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
+        //  (The card keeps the text in the language of the moment it stopped.)
+        canvas.click("errcard:close");
+        preview_language(code);
+        canvas.click("start");
+        runs_and_fails(asks());
+        Ink ink;
+        g_ink = &ink;
+        canvas.picture();
+        g_ink = nullptr;
+        QString words;
+        for (const Ink::Item& item : ink.items){
+            words += item.words;
+        }
+        words.remove(' ');
+        checker.check(ink.over.isEmpty(), QString("the card about the phone in ") + code + ": texts over each other: " + ink.over.join("; "));
+        checker.check(!new_look || !(words.contains("adb") || words.contains("exception") || words.contains("UserSetupError")),
+            QString("what happens says nothing of an error in ") + code + ": " + words);
+        checker.check(
+            new_look ? words.contains(phone_permission_advice().remove(' ')) && words.contains(T("Look at your phone").remove(' ')) : canvas.page_state().contains(";card=whole;"),
+            QString("the card about the phone says all that has to be done in ") + code
+        );
+        save(canvas, folder, name + "-" + code);
+    }
+    preview_language(before);
+    g_test_no_phone = false;
+    g_test_ahead_ms += 60 * 60 * 1000;
+    canvas.wait(0.3);
+    checker.check(started == 8, "a start by hand is not done again by itself: " + QString::number(started));
+    canvas.click("errcard:close");
+    canvas.wait(0.3);
+    checker.check(!canvas.has_hit("errcard:close"), "the card about the phone can be closed");
+
+    //  Refused before it ran at all: the same card, not "Not started yet".
+    canvas.click("start");
+    canvas.wait(0.3);
+    canvas.set_error(asks());
+    canvas.wait(2.0);
+    canvas.set_error(QString());
+    checker.check(started == 9 && canvas.has_hit("errcard:close") && !canvas.has_hit("errcard:copy"), "a start that was refused has the same card");
+    save(canvas, folder, name + "-not-started");
+    canvas.click("errcard:close");
+
+    //  Started by itself: it waits for the phone, as long as it takes.
+    canvas.click("start");
+    allow_restart(true);
+    (void)note_program_end("Auto play", RunEnd::GAME_FAILURE);
+    runs_and_fails("The game does not answer.");
+    g_test_no_phone = true;
+    g_test_ahead_ms += RESTART_WAIT_MS + 1000;
+    canvas.wait(0.3);
+    checker.check(started == 11, "it is started again by itself: " + QString::number(started));
+    runs_and_fails(asks());
+    save(canvas, folder, name + "-waits");
+    g_test_ahead_ms += 60 * 60 * 1000;
+    canvas.wait(0.3);
+    checker.check(started == 11 && canvas.has_hit("errcard:close"), "without the phone it waits");
+    g_test_no_phone = false;
+    canvas.wait(0.3);
+    checker.check(started == 11, "not at once when the phone is there");
+    save(canvas, folder, name + "-phone-is-there");
+    g_test_ahead_ms += 11 * 1000;
+    canvas.wait(0.3);
+    checker.check(started == 12, "but ten seconds later it goes on: " + QString::number(started));
+    //  Closed while it waits: not started, also when the phone is there.
+    g_test_no_phone = true;
+    runs_and_fails(asks());
+    canvas.click("errcard:close");
+    g_test_no_phone = false;
+    g_test_ahead_ms += 60 * 60 * 1000;
+    canvas.wait(0.6);
+    checker.check(started == 12 && !canvas.has_hit("errcard:close"), "not when the card was closed");
+    g_test_ahead_ms = 0;
+    //  (The tests after this one have restarts of their own.)
+    forget_restarts();
+}
+
 //  The page with the settings asks for a newer build when it opens, and says
 //  what came of it.
 void test_settings_update(Checker& checker, const QString& folder, const SetupRequest& given){
@@ -20980,6 +21189,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     preview_language("en");
     test_other_consoles(checker, folder, request);
     test_settings_update(checker, folder, request);
+    test_phone_permission(checker, folder, request, true);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
@@ -23473,6 +23683,18 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(gb.page_name() == "programs", "and then its programs");
         save(gb, folder, "setup-68-programs-mgba");
         save_preview(gb, folder, "preview-programs-mgba");
+    }
+
+    //  ---- the phone that does not let this computer in
+    {
+        SetupRequest phone_request;
+        phone_request.games = test_games_with_consoles();
+        HomeProgram auto_play;
+        auto_play.game = (int)phone_request.games.size() - 1;
+        auto_play.name = "Auto play";
+        auto_play.description = "Plays by itself.";
+        phone_request.programs.push_back(auto_play);
+        test_phone_permission(checker, folder, phone_request, false);
     }
 
     //  ---- the phone, picked again from the games

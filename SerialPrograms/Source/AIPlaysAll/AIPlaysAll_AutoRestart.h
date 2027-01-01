@@ -115,6 +115,8 @@ bool take_restart(RestartDecision& decision, std::string& program);
 void cancel_restart();
 //  The page pressed Start for it.
 void restart_started();
+//  For a test: no restart was done in the last hour.
+void forget_restarts();
 
 
 }

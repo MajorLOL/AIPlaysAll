@@ -163,6 +163,7 @@ All options, as the program shows them, with their defaults:
 
 | What you see | What to do |
 |---|---|
+| "Look at your phone" | The phone does not let this computer in, for example because it asks for permission again after a restart of the computer. Unlock it, tap **Allow** and tick *Always allow from this computer*. Does it ask nothing? Unplug it, plug it in again and check that USB debugging is on. A run that started by itself after the restart goes on ten seconds after the phone is there; otherwise press **Start** again. |
 | "Cannot reach the phone on this computer's USB" | Is the phone on, unlocked and plugged in with a data cable, and did you allow USB debugging on it? **Test the connection** in the setup. |
 | "the phone on USB has not answered for 10 min" | The cable came out, or the phone is off or restarted. A phone that is back within ten minutes is played on; after that the run ends. Plug it in and press **Start**: the run goes on where it was when *Begin a run right away* is off. |
 | "the phone refuses touches from this computer" | The phone shows its screen, but its Android takes no touches over USB. In its Developer options: turn on *USB debugging (Security settings)* (Xiaomi, Redmi, POCO) or *Disable permission monitoring* (OPPO, realme, OnePlus; on newer phones *Disable system optimization*), then start the phone again. |

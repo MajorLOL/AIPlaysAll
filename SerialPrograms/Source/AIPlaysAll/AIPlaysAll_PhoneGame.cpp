@@ -25,6 +25,7 @@
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "CommonTools/OCR/OCR_PaddleOCR.h"
 #include "ML/Inference/ML_PaddleOCRPipeline.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Usage.h"
@@ -571,6 +572,12 @@ AgentPhone::AgentPhone(ProgramEnvironment& env, CancellableScope& scope, const P
     m_agent->watch(m_contact);
 
     const auto no_phone = [&](const QString& error) -> std::string{
+        //  The phone did not let this computer in: that is for the person, and adb's own words are for the log.
+        const QString ask = PhoneUsb::is_usb(address) ? phone_permission_text(error, phone_plugged_in()) : QString();
+        if (!ask.isEmpty()){
+            log("The phone on this computer's USB: " + error);
+            return ask.toStdString();
+        }
         const QString advice = mobile_advice(error);
         return ("No phone to play on: " + mobile_problem(error) + "." + (advice.isEmpty() ? QString() : "\n" + advice)).toStdString();
     };
