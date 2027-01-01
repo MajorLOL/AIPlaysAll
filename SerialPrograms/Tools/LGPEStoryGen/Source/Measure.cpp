@@ -13,6 +13,7 @@
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 #include "Measure.h"
 
 namespace PokemonAutomation{
@@ -103,6 +104,9 @@ namespace{
 constexpr double APART = 0.8;
 //  Below this two views are not surely of places next to each other.
 constexpr double SURE = 0.55;
+//  The same for a stretch of which the story says where it begins: less ground
+//  in common.
+constexpr double SURE_JUMP = 0.3;
 //  A picture this much unlike the last place is left out (a flash, a tree top
 //  in the way).
 constexpr double MAYBE = 0.45;
@@ -123,7 +127,7 @@ struct Speed{
 
 MeasuredWalk measure(
     const std::string& name, Frames& frames,
-    const std::vector<std::pair<double, double>>& seconds,
+    const std::vector<Stretch>& seconds,
     std::vector<std::string>& report
 ){
     struct Picture{
@@ -134,7 +138,8 @@ MeasuredWalk measure(
     std::vector<Picture> pictures;
     for (size_t s = 0; s < seconds.size(); s++){
         //  From a later second to an earlier one: the same way back.
-        const auto [from, to] = seconds[s];
+        const double from = seconds[s].from;
+        const double to = seconds[s].to;
         const bool back = from > to;
         for (size_t c = 0; c < frames.size(); c++){
             const size_t i = back ? frames.size() - 1 - c : c;
@@ -197,7 +202,9 @@ MeasuredWalk measure(
             }
         }
         const bool same_stretch = pictures[k].stretch == pictures[from].stretch;
-        if (match.score >= MAYBE && !(same_stretch && too_fast(match.offset, second(k) - second(from)))){
+        const bool jumps = !same_stretch
+            && (seconds[pictures[k].stretch].right != 0 || seconds[pictures[k].stretch].up != 0);
+        if (match.score >= MAYBE && !jumps && !(same_stretch && too_fast(match.offset, second(k) - second(from)))){
             if (match.score < SURE){
                 char line[160];
                 std::snprintf(line, sizeof(line), "%s: second %.2f is only %.2f like second %.2f",
@@ -225,6 +232,8 @@ MeasuredWalk measure(
             GroundPoint way;
             GroundView::Match best;
             GroundPoint start;
+            const Stretch& stretch = seconds[pictures[k].stretch];
+            const bool jump = stretch.right != 0 || stretch.up != 0;
             for (size_t j = k; j < pictures.size() && pictures[j].stretch == pictures[k].stretch
                 && second(j) - second(k) < 1.2; j++
             ){
@@ -236,14 +245,20 @@ MeasuredWalk measure(
                     way = way + step.offset;
                 }
                 for (size_t back : {last, place}){
-                    const GroundView::Match found = view(back).match(view(j), 8);
+                    const GroundPoint around = jump
+                        ? *at[last] + GroundPoint{stretch.right, stretch.up} + way - *at[back]
+                        : GroundPoint();
+                    const GroundView::Match found = view(back).match(
+                        view(j), jump ? 5 : 8,
+                        (int)std::lround(around.x / GroundView::CELL), (int)std::lround(around.y / GroundView::CELL)
+                    );
                     if (found.score > best.score){
                         best = found;
                         start = *at[back] + found.offset - way;
                     }
                 }
             }
-            if (best.score >= SURE){
+            if (best.score >= (jump ? SURE_JUMP : SURE)){
                 char line[160];
                 std::snprintf(line, sizeof(line), "%s: second %.2f goes on %.1f right and %.1f up of second %.2f, by a later picture (%.2f)",
                     name.c_str(), second(k), (start - *at[last]).x, (start - *at[last]).y, second(last), best.score);
@@ -312,7 +327,26 @@ MeasuredWalk measure(
 
     MeasuredWalk ret;
     ret.name = name;
-    for (size_t k : places){
+    for (size_t p = 0; p < places.size(); p++){
+        const size_t k = places[p];
+        if (p > 0 && pictures[k].stretch != pictures[places[p - 1]].stretch){
+            //  No picture of the way between the two: its views are made of what
+            //  the places near it show of the same ground.
+            const GroundPoint from = *at[places[p - 1]];
+            const GroundPoint way = *at[k] - from;
+            const size_t parts = way.length() > 2 * APART ? (size_t)std::ceil(way.length() / APART) : 1;
+            for (size_t c = 1; c < parts; c++){
+                const GroundPoint here = from + way * ((double)c / (double)parts);
+                std::vector<std::pair<GroundPoint, const GroundView*>> near_places;
+                for (size_t i = p < 8 ? 0 : p - 8; i < std::min(places.size(), p + 8); i++){
+                    near_places.emplace_back(*at[places[i]] - here, &view(places[i]));
+                }
+                ret.places.push_back({
+                    (int)std::lround(here.x * 100), (int)std::lround(here.y * 100),
+                    GroundView::put_together(std::move(near_places)).to_text()
+                });
+            }
+        }
         ret.places.push_back({
             (int)std::lround(at[k]->x * 100), (int)std::lround(at[k]->y * 100),
             view(k).to_text()

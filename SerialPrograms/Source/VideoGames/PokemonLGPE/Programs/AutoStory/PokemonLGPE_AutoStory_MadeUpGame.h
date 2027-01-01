@@ -16,6 +16,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <array>
 #include <deque>
 #include <functional>
 #include <map>
@@ -56,6 +57,13 @@ public:
         double nurse = 0;
         //  This user has a save already: no new game.
         bool has_save = false;
+        //  The partner is Eevee: it has no electric move, and can choose from
+        //  three moves of the teacher.
+        bool eevee = false;
+        //  Two against two: the cursor of the second menu starts on BACK.
+        bool starts_on_back = false;
+        //  The teacher has nothing to teach.
+        bool no_lesson = false;
     };
     MadeUpLetsGo(CancellableScope& scope, Settings settings);
 
@@ -63,8 +71,8 @@ public:
     void start_new_game();
     //  At the start of a checkpoint ("01.04"), as if the story was played up to there.
     void start_at(const std::string& checkpoint_id);
-    //  In the first Pokemon Center of this checkpoint.
-    void start_inside(const std::string& checkpoint_id);
+    //  At the first step of this type in the checkpoint.
+    void start_at_step(const std::string& checkpoint_id, StepType type);
     //  Back to the last save. False: there is none.
     bool load_save();
 
@@ -78,6 +86,9 @@ public:
     size_t healed() const{ return m_healed; }
     bool options_set() const{ return m_options == std::vector<int>{0, 0, 1, 1, 1, 0, 0, 0}; }
     bool knows_double_kick() const{ return m_double_kick; }
+    //  The electric move of the teacher in Cerulean City, in the second place.
+    bool knows_lesson() const{ return m_lesson; }
+    size_t battles_of_two() const{ return m_battles_of_two; }
     const std::vector<std::string>& names() const{ return m_names; }
     double minutes() const{ return m_ms / 60000; }
     //  From now on nothing moves the player for this long.
@@ -121,6 +132,10 @@ private:
         std::optional<double> hp = {};
         //  A swing of the Joy-Con throws here.
         bool ball_in_hand = false;
+        //  BATTLE_MENU, MOVES: of the second Pokemon, two against two.
+        bool second = false;
+        //  LEARN: the new move.
+        Color type = Color(222, 95, 135);
     };
     //  The brightness of the ground around a walk, a cell each quarter tile.
     //  A walk that comes along the same place twice does not always put it at
@@ -139,6 +154,8 @@ private:
     };
 
     static std::vector<const StepData*> all_steps();
+    //  The walk that the player can go along.
+    const WalkData* walk_now() const;
     const Ground& ground() const;
     const Route& route() const;
     void enter_step(bool keep_place);
@@ -149,6 +166,7 @@ private:
     void move(double ms);
     void move_inside(const GroundPoint& way);
     void ask_nurse();
+    void ask_teacher();
     //  In a Pokemon Center: m_at is seen from its door.
     bool inside() const;
     void check_place();
@@ -165,6 +183,12 @@ private:
     std::vector<Card> battle_cards(size_t opponents, bool rock);
     Card battle_menu();
     void use_move(size_t slot);
+    //  Two against two.
+    Card two_menu(bool second);
+    Card two_moves(bool second);
+    Card two_targets(bool second);
+    void use_two();
+    Color type_of(size_t slot) const;
     std::vector<Card> learn_cards();
     void meet_wild(bool scripted);
     Card catch_menu(bool scripted);
@@ -202,6 +226,13 @@ private:
         size_t cursor = 0;
         size_t turns = 0;
         bool fainted = false;
+        //  Two against two.
+        struct Plan{
+            size_t slot = 0;
+            size_t target = 0;
+        };
+        std::array<double, 2> both{1, 1};
+        std::array<Plan, 2> plans{};
     } m_fight;
     std::string m_wild;
     bool m_learnt_asked = false;
@@ -213,6 +244,8 @@ private:
     size_t m_wild_met = 0;
     size_t m_healed = 0;
     bool m_double_kick = false;
+    bool m_lesson = false;
+    size_t m_battles_of_two = 0;
     std::vector<int> m_options;
     std::vector<std::string> m_names;
     std::vector<std::string> m_lines;
