@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: ゲーム機の切り替えと、自分のウィンドウから閉じること。",
+ "%1 changes to the console you pick here. For a console next to it, press New console.": "%1は、ここで選んだゲーム機に切り替わります。別のゲーム機を追加するには、「新しいゲーム機」を押してください。",
+ "Once closed, you can remove it here.": "閉じたあと、ここで削除できます。"
+}

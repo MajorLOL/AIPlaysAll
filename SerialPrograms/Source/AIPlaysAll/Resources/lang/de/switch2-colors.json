@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: eigene Farben für den drahtlosen Pro Controller 2 (Programm Wireless Switch 2 Board).",
+ "<b>Only change the colors</b><br>The board has the firmware of this page already, and stays paired.": "<b>Nur die Farben ändern</b><br>Das Board hat die Firmware dieser Seite schon und bleibt gekoppelt.",
+ "<b>Colors of the controller</b>, as the console shows them. Type each one as six characters, red, green and blue: <i>FF0000</i> is red, <i>FFFFFF</i> is white. The colors here at first are those of a real Pro Controller 2.": "<b>Farben des Controllers</b>, so wie die Konsole sie zeigt. Gib jede als sechs Zeichen ein, für Rot, Grün und Blau: <i>FF0000</i> ist Rot, <i>FFFFFF</i> ist Weiß. Die Farben, die hier zuerst stehen, sind die eines echten Pro Controller 2.",
+ "<b>Body:</b>": "<b>Gehäuse:</b>",
+ "<b>Buttons:</b>": "<b>Tasten:</b>",
+ "<b>Accent:</b><br>Probably the rings around the sticks.": "<b>Akzent:</b><br>Wahrscheinlich die Ringe um die Sticks.",
+ "<b>Grips:</b>": "<b>Griffe:</b>"
+}

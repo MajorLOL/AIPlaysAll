@@ -1996,7 +1996,7 @@ protected:
             kit.box(r, radius, QColor(10, 11, 14));
             const QString why = m_input.phone() ? (m_input.error().isEmpty() ? T("Waiting for the phone.") : m_input.error())
                 : m_input.card_missing() ? m_input.card_notice()
-                : m_input.no_card() ? T("Choose your game file with the button in the options of AI Plays.")
+                : m_input.no_card() ? m_input.no_card_text()
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.")
                 : m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error();
             const double px = large ? 19 : 14;
@@ -2011,7 +2011,7 @@ protected:
                 }
             }
         }
-        if (large && (m_input.video_index() >= 0 || m_shows_game)){
+        if (large && (m_input.video_index() >= 0 || m_shows_game || (m_input.network() && m_input.has_picture()))){
             const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") + (m_input.picture_size().isEmpty() ? QString() : "  " + picture_note()) : T("No signal");
             const double w = text_width(ui_font(15, 600), text) + 40;
@@ -2164,7 +2164,8 @@ protected:
         //  What the picture comes from, and the board.
         double y = 290;
         {
-            const QString source = m_shows_game || m_input.no_card() ? T("Built-in emulator")
+            const QString source = m_shows_game ? T("Built-in emulator")
+                : m_input.no_card() ? m_input.no_card_source()
                 : m_input.phone() ? T("Phone (USB)")
                 : m_input.video_index() >= 0 && m_input.video_index() < m_input.video_names().size() ? m_input.video_names()[m_input.video_index()]
                 : m_input.card_missing() ? m_input.missing_card() : T("No capture card");
@@ -2173,7 +2174,7 @@ protected:
             const bool over = list && kit.hit("source", r);
             const bool live = m_input.live() && !m_input.bars();
             kit.p.setPen(Qt::NoPen);
-            kit.p.setBrush(live ? NEW_OK : NEW_WARN);
+            kit.p.setBrush(live ? NEW_OK : m_input.no_card() ? s.dim : NEW_WARN);
             kit.p.drawEllipse(QPointF(r.left() + 7, y + 1), 5, 5);
             const double w = kit.text(source, r.left() + 20, y + 1, 15, 500, over ? s.tx : s.mut, Qt::AlignLeft, 250);
             if (list){
@@ -2254,7 +2255,10 @@ protected:
             std::vector<Light> all;
             const bool live = m_input.live() && !m_input.bars();
             all.push_back({live ? NEW_OK : NEW_WARN, T("Picture")});
-            all.push_back({m_input.audio_ok() ? NEW_OK : NEW_WARN, T("Sound")});
+            //  (No sound comes from a console over the network.)
+            if (!m_input.network()){
+                all.push_back({m_input.audio_ok() ? NEW_OK : NEW_WARN, T("Sound")});
+            }
             if (!m_input.phone() && !m_input.no_card()){
                 all.push_back({m_board_ok ? NEW_OK : NEW_BAD, T("Board")});
             }
@@ -4704,6 +4708,8 @@ private:
             color = NEW_WARN;
         }else if (m_waits == info.id && !live){
             doing = T("Starting...");
+        }else if (live && !info.main && m_sure == "dev-close:" + info.id){
+            doing = T("Once closed, you can remove it here.");
         }
         kit.text(doing, x, hy + 1, 16, 500, color, Qt::AlignLeft, 400);
 
@@ -4718,9 +4724,7 @@ private:
         if (live){
             button("dev-open:" + info.id, T("Show"), Press::PLAIN, QString());
             const QString close = "dev-close:" + info.id;
-            if (info.id != canvas.own_id()){
-                button(close, m_sure == close ? T("Really close?") : T("Close"), m_sure == close ? Press::RED : Press::EMPTY, QString());
-            }
+            button(close, m_sure == close ? T("Really close?") : T("Close"), m_sure == close ? Press::RED : Press::EMPTY, QString());
         }else{
             button("dev-open:" + info.id, info.starting || m_waits == info.id ? T("Starting...") : T("Open"), Press::BLUE, "play", !info.starting && m_waits != info.id && !info.closing);
             const QString remove = "dev-remove:" + info.id;
@@ -4915,7 +4919,22 @@ public:
         const QString guide = T("Compare the consoles");
         const double gw = Kit::button_w(guide, false);
         kit.button("compare", guide, QRectF(1296 - gw, 31, gw, 44), Press::PLAIN);
-        kit.para(T("Pick the console you want to control. Next comes, step by step, what goes where."), 36, 92, 1100, 18, s.mut, 24, 1);
+        if (m_again){
+            //  Not a second console: this one changes (1 January 2027: a phone's
+            //  installation became a 3DS, for a look at the games of the 3DS).
+            const QString add = T("New console");
+            const double aw = Kit::button_w(add, true);
+            kit.button("console-new", add, QRectF(1296 - gw - 12 - aw, 31, aw, 44), Press::PLAIN, "plus");
+            QString own = T("This installation");
+            for (const InstanceInfo& info : canvas.installations()){
+                if (info.id == canvas.own_id()){
+                    own = instance_name_text(info);
+                }
+            }
+            kit.para(T("%1 changes to the console you pick here. For a console next to it, press New console.").arg(own), 36, 92, 1260, 18, s.mut, 24, 1);
+        }else{
+            kit.para(T("Pick the console you want to control. Next comes, step by step, what goes where."), 36, 92, 1100, 18, s.mut, 24, 1);
+        }
         for (int c = 0; c < CONSOLE_COUNT; c++){
             const QRectF r = tile(c);
             const QString id = "console:" + QString::number(c);
@@ -4967,6 +4986,13 @@ public:
             proceed(canvas);
         }else if (id == "compare"){
             canvas.open_guide(m_selected >= 0 ? QString(CONSOLES[m_selected].code) : QString());
+        }else if (id == "console-new"){
+            //  As on Devices: an installation of its own, with its own setup.
+            const SetupRequest& request = canvas.request();
+            const QString made = request.instance_create ? request.instance_create() : canvas.create_installation();
+            if (!made.isEmpty()){
+                canvas.leave_console_again();
+            }
         }else if (id == "back"){
             canvas.leave_console_again();
         }else if (id == "skip"){
@@ -5937,20 +5963,39 @@ void Canvas::go_resume_page(){
         go_games();
     }
 }
-void Canvas::go_room(const QString& name){
-    if (name == "say"){
-        open_say();
-        return;
-    }
-    if (m_request.overview && name != "now" && name != "devices" && name != "runs"){
-        //  What needs a console is in the window of one.
+//  The window around the consoles and the screens of the setup have no games:
+//  the main window of a console lists them. A room that needs them was an
+//  empty list there ("There are no games for this console yet", 1 January
+//  2027: a new 3DS, with Games pressed next to the first step of its setup).
+bool Canvas::lacks_games() const{
+    return !m_app_mode && (m_request.overview || (m_request.games.empty() && !m_request.list_games));
+}
+void Canvas::go_main_window(const QString& room){
+    if (m_request.overview){
         QString where;
         for (const InstanceInfo& info : m_consoles){
             if (info.running && !info.closing && (where.isEmpty() || info.main)){
                 where = info.id;
             }
         }
-        open_console(where.isEmpty() ? QString("1") : where, name);
+        open_console(where.isEmpty() ? QString("1") : where, room);
+        return;
+    }
+    //  The setup is over, with what was chosen so far; the main window comes
+    //  with that room.
+    if (m_finished || (m_page != nullptr && !m_page->may_leave(*this))){
+        return;
+    }
+    m_result.open_panel = "room " + room;
+    finish();
+}
+void Canvas::go_room(const QString& name){
+    if (name == "say"){
+        open_say();
+        return;
+    }
+    if (name != "now" && name != "devices" && name != "runs" && lacks_games()){
+        go_main_window(name);
         return;
     }
     if (name == "stage"){
@@ -6067,7 +6112,10 @@ void Canvas::close_installation(const QString& id){
     if (m_test_mode){
         return;
     }
-    if (m_request.instance_close){
+    if (id == own_id()){
+        //  (Not over the link: this window would wait for its own answer.)
+        close_instance_windows();
+    }else if (m_request.instance_close){
         m_request.instance_close(id);
     }else{
         send_instance_command(instance_link_name(shared_base_path(), "i" + id), "close");

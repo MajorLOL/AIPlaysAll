@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll：无线 Pro 手柄 2 的自定义颜色（程序 Wireless Switch 2 Board）。",
+ "<b>Only change the colors</b><br>The board has the firmware of this page already, and stays paired.": "<b>只更改颜色</b><br>开发板上已有此页面的固件，并会保持配对。",
+ "<b>Colors of the controller</b>, as the console shows them. Type each one as six characters, red, green and blue: <i>FF0000</i> is red, <i>FFFFFF</i> is white. The colors here at first are those of a real Pro Controller 2.": "<b>手柄的颜色</b>，即主机上显示的颜色。每种颜色输入六个字符，依次为红、绿、蓝：<i>FF0000</i> 是红色，<i>FFFFFF</i> 是白色。这里最初的颜色是真正的 Pro 手柄 2 的颜色。",
+ "<b>Body:</b>": "<b>机身：</b>",
+ "<b>Buttons:</b>": "<b>按键：</b>",
+ "<b>Accent:</b><br>Probably the rings around the sticks.": "<b>点缀色：</b><br>可能是摇杆周围的圆环。",
+ "<b>Grips:</b>": "<b>握把：</b>"
+}

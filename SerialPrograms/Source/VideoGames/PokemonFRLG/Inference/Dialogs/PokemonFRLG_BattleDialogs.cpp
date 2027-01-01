@@ -15,6 +15,28 @@ namespace NintendoSwitch{
 namespace PokemonFRLG{
 
 
+namespace{
+
+//  AIPlaysAll: the teal of a battle's text box, (40, 81, 106), by how bright
+//  it is as well. The ratio of the colors alone, with the room that the
+//  capture cards need, also takes white and gray, the sea and the black
+//  below a small room for the box: on 10,114 of the 79,973 tiles that the
+//  player can stand on. The box's red, green and blue together are 222 to
+//  250 in every picture there is, and 174 to 262 in the colors of the
+//  capture cards that are known (CaptureCardCalibration). The sea is 426 (at
+//  least 379 with such a card), black at most 40; gray has as much red as
+//  blue.
+bool is_dialog_teal(const ImageViewRGB32& image){
+    const ImageStats stats = image_stats(image);
+    const double sum = stats.average.sum();
+    return sum >= 100 && sum <= 320
+        && stats.average.b >= stats.average.r + 20
+        && is_solid(stats, { 0.176, 0.357, 0.467 }, 0.25, 20);
+}
+
+}
+
+
 
 BattleDialogDetector::BattleDialogDetector(Color color)
     : m_dialog_top_box(0.0372308, 0.750154, 0.925538, 0.00934615)
@@ -37,11 +59,11 @@ bool BattleDialogDetector::detect(const ImageViewRGB32& screen){
     ImageViewRGB32 dialog_top_jpn_image = extract_box_reference(game_screen, m_dialog_top_jpn_box);
     ImageViewRGB32 dialog_right_jpn_image = extract_box_reference(game_screen, m_dialog_right_jpn_box);
 
-    if ((is_solid(dialog_top_image, { 0.176, 0.357, 0.467 }, 0.25, 20)
-        && is_solid(dialog_right_image, { 0.176, 0.357, 0.467 }, 0.25, 20))
+    if ((is_dialog_teal(dialog_top_image)
+        && is_dialog_teal(dialog_right_image))
         ||
-        (is_solid(dialog_top_jpn_image, { 0.176, 0.357, 0.467 }, 0.25, 20)
-        && is_solid(dialog_right_jpn_image, { 0.176, 0.357, 0.467 }, 0.25, 20))
+        (is_dialog_teal(dialog_top_jpn_image)
+        && is_dialog_teal(dialog_right_jpn_image))
     ){
         return true;
     }
@@ -152,13 +174,13 @@ bool AdvanceBattleDialogDetector::detect(const ImageViewRGB32& screen){
     ImageViewRGB32 dialog_top_jpn_image = extract_box_reference(game_screen, m_dialog_top_jpn_box);
     ImageViewRGB32 dialog_right_jpn_image = extract_box_reference(game_screen, m_dialog_right_jpn_box);
 
-    if ((is_solid(dialog_top_image, { 0.176, 0.357, 0.467 }, 0.25, 20)
-        && is_solid(dialog_right_image, { 0.176, 0.357, 0.467 }, 0.25, 20)
+    if ((is_dialog_teal(dialog_top_image)
+        && is_dialog_teal(dialog_right_image)
         && (stats.average.r > stats.average.b + 180)
         && (stats.average.r > stats.average.g + 180))
         ||
-        (is_solid(dialog_top_jpn_image, { 0.176, 0.357, 0.467 }, 0.25, 20)
-        && is_solid(dialog_right_jpn_image, { 0.176, 0.357, 0.467 }, 0.25, 20)
+        (is_dialog_teal(dialog_top_jpn_image)
+        && is_dialog_teal(dialog_right_jpn_image)
         && (stats2.average.r > stats2.average.b + 180)
         && (stats2.average.r > stats2.average.g + 180))
     ){

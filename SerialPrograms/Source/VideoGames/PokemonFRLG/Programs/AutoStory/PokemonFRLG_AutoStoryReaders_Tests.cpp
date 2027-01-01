@@ -50,6 +50,7 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
@@ -1296,6 +1297,212 @@ private:
 
 
 
+//  A battle's text box, painted in its teal at the places of the game's
+//  battle_bg.c, with and without the red arrow of a page that waits for A; and
+//  the floors that passed for it: the sea, white, gray and the black below a
+//  small room, with something red on them. (Dotted Hole, 30 December 2026: on
+//  its white border AI Plays read "A battle: its text box says """ and did not
+//  walk.) Also in the colors of DISTORTIONS, but for the sea made 30% darker,
+//  more than any known capture card does: it is as bright as the box of a
+//  bright card then.
+class Test_BattleTextBoxColor : public UnitTest{
+public:
+    Test_BattleTextBoxColor()
+        : UnitTest("PokemonFRLG::AutoStory a battle's text box, not the sea or a white floor")
+    {
+        m_memory = 2 * 1920ull * 1080 * 4;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
+        struct Ground{
+            const char* name;
+            uint32_t color;
+            bool box;
+        };
+        const Ground GROUNDS[] = {
+            {"the text box",            0xff28516a, true},
+            {"the text box, captured",  0xff225879, true},
+            {"the sea",                 0xff4a82de, false},
+            {"deep water",              0xff4f88da, false},
+            {"a white border",          0xfffcfcf9, false},
+            {"gray",                    0xff464646, false},
+            {"light gray",              0xffc8c8d0, false},
+            {"black",                   0xff000000, false},
+            {"nearly black",            0xff070707, false},
+            {"black with some blue",    0xff02060a, false},
+        };
+        std::string failures;
+        for (const Ground& ground : GROUNDS){
+            for (bool red : {false, true}){
+                scope.throw_if_cancelled();
+                const ImageRGB32 frame = screen(ground.color, red);
+                check(failures, ground.name, "as it is", frame, ground.box, red);
+                for (const Distortion& distortion : DISTORTIONS){
+                    if (!ground.box && std::string(distortion.name) == "30% darker"){
+                        continue;
+                    }
+                    check(failures, ground.name, distortion.name, distort(frame, distortion), ground.box, red);
+                }
+            }
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    static void check(
+        std::string& failures, const char* ground, const char* colors,
+        const ImageRGB32& frame, bool box, bool red
+    ){
+        BattleDialogDetector text_box(COLOR_RED);
+        AdvanceBattleDialogDetector arrow(COLOR_RED);
+        const std::string what = std::string(ground) + (red ? " with red" : "") + " [" + colors + "]";
+        //  (The red of the arrow has limits of its own: in other colors it
+        //  can be missed, never seen where it is not.)
+        const bool as_it_is = std::string(colors) == "as it is";
+        if (text_box.detect(frame) != box){
+            failures += what + ": the box " + (box ? "not seen; " : "seen; ");
+        }
+        const bool seen = arrow.detect(frame);
+        if (seen && !(box && red)){
+            failures += what + ": the arrow seen; ";
+        }else if (!seen && box && red && as_it_is){
+            failures += what + ": the arrow not seen; ";
+        }
+    }
+    static ImageRGB32 screen(uint32_t ground, bool red){
+        ImageRGB32 frame(1280, 720);
+        paint(frame, 0, 0, 240, 160, 0xfff0e8a0);
+        paint(frame, 0, 112, 240, 160, ground);
+        if (red){
+            paint(frame, 120, 140, 127, 145, 0xffe70808);
+        }
+        return frame;
+    }
+};
+
+
+
+//  Someone talking, in three languages and from different capture cards.
+const char* const TALKS[] = {
+    "PokemonFRLG/AdvanceWhiteDialogDetector/English-Bulba_True.png",
+    "PokemonFRLG/AdvanceWhiteDialogDetector/Ger-KennyExile-Bulba_True.png",
+    "PokemonFRLG/AdvanceWhiteDialogDetector/MacOS-not-ili-Char_True.png",
+    "PokemonFRLG/AdvanceWhiteDialogDetector/Spanish-AlejaKaiser-Bulba_True.png",
+};
+
+//  The text box of a sign (SignTextDetector), painted in the colors of the
+//  game's own picture of it, next to that of someone talking, a white floor
+//  and a battle's text box. (A picture of a real one is in no test
+//  repository.) In other colors it can be missed: then it is someone talking,
+//  as it was before. Nothing else may pass for it in any color.
+class Test_SignText : public UnitTest{
+public:
+    Test_SignText()
+        : UnitTest("PokemonFRLG::AutoStory the text of a sign, not someone talking")
+    {
+        m_memory = 2 * 1920ull * 1080 * 4;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
+        std::string failures;
+        auto check = [&](const char* what, const ImageRGB32& frame, bool sign){
+            SignTextDetector detector(COLOR_RED);
+            if (detector.detect(frame) != sign){
+                failures += std::string(what) + (sign ? ": not seen; " : ": seen; ");
+            }
+            for (const Distortion& distortion : DISTORTIONS){
+                scope.throw_if_cancelled();
+                if (!sign && detector.detect(distort(frame, distortion))){
+                    failures += std::string(what) + " [" + distortion.name + "]: seen; ";
+                }
+            }
+        };
+        for (size_t height : {(size_t)720, (size_t)1080}){
+            check("a sign", screen(height, Box::SIGN, true), true);
+            check("a sign without its text yet", screen(height, Box::SIGN, false), true);
+            check("someone talking", screen(height, Box::TALK, true), false);
+            check("a white floor", screen(height, Box::WHITE_FLOOR, false), false);
+            check("a battle's text box", screen(height, Box::BATTLE, true), false);
+            check("no box", screen(height, Box::NONE, false), false);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    enum class Box{ NONE, SIGN, TALK, WHITE_FLOOR, BATTLE };
+    static ImageRGB32 screen(size_t height, Box box, bool text){
+        ImageRGB32 frame(height * 16 / 9, height);
+        paint(frame, 0, 0, 240, 160, 0xff73cea5);
+        switch (box){
+        case Box::NONE:
+            break;
+        case Box::SIGN:
+            paint(frame, 4, 114, 236, 158, 0xff6b737b);
+            paint(frame, 7, 117, 233, 156, 0xffcecede);
+            paint(frame, 15, 118, 225, 154, 0xffffffff);
+            break;
+        case Box::TALK:
+            paint(frame, 5, 114, 235, 158, 0xff4a73a3);
+            paint(frame, 6, 115, 234, 157, 0xffa5d6e6);
+            paint(frame, 8, 117, 232, 155, 0xffffffff);
+            paint(frame, 10, 125, 14, 146, 0xffe6f8ff);
+            paint(frame, 226, 125, 230, 146, 0xffe6f8ff);
+            break;
+        case Box::WHITE_FLOOR:
+            paint(frame, 0, 100, 240, 160, 0xffffffff);
+            break;
+        case Box::BATTLE:
+            paint(frame, 0, 114, 240, 160, DARK);
+            paint(frame, 4, 117, 236, 155, 0xff28516a);
+            break;
+        }
+        if (text){
+            const uint32_t color = box == Box::BATTLE ? 0xffffffff : 0xff606060;
+            for (int letter = 0; letter < 16; letter++){
+                paint(frame, 18 + 6 * letter, 125, 19 + 6 * letter, 133, color);
+            }
+        }
+        return frame;
+    }
+};
+
+//  The same on real pictures of someone talking: never a sign, in no color.
+class Test_TalkIsNoSign : public ImageUnitTest{
+public:
+    Test_TalkIsNoSign(const std::string& image)
+        : ImageUnitTest("PokemonFRLG::AutoStory someone talking is no sign - " + image, {image})
+    {
+        m_memory += MAX_TEST_IMAGE_RGB32_BYTES;     //  the re-colored copy
+    }
+private:
+    UnitTestResult run_on_images(
+        Logger&, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        SignTextDetector detector(COLOR_RED);
+        std::string failures;
+        if (detector.detect(images[0])){
+            failures += "seen; ";
+        }
+        for (const Distortion& distortion : DISTORTIONS){
+            scope.throw_if_cancelled();
+            if (detector.detect(distort(images[0], distortion))){
+                failures += std::string("seen [") + distortion.name + "]; ";
+            }
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
+
 //  The "POKeDEX" number of the load menu, painted at the places of the game's
 //  main_menu.c in the two colors of the text: blue for a boy's save, pink
 //  for a girl's. (The test repository has no picture of the load menu.)
@@ -1438,6 +1645,11 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_BothHpBoxes>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
+    database.add<Test_BattleTextBoxColor>();
+    database.add<Test_SignText>();
+    for (const char* path : TALKS){
+        database.add<Test_TalkIsNoSign>(path);
+    }
     database.add<Test_LoadMenuDexCount>();
     database.add<Test_CollectionCount>();
     for (const Picture& picture : ENCOUNTERS){

@@ -12,7 +12,7 @@ idf_component_register(
         "${COMMON}/PABotBase2/ReliableConnectionLayer/PABotBase2_PacketSender.cpp"
         "${COMMON}/PABotBase2/ReliableConnectionLayer/PABotBase2_StreamCoalescer.cpp"
     INCLUDE_DIRS "." "../.."
-    PRIV_REQUIRES switch2_pro nvs esp_driver_uart esp_driver_usb_serial_jtag esp_timer
+    PRIV_REQUIRES switch2_pro nvs nvs_flash esp_driver_uart esp_driver_usb_serial_jtag esp_timer
 )
 
 # As the boards of Pokemon Automation: packets of 96 bytes, and buffers that fit

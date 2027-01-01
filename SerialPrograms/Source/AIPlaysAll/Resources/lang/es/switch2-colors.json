@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: colores propios para el mando Pro 2 inalámbrico (programa Wireless Switch 2 Board).",
+ "<b>Only change the colors</b><br>The board has the firmware of this page already, and stays paired.": "<b>Cambiar solo los colores</b><br>La placa ya tiene el firmware de esta página, y sigue emparejada.",
+ "<b>Colors of the controller</b>, as the console shows them. Type each one as six characters, red, green and blue: <i>FF0000</i> is red, <i>FFFFFF</i> is white. The colors here at first are those of a real Pro Controller 2.": "<b>Colores del mando</b>, tal como los muestra la consola. Escribe cada uno con seis caracteres, para rojo, verde y azul: <i>FF0000</i> es rojo, <i>FFFFFF</i> es blanco. Los colores que aparecen aquí al principio son los de un mando Pro 2 auténtico.",
+ "<b>Body:</b>": "<b>Carcasa:</b>",
+ "<b>Buttons:</b>": "<b>Botones:</b>",
+ "<b>Accent:</b><br>Probably the rings around the sticks.": "<b>Acento:</b><br>Probablemente los anillos alrededor de los sticks.",
+ "<b>Grips:</b>": "<b>Empuñaduras:</b>"
+}

@@ -14,6 +14,9 @@
  *  Wireless Pro Controller": every program for a Pro Controller can use it. So
  *  there is nothing else here than this one step.
  *
+ *  The same step gives the controller its colors, as the console shows them. The
+ *  board keeps them, so they can also be changed without the firmware.
+ *
  *  Bluetooth and pairing are the work of espp (https://github.com/esp-cpp/espp),
  *  whose authors tried them with a real Switch 2.
  *
@@ -26,14 +29,26 @@
 #ifndef PokemonAutomation_AIPlaysAll_Switch2Wireless_H
 #define PokemonAutomation_AIPlaysAll_Switch2Wireless_H
 
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/ColorOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "ComputerPrograms/ComputerProgram.h"
 
 namespace PokemonAutomation{
+namespace PABotBase2{
+    class DeviceHandle;
+}
 namespace AIPlaysAll{
+namespace Switch2Wireless{
+    struct Design;
+}
 
+
+//  Gives the board its colors, and reads them back. False: it did not take
+//  them. Nothing is sent to another firmware, or to one of before the colors.
+bool put_design_on_board(PABotBase2::DeviceHandle& device, const Switch2Wireless::Design& design);
 
 void add_tests_Switch2Wireless(UnitTestDatabase& database);
 
@@ -53,6 +68,12 @@ public:
 private:
     StaticTextOption HOW_TO;
     StringOption PORT;
+    BooleanCheckBoxOption ONLY_COLORS;
+    StaticTextOption COLORS;
+    ColorOption BODY;
+    ColorOption BUTTONS;
+    ColorOption ACCENT;
+    ColorOption GRIPS;
 };
 
 

@@ -57,6 +57,11 @@ constexpr qint64 MAX_TOTAL_BYTES = 22LL * 1024 * 1024;
 //  error the program stopped on: it may fill the zip up to MAX_TOTAL_BYTES.
 //  An older one is only taken while the zip stays under what most chats take.
 constexpr qint64 MAX_CHAT_BYTES = 10LL * 1024 * 1024;
+//  A zip that a person makes with the button has no error that the program
+//  stopped on: it stays under what most chats take as a whole. This is kept
+//  free in it for the log and the report (the last 2 MB of the log are about
+//  250 KB in the zip).
+constexpr qint64 TEXT_ROOM_BYTES = 1024LL * 1024;
 //  Kept free next to the videos for what is written after them: the head of
 //  report.md (the report itself is counted) and the zip's own list of files.
 constexpr qint64 HEAD_BYTES = 256LL * 1024;
@@ -323,6 +328,9 @@ bool is_finished_mp4(const QByteArray& data){
 
 TestLogResult make_test_log(const TestLogRequest& request){
     TestLogResult result;
+    const bool by_hand = request.error.isEmpty();
+    const qint64 most_bytes = by_hand ? MAX_CHAT_BYTES : MAX_TOTAL_BYTES;
+    const qint64 most_files_bytes = by_hand ? MAX_CHAT_BYTES - TEXT_ROOM_BYTES : MAX_TOTAL_BYTES;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const qint64 since = request.since_msec > 0 ? request.since_msec : now - DEFAULT_WINDOW_MSEC;
     //  A picture is saved just before the log says the program stopped; the
@@ -376,6 +384,14 @@ TestLogResult make_test_log(const TestLogRequest& request){
     //  any size: one that has no room is named in report.md.
     std::vector<Found> videos;
     collect(base + "ErrorReportsLocal", "ErrorReports/", {"mp4"}, true, from, videos, INT64_MAX);
+    //  What the console shows now.
+    QByteArray screenshot;
+    if (!request.screenshot.isNull()){
+        QBuffer buffer(&screenshot);
+        if (!buffer.open(QIODevice::WriteOnly) || !request.screenshot.save(&buffer, "PNG")){
+            screenshot.clear();
+        }
+    }
     //  The newest first, as many as fit.
     const auto newest_first = [](const Found& a, const Found& b){
         return a.msec > b.msec;
@@ -383,10 +399,10 @@ TestLogResult make_test_log(const TestLogRequest& request){
     std::sort(found.begin(), found.end(), newest_first);
     std::sort(videos.begin(), videos.end(), newest_first);
     std::vector<Found> kept;
-    qint64 total = 0;
+    qint64 total = screenshot.size();
     int left_out = 0;
     for (Found& file : found){
-        if ((int)kept.size() >= MAX_FILES || total + file.size > MAX_TOTAL_BYTES){
+        if ((int)kept.size() >= MAX_FILES || total + file.size > most_files_bytes){
             left_out++;
             continue;
         }
@@ -417,6 +433,10 @@ TestLogResult make_test_log(const TestLogRequest& request){
         result.problem = "The zip could not be started.";
         return result;
     }
+    if (!screenshot.isEmpty() && !zip.add("Screenshot.png", screenshot, false)){
+        result.problem = "The zip could not be made.";
+        return result;
+    }
     QStringList contents;
     int others = 0;
     for (const Found& file : kept){
@@ -432,7 +452,7 @@ TestLogResult make_test_log(const TestLogRequest& request){
                 names_left_out++;
                 continue;
             }
-            if (zip.size() + covered->size() > MAX_TOTAL_BYTES){    //  (it can be a little larger than it was)
+            if (zip.size() + covered->size() > most_files_bytes){   //  (it can be a little larger than it was)
                 left_out++;
                 continue;
             }
@@ -471,7 +491,7 @@ TestLogResult make_test_log(const TestLogRequest& request){
     QStringList videos_unfinished;
     for (const Found& video : videos){
         const QString line = video.zip_name + " (" + megabytes(video.size) + ")";
-        const qint64 limit = result.videos == 0 ? MAX_TOTAL_BYTES : MAX_CHAT_BYTES;
+        const qint64 limit = result.videos == 0 ? most_bytes : MAX_CHAT_BYTES;
         const qint64 room = limit - zip.size() - HEAD_BYTES - request.report.size();
         if (video.size > room){
             videos_too_large << line;
@@ -495,12 +515,20 @@ TestLogResult make_test_log(const TestLogRequest& request){
     head << "# AIPlaysAll test log";
     head << "";
     head << "Made: " + QDateTime::fromMSecsSinceEpoch(now).toString("yyyy-MM-dd HH:mm:ss");
-    head << "Why it stopped: " + (request.error.isEmpty() ? QString("no error (saved by hand)") : request.error);
+    head << "Why it stopped: " + (!by_hand ? request.error
+        : request.running.isEmpty() ? QString("no error (made with the button Copy for AI)")
+        : "it did not: " + request.running + " was running (made with the button Copy for AI)");
     head << "Last save or checkpoint: " + (result.last_save.isEmpty() ? QString("none in the log") : result.last_save);
     head << "Files from: " + QDateTime::fromMSecsSinceEpoch(since).toString("yyyy-MM-dd HH:mm:ss") + " on";
     head << "";
     head << "## In this zip";
     head << "- report.md: this, then the debug report (as \"Copy for AI\" gives it)";
+    if (!screenshot.isEmpty()){
+        head << "- Screenshot.png: what the console showed when this was made (" +
+            QString::number(request.screenshot.width()) + "x" + QString::number(request.screenshot.height()) + ")";
+    }else if (by_hand && !request.no_screenshot.isEmpty()){
+        head << "- (no Screenshot.png: " + request.no_screenshot + ")";
+    }
     if (!tail.isEmpty()){
         head << "- log-tail.txt: the last " + QString::number((tail_bytes.size() + 1023) / 1024) + " KB of " + QFileInfo(log_path).fileName();
     }else{
@@ -515,7 +543,7 @@ TestLogResult make_test_log(const TestLogRequest& request){
     head << contents;
     if (left_out > 0){
         head << "- (" + QString::number(left_out) + " older files left out: the zip has room for " +
-            QString::number(MAX_FILES) + " files and " + QString::number(MAX_TOTAL_BYTES / (1024 * 1024)) + " MB)";
+            QString::number(MAX_FILES) + " files and " + QString::number(most_bytes / (1024 * 1024)) + " MB)";
     }
     if (names_left_out > 0){
         head << "- (" + QString::number(names_left_out) + (names_left_out == 1 ? " picture" : " pictures") +
@@ -534,7 +562,7 @@ TestLogResult make_test_log(const TestLogRequest& request){
     left_out_videos(
         videos_too_large,
         "no room (pictures and logs go first; then the newest video while the zip stays under " +
-        QString::number(MAX_TOTAL_BYTES / (1024 * 1024)) + " MB, older ones under " + QString::number(MAX_CHAT_BYTES / (1024 * 1024)) + " MB)"
+        QString::number(most_bytes / (1024 * 1024)) + " MB, older ones under " + QString::number(MAX_CHAT_BYTES / (1024 * 1024)) + " MB)"
     );
     left_out_videos(videos_unfinished, "not written to the end (it was still being saved, or the program ended first)");
     head << "";
@@ -790,6 +818,46 @@ int check_test_log(const QString& out, Logger& logger){
         });
         check(made.result.pictures == 2 && made.result.videos == 0 && !made.names.contains("ErrorReports/2/Video.mp4"),
               "the pictures go first, also when the video is newer");
+    }
+
+    //  ---- made with the button: a picture of now, and small enough for a chat
+    {
+        QDir(T).removeRecursively();
+        bool written = write_aged(T + "ErrorReportsLocal/3/Video.mp4", test_mp4(4 * MB, true), now - 60 * 1000);
+        written = write_aged(T + "ErrorReportsLocal/3/Screenshot.png", QByteArray(3 * MB, 'p'), now - 60 * 1000) && written;
+        written = write_aged(T + "ErrorReportsLocal/2/Video.mp4", test_mp4(7 * MB, true), now - 120 * 1000) && written;
+        written = write_aged(T + "ErrorReportsLocal/2/Screenshot.png", QByteArray(3 * MB, 'p'), now - 120 * 1000) && written;
+        written = write_aged(T + "ErrorReportsLocal/1/Screenshot.png", QByteArray(4 * MB, 'p'), now - 180 * 1000) && written;
+        written = write_aged(T + "AIPlaysAll.log", "Story: walking to the gym\n", now) && written;
+        check(written, "the files of a run that goes on are written");
+        TestLogRequest request;
+        request.report = "# AIPlaysAll debug report";
+        request.running = "Auto Story";
+        request.screenshot = QImage(320, 180, QImage::Format_RGB32);
+        request.screenshot.fill(QColor(20, 120, 220));
+        request.since_msec = now - 60 * 60 * 1000;
+        request.base_folder = T;
+        request.log_file = T + "AIPlaysAll.log";
+        request.out_folder = T + "Debug";
+        const TestLogResult result = make_test_log(request);
+        QStringList names;
+        QString text;
+        check(read_zip(result.path, names, "report.md", text) && names.contains("log-tail.txt"), "a run that goes on has its zip, with the log");
+        check(names.contains("Screenshot.png") && text.contains("- Screenshot.png: what the console showed when this was made (320x180)"),
+              "with what the console shows now");
+        check(text.contains("Why it stopped: it did not: Auto Story was running"), "and the report says that it runs");
+        check(names.contains("ErrorReports/3/Screenshot.png") && names.contains("ErrorReports/2/Screenshot.png") &&
+              !names.contains("ErrorReports/1/Screenshot.png") && text.contains("(1 older files left out"),
+              "the newest pictures of the run go in");
+        check(!names.contains("ErrorReports/2/Video.mp4") && QFileInfo(result.path).size() < MAX_CHAT_BYTES && text.contains("under 10 MB, older"),
+              "and the zip is small enough for a chat");
+        request.screenshot = QImage();
+        request.running.clear();
+        request.no_screenshot = "there was no picture";
+        const TestLogResult without = make_test_log(request);
+        check(read_zip(without.path, names, "report.md", text) && !names.contains("Screenshot.png") &&
+              text.contains("- (no Screenshot.png: there was no picture)") && text.contains("Why it stopped: no error"),
+              "without a picture the report says why");
     }
 
     //  ---- the pictures of the Pokemon GO bot: no name of a player

@@ -78,6 +78,8 @@ StoryPilot::StoryPilot(PilotHooks hooks, const PilotStory& story)
     , m_ways(m_walk, m_hooks.ways, story.city && story.plan ? lanes_of(*story.plan, *story.city) : std::vector<Lane>())
     , m_room(m_hooks.minimap, m_hooks.marker)
     , m_battle(/*hits=*/2, /*window=*/2s, /*off_after=*/1s)
+    , m_loads_save(story.loads_save)
+    , m_load_first(story.loads_save && !story.loaded)
 {
     //  The places of the plan are places of the city.
     if (story.city && story.plan){
@@ -196,6 +198,7 @@ std::optional<StoryFailure> StoryPilot::step(PlzaBackend& backend, const ScreenO
     case Screen::BATTLE:
         return fight(backend);
     case Screen::FADE:
+        m_room.another_room();
         backend.wait(POLL);
         return std::nullopt;
     case Screen::MENU:
@@ -238,6 +241,7 @@ void StoryPilot::close_card(PlzaBackend& backend, const ScreenObservation& look)
     }else if (!m_complete_shows){
         m_complete_shows = true;
         m_progress.missions++;
+        m_load_first = m_loads_save;
         m_recoveries = 0;
         m_losses_here = 0;
         m_recoveries_here = 0;
@@ -248,6 +252,8 @@ void StoryPilot::close_card(PlzaBackend& backend, const ScreenObservation& look)
         m_royale_nights_without_battle = 0;
         m_heals_in_vain = 0;
         m_walks_without_marker = 0;
+        m_saw_marker = false;
+        m_passed_over = false;
         m_menus.clear();
         if (m_guide){
             if (m_part && m_part->side){
@@ -570,6 +576,8 @@ void StoryPilot::note_goal(PlzaBackend& backend){
     if (!m_walk.goal().exact()){
         return;
     }
+    m_saw_marker = true;
+    m_passed_over = false;
     const Goal goal{*m_walk.goal().place(), m_walk.map_number()};
     if (m_guide && m_walk.map().in_city()){
         now_at(backend, m_guide->marker_at(goal.place));
@@ -726,6 +734,7 @@ std::optional<StoryFailure> StoryPilot::part_failed(PlzaBackend& backend, const 
         }else{
             backend.log(std::format("[Pilot] {}. The story may be past it: on to the next part.", failure));
             m_guide->done(part);
+            m_passed_over = true;
         }
         m_part = nullptr;
         m_walk.new_goal();
@@ -1026,13 +1035,20 @@ std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, c
         m_without_marker = false;
         return failure;
     }
+    const bool waits_for_points = next && next->kind == PlanPart::Kind::POINTS;
+    //  Without the number of the mission the plan does not tell that, but then
+    //  no marker since the last mission does.
+    const bool may_wait = next ? waits_for_points && !m_passed_over : !m_saw_marker;
+    if (m_load_first && !may_wait && guidance != Guidance::NO_MISSION){
+        return StoryFailure{.code = "no_mission_marker", .detail = "the minimap shows no mission to go to"};
+    }
     if (m_hooks.fly_to_battle_zone && !m_royale_in_vain){
         //  50,000 points for the highest rank, a few thousand a battle. After
         //  the story it is in vain, but the mission list does not tell for sure.
         start_royale(backend, /*until_marker=*/true, /*most_nights=*/guidance == Guidance::NO_MISSION ? 2 : MOST_NIGHTS);
         return std::nullopt;
     }
-    if (next && next->kind == PlanPart::Kind::POINTS){
+    if (waits_for_points){
         if (!m_royale_in_vain){
             return StoryFailure{
                 .code = "no_mission_marker",
@@ -1187,6 +1203,12 @@ std::optional<StoryFailure> StoryPilot::recover(PlzaBackend& backend, StoryFailu
     m_progress.recoveries++;
     changed();
     if (m_recoveries > MOST_RECOVERIES || m_recoveries_here > MOST_RECOVERIES_HERE){
+        return failure;
+    }
+    //  No flight leaves from inside a building.
+    const size_t before_load = failure.code == "lost_inside" ? 1 : 2;
+    if (m_load_first && m_recoveries > before_load){
+        failure.repeats = false;
         return failure;
     }
     if (m_recoveries == MOST_RECOVERIES && m_hooks.fly_to_battle_zone && !m_royale_in_vain){

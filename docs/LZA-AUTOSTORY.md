@@ -1,6 +1,6 @@
 # Legends: Z-A Auto Story
 
-*Experimental.* Plays Pokémon Legends: Z-A from a new game through Main Mission 3, in the game's own tile under **Story**, and then Main Missions 4 to 42 with [Follow the Story](#after-main-mission-3-follow-the-story). The part up to Main Mission 3 comes from [dayfine](https://github.com/dayfine/Arduino-Source) (MIT), who played it on their own Switch. With AIPlaysAll it has not run on a console yet: [item 2.22 of the test list](HARDWARE-TESTS.md) says what to try.
+*Experimental.* Plays Pokémon Legends: Z-A from a new game through Main Mission 3, in the game's own tile under **Story**, and then Main Missions 4 to 42 with [Follow the Story](#after-main-mission-3-follow-the-story). The part up to Main Mission 3 comes from [dayfine](https://github.com/dayfine/Arduino-Source) (MIT), who played it on their own Switch. With AIPlaysAll a tester played it from a new game to the end of checkpoint 03.11 on a Switch in 42 minutes (31 December 2026). What comes after it has not been played through on a console yet: [items 2.22 and 2.23 of the test list](HARDWARE-TESTS.md) say what to try.
 
 - [Before you start](#before-you-start)
 - [When something goes wrong](#when-something-goes-wrong)
@@ -38,7 +38,7 @@ What it needs: the console on the Internet, and its user linked to a Nintendo Ac
 
 ## After Main Mission 3: Follow the Story
 
-*Experimental, and only tried in a made-up game on the computer that has the real map of the city: it has not run on a console yet.* A second program on the same tile, **Follow the Story**, plays Main Missions 4 to 42 from any save after Main Mission 3, and the Auto Story goes on this way after its last checkpoint.
+*Experimental. It is tried in a made-up game on the computer that has the real map of the city. The one run on a console (31 December 2026, before it had the map) did not get to Main Mission 4; what stopped it there is repaired, but not tried on a console again.* A second program on the same tile, **Follow the Story**, plays Main Missions 4 to 42 from any save after Main Mission 3, and the Auto Story goes on this way after its last checkpoint.
 
 It is made the way the [Auto Story of FireRed and LeafGreen](FRLG-AUTOSTORY.md) is: the story stands in it chapter by chapter, with the places to go to and the ways to them, and a generator writes that together with [the chapters below](#main-missions-4-to-42-chapter-by-chapter). One thing cannot be the same. FireRed always does the same after the same buttons, so there every press is worked out beforehand. In Legends: Z-A people walk through the city and battles are played in real time. So here the program knows *where* to go and *what* happens there, and it finds out by the picture how it goes: the minimap shows where the player is, on the streets and on the roofs.
 
@@ -60,8 +60,8 @@ It is made the way the [Auto Story of FireRed and LeafGreen](FRLG-AUTOSTORY.md) 
 - **Low on HP?** It flies to a Pokémon Center.
 - **A battle that it keeps losing?** After four losses it trains for 20 minutes in the Wild Zone that fits the mission best, at most three times.
 - **A menu that it does not know?** It takes the first answer. When the same question comes back it presses B, and after that it tries the next answers. An elevator that brings it back to the same floor gets another floor. In a shop it presses B, so it should not buy anything.
-- **It cannot get to the mission?** It tries the other way when there is one, then again from other sides, with a flight to another Pokémon Center and a night of the Z-A Royale in between, five times in all.
-- **It still cannot go on?** It loads the last save and tries again, as often as *Loads of the save* says. It does not after 15 lost battles in one mission, when it cannot catch a Pokémon that the story needs, or when no mission shows, because a load would not change that. Then it goes to HOME, so that nothing can attack, and says what to do yourself. Do that and press Start again.
+- **It cannot get to the mission?** It tries the other way when there is one, then again from another side, and with a flight to another Pokémon Center. Then it loads the last save and goes on from there, which takes about two minutes.
+- **It still cannot go on?** After that load it also tries a night of the Z-A Royale, five times from other sides in all, before it loads the save again, as often as *Loads of the save* says. It does not load it after 15 lost battles in one mission, when it cannot catch a Pokémon that the story needs, or a second time when still no mission shows, because a load would not change that. Then it goes to HOME, so that nothing can attack, and says what to do yourself. Do that and press Start again.
 
 **What you may have to do yourself.** Nobody has walked these ways with the program yet. *Not sure* in the chapters below marks the ones that are the most likely to go wrong; what to do there by hand stands beside them. The parts to watch:
 

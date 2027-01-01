@@ -24,6 +24,10 @@ class AudioSpectrumHolder{
 public:
     struct Listener{
         virtual void state_changed() = 0;
+
+        //  AIPlaysAll: the history was cleared. Maybe no spectrum follows, so a
+        //  display that skips some of the changes must still draw this one.
+        virtual void history_cleared(){ state_changed(); }
     };
 
     void add_listener(Listener& listener);

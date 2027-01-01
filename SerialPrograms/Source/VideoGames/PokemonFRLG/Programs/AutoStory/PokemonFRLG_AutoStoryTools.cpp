@@ -191,6 +191,15 @@ void wait_after_warp(StoryRuntime& rt, MapPreview preview, const char* leg_name)
     rt.context.wait_for_all_requests();
 }
 
+//  No warp came at the end of a leg: a text that is up is closed, the map says
+//  whether the player stands beside the door, and the tiles back are walked.
+//  Returns whether the door is worth another try. "onto": for a warp that is
+//  stepped on, which way the step goes from where the player is now. (Below,
+//  with the walks.)
+bool back_to_the_door(
+    StoryRuntime& rt, DpadPosition push, const char* leg_name, DpadPosition* onto = nullptr
+);
+
 //  A fade was taken for a warp. A wild battle starts the same way (black,
 //  then a new picture), and the step onto the warp tile never brings one
 //  (the warp comes first): a battle means the player did not reach the
@@ -255,6 +264,7 @@ void take_warp_push(
     StoryRuntime& rt, DpadPosition direction, bool dark, MapPreview preview, const char* leg_name
 ){
     int ret = -1;
+    bool looked = false;
     for (int attempt = 0; attempt < 3; attempt++){
         BlackScreenOverWatcher warp_finished(COLOR_RED);
         BlackScreenWatcher warp_starting(COLOR_RED);
@@ -274,6 +284,15 @@ void take_warp_push(
         );
         if (ret != 0){
             ret = wait_until(rt.console, rt.context, 10000ms, { warp_finished });
+        }
+        if (ret < 0 && !dark && !looked){
+            //  (Once. From the right tile, with nothing that held the player,
+            //  a second push does not go either.)
+            looked = true;
+            if (back_to_the_door(rt, direction, leg_name)){
+                attempt--;
+                continue;
+            }
         }
         if (ret < 0 || !battle_instead_of_warp(rt, dark, leg_name)){
             break;
@@ -333,6 +352,7 @@ void step_onto_warp(
     StoryRuntime& rt, DpadPosition direction, double frames, bool surf,
     bool dark, MapPreview preview, const char* leg_name
 ){
+    int battles = 0;
     for (int attempt = 0; attempt < 3; attempt++){
         BlackScreenOverWatcher warp_finished(COLOR_RED);
         rt.context.wait_for_all_requests();
@@ -348,6 +368,10 @@ void step_onto_warp(
         rt.steps++;
         if (ret == 0){
             if (battle_instead_of_warp(rt, dark, leg_name)){
+                //  Not one of the three tries: the step did not go.
+                if (battles++ < 3){
+                    attempt--;
+                }
                 continue;
             }
             wait_after_warp(rt, preview, leg_name);
@@ -374,6 +398,10 @@ void step_onto_warp(
             }
         }
         rt.console.log(std::string("No warp after the last step of ") + leg_name + ". Taking the step again.", COLOR_ORANGE);
+        if (attempt == 1 && !surf){
+            //  Twice: the step may have gone, and led nowhere.
+            back_to_the_door(rt, direction, leg_name, &direction);
+        }
     }
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
@@ -522,9 +550,7 @@ RunAttempt attempt_moves(
         events.push_back(RunEvent::BATTLE_START);
     }else{
         //  In the dark, the battle text is what shows a battle. Elsewhere
-        //  the screen goes black first (and the battle text detector also
-        //  takes some overworld places for a text box, like the white
-        //  bottom of the S.S. Anne corridors).
+        //  the screen goes black first.
         callbacks.emplace_back(battle_text);
         events.push_back(RunEvent::BATTLE_TEXT);
     }
@@ -1351,7 +1377,7 @@ StoryBattleResult story_grass_run(
         result = story_battle(rt, wild_kind, label, throw_on_loss);
         break;
     case RunEvent::DIALOG:
-        if (story_close_repel_text(rt)){
+        if (story_close_text_on_the_way(rt)){
             break;
         }
         if (rt.in_safari){
@@ -1454,6 +1480,21 @@ StoryBattleResult story_checked_step(
         if (ret == 2 && rt.in_safari){
             rt.console.log("Text in the Safari Zone: the Safari Game is over.", COLOR_BLUE);
             rt.safari_over = true;
+            return StoryBattleResult::NO_BATTLE;
+        }
+        bool sign = false;
+        if (ret == 2 && story_close_text_on_the_way(rt, &sign)){
+            if (sign && moved != nullptr && rt.verify_walking && !t.lost() && t.reliable() && t.tiles() == 0){
+                //  Against the sign: no step. (AI Plays walks on for the
+                //  steps it asked for, and has to hear of it.)
+                *moved = false;
+                return StoryBattleResult::NO_BATTLE;
+            }
+            if (sign){
+                //  The caller looks where the player is.
+                rt.false_battles++;
+            }
+            step_back();
             return StoryBattleResult::NO_BATTLE;
         }
         StoryBattleKind kind = (ret == 2 || trainer) ? StoryBattleKind::TRAINER : wild_kind;
@@ -1765,6 +1806,125 @@ int walk_around(
     return 1;
 }
 
+//  The end of a leg's last run is in front of its door (or on its mat or
+//  stairs), and there was no warp. Where does the player stand, by the map?
+//  Beside that tile: back onto it. Returns whether the door is worth another
+//  try: the player went back onto the tile, or stands there and a text box or
+//  a battle had been in the way.
+//  (A count that is a tile off is mostly put right on the next run, which
+//  does not go then. Not where that run goes as well, a column further.
+//  Fuchsia City, 29 December 2026: "Ran right: 16 of 16 (video unsure) - 240
+//  px (15 tiles)", one up, and the push up at the Pokemon Center was against
+//  its sign beside the door. Five Island, 1 January 2027: the same out of the
+//  water. Both took a load of the save.)
+bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name, DpadPosition* onto){
+    const int warp_x = push == DPAD_LEFT ? -1 : (push == DPAD_RIGHT ? 1 : 0);
+    const int warp_y = push == DPAD_UP ? -1 : (push == DPAD_DOWN ? 1 : 0);
+    auto nearer = [](int tiles){ return tiles > 0 ? tiles - 1 : (tiles < 0 ? tiles + 1 : 0); };
+
+    bool disturbed = false;
+    for (int look = 0; look < 3; look++){
+        //  The sign's text is over the map.
+        {
+            VideoSnapshot screen = rt.console.video().snapshot();
+            WhiteDialogDetector text_box(COLOR_RED);
+            if (screen && text_box.detect(screen)){
+                rt.console.log(std::string("No warp, and a text box is up: closing it with B. ") + leg_name, COLOR_ORANGE);
+                pbf_mash_button(rt.context, BUTTON_B, 1500ms);
+                pbf_wait(rt.context, 500ms);
+                rt.context.wait_for_all_requests();
+                disturbed = true;
+            }
+        }
+        AutoStoryScroll::Screen now;
+        if (rt.run_end_map.empty() || !story_take_picture(rt, now)){
+            return disturbed;
+        }
+        const AutoStoryPlace::Place place = AutoStoryPlace::find_place(now, rt.run_end_map, rt.run_end_x, rt.run_end_y);
+        rt.console.log(
+            "No warp. Place on the map: expected " + rt.run_end_map + " (" + std::to_string(rt.run_end_x) + ", " +
+            std::to_string(rt.run_end_y) + "), the player is " + place.summary(),
+            COLOR_ORANGE
+        );
+        if (!place.clear || (place.x == 0 && place.y == 0)){
+            return disturbed;
+        }
+        int x = place.x;
+        int y = place.y;
+        if (x == warp_x && y == warp_y){
+            //  On the warp itself, and no one stays on that tile of this map:
+            //  it is the same tile of the next one, which looks alike, and
+            //  the fade was not seen. (Navel Rock's stairs.) Off it and onto
+            //  it again is the way back.
+            return false;
+        }
+        //  Along the wall first, then toward it. Where that is shut, or the
+        //  warp itself is in between, the other way around. A ladder or a
+        //  hole takes the player from any side: no need to go around it.
+        const int along = push == DPAD_LEFT || push == DPAD_RIGHT ? 1 : 0;
+        bool shut[2] = {false, false};
+        bool look_again = false;
+        while (x != 0 || y != 0){
+            int axis = -1;
+            bool last_step = false;
+            for (int way : {along, 1 - along}){
+                const int next_x = way == 0 ? nearer(x) : x;
+                const int next_y = way == 1 ? nearer(y) : y;
+                const bool on_warp = next_x == warp_x && next_y == warp_y;
+                if ((next_x == x && next_y == y) || shut[way] || (on_warp && onto == nullptr)){
+                    continue;
+                }
+                axis = way;
+                last_step = on_warp;
+                break;
+            }
+            if (axis < 0){
+                rt.console.log(std::string("The way back to the door is shut: ") + leg_name, COLOR_ORANGE);
+                return false;
+            }
+            const DpadPosition direction = axis == 0
+                ? (x > 0 ? DPAD_LEFT : DPAD_RIGHT)
+                : (y > 0 ? DPAD_UP : DPAD_DOWN);
+            if (last_step){
+                *onto = direction;
+                return true;
+            }
+            const RunAttempt step = attempt_moves(
+                rt, direction, 1, WALK_FRAMES, 1, false, false, true, !rt.no_wild_here
+            );
+            if (step.event != RunEvent::NONE){
+                //  A battle, a trainer or a sign. The step may have gone or
+                //  not: look again after it.
+                if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
+                    story_battle(rt, StoryBattleKind::WILD, std::string(leg_name) + " (on the way back to the door)");
+                }else if (!story_close_text_on_the_way(rt)){
+                    story_battle(rt, StoryBattleKind::TRAINER, std::string(leg_name) + " (on the way back to the door)");
+                }
+                rt.facing = DPAD_NONE;
+                disturbed = true;
+                look_again = true;
+                break;
+            }
+            if (step.lost){
+                rt.console.log(std::string("The way back to the door does not go: ") + leg_name, COLOR_ORANGE);
+                return false;
+            }
+            if (step.moves != 1){
+                shut[axis] = true;
+                continue;
+            }
+            (axis == 0 ? x : y) = nearer(axis == 0 ? x : y);
+            shut[0] = false;
+            shut[1] = false;
+        }
+        if (!look_again){
+            return true;
+        }
+    }
+    rt.console.log(std::string("The way back to the door was stopped three times: ") + leg_name, COLOR_ORANGE);
+    return false;
+}
+
 //  The run before stopped by a battle where the video could not tell how far
 //  it got, and this one does not move from its first tile: the player is
 //  likely one tile off along the run before (Pokemon Tower 6F, in the fog:
@@ -1928,7 +2088,7 @@ bool walk_run(
             );
             if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
                 story_battle(rt, battle_kind, label);
-            }else if (step.event == RunEvent::DIALOG && !story_close_repel_text(rt)){
+            }else if (step.event == RunEvent::DIALOG && !story_close_text_on_the_way(rt)){
                 story_battle(rt, StoryBattleKind::TRAINER, label);
                 rt.facing = DPAD_NONE;
             }
@@ -2268,14 +2428,18 @@ bool walk_run(
         }
 
         StoryBattleResult battle = StoryBattleResult::NO_BATTLE;
+        //  The text of a sign: that is what the player walked against. (Or
+        //  the REPEL's: then the same move goes the next time.)
+        bool sign_closed = false;
         switch (a.event){
         case RunEvent::BATTLE_START:
         case RunEvent::BATTLE_TEXT:
             battle = story_battle(rt, battle_kind, label);
             break;
         case RunEvent::DIALOG:
-            //  The REPEL wore off: the walk goes on.
-            if (story_close_repel_text(rt)){
+            //  The REPEL wore off, or a sign: the walk goes on.
+            if (story_close_text_on_the_way(rt)){
+                sign_closed = true;
                 break;
             }
             //  A trainer saw the player (or a sign or person talks). In
@@ -2294,8 +2458,8 @@ bool walk_run(
                 callbacks.emplace_back(battle_starting);
             }
             int ret = wait_until(rt.console, rt.context, 3000ms, callbacks);
-            if (ret == 2 && story_close_repel_text(rt)){
-                //  (The REPEL wore off.)
+            if (ret == 2 && story_close_text_on_the_way(rt)){
+                sign_closed = true;
             }else if (ret == 2){
                 battle = story_battle(rt, StoryBattleKind::TRAINER, label);
             }else if (ret >= 0){
@@ -2489,7 +2653,7 @@ bool walk_run(
                 at_end = story_battle(rt, battle_kind, label);
             }else if (words){
                 rt.console.log("Someone talks at the end of the run on the water.", COLOR_ORANGE);
-                if (!story_close_repel_text(rt)){
+                if (!story_close_text_on_the_way(rt)){
                     at_end = story_battle(rt, StoryBattleKind::TRAINER, label);
                 }
             }else if (ret == 0){
@@ -2534,7 +2698,7 @@ bool walk_run(
             }
         }
 
-        if (made == 0 && a.event == RunEvent::NONE){
+        if (made == 0 && (a.event == RunEvent::NONE || sign_closed)){
             //  Someone talking stops the player too. A text box that was
             //  there from the start is not noticed while walking.
             VideoSnapshot screen = rt.console.video().snapshot();
@@ -2555,7 +2719,9 @@ bool walk_run(
             //  some places look like a text box, like the white bottom of
             //  the S.S. Anne corridors.)
             const bool box = !arrow && box_talks < 3 && screen && text_box.detect(screen);
-            if (arrow || box){
+            if ((arrow || box) && story_close_text_on_the_way(rt)){
+                rt.facing = DPAD_NONE;
+            }else if (arrow || box){
                 if (box){
                     box_talks++;
                 }
@@ -2827,7 +2993,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
             if (blind.event == RunEvent::NONE){
                 break;
             }
-            if (blind.event != RunEvent::DIALOG || !story_close_repel_text(rt)){
+            if (blind.event != RunEvent::DIALOG || !story_close_text_on_the_way(rt)){
                 story_battle(
                     rt, blind.event == RunEvent::DIALOG ? StoryBattleKind::TRAINER : StoryBattleKind::WILD, label
                 );
@@ -2883,8 +3049,8 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
             stopped = true;
             break;
         case RunEvent::DIALOG:
-            //  The REPEL wore off, or a trainer saw the player.
-            if (!story_close_repel_text(rt)){
+            //  The REPEL wore off, a sign, or a trainer saw the player.
+            if (!story_close_text_on_the_way(rt)){
                 story_battle(rt, StoryBattleKind::TRAINER, label);
                 rt.facing = DPAD_NONE;
             }
@@ -2926,7 +3092,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
             }else if (screen && box_talks < 2 && (talking.detect(screen) || text_box.detect(screen))){
                 //  (A few tries only: some places look like a text box.)
                 box_talks++;
-                if (!story_close_repel_text(rt)){
+                if (!story_close_text_on_the_way(rt)){
                     rt.console.log("Someone is talking.", COLOR_ORANGE);
                     story_battle(rt, StoryBattleKind::TRAINER, label);
                     rt.facing = DPAD_NONE;
@@ -3011,7 +3177,7 @@ int steps_left_before_spinner(
             return left;
         }
     }
-    if (!story_close_repel_text(rt)){
+    if (!story_close_text_on_the_way(rt)){
         rt.console.log("Someone is talking.", COLOR_ORANGE);
         story_battle(rt, StoryBattleKind::TRAINER, where);
         rt.facing = DPAD_NONE;
@@ -5069,9 +5235,47 @@ StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed
     }
 }
 
-bool story_close_repel_text(StoryRuntime& rt){
-    const std::string text = story_read_dialog(rt);
-    if (!story_says(text, "wore off") && !story_says(text, "effect wore")){
+namespace{
+//  The text of a sign: closed, page by page. False when it is no sign.
+bool close_sign_text(StoryRuntime& rt){
+    SignTextDetector sign(COLOR_RED);
+    VideoSnapshot screen = rt.console.video().snapshot();
+    if (!screen || !sign.detect(screen)){
+        return false;
+    }
+    rt.console.log("The player walked against a sign, and its text came up: no one is talking. Closing it.", COLOR_BLUE);
+    for (int press = 0; press < 12; press++){
+        pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+        rt.context.wait_for_all_requests();
+        screen = rt.console.video().snapshot();
+        if (!screen || !sign.detect(screen)){
+            break;
+        }
+    }
+    return true;
+}
+}
+
+bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign){
+    const bool closed = close_sign_text(rt);
+    if (sign != nullptr){
+        *sign = closed;
+    }
+    if (closed){
+        return true;
+    }
+    auto wore_off = [](const std::string& text){
+        return story_says(text, "wore off") || story_says(text, "effect wore");
+    };
+    std::string text = story_read_dialog(rt);
+    if (!wore_off(text) && story_fold(text).find("repel") != std::string::npos){
+        //  The line is still being printed. (30 December 2026 to 1 January
+        //  2027: "REPEL's effect" without its end was someone talking, twice
+        //  in each of three stories, 15 seconds each time.)
+        story_wait_for_page(rt, 2500ms, false);
+        text = story_read_dialog(rt);
+    }
+    if (!wore_off(text)){
         return false;
     }
     rt.console.log("\"REPEL's effect wore off...\": wild Pokemon again from here.", COLOR_BLUE);

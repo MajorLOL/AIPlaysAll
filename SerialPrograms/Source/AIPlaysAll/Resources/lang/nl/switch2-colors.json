@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: eigen kleuren voor de draadloze Pro Controller 2 (programma Wireless Switch 2 Board).",
+ "<b>Only change the colors</b><br>The board has the firmware of this page already, and stays paired.": "<b>Alleen de kleuren wijzigen</b><br>Het bord heeft de firmware van deze pagina al, en blijft gekoppeld.",
+ "<b>Colors of the controller</b>, as the console shows them. Type each one as six characters, red, green and blue: <i>FF0000</i> is red, <i>FFFFFF</i> is white. The colors here at first are those of a real Pro Controller 2.": "<b>Kleuren van de controller</b>, zoals de console ze laat zien. Typ elke kleur als zes tekens, voor rood, groen en blauw: <i>FF0000</i> is rood, <i>FFFFFF</i> is wit. De kleuren die hier eerst staan, zijn die van een echte Pro Controller 2.",
+ "<b>Body:</b>": "<b>Behuizing:</b>",
+ "<b>Buttons:</b>": "<b>Knoppen:</b>",
+ "<b>Accent:</b><br>Probably the rings around the sticks.": "<b>Accent:</b><br>Waarschijnlijk de ringen om de sticks.",
+ "<b>Grips:</b>": "<b>Handgrepen:</b>"
+}

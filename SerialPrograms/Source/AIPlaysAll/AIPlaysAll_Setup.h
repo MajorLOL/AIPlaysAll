@@ -372,7 +372,8 @@ struct SetupResult{
     //  A button of the top bar of the games or the programs (a window of its
     //  own) that is the main window's was pressed: the setup ends and the main
     //  window opens it. "settings", "claude", "log", "buttons", "consoles" or
-    //  "about"; empty: none was. open_settings: it was "settings".
+    //  "about"; "room <name>": a room of the new look (AIPlaysAll::show_room());
+    //  empty: none was. open_settings: it was "settings".
     QString open_panel;
     bool open_settings = false;
 };
@@ -481,7 +482,8 @@ struct AppActions{
     //  The newest picture of the program that is open (of its first console),
     //  for the page with the programs while it runs there: null when there is
     //  no new one since the last call. "fps": how many pictures come in a
-    //  second. "width": as wide as the page draws it (made smaller in one
+    //  second, -1 while it has no picture of its own yet (the page then shows
+    //  none, not the last one of a capture card). "width": as wide as the page draws it (made smaller in one
     //  step, without a copy of the whole frame first); "full": the size of
     //  the frame itself. Empty: the page keeps its own picture.
     std::function<QImage(double& fps, int width, QSize& full)> program_picture;

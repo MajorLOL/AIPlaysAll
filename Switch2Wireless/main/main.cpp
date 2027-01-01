@@ -19,7 +19,10 @@
 
 #include <atomic>
 #include <bit>
+#include <chrono>
+#include <functional>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 #include "driver/uart.h"
@@ -30,10 +33,22 @@
 #include "freertos/task.h"
 #include "soc/rtc_cntl_reg.h"
 #include "soc/uart_pins.h"
+#include "nvs.h"
 #include "nvs.hpp"
 #include "switch2_pro.hpp"
+//  Of the library itself: the memory of the controller, as the console reads it.
+#include "../espp/components/switch2_pro/src/switch2_pro_flash.hpp"
 #include "Common/PABotBase2/ReliableConnectionLayer/PABotBase2FW_ReliableStreamConnection.h"
 #include "BoardCore.h"
+
+//  The clock of the program can skip waits, for its tools (Common/Cpp/Time.h).
+//  Not that of a board.
+namespace PokemonAutomation{
+std::atomic<bool> virtual_time_in_use{false};
+WallClock current_virtual_time() noexcept{
+    return std::chrono::system_clock::now();
+}
+}
 
 using namespace PokemonAutomation;
 using namespace PokemonAutomation::AIPlaysAll::Switch2Wireless;
@@ -70,24 +85,25 @@ private:
 };
 
 
-//  Reads the player number from the commands of the console. The library only
-//  says "yes" to that command.
-class LightsReader final : public NimBLECharacteristicCallbacks{
+//  Sees the commands of the console before the library does.
+class CommandReader final : public NimBLECharacteristicCallbacks{
 public:
-    LightsReader(NimBLECharacteristicCallbacks* next, size_t skip, std::atomic<uint8_t>& lights)
+    //  Gets a command with something behind its header. True: it is answered,
+    //  and not for the library any more.
+    using OnCommand = std::function<bool(const uint8_t* command, size_t bytes)>;
+
+    CommandReader(NimBLECharacteristicCallbacks* next, size_t skip, OnCommand on_command)
         : m_next(next)
         , m_skip(skip)
-        , m_lights(lights)
+        , m_on_command(std::move(on_command))
     {}
 
     void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& info) override{
         const auto value = characteristic->getValue();
-        const uint8_t* data = value.data() + m_skip;
         if (value.size() > m_skip + espp::switch2::COMMAND_HEADER_SIZE &&
-            data[0] == (uint8_t)espp::switch2::Command::PLAYER_LEDS &&
-            data[3] == SET_LIGHTS
+            m_on_command(value.data() + m_skip, value.size() - m_skip)
         ){
-            m_lights = data[espp::switch2::COMMAND_HEADER_SIZE] & 0x0f;
+            return;
         }
         m_next->onWrite(characteristic, info);
     }
@@ -102,12 +118,40 @@ public:
     }
 
 private:
-    static constexpr uint8_t SET_LIGHTS = 0x07;
-
     NimBLECharacteristicCallbacks* m_next;
     const size_t m_skip;
-    std::atomic<uint8_t>& m_lights;
+    const OnCommand m_on_command;
 };
+
+
+//  The colors in the flash of the board. Nothing there: never changed.
+constexpr const char* DESIGN_NAMESPACE = "aiplaysall";
+constexpr const char* DESIGN_KEY = "design";
+
+std::optional<Design> load_design(){
+    nvs_handle_t handle;
+    if (nvs_open(DESIGN_NAMESPACE, NVS_READONLY, &handle) != ESP_OK){
+        return {};
+    }
+    Design design;
+    size_t bytes = sizeof(design.bytes);
+    const esp_err_t error = nvs_get_blob(handle, DESIGN_KEY, design.bytes, &bytes);
+    nvs_close(handle);
+    if (error != ESP_OK || bytes != sizeof(design.bytes) || !design.is_pro_controller()){
+        return {};
+    }
+    return design;
+}
+void save_design(const Design& design){
+    nvs_handle_t handle;
+    if (nvs_open(DESIGN_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK){
+        return;
+    }
+    if (nvs_set_blob(handle, DESIGN_KEY, design.bytes, sizeof(design.bytes)) == ESP_OK){
+        nvs_commit(handle);
+    }
+    nvs_close(handle);
+}
 
 
 class ConsoleRadio final : public Radio, private espp::Switch2Pro{
@@ -135,11 +179,12 @@ public:
     {}
 
     void start(){
+        m_design = load_design();
         if (!init()){
             return;
         }
-        read_lights_of(command_, 0);
-        read_lights_of(vibration_command_, espp::switch2::VIBRATION_COMMAND_PREFIX_SIZE);
+        read_commands_of(command_, false);
+        read_commands_of(vibration_command_, true);
     }
 
 
@@ -208,6 +253,26 @@ public:
         }
     }
 
+    Design design() const override{
+        std::lock_guard<std::mutex> lg(m_design_lock);
+        if (m_design){
+            return *m_design;
+        }
+        Design design;
+        espp::switch2::simulated_flash_read(DESIGN_ADDRESS, sizeof(design.bytes), design.bytes);
+        return design;
+    }
+    void set_design(const Design& design) override{
+        {
+            std::lock_guard<std::mutex> lg(m_design_lock);
+            m_design = design;
+        }
+        save_design(design);
+        if (is_initialized()){
+            disconnect();
+        }
+    }
+
 
 private:
     void on_disconnected(espp::BleGattServer::DisconnectReason reason){
@@ -230,12 +295,64 @@ private:
         m_events.add({false, goodbye, m_streamed.exchange(false)});
     }
 
-    void read_lights_of(NimBLECharacteristic* characteristic, size_t skip){
+    void read_commands_of(NimBLECharacteristic* characteristic, bool with_vibration){
         if (characteristic != nullptr && characteristic->getCallbacks() != nullptr){
-            m_readers.emplace_back(std::make_unique<LightsReader>(
-                characteristic->getCallbacks(), skip, m_lights
+            m_readers.emplace_back(std::make_unique<CommandReader>(
+                characteristic->getCallbacks(),
+                with_vibration ? espp::switch2::VIBRATION_COMMAND_PREFIX_SIZE : 0,
+                [=, this](const uint8_t* command, size_t bytes){
+                    return on_command(with_vibration, command, bytes);
+                }
             ));
             characteristic->setCallbacks(m_readers.back().get());
+        }
+    }
+
+    bool on_command(bool with_vibration, const uint8_t* command, size_t bytes){
+        using espp::switch2::Command;
+        const uint8_t* body = command + espp::switch2::COMMAND_HEADER_SIZE;
+        bytes -= espp::switch2::COMMAND_HEADER_SIZE;
+
+        switch ((Command)command[0]){
+        case Command::PLAYER_LEDS:
+            //  The player number. The library only says "yes" to this.
+            if (command[3] == 0x07){
+                m_lights = body[0] & 0x0f;
+            }
+            return false;
+
+        case Command::FLASH_READ:{
+            //  The console reads the memory of the controller. With colors of
+            //  our own, this is the answer of the library with those in it.
+            //  (The size, three bytes, the address; the answer begins with the
+            //  size and the address, 4 bytes each.)
+            if (bytes < 8){
+                return false;
+            }
+            std::lock_guard<std::mutex> lg(m_design_lock);
+            if (!m_design){
+                return false;
+            }
+            const size_t size = body[0];
+            const uint32_t address =
+                (uint32_t)body[4] | ((uint32_t)body[5] << 8) | ((uint32_t)body[6] << 16) | ((uint32_t)body[7] << 24);
+            std::vector<uint8_t> answer(8 + size);
+            answer[0] = body[0];
+            memcpy(answer.data() + 4, body + 4, 4);
+            espp::switch2::simulated_flash_read(address, size, answer.data() + 8);
+            if (!put_design(*m_design, address, answer.data() + 8, size)){
+                return false;
+            }
+            send_response(
+                with_vibration, command[0], command[2], command[3],
+                espp::switch2::RSP_BYTE4_BT, espp::switch2::RSP_BYTE5_BT,
+                answer.data(), answer.size()
+            );
+            return true;
+        }
+
+        default:
+            return false;
         }
     }
 
@@ -244,7 +361,10 @@ private:
     Events& m_events;
     std::atomic<bool> m_streamed = false;
     std::atomic<uint8_t> m_lights = 0;
-    std::vector<std::unique_ptr<LightsReader>> m_readers;
+    std::vector<std::unique_ptr<CommandReader>> m_readers;
+
+    mutable std::mutex m_design_lock;
+    std::optional<Design> m_design;     //  Nothing: as the library has it.
 };
 
 
