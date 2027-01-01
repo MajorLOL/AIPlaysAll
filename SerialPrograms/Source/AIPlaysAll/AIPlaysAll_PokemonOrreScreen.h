@@ -118,6 +118,9 @@ enum class OrreScreen{
     LOST,
 };
 OrreScreen orre_screen(const std::string& text);
+//  Only a few letters: that can also be a pattern in the scenery that looks like
+//  them. (No text that matters is this short.)
+bool orre_is_short(const std::string& text);
 
 //  "phrase" is somewhere in "text", a wrong letter now and then aside.
 bool orre_says(const std::string& text, const std::string& phrase);

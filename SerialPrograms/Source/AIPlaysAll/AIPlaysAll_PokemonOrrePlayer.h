@@ -37,6 +37,10 @@ namespace AIPlaysAll{
 const std::string& orre_game_name(OrreGame game);
 //  Without the ends of the lines.
 std::string orre_one_line(std::string text);
+//  A line with only these words, and the number of them maybe. -1: none.
+int orre_line_with(const std::vector<OrreLine>& lines, const std::string& words);
+//  The same for a ball in the bag. The name of its pocket, POKe BALLS, is no ball.
+int orre_line_of_ball(const std::vector<OrreLine>& lines, const std::string& ball);
 
 
 class OrrePlayer{
@@ -86,6 +90,15 @@ public:
     //  arrive. It never presses A or B.
     using PickLine = std::function<int(const std::vector<OrreLine>& lines)>;
     bool choose_line(const PickLine& pick, int max_presses = 30);
+    //  To the line with these words (orre_line_with()).
+    bool choose_words(const std::string& words, int max_presses = 30);
+
+    //  In a battle: the names of the Pokemon, above the text box.
+    std::string names_above() const;
+    //  ITEM is chosen in the menu of a battle: throws the first of these balls
+    //  that is in the bag, at the second opponent if "second_target". What went
+    //  wrong, or nothing.
+    std::string throw_ball(const std::vector<std::string>& balls, bool second_target, std::string& thrown);
 
     //  In the GameCube app of the Switch 2: opens the Suspend Menu and brings the
     //  mark to its first suspend point: A loads it then. What went wrong, or
@@ -112,6 +125,8 @@ private:
     VideoSnapshot m_screen;
     std::string m_last_text;
     bool m_stick = false;
+    //  How often the ball that is chosen in the bag could not be seen.
+    int m_ball_not_chosen = 0;
     //  The last move that was learned, and when.
     std::string m_learned;
     WallClock m_learned_at;

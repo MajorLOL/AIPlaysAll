@@ -28,6 +28,7 @@
 #include "AIPlaysAll_PokemonXdRng.h"
 #include "AIPlaysAll_PokemonXdSeed.h"
 #include "AIPlaysAll_PokemonOrre.h"
+#include "AIPlaysAll_PokemonOrreAutoStory.h"
 #include "AIPlaysAll_PokemonOrreMtBattle.h"
 #include "AIPlaysAll_PokemonOrrePlayer.h"
 
@@ -73,6 +74,7 @@ std::string minutes(double seconds){
 
 void add_pokemon_xd_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- " + STRING_POKEMON + " XD ----");
+    list.emplace_back(std::make_unique<OrreAutoStory_Descriptor>(OrreGame::XD));
     list.emplace_back(std::make_unique<PokemonXdShinyEevee_Descriptor>());
     list.emplace_back(std::make_unique<PokemonXdTimedTrainerId_Descriptor>());
     list.emplace_back(std::make_unique<PokemonXdTrainerId_Descriptor>());
@@ -83,6 +85,7 @@ void add_pokemon_xd_programs(std::vector<PanelEntry>& list){
 }
 void add_pokemon_colosseum_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- " + STRING_POKEMON + " Colosseum ----");
+    list.emplace_back(std::make_unique<OrreAutoStory_Descriptor>(OrreGame::COLOSSEUM));
     list.emplace_back(std::make_unique<OrreColosseumRounds_Descriptor>(OrreGame::COLOSSEUM));
     list.emplace_back(std::make_unique<OrreMtBattle_Descriptor>(OrreGame::COLOSSEUM));
     list.emplace_back(std::make_unique<PokemonColosseumHunt_Descriptor>());

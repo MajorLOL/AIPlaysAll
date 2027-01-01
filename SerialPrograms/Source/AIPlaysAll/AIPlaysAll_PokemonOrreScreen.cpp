@@ -6,7 +6,10 @@
  */
 
 #include <algorithm>
+#include <initializer_list>
 #include <regex>
+#include <sstream>
+#include <utility>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
@@ -273,6 +276,10 @@ OrreScreen orre_screen(const std::string& text){
         }
     }
     return OrreScreen::OTHER_TEXT;
+}
+
+bool orre_is_short(const std::string& text){
+    return OCR::normalize_utf32(text).size() < 6;
 }
 
 int read_orre_pp(const std::string& text){
@@ -623,6 +630,28 @@ constexpr auto END_OF_BATTLE = 4s;
 //  and nobody read how it ended.
 constexpr auto NO_BATTLE = 30s;
 
+//  "KEV was defeated by HUNTER KOSS!", and not "KEV defeated BODYBUILDER KAI!": with
+//  room for a letter that is read wrong those are the same.
+bool was_defeated_by(const std::string& text){
+    std::istringstream stream(text);
+    bool defeated = false;
+    for (std::string word; stream >> word;){
+        const std::u32string letters = OCR::normalize_utf32(word);
+        if (letters.empty()){
+            continue;
+        }
+        if (defeated){
+            //  (It is read as "bv" too. No trainer has a name like that.)
+            return letters.size() == 2 && word.front() >= 'a' && word.front() <= 'z';
+        }
+        if (letters.size() > 8 && letters.ends_with(U"defeatedby")){
+            return true;
+        }
+        defeated = letters.size() <= 9 && orre_says(word, "defeated");
+    }
+    return false;
+}
+
 }   //  namespace
 
 OrreBattle::OrreBattle(std::vector<DqWords> favourites, WallClock now)
@@ -641,7 +670,8 @@ OrreStep OrreBattle::step(const OrreLook& look, WallClock now){
         //  It goes on: the words were about something else.
         m_ended = false;
     }
-    if (screen == OrreScreen::NOTHING){
+    //  (After the battle there is scenery again.)
+    if (screen == OrreScreen::NOTHING || (m_ended && screen == OrreScreen::OTHER_TEXT && orre_is_short(look.text))){
         const WallClock::duration limit =
             m_evolving ? WallClock::duration(EVOLUTION_LIMIT) + 5s :
             m_ended ? WallClock::duration(END_OF_BATTLE) :
@@ -662,8 +692,12 @@ OrreStep OrreBattle::step(const OrreLook& look, WallClock now){
 
     if (!m_ended && screen == OrreScreen::OTHER_TEXT){
         //  First how it is lost: "... was defeated by ..." has both.
+        if (was_defeated_by(look.text)){
+            m_ended = true;
+            m_said = State::LOST;
+        }
         for (const char* words : {
-            "defeated by", "no more usable", "no usable", "out of usable", "blacked out", "whited out",
+            "no more usable", "no usable", "out of usable", "blacked out", "whited out",
             "You lost", "lost the battle", "lost to",
         }){
             if (orre_says(look.text, words)){
@@ -785,6 +819,30 @@ public:
         XdEeveeSeen none;
         read_xd_summary("POK\xC3\xA9MON\nITEMS\nSAVE\nEXIT", none);
         check(none.trainer_id == -1 && none.nature == -1 && none.stats[0] == -1, "another screen has none of it");
+
+        //  How a battle ended.
+        for (const auto& [text, state] : std::initializer_list<std::pair<const char*, OrreBattle::State>>{
+            {"KEV defeated\nHUNTER KOSS!", OrreBattle::State::WON},
+            {"KEV defeated\nBODYBUILDER KAI!", OrreBattle::State::WON},
+            {"KEV defeated BANDANA GUY\nBOB!", OrreBattle::State::WON},
+            {"HUNTER KOSS was\ndefeated!", OrreBattle::State::WON},
+            {"KEV was defeated by\nHUNTER KOSS!", OrreBattle::State::LOST},
+            {"KEV was defeated\nbv BODYBUILDER KAI!", OrreBattle::State::LOST},
+            {"KEV was defeatedby\nBOB!", OrreBattle::State::LOST},
+            {"KEV has no more\nusable POK\xC3\xA9MON!", OrreBattle::State::LOST},
+        }){
+            WallClock now = WallClock(1000s);
+            OrreBattle battle({}, now);
+            OrreLook look;
+            look.text = text;
+            battle.step(look, now);
+            look.text.clear();
+            for (int c = 0; c < 20; c++){
+                now += 500ms;
+                battle.step(look, now);
+            }
+            check(battle.state() == state, std::string("a battle that ends with ") + text);
+        }
 
         if (failures.empty()){
             return true;

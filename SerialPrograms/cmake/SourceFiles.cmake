@@ -2201,12 +2201,20 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonColosseumSeed.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrre.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreAutoStory.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreAutoStory.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreDisc.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreDisc.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreDisc_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreMenu.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreMenu.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreMtBattle.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreMtBattle.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrrePlayer.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrrePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreRoute.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreRoute.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreRoute_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmaker.cpp
@@ -2214,6 +2222,17 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.h
     Source/AIPlaysAll/AIPlaysAll_PokemonOrreSeedSearch.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStory.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStory.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStoryRun.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStoryRun.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStoryTask.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStoryTask.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStory_Colosseum.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreStory_XD.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreWays.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreWays.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreWorld.h
     Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.h
     Source/AIPlaysAll/AIPlaysAll_PokemonXdRng.cpp

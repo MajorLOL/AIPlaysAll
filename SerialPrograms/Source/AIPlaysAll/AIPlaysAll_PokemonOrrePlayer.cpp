@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
@@ -48,6 +49,42 @@ const std::string& orre_game_name(OrreGame game){
 std::string orre_one_line(std::string text){
     std::replace(text.begin(), text.end(), '\n', ' ');
     return text;
+}
+
+int orre_line_with(const std::vector<OrreLine>& lines, const std::string& words){
+    for (size_t c = 0; c < lines.size(); c++){
+        std::string letters;
+        for (char ch : lines[c].text){
+            if (ch < '0' || ch > '9'){
+                letters += ch;
+            }
+        }
+        if (letters.size() <= words.size() + 4 && orre_says(letters, words)){
+            return (int)c;
+        }
+    }
+    return -1;
+}
+int orre_line_of_ball(const std::vector<OrreLine>& lines, const std::string& ball){
+    for (size_t c = 0; c < lines.size(); c++){
+        std::string letters;
+        bool number = false;
+        for (char ch : lines[c].text){
+            number |= ch >= '0' && ch <= '9';
+            if (ch >= 'a' && ch <= 'z'){
+                letters += (char)(ch - 'a' + 'A');
+            }else if (ch >= 'A' && ch <= 'Z'){
+                letters += ch;
+            }
+        }
+        if (!number && letters.ends_with("BALLS")){
+            continue;
+        }
+        if (orre_line_with({lines[c]}, ball) >= 0){
+            return (int)c;
+        }
+    }
+    return -1;
 }
 
 
@@ -226,6 +263,84 @@ bool OrrePlayer::choose_line(const PickLine& pick, int max_presses){
         }
     }
     return false;
+}
+
+
+bool OrrePlayer::choose_words(const std::string& words, int max_presses){
+    return choose_line(
+        [&](const std::vector<OrreLine>& lines){ return orre_line_with(lines, words); }, max_presses
+    );
+}
+
+std::string OrrePlayer::names_above() const{
+    std::string ret;
+    for (const OrreLine& line : read_lines(m_view.box(0, 0, 1, 0.70))){
+        ret += line.text + "\n";
+    }
+    return ret;
+}
+
+std::string OrrePlayer::throw_ball(const std::vector<std::string>& balls, bool second_target, std::string& thrown){
+    press(OrrePress::A, 1200ms);
+    std::vector<OrreLine> lines;
+    auto line_of_ball = [&]{
+        snapshot();
+        lines = read_lines(m_view.game());
+        for (const std::string& ball : balls){
+            const int line = orre_line_of_ball(lines, ball);
+            if (line >= 0){
+                thrown = ball;
+                return line;
+            }
+        }
+        return -1;
+    };
+    auto leave = [&]{
+        for (int c = 0; c < 3; c++){
+            press(OrrePress::B, 700ms);
+        }
+    };
+    int line = line_of_ball();
+    for (int pockets = 0; line < 0 && pockets < 7; pockets++){
+        press(OrrePress::RIGHT, 700ms);
+        line = line_of_ball();
+    }
+    if (line < 0){
+        leave();
+        std::string all;
+        for (const std::string& ball : balls){
+            all += (all.empty() ? "" : ", ") + ball;
+        }
+        return all + " was not found in the bag";
+    }
+    //  The mark is at the top of a pocket that was not opened before.
+    const ImageFloatBox place = lines[(size_t)line].box;
+    const bool first = std::none_of(lines.begin(), lines.end(), [&](const OrreLine& x){
+        return x.box.y < place.y - 0.02 && std::abs(x.box.x - place.x) < 0.03;
+    });
+    const auto pick = [&](const std::vector<OrreLine>& now){ return orre_line_of_ball(now, thrown); };
+    if (!first && !choose_line(pick) && ++m_ball_not_chosen < 2){
+        leave();
+        return "the program could not see which line of the bag is chosen";
+    }
+    //  (The second time it takes what is chosen.)
+
+    //  Some menus ask once more if it should be used.
+    for (int c = 0; c < 4; c++){
+        press(OrrePress::A, 900ms);
+        if (line_of_ball() < 0){
+            break;
+        }
+    }
+    if (orre_screen(read(m_view.text())) == OrreScreen::COMMAND){
+        return "";
+    }
+    //  At whom.
+    if (second_target){
+        press(OrrePress::RIGHT, 500ms);
+    }
+    press(OrrePress::A, 900ms);
+    return "";
 }
 
 

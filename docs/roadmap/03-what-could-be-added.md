@@ -87,10 +87,13 @@ Monster Hunter Rise and Monster Hunter XX / GU have a tile of their own since 25
 
 Pokémon XD and Pokémon Colosseum each have a tile of their own since 26 December 2026: *Colosseum Rounds* for both, and *Shiny Eevee* for XD in the GameCube app of the Switch 2. Since 27 December 2026 also what players asked for: *Mt. Battle* and *Seed Finder* for both; *Trainer ID* (one for the American version, one for the European) and *Shadow RNG* (nature and IVs of Shadow Pokémon, trades and the starters of Mt. Battle) for XD; *RNG Target* (a chosen Trainer ID, or a shiny Shadow Pokémon), *Secret ID Finder* and *Shiny Hunt* for Colosseum. All **experimental**: the calculations agree with the published numbers of other tools, the programs were tried on a drawn game, and nothing was tried on a console: [items 2.62, 2.63 and 2.132 to 2.139](../HARDWARE-TESTS.md).
 
+Since 29 December 2026 both have an *Auto Story*: the steps of the whole story, from a new game to the credits, with the ways looked for, worked out from a copy of the player's own disc, or asked of an AI or of the player, whose ways it remembers. **Experimental**, only tried on a small made-up game: [ORRE-AUTOSTORY.md](../ORRE-AUTOSTORY.md), [items 2.270 and 2.271](../HARDWARE-TESTS.md).
+
 What is left for these two games:
 
 - **Real pictures of the menus.** None were at hand, so the player does the last steps. With pictures the programs can do those themselves: the options, the name screen, New Game and the way into a battle in XD; the Snag List, the bag, the party, the summary and the PC in Colosseum; the map and the questions of Mt. Battle.
 - **Measured numbers** in place of the guesses: how many random numbers each game takes by itself between the menu and the Pokémon, which differs per place, and what a shiny looks like on the summary of a Shadow Pokémon.
+- **The ways of the Auto Story**, tried on a console: then a file with ways that work can come with the program, and nobody has to show them again. Only pushes of the stick, nothing of the disc.
 - **Poké Spots** (the wild Pokémon of XD): not built.
 - **The Shadow Pokémon of the Japanese e-cards** (Togepi, Mareep and Scizor in Colosseum): the calculation has them, but the programs only read English.
 - **Makuhita, Absol, Houndoom, Tropius, Metagross and Shuckle** of Colosseum come after other battles in a row, and nobody can count the numbers that those take. *RNG Target* refuses them.

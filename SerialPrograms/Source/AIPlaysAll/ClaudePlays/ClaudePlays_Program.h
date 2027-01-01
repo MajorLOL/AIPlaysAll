@@ -68,7 +68,8 @@ struct GameRescueResult{
     //  How it ended, for the user.
     std::string note;
 };
-//  For a program that is stuck in a Switch game with a Pro Controller: the AI
+//  For a program that is stuck in a Switch game with a Pro Controller, or in a
+//  GameCube game (its pad is another one, see the profile of the game): the AI
 //  of the AI Assistant (Haiku, or another one that is chosen) plays toward "goal" with
 //  the tools of AI Plays. It does not save and does not press HOME, and is
 //  stopped wherever it is after "limit_ms".
