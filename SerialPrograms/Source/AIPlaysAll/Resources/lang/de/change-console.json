@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: die Konsole wechseln, und eine Konsole aus ihrem eigenen Fenster schließen.",
+ "%1 changes to the console you pick here. For a console next to it, press New console.": "%1 wechselt zu der Konsole, die du hier wählst. Für eine weitere Konsole daneben drücke Neue Konsole.",
+ "Once closed, you can remove it here.": "Danach kannst du sie hier entfernen."
+}

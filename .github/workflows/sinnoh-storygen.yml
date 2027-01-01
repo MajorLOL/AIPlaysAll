@@ -1,0 +1,118 @@
+name: Sinnoh generator in C++
+
+# The generator of the Auto Story of Brilliant Diamond and Shining Pearl
+# (SerialPrograms/Tools/SinnohStoryGen/, C++) on Windows, Linux and macOS: it
+# builds, plays the story from the new game to the Hall of Fame in its model of
+# the game, and writes the checkpoints from 02.01 on, their maps and the guide
+# again from pret/pokediamond and pret/pokeplatinum (the revisions they are made
+# from). Each has to be the one in the repository, byte for byte. So a change to
+# the story that is not written out (or a file edited by hand) fails here.
+#
+# Runs only when the generator, what it writes or this file changes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Tools/SinnohStoryGen/**'
+      - 'SerialPrograms/Tools/FRLGStoryGen/Source/Json.*'
+      - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/MapData/**'
+      - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/SinnohIndex/**'
+      - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/StoryData/**'
+      - 'docs/BDSP-AUTOSTORY.md'
+      - 'docs/images/bdsp-autostory/**'
+      - '.github/workflows/sinnoh-storygen.yml'
+  pull_request:
+    paths:
+      - 'SerialPrograms/Tools/SinnohStoryGen/**'
+      - 'SerialPrograms/Tools/FRLGStoryGen/Source/Json.*'
+      - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/MapData/**'
+      - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/SinnohIndex/**'
+      - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/StoryData/**'
+      - 'docs/BDSP-AUTOSTORY.md'
+      - 'docs/images/bdsp-autostory/**'
+      - '.github/workflows/sinnoh-storygen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  #  The revisions named in the generator's README.
+  POKEDIAMOND_SHA: b623abef1b4dfe204ca50aab42447ac00c134290
+  POKEPLATINUM_SHA: 458f65910f3e7a7dc0b3aca3b28c2086ca1b5b96
+  STORY: SerialPrograms/Source/PokemonBDSP/Programs/AutoStory
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: pret/pokediamond
+        shell: bash
+        run: |
+          git init -q pokediamond
+          git -C pokediamond -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokediamond "$POKEDIAMOND_SHA"
+          git -C pokediamond -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: pret/pokeplatinum
+        shell: bash
+        run: |
+          git init -q pokeplatinum
+          git -C pokeplatinum -c core.autocrlf=false fetch -q --depth 1 https://github.com/pret/pokeplatinum "$POKEPLATINUM_SHA"
+          git -C pokeplatinum -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S SerialPrograms/Tools/SinnohStoryGen -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: The story, played in a model of the game with each starter
+        shell: bash
+        run: |
+          exe=build/sinnoh_storygen
+          if [ -f build/Release/sinnoh_storygen.exe ]; then exe=build/Release/sinnoh_storygen.exe; fi
+          for starter in turtwig chimchar piplup; do
+            "$exe" --diamond pokediamond --platinum pokeplatinum --starter "$starter" play > play.txt || { cat play.txt; exit 1; }
+            tail -n 1 play.txt
+          done
+
+      - name: The first 22 maps
+        shell: bash
+        run: |
+          exe=build/sinnoh_storygen
+          if [ -f build/Release/sinnoh_storygen.exe ]; then exe=build/Release/sinnoh_storygen.exe; fi
+          "$exe" --diamond pokediamond --platinum pokeplatinum check-maps "$STORY/MapData"
+
+      #  Written over what is in the repository, after what the generator made is
+      #  gone: Git then shows a file that differs, is missing or is no longer made.
+      - name: The checkpoints from 02.01 on, their maps and grounds
+        shell: bash
+        run: |
+          exe=build/sinnoh_storygen
+          if [ -f build/Release/sinnoh_storygen.exe ]; then exe=build/Release/sinnoh_storygen.exe; fi
+          rm -r "$STORY/SinnohIndex" "$STORY"/StoryData/bdsp-0[2-9].*.plan.json
+          grep -l 'pret/pokediamond: .*; decomp only, not checked on the console' "$STORY"/MapData/*.json | xargs rm
+          "$exe" --diamond pokediamond --platinum pokeplatinum gen-plans "$STORY"
+          git status --short -- "$STORY"
+          git diff --stat -- "$STORY"
+          test -z "$(git status --porcelain -- "$STORY")"
+
+      - name: The guide
+        shell: bash
+        run: |
+          exe=build/sinnoh_storygen
+          if [ -f build/Release/sinnoh_storygen.exe ]; then exe=build/Release/sinnoh_storygen.exe; fi
+          rm -r docs/BDSP-AUTOSTORY.md docs/images/bdsp-autostory
+          "$exe" --diamond pokediamond --platinum pokeplatinum chapter-guide docs/BDSP-AUTOSTORY.md docs/images/bdsp-autostory
+          git status --short -- docs
+          git diff -- docs/BDSP-AUTOSTORY.md | head -n 80
+          test -z "$(git status --porcelain -- docs)"

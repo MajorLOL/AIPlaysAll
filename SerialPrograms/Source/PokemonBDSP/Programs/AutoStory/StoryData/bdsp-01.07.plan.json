@@ -1,0 +1,64 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.07",
+    "title": "Jubilife: Rowan, Dawn and the Galactic grunts",
+    "start": {
+      "facing": "north",
+      "map": "JubilifeCity",
+      "tiles": [
+        [
+          47,
+          8
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "rowans_trigger",
+        "action": "step",
+        "why": "the trigger (45..47, 7): the game walks us up to Rowan",
+        "args": {
+          "direction": "north"
+        }
+      },
+      {
+        "id": "galactic_grunts",
+        "action": "battle",
+        "why": "the lines, then the tag battle with Dawn",
+        "args": {
+          "may_lose": false,
+          "variant": "doubles"
+        }
+      },
+      {
+        "id": "rowan_and_dawn_leave",
+        "action": "scene",
+        "why": "Rowan's and Dawn's lines, then Bebe walks over with hers (r80 saved over her lines)",
+        "args": {
+          "pose_after": {
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                46,
+                5
+              ],
+              [
+                47,
+                5
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Jubilife City"
+  }
+}

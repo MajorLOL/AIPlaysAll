@@ -1,0 +1,300 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "06.03",
+    "title": "The library of Canalave City: the three lakes",
+    "start": {
+      "facing": "south",
+      "map": "CanalaveCity",
+      "tiles": [
+        [
+          26,
+          19
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_canalave_city_01",
+        "action": "route",
+        "why": "go to CANALAVE_LIBRARY_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_library_1f_02",
+        "action": "step",
+        "why": "go to CANALAVE_LIBRARY_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "CanalaveLibrary1F",
+            "tiles": [
+              [
+                11,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_library_1f_03",
+        "action": "route",
+        "why": "go to CANALAVE_LIBRARY_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "CanalaveLibrary1F",
+            "tiles": [
+              [
+                12,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_library_2f_04",
+        "action": "step",
+        "why": "go to CANALAVE_LIBRARY_2F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "CanalaveLibrary2F",
+            "tiles": [
+              [
+                4,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_library_2f_05",
+        "action": "route",
+        "why": "go to CANALAVE_LIBRARY_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "CanalaveLibrary2F",
+            "tiles": [
+              [
+                12,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_library_3f_06",
+        "action": "step",
+        "why": "go to CANALAVE_LIBRARY_3F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "CanalaveLibrary3F",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_07",
+        "action": "scene",
+        "why": "go to CANALAVE_LIBRARY_3F",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "CanalaveLibrary3F",
+            "tiles": [
+              [
+                7,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_library_3f_08",
+        "action": "route",
+        "why": "go to CANALAVE_LIBRARY_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "CanalaveLibrary3F",
+            "tiles": [
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_library_2f_09",
+        "action": "step",
+        "why": "go to CANALAVE_LIBRARY_2F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "CanalaveLibrary2F",
+            "tiles": [
+              [
+                11,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_library_2f_10",
+        "action": "route",
+        "why": "go to CANALAVE_LIBRARY_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "CanalaveLibrary2F",
+            "tiles": [
+              [
+                3,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_library_1f_11",
+        "action": "step",
+        "why": "go to CANALAVE_LIBRARY_1F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "CanalaveLibrary1F",
+            "tiles": [
+              [
+                11,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_canalave_library_1f_12",
+        "action": "route",
+        "why": "go to CANALAVE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "CanalaveLibrary1F",
+            "tiles": [
+              [
+                11,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_canalave_city_13",
+        "action": "step",
+        "why": "go to CANALAVE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_14",
+        "action": "scene",
+        "why": "go to CANALAVE_CITY"
+      },
+      {
+        "id": "to_canalave_city_15",
+        "action": "route",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_16",
+        "action": "heal",
+        "why": "go to CANALAVE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "CanalaveCity",
+            "tiles": [
+              [
+                26,
+                19
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Canalave City"
+  }
+}

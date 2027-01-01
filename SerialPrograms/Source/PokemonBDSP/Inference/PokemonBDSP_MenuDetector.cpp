@@ -30,10 +30,14 @@ constexpr double STRIPE_BOTTOM = 0.598;
 //  Each column sits in the gap right of an icon, clear of the "NEW" tag on
 //  its top right corner. The tag on TOWN MAP extends into a column at 0.160.
 constexpr double STRIPE_LEFT = 0.166;
+//  AIPlaysAll (from dayfine): the selected icon glows about 0.008 past its left
+//  edge, into the gap left of it. A column of 0.015 reached the glow with the
+//  cursor on the first icon of a row; 0.010 ends just short of it.
+constexpr double STRIPE_WIDTH = 0.010;
 
 ImageFloatBox menu_stripe(size_t index, bool skip_new_banner){
     double top = skip_new_banner ? STRIPE_TOP_BELOW_BANNER : STRIPE_TOP;
-    return ImageFloatBox(STRIPE_LEFT + 0.166 * (double)index, top, 0.015, STRIPE_BOTTOM - top);
+    return ImageFloatBox(STRIPE_LEFT + 0.166 * (double)index, top, STRIPE_WIDTH, STRIPE_BOTTOM - top);
 }
 
 } // namespace
@@ -206,6 +210,7 @@ constexpr auto CASES = std::to_array<MenuCase>({
     {"NewGameBagOptions_True.png",         true,              true},
     {"JubilifeTownMapNew_True.png",        true,              true},
     {"FloaromaMenuThreeNew_True.png",      true,              true},
+    {"FrenchCursorOnMap_True.png",         true,              true},
     {"Home_False.png",                     false,             false},
     {"OverworldSandgemMart_False.png",     false,             false},
     {"OverworldOreburghMine_False.png",    false,             false},

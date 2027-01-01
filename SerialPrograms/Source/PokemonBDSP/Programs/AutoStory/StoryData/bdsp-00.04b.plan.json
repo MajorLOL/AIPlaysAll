@@ -1,0 +1,305 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.04b",
+    "title": "After the catch: train and heal in Sandgem",
+    "start": {
+      "map": "Route202",
+      "tiles": [
+        [
+          15,
+          25
+        ],
+        [
+          16,
+          25
+        ],
+        [
+          17,
+          25
+        ],
+        [
+          18,
+          25
+        ],
+        [
+          19,
+          25
+        ],
+        [
+          20,
+          25
+        ],
+        [
+          21,
+          25
+        ],
+        [
+          15,
+          26
+        ],
+        [
+          16,
+          26
+        ],
+        [
+          17,
+          26
+        ],
+        [
+          18,
+          26
+        ],
+        [
+          19,
+          26
+        ],
+        [
+          20,
+          26
+        ],
+        [
+          21,
+          26
+        ],
+        [
+          15,
+          27
+        ],
+        [
+          16,
+          27
+        ],
+        [
+          17,
+          27
+        ],
+        [
+          18,
+          27
+        ],
+        [
+          19,
+          27
+        ],
+        [
+          20,
+          27
+        ],
+        [
+          21,
+          27
+        ],
+        [
+          21,
+          28
+        ],
+        [
+          21,
+          29
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_catch_grass",
+        "action": "route",
+        "why": "into the training column's grass",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "Route202",
+            "tiles": [
+              [
+                18,
+                25
+              ],
+              [
+                19,
+                25
+              ],
+              [
+                20,
+                25
+              ],
+              [
+                18,
+                26
+              ],
+              [
+                19,
+                26
+              ],
+              [
+                20,
+                26
+              ],
+              [
+                18,
+                27
+              ],
+              [
+                19,
+                27
+              ],
+              [
+                20,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train",
+        "action": "train",
+        "why": "three wild battles with the best move",
+        "args": {
+          "battles": 3,
+          "pose_after": {
+            "map": "Route202",
+            "tiles": [
+              [
+                18,
+                25
+              ],
+              [
+                19,
+                25
+              ],
+              [
+                20,
+                25
+              ],
+              [
+                18,
+                26
+              ],
+              [
+                19,
+                26
+              ],
+              [
+                20,
+                26
+              ],
+              [
+                18,
+                27
+              ],
+              [
+                19,
+                27
+              ],
+              [
+                20,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sandgem",
+        "action": "route",
+        "why": "south down the road to above the Mart",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "map": "SandgemTown",
+            "tiles": [
+              [
+                29,
+                5
+              ]
+            ]
+          },
+          "variant": "robust"
+        }
+      },
+      {
+        "id": "above_center_sign",
+        "action": "legs",
+        "why": "not planned: west to the road's west wall, then south onto the Center's sign",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 12
+            },
+            {
+              "direction": "south",
+              "tiles": 6
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "south",
+            "map": "SandgemTown",
+            "tiles": [
+              [
+                20,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_center_door",
+        "action": "legs",
+        "why": "not planned: taps round the sign to below the Center's door",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 1
+            },
+            {
+              "direction": "south",
+              "tiles": 2
+            },
+            {
+              "direction": "west",
+              "tiles": 4
+            }
+          ]
+        }
+      },
+      {
+        "id": "heal_sandgem",
+        "action": "heal",
+        "why": "Sandgem Town Pokemon Center",
+        "args": {
+          "pose_after": {
+            "map": "SandgemTown",
+            "tiles": [
+              [
+                16,
+                11
+              ],
+              [
+                17,
+                11
+              ],
+              [
+                18,
+                11
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Route 202"
+  }
+}

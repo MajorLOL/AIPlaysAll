@@ -1,0 +1,555 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "03.05",
+    "title": "Route 210 and Route 215 to Veilstone City",
+    "start": {
+      "facing": "south",
+      "map": "SolaceonTown",
+      "tiles": [
+        [
+          22,
+          17
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "turn_01",
+        "action": "route",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_02",
+        "action": "heal",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_03",
+        "action": "route",
+        "why": "walk to (570, 689)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route209",
+            "tiles": [
+              [
+                52,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_04",
+        "action": "route",
+        "why": "walk to (570, 689)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209",
+            "tiles": [
+              [
+                58,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_05",
+        "action": "train",
+        "why": "walk to (570, 689)",
+        "args": {
+          "level": 35
+        }
+      },
+      {
+        "id": "to_route_209_06",
+        "action": "route",
+        "why": "go to SOLACEON_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route209",
+            "tiles": [
+              [
+                51,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_solaceon_town_07",
+        "action": "route",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_08",
+        "action": "heal",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_09",
+        "action": "route",
+        "why": "go to ROUTE_215",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                13,
+                95
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_10",
+        "action": "route",
+        "why": "go to ROUTE_215",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                10,
+                87
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_11",
+        "action": "route",
+        "why": "go to ROUTE_215",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                17,
+                73
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_12",
+        "action": "route",
+        "why": "go to ROUTE_215",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route215",
+            "tiles": [
+              [
+                0,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_13",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route215",
+            "tiles": [
+              [
+                15,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_14",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                12,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_15",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                28,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_16",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                36,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_17",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route215",
+            "tiles": [
+              [
+                25,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_18",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                34,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "cut_19",
+        "action": "field_move",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "move": "cut",
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                34,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_20",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route215",
+            "tiles": [
+              [
+                45,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_21",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                54,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_22",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route215",
+            "tiles": [
+              [
+                70,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_23",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                94,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_215_gate_to_veilstone_city_24",
+        "action": "step",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route215GateToVeilstoneCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_gate_to_veilstone_city_25",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215GateToVeilstoneCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_26",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                6,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_27",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                18,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_28",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                38,
+                41
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_29",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_30",
+        "action": "heal",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Solaceon Town"
+  }
+}

@@ -1,0 +1,547 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.01",
+    "title": "Bedroom to the Verity Lakefront",
+    "start": {
+      "facing": "north",
+      "map": "PlayerHouse2F",
+      "tiles": [
+        [
+          4,
+          6
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "below_the_flute",
+        "action": "route",
+        "why": "below the Azure Flute's tile",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PlayerHouse2F",
+            "tiles": [
+              [
+                7,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "azure_flute_if_there",
+        "action": "azure_flute_if_there",
+        "why": "take the Azure Flute if this save has one",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "PlayerHouse2F",
+            "tiles": [
+              [
+                7,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_flute_tile",
+        "action": "legs",
+        "why": "not planned: up onto (7, 4), then east onto the top of the stairs' mat (8, 4)",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 1
+            },
+            {
+              "direction": "east",
+              "tiles": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "down_the_stairs",
+        "action": "step",
+        "why": "onto the stairs",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                10,
+                3
+              ],
+              [
+                10,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "mom_calls",
+        "action": "scene",
+        "why": "Mom calls the player over as they come down; we stay put",
+        "args": {
+          "pose_after": {
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                10,
+                3
+              ],
+              [
+                10,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "above_the_door",
+        "action": "route",
+        "why": "past Mom at (7, 8) to above the door",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "out_of_the_house",
+        "action": "step",
+        "why": "onto the door's tile (6, 10), and out",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "short_of_barrys_door",
+        "action": "route",
+        "why": "a tile east of Barry's doorstep",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                10,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "barrys_door",
+        "action": "step",
+        "why": "the trigger on his doorstep (9, 12)",
+        "args": {
+          "direction": "west"
+        }
+      },
+      {
+        "id": "barry_bursts_out",
+        "action": "scene",
+        "why": "Barry runs out, bumps into us and runs back in",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "barry_goes_home",
+        "action": "scene",
+        "why": "his second lines (Butters waited for two)",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_barrys_house",
+        "action": "step",
+        "why": "past (9, 12) into his door",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "RivalHouse1F",
+            "tiles": [
+              [
+                6,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "off_barrys_mat",
+        "action": "legs",
+        "why": "not planned: off the door's mat, which no route starts on",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "below_barrys_stairs",
+        "action": "route",
+        "why": "past his mother at (4, 6) to the top of the stairs' mat",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "RivalHouse1F",
+            "tiles": [
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "up_barrys_stairs",
+        "action": "step",
+        "why": "onto the stairs",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "map": "RivalHouse2F",
+            "tiles": [
+              [
+                3,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "barry_runs_to_the_lake",
+        "action": "scene",
+        "why": "Barry's lines; he runs off to the lake",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "RivalHouse2F",
+            "tiles": [
+              [
+                3,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "off_barrys_west_wall",
+        "action": "legs",
+        "why": "not planned: a tap east, clear of the west wall",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 1
+            }
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "RivalHouse2F",
+            "tiles": [
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                4
+              ],
+              [
+                5,
+                4
+              ],
+              [
+                3,
+                5
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                5
+              ],
+              [
+                3,
+                6
+              ],
+              [
+                4,
+                6
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "up_to_barrys_back_wall",
+        "action": "legs",
+        "why": "not planned: north to the room's back wall",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 3
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "north",
+            "map": "RivalHouse2F",
+            "tiles": [
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                4
+              ],
+              [
+                5,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "down_barrys_stairs",
+        "action": "step",
+        "why": "west along row 4 onto the stairs",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "map": "RivalHouse1F",
+            "tiles": [
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "above_barrys_door",
+        "action": "route",
+        "why": "back to his door",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "RivalHouse1F",
+            "tiles": [
+              [
+                6,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "out_of_barrys_house",
+        "action": "step",
+        "why": "out of his door",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                9,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_barrys_warning",
+        "action": "legs",
+        "why": "not planned: along row 12 to the foot of Twinleaf's exit (15, 12)",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 6
+            }
+          ],
+          "pose_after": {
+            "facing": "east",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                15,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "barrys_warning",
+        "action": "legs",
+        "why": "not planned: up Twinleaf's exit onto Route 201 until Barry's warning starts: its trigger is row 18 (14..19, 18), coord_event_0 of pret/pokediamond zone_event narc_0327 (Route201.json), 19 tiles north; no tap counting by the \"201\" banner (lab-B 2026-11-15)",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 19
+            }
+          ],
+          "variant": "to_dialogue",
+          "pose_after": {
+            "facing": "north",
+            "map": "Route201",
+            "tiles": [
+              [
+                15,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "barry_warns_us",
+        "action": "scene",
+        "why": "Barry's tall-grass warning; he then stands north of us at (15, 17)",
+        "args": {
+          "pose_after": {
+            "map": "Route201",
+            "tiles": [
+              [
+                15,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "away_from_barry",
+        "action": "legs",
+        "why": "not planned: to (14, 16): row 18 west of the path is trees (r16) and (13, 17) is the 201 sign (probe-r201-sign), so clear both onto row 16",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 1
+            },
+            {
+              "direction": "north",
+              "tiles": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "below_the_lake_entrance",
+        "action": "route",
+        "why": "west along Route 201's lower level to the Lakefront",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                17,
+                14
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Twinleaf Town"
+  }
+}

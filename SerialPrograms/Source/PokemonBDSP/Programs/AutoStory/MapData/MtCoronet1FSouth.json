@@ -1,0 +1,58 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "MtCoronet1FSouth",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0328.bin; zone_event narc_0204; decomp only, not checked on the console",
+        "revision": "b623abef1b4dfe204ca50aab42447ac00c134290",
+        "date": "2026-12-29"
+    },
+    "tiles": [
+        "###############################",
+        "###############################",
+        "#########################.#####",
+        "#########################.#####",
+        "#####..wwwwwwwwww......##.#####",
+        "#####..wwwwwwwwww......##.#####",
+        "####...wwwwwwwwww......##.#####",
+        "####...###########..##.##....##",
+        "###DD..###########..##.########",
+        "####...######.......##.########",
+        "####...###############......###",
+        "####...###############vvvvvv###",
+        "####...###############......###",
+        "####...###############......###",
+        "####...########.....##...ww.###",
+        "####...www#####.###......ww.###",
+        "####...www#####.###......ww.###",
+        "####...www##....###.##wwwww.###",
+        "####...www##.#..###.##wwwww.###",
+        "####...www##........##www...###",
+        "####...www###....#####www..DD##",
+        "####...www####..######www...###",
+        "####...www####..######www######",
+        "####............#...#...#.#####",
+        "####......####..###############",
+        "#####.....####..###############",
+        "####......##....wwwwwwwwww....#",
+        "######...###....wwwwwwwwww....#",
+        "############.#..wwwwwwwwww....#",
+        "############....wwwwwwwwww....#",
+        "###############################"
+    ],
+    "points": {
+        "warp_0": [4, 8],
+        "warp_1": [27, 20],
+        "warp_2": [25, 3]
+    },
+    "regions": {
+        "rock_smashs": [[16, 23], [20, 23], [24, 23], [25, 22]],
+        "rock_climb": [[27, 8], [27, 9]]
+    },
+    "coord_events": [
+        {"name": "coord_event_0", "coord": [14, 23], "width": 1, "length": 1, "var": "VAR_MT_CORONET_1F_SOUTH_STATE(0x4096)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0204.bin coord_events[0] (14, 23), script 2"}
+    ],
+    "items": [
+        {"name": "item_4", "coord": [13, 9], "source_event": 4, "hide_flag": "flag 1032"},
+        {"name": "item_5", "coord": [28, 28], "source_event": 5, "hide_flag": "flag 1033"}
+    ]
+}

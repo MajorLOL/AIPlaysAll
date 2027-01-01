@@ -1,0 +1,75 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "TwinleafTown",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0000.bin; zone_event narc_0389",
+        "revision": "default branch",
+        "date": "2026-10-31"
+    },
+    "tiles": [
+        "############........############",
+        "#######....#........#....#######",
+        "#######....#........#....#######",
+        "############........############",
+        "######....................######",
+        "######....................######",
+        "######....................######",
+        "######..#####.............######",
+        "######..#####......####...######",
+        "######..#####......####...######",
+        "######..######.....####...######",
+        "######..#D###S.....#D##...######",
+        "######....................######",
+        "######....................######",
+        "######..........S.........######",
+        "######....................######",
+        "######....................######",
+        "######.............#####..######",
+        "######...####......#####..######",
+        "######...####......#####..######",
+        "######...####.....######..######",
+        "######...#D##.....S#D###..######",
+        "######....................######",
+        "######....................######",
+        "######....................######",
+        "######....................######",
+        "######....................######",
+        "######......wwwwwwww......######",
+        "############wwwwwwww############",
+        "############wwwwwwww############",
+        "############wwwwwwww############",
+        "############wwwwwwww############"
+    ],
+    "points": {
+        "house_doorstep": [20, 22],
+        "barry_doorstep": [9, 12],
+        "twinleaf_north_exit": [15, 0],
+        "player_house_door": [20, 21],
+        "rival_house_door": [9, 11]
+    },
+    "coord_events": [
+        {
+            "name": "coord_event_0",
+            "coord": [12, 3],
+            "width": 8,
+            "length": 1,
+            "var": "VAR_TWINLEAF_TOWN_GUITARIST_TRIGGER_STATE",
+            "value": 1,
+            "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0389.bin coord_events[0] (108, 867), script 4"
+        },
+        {
+            "name": "barry_doorstep",
+            "coord": [9, 12],
+            "width": 1,
+            "length": 1,
+            "var": "VAR_TWINLEAF_TOWN_RIVAL_TRIGGER_STATE",
+            "value": 0,
+            "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0389.bin coord_events[1] (105, 876), script 2"
+        }
+    ],
+    "npcs": [
+        {"name": "pokemon_breeder_f_0", "coord": [23, 14], "wander": {"min": [22, 14], "max": [24, 14]}},
+        {"name": "collector_1", "coord": [12, 25]},
+        {"name": "guitarist_3", "coord": [12, 5]}
+    ]
+}

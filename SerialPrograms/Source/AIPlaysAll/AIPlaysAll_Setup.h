@@ -372,7 +372,8 @@ struct SetupResult{
     //  A button of the top bar of the games or the programs (a window of its
     //  own) that is the main window's was pressed: the setup ends and the main
     //  window opens it. "settings", "claude", "log", "buttons", "consoles" or
-    //  "about"; empty: none was. open_settings: it was "settings".
+    //  "about"; "room <name>": a room of the new look (AIPlaysAll::show_room());
+    //  empty: none was. open_settings: it was "settings".
     QString open_panel;
     bool open_settings = false;
 };

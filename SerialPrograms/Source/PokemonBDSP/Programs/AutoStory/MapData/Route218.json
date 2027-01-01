@@ -1,0 +1,63 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "Route218",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0050.bin, files/fielddata/land_data/land_data_release/narc_0051.bin; zone_event narc_0373; decomp only, not checked on the console",
+        "revision": "b623abef1b4dfe204ca50aab42447ac00c134290",
+        "date": "2026-12-29"
+    },
+    "tiles": [
+        "################wwwwwwwwwww###wwwwwwwwwwwwwww#####ww############",
+        "################wwwwwwwwwww######wwwwwwwwwww######ww############",
+        "################www##wwwww#######wwwwwwwww########ww############",
+        "################www##w##ww#######wwwwwwwww########ww############",
+        "################wwwwww##ww####wwwwwwwww##w#####wwwww############",
+        "################wwwwwwwwwwwwwwwwwwwwwww##wwwwwwwwwww############",
+        "################################################################",
+        "################################################################",
+        "###########.....wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..##########",
+        "##########......wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..##########",
+        "##########......wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww################",
+        "##########......##################wwwww...wwwwww################",
+        "##########......##################wwwww...wwwwww################",
+        "###########.....wwwwwwwwwwwwwwww##wwwww...wwwwww################",
+        "##########......wwwww########www##wwwww...wwwwww################",
+        "##########......wwwww########.ww##wwwww...wwwwww################",
+        "######..S........############.ww##wwwww...wwwwww################",
+        "######...........######....##.########....wwwwww################",
+        "######D..................~~##.########....wwwwww........########",
+        "######D........~~~~~~~~~~~~##.wwwwwwwww.................########",
+        "######.........~~~~~~~~~~~~##.wwwwwwwww................S..######",
+        "######.........~~~~~~~~~~~~##.wwwwwwwww...................######",
+        "##############.~~~~~~~~~~~~##.wwwwwwwww...wwwwww.........D######",
+        "##############.~~~~~~~~~~~~##.wwwwwwwwwwwwwwwwww.........D######",
+        "##############~~~~~~~~~~####wwwwwwwwwwwwwwwwwwww####......######",
+        "##############~~~~~~~~~~############################......######",
+        "##############~~~~~~~~~~##ww####################################",
+        "##############~~~~~~~~~~##wwwwwwwwwwwwwwwwwwwwww################",
+        "##########################wwwwwwwwwwwwwwwwwwwwww################",
+        "##########################wwwwwwwwwwwwwwwwwwwwww################",
+        "######wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww################",
+        "######wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww################"
+    ],
+    "points": {
+        "warp_0": [6, 18],
+        "warp_1": [6, 19],
+        "warp_2": [57, 22],
+        "warp_3": [57, 23]
+    },
+    "regions": {
+        "berry_soils": [[23, 16], [24, 16], [25, 16], [26, 16]],
+        "vents": [[10, 8], [10, 13]]
+    },
+    "npcs": [
+        {"name": "guitarist_0", "coord": [16, 17], "facing": "south"},
+        {"name": "sailor_1", "coord": [12, 10]},
+        {"name": "fisherman_2", "coord": [29, 21], "facing": "east"},
+        {"name": "fisherman_3", "coord": [29, 15], "facing": "east"}
+    ],
+    "items": [
+        {"name": "item_6", "coord": [53, 8], "source_event": 6, "hide_flag": "flag 1118"},
+        {"name": "item_7", "coord": [29, 23], "source_event": 7, "hide_flag": "flag 1119"}
+    ]
+}

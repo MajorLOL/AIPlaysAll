@@ -1,0 +1,121 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.02b",
+    "title": "Oreburgh Center heal",
+    "start": {
+      "map": "OreburghCity",
+      "facing": "east",
+      "tiles": [
+        [
+          23,
+          23
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "below_barry",
+        "action": "legs",
+        "why": "not planned: south 1 around the guide, east 3 to Barry's column, north 2 to below Barry",
+        "args": {
+          "legs": [
+            {
+              "direction": "south",
+              "tiles": 1
+            },
+            {
+              "direction": "east",
+              "tiles": 3
+            },
+            {
+              "direction": "north",
+              "tiles": 2
+            }
+          ],
+          "fight_wild": false,
+          "pose_after": {
+            "map": "OreburghCity",
+            "facing": "north",
+            "tiles": [
+              [
+                26,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "barry",
+        "action": "talk",
+        "why": "Barry in the Gym's door"
+      },
+      {
+        "id": "barrys_lines",
+        "action": "scene",
+        "why": "Roark has gone to the mine",
+        "args": {
+          "pose_after": {
+            "map": "OreburghCity",
+            "facing": "north",
+            "tiles": [
+              [
+                26,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_centers_door",
+        "action": "route",
+        "why": "east along the street to below the Center's door",
+        "args": {
+          "target": {
+            "map": "OreburghCity",
+            "facing": "north",
+            "tiles": [
+              [
+                47,
+                21
+              ]
+            ]
+          },
+          "fight_wild": false,
+          "variant": "town"
+        }
+      },
+      {
+        "id": "heal_oreburgh_first",
+        "action": "heal",
+        "why": "the nurse; out onto the doorstep, where 01.03 starts",
+        "args": {
+          "pose_after": {
+            "map": "OreburghCity",
+            "facing": "south",
+            "tiles": [
+              [
+                47,
+                21
+              ],
+              [
+                46,
+                21
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Oreburgh City"
+  }
+}

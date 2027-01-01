@@ -1,0 +1,40 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.00",
+    "title": "New game: the intro and the settings",
+    "events": [
+      {
+        "id": "intro",
+        "action": "new_game",
+        "why": "language, appearance, the player's name, Barry's default name",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "PlayerHouse2F",
+            "tiles": [
+              [
+                4,
+                6
+              ]
+            ]
+          },
+          "skip_if_loaded": true
+        }
+      },
+      {
+        "id": "settings",
+        "action": "options",
+        "why": "fast text, Send to Boxes automatic, no nickname prompt, Autosave off"
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "stop",
+    "saves_in": ""
+  }
+}

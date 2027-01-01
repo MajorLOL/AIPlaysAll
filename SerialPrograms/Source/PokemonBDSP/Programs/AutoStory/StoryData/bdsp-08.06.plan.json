@@ -1,0 +1,1417 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "08.06",
+    "title": "Sunyshore Gym: Volkner",
+    "start": {
+      "facing": "south",
+      "map": "SunyshoreCity",
+      "tiles": [
+        [
+          28,
+          49
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_sunyshore_city_01",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_MART",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                21,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_mart_02",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_MART",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityMart",
+            "tiles": [
+              [
+                3,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_mart_03",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCityMart",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 0",
+        "args": {
+          "items": [
+            {
+              "item": "hyper-potion",
+              "quantity": 12
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_sunyshore_city_mart_05",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityMart",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_06",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                21,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_07",
+        "action": "route",
+        "why": "warp 10",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                12,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_08",
+        "action": "route",
+        "why": "warp 10",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                19,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_09",
+        "action": "route",
+        "why": "warp 10",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                19,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_10",
+        "action": "route",
+        "why": "warp 10",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                49,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_11",
+        "action": "route",
+        "why": "warp 10",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                54,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_vista_lighthouse_elevator_12",
+        "action": "step",
+        "why": "warp 10",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "VistaLighthouseElevator",
+            "tiles": [
+              [
+                3,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_13",
+        "action": "scene",
+        "why": "warp 10",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VistaLighthouse",
+            "tiles": [
+              [
+                6,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_vista_lighthouse_14",
+        "action": "route",
+        "why": "talk to object 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VistaLighthouse",
+            "tiles": [
+              [
+                5,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_volkner_2_15",
+        "action": "talk",
+        "why": "talk to object 2"
+      },
+      {
+        "id": "scene_16",
+        "action": "scene",
+        "why": "talk to object 2"
+      },
+      {
+        "id": "to_vista_lighthouse_17",
+        "action": "route",
+        "why": "warp 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VistaLighthouse",
+            "tiles": [
+              [
+                6,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_vista_lighthouse_elevator_18",
+        "action": "step",
+        "why": "warp 0",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "VistaLighthouseElevator",
+            "tiles": [
+              [
+                3,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_19",
+        "action": "scene",
+        "why": "warp 0",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                54,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_20",
+        "action": "route",
+        "why": "talk to object 18",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                40,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_21",
+        "action": "route",
+        "why": "talk to object 18",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                40,
+                35
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_22",
+        "action": "route",
+        "why": "talk to object 18",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                43,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_23",
+        "action": "route",
+        "why": "talk to object 18",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                13,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_24",
+        "action": "route",
+        "why": "talk to object 18",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                13,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_flint_18_25",
+        "action": "talk",
+        "why": "talk to object 18"
+      },
+      {
+        "id": "scene_26",
+        "action": "scene",
+        "why": "talk to object 18",
+        "args": {
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                13,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_27",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                13,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_gym_room_1_28",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_1",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                8,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_29",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                12,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_30",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                13,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_31",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                4,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_32",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                3,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_33",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_gym_room_2_34",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                9,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_35",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_36",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_37",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                5,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_38",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_39",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_40",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_41",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                4,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_42",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_43",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_44",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                10,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_45",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                11,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_46",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                9,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_gym_room_3_47",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_3",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                11,
+                25
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_48",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                15,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_49",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                16,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_50",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                7,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_51",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                6,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_52",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                2,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_53",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                10,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_volkner_0_54",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_320_55",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:320"
+        }
+      },
+      {
+        "id": "scene_56",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_57",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_58",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                5,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_59",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                6,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_60",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                6,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_3_61",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom3",
+            "tiles": [
+              [
+                11,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_gym_room_2_62",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_2",
+        "args": {
+          "direction": "south",
+          "back": [
+            "south",
+            "north"
+          ],
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                9,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_63",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                11,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_2_64",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom2",
+            "tiles": [
+              [
+                9,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_gym_room_1_65",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_GYM_ROOM_1",
+        "args": {
+          "direction": "south",
+          "back": [
+            "south",
+            "north"
+          ],
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                8,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_66",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                4,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_67",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                3,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_68",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                2,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_69",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                3,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_70",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                2,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_71",
+        "action": "slide",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                3,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_gym_room_1_72",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityGymRoom1",
+            "tiles": [
+              [
+                8,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_73",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                13,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_74",
+        "action": "route",
+        "why": "start scene 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                37,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_75",
+        "action": "route",
+        "why": "start scene 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                37,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_76",
+        "action": "route",
+        "why": "start scene 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_77",
+        "action": "route",
+        "why": "start scene 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                24,
+                7
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_78",
+        "action": "scene",
+        "why": "start scene 8"
+      },
+      {
+        "id": "to_sunyshore_city_79",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                21,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_80",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                19,
+                35
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_81",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                28,
+                49
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_82",
+        "action": "heal",
+        "why": "go to SUNYSHORE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                28,
+                49
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Sunyshore City"
+  }
+}
