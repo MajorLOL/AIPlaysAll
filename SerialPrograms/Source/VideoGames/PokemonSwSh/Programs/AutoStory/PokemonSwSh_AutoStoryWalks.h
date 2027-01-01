@@ -58,6 +58,9 @@ struct StoryWalk{
     //  player. A battle there leaves the camera behind the player, so it is
     //  turned back before the walk goes on.
     bool free_camera = false;
+    //  A leg is over when its time is up, also when the player stood against
+    //  something for a part of it. Else a walk that no end confirms fails there.
+    bool by_clock = false;
     //  Before the walk starts.
     Milliseconds wait_first = Milliseconds(0);
     //  How far into the last leg its end can be. A text before that is part of

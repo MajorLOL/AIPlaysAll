@@ -10,6 +10,11 @@
 #include <array>
 #include <cmath>
 #include <vector>
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/Language.h"
+#include "CommonTools/OCR/OCR_Routines.h"
+#include "CommonTools/OCR/OCR_StringNormalization.h"
+#include "CommonTools/OCR/OCR_TextMatcher.h"
 #include "PokemonSwSh_AutoStoryAreaBanner.h"
 #include "PokemonSwSh_AutoStoryImage.h"
 
@@ -200,6 +205,67 @@ std::optional<StoryAreaBanner> read_story_area_banner(const ImageViewRGB32& fram
         value *= (double)parts / sum;
     }
     return ret;
+}
+
+std::string read_story_area_name(const ImageViewRGB32& frame){
+    if (!frame || !read_story_area_banner(frame)){
+        return "";
+    }
+    const FloatPixel bar = stats(frame, BAR_END).average;
+    ImageRGB32 strip = part(frame, STRIP).scale_to(STRIP.w, STRIP.h);
+    const int white = brightest(strip, LETTER_SHARE);
+    const double min_green = (bar.g + white) / 2;
+    const double min_blue = (bar.b + white) / 2;
+    for (size_t y = 0; y < strip.height(); y++){
+        for (size_t x = 0; x < strip.width(); x++){
+            const Color pixel(strip.pixel(x, y));
+            const bool letter = pixel.green() > min_green && pixel.blue() > min_blue;
+            strip.pixel(x, y) = letter ? 0xff000000 : 0xffffffff;
+        }
+    }
+    std::string ret = OCR::ocr_read(Language::English, strip, OCR::PageSegMode::SINGLE_LINE);
+    std::replace_if(ret.begin(), ret.end(), [](char ch){ return ch == '\r' || ch == '\n'; }, ' ');
+    while (!ret.empty() && ret.back() == ' '){
+        ret.pop_back();
+    }
+    return ret;
+}
+
+namespace{
+
+//  Of the last word, as far as it is one.
+std::string number_of(const std::string& name){
+    std::string ret;
+    for (const char ch : name.substr(name.find_last_of(' ') + 1)){
+        switch (ch){
+        case 'O': case 'o': case 'D': case 'Q':             ret += '0'; break;
+        case 'I': case 'l': case 'i': case '|': case ']':   ret += '1'; break;
+        case 'Z': case 'z':                                 ret += '2'; break;
+        case 'S': case 's':                                 ret += '5'; break;
+        case 'B':                                           ret += '8'; break;
+        default:
+            if (ch < '0' || ch > '9'){
+                return "";
+            }
+            ret += ch;
+        }
+    }
+    return ret;
+}
+
+}   //  namespace
+
+bool is_area_name(const std::string& read, const std::string& name){
+    //  Only the number tells the routes apart.
+    if (!name.empty() && name.back() >= '0' && name.back() <= '9' && number_of(read) != number_of(name)){
+        return false;
+    }
+    const std::u32string wanted = OCR::normalize_utf32(name);
+    const std::u32string seen = OCR::normalize_utf32(read);
+    if (wanted.empty() || seen.size() + 2 < wanted.size() || seen.size() > wanted.size() + 4){
+        return false;
+    }
+    return OCR::levenshtein_distance_substring(wanted, seen) <= std::max<size_t>(1, wanted.size() / 5);
 }
 
 std::optional<std::string> area_on_banner(const StoryAreaBanner& banner){

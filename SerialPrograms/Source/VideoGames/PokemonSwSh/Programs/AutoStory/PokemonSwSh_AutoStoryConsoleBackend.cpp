@@ -7,7 +7,15 @@
 
 #include <cmath>
 #include <numbers>
+#include <QByteArray>
+#include <QFile>
+#include <QSaveFile>
+#include <QString>
+#include "Common/Cpp/Filesystem/Filesystem.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
@@ -60,6 +68,21 @@ private:
     const std::function<bool(const StoryWalkFrame& frame)>& m_stop;
     GroundMotionReader m_motion;
 };
+
+std::string learned_path(){
+    return SETTINGS_PATH() + "PokemonSwSh-AutoStory-Learned.json";
+}
+JsonObject read_learned(){
+    try{
+        if (Filesystem::exists(learned_path())){
+            JsonValue json = load_json_file(learned_path());
+            if (JsonObject* const object = json.to_object()){
+                return std::move(*object);
+            }
+        }
+    }catch (...){}
+    return JsonObject();
+}
 
 }   //  namespace
 
@@ -147,6 +170,20 @@ bool SwShConsoleBackend::hold_stick(
     return ret == 0;
 }
 
+bool SwShConsoleBackend::watch(Milliseconds duration, const std::function<bool(const StoryWalkFrame& frame)>& stop){
+    m_context.wait_for_all_requests();
+    WalkFrames frames(stop);
+    const int ret = run_until<ProControllerContext>(
+        m_console, m_context,
+        [&](ProControllerContext& context){
+            pbf_wait(context, duration);
+        },
+        {{frames, 30ms}}
+    );
+    m_context.wait_for_all_requests();
+    return ret == 0;
+}
+
 void SwShConsoleBackend::turn_camera(double x, Milliseconds hold, Milliseconds release){
     pbf_move_right_joystick(m_context, JoystickPosition{x, 0}, hold, release);
 }
@@ -198,6 +235,50 @@ StoryGoal SwShConsoleBackend::read_goal(){
         ret.text = read_story_goal_text(frame);
     }
     return ret;
+}
+std::string SwShConsoleBackend::read_area_name(){
+    const VideoSnapshot frame = read_frame();
+    return frame && is_english() ? read_story_area_name(frame) : std::string();
+}
+
+namespace{
+
+QString learned_ways_path(){
+    return QString::fromStdString(SETTINGS_PATH() + "PokemonSwSh-AutoStory-Ways.json");
+}
+
+}   //  namespace
+
+std::string SwShConsoleBackend::load_learned_ways(){
+    QFile file(learned_ways_path());
+    return file.open(QIODevice::ReadOnly) ? file.readAll().toStdString() : std::string();
+}
+void SwShConsoleBackend::save_learned_ways(const std::string& text){
+    //  The old file stays until the new one is complete.
+    QSaveFile file(learned_ways_path());
+    const QByteArray data = QByteArray::fromStdString(text);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()){
+        m_console.log(
+            "What was learned about the ways could not be written: " + file.errorString().toStdString(),
+            COLOR_RED
+        );
+    }
+}
+std::optional<int64_t> SwShConsoleBackend::learned(const std::string& what){
+    int64_t value = 0;
+    return read_learned().read_integer(value, what) ? std::optional<int64_t>(value) : std::nullopt;
+}
+void SwShConsoleBackend::learn(const std::string& what, int64_t value){
+    JsonObject all = read_learned();
+    if (const JsonValue* before = all.get_value(what); before != nullptr && *before == JsonValue(value)){
+        return;
+    }
+    all[what] = value;
+    try{
+        all.dump(learned_path());
+    }catch (...){
+        log_detail("The number was not kept for the next time: " + what);
+    }
 }
 
 WallClock SwShConsoleBackend::now(){
