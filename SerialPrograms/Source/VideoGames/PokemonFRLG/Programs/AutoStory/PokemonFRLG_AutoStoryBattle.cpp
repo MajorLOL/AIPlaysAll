@@ -2908,9 +2908,9 @@ StoryBattleResult run_story_battle(
     //  one: the battle menu may have come up under it, on FIGHT.
     bool list_may_open = false;
     //  A battle for sure: its menu, a move list, a level-up window, a
-    //  question or the party menu was seen. (The battle text detectors
-    //  also take a plain white area at the bottom of the overworld, like
-    //  on the S.S. Anne, for a text box.)
+    //  question or the party menu was seen. (The text detectors read places
+    //  of the overworld as a text box: the white one the floor of the S.S.
+    //  Anne, and the battle's own did until 1 January 2027.)
     bool battle_confirmed = false;
     int text_only_in_row = 0;   //  turns with only a text box (no arrow) seen
     int party_texts = 0;        //  texts in the party menu's box, closed by the loop
@@ -4791,10 +4791,12 @@ StoryBattleResult run_story_battle(
                 }
             }
 
-            if (PartyLook(screen).message()){
+            if (battle_confirmed && !lost && !foe_beaten && PartyLook(screen).message()){
                 //  "X's HP was restored by 200 points.", still up: the party
                 //  menu's box is as white as that of someone talking, and is
-                //  not the scene after the battle.
+                //  not the scene after the battle. (Only in the middle of a
+                //  battle: with grass or water at the left edge, the words of
+                //  a trainer before and after it look the same.)
                 //  (Again and again: a place that only looks like it.)
                 if (++party_texts % 4 == 0 && in_overworld(console, context)){
                     if (lost){
@@ -4829,9 +4831,8 @@ StoryBattleResult run_story_battle(
                     disabled_read |= story_says_disabled(text);
                 }
                 //  Only a text box: before the battle is certain, maybe no
-                //  battle at all (a white area at the bottom of the
-                //  overworld: A would talk to whoever stands there). Again
-                //  and again: maybe the battle is over. Look.
+                //  battle at all (then A would talk to whoever stands
+                //  there). Again and again: maybe the battle is over. Look.
                 if (!battle_confirmed || ++text_only_in_row >= 3){
                     text_only_in_row = 0;
                     if (in_overworld(console, context)){

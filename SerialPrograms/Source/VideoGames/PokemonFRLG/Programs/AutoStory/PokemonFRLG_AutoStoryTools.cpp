@@ -191,9 +191,14 @@ void wait_after_warp(StoryRuntime& rt, MapPreview preview, const char* leg_name)
     rt.context.wait_for_all_requests();
 }
 
-//  No warp came at the end of a leg: the map says whether the player stands
-//  beside the door, and the tiles back are walked. (Below, with the walks.)
-bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name);
+//  No warp came at the end of a leg: a text that is up is closed, the map says
+//  whether the player stands beside the door, and the tiles back are walked.
+//  Returns whether the door is worth another try. "onto": for a warp that is
+//  stepped on, which way the step goes from where the player is now. (Below,
+//  with the walks.)
+bool back_to_the_door(
+    StoryRuntime& rt, DpadPosition push, const char* leg_name, DpadPosition* onto = nullptr
+);
 
 //  A fade was taken for a warp. A wild battle starts the same way (black,
 //  then a new picture), and the step onto the warp tile never brings one
@@ -281,9 +286,11 @@ void take_warp_push(
             ret = wait_until(rt.console, rt.context, 10000ms, { warp_finished });
         }
         if (ret < 0 && !dark && !looked){
-            //  (Once: a second push from the same tile does not go either.)
+            //  (Once. From the right tile, with nothing that held the player,
+            //  a second push does not go either.)
             looked = true;
             if (back_to_the_door(rt, direction, leg_name)){
+                attempt--;
                 continue;
             }
         }
@@ -345,6 +352,7 @@ void step_onto_warp(
     StoryRuntime& rt, DpadPosition direction, double frames, bool surf,
     bool dark, MapPreview preview, const char* leg_name
 ){
+    int battles = 0;
     for (int attempt = 0; attempt < 3; attempt++){
         BlackScreenOverWatcher warp_finished(COLOR_RED);
         rt.context.wait_for_all_requests();
@@ -360,6 +368,10 @@ void step_onto_warp(
         rt.steps++;
         if (ret == 0){
             if (battle_instead_of_warp(rt, dark, leg_name)){
+                //  Not one of the three tries: the step did not go.
+                if (battles++ < 3){
+                    attempt--;
+                }
                 continue;
             }
             wait_after_warp(rt, preview, leg_name);
@@ -388,7 +400,7 @@ void step_onto_warp(
         rt.console.log(std::string("No warp after the last step of ") + leg_name + ". Taking the step again.", COLOR_ORANGE);
         if (attempt == 1 && !surf){
             //  Twice: the step may have gone, and led nowhere.
-            back_to_the_door(rt, direction, leg_name);
+            back_to_the_door(rt, direction, leg_name, &direction);
         }
     }
     OperationFailedExceptionWithScreenshot::fire(
@@ -538,9 +550,7 @@ RunAttempt attempt_moves(
         events.push_back(RunEvent::BATTLE_START);
     }else{
         //  In the dark, the battle text is what shows a battle. Elsewhere
-        //  the screen goes black first (and the battle text detector also
-        //  takes some overworld places for a text box, like the white
-        //  bottom of the S.S. Anne corridors).
+        //  the screen goes black first.
         callbacks.emplace_back(battle_text);
         events.push_back(RunEvent::BATTLE_TEXT);
     }
@@ -1798,74 +1808,121 @@ int walk_around(
 
 //  The end of a leg's last run is in front of its door (or on its mat or
 //  stairs), and there was no warp. Where does the player stand, by the map?
-//  Beside that tile: back onto it. Returns whether that was so and it went.
+//  Beside that tile: back onto it. Returns whether the door is worth another
+//  try: the player went back onto the tile, or stands there and a text box or
+//  a battle had been in the way.
 //  (A count that is a tile off is mostly put right on the next run, which
 //  does not go then. Not where that run goes as well, a column further.
 //  Fuchsia City, 29 December 2026: "Ran right: 16 of 16 (video unsure) - 240
 //  px (15 tiles)", one up, and the push up at the Pokemon Center was against
 //  its sign beside the door. Five Island, 1 January 2027: the same out of the
 //  water. Both took a load of the save.)
-bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name){
-    //  The sign's text is over the map.
-    {
-        VideoSnapshot screen = rt.console.video().snapshot();
-        WhiteDialogDetector text_box(COLOR_RED);
-        if (screen && text_box.detect(screen)){
-            rt.console.log(std::string("No warp, and a text box is up: closing it with B. ") + leg_name, COLOR_ORANGE);
-            pbf_mash_button(rt.context, BUTTON_B, 1500ms);
-            pbf_wait(rt.context, 500ms);
-            rt.context.wait_for_all_requests();
+bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name, DpadPosition* onto){
+    const int warp_x = push == DPAD_LEFT ? -1 : (push == DPAD_RIGHT ? 1 : 0);
+    const int warp_y = push == DPAD_UP ? -1 : (push == DPAD_DOWN ? 1 : 0);
+    auto nearer = [](int tiles){ return tiles > 0 ? tiles - 1 : (tiles < 0 ? tiles + 1 : 0); };
+
+    bool disturbed = false;
+    for (int look = 0; look < 3; look++){
+        //  The sign's text is over the map.
+        {
+            VideoSnapshot screen = rt.console.video().snapshot();
+            WhiteDialogDetector text_box(COLOR_RED);
+            if (screen && text_box.detect(screen)){
+                rt.console.log(std::string("No warp, and a text box is up: closing it with B. ") + leg_name, COLOR_ORANGE);
+                pbf_mash_button(rt.context, BUTTON_B, 1500ms);
+                pbf_wait(rt.context, 500ms);
+                rt.context.wait_for_all_requests();
+                disturbed = true;
+            }
         }
-    }
-    AutoStoryScroll::Screen now;
-    if (rt.run_end_map.empty() || !story_take_picture(rt, now)){
-        return false;
-    }
-    const AutoStoryPlace::Place place = AutoStoryPlace::find_place(now, rt.run_end_map, rt.run_end_x, rt.run_end_y);
-    rt.console.log(
-        "No warp. Place on the map: expected " + rt.run_end_map + " (" + std::to_string(rt.run_end_x) + ", " +
-        std::to_string(rt.run_end_y) + "), the player is " + place.summary(),
-        COLOR_ORANGE
-    );
-    if (!place.clear || (place.x == 0 && place.y == 0)){
-        return false;
-    }
-    if (place.x == (push == DPAD_LEFT ? -1 : (push == DPAD_RIGHT ? 1 : 0)) &&
-        place.y == (push == DPAD_UP ? -1 : (push == DPAD_DOWN ? 1 : 0))
-    ){
-        //  On the warp itself, and no one stays on that tile of this map: it
-        //  is the same tile of the next one, which looks alike, and the fade
-        //  was not seen. (Navel Rock's stairs.) Off it and onto it again is
-        //  the way back.
-        return false;
-    }
-    //  Along the wall first, then toward it. Where that is shut, the other
-    //  way around.
-    const DpadPosition ways[2] = {
-        place.x > 0 ? DPAD_LEFT : DPAD_RIGHT,
-        place.y > 0 ? DPAD_UP : DPAD_DOWN,
-    };
-    int left[2] = {std::abs(place.x), std::abs(place.y)};
-    int axis = push == DPAD_LEFT || push == DPAD_RIGHT ? 1 : 0;
-    bool shut = false;
-    while (left[0] + left[1] > 0){
-        if (left[axis] == 0){
-            axis = 1 - axis;
+        AutoStoryScroll::Screen now;
+        if (rt.run_end_map.empty() || !story_take_picture(rt, now)){
+            return disturbed;
         }
-        const RunAttempt step = attempt_moves(rt, ways[axis], 1, WALK_FRAMES, 1, false, false, true);
-        if (step.event == RunEvent::NONE && !step.lost && step.moves == 1){
-            left[axis]--;
-            shut = false;
-            continue;
+        const AutoStoryPlace::Place place = AutoStoryPlace::find_place(now, rt.run_end_map, rt.run_end_x, rt.run_end_y);
+        rt.console.log(
+            "No warp. Place on the map: expected " + rt.run_end_map + " (" + std::to_string(rt.run_end_x) + ", " +
+            std::to_string(rt.run_end_y) + "), the player is " + place.summary(),
+            COLOR_ORANGE
+        );
+        if (!place.clear || (place.x == 0 && place.y == 0)){
+            return disturbed;
         }
-        if (step.event != RunEvent::NONE || step.lost || shut || left[1 - axis] == 0){
-            rt.console.log(std::string("The way back to the door does not go: ") + leg_name, COLOR_ORANGE);
+        int x = place.x;
+        int y = place.y;
+        if (x == warp_x && y == warp_y){
+            //  On the warp itself, and no one stays on that tile of this map:
+            //  it is the same tile of the next one, which looks alike, and
+            //  the fade was not seen. (Navel Rock's stairs.) Off it and onto
+            //  it again is the way back.
             return false;
         }
-        shut = true;
-        axis = 1 - axis;
+        //  Along the wall first, then toward it. Where that is shut, or the
+        //  warp itself is in between, the other way around. A ladder or a
+        //  hole takes the player from any side: no need to go around it.
+        const int along = push == DPAD_LEFT || push == DPAD_RIGHT ? 1 : 0;
+        bool shut[2] = {false, false};
+        bool look_again = false;
+        while (x != 0 || y != 0){
+            int axis = -1;
+            bool last_step = false;
+            for (int way : {along, 1 - along}){
+                const int next_x = way == 0 ? nearer(x) : x;
+                const int next_y = way == 1 ? nearer(y) : y;
+                const bool on_warp = next_x == warp_x && next_y == warp_y;
+                if ((next_x == x && next_y == y) || shut[way] || (on_warp && onto == nullptr)){
+                    continue;
+                }
+                axis = way;
+                last_step = on_warp;
+                break;
+            }
+            if (axis < 0){
+                rt.console.log(std::string("The way back to the door is shut: ") + leg_name, COLOR_ORANGE);
+                return false;
+            }
+            const DpadPosition direction = axis == 0
+                ? (x > 0 ? DPAD_LEFT : DPAD_RIGHT)
+                : (y > 0 ? DPAD_UP : DPAD_DOWN);
+            if (last_step){
+                *onto = direction;
+                return true;
+            }
+            const RunAttempt step = attempt_moves(
+                rt, direction, 1, WALK_FRAMES, 1, false, false, true, !rt.no_wild_here
+            );
+            if (step.event != RunEvent::NONE){
+                //  A battle, a trainer or a sign. The step may have gone or
+                //  not: look again after it.
+                if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
+                    story_battle(rt, StoryBattleKind::WILD, std::string(leg_name) + " (on the way back to the door)");
+                }else if (!story_close_text_on_the_way(rt)){
+                    story_battle(rt, StoryBattleKind::TRAINER, std::string(leg_name) + " (on the way back to the door)");
+                }
+                rt.facing = DPAD_NONE;
+                disturbed = true;
+                look_again = true;
+                break;
+            }
+            if (step.lost){
+                rt.console.log(std::string("The way back to the door does not go: ") + leg_name, COLOR_ORANGE);
+                return false;
+            }
+            if (step.moves != 1){
+                shut[axis] = true;
+                continue;
+            }
+            (axis == 0 ? x : y) = nearer(axis == 0 ? x : y);
+            shut[0] = false;
+            shut[1] = false;
+        }
+        if (!look_again){
+            return true;
+        }
     }
-    return true;
+    rt.console.log(std::string("The way back to the door was stopped three times: ") + leg_name, COLOR_ORANGE);
+    return false;
 }
 
 //  The run before stopped by a battle where the video could not tell how far
