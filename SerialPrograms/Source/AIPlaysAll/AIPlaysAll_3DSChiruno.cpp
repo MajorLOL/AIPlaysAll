@@ -1,4 +1,4 @@
-/*  AIPlaysAll Nintendo 3DS: the picture from HzMod and ChirunoMod
+/*  AIPlaysAll Nintendo 3DS: the picture from ChirunoMod
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -13,6 +13,7 @@
 #include <vector>
 #include <QBuffer>
 #include <QColor>
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QPainter>
 #include <QTcpServer>
@@ -20,7 +21,7 @@
 #include <QTransform>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "AIPlaysAll_3DS.h"
-#include "AIPlaysAll_3DSHzMod.h"
+#include "AIPlaysAll_3DSChiruno.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -29,13 +30,7 @@ namespace ThreeDS{
 
 namespace{
 
-//  The types of a message. From HzMod:
-constexpr uint8_t HZ_MODE = 0x02;
-constexpr uint8_t HZ_TGA = 0x03;
-constexpr uint8_t HZ_JPEG = 0x04;
-//  To it:
-constexpr uint8_t HZ_CONFIG = 0x7e;
-//  ChirunoMod, both ways.
+//  The types of a message, both ways.
 constexpr uint8_t CHIRUNO_IMAGE = 0x01;
 constexpr uint8_t CHIRUNO_START = 0x02;
 constexpr uint8_t CHIRUNO_GOODBYE = 0x03;
@@ -61,15 +56,6 @@ QByteArray chiruno_packet(uint8_t type, uint8_t what, const QByteArray& data){
 QByteArray chiruno_setting(uint8_t what, int value){
     return chiruno_packet(CHIRUNO_SETTING, what, QByteArray(1, (char)value));
 }
-QByteArray hzmod_setting(uint8_t what, int value){
-    QByteArray packet(9, '\0');
-    packet[0] = (char)HZ_CONFIG;
-    packet[1] = 5;
-    packet[4] = (char)what;
-    packet[8] = (char)value;
-    return packet;
-}
-
 int bytes_per_pixel(int format){
     return format == 0 ? 4 : format == 1 ? 3 : 2;
 }
@@ -97,50 +83,41 @@ QRgb color_of(const uint8_t* pixel, int format){
 }
 
 
-QByteArray hz_start(HzKind kind, int quality){
-    const int percent = std::clamp(quality, 1, 100);
-    if (kind == HzKind::HZMOD){
-        //  (1: the top screen. What the newer builds do with another number is
-        //  not known, and none of them has the lower screen.)
-        return hzmod_setting(3, percent) + hzmod_setting(0, 1);
-    }
+QByteArray chiruno_start(int quality){
     return
-        chiruno_setting(1, percent) +
+        chiruno_setting(1, std::clamp(quality, 1, 100)) +
         chiruno_setting(4, 0) +     //  JPEG
         chiruno_setting(5, 0) +     //  every line
         chiruno_setting(3, 3) +     //  both screens
         chiruno_packet(CHIRUNO_START, 0, QByteArray());
 }
-QByteArray hz_goodbye(HzKind kind){
-    return kind == HzKind::HZMOD ? QByteArray() : chiruno_packet(CHIRUNO_GOODBYE, 0, QByteArray());
+QByteArray chiruno_goodbye(){
+    return chiruno_packet(CHIRUNO_GOODBYE, 0, QByteArray());
 }
 
 
-HzRead take_hz_packet(HzKind kind, QByteArray& buffer, HzPacket& packet){
-    const bool hzmod = kind == HzKind::HZMOD;
-    const qsizetype header = hzmod ? 4 : 8;
-    if (buffer.size() < header){
-        return HzRead::MORE;
+ChirunoRead take_chiruno_packet(QByteArray& buffer, ChirunoPacket& packet){
+    constexpr qsizetype HEADER = 8;
+    if (buffer.size() < HEADER){
+        return ChirunoRead::MORE;
     }
-    const uint32_t size = hzmod
-        ? u16_at(buffer, 1) | ((uint32_t)byte_at(buffer, 3) << 16)
-        : u16_at(buffer, 4) | (u16_at(buffer, 6) << 16);
+    const uint32_t size = u16_at(buffer, 4) | (u16_at(buffer, 6) << 16);
     if (size > LARGEST_PACKET){
-        return HzRead::NONSENSE;
+        return ChirunoRead::NONSENSE;
     }
-    if (buffer.size() < header + (qsizetype)size){
-        return HzRead::MORE;
+    if (buffer.size() < HEADER + (qsizetype)size){
+        return ChirunoRead::MORE;
     }
     packet.type = byte_at(buffer, 0);
-    packet.flags = hzmod ? (uint8_t)0 : byte_at(buffer, 1);
-    packet.strip = hzmod ? (uint8_t)0 : byte_at(buffer, 2);
-    packet.data = buffer.mid(header, (qsizetype)size);
-    buffer.remove(0, header + (qsizetype)size);
-    return HzRead::PACKET;
+    packet.flags = byte_at(buffer, 1);
+    packet.strip = byte_at(buffer, 2);
+    packet.data = buffer.mid(HEADER, (qsizetype)size);
+    buffer.remove(0, HEADER + (qsizetype)size);
+    return ChirunoRead::PACKET;
 }
 
 
-QImage hz_tga(const QByteArray& data, int format){
+QImage chiruno_tga(const QByteArray& data, int format){
     constexpr qsizetype HEADER = 18;
     constexpr uint8_t RUN_LENGTH_BGR = 10;
     if (data.size() < HEADER || format < 0 || format > 4 || byte_at(data, 1) != 0 || byte_at(data, 2) != RUN_LENGTH_BGR){
@@ -186,48 +163,28 @@ QImage hz_tga(const QByteArray& data, int format){
 }
 
 
-//  The picture in a message: of which screen, and from which column on.
-bool HzScreens::strip_of(const HzPacket& packet, bool& top, int& column, QImage& strip){
-    if (m_kind == HzKind::CHIRUNOMOD){
-        constexpr uint8_t TGA = 0x08;
-        constexpr uint8_t LOWER = 0x10;
-        constexpr uint8_t HALF = 0x20;      //  every other line: not asked for
-        constexpr uint8_t IN_STRIPS = 0x08;
-        if (packet.type != CHIRUNO_IMAGE || (packet.flags & HALF)){
-            return false;
-        }
-        top = !(packet.flags & LOWER);
-        column = (packet.strip & IN_STRIPS) ? (packet.strip & 7) * (top ? TOP_WIDTH : BOTTOM_WIDTH) / 8 : 0;
-        strip = (packet.flags & TGA)
-            ? hz_tga(packet.data, packet.flags & 7)
-            : QImage::fromData(packet.data, "JPEG").rgbSwapped();
-        return true;
-    }
+namespace{
 
-    if (packet.type == HZ_MODE && packet.data.size() >= 16){
-        m_formats[1] = packet.data[0] & 7;
-        m_formats[0] = packet.data[8] & 7;
+//  The picture in a message: of which screen, and from which column on.
+bool strip_of(const ChirunoPacket& packet, bool& top, int& column, QImage& strip){
+    constexpr uint8_t TGA = 0x08;
+    constexpr uint8_t LOWER = 0x10;
+    constexpr uint8_t HALF = 0x20;      //  every other line: not asked for
+    constexpr uint8_t IN_STRIPS = 0x08;
+    if (packet.type != CHIRUNO_IMAGE || (packet.flags & HALF)){
         return false;
     }
-    const auto place = [&](uint32_t offset){
-        //  The lower screen begins at 400.
-        top = offset < (uint32_t)TOP_WIDTH;
-        column = (int)offset - (top ? 0 : TOP_WIDTH);
-    };
-    if (packet.type == HZ_JPEG && packet.data.size() > 8){
-        place(u16_at(packet.data, 0));
-        strip = QImage::fromData(packet.data.mid(8), "JPEG").rgbSwapped();
-        return true;
-    }
-    if (packet.type == HZ_TGA && packet.data.size() > 18){
-        place(u16_at(packet.data, 10));
-        strip = hz_tga(packet.data, m_formats[top ? 1 : 0]);
-        return true;
-    }
-    return false;
+    top = !(packet.flags & LOWER);
+    column = (packet.strip & IN_STRIPS) ? (packet.strip & 7) * (top ? TOP_WIDTH : BOTTOM_WIDTH) / 8 : 0;
+    strip = (packet.flags & TGA)
+        ? chiruno_tga(packet.data, packet.flags & 7)
+        : QImage::fromData(packet.data, "JPEG").rgbSwapped();
+    return true;
 }
 
-bool HzScreens::add(const HzPacket& packet, int64_t now_ms, bool& top, QImage& picture, int64_t& since_ms){
+}
+
+bool ChirunoScreens::add(const ChirunoPacket& packet, int64_t now_ms, bool& top, QImage& picture, int64_t& since_ms){
     int column = 0;
     QImage strip;
     if (!strip_of(packet, top, column, strip)){
@@ -308,14 +265,13 @@ QByteArray jpeg_of(const QImage& picture){
     return data;
 }
 //  In RGB565, each line as runs of the same pixel and the rest as they are.
-QByteArray tga_of(const QImage& picture, int column){
+QByteArray tga_of(const QImage& picture){
     QByteArray data(18, '\0');
     const auto u16 = [&](int at, int value){
         data[at] = (char)(value & 0xff);
         data[at + 1] = (char)(value >> 8);
     };
     data[2] = 10;
-    u16(10, column);
     u16(12, picture.width());
     u16(14, picture.height());
     data[16] = 17;
@@ -346,35 +302,23 @@ QByteArray tga_of(const QImage& picture, int column){
     return data + QByteArray(26, '\0');
 }
 
-QByteArray hzmod_message(uint8_t type, const QByteArray& data){
-    QByteArray out;
-    out += (char)type;
-    out += (char)(data.size() & 0xff);
-    out += (char)((data.size() >> 8) & 0xff);
-    out += (char)((data.size() >> 16) & 0xff);
-    return out + data;
-}
-QByteArray hzmod_jpeg(const QImage& strip, int offset){
-    QByteArray place(8, '\0');
-    place[0] = (char)(offset & 0xff);
-    place[1] = (char)(offset >> 8);
-    return hzmod_message(HZ_JPEG, place + jpeg_of(strip));
+//  "number": the strip, or -1 for a whole screen.
+QByteArray chiruno_message(const QByteArray& picture, bool top, int number, int format){
+    QByteArray out(8, '\0');
+    out[0] = (char)CHIRUNO_IMAGE;
+    out[1] = (char)(format | (top ? 0 : 0x10));
+    out[2] = (char)(number < 0 ? 0 : 8 | number);
+    out[4] = (char)(picture.size() & 0xff);
+    out[5] = (char)((picture.size() >> 8) & 0xff);
+    out[6] = (char)((picture.size() >> 16) & 0xff);
+    return out + picture;
 }
 QByteArray chiruno_image(const QImage& strip, bool top, int number){
-    const QByteArray jpeg = jpeg_of(strip);
-    QByteArray out(8, '\0');
-    out[0] = 1;
-    out[1] = (char)(top ? 1 : 0x11);
-    out[2] = (char)(number < 0 ? 0 : 8 | number);
-    out[4] = (char)(jpeg.size() & 0xff);
-    out[5] = (char)((jpeg.size() >> 8) & 0xff);
-    out[6] = (char)((jpeg.size() >> 16) & 0xff);
-    return out + jpeg;
+    return chiruno_message(jpeg_of(strip), top, number, 1);
 }
 
-//  What the made-up program does with a connection, until that ends.
-void serve(QTcpSocket& socket, HzKind kind, const std::atomic<bool>& stop){
-    const bool hzmod = kind == HzKind::HZMOD;
+//  What the made-up ChirunoMod does with a connection, until that ends.
+void serve(QTcpSocket& socket, const std::atomic<bool>& stop){
     const QImage screens[2] = {made_up_screen(BOTTOM_WIDTH), made_up_screen(TOP_WIDTH)};
     QByteArray buffer;
     bool started = false;
@@ -383,20 +327,18 @@ void serve(QTcpSocket& socket, HzKind kind, const std::atomic<bool>& stop){
         if (socket.bytesAvailable() > 0 || socket.waitForReadyRead(started ? 1 : 50)){
             buffer += socket.readAll();
         }
-        HzPacket packet;
-        HzRead read = HzRead::PACKET;
-        while ((read = take_hz_packet(kind, buffer, packet)) == HzRead::PACKET){
-            if (hzmod && packet.type == HZ_CONFIG && packet.data.size() == 5){
-                started |= packet.data[0] == 0 && packet.data[4] != 0;
-            }else if (!hzmod && packet.type == CHIRUNO_SETTING && packet.data.size() == 1){
+        ChirunoPacket packet;
+        ChirunoRead read = ChirunoRead::PACKET;
+        while ((read = take_chiruno_packet(buffer, packet)) == ChirunoRead::PACKET){
+            if (packet.type == CHIRUNO_SETTING && packet.data.size() == 1){
                 both |= packet.flags == 3 && packet.data[0] == 3;
-            }else if (!hzmod && packet.type == CHIRUNO_START){
+            }else if (packet.type == CHIRUNO_START){
                 started = true;
             }else{
                 return;
             }
         }
-        if (read == HzRead::NONSENSE){
+        if (read == ChirunoRead::NONSENSE){
             return;
         }
         if (!started){
@@ -406,8 +348,7 @@ void serve(QTcpSocket& socket, HzKind kind, const std::atomic<bool>& stop){
         const bool top = !both || count % 2 == 0;
         const int number = (both ? count / 2 : count) % 8;
         const int columns = (top ? TOP_WIDTH : BOTTOM_WIDTH) / 8;
-        const QImage strip = sideways(screens[top ? 1 : 0], columns * number, columns);
-        (void)socket.write(hzmod ? hzmod_jpeg(strip, columns * number) : chiruno_image(strip, top, number));
+        (void)socket.write(chiruno_image(sideways(screens[top ? 1 : 0], columns * number, columns), top, number));
         if (!socket.waitForBytesWritten(2000)){
             return;
         }
@@ -416,10 +357,10 @@ void serve(QTcpSocket& socket, HzKind kind, const std::atomic<bool>& stop){
     }
 }
 
-class Test_ThreeDSHzMod : public UnitTest{
+class Test_ThreeDSChiruno : public UnitTest{
 public:
-    Test_ThreeDSHzMod()
-        : UnitTest("AIPlaysAll::ThreeDS - the pictures of HzMod and ChirunoMod")
+    Test_ThreeDSChiruno()
+        : UnitTest("AIPlaysAll::ThreeDS - the pictures of ChirunoMod")
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         std::string failures;
@@ -430,19 +371,12 @@ public:
         };
 
         check(
-            hz_start(HzKind::HZMOD, 75) == QByteArray::fromHex("7e050000030000004b" "7e0500000000000001"),
-            "the start of HzMod: " + hz_start(HzKind::HZMOD, 75).toHex(' ').toStdString()
-        );
-        check(
-            hz_start(HzKind::CHIRUNOMOD, 200) == QByteArray::fromHex(
+            chiruno_start(200) == QByteArray::fromHex(
                 "040100000100000064" "040400000100000000" "040500000100000000" "040300000100000003" "0200000000000000"
             ),
-            "the start of ChirunoMod: " + hz_start(HzKind::CHIRUNOMOD, 200).toHex(' ').toStdString()
+            "the start: " + chiruno_start(200).toHex(' ').toStdString()
         );
-        check(
-            hz_goodbye(HzKind::HZMOD).isEmpty() && hz_goodbye(HzKind::CHIRUNOMOD) == QByteArray::fromHex("0300000000000000"),
-            "the goodbye"
-        );
+        check(chiruno_goodbye() == QByteArray::fromHex("0300000000000000"), "the goodbye");
 
         const QImage top_screen = made_up_screen(TOP_WIDTH);
         const QImage lower_screen = made_up_screen(BOTTOM_WIDTH);
@@ -453,15 +387,15 @@ public:
             QImage picture;
             int64_t since_ms;
         };
-        const auto read = [](HzKind kind, const QByteArray& stream){
+        const auto read = [](const QByteArray& stream){
             std::vector<Seen> seen;
-            HzScreens screens(kind);
+            ChirunoScreens screens;
             QByteArray buffer;
             int64_t now_ms = 1000;
             for (qsizetype at = 0; at < stream.size(); at += 700){
                 buffer += stream.mid(at, 700);
-                HzPacket packet;
-                while (take_hz_packet(kind, buffer, packet) == HzRead::PACKET){
+                ChirunoPacket packet;
+                while (take_chiruno_packet(buffer, packet) == ChirunoRead::PACKET){
                     Seen one{false, QImage(), 0};
                     if (screens.add(packet, now_ms, one.top, one.picture, one.since_ms)){
                         seen.push_back(one);
@@ -472,18 +406,31 @@ public:
             return seen;
         };
 
-        //  An older 3DS with HzMod: the top screen, in eight strips.
+        //  An older 3DS: a strip of the one screen, a strip of the other. Then a New
+        //  3DS, with whole pictures.
         {
-            QByteArray stream = hzmod_message(HZ_MODE, QByteArray(16, 1));
+            QByteArray stream;
             //  (The program may begin in the middle of a picture.)
-            stream += hzmod_jpeg(sideways(top_screen, 350, 50), 350);
+            stream += chiruno_image(sideways(top_screen, 350, 50), true, 7);
             for (int c = 0; c < 8; c++){
-                stream += hzmod_jpeg(sideways(top_screen, 50 * c, 50), 50 * c);
+                stream += chiruno_image(sideways(top_screen, 50 * c, 50), true, c);
+                stream += chiruno_image(sideways(lower_screen, 40 * c, 40), false, c);
             }
-            const std::vector<Seen> seen = read(HzKind::HZMOD, stream);
-            check(seen.size() == 1, "one picture of eight strips: " + std::to_string(seen.size()));
-            check(seen.size() == 1 && seen[0].top && is_made_up_screen(seen[0].picture, TOP_WIDTH), "the top screen, upright and in its own colours");
-            check(seen.size() == 1 && seen[0].since_ms == 1002, "it is as old as its first strip");
+            stream += chiruno_image(sideways(lower_screen, 0, BOTTOM_WIDTH), false, -1);
+            stream += chiruno_image(sideways(top_screen, 0, TOP_WIDTH), true, -1);
+            const std::vector<Seen> seen = read(stream);
+            check(seen.size() == 4, "two pictures of each screen: " + std::to_string(seen.size()));
+            check(
+                seen.size() == 4 && seen[0].top && is_made_up_screen(seen[0].picture, TOP_WIDTH) &&
+                !seen[1].top && is_made_up_screen(seen[1].picture, BOTTOM_WIDTH),
+                "both screens out of strips, upright and in their own colours"
+            );
+            check(seen.size() == 4 && seen[0].since_ms == 1001 && seen[1].since_ms == 1002, "a picture is as old as its first strip");
+            check(
+                seen.size() == 4 && !seen[2].top && is_made_up_screen(seen[2].picture, BOTTOM_WIDTH) &&
+                seen[3].top && is_made_up_screen(seen[3].picture, TOP_WIDTH),
+                "both screens whole"
+            );
         }
         //  A strip that got lost takes its picture with it, and not the next one.
         {
@@ -491,22 +438,19 @@ public:
             for (int round = 0; round < 2; round++){
                 for (int c = 0; c < 8; c++){
                     if (round == 1 || c != 3){
-                        stream += hzmod_jpeg(sideways(top_screen, 50 * c, 50), 50 * c);
+                        stream += chiruno_image(sideways(top_screen, 50 * c, 50), true, c);
                     }
                 }
             }
-            const std::vector<Seen> seen = read(HzKind::HZMOD, stream);
+            const std::vector<Seen> seen = read(stream);
             check(seen.size() == 1 && is_made_up_screen(seen[0].picture, TOP_WIDTH), "only the picture that is whole: " + std::to_string(seen.size()));
         }
-        //  A game in 16 bits a pixel: TGA. And the lower screen, as the oldest
-        //  builds had it, with 256 lines.
+        //  A game in 16 bits a pixel, as TGA. And a screen with 256 lines.
         {
-            QByteArray mode(16, '\0');
-            mode[0] = 2;
-            mode[8] = 1;
-            QByteArray stream = hzmod_message(HZ_MODE, mode);
+            constexpr int TGA_RGB565 = 0x08 | 2;
+            QByteArray stream;
             for (int c = 0; c < 8; c++){
-                stream += hzmod_message(HZ_TGA, tga_of(sideways(top_screen, 50 * c, 50), 50 * c));
+                stream += chiruno_message(tga_of(sideways(top_screen, 50 * c, 50)), true, c, TGA_RGB565);
             }
             QImage wide(256, BOTTOM_WIDTH, QImage::Format_RGB32);
             wide.fill(Qt::white);
@@ -514,47 +458,23 @@ public:
                 QPainter painter(&wide);
                 painter.drawImage(0, 0, sideways(lower_screen, 0, BOTTOM_WIDTH));
             }
-            stream += hzmod_jpeg(wide, 400);
-            const std::vector<Seen> seen = read(HzKind::HZMOD, stream);
+            stream += chiruno_image(wide, false, -1);
+            const std::vector<Seen> seen = read(stream);
             check(seen.size() == 2, "TGA and the lower screen: " + std::to_string(seen.size()));
             check(seen.size() == 2 && seen[0].top && is_made_up_screen(seen[0].picture, TOP_WIDTH), "the top screen in RGB565");
             check(seen.size() == 2 && !seen[1].top && is_made_up_screen(seen[1].picture, BOTTOM_WIDTH), "the lower screen out of 256 lines");
 
-            QByteArray cut = tga_of(sideways(top_screen, 0, 50), 0);
-            check(!hz_tga(cut, 2).isNull() && hz_tga(cut.left(cut.size() / 2), 2).isNull(), "a TGA that is cut off");
-            check(hz_tga(QByteArray(10, 'x'), 2).isNull() && hz_tga(QByteArray(100, 'x'), 2).isNull(), "something else than a TGA");
-        }
-        //  An older 3DS with ChirunoMod: a strip of the one screen, a strip of the
-        //  other. Then a New 3DS, with whole pictures.
-        {
-            QByteArray stream;
-            for (int c = 0; c < 8; c++){
-                stream += chiruno_image(sideways(top_screen, 50 * c, 50), true, c);
-                stream += chiruno_image(sideways(lower_screen, 40 * c, 40), false, c);
-            }
-            stream += chiruno_image(sideways(lower_screen, 0, BOTTOM_WIDTH), false, -1);
-            stream += chiruno_image(sideways(top_screen, 0, TOP_WIDTH), true, -1);
-            const std::vector<Seen> seen = read(HzKind::CHIRUNOMOD, stream);
-            check(seen.size() == 4, "two pictures of each screen: " + std::to_string(seen.size()));
-            check(
-                seen.size() == 4 && seen[0].top && is_made_up_screen(seen[0].picture, TOP_WIDTH) &&
-                !seen[1].top && is_made_up_screen(seen[1].picture, BOTTOM_WIDTH),
-                "both screens out of strips"
-            );
-            check(
-                seen.size() == 4 && !seen[2].top && is_made_up_screen(seen[2].picture, BOTTOM_WIDTH) &&
-                seen[3].top && is_made_up_screen(seen[3].picture, TOP_WIDTH),
-                "both screens whole"
-            );
+            const QByteArray whole = tga_of(sideways(top_screen, 0, 50));
+            check(!chiruno_tga(whole, 2).isNull() && chiruno_tga(whole.left(whole.size() / 2), 2).isNull(), "a TGA that is cut off");
+            check(chiruno_tga(QByteArray(10, 'x'), 2).isNull() && chiruno_tga(QByteArray(100, 'x'), 2).isNull(), "something else than a TGA");
         }
         //  Bytes of something else.
         {
             QByteArray buffer(20, '\xff');
-            HzPacket packet;
-            check(take_hz_packet(HzKind::HZMOD, buffer, packet) == HzRead::NONSENSE, "HzMod: a message of 16 MB is none");
-            check(take_hz_packet(HzKind::CHIRUNOMOD, buffer, packet) == HzRead::NONSENSE, "ChirunoMod: a message of 4 GB is none");
-            QByteArray little(3, '\0');
-            check(take_hz_packet(HzKind::HZMOD, little, packet) == HzRead::MORE && little.size() == 3, "half a header");
+            ChirunoPacket packet;
+            check(take_chiruno_packet(buffer, packet) == ChirunoRead::NONSENSE, "a message of 4 GB is none");
+            QByteArray little(7, '\0');
+            check(take_chiruno_packet(little, packet) == ChirunoRead::MORE && little.size() == 7, "half a header");
         }
         if (failures.empty()){
             return true;
@@ -566,21 +486,21 @@ public:
 }
 
 
-MadeUpHzMod::MadeUpHzMod(HzKind kind)
-    : m_kind(kind)
+MadeUpChiruno::MadeUpChiruno(bool another_program)
+    : m_another_program(another_program)
     , m_thread([this]{ run(); })
 {
     while (!m_ready){
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 }
-MadeUpHzMod::~MadeUpHzMod(){
+MadeUpChiruno::~MadeUpChiruno(){
     m_stop = true;
     m_thread.join();
 }
-void MadeUpHzMod::run(){
+void MadeUpChiruno::run(){
     QTcpServer server;
-    m_listening = server.listen(QHostAddress::LocalHost, (quint16)HZMOD_PORT);
+    m_listening = server.listen(QHostAddress::LocalHost, (quint16)CHIRUNO_PORT);
     m_ready = true;
     while (!m_stop && m_listening){
         //  (On a busy computer two connections come in at once, and only the
@@ -593,15 +513,26 @@ void MadeUpHzMod::run(){
             continue;
         }
         m_connections++;
-        serve(*socket, m_kind, m_stop);
+        if (m_another_program){
+            (void)socket->waitForReadyRead(500);
+        }else{
+            QElapsedTimer open;
+            open.start();
+            serve(*socket, m_stop);
+            m_hangs = !m_stop && open.elapsed() < 100;
+        }
         socket->abort();
         delete socket;
+        //  (Who connects now gets in, and hears nothing.)
+        while (m_hangs && !m_stop){
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
     }
 }
 
 
-void add_tests_ThreeDSHzMod(UnitTestDatabase& database){
-    database.add<Test_ThreeDSHzMod>();
+void add_tests_ThreeDSChiruno(UnitTestDatabase& database){
+    database.add<Test_ThreeDSChiruno>();
 }
 
 

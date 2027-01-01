@@ -128,7 +128,7 @@
 #include "VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.h"
 #include "VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
-#include "AIPlaysAll/AIPlaysAll_3DSHzMod.h"
+#include "AIPlaysAll/AIPlaysAll_3DSChiruno.h"
 #include "AIPlaysAll/AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll/AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
@@ -379,7 +379,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     NintendoSwitch::PokemonLGPE::add_tests_HiddenItemRNG(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);
-    AIPlaysAll::ThreeDS::add_tests_ThreeDSHzMod(ret);
+    AIPlaysAll::ThreeDS::add_tests_ThreeDSChiruno(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSPokemon(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSMemory(ret);
     AIPlaysAll::UsumRng::add_tests_UsumGame(ret);
