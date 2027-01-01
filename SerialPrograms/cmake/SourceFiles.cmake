@@ -1791,6 +1791,18 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.cpp
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Console.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Engine.cpp
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Engine.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_GoldSilverCrystalData.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Program.cpp
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Program.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_RedBlueYellowData.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Script.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Side.cpp
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Side.h
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Tests.cpp
+    Source/AIPlaysAll/GameBoyStory/GameBoyStory_Tests.h
     Source/AIPlaysAll/Showdown/Showdown.cpp
     Source/AIPlaysAll/Showdown/Showdown.h
     Source/AIPlaysAll/Showdown/Showdown_Battle.cpp

@@ -528,9 +528,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (game_is_for_console(listed_game, "mgba")){
                     //  The built-in emulator needs no console: under "Game Boy" for
                     //  who has none, and with the games of both Switches.
-                    //  AI Plays and Macro, and for Gold, Silver and Crystal the three shiny hunts.
+                    //  AI Plays and Macro, for the two of Pokemon the Auto Story, and for
+                    //  Gold, Silver and Crystal the three shiny hunts.
+                    const bool rby = listed_game.name.endsWith(" Red, Blue, and Yellow");
                     const bool gsc = listed_game.name.endsWith(" Gold, Silver, and Crystal");
-                    if (listed_game.programs == (gsc ? 5 : 2) && listed_game.consoles == QStringList{"switch", "switch2", "mgba"}){
+                    if (listed_game.programs == (gsc ? 6 : rby ? 3 : 2) && listed_game.consoles == QStringList{"switch", "switch2", "mgba"}){
                         game_boy_ok++;
                     }
                 }else{
@@ -9578,6 +9580,18 @@ int check_leave_out(Logger& logger){
             fourth && places.fishing_out() && !places.place_out("FishVermilion") &&
             !places.place_out("SurfFiveIsland"),
             "two fishing places left out: fishing is off, and the places themselves are not marked"
+        );
+    }
+    {
+        StoryPlaceFailures places;
+        places.cannot_work("the segment for HO-OH");
+        const bool still_in = !places.place_out("the segment for HO-OH");
+        const bool out = places.failed("the segment for HO-OH", false);
+        places.leave_out("the segment for LUGIA");
+        check(
+            still_in && out && places.place_out("the segment for HO-OH") && places.place_out("the segment for LUGIA") &&
+            !places.place_out("the segment for DEOXYS"),
+            "a trip that cannot work is left out at its next failure"
         );
     }
     {

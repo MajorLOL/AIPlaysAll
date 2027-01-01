@@ -615,6 +615,32 @@ public:
             situation.foe = with(THIRD, 16, 10, {33});
             best_is("False Swipe to catch", situation, MOVE, 0);
         }
+        for (const Generation generation : {SECOND, THIRD}){
+            //  Fury Cutter doubles each time: no time for Synthesis.
+            Situation situation;
+            situation.generation = generation;
+            situation.mine = with(generation, 153, 30, {33, 235});
+            situation.mine.hp = situation.mine.max_hp * 2 / 3;
+            situation.foe = with(generation, 123, 16, {210});
+            situation.foe.hp = situation.foe.max_hp * 2 / 5;
+            situation.foe.moves[0].power = 40;      //  After two hits in a row
+            best_is("no rest against Fury Cutter", situation, MOVE, 0);
+            const auto behind = [&]{
+                const std::vector<Choice> all = choices(situation);
+                return all[0].score - all[1].score;
+            };
+            const double with_it = behind();
+            situation.foe.moves[0].number = 0;
+            checks.check(with_it > behind() + 5, "a move that stays as it is: " + told(situation, choices(situation)));
+            //  A wild one that is confused or burned may hurt itself: more is left.
+            situation.to_catch = true;
+            situation.mine = with(generation, 153, 30, {33, 39});
+            situation.foe = with(generation, 130, 30, {33});
+            situation.foe.hp = situation.foe.max_hp / 4;
+            best_is("weaken it a little more", situation, MOVE, 0);
+            situation.foe.confused = true;
+            checks.check(time_for_a_ball(choices(situation)), "enough for one that may hurt itself: " + told(situation, choices(situation)));
+        }
         {
             //  Lick does nothing to a Psychic type in generation 1.
             Situation situation;

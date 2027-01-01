@@ -84,6 +84,7 @@ struct Addresses{
     uint16_t wCurBox = 0;
     uint16_t sBoxCount = 0;
     uint16_t wVisitedSpawns = 0;
+    uint16_t wOptions = 0;
     uint16_t wTimeOfDay = 0;
     uint16_t wCurDay = 0;
     uint16_t hHours = 0;
@@ -100,6 +101,12 @@ struct Addresses{
     uint16_t wOTPartyCount = 0;
     uint16_t wPlayerStatLevels = 0;
     uint16_t wEnemyStatLevels = 0;
+    uint16_t wPlayerSubStatus1 = 0;
+    uint16_t wPlayerRolloutCount = 0;
+    uint16_t wPlayerFuryCutterCount = 0;
+    uint16_t wEnemySubStatus1 = 0;
+    uint16_t wEnemyRolloutCount = 0;
+    uint16_t wEnemyFuryCutterCount = 0;
     uint16_t wPlayerSubStatus3 = 0;
     uint16_t wPlayerSubStatus4 = 0;
     uint16_t wEnemySubStatus3 = 0;

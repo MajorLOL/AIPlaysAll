@@ -56,6 +56,9 @@ enum MoveNumber : int{
     FACADE = 263, FOCUS_PUNCH = 264, SMELLINGSALT = 265, REVENGE = 279, YAWN = 281, ENDEAVOR = 283,
     ERUPTION = 284, DIVE = 291, WATER_SPOUT = 323, BOUNCE = 340, DOOM_DESIRE = 353,
     STRUGGLE = 165,
+    ROLLOUT = 205,
+    FURY_CUTTER = 210,
+    ICE_BALL = 301,
 };
 bool is_sound(int number){
     static const int SOUNDS[] = {45, 46, 47, 48, 103, 173, 195, 215, 253, 304, 319, 320};
@@ -1011,7 +1014,14 @@ struct Moment{
     Fighter foe;
     std::vector<Attack> attacks;    //  By the index of the move.
     Attack answer;                  //  Any attack of the foe, by its chance.
+    //  The same in the turns after this one, when the foe knows a move that
+    //  doubles each time (Fury Cutter, Rollout). Empty: as "answer".
+    std::vector<Attack> later;
     double first = 0.5;             //  goes_first()
+
+    const Attack& answer_in(int turn) const{
+        return turn <= 1 || later.empty() ? answer : later[std::min((size_t)turn - 2, later.size() - 1)];
+    }
 };
 
 //  Moves it probably has: of its own types, as strong as its level.
@@ -1121,6 +1131,22 @@ Moment make_moment(Generation generation, Fighter mine, Fighter foe){
         );
     }
     moment.answer = usual_answer(generation, moment.foe, moment.mine);
+    //  Whoever waits and heals against a move that doubles is beaten by it.
+    Fighter stronger = moment.foe;
+    for (int turn = 0; turn < 4; turn++){
+        bool grows = false;
+        for (Move& move : stronger.moves){
+            if (can_be_used(move) && (move.number == FURY_CUTTER || move.number == ROLLOUT || move.number == ICE_BALL)){
+                const int most = 16 * move_by_number(generation, move.number).power;
+                grows |= move.power < most;
+                move.power = std::min(2 * move.power, most);
+            }
+        }
+        if (!grows){
+            break;
+        }
+        moment.later.push_back(usual_answer(generation, stronger, moment.mine));
+    }
     moment.first = goes_first(generation, moment.mine, moment.foe);
     return moment;
 }
@@ -1220,7 +1246,7 @@ Value fight(Generation generation, const Moment& now, const Moment& then, const 
     for (int turn = 1; turn <= TURNS; turn++){
         const Moment& moment = turn == 1 ? its_first : then;
         Turn& what = on_me[(size_t)turn];
-        what.attack = &moment.answer;
+        what.attack = &moment.answer_in(turn);
         what.acts = acts(generation, moment.foe, turn);
         what.lost = lost_every_turn(generation, then.mine);
     }
@@ -1514,7 +1540,15 @@ static double catch_score(Generation generation, const Moment& moment, size_t in
     const Move& move = moment.mine.moves[index];
     const Attack& attack = moment.attacks[index];
     const Fighter& foe = moment.foe;
-    const double before = catch_state(foe.hp, foe.max_hp, foe.status);
+    //  What takes HP from it without a hit of ours: confusion (also the one that
+    //  its own Thrash ends in), poison, a burn. It needs some HP left for that.
+    const bool hurts_itself =
+        foe.confused || foe.status == Status::POISONED || foe.status == Status::BURNED ||
+        std::any_of(foe.moves.begin(), foe.moves.end(), [](const Move& one){
+            return one.number == 37 || one.number == 80 || one.number == 200;   //  Thrash, Petal Dance, Outrage
+        });
+    const int enough = hurts_itself ? foe.max_hp / 4 : 0;
+    const double before = catch_state(std::max(foe.hp, enough), foe.max_hp, foe.status);
     double after = 0;
     double out = 0;
     if (attack.damages){
@@ -1525,6 +1559,10 @@ static double catch_score(Generation generation, const Moment& moment, size_t in
             }
             if (left <= 0){
                 out += chance;
+            }else if (left < enough){
+                const double soon = 0.5 * (enough - left) / enough;
+                out += chance * soon;
+                after += chance * (1 - soon) * catch_state(enough, foe.max_hp, foe.status);
             }else{
                 after += chance * catch_state(left, foe.max_hp, foe.status);
             }

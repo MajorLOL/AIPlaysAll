@@ -262,6 +262,8 @@ private:
     bool postgame = false;
     bool has_saved_consumables = false;
     std::map<std::string, int64_t> saved_items;
+    //  Move -> the party slot that was taught it last.
+    std::map<std::string, int64_t> taught_slots;
     int64_t saved_repel = 0;
     bool segment_no_repel = false;
 };
