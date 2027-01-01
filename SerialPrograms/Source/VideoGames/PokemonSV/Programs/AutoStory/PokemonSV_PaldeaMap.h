@@ -86,8 +86,8 @@ void fly_to_pokecenter_with_retries(
 class PaldeaWalk{
 public:
     //  `careful_from`: from this point of the route on, `careful` walks instead of the stick. It gets
-    //  how long to walk ahead.
-    PaldeaWalk(std::vector<MapPlace> route, size_t careful_from);
+    //  how long to walk ahead. `speed`: on the ride it is MAP_RIDE_SPEED.
+    PaldeaWalk(std::vector<MapPlace> route, size_t careful_from, double speed = MAP_WALK_SPEED);
 
     //  Goes on until the end of the route. After a battle, call it again.
     void go_on(

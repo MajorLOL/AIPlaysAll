@@ -14,6 +14,7 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_StoryRide.h"
 #include "PokemonSV_AutoStory_Segment_18.h"
 
 // #include <iostream>
@@ -107,7 +108,7 @@ void checkpoint_39(
         realign_player(env.program_info(), env.console, context, PlayerRealignMode::REALIGN_NEW_MARKER, +1, -0.803, 960ms);
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 60, 10, false);         
+            0, +1, 60, 10, false, true, true);         
 
         // section 3. enter circle
         realign_player_from_landmark(
@@ -118,11 +119,13 @@ void checkpoint_39(
 
         overworld_navigation(env.program_info(), env.console, context, 
             NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 60, 10, false);         
+            0, +1, 60, 10, false, true, true);         
 
         DialogBoxWatcher        dialog(COLOR_RED, true);
 
         // section 4
+        //  AIPlaysAll: the first time near the Titan, Arven can call. That is a dialog too.
+        for (size_t calls = 0; calls < 3; calls++){
         int ret = run_until<ProControllerContext>(
             env.console, context,
             [&](ProControllerContext& context){
@@ -141,7 +144,7 @@ void checkpoint_39(
                     );           
                     overworld_navigation(env.program_info(), env.console, context, 
                         NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-                        0, +1, 36, 12, false);  
+                        0, +1, 36, 12, false, true, true);  
 
 
                     // std::cout << "11:00" << std::endl;
@@ -152,7 +155,7 @@ void checkpoint_39(
                     );           
                     overworld_navigation(env.program_info(), env.console, context, 
                         NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-                        0, +1, 30, 10, false);       
+                        0, +1, 30, 10, false, true, true);       
 
 
                     // std::cout << "10:00" << std::endl;
@@ -163,7 +166,7 @@ void checkpoint_39(
                     );           
                     overworld_navigation(env.program_info(), env.console, context, 
                         NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-                        0, +1, 30, 10, false);            
+                        0, +1, 30, 10, false, true, true);            
 
                     // std::cout << "7:00" << std::endl;
                     realign_player_from_landmark(
@@ -173,7 +176,7 @@ void checkpoint_39(
                     );           
                     overworld_navigation(env.program_info(), env.console, context, 
                         NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-                        0, +1, 48, 12, false);            
+                        0, +1, 48, 12, false, true, true);            
 
                     // std::cout << "6:00" << std::endl;
                     realign_player_from_landmark(
@@ -183,7 +186,7 @@ void checkpoint_39(
                     );           
                     overworld_navigation(env.program_info(), env.console, context, 
                         NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-                        0, +1, 30, 10, false);    
+                        0, +1, 30, 10, false, true, true);    
 
                     // std::cout << "2:00" << std::endl;
                     realign_player_from_landmark(
@@ -193,7 +196,7 @@ void checkpoint_39(
                     );           
                     overworld_navigation(env.program_info(), env.console, context, 
                         NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-                        0, +1, 50, 10, false);    
+                        0, +1, 50, 10, false, true, true);    
                 }                 
 
             },
@@ -205,6 +208,11 @@ void checkpoint_39(
                 "checkpoint_39(): Failed to run into Great Tusk/Iron Treads.",
                 env.console
             );            
+        }
+        if (!was_phone_call(env.console, context)){
+            break;
+        }
+        env.console.log("Going on to look for the Titan.");
         }
 
         // battle the titan phase 1
