@@ -463,6 +463,7 @@ public:
 
     virtual bool is_there(uint16_t, int) override{ return true; }
     virtual bool where_is(uint16_t, int, int&, int&) override{ return false; }
+    virtual void free_ground(uint16_t, int&, int&) override{}
     virtual bool beside(uint16_t, int x, int y, int& other_x, int& other_y) override{
         other_x = x + 1;
         other_y = y;

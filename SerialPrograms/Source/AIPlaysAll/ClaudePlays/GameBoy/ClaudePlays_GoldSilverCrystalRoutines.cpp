@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <set>
 #include <utility>
 #include "ClaudePlays_GoldSilverCrystal.h"
@@ -390,6 +391,10 @@ Routines::Arrival Routines::go(const Goal& goal){
     std::vector<Tile> blocked;
     std::vector<uint16_t> closed;       //  Maps left on a way that is closed somewhere
     int without_progress = 0;
+    //  Where he came onto a map, and how many times: doors that are open in the
+    //  game's own map and closed now can send him to and fro.
+    std::map<std::pair<uint16_t, std::pair<int, int>>, int> arrivals;
+    int last_map = -1;
     m_phone = false;
     while (!out_of_time()){
         m_memory.fresh();
@@ -422,6 +427,11 @@ Routines::Arrival Routines::go(const Goal& goal){
         const Tile from = m_memory.player();
         const uint16_t map = m_memory.map();
         const bool surfing = m_memory.surfing();
+        if (last_map >= 0 && last_map != map && ++arrivals[{map, {from.x, from.y}}] >= 4){
+            m_why = " The way there goes round in circles: something on it is closed.";
+            return Arrival::NO_WAY;
+        }
+        last_map = map;
         const Abilities able = abilities();
         Route route = m_world.find(from, surfing, able, blocked, false, false, goal);
         if (!route.found && !blocked.empty()){
@@ -1610,7 +1620,15 @@ bool Routines::fight_turn(const Orders& orders){
         return false;
     }
     const BattleBrain::Situation situation = m_memory.situation(to_catch);
-    const std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    if (to_catch){
+        //  Who throws the balls stays: with a switch as the best choice a ball is
+        //  better than the attack that comes after it.
+        choices.erase(
+            std::remove_if(choices.begin(), choices.end(), [](const BattleBrain::Choice& choice){ return choice.kind == Kind::SWITCH; }),
+            choices.end()
+        );
+    }
     if (to_catch && (ball == Items::MASTER_BALL || BattleBrain::time_for_a_ball(choices))){
         return take_item(ball, "");
     }

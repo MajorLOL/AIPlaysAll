@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <queue>
 #include <unordered_map>
 #include <utility>
@@ -850,6 +851,16 @@ BattleBrain::Situation Memory::situation(bool to_catch){
     };
     add(ret.mine, m_at.wPlayerStatLevels, m_at.wPlayerSubStatus3, m_at.wPlayerSubStatus4, m_at.wPlayerScreens);
     add(ret.foe, m_at.wEnemyStatLevels, m_at.wEnemySubStatus3, m_at.wEnemySubStatus4, m_at.wEnemyScreens);
+    //  Two moves double each time that they hit in a row.
+    const auto grow = [&](BattleBrain::Battler& battler, uint16_t state, uint16_t rolled, uint16_t cut){
+        const int rolls = (read8(state) & 0x40) != 0 ? std::min<int>(read8(rolled), 4) : 0;
+        const int cuts = std::min<int>(read8(cut), 4);
+        for (BattleBrain::Move& move : battler.moves){
+            move.power <<= move.number == 205 ? rolls : move.number == 210 ? cuts : 0;
+        }
+    };
+    grow(ret.mine, m_at.wPlayerSubStatus1, m_at.wPlayerRolloutCount, m_at.wPlayerFuryCutterCount);
+    grow(ret.foe, m_at.wEnemySubStatus1, m_at.wEnemyRolloutCount, m_at.wEnemyFuryCutterCount);
     const int disabled = read8(m_at.wPlayerDisableCount) >> 4;
     if (disabled >= 1 && disabled <= (int)ret.mine.moves.size()){
         ret.mine.moves[(size_t)(disabled - 1)].disabled = true;
@@ -859,6 +870,26 @@ BattleBrain::Situation Memory::situation(bool to_catch){
         if ((int)c != fighting_member() && all[c].hp > 0 && !all[c].egg){
             ret.bench.push_back(all[c].battler());
         }
+    }
+    //  Every badge makes the player's moves of its own type an eighth stronger.
+    using Type = BattleBrain::Type;
+    static const Type TYPES[] = {
+        Type::FLYING, Type::BUG, Type::NORMAL, Type::GHOST, Type::STEEL, Type::FIGHTING, Type::ICE, Type::DRAGON,
+        Type::ROCK, Type::WATER, Type::ELECTRIC, Type::GRASS, Type::POISON, Type::PSYCHIC, Type::FIRE, Type::GROUND,
+    };
+    const uint16_t have = badges();
+    const auto strengthen = [&](BattleBrain::Battler& battler){
+        for (BattleBrain::Move& move : battler.moves){
+            for (size_t c = 0; c < std::size(TYPES); c++){
+                if ((have >> c & 1) != 0 && move.type == TYPES[c]){
+                    move.power += move.power / 8;
+                }
+            }
+        }
+    };
+    strengthen(ret.mine);
+    for (BattleBrain::Battler& battler : ret.bench){
+        strengthen(battler);
     }
     return ret;
 }

@@ -119,13 +119,13 @@ Segment cerulean_rival(){
 }
 Segment bridge(){
     return segment("C3_02_BRIDGE", "The bridge of Route 24")
-        .done(event("EVENT_BEAT_ROUTE24_ROCKET"))
+        .done(event("EVENT_GOT_NUGGET"))
         .train("ROUTE_4", 73, 14)
         .tell(
             "Five trainers stand on the bridge, and a sixth man who gives a Nugget and turns out to be of Team Rocket. The Nugget is worth 5000."
         )
         .add(heal())
-        .add(walk("ROUTE_24", 10, 15).label("Over the bridge, past its five trainers and the Rocket").done(event("EVENT_BEAT_ROUTE24_ROCKET")))
+        .add(walk("ROUTE_24", 10, 15).label("Over the bridge, past its five trainers and the Rocket").done(event("EVENT_GOT_NUGGET")))
     ;
 }
 

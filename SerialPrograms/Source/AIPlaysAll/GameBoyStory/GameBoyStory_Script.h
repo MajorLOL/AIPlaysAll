@@ -44,7 +44,7 @@ enum class What : uint8_t{
     ITEM,       //  At least b of the item a are in the bag.
     BADGE,      //  The badge a is had (0 to 7; Kanto's in Gold, Silver, Crystal: 8 to 15).
     MAP,        //  The player is on the map a.
-    SPECIES,    //  Somebody of the family of the species a (National Dex) is in the team.
+    SPECIES,    //  The species a (National Dex), or what it became, is in the team.
     MOVE,       //  Somebody in the team knows the move a.
     LEVEL,      //  The first Pokemon of the team is at level a or higher.
     TOWN,       //  FLY goes to the town with the number a (its bit): it was visited.
@@ -107,6 +107,7 @@ enum StepFlags : uint8_t{
     STEP_NO_CENTER = 4,     //  No way back to a Pokemon Center from here: items heal.
     STEP_FIGHT_WILD = 8,    //  Wild Pokemon on the way are fought, also strong ones.
     STEP_ONCE = 16,         //  Has no conditions that count later: only within its segment.
+    STEP_STILL = 32,        //  Done only as long as its conditions hold: who loses has to beat the Elite Four again.
 };
 
 struct Step{

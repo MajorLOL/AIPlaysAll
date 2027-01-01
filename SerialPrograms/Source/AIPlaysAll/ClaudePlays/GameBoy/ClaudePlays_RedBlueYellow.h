@@ -497,9 +497,15 @@ private:
         //  MAP: any of these. TILE, FACE and PERSON: on this one (none: where the
         //  player is).
         std::vector<uint8_t> maps;
+        //  CENTER: not one of these.
+        std::vector<uint8_t> leave_out;
         std::string name;
         std::string problem;
     };
+    //  The Pokemon Centers of towns that were not visited yet, where one of a
+    //  town he knows is not much farther: trainers stand on the way to a new town.
+    std::vector<uint8_t> new_centers();
+    bool is_center(const MapData& map) const;
     Target find_target(const ToolInput& input, const std::string& key);
     //  The same by numbers ("map_number", "person_number", "x" and "y"), for a
     //  program: also on another map (GameBoyStory/).

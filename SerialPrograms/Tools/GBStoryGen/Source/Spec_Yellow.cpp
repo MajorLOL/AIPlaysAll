@@ -118,14 +118,14 @@ Segment cerulean_rival(){
 }
 Segment bridge(){
     return segment("C3_02_BRIDGE", "The bridge of Route 24, and a Charmander")
-        .done({event("EVENT_BEAT_ROUTE24_ROCKET"), event("EVENT_GOT_CHARMANDER_ON_ROUTE_24")})
+        .done({event("EVENT_GOT_NUGGET"), event("EVENT_GOT_CHARMANDER_ON_ROUTE_24")})
         .train("ROUTE_4", 73, 14)
         .tell(
             "Five trainers stand on the bridge, and a sixth man who gives a Nugget and turns out to be of Team Rocket. The Nugget is worth 5000. "
             "The young man in the west of the road gives his Charmander away: it will CUT trees and push boulders."
         )
         .add(heal())
-        .add(walk("ROUTE_24", 10, 15).label("Over the bridge, past its five trainers and the Rocket").done(event("EVENT_BEAT_ROUTE24_ROCKET")))
+        .add(walk("ROUTE_24", 10, 15).label("Over the bridge, past its five trainers and the Rocket").done(event("EVENT_GOT_NUGGET")))
         .add(talk("ROUTE_24", "ROUTE24_COOLTRAINER_M4").answers("YES|NO").label("The young man who gives his Charmander away")
             .done(event("EVENT_GOT_CHARMANDER_ON_ROUTE_24")))
     ;

@@ -345,6 +345,7 @@ int run(const Arguments& arguments){
     std::ofstream trace;
     if (!arguments.trace.empty()){
         trace.open(arguments.trace);
+        trace << std::unitbuf;
         model->trace(&trace);
     }
 

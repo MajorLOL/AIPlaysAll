@@ -67,6 +67,10 @@ Step& Step::once(){
     flags |= Story_::STEP_ONCE;
     return *this;
 }
+Step& Step::still(){
+    flags |= Story_::STEP_STILL;
+    return *this;
+}
 
 
 Step walk(const std::string& map, int x, int y){

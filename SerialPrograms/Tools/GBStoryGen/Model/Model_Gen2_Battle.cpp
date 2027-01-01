@@ -1438,6 +1438,10 @@ Task<void> Game::battle(){
         }
         fight.damage = 0;
         choose_enemy_move(fight);
+        set(m_at.wPlayerRolloutCount, own.rolls);
+        set(m_at.wEnemyRolloutCount, foe.rolls);
+        set(m_at.wPlayerFuryCutterCount, own.fury);
+        set(m_at.wEnemyFuryCutterCount, foe.fury);
         co_await choose_action(fight);
         if (fight.over){
             break;

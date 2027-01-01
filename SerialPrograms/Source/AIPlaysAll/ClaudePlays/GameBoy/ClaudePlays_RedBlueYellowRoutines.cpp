@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <set>
 #include <utility>
 #include "ClaudePlays_RedBlueYellow.h"
@@ -378,6 +379,10 @@ bool Routines::battle_on_the_way(){
 Routines::Arrival Routines::go(const Goal& goal){
     std::vector<Tile> blocked;
     int without_progress = 0;
+    //  Where he came onto a map, and how many times: doors that are open in the
+    //  game's own map and closed now can send him to and fro.
+    std::map<std::pair<uint8_t, std::pair<int, int>>, int> arrivals;
+    int last_map = -1;
     while (!out_of_time()){
         m_memory.fresh();
         if (!wait_free(16)){
@@ -406,6 +411,11 @@ Routines::Arrival Routines::go(const Goal& goal){
         const Tile from = m_memory.player();
         const uint8_t map = m_memory.map();
         const bool surfing = m_memory.surfing();
+        if (last_map >= 0 && last_map != map && ++arrivals[{map, {from.x, from.y}}] >= 4){
+            m_why = " The way there goes round in circles: something on it is closed.";
+            return Arrival::NO_WAY;
+        }
+        last_map = map;
         const Abilities able = abilities();
         Route route = m_world.find(from, surfing, able, blocked, false, false, goal);
         if (!route.found && !blocked.empty()){
@@ -858,10 +868,7 @@ Routines::Arrival Routines::go_to(const Target& target){
         });
     case Kind::CENTER:
         return go([&](const MapData& map, Tile){
-            //  (The woman in Silph Co. heals only until its president is free.)
-            return map.number != Maps::SILPH_CO_9F && std::any_of(map.people.begin(), map.people.end(), [&](const Person& person){
-                return short_form(person_name(m_memory.edition(), person.picture)) == "thenurse";
-            });
+            return is_center(map) && std::find(target.leave_out.begin(), target.leave_out.end(), map.number) == target.leave_out.end();
         });
     default:
         m_why = target.problem;
@@ -1492,7 +1499,15 @@ bool Routines::fight_turn(const Orders& orders){
         return false;
     }
     const BattleBrain::Situation situation = m_memory.situation(to_catch);
-    const std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    if (to_catch){
+        //  Who throws the balls stays: with a switch as the best choice a ball is
+        //  better than the attack that comes after it.
+        choices.erase(
+            std::remove_if(choices.begin(), choices.end(), [](const BattleBrain::Choice& choice){ return choice.kind == Kind::SWITCH; }),
+            choices.end()
+        );
+    }
     if (to_catch && (ball == Items::MASTER_BALL || BattleBrain::time_for_a_ball(choices))){
         return take_item(ball, "");
     }
@@ -1921,6 +1936,43 @@ PlayResult Routines::shop(const ToolInput& input){
     return finish((said.empty() ? "" : "The clerk said: \"" + said + "\" ") + (problem.empty() ? std::string("Nothing was traded.") : problem), true);
 }
 
+bool Routines::is_center(const MapData& map) const{
+    //  (The woman in Silph Co. heals only until its president is free.)
+    return map.number != Maps::SILPH_CO_9F && std::any_of(map.people.begin(), map.people.end(), [&](const Person& person){
+        return short_form(person_name(m_memory.edition(), person.picture)) == "thenurse";
+    });
+}
+std::vector<uint8_t> Routines::new_centers(){
+    look();
+    const Tile from = m_memory.player();
+    const bool surfing = m_memory.surfing();
+    const Abilities able = abilities();
+    const StoryState story = m_memory.story();
+    std::vector<uint8_t> ret;
+    size_t first = 0;
+    for (int c = 0; c < 4; c++){
+        const Route route = m_world.find(from, surfing, able, {}, false, false, [&](const MapData& map, Tile){
+            return is_center(map) && std::find(ret.begin(), ret.end(), map.number) == ret.end();
+        });
+        if (!route.found || route.hops.empty()){
+            break;
+        }
+        //  The map in front of its door.
+        const uint8_t center = route.hops.back().map;
+        uint8_t town = m_memory.map();
+        for (const Hop& hop : route.hops){
+            town = hop.map == center ? town : hop.map;
+        }
+        const bool is_new = town < Maps::FIRST_ROUTE && town != m_memory.map() && !story.town(town);
+        if (!is_new){
+            return first > 0 && first * 4 < route.hops.size() ? std::vector<uint8_t>() : ret;
+        }
+        first = first == 0 ? route.hops.size() : first;
+        ret.emplace_back(center);
+    }
+    return {};
+}
+
 PlayResult Routines::heal(const ToolInput& input){
     set_wild(input);
     if (!m_memory.in_game() || m_memory.battle() != 0){
@@ -1931,6 +1983,7 @@ PlayResult Routines::heal(const ToolInput& input){
     }
     Target target;
     target.kind = Target::Kind::CENTER;
+    target.leave_out = new_centers();
     const Arrival there = go_to(target);
     if (there != Arrival::THERE){
         return arrival_result(there, "the Pokemon Center");

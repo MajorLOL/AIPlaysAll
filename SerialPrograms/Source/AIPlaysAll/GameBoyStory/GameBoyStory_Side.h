@@ -142,6 +142,9 @@ public:
     //  A place beside (x, y) where wild Pokemon come too, for walking to and
     //  fro. False: none.
     virtual bool beside(uint16_t map, int x, int y, int& other_x, int& other_y) = 0;
+    //  Somebody stands on (x, y): the nearest place of the same grass, cave or
+    //  water where nobody does.
+    virtual void free_ground(uint16_t map, int& x, int& y) = 0;
     //  Where the switch is of Lt. Surge's cans that is not found yet; false:
     //  both are.
     virtual bool switch_can(int& x, int& y) = 0;

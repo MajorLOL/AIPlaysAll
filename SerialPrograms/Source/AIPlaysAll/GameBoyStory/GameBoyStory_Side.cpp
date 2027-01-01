@@ -14,7 +14,10 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
 #include <functional>
+#include <set>
+#include <utility>
 #include "../ClaudePlays/ClaudePlays_BattleBrain.h"
 #include "../ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystal.h"
 #include "../ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow.h"
@@ -452,6 +455,38 @@ public:
         }
         return false;
     }
+    virtual void free_ground(uint16_t map, int& x, int& y) override{
+        m_memory.fresh();
+        m_world.update();
+        const MapData* const data = m_world.map((MapNumber)map);
+        if (data == nullptr || data->person_at(Tile{x, y}) == nullptr){
+            return;
+        }
+        std::set<std::pair<int, int>> seen = {{x, y}};
+        std::deque<Tile> open = {Tile{x, y}};
+        while (!open.empty()){
+            const Tile here = open.front();
+            open.pop_front();
+            int other_x = 0;
+            int other_y = 0;
+            if (data->person_at(here) == nullptr && beside(map, here.x, here.y, other_x, other_y)){
+                x = here.x;
+                y = here.y;
+                return;
+            }
+            for (const ClaudePlays::Step step : {
+                ClaudePlays::Step::LEFT, ClaudePlays::Step::RIGHT, ClaudePlays::Step::UP, ClaudePlays::Step::DOWN,
+            }){
+                const Tile next = next_tile(here, step);
+                if (
+                    data->inside(next) && Family::wild_ground(*data, next) && data->exit_at(next) == nullptr &&
+                    seen.insert({next.x, next.y}).second
+                ){
+                    open.push_back(next);
+                }
+            }
+        }
+    }
     virtual bool switch_can(int& x, int& y) override{ return Family::switch_can(m_memory, x, y); }
 
     virtual Did new_game() override{
@@ -662,7 +697,7 @@ private:
             return m_memory.map() == condition.a;
         case What::SPECIES:
             for (const typename Family::Member& member : m_memory.team()){
-                if (!Family::egg(member) && family(member.dex) == family(condition.a)){
+                if (!Family::egg(member) && member.dex >= condition.a && family(member.dex) == family(condition.a)){
                     return true;
                 }
             }

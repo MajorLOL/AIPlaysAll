@@ -161,7 +161,7 @@ Two things are in another order than usual: Misty comes after the S.S. Anne, whe
 | Segment | What it does | Trains after a lost battle |
 |---|---|---|
 | `C11_01_SABRINA`: Defeat Sabrina (Marsh Badge) | Teleporters lead from room to room of her gym. Alakazam is fast and frail: it is beaten in one or two hits, or it wins.<br>Teach Fire Blast *(Charmander)* (if it can); Train to level 57 in Pokémon Mansion 1F *(Bulbasaur)*; Train to level 53 in Pokémon Mansion 1F *(Charmander)*; Train to level 52 in Pokémon Mansion 1F *(Squirtle)*; FLY to Saffron City; Buy Hyper Potion, up to 6; A Psychic in the gym (if it can); A Channeler in the gym (if it can); Sabrina | Pokémon Mansion 1F |
-| `C11_02_GIOVANNI`: Defeat Giovanni (Earth Badge) | With seven badges the gym of Viridian City is open. Arrow tiles carry the player through it to the leader nobody expected.<br>FLY to Cinnabar Island; Train to level 58 in Pokémon Mansion 1F *(Bulbasaur)*; Train to level 54 in Pokémon Mansion 1F *(Charmander)*; Train to level 53 in Pokémon Mansion 1F *(Squirtle)*; FLY to Viridian City; A Tamer in the gym (if it can); A Cooltrainer in the gym (if it can); A Black Belt in the gym (if it can); Giovanni, for the last time | Pokémon Mansion 1F |
+| `C11_02_GIOVANNI`: Defeat Giovanni (Earth Badge) | With seven badges the gym of Viridian City is open. Arrow tiles carry the player through it to the leader nobody expected.<br>FLY to Cinnabar Island; Train to level 58 in Pokémon Mansion 1F *(Bulbasaur)*; Train to level 54 in Pokémon Mansion 1F *(Charmander)*; Train to level 53 in Pokémon Mansion 1F *(Squirtle)*; FLY to Viridian City; Sell TM Toxic; Sell TM Bide; Sell TM Fire Blast; Sell TM Psywave; A Tamer in the gym (if it can); A Cooltrainer in the gym (if it can); A Black Belt in the gym (if it can); Giovanni, for the last time | Pokémon Mansion 1F |
 
 <a id="red_blue-chapter-12"></a>
 
@@ -326,7 +326,7 @@ Two things are in another order than usual: Misty comes after the S.S. Anne, and
 | Segment | What it does | Trains after a lost battle |
 |---|---|---|
 | `C11_01_SABRINA`: Defeat Sabrina (Marsh Badge) | Teleporters lead from room to room of her gym. Alakazam is fast and frail: it is beaten in one or two hits, or it wins.<br>Train to level 56 in Pokémon Mansion 1F; FLY to Saffron City; Buy Hyper Potion, up to 6; A Psychic in the gym (if it can); A Channeler in the gym (if it can); Sabrina | Pokémon Mansion 1F |
-| `C11_02_GIOVANNI`: Defeat Giovanni (Earth Badge) | With seven badges the gym of Viridian City is open. Arrow tiles carry the player through it to the leader nobody expected.<br>FLY to Cinnabar Island; Train to level 57 in Pokémon Mansion 1F; FLY to Viridian City; A Tamer in the gym (if it can); A Cooltrainer in the gym (if it can); A Black Belt in the gym (if it can); Giovanni, for the last time | Pokémon Mansion 1F |
+| `C11_02_GIOVANNI`: Defeat Giovanni (Earth Badge) | With seven badges the gym of Viridian City is open. Arrow tiles carry the player through it to the leader nobody expected.<br>FLY to Cinnabar Island; Train to level 57 in Pokémon Mansion 1F; FLY to Viridian City; Sell TM Toxic; Sell TM Bide; Sell TM Fire Blast; Sell TM Psywave; A Tamer in the gym (if it can); A Cooltrainer in the gym (if it can); A Black Belt in the gym (if it can); Giovanni, for the last time | Pokémon Mansion 1F |
 
 <a id="yellow-chapter-12"></a>
 

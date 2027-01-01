@@ -105,6 +105,7 @@ struct Step{
     Step& no_center();      //  STEP_NO_CENTER
     Step& fights();         //  STEP_FIGHT_WILD
     Step& once();           //  STEP_ONCE
+    Step& still();          //  STEP_STILL
 };
 
 Step walk(const std::string& map, int x, int y);

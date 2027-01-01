@@ -537,8 +537,15 @@ bool Engine::applies(size_t number) const{
     return is_for(step_at(number), m_starter, m_side.edition()) && m_left_out.count(number) == 0;
 }
 bool Engine::lasts(const Step& step) const{
-    if (step.type == StepType::TEACH || step.type == StepType::BUY || step.type == StepType::CATCH || step.type == StepType::TRAIN){
+    switch (step.type){
+    case StepType::TEACH:
+    case StepType::BUY:
+    case StepType::CATCH:
+    case StepType::TRAIN:
+    case StepType::LEAD:
         return true;
+    default:
+        break;
     }
     for (uint32_t c = step.first_condition; c < step.first_condition + step.condition_count; c++){
         if (m_script.conditions[c].what != What::MAP){
@@ -583,6 +590,10 @@ bool Engine::holds(const Step& step){
         return m_side.count_of(step.a) >= std::max<int>(1, step.b);
     case StepType::SELL:
         return m_side.count_of(step.a) == 0;
+    case StepType::LEAD:{
+        const std::vector<int> members = members_for(step.text == nullptr ? "" : step.text);
+        return !members.empty() && members[0] == 0;
+    }
     case StepType::CATCH:
         for (const std::string& name : words_of(step.text)){
             const int family = m_side.family(m_side.species(name));
@@ -598,6 +609,9 @@ bool Engine::holds(const Step& step){
     }
 }
 bool Engine::is_done(size_t number){
+    if (has(step_at(number), STEP_STILL)){
+        return holds(step_at(number));
+    }
     if (!m_done[number] && holds(step_at(number))){
         m_done[number] = true;
     }
@@ -1047,9 +1061,11 @@ std::vector<int> Engine::members_for(const std::string& who){
             }
             continue;
         }
-        const int family = m_side.family(m_side.species(name));
+        const int species = m_side.species(name);
+        const int family = m_side.family(species);
         for (size_t c = 0; c < team.size(); c++){
-            if (family != 0 && !team[c].egg && m_side.family(team[c].dex) == family){
+            //  (It or what it became: a Magikarp is not a Gyarados yet.)
+            if (family != 0 && !team[c].egg && team[c].dex >= species && m_side.family(team[c].dex) == family){
                 ret.push_back((int)c);
             }
         }
@@ -1139,6 +1155,10 @@ void Engine::wander(uint16_t map, int x, int y){
     int other_x = 0;
     int other_y = 0;
     const Place place = m_side.place();
+    if (place.map == map){
+        //  A trainer who came out of the grass stays where he walked to.
+        m_side.free_ground(map, x, y);
+    }
     if (place.map != map || std::abs(place.x - x) + std::abs(place.y - y) > 1){
         is_under_way(run_tool("walk_to", {
             {"map_number", std::to_string(map)}, {"x", std::to_string(x)}, {"y", std::to_string(y)}, {"wild", "stop"},
@@ -1350,6 +1370,7 @@ bool Engine::puzzle(const Step& step){
 void Engine::settle(){
     const uint64_t begun = m_console.frames();
     int not_on = 0;
+    bool sure = true;
     for (int c = 0; ; c++){
         m_side.look();
         if (!m_side.in_game()){
@@ -1369,16 +1390,26 @@ void Engine::settle(){
             fight();
             //  The map comes back, and what its script does after the battle.
             m_console.wait(ClaudePlays::frames_time(40));
+            sure = false;
             continue;
         }
         const Question question = m_side.question();
         if (question){
             answer(question);
+            sure = false;
             continue;
         }
         if (m_side.free_to_walk()){
-            break;
+            if (sure){
+                break;
+            }
+            //  What an answer does may come a few frames after its text: a switch
+            //  would be pressed once more.
+            m_console.wait(ClaudePlays::frames_time(16));
+            sure = true;
+            continue;
         }
+        sure = false;
         if (c > 400 || m_console.frames() - begun > 40 * MINUTE){
             throw Trouble{"Something runs on and on at " + m_side.place().words + "."};
         }
@@ -1406,7 +1437,17 @@ bool Engine::wants_to_catch(int dex) const{
         }
         return false;
     }
-    return m_from_talk && has(*m_step, STEP_CATCH);
+    if (!m_from_talk || !has(*m_step, STEP_CATCH)){
+        return false;
+    }
+    //  Not what comes out of the water on the way to it.
+    for (uint32_t c = m_step->first_condition; c < m_step->first_condition + m_step->condition_count; c++){
+        const Condition& condition = m_script.conditions[c];
+        if (condition.what == What::SPECIES && !condition.is_not){
+            return condition.a == dex;
+        }
+    }
+    return true;
 }
 
 void Engine::fight(){
@@ -1451,7 +1492,7 @@ void Engine::fight(){
             answer(question);
             continue;
         }
-        const Did did = run_tool("battle", {{"what", what}, {"stop_below", what == "catch" ? "15" : "30"}});
+        const Did did = run_tool("battle", {{"what", what}, {"stop_below", what == "catch" && !m_from_talk ? "15" : "30"}});
         said += did.text;
         if (m_side.battle() == 0){
             break;
@@ -1514,7 +1555,9 @@ void Engine::fight(){
     const bool healed = std::all_of(after.begin(), after.end(), [](const Mate& mate){ return mate.egg || mate.hp == mate.max_hp; });
     if (
         in(words, "blackedout") || in(words, "whitedout") ||
-        (in(said, "it was lost") && healed && m_side.place().map != place.map)
+        //  (Some battles may be lost: the rival's in the Burned Tower. The story
+        //  goes on there, and through the floor.)
+        (in(said, "it was lost") && healed && m_side.place().map != place.map && !(m_step != nullptr && m_step->condition_count > 0 && holds(*m_step)))
     ){
         m_from_talk = false;
         throw Lost{place.words};

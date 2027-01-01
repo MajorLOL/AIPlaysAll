@@ -57,11 +57,11 @@ void add_league(Story& story, bool){
         .add(buy("INDIGO_PLATEAU_POKECENTER_1F", "INDIGOPLATEAUPOKECENTER1F_CLERK", "FULL_RESTORE", 15))
         .add(buy("INDIGO_PLATEAU_POKECENTER_1F", "INDIGOPLATEAUPOKECENTER1F_CLERK", "HYPER_POTION", 10))
         .add(heal())
-        .add(talk("WILLS_ROOM", "WILLSROOM_WILL").label("Will").no_center().done(event("EVENT_BEAT_ELITE_4_WILL")))
-        .add(talk("KOGAS_ROOM", "KOGASROOM_KOGA").label("Koga").no_center().done(event("EVENT_BEAT_ELITE_4_KOGA")))
-        .add(talk("BRUNOS_ROOM", "BRUNOSROOM_BRUNO").label("Bruno").no_center().done(event("EVENT_BEAT_ELITE_4_BRUNO")))
-        .add(talk("KARENS_ROOM", "KARENSROOM_KAREN").label("Karen").no_center().done(event("EVENT_BEAT_ELITE_4_KAREN")))
-        .add(walk("LANCES_ROOM", 5, 5).label("Lance").no_center().done(event("EVENT_BEAT_CHAMPION_LANCE")))
+        .add(talk("WILLS_ROOM", "WILLSROOM_WILL").label("Will").no_center().still().done(event("EVENT_BEAT_ELITE_4_WILL")))
+        .add(talk("KOGAS_ROOM", "KOGASROOM_KOGA").label("Koga").no_center().still().done(event("EVENT_BEAT_ELITE_4_KOGA")))
+        .add(talk("BRUNOS_ROOM", "BRUNOSROOM_BRUNO").label("Bruno").no_center().still().done(event("EVENT_BEAT_ELITE_4_BRUNO")))
+        .add(talk("KARENS_ROOM", "KARENSROOM_KAREN").label("Karen").no_center().still().done(event("EVENT_BEAT_ELITE_4_KAREN")))
+        .add(walk("LANCES_ROOM", 5, 5).label("Lance").no_center().still().done(event("EVENT_BEAT_CHAMPION_LANCE")))
         .add(walk_to_map("HALL_OF_FAME").no_center().done(event("EVENT_BEAT_ELITE_FOUR")))
         .tell("Five battles in a row without a Pokemon Center, up to Lance's Dragonite at level 50. All the money goes into Full Restores and Revives. After the credits the game goes on in New Bark Town."));
 }

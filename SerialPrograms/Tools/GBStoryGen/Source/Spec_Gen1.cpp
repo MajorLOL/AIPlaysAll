@@ -766,10 +766,10 @@ Segment elite_four(const Steps& prepare){
         .add(sell("INDIGO_PLATEAU_LOBBY", "INDIGOPLATEAULOBBY_CLERK", "TM_FIRE_BLAST"))
         .add(sell("INDIGO_PLATEAU_LOBBY", "INDIGOPLATEAULOBBY_CLERK", "NUGGET"))
         .add(buy("INDIGO_PLATEAU_LOBBY", "INDIGOPLATEAULOBBY_CLERK", "FULL_RESTORE", 15))
-        .add(talk("LORELEIS_ROOM", "LORELEISROOM_LORELEI").no_center().label("Lorelei (Ice)").done(event("EVENT_BEAT_LORELEIS_ROOM_TRAINER_0")))
-        .add(talk("BRUNOS_ROOM", "BRUNOSROOM_BRUNO").no_center().label("Bruno (Fighting)").done(event("EVENT_BEAT_BRUNOS_ROOM_TRAINER_0")))
-        .add(talk("AGATHAS_ROOM", "AGATHASROOM_AGATHA").no_center().label("Agatha (Ghost)").done(event("EVENT_BEAT_AGATHAS_ROOM_TRAINER_0")))
-        .add(talk("LANCES_ROOM", "LANCESROOM_LANCE").no_center().label("Lance (Dragon)").done(event("EVENT_BEAT_LANCE")))
+        .add(talk("LORELEIS_ROOM", "LORELEISROOM_LORELEI").no_center().still().label("Lorelei (Ice)").done(event("EVENT_BEAT_LORELEIS_ROOM_TRAINER_0")))
+        .add(talk("BRUNOS_ROOM", "BRUNOSROOM_BRUNO").no_center().still().label("Bruno (Fighting)").done(event("EVENT_BEAT_BRUNOS_ROOM_TRAINER_0")))
+        .add(talk("AGATHAS_ROOM", "AGATHASROOM_AGATHA").no_center().still().label("Agatha (Ghost)").done(event("EVENT_BEAT_AGATHAS_ROOM_TRAINER_0")))
+        .add(talk("LANCES_ROOM", "LANCESROOM_LANCE").no_center().still().label("Lance (Dragon)").done(event("EVENT_BEAT_LANCE")))
         .add(walk_to_map("CHAMPIONS_ROOM").no_center().label("The rival is the Champion: beat him, and into the Hall of Fame").done(hall()))
     ;
 }

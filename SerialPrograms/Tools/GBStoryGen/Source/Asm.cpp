@@ -448,6 +448,10 @@ std::vector<const Block*> Scripts::reached(
                         if (begins_with(other->file, stem + "_")){
                             add(other);
                         }
+                        //  A text of another map: the switches of the mansion.
+                        if (line.op == "dw_const" && line.args.size() >= 2 && begins_with(line.args[1], "TEXT_")){
+                            add(other);
+                        }
                     }
                 }
             }

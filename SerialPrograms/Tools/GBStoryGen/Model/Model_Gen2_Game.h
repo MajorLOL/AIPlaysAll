@@ -68,6 +68,7 @@ namespace Gen2{
     X(wPlayerSubStatus1) X(wPlayerSubStatus2) X(wPlayerSubStatus3) X(wPlayerSubStatus4) X(wPlayerSubStatus5) \
     X(wEnemySubStatus1) X(wEnemySubStatus2) X(wEnemySubStatus3) X(wEnemySubStatus4) X(wEnemySubStatus5) \
     X(wPlayerScreens) X(wEnemyScreens) X(wPlayerDisableCount) X(wEnemyDisableCount) X(wBattleWeather) \
+    X(wPlayerRolloutCount) X(wEnemyRolloutCount) X(wPlayerFuryCutterCount) X(wEnemyFuryCutterCount) \
     X(wTimeOfDay) X(wCurDay) X(wStartDay) X(wStartHour) X(wStartMinute) X(wStartSecond) X(wDST) X(wCurBox) \
     X(wCurPocket) X(wCmdQueue) X(wWhichRegisteredItem) X(wRegisteredItem) X(wStateFlags) X(wParkBallsRemaining) \
     X(w2DMenuCursorInitY) X(w2DMenuCursorInitX) X(w2DMenuNumRows) X(w2DMenuNumCols) X(w2DMenuFlags1) X(w2DMenuFlags2) \

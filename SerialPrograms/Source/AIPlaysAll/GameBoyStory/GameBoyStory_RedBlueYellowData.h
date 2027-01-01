@@ -65,7 +65,7 @@ inline constexpr Condition RED_BLUE_CONDITIONS[] = {
     {What::EVENT, false, 0, 152, 0},  //  EVENT_BEAT_CERULEAN_RIVAL
     {What::LEVEL, false, 0, 21, 0},  //  level 21
     {What::LEVEL, false, 0, 20, 0},  //  level 20
-    {What::EVENT, false, 0, 1345, 0},  //  EVENT_BEAT_ROUTE24_ROCKET
+    {What::EVENT, false, 0, 1344, 0},  //  EVENT_GOT_NUGGET
     {What::EVENT, false, 0, 1372, 0},  //  EVENT_GOT_SS_TICKET
     {What::SPECIES, false, 0, 43, 0},  //  a ODDISH in the team
     {What::SPECIES, false, 1, 69, 0},  //  a BELLSPROUT in the team
@@ -230,10 +230,15 @@ inline constexpr Condition RED_BLUE_CONDITIONS[] = {
     {What::EVENT, false, 0, 604, 0},  //  EVENT_BEAT_FUCHSIA_GYM_TRAINER_2
     {What::TOWN, false, 0, 8, 0},  //  was in CINNABAR_ISLAND
     {What::ITEM, false, 0, 43, 1},  //  SECRET_KEY
+    {What::EVENT, false, 0, 632, 0},  //  EVENT_MANSION_SWITCH_ON
     {What::MAP, false, 0, 165, 0},  //  on POKEMON_MANSION_1F
+    {What::EVENT, true, 0, 632, 0},  //  not EVENT_MANSION_SWITCH_ON
     {What::BADGE, false, 0, 6, 0},  //  VOLCANO badge
     {What::EVENT, false, 0, 664, 0},  //  EVENT_GOT_TM38
     {What::MAP, true, 0, 216, 0},  //  not on POKEMON_MANSION_B1F
+    {What::EVENT, true, 1, 632, 0},  //  not EVENT_MANSION_SWITCH_ON
+    {What::MAP, true, 0, 216, 0},  //  not on POKEMON_MANSION_B1F
+    {What::EVENT, false, 1, 632, 0},  //  EVENT_MANSION_SWITCH_ON
     {What::LEVEL, false, 0, 55, 0},  //  level 55
     {What::LEVEL, false, 0, 49, 0},  //  level 49
     {What::EVENT, false, 0, 681, 0},  //  EVENT_CINNABAR_GYM_GATE1_UNLOCKED
@@ -574,100 +579,104 @@ inline constexpr Step RED_BLUE_STEPS[] = {
     //  C10_02_SECRET_KEY
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::BUY, 7, 3, 16, 172, -1, -1, 1, 18, 6, 30, "", "Buy Hyper Potion, up to 6", 0, 0},
-    {StepType::TALK, 7, 3, 16, 215, 10, 5, 0, 0, 0, 0, "YES", "The switch on the third floor", 0, 0},
-    {StepType::WALK, 7, 3, 4, 215, 16, 14, 0, 0, 0, 0, "", "Through the hole to the first floor", 190, 1},
-    {StepType::TALK, 7, 3, 20, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch in the basement", 0, 0},
-    {StepType::TALK, 7, 3, 20, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch in the basement", 0, 0},
+    {StepType::TALK, 7, 3, 0, 215, 10, 5, 0, 0, 0, 0, "YES", "The switch on the third floor", 190, 1},
+    {StepType::WALK, 7, 3, 4, 215, 16, 14, 0, 0, 0, 0, "", "Through the hole to the first floor", 191, 1},
+    {StepType::TALK, 7, 3, 4, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch in the basement", 192, 1},
+    {StepType::TALK, 7, 3, 4, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch in the basement", 190, 1},
     {StepType::TALK, 7, 3, 4, 216, -1, -1, 8, 0, 0, 0, "", "The Secret Key", 189, 1},
     //  C10_03_BLAINE
-    {StepType::TALK, 7, 3, 20, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch again", 193, 1},
-    {StepType::TALK, 7, 3, 20, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch again: the way out is open", 193, 1},
+    {StepType::TALK, 7, 3, 4, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch again", 195, 2},
+    {StepType::TALK, 7, 3, 4, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch again: the way out is open", 197, 2},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::SELL, 7, 3, 16, 172, -1, -1, 1, 206, 0, 0, "", "Sell TM Toxic", 0, 0},
-    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 55, 0, 0, "", "Train to level 55 in Pokemon Mansion 1F", 194, 1},
+    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 55, 0, 0, "", "Train to level 55 in Pokemon Mansion 1F", 199, 1},
     {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 50, 0, 0, "", "Train to level 50 in Pokemon Mansion 1F", 179, 1},
-    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 49, 0, 0, "", "Train to level 49 in Pokemon Mansion 1F", 195, 1},
+    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 49, 0, 0, "", "Train to level 49 in Pokemon Mansion 1F", 200, 1},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::PUZZLE, 7, 3, 0, 166, 15, 7, 0, 2, 1, 0, "", "Quiz machine 1: yes", 196, 1},
-    {StepType::PUZZLE, 7, 3, 0, 166, 10, 1, 0, 2, 0, 0, "", "Quiz machine 2: no", 197, 1},
-    {StepType::PUZZLE, 7, 3, 0, 166, 9, 7, 0, 2, 0, 0, "", "Quiz machine 3: no", 198, 1},
-    {StepType::PUZZLE, 7, 3, 0, 166, 9, 13, 0, 2, 0, 0, "", "Quiz machine 4: no", 199, 1},
-    {StepType::PUZZLE, 7, 3, 0, 166, 1, 13, 0, 2, 1, 0, "", "Quiz machine 5: yes", 200, 1},
-    {StepType::PUZZLE, 7, 3, 0, 166, 1, 7, 0, 2, 0, 0, "", "Quiz machine 6: no", 201, 1},
-    {StepType::TALK, 7, 3, 0, 166, -1, -1, 1, 0, 0, 0, "", "Blaine", 191, 2},
+    {StepType::PUZZLE, 7, 3, 0, 166, 15, 7, 0, 2, 1, 0, "", "Quiz machine 1: yes", 201, 1},
+    {StepType::PUZZLE, 7, 3, 0, 166, 10, 1, 0, 2, 0, 0, "", "Quiz machine 2: no", 202, 1},
+    {StepType::PUZZLE, 7, 3, 0, 166, 9, 7, 0, 2, 0, 0, "", "Quiz machine 3: no", 203, 1},
+    {StepType::PUZZLE, 7, 3, 0, 166, 9, 13, 0, 2, 0, 0, "", "Quiz machine 4: no", 204, 1},
+    {StepType::PUZZLE, 7, 3, 0, 166, 1, 13, 0, 2, 1, 0, "", "Quiz machine 5: yes", 205, 1},
+    {StepType::PUZZLE, 7, 3, 0, 166, 1, 7, 0, 2, 0, 0, "", "Quiz machine 6: no", 206, 1},
+    {StepType::TALK, 7, 3, 0, 166, -1, -1, 1, 0, 0, 0, "", "Blaine", 193, 2},
     //  C11_01_SABRINA
-    {StepType::TEACH, 2, 3, 17, NO_MAP, -1, -1, 0, 238, 0, 0, "LEAD", "Teach Fire Blast", 204, 1},
-    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 57, 0, 0, "", "Train to level 57 in Pokemon Mansion 1F", 205, 1},
-    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 53, 0, 0, "", "Train to level 53 in Pokemon Mansion 1F", 206, 1},
-    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 52, 0, 0, "", "Train to level 52 in Pokemon Mansion 1F", 207, 1},
+    {StepType::TEACH, 2, 3, 17, NO_MAP, -1, -1, 0, 238, 0, 0, "LEAD", "Teach Fire Blast", 209, 1},
+    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 57, 0, 0, "", "Train to level 57 in Pokemon Mansion 1F", 210, 1},
+    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 53, 0, 0, "", "Train to level 53 in Pokemon Mansion 1F", 211, 1},
+    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 52, 0, 0, "", "Train to level 52 in Pokemon Mansion 1F", 212, 1},
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 10, 0, 0, "FLY", "FLY to Saffron City", 0, 0},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::BUY, 7, 3, 16, 180, -1, -1, 1, 18, 6, 30, "", "Buy Hyper Potion, up to 6", 0, 0},
-    {StepType::TALK, 7, 3, 1, 178, -1, -1, 3, 0, 0, 0, "", "A Psychic in the gym", 208, 1},
-    {StepType::TALK, 7, 3, 1, 178, -1, -1, 7, 0, 0, 0, "", "A Psychic in the gym", 209, 1},
-    {StepType::TALK, 7, 3, 1, 178, -1, -1, 6, 0, 0, 0, "", "A Channeler in the gym", 210, 1},
-    {StepType::TALK, 7, 3, 1, 178, -1, -1, 5, 0, 0, 0, "", "A Psychic in the gym", 211, 1},
+    {StepType::TALK, 7, 3, 1, 178, -1, -1, 3, 0, 0, 0, "", "A Psychic in the gym", 213, 1},
+    {StepType::TALK, 7, 3, 1, 178, -1, -1, 7, 0, 0, 0, "", "A Psychic in the gym", 214, 1},
+    {StepType::TALK, 7, 3, 1, 178, -1, -1, 6, 0, 0, 0, "", "A Channeler in the gym", 215, 1},
+    {StepType::TALK, 7, 3, 1, 178, -1, -1, 5, 0, 0, 0, "", "A Psychic in the gym", 216, 1},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TALK, 7, 3, 0, 178, -1, -1, 1, 0, 0, 0, "", "Sabrina", 202, 2},
+    {StepType::TALK, 7, 3, 0, 178, -1, -1, 1, 0, 0, 0, "", "Sabrina", 207, 2},
     //  C11_02_GIOVANNI
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 8, 0, 0, "FLY", "FLY to Cinnabar Island", 0, 0},
-    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 58, 0, 0, "", "Train to level 58 in Pokemon Mansion 1F", 214, 1},
-    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 54, 0, 0, "", "Train to level 54 in Pokemon Mansion 1F", 215, 1},
-    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 53, 0, 0, "", "Train to level 53 in Pokemon Mansion 1F", 206, 1},
+    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 58, 0, 0, "", "Train to level 58 in Pokemon Mansion 1F", 219, 1},
+    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 54, 0, 0, "", "Train to level 54 in Pokemon Mansion 1F", 220, 1},
+    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 53, 0, 0, "", "Train to level 53 in Pokemon Mansion 1F", 211, 1},
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 1, 0, 0, "FLY", "FLY to Viridian City", 0, 0},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TALK, 7, 3, 1, 45, -1, -1, 8, 0, 0, 0, "", "A Tamer in the gym", 216, 1},
-    {StepType::TALK, 7, 3, 1, 45, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer in the gym", 217, 1},
-    {StepType::TALK, 7, 3, 1, 45, -1, -1, 7, 0, 0, 0, "", "A Black Belt in the gym", 218, 1},
-    {StepType::TALK, 7, 3, 1, 45, -1, -1, 9, 0, 0, 0, "", "A Cooltrainer in the gym", 219, 1},
+    {StepType::SELL, 7, 3, 16, 42, -1, -1, 1, 206, 0, 0, "", "Sell TM Toxic", 0, 0},
+    {StepType::SELL, 7, 3, 16, 42, -1, -1, 1, 234, 0, 0, "", "Sell TM Bide", 0, 0},
+    {StepType::SELL, 7, 3, 16, 42, -1, -1, 1, 238, 0, 0, "", "Sell TM Fire Blast", 0, 0},
+    {StepType::SELL, 7, 3, 16, 42, -1, -1, 1, 246, 0, 0, "", "Sell TM Psywave", 0, 0},
+    {StepType::TALK, 7, 3, 1, 45, -1, -1, 8, 0, 0, 0, "", "A Tamer in the gym", 221, 1},
+    {StepType::TALK, 7, 3, 1, 45, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer in the gym", 222, 1},
+    {StepType::TALK, 7, 3, 1, 45, -1, -1, 7, 0, 0, 0, "", "A Black Belt in the gym", 223, 1},
+    {StepType::TALK, 7, 3, 1, 45, -1, -1, 9, 0, 0, 0, "", "A Cooltrainer in the gym", 224, 1},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TALK, 7, 3, 0, 45, -1, -1, 1, 0, 0, 0, "", "Giovanni, for the last time", 212, 2},
+    {StepType::TALK, 7, 3, 0, 45, -1, -1, 1, 0, 0, 0, "", "Giovanni, for the last time", 217, 2},
     //  C12_01_RIVAL
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 8, 0, 0, "FLY", "FLY to Cinnabar Island", 0, 0},
-    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 60, 0, 0, "", "Train to level 60 in Pokemon Mansion 1F", 221, 1},
-    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 58, 0, 0, "", "Train to level 58 in Pokemon Mansion 1F", 214, 1},
-    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 57, 0, 0, "", "Train to level 57 in Pokemon Mansion 1F", 205, 1},
+    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 60, 0, 0, "", "Train to level 60 in Pokemon Mansion 1F", 226, 1},
+    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 58, 0, 0, "", "Train to level 58 in Pokemon Mansion 1F", 219, 1},
+    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 57, 0, 0, "", "Train to level 57 in Pokemon Mansion 1F", 210, 1},
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 1, 0, 0, "FLY", "FLY to Viridian City", 0, 0},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::WALK, 7, 3, 0, 33, 29, 5, 0, 0, 0, 0, "", "The rival in front of the League's gate", 220, 1},
+    {StepType::WALK, 7, 3, 0, 33, 29, 5, 0, 0, 0, 0, "", "The rival in front of the League's gate", 225, 1},
     //  C12_02_ROUTE_23
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 8, 0, 0, "FLY", "FLY to Cinnabar Island", 0, 0},
-    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 62, 0, 0, "", "Train to level 62 in Pokemon Mansion 1F", 223, 1},
-    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 60, 0, 0, "", "Train to level 60 in Pokemon Mansion 1F", 221, 1},
-    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 59, 0, 0, "", "Train to level 59 in Pokemon Mansion 1F", 224, 1},
+    {StepType::TRAIN, 1, 3, 0, 165, 5, 25, 0, 62, 0, 0, "", "Train to level 62 in Pokemon Mansion 1F", 228, 1},
+    {StepType::TRAIN, 2, 3, 0, 165, 5, 25, 0, 60, 0, 0, "", "Train to level 60 in Pokemon Mansion 1F", 226, 1},
+    {StepType::TRAIN, 4, 3, 0, 165, 5, 25, 0, 59, 0, 0, "", "Train to level 59 in Pokemon Mansion 1F", 229, 1},
     {StepType::BUY, 7, 3, 16, 172, -1, -1, 1, 18, 12, 150, "", "Buy Hyper Potion, up to 12", 0, 0},
     {StepType::FIELD, 7, 3, 16, NO_MAP, -1, -1, 0, 1, 0, 0, "FLY", "FLY to Viridian City", 0, 0},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::WALK, 7, 3, 0, 34, 4, 33, 0, 0, 0, 0, "", "Over Route 23 to the door of Victory Road", 222, 1},
+    {StepType::WALK, 7, 3, 0, 34, 4, 33, 0, 0, 0, 0, "", "Over Route 23 to the door of Victory Road", 227, 1},
     //  C12_03_VICTORY_ROAD
-    {StepType::FIELD, 7, 3, 4, 108, 5, 15, 5, 17, 13, 0, "STRENGTH", "First floor: a boulder on the switch", 226, 1},
-    {StepType::TALK, 7, 3, 5, 108, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer on the first floor", 227, 1},
-    {StepType::FIELD, 7, 3, 4, 194, 4, 14, 11, 1, 16, 0, "STRENGTH", "Second floor: a boulder on the first switch", 228, 1},
-    {StepType::TALK, 7, 3, 5, 194, -1, -1, 4, 0, 0, 0, "", "A Pokemaniac on the second floor", 229, 1},
-    {StepType::FIELD, 7, 3, 4, 198, 22, 3, 7, 3, 5, 0, "STRENGTH", "Third floor: a boulder on the switch", 230, 1},
-    {StepType::TALK, 7, 3, 5, 198, -1, -1, 4, 0, 0, 0, "", "A Cooltrainer on the third floor", 231, 1},
-    {StepType::TALK, 7, 3, 5, 198, -1, -1, 1, 0, 0, 0, "", "A Cooltrainer on the third floor", 232, 1},
-    {StepType::TALK, 7, 3, 5, 198, -1, -1, 3, 0, 0, 0, "", "A Cooltrainer on the third floor", 233, 1},
-    {StepType::FIELD, 7, 3, 4, 198, 22, 15, 10, 23, 15, 0, "STRENGTH", "Third floor: a boulder through the hole", 234, 1},
-    {StepType::WALK, 7, 3, 4, 198, 23, 15, 0, 0, 0, 0, "", "Jump after it", 235, 1},
-    {StepType::FIELD, 7, 3, 4, 194, 23, 16, 13, 9, 16, 0, "STRENGTH", "Second floor: the same boulder on the second switch", 236, 1},
-    {StepType::WALK, 7, 3, 20, 9, -1, -1, 0, 0, 0, 0, "", "Out of Victory Road to the Indigo Plateau", 225, 1},
+    {StepType::FIELD, 7, 3, 4, 108, 5, 15, 5, 17, 13, 0, "STRENGTH", "First floor: a boulder on the switch", 231, 1},
+    {StepType::TALK, 7, 3, 5, 108, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer on the first floor", 232, 1},
+    {StepType::FIELD, 7, 3, 4, 194, 4, 14, 11, 1, 16, 0, "STRENGTH", "Second floor: a boulder on the first switch", 233, 1},
+    {StepType::TALK, 7, 3, 5, 194, -1, -1, 4, 0, 0, 0, "", "A Pokemaniac on the second floor", 234, 1},
+    {StepType::FIELD, 7, 3, 4, 198, 22, 3, 7, 3, 5, 0, "STRENGTH", "Third floor: a boulder on the switch", 235, 1},
+    {StepType::TALK, 7, 3, 5, 198, -1, -1, 4, 0, 0, 0, "", "A Cooltrainer on the third floor", 236, 1},
+    {StepType::TALK, 7, 3, 5, 198, -1, -1, 1, 0, 0, 0, "", "A Cooltrainer on the third floor", 237, 1},
+    {StepType::TALK, 7, 3, 5, 198, -1, -1, 3, 0, 0, 0, "", "A Cooltrainer on the third floor", 238, 1},
+    {StepType::FIELD, 7, 3, 4, 198, 22, 15, 10, 23, 15, 0, "STRENGTH", "Third floor: a boulder through the hole", 239, 1},
+    {StepType::WALK, 7, 3, 4, 198, 23, 15, 0, 0, 0, 0, "", "Jump after it", 240, 1},
+    {StepType::FIELD, 7, 3, 4, 194, 23, 16, 13, 9, 16, 0, "STRENGTH", "Second floor: the same boulder on the second switch", 241, 1},
+    {StepType::WALK, 7, 3, 20, 9, -1, -1, 0, 0, 0, 0, "", "Out of Victory Road to the Indigo Plateau", 230, 1},
     //  C12_04_ELITE_FOUR
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TRAIN, 1, 3, 0, 198, 27, 10, 0, 67, 0, 0, "", "Train to level 67 in Victory Road 3F", 238, 1},
-    {StepType::TRAIN, 2, 3, 0, 198, 27, 10, 0, 65, 0, 0, "", "Train to level 65 in Victory Road 3F", 239, 1},
-    {StepType::TRAIN, 4, 3, 0, 198, 27, 10, 0, 63, 0, 0, "", "Train to level 63 in Victory Road 3F", 240, 1},
+    {StepType::TRAIN, 1, 3, 0, 198, 27, 10, 0, 67, 0, 0, "", "Train to level 67 in Victory Road 3F", 243, 1},
+    {StepType::TRAIN, 2, 3, 0, 198, 27, 10, 0, 65, 0, 0, "", "Train to level 65 in Victory Road 3F", 244, 1},
+    {StepType::TRAIN, 4, 3, 0, 198, 27, 10, 0, 63, 0, 0, "", "Train to level 63 in Victory Road 3F", 245, 1},
     {StepType::HEAL, 7, 3, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::SELL, 7, 3, 16, 174, -1, -1, 4, 246, 0, 0, "", "Sell TM Psywave", 0, 0},
     {StepType::SELL, 7, 3, 16, 174, -1, -1, 4, 227, 0, 0, "", "Sell TM Fissure", 0, 0},
     {StepType::SELL, 7, 3, 16, 174, -1, -1, 4, 238, 0, 0, "", "Sell TM Fire Blast", 0, 0},
     {StepType::SELL, 7, 3, 16, 174, -1, -1, 4, 49, 0, 0, "", "Sell Nugget", 0, 0},
     {StepType::BUY, 7, 3, 16, 174, -1, -1, 4, 16, 15, 0, "", "Buy Full Restore, up to 15", 0, 0},
-    {StepType::TALK, 7, 3, 4, 245, -1, -1, 1, 0, 0, 0, "", "Lorelei (Ice)", 241, 1},
-    {StepType::TALK, 7, 3, 4, 246, -1, -1, 1, 0, 0, 0, "", "Bruno (Fighting)", 242, 1},
-    {StepType::TALK, 7, 3, 4, 247, -1, -1, 1, 0, 0, 0, "", "Agatha (Ghost)", 243, 1},
-    {StepType::TALK, 7, 3, 4, 113, -1, -1, 1, 0, 0, 0, "", "Lance (Dragon)", 244, 1},
-    {StepType::WALK, 7, 3, 20, 120, -1, -1, 0, 0, 0, 0, "", "The rival is the Champion: beat him, and into the Hall of Fame", 237, 1},
+    {StepType::TALK, 7, 3, 36, 245, -1, -1, 1, 0, 0, 0, "", "Lorelei (Ice)", 246, 1},
+    {StepType::TALK, 7, 3, 36, 246, -1, -1, 1, 0, 0, 0, "", "Bruno (Fighting)", 247, 1},
+    {StepType::TALK, 7, 3, 36, 247, -1, -1, 1, 0, 0, 0, "", "Agatha (Ghost)", 248, 1},
+    {StepType::TALK, 7, 3, 36, 113, -1, -1, 1, 0, 0, 0, "", "Lance (Dragon)", 249, 1},
+    {StepType::WALK, 7, 3, 20, 120, -1, -1, 0, 0, 0, 0, "", "The rival is the Champion: beat him, and into the Hall of Fame", 242, 1},
 };
 //  id, title, chapter, first step, steps, first condition, conditions, where to train
 inline constexpr Segment RED_BLUE_SEGMENTS[] = {
@@ -712,13 +721,13 @@ inline constexpr Segment RED_BLUE_SEGMENTS[] = {
     {"C9_05_KOGA", "Defeat Koga (Soul Badge)", 9, 227, 14, 177, 2, 26, 18, 9},
     {"C10_01_CINNABAR", "Over the sea to Cinnabar Island", 10, 241, 2, 188, 1, 12, 11, 6},
     {"C10_02_SECRET_KEY", "The Secret Key in the Pokemon Mansion", 10, 243, 7, 189, 1, 165, 5, 25},
-    {"C10_03_BLAINE", "Defeat Blaine (Volcano Badge)", 10, 250, 15, 191, 2, 165, 5, 25},
-    {"C11_01_SABRINA", "Defeat Sabrina (Marsh Badge)", 11, 265, 13, 202, 2, 165, 5, 25},
-    {"C11_02_GIOVANNI", "Defeat Giovanni (Earth Badge)", 11, 278, 12, 212, 2, 165, 5, 25},
-    {"C12_01_RIVAL", "The rival on Route 22", 12, 290, 7, 220, 1, 165, 5, 25},
-    {"C12_02_ROUTE_23", "The guards of Route 23", 12, 297, 8, 222, 1, 165, 5, 25},
-    {"C12_03_VICTORY_ROAD", "Victory Road", 12, 305, 12, 225, 1, 165, 5, 25},
-    {"C12_04_ELITE_FOUR", "The Elite Four and the Champion", 12, 317, 15, 237, 1, 198, 27, 10},
+    {"C10_03_BLAINE", "Defeat Blaine (Volcano Badge)", 10, 250, 15, 193, 2, 165, 5, 25},
+    {"C11_01_SABRINA", "Defeat Sabrina (Marsh Badge)", 11, 265, 13, 207, 2, 165, 5, 25},
+    {"C11_02_GIOVANNI", "Defeat Giovanni (Earth Badge)", 11, 278, 16, 217, 2, 165, 5, 25},
+    {"C12_01_RIVAL", "The rival on Route 22", 12, 294, 7, 225, 1, 165, 5, 25},
+    {"C12_02_ROUTE_23", "The guards of Route 23", 12, 301, 8, 227, 1, 165, 5, 25},
+    {"C12_03_VICTORY_ROAD", "Victory Road", 12, 309, 12, 230, 1, 165, 5, 25},
+    {"C12_04_ELITE_FOUR", "The Elite Four and the Champion", 12, 321, 15, 242, 1, 198, 27, 10},
 };
 
 inline constexpr StoryScript RED_BLUE_STORY = {
@@ -729,8 +738,8 @@ inline constexpr StoryScript RED_BLUE_STORY = {
     RED_BLUE_CHAPTERS, 13,
     RED_BLUE_BADGES, 8,
     RED_BLUE_SEGMENTS, 48,
-    RED_BLUE_STEPS, 332,
-    RED_BLUE_CONDITIONS, 245,
+    RED_BLUE_STEPS, 336,
+    RED_BLUE_CONDITIONS, 250,
 };
 
 
@@ -790,9 +799,9 @@ inline constexpr Condition YELLOW_CONDITIONS[] = {
     {What::EVENT, false, 0, 1402, 0},  //  EVENT_BEAT_MT_MOON_3_JESSIE_JAMES
     {What::EVENT, false, 0, 152, 0},  //  EVENT_BEAT_CERULEAN_RIVAL
     {What::LEVEL, false, 0, 20, 0},  //  level 20
-    {What::EVENT, false, 0, 1345, 0},  //  EVENT_BEAT_ROUTE24_ROCKET
+    {What::EVENT, false, 0, 1344, 0},  //  EVENT_GOT_NUGGET
     {What::EVENT, false, 0, 1359, 0},  //  EVENT_GOT_CHARMANDER_ON_ROUTE_24
-    {What::EVENT, false, 0, 1345, 0},  //  EVENT_BEAT_ROUTE24_ROCKET
+    {What::EVENT, false, 0, 1344, 0},  //  EVENT_GOT_NUGGET
     {What::EVENT, false, 0, 1359, 0},  //  EVENT_GOT_CHARMANDER_ON_ROUTE_24
     {What::EVENT, false, 0, 1372, 0},  //  EVENT_GOT_SS_TICKET
     {What::EVENT, false, 0, 1369, 0},  //  EVENT_BEAT_ROUTE_25_TRAINER_8
@@ -943,10 +952,15 @@ inline constexpr Condition YELLOW_CONDITIONS[] = {
     {What::EVENT, false, 0, 604, 0},  //  EVENT_BEAT_FUCHSIA_GYM_TRAINER_2
     {What::TOWN, false, 0, 8, 0},  //  was in CINNABAR_ISLAND
     {What::ITEM, false, 0, 43, 1},  //  SECRET_KEY
+    {What::EVENT, false, 0, 632, 0},  //  EVENT_MANSION_SWITCH_ON
     {What::MAP, false, 0, 165, 0},  //  on POKEMON_MANSION_1F
+    {What::EVENT, true, 0, 632, 0},  //  not EVENT_MANSION_SWITCH_ON
     {What::BADGE, false, 0, 6, 0},  //  VOLCANO badge
     {What::EVENT, false, 0, 664, 0},  //  EVENT_GOT_TM38
     {What::MAP, true, 0, 216, 0},  //  not on POKEMON_MANSION_B1F
+    {What::EVENT, true, 1, 632, 0},  //  not EVENT_MANSION_SWITCH_ON
+    {What::MAP, true, 0, 216, 0},  //  not on POKEMON_MANSION_B1F
+    {What::EVENT, false, 1, 632, 0},  //  EVENT_MANSION_SWITCH_ON
     {What::LEVEL, false, 0, 52, 0},  //  level 52
     {What::EVENT, false, 0, 681, 0},  //  EVENT_CINNABAR_GYM_GATE1_UNLOCKED
     {What::EVENT, false, 0, 682, 0},  //  EVENT_CINNABAR_GYM_GATE2_UNLOCKED
@@ -1266,87 +1280,91 @@ inline constexpr Step YELLOW_STEPS[] = {
     //  C10_02_SECRET_KEY
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::BUY, 1, 1, 16, 172, -1, -1, 1, 18, 6, 30, "", "Buy Hyper Potion, up to 6", 0, 0},
-    {StepType::TALK, 1, 1, 16, 215, 10, 5, 0, 0, 0, 0, "YES", "The switch on the third floor", 0, 0},
-    {StepType::WALK, 1, 1, 4, 215, 16, 14, 0, 0, 0, 0, "", "Through the hole to the first floor", 187, 1},
-    {StepType::TALK, 1, 1, 20, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch in the basement", 0, 0},
-    {StepType::TALK, 1, 1, 20, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch in the basement", 0, 0},
+    {StepType::TALK, 1, 1, 0, 215, 10, 5, 0, 0, 0, 0, "YES", "The switch on the third floor", 187, 1},
+    {StepType::WALK, 1, 1, 4, 215, 16, 14, 0, 0, 0, 0, "", "Through the hole to the first floor", 188, 1},
+    {StepType::TALK, 1, 1, 4, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch in the basement", 189, 1},
+    {StepType::TALK, 1, 1, 4, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch in the basement", 187, 1},
     {StepType::TALK, 1, 1, 4, 216, -1, -1, 8, 0, 0, 0, "", "The Secret Key", 186, 1},
     //  C10_03_BLAINE
-    {StepType::TALK, 1, 1, 20, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch again", 190, 1},
-    {StepType::TALK, 1, 1, 20, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch again: the way out is open", 190, 1},
+    {StepType::TALK, 1, 1, 4, 216, 20, 3, 0, 0, 0, 0, "YES", "The second switch again", 192, 2},
+    {StepType::TALK, 1, 1, 4, 216, 18, 25, 0, 0, 0, 0, "YES", "The first switch again: the way out is open", 194, 2},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::SELL, 1, 1, 16, 172, -1, -1, 1, 206, 0, 0, "", "Sell TM Toxic", 0, 0},
-    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 52, 0, 0, "", "Train to level 52 in Pokemon Mansion 1F", 191, 1},
+    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 52, 0, 0, "", "Train to level 52 in Pokemon Mansion 1F", 196, 1},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::PUZZLE, 1, 1, 0, 166, 15, 7, 0, 2, 1, 0, "", "Quiz machine 1: yes", 192, 1},
-    {StepType::PUZZLE, 1, 1, 0, 166, 10, 1, 0, 2, 0, 0, "", "Quiz machine 2: no", 193, 1},
-    {StepType::PUZZLE, 1, 1, 0, 166, 9, 7, 0, 2, 0, 0, "", "Quiz machine 3: no", 194, 1},
-    {StepType::PUZZLE, 1, 1, 0, 166, 9, 13, 0, 2, 0, 0, "", "Quiz machine 4: no", 195, 1},
-    {StepType::PUZZLE, 1, 1, 0, 166, 1, 13, 0, 2, 1, 0, "", "Quiz machine 5: yes", 196, 1},
-    {StepType::PUZZLE, 1, 1, 0, 166, 1, 7, 0, 2, 0, 0, "", "Quiz machine 6: no", 197, 1},
-    {StepType::TALK, 1, 1, 0, 166, -1, -1, 1, 0, 0, 0, "", "Blaine", 188, 2},
+    {StepType::PUZZLE, 1, 1, 0, 166, 15, 7, 0, 2, 1, 0, "", "Quiz machine 1: yes", 197, 1},
+    {StepType::PUZZLE, 1, 1, 0, 166, 10, 1, 0, 2, 0, 0, "", "Quiz machine 2: no", 198, 1},
+    {StepType::PUZZLE, 1, 1, 0, 166, 9, 7, 0, 2, 0, 0, "", "Quiz machine 3: no", 199, 1},
+    {StepType::PUZZLE, 1, 1, 0, 166, 9, 13, 0, 2, 0, 0, "", "Quiz machine 4: no", 200, 1},
+    {StepType::PUZZLE, 1, 1, 0, 166, 1, 13, 0, 2, 1, 0, "", "Quiz machine 5: yes", 201, 1},
+    {StepType::PUZZLE, 1, 1, 0, 166, 1, 7, 0, 2, 0, 0, "", "Quiz machine 6: no", 202, 1},
+    {StepType::TALK, 1, 1, 0, 166, -1, -1, 1, 0, 0, 0, "", "Blaine", 190, 2},
     //  C11_01_SABRINA
-    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 56, 0, 0, "", "Train to level 56 in Pokemon Mansion 1F", 200, 1},
+    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 56, 0, 0, "", "Train to level 56 in Pokemon Mansion 1F", 205, 1},
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 10, 0, 0, "FLY", "FLY to Saffron City", 0, 0},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::BUY, 1, 1, 16, 180, -1, -1, 1, 18, 6, 30, "", "Buy Hyper Potion, up to 6", 0, 0},
-    {StepType::TALK, 1, 1, 1, 178, -1, -1, 3, 0, 0, 0, "", "A Psychic in the gym", 201, 1},
-    {StepType::TALK, 1, 1, 1, 178, -1, -1, 7, 0, 0, 0, "", "A Psychic in the gym", 202, 1},
-    {StepType::TALK, 1, 1, 1, 178, -1, -1, 6, 0, 0, 0, "", "A Channeler in the gym", 203, 1},
-    {StepType::TALK, 1, 1, 1, 178, -1, -1, 5, 0, 0, 0, "", "A Psychic in the gym", 204, 1},
+    {StepType::TALK, 1, 1, 1, 178, -1, -1, 3, 0, 0, 0, "", "A Psychic in the gym", 206, 1},
+    {StepType::TALK, 1, 1, 1, 178, -1, -1, 7, 0, 0, 0, "", "A Psychic in the gym", 207, 1},
+    {StepType::TALK, 1, 1, 1, 178, -1, -1, 6, 0, 0, 0, "", "A Channeler in the gym", 208, 1},
+    {StepType::TALK, 1, 1, 1, 178, -1, -1, 5, 0, 0, 0, "", "A Psychic in the gym", 209, 1},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TALK, 1, 1, 0, 178, -1, -1, 1, 0, 0, 0, "", "Sabrina", 198, 2},
+    {StepType::TALK, 1, 1, 0, 178, -1, -1, 1, 0, 0, 0, "", "Sabrina", 203, 2},
     //  C11_02_GIOVANNI
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 8, 0, 0, "FLY", "FLY to Cinnabar Island", 0, 0},
-    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 57, 0, 0, "", "Train to level 57 in Pokemon Mansion 1F", 207, 1},
+    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 57, 0, 0, "", "Train to level 57 in Pokemon Mansion 1F", 212, 1},
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 1, 0, 0, "FLY", "FLY to Viridian City", 0, 0},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TALK, 1, 1, 1, 45, -1, -1, 8, 0, 0, 0, "", "A Tamer in the gym", 208, 1},
-    {StepType::TALK, 1, 1, 1, 45, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer in the gym", 209, 1},
-    {StepType::TALK, 1, 1, 1, 45, -1, -1, 7, 0, 0, 0, "", "A Black Belt in the gym", 210, 1},
-    {StepType::TALK, 1, 1, 1, 45, -1, -1, 9, 0, 0, 0, "", "A Cooltrainer in the gym", 211, 1},
+    {StepType::SELL, 1, 1, 16, 42, -1, -1, 1, 206, 0, 0, "", "Sell TM Toxic", 0, 0},
+    {StepType::SELL, 1, 1, 16, 42, -1, -1, 1, 234, 0, 0, "", "Sell TM Bide", 0, 0},
+    {StepType::SELL, 1, 1, 16, 42, -1, -1, 1, 238, 0, 0, "", "Sell TM Fire Blast", 0, 0},
+    {StepType::SELL, 1, 1, 16, 42, -1, -1, 1, 246, 0, 0, "", "Sell TM Psywave", 0, 0},
+    {StepType::TALK, 1, 1, 1, 45, -1, -1, 8, 0, 0, 0, "", "A Tamer in the gym", 213, 1},
+    {StepType::TALK, 1, 1, 1, 45, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer in the gym", 214, 1},
+    {StepType::TALK, 1, 1, 1, 45, -1, -1, 7, 0, 0, 0, "", "A Black Belt in the gym", 215, 1},
+    {StepType::TALK, 1, 1, 1, 45, -1, -1, 9, 0, 0, 0, "", "A Cooltrainer in the gym", 216, 1},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TALK, 1, 1, 0, 45, -1, -1, 1, 0, 0, 0, "", "Giovanni, for the last time", 205, 2},
+    {StepType::TALK, 1, 1, 0, 45, -1, -1, 1, 0, 0, 0, "", "Giovanni, for the last time", 210, 2},
     //  C12_01_RIVAL
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 8, 0, 0, "FLY", "FLY to Cinnabar Island", 0, 0},
-    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 58, 0, 0, "", "Train to level 58 in Pokemon Mansion 1F", 213, 1},
+    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 58, 0, 0, "", "Train to level 58 in Pokemon Mansion 1F", 218, 1},
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 1, 0, 0, "FLY", "FLY to Viridian City", 0, 0},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::WALK, 1, 1, 0, 33, 29, 5, 0, 0, 0, 0, "", "The rival in front of the League's gate", 212, 1},
+    {StepType::WALK, 1, 1, 0, 33, 29, 5, 0, 0, 0, 0, "", "The rival in front of the League's gate", 217, 1},
     //  C12_02_ROUTE_23
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 8, 0, 0, "FLY", "FLY to Cinnabar Island", 0, 0},
-    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 60, 0, 0, "", "Train to level 60 in Pokemon Mansion 1F", 215, 1},
+    {StepType::TRAIN, 1, 1, 0, 165, 5, 25, 0, 60, 0, 0, "", "Train to level 60 in Pokemon Mansion 1F", 220, 1},
     {StepType::BUY, 1, 1, 16, 172, -1, -1, 1, 18, 12, 150, "", "Buy Hyper Potion, up to 12", 0, 0},
     {StepType::FIELD, 1, 1, 16, NO_MAP, -1, -1, 0, 1, 0, 0, "FLY", "FLY to Viridian City", 0, 0},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::WALK, 1, 1, 0, 34, 4, 33, 0, 0, 0, 0, "", "Over Route 23 to the door of Victory Road", 214, 1},
+    {StepType::WALK, 1, 1, 0, 34, 4, 33, 0, 0, 0, 0, "", "Over Route 23 to the door of Victory Road", 219, 1},
     //  C12_03_VICTORY_ROAD
-    {StepType::FIELD, 1, 1, 4, 108, 5, 15, 5, 17, 13, 0, "STRENGTH", "First floor: a boulder on the switch", 217, 1},
-    {StepType::TALK, 1, 1, 5, 108, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer on the first floor", 218, 1},
-    {StepType::FIELD, 1, 1, 4, 194, 4, 14, 11, 1, 16, 0, "STRENGTH", "Second floor: a boulder on the first switch", 219, 1},
-    {StepType::TALK, 1, 1, 5, 194, -1, -1, 4, 0, 0, 0, "", "A Pokemaniac on the second floor", 220, 1},
-    {StepType::FIELD, 1, 1, 4, 198, 22, 3, 7, 3, 5, 0, "STRENGTH", "Third floor: a boulder on the switch", 221, 1},
-    {StepType::TALK, 1, 1, 5, 198, -1, -1, 4, 0, 0, 0, "", "A Cooltrainer on the third floor", 222, 1},
-    {StepType::TALK, 1, 1, 5, 198, -1, -1, 1, 0, 0, 0, "", "A Cooltrainer on the third floor", 223, 1},
-    {StepType::TALK, 1, 1, 5, 198, -1, -1, 3, 0, 0, 0, "", "A Cooltrainer on the third floor", 224, 1},
-    {StepType::FIELD, 1, 1, 4, 198, 22, 15, 10, 23, 15, 0, "STRENGTH", "Third floor: a boulder through the hole", 225, 1},
-    {StepType::WALK, 1, 1, 4, 198, 23, 15, 0, 0, 0, 0, "", "Jump after it", 226, 1},
-    {StepType::FIELD, 1, 1, 4, 194, 23, 16, 13, 9, 16, 0, "STRENGTH", "Second floor: the same boulder on the second switch", 227, 1},
-    {StepType::WALK, 1, 1, 20, 9, -1, -1, 0, 0, 0, 0, "", "Out of Victory Road to the Indigo Plateau", 216, 1},
+    {StepType::FIELD, 1, 1, 4, 108, 5, 15, 5, 17, 13, 0, "STRENGTH", "First floor: a boulder on the switch", 222, 1},
+    {StepType::TALK, 1, 1, 5, 108, -1, -1, 2, 0, 0, 0, "", "A Cooltrainer on the first floor", 223, 1},
+    {StepType::FIELD, 1, 1, 4, 194, 4, 14, 11, 1, 16, 0, "STRENGTH", "Second floor: a boulder on the first switch", 224, 1},
+    {StepType::TALK, 1, 1, 5, 194, -1, -1, 4, 0, 0, 0, "", "A Pokemaniac on the second floor", 225, 1},
+    {StepType::FIELD, 1, 1, 4, 198, 22, 3, 7, 3, 5, 0, "STRENGTH", "Third floor: a boulder on the switch", 226, 1},
+    {StepType::TALK, 1, 1, 5, 198, -1, -1, 4, 0, 0, 0, "", "A Cooltrainer on the third floor", 227, 1},
+    {StepType::TALK, 1, 1, 5, 198, -1, -1, 1, 0, 0, 0, "", "A Cooltrainer on the third floor", 228, 1},
+    {StepType::TALK, 1, 1, 5, 198, -1, -1, 3, 0, 0, 0, "", "A Cooltrainer on the third floor", 229, 1},
+    {StepType::FIELD, 1, 1, 4, 198, 22, 15, 10, 23, 15, 0, "STRENGTH", "Third floor: a boulder through the hole", 230, 1},
+    {StepType::WALK, 1, 1, 4, 198, 23, 15, 0, 0, 0, 0, "", "Jump after it", 231, 1},
+    {StepType::FIELD, 1, 1, 4, 194, 23, 16, 13, 9, 16, 0, "STRENGTH", "Second floor: the same boulder on the second switch", 232, 1},
+    {StepType::WALK, 1, 1, 20, 9, -1, -1, 0, 0, 0, 0, "", "Out of Victory Road to the Indigo Plateau", 221, 1},
     //  C12_04_ELITE_FOUR
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
-    {StepType::TRAIN, 1, 1, 0, 198, 27, 10, 0, 65, 0, 0, "", "Train to level 65 in Victory Road 3F", 229, 1},
+    {StepType::TRAIN, 1, 1, 0, 198, 27, 10, 0, 65, 0, 0, "", "Train to level 65 in Victory Road 3F", 234, 1},
     {StepType::HEAL, 1, 1, 16, NO_MAP, -1, -1, 0, 0, 0, 0, "", "Heal the team", 0, 0},
     {StepType::SELL, 1, 1, 16, 174, -1, -1, 4, 246, 0, 0, "", "Sell TM Psywave", 0, 0},
     {StepType::SELL, 1, 1, 16, 174, -1, -1, 4, 227, 0, 0, "", "Sell TM Fissure", 0, 0},
     {StepType::SELL, 1, 1, 16, 174, -1, -1, 4, 238, 0, 0, "", "Sell TM Fire Blast", 0, 0},
     {StepType::SELL, 1, 1, 16, 174, -1, -1, 4, 49, 0, 0, "", "Sell Nugget", 0, 0},
     {StepType::BUY, 1, 1, 16, 174, -1, -1, 4, 16, 15, 0, "", "Buy Full Restore, up to 15", 0, 0},
-    {StepType::TALK, 1, 1, 4, 245, -1, -1, 1, 0, 0, 0, "", "Lorelei (Ice)", 230, 1},
-    {StepType::TALK, 1, 1, 4, 246, -1, -1, 1, 0, 0, 0, "", "Bruno (Fighting)", 231, 1},
-    {StepType::TALK, 1, 1, 4, 247, -1, -1, 1, 0, 0, 0, "", "Agatha (Ghost)", 232, 1},
-    {StepType::TALK, 1, 1, 4, 113, -1, -1, 1, 0, 0, 0, "", "Lance (Dragon)", 233, 1},
-    {StepType::WALK, 1, 1, 20, 120, -1, -1, 0, 0, 0, 0, "", "The rival is the Champion: beat him, and into the Hall of Fame", 228, 1},
+    {StepType::TALK, 1, 1, 36, 245, -1, -1, 1, 0, 0, 0, "", "Lorelei (Ice)", 235, 1},
+    {StepType::TALK, 1, 1, 36, 246, -1, -1, 1, 0, 0, 0, "", "Bruno (Fighting)", 236, 1},
+    {StepType::TALK, 1, 1, 36, 247, -1, -1, 1, 0, 0, 0, "", "Agatha (Ghost)", 237, 1},
+    {StepType::TALK, 1, 1, 36, 113, -1, -1, 1, 0, 0, 0, "", "Lance (Dragon)", 238, 1},
+    {StepType::WALK, 1, 1, 20, 120, -1, -1, 0, 0, 0, 0, "", "The rival is the Champion: beat him, and into the Hall of Fame", 233, 1},
 };
 //  id, title, chapter, first step, steps, first condition, conditions, where to train
 inline constexpr Segment YELLOW_SEGMENTS[] = {
@@ -1391,13 +1409,13 @@ inline constexpr Segment YELLOW_SEGMENTS[] = {
     {"C9_05_KOGA", "Defeat Koga (Soul Badge)", 9, 216, 12, 176, 2, 26, 18, 9},
     {"C10_01_CINNABAR", "Over the sea to Cinnabar Island", 10, 228, 2, 185, 1, 12, 11, 6},
     {"C10_02_SECRET_KEY", "The Secret Key in the Pokemon Mansion", 10, 230, 7, 186, 1, 165, 5, 25},
-    {"C10_03_BLAINE", "Defeat Blaine (Volcano Badge)", 10, 237, 13, 188, 2, 165, 5, 25},
-    {"C11_01_SABRINA", "Defeat Sabrina (Marsh Badge)", 11, 250, 10, 198, 2, 165, 5, 25},
-    {"C11_02_GIOVANNI", "Defeat Giovanni (Earth Badge)", 11, 260, 10, 205, 2, 165, 5, 25},
-    {"C12_01_RIVAL", "The rival on Route 22", 12, 270, 5, 212, 1, 165, 5, 25},
-    {"C12_02_ROUTE_23", "The guards of Route 23", 12, 275, 6, 214, 1, 165, 5, 25},
-    {"C12_03_VICTORY_ROAD", "Victory Road", 12, 281, 12, 216, 1, 165, 5, 25},
-    {"C12_04_ELITE_FOUR", "The Elite Four and the Champion", 12, 293, 13, 228, 1, 198, 27, 10},
+    {"C10_03_BLAINE", "Defeat Blaine (Volcano Badge)", 10, 237, 13, 190, 2, 165, 5, 25},
+    {"C11_01_SABRINA", "Defeat Sabrina (Marsh Badge)", 11, 250, 10, 203, 2, 165, 5, 25},
+    {"C11_02_GIOVANNI", "Defeat Giovanni (Earth Badge)", 11, 260, 14, 210, 2, 165, 5, 25},
+    {"C12_01_RIVAL", "The rival on Route 22", 12, 274, 5, 217, 1, 165, 5, 25},
+    {"C12_02_ROUTE_23", "The guards of Route 23", 12, 279, 6, 219, 1, 165, 5, 25},
+    {"C12_03_VICTORY_ROAD", "Victory Road", 12, 285, 12, 221, 1, 165, 5, 25},
+    {"C12_04_ELITE_FOUR", "The Elite Four and the Champion", 12, 297, 13, 233, 1, 198, 27, 10},
 };
 
 inline constexpr StoryScript YELLOW_STORY = {
@@ -1408,8 +1426,8 @@ inline constexpr StoryScript YELLOW_STORY = {
     YELLOW_CHAPTERS, 13,
     YELLOW_BADGES, 8,
     YELLOW_SEGMENTS, 48,
-    YELLOW_STEPS, 306,
-    YELLOW_CONDITIONS, 234,
+    YELLOW_STEPS, 310,
+    YELLOW_CONDITIONS, 239,
 };
 
 
