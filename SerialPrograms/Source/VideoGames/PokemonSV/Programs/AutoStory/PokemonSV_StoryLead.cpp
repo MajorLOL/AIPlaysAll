@@ -137,6 +137,35 @@ int read_number_at(
         return -1;
     }
 
+    //  The picture of a Pokemon can end in the middle of a digit: what is left of a 9 reads as a 1.
+    //  So there must be some empty background right before the first digit.
+    uint32_t empty = 0;
+    for (int shift = 16; shift >= 0; shift -= 8){
+        std::vector<uint8_t> channel;
+        for (size_t c = 0; c < width * height; c++){
+            channel.emplace_back((uint8_t)(image.pixel(c % width, c / width) >> shift));
+        }
+        empty |= (uint32_t)middle_of(std::move(channel)) << shift;
+    }
+    auto is_empty_before = [&](size_t x, size_t from_y, size_t to_y){
+        if (x < 7){
+            return false;
+        }
+        size_t other = 0;
+        for (size_t y = from_y; y < to_y; y++){
+            for (size_t c = x - 7; c + 2 < x; c++){
+                const uint32_t pixel = image.pixel(c, y);
+                for (int shift = 16; shift >= 0; shift -= 8){
+                    if (std::abs((int)((pixel >> shift) & 0xff) - (int)((empty >> shift) & 0xff)) > 40){
+                        other++;
+                        break;
+                    }
+                }
+            }
+        }
+        return other * 5 < (to_y - from_y) * 5;     //  A fifth of these 5 columns.
+    };
+
     const double end = (right - box.x) / box.width * (double)width;
     std::map<int, int> votes;
     std::map<int, int> without_label;
@@ -227,6 +256,9 @@ int read_number_at(
         }else if (label && digits.size() >= 2){
             //  What stands before the digits can look like one too.
             for (size_t count = std::min<size_t>(digits.size(), 3); count >= 2; count--){
+                if (!is_empty_before(digits[count - 1]->min_x, low, high)){
+                    continue;
+                }
                 const auto [together, one_by_one] = read_last(count);
                 if (together > 0 && together == one_by_one){
                     without_label[together]++;
@@ -1025,12 +1057,18 @@ public:
             cover(menu, 506);
             TEST_RESULT_COMPONENT_EQUAL_STR(to_text(read_party_levels(logger, menu)), to_text(expected), "the label" + which);
         }
-        //  The first digit too: the last one alone is not the level.
-        ImageRGB32 menu = main_menu_from_boxes(images[0], m_levels.size(), false);
-        cover(menu, 530);
-        TEST_RESULT_COMPONENT_EQUAL_STR(
-            to_text(read_party_levels(logger, menu)), to_text(std::vector<int>(PARTY_SIZE, -1)), "a digit"
-        );
+        //  The first digit too: the last one alone is not the level, and what is left of the 9 of 96
+        //  is not a 1.
+        for (bool cursor : {false, true}){
+            for (size_t until_x : {530, 534}){
+                ImageRGB32 menu = main_menu_from_boxes(images[0], m_levels.size(), cursor);
+                cover(menu, until_x);
+                TEST_RESULT_COMPONENT_EQUAL_STR(
+                    to_text(read_party_levels(logger, menu)), to_text(std::vector<int>(PARTY_SIZE, -1)),
+                    "a digit until " + std::to_string(until_x) + (cursor ? " with the cursor" : " without the cursor")
+                );
+            }
+        }
         return true;
     }
 private:
