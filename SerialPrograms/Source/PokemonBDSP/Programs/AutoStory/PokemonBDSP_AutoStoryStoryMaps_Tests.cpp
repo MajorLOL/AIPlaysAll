@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>

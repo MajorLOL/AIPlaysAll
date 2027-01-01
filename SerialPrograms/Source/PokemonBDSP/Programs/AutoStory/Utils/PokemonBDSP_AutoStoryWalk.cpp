@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <format>
@@ -486,9 +487,9 @@ public:
             return false;
         }
         const Milliseconds at = std::chrono::duration_cast<Milliseconds>(timestamp - m_start);
-        ImageRGB32 small = frame.scale_to(192, 108);
+        ImageRGB32 scaled = frame.scale_to(192, 108);
         if (m_has_last){
-            const double change = ImageMatch::pixel_RMSD(m_last, small);
+            const double change = ImageMatch::pixel_RMSD(m_last, scaled);
             m_result.samples.push_back({at, change});
             if (change >= m_moving_change){
                 if (m_result.first_move < 0ms){
@@ -497,7 +498,7 @@ public:
                 m_result.last_move = at;
             }
         }
-        m_last = std::move(small);
+        m_last = std::move(scaled);
         m_last_time = timestamp;
         m_has_last = true;
         const Milliseconds still_since = m_result.last_move < 0ms ? 0ms : m_result.last_move;

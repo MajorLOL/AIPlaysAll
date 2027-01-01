@@ -5,8 +5,10 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <format>
+#include <ranges>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_StoryEngine.h"

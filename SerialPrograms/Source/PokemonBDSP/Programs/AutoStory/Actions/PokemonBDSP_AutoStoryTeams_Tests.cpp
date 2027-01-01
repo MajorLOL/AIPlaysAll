@@ -649,10 +649,8 @@ public:
             return UnitTestResult(UnitTestResult::SKIPPED, "Screenshot not found: " + path);
         }
         const ImageRGB32 screen(path);
-        const Language story = story_language();
-        set_story_language(Language::English);
+        const StoryLanguageOnThisThread english(Language::English);
         const OwnPlate plate = read_own_plate(logger, screen);
-        set_story_language(story);
         if (plate.species != "infernape" || plate.level != 100){
             return std::format("read \"{}\" at level {}", plate.species, plate.level);
         }

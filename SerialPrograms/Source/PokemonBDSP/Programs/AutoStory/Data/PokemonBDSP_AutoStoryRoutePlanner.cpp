@@ -5,8 +5,10 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <format>
+#include <ranges>
 #include "Common/Cpp/Exceptions.h"
 #include "Pokemon/Navigation/Grid/Planning/Pokemon_LegPlanner.h"
 #include "Pokemon/Navigation/Grid/Planning/Pokemon_RobustLegPlanner.h"

@@ -49,6 +49,7 @@ the walks are the same.
 | `Story`, `StoryChapter00..09` | The story as steps ("go to", "talk to", "trigger"), split into checkpoints |
 | `StoryJson`, `Maps` | The output |
 | `Plans`, `PlanTeam` | The checkpoints for the program, with the training and shopping on the way |
+| [`../BattleSim`](BattleSim/README.md) | Not C++ and not in the build: the simulation of the battles that gave the levels and the shopping list |
 | `Guide` | The page about it: its first half is written by hand there, the list comes from the story |
 
 A step that Diamond's own maps and scripts do not allow stops the run: a door that

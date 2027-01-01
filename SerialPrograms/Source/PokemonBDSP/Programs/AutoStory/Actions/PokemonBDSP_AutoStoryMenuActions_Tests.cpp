@@ -876,16 +876,14 @@ UnitTestResult test_move_menu_screenshots(Logger& logger){
         {"PokemonBDSP/AutoStory/MoveMenuEnglishPiplup-20261108-181435.png", Language::English,
             {{"pound", 35}, {"growl", 40}, {"water-gun", 10}, {"charm", 20}}, 3},
     };
-    const Language story = story_language();
     for (const Case& c : cases){
         const std::string path = UNIT_TEST_RESOURCE_PATH() + std::string(c.file);
         if (!Filesystem::is_regular_file(path)){
             return UnitTestResult(UnitTestResult::SKIPPED, "Screenshot not found: " + path);
         }
         const ImageRGB32 screen(path);
-        set_story_language(c.language);
+        const StoryLanguageOnThisThread language(c.language);
         const std::vector<MoveSlot> slots = read_move_menu(screen, detect_battle_move_menu(screen));
-        set_story_language(story);
         std::string read;
         for (size_t i = 0; i < slots.size(); i++){
             read += " [" + slots[i].describe(i) + "]";

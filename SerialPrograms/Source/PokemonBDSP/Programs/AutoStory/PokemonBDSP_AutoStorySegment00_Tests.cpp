@@ -5,6 +5,7 @@
  */
 
 #include <algorithm>
+#include <ranges>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Data/PokemonBDSP_AutoStoryMaps.h"
 #include "Data/PokemonBDSP_AutoStoryRobustRoute.h"

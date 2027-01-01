@@ -13,8 +13,10 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <format>
+#include <ranges>
 #include "PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBicycle.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWalkRules.h"
 #include "PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryPlaces.h"

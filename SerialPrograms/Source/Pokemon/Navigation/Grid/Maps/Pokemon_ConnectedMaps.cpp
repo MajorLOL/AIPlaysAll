@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <format>
+#include <ranges>
 #include "Common/Cpp/Exceptions.h"
 #include "Pokemon_ConnectedMaps.h"
 

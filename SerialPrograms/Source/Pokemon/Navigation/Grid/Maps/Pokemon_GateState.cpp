@@ -56,12 +56,12 @@ GateChange gate_change_between(const GateState& before, const GateState& after){
 
 
 size_t std::hash<PokemonAutomation::Pokemon::GateState>::operator()(const PokemonAutomation::Pokemon::GateState& state) const{
-    size_t hash = 0;
+    size_t value = 0;
     for (const std::string& key : state.opened){
-        hash = hash * 31 + std::hash<std::string>()(key);
+        value = value * 31 + std::hash<std::string>()(key);
     }
     for (const std::string& id : state.switches_on){
-        hash = hash * 37 + std::hash<std::string>()(id);
+        value = value * 37 + std::hash<std::string>()(id);
     }
-    return hash;
+    return value;
 }

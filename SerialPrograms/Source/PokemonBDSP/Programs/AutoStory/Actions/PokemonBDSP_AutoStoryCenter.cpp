@@ -84,12 +84,12 @@ struct LitColumns{
     std::vector<double> row_sum;
 };
 LitColumns lit_columns(const ImageViewRGB32& screen){
-    const ImageRGB32 small = screen.scale_to(SMALL_WIDTH, SMALL_HEIGHT);
-    LitColumns columns{std::vector<size_t>(small.width(), 0), std::vector<double>(small.width(), 0)};
-    const size_t bottom = (size_t)(DOORWAY_SEARCH_BOTTOM * (double)small.height());
+    const ImageRGB32 scaled = screen.scale_to(SMALL_WIDTH, SMALL_HEIGHT);
+    LitColumns columns{std::vector<size_t>(scaled.width(), 0), std::vector<double>(scaled.width(), 0)};
+    const size_t bottom = (size_t)(DOORWAY_SEARCH_BOTTOM * (double)scaled.height());
     for (size_t y = 0; y < bottom; y++){
-        for (size_t x = 0; x < small.width(); x++){
-            if (lit_doorway_pixel(small.pixel(x, y))){
+        for (size_t x = 0; x < scaled.width(); x++){
+            if (lit_doorway_pixel(scaled.pixel(x, y))){
                 columns.count[x]++;
                 columns.row_sum[x] += (double)y;
             }

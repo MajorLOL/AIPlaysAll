@@ -67,10 +67,23 @@ Language& story_language_setting(){
     static Language language = Language::English;
     return language;
 }
+std::optional<Language>& language_on_this_thread(){
+    static thread_local std::optional<Language> language;
+    return language;
+}
 } // namespace
 
 Language story_language(){
-    return story_language_setting();
+    return language_on_this_thread().value_or(story_language_setting());
+}
+
+StoryLanguageOnThisThread::StoryLanguageOnThisThread(Language language)
+    : m_before(language_on_this_thread())
+{
+    language_on_this_thread() = language;
+}
+StoryLanguageOnThisThread::~StoryLanguageOnThisThread(){
+    language_on_this_thread() = m_before;
 }
 
 void set_story_language(Language language){

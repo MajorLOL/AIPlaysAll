@@ -6,6 +6,7 @@
 
 #include <charconv>
 #include <format>
+#include <system_error>
 #include <utility>
 #include "Common/Cpp/EnumStringMap.h"
 #include "Common/Cpp/Json/JsonArray.h"
