@@ -374,6 +374,13 @@ struct FightGame{
     std::deque<bool> locks;
     std::deque<FightScreen> looks;
     size_t patience = 1000;
+    //  With this many that can fight and nobody out, they have to be sent out.
+    std::optional<size_t> team;
+    //  Each has this many attacks before it is down.
+    size_t attacks_each = 2;
+    //  So often it gets up again after a ball that the battle seemed to end with.
+    size_t more_phases = 0;
+    bool over = false;
 
     size_t hits = 0;
     size_t attacks = 0;
@@ -382,21 +389,29 @@ struct FightGame{
 
     FightEnd play(size_t misses_before_ball){
         size_t left = hits_to_down;
-        return fight_and_catch(CatchFightHooks{
+        size_t stands = 0;
+        CatchFightHooks hooks{
             .wait_for_battle = [&]{ return begins; },
-            .look = [&]{ return take(looks, FightScreen::BATTLE); },
+            .look = [&]{ return over ? FightScreen::OVERWORLD : take(looks, FightScreen::BATTLE); },
             .attack = [&]{
                 attacks++;
-                if (left == 0 || !take(locks, true)){
+                if (left == 0 || (team && stands == 0) || !take(locks, true)){
                     return false;
                 }
+                stands -= team.has_value();
                 left--;
                 hits++;
                 return true;
             },
             .throw_ball = [&]{ balls++; },
             .look_after_ball = [&]{
-                if (left == 0 && balls >= balls_to_catch){
+                if (left == 0 && more_phases > 0){
+                    more_phases--;
+                    left = hits_to_down;
+                    return FightScreen::OVERWORLD;
+                }
+                if ((left == 0 && balls >= balls_to_catch) || is_lost(stands)){
+                    over = true;
                     return FightScreen::OVERWORLD;
                 }
                 if (left == 0){
@@ -406,7 +421,21 @@ struct FightGame{
             },
             .wait_a_moment = [&]{ waits++; },
             .time_is_up = [&]{ return patience-- == 0; },
-        }, misses_before_ball);
+        };
+        if (team){
+            hooks.send_next = [&]{
+                if (stands == 0 && *team > 0){
+                    --*team;
+                    stands = attacks_each;
+                }
+            };
+            hooks.lost = [&](bool){ return is_lost(stands); };
+        }
+        return fight_and_catch(hooks, misses_before_ball);
+    }
+
+    bool is_lost(size_t stands) const{
+        return team && *team == 0 && stands == 0;
     }
 };
 
@@ -445,6 +474,32 @@ UnitTestResult fight_between_phases(){
     FightGame lost;
     lost.looks = {FightScreen::BATTLE, FightScreen::OVERWORLD, FightScreen::OVERWORLD};
     return lost.play(1) == FightEnd::LOST && lost.balls == 0 && lost.hits == 1;
+}
+UnitTestResult fight_whole_team(){
+    FightGame game;
+    game.team = 3;
+    game.hits_to_down = 5;
+    if (const FightEnd end = game.play(2); end != FightEnd::AFTER_BALL || game.hits != 5){
+        return std::string("With three that fight: ") + to_string(end) + ", hits " + std::to_string(game.hits);
+    }
+    //  Too few of them: the battle ends after a ball all the same.
+    FightGame lost;
+    lost.team = 2;
+    lost.hits_to_down = 5;
+    if (const FightEnd end = lost.play(2); end != FightEnd::LOST){
+        return std::string("With two that fight: ") + to_string(end);
+    }
+    //  A ball while it only changes its form.
+    FightGame phases;
+    phases.team = 6;
+    phases.more_phases = 2;
+    if (const FightEnd end = phases.play(2); end != FightEnd::AFTER_BALL || phases.hits != 9){
+        return std::string("With three phases: ") + to_string(end) + ", hits " + std::to_string(phases.hits);
+    }
+    FightGame gone;
+    gone.team = 3;
+    gone.looks = {FightScreen::BATTLE, FightScreen::BATTLE, FightScreen::OVERWORLD, FightScreen::OVERWORLD};
+    return gone.play(2) == FightEnd::GONE;
 }
 UnitTestResult fight_other_ends(){
     FightGame nobody;
@@ -640,6 +695,7 @@ void add_tests_Programs(UnitTestDatabase& database){
     database.add<ProgramTest>("catch: out of sight", fight_misses);
     database.add<ProgramTest>("catch: between two phases", fight_between_phases);
     database.add<ProgramTest>("catch: the other ends of a fight", fight_other_ends);
+    database.add<ProgramTest>("catch: with the whole team", fight_whole_team);
     database.add<ProgramTest>("stats: the same Pokemon every time", same_ratings);
     database.add<ProgramTest>("donuts: every option is a power of the game", donut_options_exist);
     database.add<ProgramTest>("donuts: wanted and unwanted powers", donut_powers);

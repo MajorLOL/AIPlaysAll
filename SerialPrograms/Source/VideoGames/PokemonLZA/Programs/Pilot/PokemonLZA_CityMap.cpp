@@ -11,6 +11,7 @@
 #include <queue>
 #include <utility>
 #include "PokemonLZA_CityMap.h"
+#include "PokemonLZA_LumioseMap.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -24,6 +25,8 @@ constexpr uint8_t GROUND_BITS = 0x0f;
 constexpr uint8_t ONCE_MORE = 0x10;
 constexpr uint8_t SURE_BITS = 0x70;
 constexpr uint8_t MOST_SURE = 4 * ONCE_MORE;
+//  In SURE_BITS: from the known map of the city, not seen on the minimap yet.
+constexpr uint8_t AS_DRAWN = SURE_BITS;
 constexpr uint8_t BLOCKED = 0x80;
 constexpr uint8_t NOT_BLOCKED = 0x7f;
 
@@ -31,6 +34,9 @@ constexpr uint8_t NOT_BLOCKED = 0x7f;
 //  most looks see stays.
 uint8_t seen_again(uint8_t known, MinimapGround seen){
     const uint8_t sure = known & SURE_BITS;
+    if (sure == AS_DRAWN){
+        return (uint8_t)((known & BLOCKED) | (uint8_t)seen);
+    }
     if ((known & GROUND_BITS) == (uint8_t)seen){
         return sure < MOST_SURE ? (uint8_t)(known + ONCE_MORE) : known;
     }
@@ -57,6 +63,15 @@ bool is_landmark(MinimapGround ground){
         return false;
     }
     return false;
+}
+
+bool is_open(MinimapGround ground){
+    return ground == MinimapGround::STREET || ground == MinimapGround::GRASS || ground == MinimapGround::ZONE || ground == MinimapGround::BATTLE;
+}
+
+//  A lawn, a zone or a battle zone need not be there as it is drawn.
+bool fits_as_drawn(MinimapGround drawn, MinimapGround seen){
+    return drawn == seen || (is_open(drawn) && is_open(seen));
 }
 
 bool is_closed(MinimapGround ground){
@@ -107,7 +122,44 @@ void CityMap::clear(){
     std::fill(m_cells.begin(), m_cells.end(), (uint8_t)MinimapGround::UNKNOWN);
     m_gates.clear();
     m_started = false;
+    m_city = nullptr;
     m_player = {};
+}
+
+void CityMap::start_in_city(const LumioseMap& city, const CityPoint& player){
+    clear();
+    for (int south = -REACH; south <= REACH; south++){
+        for (int east = -REACH; east <= REACH; east++){
+            m_cells[index(east, south)] = (uint8_t)((uint8_t)city.ground(east, south) | AS_DRAWN);
+        }
+    }
+    m_player = player;
+    m_started = true;
+    m_city = &city;
+}
+
+void CityMap::set_player(const CityPoint& player){
+    m_player = player;
+}
+
+double CityMap::building_around(int reach) const{
+    if (!m_city){
+        return 0;
+    }
+    int building = 0;
+    for (int down = -reach; down <= reach; down++){
+        for (int right = -reach; right <= reach; right++){
+            const int east = cell(m_player.east) + right;
+            const int south = cell(m_player.south) + down;
+            building += m_city->ground(east, south) == MinimapGround::BUILDING && !m_city->passage(east, south);
+        }
+    }
+    const int side = 2 * reach + 1;
+    return (double)building / (side * side);
+}
+
+bool CityMap::passage(int east, int south) const{
+    return m_city && m_city->passage(east, south);
 }
 
 bool CityMap::inside(int east, int south){
@@ -128,12 +180,13 @@ double CityMap::fit(const MinimapView& view, int east, int south, int stride) co
             if (!is_landmark(seen) || !inside(east + right, south + down)){
                 continue;
             }
-            const MinimapGround known = (MinimapGround)(m_cells[index(east + right, south + down)] & GROUND_BITS);
+            const uint8_t here = m_cells[index(east + right, south + down)];
+            const MinimapGround known = (MinimapGround)(here & GROUND_BITS);
             if (!is_landmark(known)){
                 continue;
             }
             compared++;
-            same += seen == known;
+            same += (here & SURE_BITS) == AS_DRAWN ? fits_as_drawn(known, seen) : seen == known;
         }
     }
     //  A quarter of the minimap.
@@ -221,6 +274,9 @@ bool CityMap::add(const MinimapView& view, const CityPoint& moved){
         if (!gate_near(place.east, place.south, /*reach=*/5)){
             m_gates.push_back(Gate{place});
         }
+    }
+    if (building_around(1) == 1){
+        return true;    //  On a roof: it is no street for that.
     }
     //  Where the player stands is open, whatever the arrow covers.
     for (int down = -1; down <= 1; down++){
@@ -464,7 +520,7 @@ double CityMap::cost(int east, int south) const{
             return true;
         }
         const uint8_t known = m_cells[index(x, y)];
-        return (known & BLOCKED) != 0 || is_closed((MinimapGround)(known & GROUND_BITS));
+        return (known & BLOCKED) != 0 || (is_closed((MinimapGround)(known & GROUND_BITS)) && !passage(x, y));
     };
     if (closed_at(east, south) || in_closed_gate(east, south)){
         return WALL_COST;
@@ -478,7 +534,8 @@ double CityMap::cost(int east, int south) const{
     case MinimapGround::ZONE:       metre = 3;      break;
     //  Trainers of the Z-A Royale.
     case MinimapGround::BATTLE:     metre = 3;      break;
-    case MinimapGround::LINE:       metre = 2;      break;
+    //  Not over a railing, unless the way around is long: the map may be wrong.
+    case MinimapGround::LINE:       metre = m_city && m_city->wall(east, south) ? 60 : 2;   break;
     //  A zone is entered at its gates.
     case MinimapGround::FENCE:{
         const std::optional<size_t> gate = gate_near(east, south, GATE_REACH);
@@ -486,9 +543,10 @@ double CityMap::cost(int east, int south) const{
         break;
     }
     case MinimapGround::UNKNOWN:    metre = 1.6;    break;
+    //  Closed, unless it is a passage.
     case MinimapGround::BUILDING:
     case MinimapGround::OUTSIDE:
-    case MinimapGround::WATER:      metre = WALL_COST;  break;
+    case MinimapGround::WATER:      metre = 1.5;    break;
     }
     //  Not along a wall if it can be helped: signs, stairs and stalls stand there.
     if (closed_at(east - 1, south) || closed_at(east + 1, south) || closed_at(east, south - 1) || closed_at(east, south + 1)){

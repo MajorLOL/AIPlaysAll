@@ -11,6 +11,7 @@
 #include <utility>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/ScreenEvents/ScreenEventTypes.h"
@@ -23,8 +24,10 @@
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryConsoleBackend.h"
 #include "PokemonLZA_FollowStory.h"
+#include "PokemonLZA_LumioseMap.h"
 #include "PokemonLZA_PilotConsole.h"
 #include "PokemonLZA_StoryPilot.h"
+#include "PokemonLZA_StoryPlan.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -39,10 +42,10 @@ FollowStory_Descriptor::FollowStory_Descriptor()
         "PokemonLZA:FollowStory",
         std::format("{} LZA", STRING_POKEMON), "Follow the Story",
         "Programs/PokemonLZA/FollowStory.html",
-        "Play the story on from where it is: walk to the marker of the mission, "
-        "read on through the talks and battle. "
+        "Play the story on from where it is, Main Missions 4 to 42: through the streets and over the roofs "
+        "to each mission, read on through the talks, battle and catch. "
         "Start it on the overworld, after Main Mission 3. "
-        "It stops at what it cannot do yet, such as a mission on the roofs: do that part yourself and start it again.",
+        "Where it cannot go on it stops and says what to do there: do that part yourself and start it again.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,
@@ -91,6 +94,12 @@ FollowStory::FollowStory()
         LockMode::LOCK_WHILE_RUNNING,
         NewGameLanguage::English
     )
+    , MAIN_MISSION(
+        "<b>Main Mission:</b><br>The number of the main mission that the story is at, as the mission list of the game shows it. "
+        "0 lets the program find it out by itself, which can take a while.",
+        LockMode::LOCK_WHILE_RUNNING,
+        /*default_value=*/0, /*min_value=*/0, /*max_value=*/42
+    )
     , ROYALE(
         "<b>Z-A Royale:</b><br>When the minimap shows no mission, the story often waits for ticket points: "
         "battle in the Battle Zones by night until it goes on. By day the program waits for the night.",
@@ -111,6 +120,7 @@ FollowStory::FollowStory()
     })
 {
     PA_ADD_OPTION(GAME_LANGUAGE);
+    PA_ADD_OPTION(MAIN_MISSION);
     PA_ADD_OPTION(ROYALE);
     PA_ADD_OPTION(RELOADS);
     PA_ADD_OPTION(BATTLE_AI);
@@ -136,6 +146,7 @@ PilotProgress done_since(const PilotProgress& before, const PilotProgress& now){
         .heals = now.heals - before.heals,
         .recoveries = now.recoveries - before.recoveries,
         .royale_battles = now.royale_battles - before.royale_battles,
+        .main_mission = now.main_mission,
     };
 }
 
@@ -144,6 +155,18 @@ std::string advice(const StoryFailure& failure){
     const std::string_view code = failure.code;
     if (code == "nothing_at_mission" || code == "no_way_to_mission" || code == "walk_too_long"){
         return "Go to the mission yourself, which may be up on a roof or down some stairs, and start Follow the Story after it.";
+    }
+    if (code == "way_blocked" || code == "fell_off" || code == "ladder_not_found"){
+        return "Go up and over the roofs yourself and start Follow the Story after it.";
+    }
+    if (code == "lift_not_working"){
+        return "Have the Holovator repaired or go up another way, and start Follow the Story after it.";
+    }
+    if (code == "not_caught"){
+        return "See whether there are Poke Balls in the bag. Then start Follow the Story again, or catch this Pokemon yourself first.";
+    }
+    if (code == "battle_not_begun"){
+        return "See whether there is a free place in the Boxes. Then start Follow the Story again, or catch this Pokemon yourself first.";
     }
     if (code == "lost_inside"){
         return "Do this part inside the building yourself and start Follow the Story after it.";
@@ -213,9 +236,13 @@ void enter_game_from_home(SingleSwitchProgramEnvironment& env, ProControllerCont
 
 std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, PlzaBackend& backend, const FollowStoryRun& run){
     size_t reloads_in_vain = 0;
+    PilotStory plan{
+        .city = &LumioseMap::instance(), .plan = &StoryPlan::instance(),
+        .mission = run.mission,
+    };
     while (true){
         PilotConsole console(story, backend, PilotConsoleOptions{.royale = run.royale});
-        StoryPilot pilot(console.hooks());
+        StoryPilot pilot(console.hooks(), plan);
         PilotProgress told;
         pilot.on_progress([&](const PilotProgress& now){
             //  Goals, talks and battles come again after a load.
@@ -246,6 +273,7 @@ std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, P
             go_home(env.console, story.context);
             const std::optional<StoryFailure> not_loaded = reload_latest_save(story);
             if (!not_loaded){
+                plan.mission = pilot.main_mission();
                 continue;
             }
             env.console.log(std::format("Follow the Story: {}", *not_loaded), COLOR_RED);
@@ -285,6 +313,7 @@ void FollowStory::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     const std::string done = follow_story(env, story, backend, FollowStoryRun{
         .royale = ROYALE,
         .reloads = RELOADS,
+        .mission = MAIN_MISSION,
         .recoverable = NOTIFICATION_ERROR_RECOVERABLE,
         .on_progress = [&](const PilotProgress& more){
             stats.missions += more.missions;
@@ -294,10 +323,19 @@ void FollowStory::program(SingleSwitchProgramEnvironment& env, ProControllerCont
             stats.losses += more.losses;
             stats.heals += more.heals;
             if (more.missions != 0 || more.battles != 0 || more.talks != 0){
-                AIPlaysAll::story_progress_note(std::format(
+                std::string note = std::format(
                     "{} missions, {} talks and {} battles in this run",
                     stats.missions.load(), stats.talks.load(), stats.battles.load()
-                ));
+                );
+                if (more.main_mission != 0){
+                    note = std::format("Main Mission {}: ", more.main_mission) + note;
+                }
+                AIPlaysAll::story_progress_note(note);
+            }
+            //  The next Start goes on from there.
+            if (MAIN_MISSION != 0 && more.main_mission > MAIN_MISSION){
+                MAIN_MISSION.set((uint8_t)more.main_mission);
+                request_panel_settings_save();
             }
             env.update_stats();
         },

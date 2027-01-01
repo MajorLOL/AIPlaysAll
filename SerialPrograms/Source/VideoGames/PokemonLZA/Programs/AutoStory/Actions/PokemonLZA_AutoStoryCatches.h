@@ -29,6 +29,10 @@ std::optional<Pokemon::StoryFailure> battle_then_catch(StoryEnv& env, PlzaBacken
 //  Fails as "rocks_not_left", "leg_off_target", "map_pin_not_read", or "short_of_species".
 std::optional<Pokemon::StoryFailure> catch_in_zone(StoryEnv& env, PlzaBackend& backend, int max_throws);
 
+//  Catches one of the wild Pokemon around the player, of a species not caught yet:
+//  the ball first, as an attack may beat it. False when there is none, or it got away.
+bool catch_one_around(StoryEnv& env, PlzaBackend& backend, int max_throws);
+
 
 
 } // namespace PokemonLZA

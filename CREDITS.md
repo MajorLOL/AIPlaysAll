@@ -106,6 +106,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [wwwwwwzx/3DSRNGTool](https://github.com/wwwwwwzx/3DSRNGTool), commit `ae5d1762`, MIT, Copyright (c) 2017 wwwwwwzx, with the generator SFMT by Mutsuo Saito and Makoto Matsumoto (BSD, 3 clauses) and Rei Hobara (MIT) (all three in `3DSRNGTool-MIT.txt`). Written anew in C++ in `AIPlaysAll_UsumRng.*` from its C#: the generator, how the people on the screen blink, how long each Pokémon takes, what comes out, and the trainer ID; the places in the memory of the game in `AIPlaysAll_UsumGame.cpp` are its own too. The numbers that the tests compare with were made with it.
 
+- **plza**: the map of Lumiose City in Pokémon Legends: Z-A, for Follow the Story
+
+  From [tuchandra/plza](https://github.com/tuchandra/plza), commit `43ce6c11`, MIT, Copyright (c) 2025 Tushar Chandra (`tuchandra-plza-MIT.txt`): its picture of the map, and its lists of the ladders, Holovators, Wild Zones and places to fly to. `SerialPrograms/Tools/LZAStoryGen` makes `Programs/Pilot/CityData/lumiose-city.json` out of them: which places are street, building, water or wall. The picture itself is not in AIPlaysAll.
+
 - **PokeAPI**: the average height and weight and the gender ratio of each Pokémon of Legends: Arceus, for Seed from Two Pokémon
 
   From [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) (`data/v2/csv`), BSD 3-Clause, Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors (`PokeAPI-BSD-3-Clause.txt`); the numbers of 258 species and forms of Hisui are in the table of `AIPlaysAll_LASeedCrack.cpp`.

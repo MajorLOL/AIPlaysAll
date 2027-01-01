@@ -4,8 +4,11 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
+#include <string>
 #include <utility>
 #include <variant>
 #include "CommonTools/ScreenEvents/ScreenEventTypes.h"
@@ -14,6 +17,7 @@
 #include "VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryWalks.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStorySceneMachine.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryScreenPredicates.h"
+#include "PokemonLZA_LumioseMap.h"
 #include "PokemonLZA_StoryPilot.h"
 
 namespace PokemonAutomation{
@@ -48,6 +52,10 @@ constexpr Milliseconds BATTLE_LIMIT = 20min;
 constexpr Milliseconds BATTLE_OVER = 4s;
 
 constexpr size_t MOST_RECOVERIES = 4;
+//  Metres from the place of a part, in which a battle belongs to it.
+constexpr double IN_SIGHT = 40;
+//  With less of the first one's HP the team needs a nurse.
+constexpr double HURT = 0.35;
 //  In one mission, however many goals it has.
 constexpr size_t MOST_RECOVERIES_HERE = 25;
 //  A Rogue Mega Pokemon keeps its damage from one try to the next, so some
@@ -56,17 +64,33 @@ constexpr size_t MOST_LOSSES = 15;
 //  Of the Z-A Royale, without a new goal of the mission.
 constexpr size_t MOST_NIGHTS = 10;
 
+//  In one mission. After so many losses in a row the team has to grow first.
+constexpr size_t MOST_TRAININGS = 3;
+constexpr size_t LOSSES_BEFORE_TRAINING = 4;
+
 } // namespace
 
 
-StoryPilot::StoryPilot(PilotHooks hooks)
+StoryPilot::StoryPilot(PilotHooks hooks, const PilotStory& story)
     : m_hooks(std::move(hooks))
-    , m_walk(m_hooks.minimap)
+    , m_city(story.city)
+    , m_walk(m_hooks.minimap, story.city)
+    , m_ways(m_walk, m_hooks.ways, story.city && story.plan ? lanes_of(*story.plan, *story.city) : std::vector<Lane>())
     , m_room(m_hooks.minimap, m_hooks.marker)
     , m_battle(/*hits=*/2, /*window=*/2s, /*off_after=*/1s)
-{}
+{
+    //  The places of the plan are places of the city.
+    if (story.city && story.plan){
+        m_guide.emplace(*story.plan, story.mission, story.just_begun);
+        m_walk.stop_for([this](const CityPoint& place, bool sure){
+            const PlanPart* const part = sure ? m_guide->part_at(place) : nullptr;
+            return (part && (!part->ways.empty() || part->kind == PlanPart::Kind::CATCH)) || m_ways.closed_in(place);
+        });
+    }
+}
 
 void StoryPilot::changed(){
+    m_progress.main_mission = main_mission();
     if (m_on_progress){
         m_on_progress(m_progress);
     }
@@ -122,17 +146,33 @@ StoryFailure StoryPilot::play(PlzaBackend& backend){
             m_unknown_presses = 0;
         }
         if (std::optional<StoryFailure> failure = check_time(look)){
-            return std::move(*failure);
+            return explained(std::move(*failure));
         }
         const size_t missions = m_progress.missions;
         if (std::optional<StoryFailure> failure = step(backend, look, screen)){
-            return std::move(*failure);
+            return explained(std::move(*failure));
         }
         if (missions != m_progress.missions){
             m_mission_since = look.when;
             m_goal_since = look.when;
         }
     }
+}
+
+StoryFailure StoryPilot::explained(StoryFailure failure) const{
+    if (failure.code == Pokemon::GAME_NOT_RUNNING || failure.code == "no_mission_left"){
+        return failure;
+    }
+    if (m_part){
+        failure.detail += std::format(". This is Main Mission {}, \"{}\"", m_part->mission, m_part->name);
+        if (!m_part->by_hand.empty()){
+            failure.detail += ": " + m_part->by_hand;
+        }
+    }
+    if (!m_left_out.empty()){
+        failure.detail += ". Still to do in this mission: " + m_left_out;
+    }
+    return failure;
 }
 
 std::optional<StoryFailure> StoryPilot::check_time(const ScreenObservation& look){
@@ -149,6 +189,7 @@ std::optional<StoryFailure> StoryPilot::step(PlzaBackend& backend, const ScreenO
     if (screen != Screen::CARD){
         m_complete_shows = false;
     }
+    m_after_talk |= screen == Screen::TEXT || screen == Screen::MENU || screen == Screen::FADE;
     switch (screen){
     case Screen::HOME:
         return Pokemon::game_not_running_failure();
@@ -206,7 +247,21 @@ void StoryPilot::close_card(PlzaBackend& backend, const ScreenObservation& look)
         m_royale_nights = 0;
         m_royale_nights_without_battle = 0;
         m_heals_in_vain = 0;
+        m_walks_without_marker = 0;
         m_menus.clear();
+        if (m_guide){
+            if (m_part && m_part->side){
+                m_guide->done(*m_part);
+            }else{
+                m_guide->mission_complete();
+                m_trainings = 0;
+                m_training.reset();
+                m_left_out.clear();
+            }
+        }
+        m_part = nullptr;
+        m_on_way = false;
+        m_roofs.reset();
         m_walk.new_goal();
         m_room.start_over();
         backend.log(std::format("[Pilot] Mission complete ({} so far).", m_progress.missions));
@@ -235,11 +290,21 @@ std::optional<StoryFailure> StoryPilot::answer(PlzaBackend& backend, const Scree
     if (m_hooks.menu_picture){
         menu.picture = m_hooks.menu_picture(look);
     }
+    std::optional<int> known_row;
+    constexpr double NEAR_PART = 25;
+    if (!m_at_nurse && m_part && m_part_menus < m_part->rows.size() && near_part(NEAR_PART)){
+        //  Straight after a battle the menu may be the one to try it again.
+        const PlanRow& row_there = m_part->rows[m_part_menus];
+        if (row_there.of != 0 ? row_there.of == menu.rows : !m_after_battle){
+            known_row = row_there.row;
+            m_part_menus++;
+        }
+    }
     //  A yes to the nurse, as often as it takes.
-    const int row = m_at_nurse ? 0 : m_menus.choose(menu, look.when, m_after_battle);
+    const int row = m_at_nurse ? 0 : m_menus.choose(menu, look.when, m_after_battle, known_row);
     //  Straight after a battle: to try it again. The player fainted then, which
     //  the HP of the Pokemon does not tell.
-    const bool lost = m_after_battle && !std::exchange(m_loss_counted, true);
+    const bool lost = m_after_battle && !known_row && !std::exchange(m_loss_counted, true);
     m_after_battle = false;
     backend.log(std::format(
         "[Pilot] A menu of {}: {}.",
@@ -248,19 +313,32 @@ std::optional<StoryFailure> StoryPilot::answer(PlzaBackend& backend, const Scree
     ));
     if (row == MenuMemory::LEAVE){
         backend.press(BUTTON_B, PRESS_HOLD, PRESS_RELEASE);
-    }else if (menu.rows == 0 || choose_row(backend, row)){
+    }else{
         //  The first row is highlighted when a menu opens.
-        backend.press(BUTTON_A, PRESS_HOLD, PRESS_RELEASE);
+        for (int c = 0; menu.rows == 0 && c < row; c++){
+            backend.press(BUTTON_DOWN, PRESS_HOLD, PRESS_RELEASE);
+        }
+        if (menu.rows == 0 || choose_row(backend, row)){
+            backend.press(BUTTON_A, PRESS_HOLD, PRESS_RELEASE);
+        }
     }
     backend.wait(400ms);
     //  A second menu in the same place is another one.
     m_screen.reset();
     changed();
-    return lost ? count_loss() : std::nullopt;
+    return lost ? count_loss(backend) : std::nullopt;
 }
 
-std::optional<StoryFailure> StoryPilot::count_loss(){
-    if (m_royale || ++m_losses_here < MOST_LOSSES){
+std::optional<StoryFailure> StoryPilot::count_loss(PlzaBackend& backend){
+    if (m_guide && !m_royale && !m_training && near_part(IN_SIGHT)){
+        m_guide->not_done(*m_part);
+        //  Otherwise the marker tells when it is won, or the next attack does.
+        m_part_lost = !m_part->marker && m_part->kind != PlanPart::Kind::BEAT;
+    }
+    if (m_royale || m_training || ++m_losses_here < MOST_LOSSES){
+        if (!m_royale && !m_training && m_losses_here % LOSSES_BEFORE_TRAINING == 0){
+            start_training(backend);
+        }
         return std::nullopt;
     }
     return StoryFailure{
@@ -271,7 +349,116 @@ std::optional<StoryFailure> StoryPilot::count_loss(){
 }
 
 
+bool StoryPilot::begin_battle(PlzaBackend& backend){
+    constexpr size_t TRIES = 6;
+    for (size_t c = 0; c < TRIES; c++){
+        const ScreenObservation look = backend.observe();
+        if (look.events.has(ScreenEvent::BATTLE_STARTED) || SCENE_BUSY.matches(look) || m_hooks.attack()){
+            return true;
+        }
+        if (c % 2 == 0){
+            backend.press(BUTTON_UP, PRESS_HOLD, /*release=*/600ms);    //  Nobody may be out.
+        }else{
+            backend.stick(c % 4 == 1 ? 60 : 300, /*duration=*/900ms, /*release=*/60ms, StoryPace::RUN);
+        }
+    }
+    return false;
+}
+
+bool StoryPilot::is_elsewhere(PlzaBackend& backend, const CityPoint& place){
+    constexpr size_t LOOKS = 8;
+    for (size_t c = 0; m_city && c < LOOKS; c++){
+        const ScreenObservation look = backend.observe();
+        if (TEXT_SHOWS.matches(look) || CARD_SHOWS.matches(look) || look.events.has(ScreenEvent::BATTLE_STARTED)){
+            return false;
+        }
+        if (const std::optional<MinimapView> view = m_hooks.minimap(look)){
+            const std::optional<LumioseMap::Located> located = m_city->locate(*view);
+            return located && located->certain() && distance(located->place, place) > IN_SIGHT;
+        }
+        backend.wait(1s);   //  Still loading.
+    }
+    return false;
+}
+
+std::optional<StoryFailure> StoryPilot::catch_here(PlzaBackend& backend){
+    m_progress.battles++;
+    m_menus.battle_happened();
+    backend.log(std::format("[Pilot] Battle {}: this one has to be caught.", m_progress.battles));
+    changed();
+    const WallClock start = backend.observe().when;
+    const PlanPart& part = *m_part;
+    CatchEnd end = m_hooks.catch_pokemon(part.wild);
+    if (!part.wild && (end == CatchEnd::CAUGHT || end == CatchEnd::MISSED) && is_elsewhere(backend, *part.place)){
+        backend.log("[Pilot] The player is somewhere else now: that battle was lost.");
+        end = CatchEnd::LOST;
+    }
+    m_goal_since += backend.observe().when - start;
+    m_battle.reset();
+    m_screen.reset();
+    m_part_talks = 0;
+    if (!part.wild){
+        m_walk.new_goal();  //  The same prompt as often as it takes.
+    }
+    const std::optional<double> hp = m_hooks.lead_hp ? m_hooks.lead_hp(backend.observe()) : std::nullopt;
+    m_needs_healing = end == CatchEnd::LOST || (hp ? *hp < HURT : end != CatchEnd::CAUGHT);
+    m_after_talk = true;    //  The battle may still be on.
+    if (end == CatchEnd::LOST){
+        m_progress.losses++;
+        m_after_battle = true;
+        m_loss_counted = true;
+        return count_loss(backend);
+    }
+    if (end == CatchEnd::CAUGHT){
+        constexpr size_t MOST_BALLS = 6;
+        m_balls_at_it = std::exchange(m_ball_at, &part) == &part ? m_balls_at_it + 1 : 1;
+        if (part.marker && m_balls_at_it > MOST_BALLS){
+            return StoryFailure{
+                .code = "not_caught",
+                .detail = std::format("{} battles ended with a ball, and the game still leads there", MOST_BALLS),
+                .repeats = true,
+            };
+        }
+        if (m_guide){
+            m_guide->happened(part);
+        }
+        //  Otherwise the next wild Pokemon there is one to catch, too. One of the
+        //  story may get up again.
+        const PlanPart* const next = m_guide ? m_guide->next_there(part) : nullptr;
+        if (next || part.wild){
+            now_at(backend, next);
+        }
+        return std::nullopt;
+    }
+    const size_t MOST_TRIES = part.wild ? 4 : 6;
+    if (++m_part_tries < MOST_TRIES){
+        return std::nullopt;
+    }
+    if (end == CatchEnd::NEVER_BEGAN){
+        return StoryFailure{.code = "battle_not_begun", .detail = "the battle did not begin"};
+    }
+    if (end == CatchEnd::TOO_LONG){
+        return StoryFailure{.code = "battle_too_long", .detail = std::format("{} battles of 20 minutes", MOST_TRIES)};
+    }
+    StoryFailure failure{.code = "not_caught", .detail = std::format("{} tries and it is not caught", MOST_TRIES), .repeats = true};
+    if (!part.marker){
+        return part_failed(backend, part, std::move(failure));  //  The story may do without.
+    }
+    if (part.wild && m_guide && m_guide->go_on_from(part)){
+        backend.log(std::format("[Pilot] {}. It may be caught already: on to the next part behind this door.", failure));
+        m_left_out = part.by_hand.empty() ? part.name : part.by_hand;
+        now_at(backend, m_guide->next());
+        m_room.start_over();
+        return std::nullopt;
+    }
+    return failure;
+}
+
 std::optional<StoryFailure> StoryPilot::fight(PlzaBackend& backend){
+    //  Not with what attacks on the way to one of the story.
+    if (to_catch() && !m_royale && !m_training && (m_part->wild || m_after_talk) && near_part(IN_SIGHT)){
+        return catch_here(backend);
+    }
     m_progress.battles++;
     if (m_royale){
         m_progress.royale_battles++;
@@ -358,17 +545,22 @@ std::optional<StoryFailure> StoryPilot::fight(PlzaBackend& backend){
     m_after_battle = true;
     //  A battle is no time without progress: a boss takes many tries.
     m_goal_since += now - *start;
-    if ((hp && *hp < 0.35) || sent_out >= 2){
+    if ((hp && *hp < HURT) || sent_out >= 2){
         m_needs_healing = true;
     }else if (hp && *hp > 0.7){
         m_needs_healing = false;    //  The story healed the team.
         m_heals_in_vain = 0;
     }
     backend.log(std::format("[Pilot] Battle over after {} attacks{}.", attacks, lost ? ": it looks lost" : ""));
+    const bool beating = std::exchange(m_beating, false);
+    if (!lost && (beating || m_part_lost) && near_part(IN_SIGHT)){
+        m_part_lost = false;
+        part_happened();
+    }
     m_battle.reset();
     m_screen.reset();
     changed();
-    return lost ? count_loss() : std::nullopt;
+    return lost ? count_loss(backend) : std::nullopt;
 }
 
 
@@ -379,6 +571,9 @@ void StoryPilot::note_goal(PlzaBackend& backend){
         return;
     }
     const Goal goal{*m_walk.goal().place(), m_walk.map_number()};
+    if (m_guide && m_walk.map().in_city()){
+        now_at(backend, m_guide->marker_at(goal.place));
+    }
     constexpr size_t MOST_UNSURE = 5;
     const bool same_map = m_last_goal && m_last_goal->map_number == goal.map_number;
     const bool other = !m_last_goal || (same_map
@@ -397,62 +592,309 @@ void StoryPilot::note_goal(PlzaBackend& backend){
     m_goal_since = backend.observe().when;
     m_recoveries = 0;
     m_guidance_tries = 0;
+    m_walks_without_marker = 0;
     m_royale_nights = 0;
     m_royale_nights_without_battle = 0;
     changed();
 }
 
-std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const ScreenObservation& look){
-    m_after_battle = false;
-    m_at_nurse = false;
-    m_menus.something_happened();
-    //  Longer after a flight without a nurse: every flight undoes the walk to
-    //  the mission.
-    constexpr Milliseconds HEAL_AGAIN[] = {5min, 15min, 45min};
-    const Milliseconds heal_again = HEAL_AGAIN[std::min(m_heals_in_vain, std::size(HEAL_AGAIN) - 1)];
-    if (m_needs_healing && m_hooks.fly_to_center && (!m_last_heal || look.when - *m_last_heal > heal_again)){
-        m_last_heal = look.when;
-        heal(backend);
-        return std::nullopt;
+void StoryPilot::now_at(PlzaBackend& backend, const PlanPart* part){
+    if (part == m_part){
+        return;
     }
-    if (m_royale){
-        return royale(backend, look);
+    m_part = part;
+    m_on_way = false;
+    m_part_tries = 0;
+    m_part_falls = 0;
+    m_part_talks = 0;
+    m_part_menus = 0;
+    m_part_lost = false;
+    m_beating = false;
+    if (part){
+        backend.log(std::format("[Pilot] Main Mission {}: {}.", part->mission, part->name));
     }
+}
 
-    const WalkOutcome outcome = m_walk.walk(backend);
+bool StoryPilot::near_part(double metres) const{
+    return m_part && m_part->place && m_walk.map().in_city() && distance(m_walk.map().player(), *m_part->place) <= metres;
+}
+
+bool StoryPilot::to_catch() const{
+    return m_part && m_part->kind == PlanPart::Kind::CATCH && m_hooks.catch_pokemon;
+}
+
+void StoryPilot::part_happened(){
+    if (m_guide && m_part && !to_catch()){
+        m_guide->happened(*m_part);
+    }
+}
+
+
+std::optional<StoryFailure> StoryPilot::go_to_part(PlzaBackend& backend, const PlanPart& part){
+    const PlanPart* const before = m_part;
+    const size_t menus_before = m_part_menus;
+    now_at(backend, &part);
+    const bool door = part.wild && part.marker;
+    const bool talk = !(part.kind == PlanPart::Kind::BEAT || (to_catch() && part.wild && !door));
+    const std::optional<WalkOutcome> between = part.ways.empty() ? m_ways.leave_lane(backend, *part.place) : std::nullopt;
+    const WalkOutcome outcome =
+        between ? *between :
+        part.ways.empty() ? m_walk.walk_to(backend, *part.place, talk) :
+        m_ways.walk(backend, part.ways[m_part_tries % part.ways.size()], *part.place, talk);
     if (m_walk.saw_map()){
         m_room.start_over();
     }
-    note_goal(backend);
     m_screen.reset();
-
+    m_on_way = false;
     if (const StoryFailure* failure = std::get_if<StoryFailure>(&outcome)){
+        if (to_catch() && !part.wild && !m_without_marker && failure->code == "nothing_at_mission"){
+            return catch_here(backend);     //  Its prompt may not show.
+        }
+        return part_failed(backend, part, *failure);
+    }
+
+    constexpr size_t MOST_TALKS = 4;
+    constexpr double STARTS_THERE = 8;
+    const WalkEnd end = std::get<WalkEnd>(outcome);
+    m_on_way = !part.ways.empty() && (end == WalkEnd::BATTLE || (end == WalkEnd::BUSY && !near_part(STARTS_THERE)));
+    switch (end){
+    case WalkEnd::TALKED:
+        m_talked_at_goal = true;
+        m_part_menus = 0;
+        m_progress.talks++;
+        m_after_talk = true;
+        changed();
+        if (++m_part_talks > MOST_TALKS){
+            m_part_talks = 0;
+            if (to_catch() && !part.wild && !m_without_marker){
+                return StoryFailure{.code = "battle_not_begun", .detail = "the talks do not begin the battle"};
+            }
+            return part_failed(backend, part, StoryFailure{
+                .code = "nothing_at_mission", .detail = "the talks at the mission do not bring the story on"
+            });
+        }
+        part_happened();
+        return std::nullopt;
+    case WalkEnd::ARRIVED:
+        if (part.kind == PlanPart::Kind::CATCH){
+            return catch_here(backend);
+        }
+        m_beating = begin_battle(backend);
+        return m_beating ? std::nullopt : part_failed(backend, part, StoryFailure{
+            .code = "nothing_at_mission", .detail = "no wild Pokemon to attack there"
+        });
+    case WalkEnd::BUSY:
+        if (near_part(STARTS_THERE)){
+            part_happened();    //  A film begins where the player walks.
+        }
+        return std::nullopt;
+    case WalkEnd::NO_MAP:
+        //  A door counts as the talk of the part before: that one goes on inside.
+        if (before && before != &part){
+            m_part = before;
+            m_part_menus = menus_before;
+        }
+        return walk_inside(backend);
+    case WalkEnd::BATTLE:
+    case WalkEnd::NO_MARKER:
+    case WalkEnd::KNOWN_WAY:
+    case WalkEnd::NOWHERE:
+    case WalkEnd::TIME_OVER:
+        break;
+    }
+    return std::nullopt;
+}
+
+std::optional<StoryFailure> StoryPilot::part_failed(PlzaBackend& backend, const PlanPart& part, StoryFailure failure){
+    if (failure.code == Pokemon::GAME_NOT_RUNNING){
+        return failure;
+    }
+    constexpr size_t MOST_FALLS = 3;
+    if (failure.code == "fell_off" && ++m_part_falls <= MOST_FALLS){
+        backend.log("[Pilot] Fell off the roof: the way again.");
+        return std::nullopt;
+    }
+    m_part_falls = 0;
+    m_part_tries++;
+    if (failure.code == "place_unknown"){
+        return recover(backend, std::move(failure));
+    }
+    if (part.marker && m_without_marker){
+        if (m_guide->go_back_from(part)){
+            backend.log(std::format("[Pilot] {}. Something before it in the plan may be missing.", failure));
+            m_left_out.clear();
+        }else{
+            backend.log(std::format("[Pilot] {}. The story may be past it: on to the next part.", failure));
+            m_guide->done(part);
+        }
+        m_part = nullptr;
+        m_walk.new_goal();
+        return std::nullopt;
+    }
+    if (part.marker){
+        return try_another_part(backend, failure) ? std::nullopt : recover(backend, std::move(failure));
+    }
+    const size_t most_tries = std::max<size_t>(part.ways.size(), 2);
+    if (m_part_tries < most_tries){
+        backend.log(std::format("[Pilot] {}. Once more.", failure));
+        m_walk.new_goal();
+        stroll(backend);
+        return std::nullopt;
+    }
+    backend.log(std::format("[Pilot] {}. On without \"{}\".", failure, part.name));
+    m_left_out += (m_left_out.empty() ? "" : "; ") + (part.by_hand.empty() ? part.name : part.by_hand);
+    m_guide->skip(part);
+    m_part = nullptr;
+    m_walk.new_goal();
+    return std::nullopt;
+}
+
+
+bool StoryPilot::try_another_part(PlzaBackend& backend, const StoryFailure& failure){
+    if (!m_guide || !m_part){
+        return false;
+    }
+    if (m_guide->try_another(*m_part)){
+        backend.log(std::format("[Pilot] {}. The story may be at another mission with this place.", failure));
+        m_part = nullptr;
+        m_walk.new_goal();
+        return true;
+    }
+    const bool nothing = failure.code == "nothing_at_mission";
+    if (nothing && m_guide->go_on_from(*m_part)){
+        backend.log("[Pilot] Nothing happens there: the story may be past it, at the next part.");
+        m_part = nullptr;
+        return true;
+    }
+    if ((nothing || failure.code == "lift_not_working") && m_guide->go_back_from(*m_part)){
+        backend.log("[Pilot] Nothing happens there: something before it in the plan may be missing.");
+        m_left_out.clear();
+        return true;
+    }
+    return false;
+}
+
+
+bool StoryPilot::look_for_roofs(PlzaBackend& backend){
+    constexpr size_t MOST = 3;
+    constexpr double SAME_GOAL = 12;
+    if (!m_city || !m_walk.map().in_city() || !m_walk.goal().exact()){
+        return false;
+    }
+    const CityPoint goal = *m_walk.goal().place();
+    if (m_roofs && distance(m_roofs->goal, goal) <= SAME_GOAL){
+        return false;
+    }
+    m_roofs = RoofSearch{.goal = goal, .ways = ways_over_roofs(*m_city, goal, MOST)};
+    if (m_roofs->ways.empty()){
+        return false;
+    }
+    backend.log("[Pilot] The mission may be up on the roof: up a ladder near it.");
+    return true;
+}
+
+std::optional<WalkOutcome> StoryPilot::try_roofs(PlzaBackend& backend){
+    if (!m_roofs || m_roofs->next >= m_roofs->ways.size()){
+        return std::nullopt;
+    }
+    WalkOutcome outcome = m_ways.walk(backend, m_roofs->ways[m_roofs->next], m_roofs->goal, /*talk=*/true);
+    if (std::holds_alternative<StoryFailure>(outcome)){
+        backend.log(std::format("[Pilot] {}.", std::get<StoryFailure>(outcome)));
+        m_roofs->next++;
+        if (std::get<StoryFailure>(outcome).code != Pokemon::GAME_NOT_RUNNING){
+            m_walk.new_goal();
+            return WalkEnd::BUSY;
+        }
+    }else if (std::get<WalkEnd>(outcome) == WalkEnd::TALKED){
+        m_roofs->next = m_roofs->ways.size();
+    }
+    return outcome;
+}
+
+
+void StoryPilot::start_training(PlzaBackend& backend){
+    const PlanMission* const mission = m_guide ? m_guide->mission() : nullptr;
+    if (!mission || mission->level == 0 || m_trainings >= MOST_TRAININGS){
+        return;
+    }
+    const LumioseMap::WildZone* best = nullptr;
+    for (const LumioseMap::WildZone& zone : m_city->wild_zones()){
+        if (zone.highest_level <= mission->level && (!best || zone.highest_level > best->highest_level)){
+            best = &zone;
+        }
+    }
+    if (!best){
+        return;
+    }
+    m_trainings++;
+    m_training = Training{.zone = best};
+    m_walk.new_goal();
+    backend.log(std::format(
+        "[Pilot] {} losses: the team trains in Wild Zone {} first (levels {} to {}).",
+        m_losses_here, best->number, best->lowest_level, best->highest_level
+    ));
+}
+
+std::optional<StoryFailure> StoryPilot::train(PlzaBackend& backend, const ScreenObservation& look){
+    constexpr Milliseconds TRAIN_FOR = 20min;
+    constexpr Milliseconds ROAM_FOR = 8s;
+    constexpr size_t MOST_WALKS = 6;
+    constexpr size_t ATTACKS = 4;
+    m_screen.reset();
+    m_goal_since = look.when;
+    if (m_training->since && look.when - *m_training->since > TRAIN_FOR){
+        backend.log("[Pilot] Trained enough: on with the story.");
+        m_training.reset();
+        m_needs_healing = true;
+        m_walk.new_goal();
+        return std::nullopt;
+    }
+    WalkOutcome outcome = m_walk.roam(backend, MinimapGround::ZONE, ROAM_FOR);
+    if (const WalkEnd* const end = std::get_if<WalkEnd>(&outcome)){
+        if (*end == WalkEnd::TIME_OVER){
+            m_training->since = m_training->since.value_or(look.when);
+            for (size_t c = 0; c < ATTACKS && m_hooks.attack(); c++){}
+            return std::nullopt;
+        }
+        if (*end == WalkEnd::NO_MAP){
+            return walk_inside(backend);
+        }
+        if (*end != WalkEnd::NOWHERE){
+            return std::nullopt;
+        }
+        outcome = ++m_training->walks > MOST_WALKS
+            ? WalkOutcome(StoryFailure{.code = "no_way_to_mission", .detail = "no way into the wild zone"})
+            : m_walk.walk_to(backend, m_training->zone->middle, /*talk=*/false);
+    }
+    if (const StoryFailure* const failure = std::get_if<StoryFailure>(&outcome)){
         if (failure->code == Pokemon::GAME_NOT_RUNNING){
             return *failure;
         }
-        return recover(backend, *failure);
+        backend.log(std::format("[Pilot] {}. On without training.", *failure));
+        m_training.reset();
+        m_walk.new_goal();
     }
-    switch (std::get<WalkEnd>(outcome)){
-    case WalkEnd::TALKED:
-        m_talked_at_goal = true;
-        m_progress.talks++;
-        changed();
-        return std::nullopt;
-    case WalkEnd::BUSY:
-    case WalkEnd::BATTLE:
-    case WalkEnd::NOWHERE:
-    case WalkEnd::TIME_OVER:
-        return std::nullopt;
-    case WalkEnd::NO_MARKER:
-        return look_for_mission(backend, look);
-    case WalkEnd::NO_MAP:
-        break;
-    }
+    return std::nullopt;
+}
 
+
+std::optional<StoryFailure> StoryPilot::walk_inside(PlzaBackend& backend){
+    if (const PlanPart* const next = m_guide && m_part ? m_guide->next_there(*m_part) : nullptr){
+        now_at(backend, next);  //  It goes on in the same building.
+    }
     const WalkOutcome inside = m_room.walk(backend);
     if (const StoryFailure* failure = std::get_if<StoryFailure>(&inside)){
         if (failure->code == Pokemon::GAME_NOT_RUNNING){
             return *failure;
+        }
+        if (to_catch() && m_part->wild){
+            return catch_here(backend);     //  It does not attack by itself.
+        }
+        if (const PlanPart* const before = m_guide && m_part ? m_guide->go_back_to_catch(*m_part) : nullptr){
+            backend.log(std::format("[Pilot] {}. The one to catch there may still be around.", *failure));
+            m_left_out.clear();
+            now_at(backend, before);
+            return std::nullopt;
         }
         return recover(backend, *failure);
     }
@@ -464,8 +906,103 @@ std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const Scre
     return std::nullopt;
 }
 
-std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, const ScreenObservation&){
-    constexpr size_t TRIES = 3;
+std::optional<StoryFailure> StoryPilot::walk_on(PlzaBackend& backend, const ScreenObservation& look){
+    m_after_battle = false;
+    m_after_talk = false;
+    m_at_nurse = false;
+    m_menus.something_happened();
+    //  Longer after a flight without a nurse: every flight undoes the walk to
+    //  the mission.
+    constexpr Milliseconds HEAL_AGAIN[] = {5min, 15min, 45min};
+    const Milliseconds heal_again = HEAL_AGAIN[std::min(m_heals_in_vain, std::size(HEAL_AGAIN) - 1)];
+    if (m_needs_healing && m_hooks.fly_to_center && (!m_last_heal || look.when - *m_last_heal > heal_again)){
+        m_last_heal = look.when;
+        heal(backend);
+        return std::nullopt;
+    }
+    if (m_training){
+        return train(backend, look);
+    }
+    if (m_royale){
+        return royale(backend, look);
+    }
+    if (m_guide){
+        if (const PlanPart* const part = m_guide->on_its_own()){
+            return go_to_part(backend, *part);
+        }
+        m_walk.expect_goals(m_guide->likely_places());
+        //  On with the way from where the player is, unless the story went on.
+        //  Straight to the marker would be off the roof.
+        if (m_on_way && m_part && m_walk.mission_is_at(backend, *m_part->place)){
+            return go_to_part(backend, *m_part);
+        }
+        m_on_way = false;
+    }
+
+    const std::optional<CityPoint> goal = m_walk.goal().place();
+    const std::optional<WalkOutcome> between = m_guide && goal ? m_ways.leave_lane(backend, *goal) : std::nullopt;
+    const std::optional<WalkOutcome> over_roofs = between ? between : try_roofs(backend);
+    const WalkOutcome outcome = over_roofs ? *over_roofs : m_walk.walk(backend);
+    if (m_walk.saw_map()){
+        m_room.start_over();
+    }
+    if (!over_roofs){
+        note_goal(backend);
+    }
+    m_screen.reset();
+
+    if (const StoryFailure* failure = std::get_if<StoryFailure>(&outcome)){
+        if (failure->code == Pokemon::GAME_NOT_RUNNING){
+            return *failure;
+        }
+        if (failure->code == "nothing_at_mission" && try_another_part(backend, *failure)){
+            return std::nullopt;
+        }
+        if ((failure->code == "nothing_at_mission" || failure->code == "no_way_to_mission") && look_for_roofs(backend)){
+            return std::nullopt;
+        }
+        return recover(backend, *failure);
+    }
+    switch (std::get<WalkEnd>(outcome)){
+    case WalkEnd::TALKED:
+        m_talked_at_goal = true;
+        m_part_menus = 0;
+        m_progress.talks++;
+        part_happened();
+        changed();
+        return std::nullopt;
+    case WalkEnd::BUSY:
+    case WalkEnd::BATTLE:
+    case WalkEnd::NOWHERE:
+    case WalkEnd::TIME_OVER:
+    case WalkEnd::ARRIVED:
+        return std::nullopt;
+    case WalkEnd::KNOWN_WAY:
+        if (m_ways.closed_in(*m_walk.goal().place())){
+            return std::nullopt;
+        }
+        if (const PlanPart* const part = m_guide->marker_at(*m_walk.goal().place())){
+            return go_to_part(backend, *part);
+        }
+        return std::nullopt;
+    case WalkEnd::NO_MARKER:
+        return look_for_mission(backend, look);
+    case WalkEnd::NO_MAP:
+        return walk_inside(backend);
+    }
+    return std::nullopt;
+}
+
+std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, const ScreenObservation& look){
+    if (m_guide && m_guide->over()){
+        return StoryFailure{.code = "no_mission_left", .detail = "the last mission of the story is done", .repeats = true};
+    }
+    //  Only a guess while the mission is not known: the map may bring the marker.
+    if (m_guide && (m_guide->mission_number() != 0 || !m_hooks.turn_on_guidance || m_guidance_tries > 0)){
+        m_guide->no_marker();
+    }
+    const PlanPart* const next = m_guide ? m_guide->next() : nullptr;
+    const size_t TRIES = next ? 2 : 3;
     Guidance guidance = Guidance::UNKNOWN;
     if (m_hooks.turn_on_guidance){
         m_guidance_tries++;
@@ -477,10 +1014,34 @@ std::optional<StoryFailure> StoryPilot::look_for_mission(PlzaBackend& backend, c
         }
     }
     m_guidance_tries = 0;
+    constexpr size_t MORE_WALKS = 6;
+    const PlanMission* const mission = m_guide ? m_guide->mission() : nullptr;
+    const size_t MOST_WALKS = MORE_WALKS + (mission ? mission->end - mission->begin : 0);
+    if (next && next->place && m_walk.map().in_city() && m_walks_without_marker < MOST_WALKS){
+        m_walks_without_marker++;
+        m_goal_since = look.when;   //  Each is a new place, or one that failed once.
+        backend.log("[Pilot] Still no mission on the minimap: to the next place of the plan.");
+        m_without_marker = true;
+        std::optional<StoryFailure> failure = go_to_part(backend, *next);
+        m_without_marker = false;
+        return failure;
+    }
     if (m_hooks.fly_to_battle_zone && !m_royale_in_vain){
         //  50,000 points for the highest rank, a few thousand a battle. After
         //  the story it is in vain, but the mission list does not tell for sure.
         start_royale(backend, /*until_marker=*/true, /*most_nights=*/guidance == Guidance::NO_MISSION ? 2 : MOST_NIGHTS);
+        return std::nullopt;
+    }
+    if (next && next->kind == PlanPart::Kind::POINTS){
+        if (!m_royale_in_vain){
+            return StoryFailure{
+                .code = "no_mission_marker",
+                .detail = std::format("Main Mission {} waits for ticket points of the Z-A Royale, and the option for it is off", next->mission),
+                .repeats = true,
+            };
+        }
+        backend.log("[Pilot] No points to win, or they are enough: on to the next part.");
+        m_guide->done(*next);
         return std::nullopt;
     }
     if (guidance == Guidance::NO_MISSION){
@@ -593,6 +1154,7 @@ std::optional<StoryFailure> StoryPilot::royale(PlzaBackend& backend, const Scree
     if (m_royale->flights < MOST_FLIGHTS){
         m_royale->flights++;
         if (m_hooks.fly_to_battle_zone()){
+            m_ways.flew();
             return std::nullopt;
         }
     }
@@ -637,6 +1199,7 @@ std::optional<StoryFailure> StoryPilot::recover(PlzaBackend& backend, StoryFailu
     m_walk.new_goal();
     m_room.start_over();
     if (m_recoveries % 2 == 0 && m_hooks.fly_to_center && m_hooks.fly_to_center(/*another=*/true)){
+        m_ways.flew();
         return std::nullopt;
     }
     stroll(backend);
@@ -651,6 +1214,7 @@ void StoryPilot::heal(PlzaBackend& backend){
         backend.log("[Pilot] No flight to a Pokemon Center from here: on without.");
         return;
     }
+    m_ways.flew();
     //  The player lands in front of the counter. Around it for its prompt.
     constexpr double AROUND[] = {0, 0, 90, 180, 180, 270, 270, 0, 0, 0, 90, 90, 90, 180, 180, 180, 180};
     m_nurse_answers = 0;

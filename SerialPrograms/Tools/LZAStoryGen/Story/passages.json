@@ -1,0 +1,9 @@
+{
+ "passages": [
+  {"name": "the arch of Hotel Z", "wide": 3, "line": [[667.5, 883.5], [671.2, 887.9], [675.3, 894.0], [678.8, 898.3], [691.0, 904.3]]},
+  {"name": "the arch of the Justice Dojo", "wide": 3, "line": [[698.0, 478.5], [694.6, 488.9], [690.4, 499.0]]},
+  {"name": "the arch to the Clawitzer fountain", "wide": 3, "line": [[248.0, 862.4], [254.1, 866.7], [258.2, 869.6]]},
+  {"name": "the passage under the house south of Hibernal Pokémon Center", "wide": 3, "line": [[713.5, 305.9], [698.0, 312.7]]},
+  {"name": "the steps of Quasartico Inc.", "wide": 3, "line": [[262.0, 232.7], [256.5, 235.8]]}
+ ]
+}

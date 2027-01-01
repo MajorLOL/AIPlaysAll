@@ -35,6 +35,8 @@ struct FollowStoryRun{
     bool royale = true;
     //  Loads of the save without a mission completed in between.
     size_t reloads = 1;
+    //  The main mission that the story is at; 0 = the mission's marker tells.
+    int mission = 0;
     EventNotificationOption& recoverable;
     //  What was done since the last call.
     std::function<void(const PilotProgress& more)> on_progress;
@@ -66,6 +68,7 @@ public:
 
 private:
     EnumDropdownOption<NewGameLanguage> GAME_LANGUAGE;
+    SimpleIntegerOption<uint8_t> MAIN_MISSION;
     BooleanCheckBoxOption ROYALE;
     SimpleIntegerOption<uint8_t> RELOADS;
     BattleAIOption BATTLE_AI;
