@@ -1321,6 +1321,22 @@ bool carried_off(uint8_t map, Tile tile, Tile& end){
     }
     return false;
 }
+bool is_hole(uint8_t map, Tile tile){
+    static const uint8_t HOLES[][3] = {
+        {0xc0, 17, 6}, {0xc0, 24, 6},                           //  Seafoam Islands 1F
+        {0x9f, 18, 6}, {0x9f, 23, 6},                           //  B1F
+        {0xa0, 19, 6}, {0xa0, 22, 6},                           //  B2F
+        {0xa1, 3, 16}, {0xa1, 6, 16},                           //  B3F
+        {Maps::VICTORY_ROAD_3F, 23, 15},
+        {0xd7, 16, 14}, {0xd7, 17, 14}, {0xd7, 19, 14},         //  Pokemon Mansion 3F
+    };
+    for (const uint8_t (&hole)[3] : HOLES){
+        if (hole[0] == map && hole[1] == tile.x && hole[2] == tile.y){
+            return true;
+        }
+    }
+    return false;
+}
 
 
 uint16_t event_number(Edition edition, Event event){

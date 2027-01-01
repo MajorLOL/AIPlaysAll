@@ -75,6 +75,7 @@
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_Gen2Shiny.h"
+#include "AIPlaysAll/GameBoyStory/GameBoyStory_Program.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
 namespace PokemonAutomation{
@@ -2319,8 +2320,13 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     if (m_game == GameId::INAZUMA_ELEVEN_VICTORY_ROAD){
         add_inazuma_eleven_programs(ret);
     }
-    //  Pokemon Gold, Silver and Crystal: shiny hunts in the built-in mGBA.
+    //  The Pokemon games of the Game Boy: the story in the built-in mGBA. Gold,
+    //  Silver and Crystal: shiny hunts there too.
+    if (m_game == GameId::RED_BLUE_YELLOW){
+        GameBoyStory::add_red_blue_yellow_story(ret);
+    }
     if (m_game == GameId::GOLD_SILVER_CRYSTAL){
+        GameBoyStory::add_gold_silver_crystal_story(ret);
         add_gen2_shiny_programs(ret);
     }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
