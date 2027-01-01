@@ -5,11 +5,14 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/Exceptions/UnexpectedBattleException.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.h"
@@ -39,15 +42,25 @@ MapPlace porto_marinada_pokecenter(){
     return paldea_place(627, 2355);
 }
 
+//  How often the player is looked at, to see if it stands still.
+const Milliseconds STILL_INTERVAL(1000);
+//  The player got ahead for a while before it stood still again.
+const Milliseconds FREE_RIDE(8000);
+//  Aside, and a little back: along a round rock, straight aside leads against it again.
+const double ASIDE = 1.75;
+
 //  The stick is let go as soon as a battle or a dialog begins. Otherwise it moves the cursor of the
 //  battle menu.
-void ride_ahead(VideoStream& stream, ProControllerContext& context, Milliseconds duration){
+void ride_to(
+    VideoStream& stream, ProControllerContext& context,
+    const JoystickPosition& direction, Milliseconds duration
+){
     NoMinimapWatcher no_minimap(stream.logger(), COLOR_RED, Milliseconds(250));
     context.wait_for_all_requests();
     const int ret = run_until<ProControllerContext>(
         stream, context,
         [&](ProControllerContext& context){
-            pbf_move_left_joystick(context, {0, +1}, duration, 160ms);
+            pbf_move_left_joystick(context, direction, duration, 160ms);
         },
         {no_minimap}
     );
@@ -92,7 +105,7 @@ void ride_by_map(
                     ride.go_on(
                         info, stream, context,
                         [&](ProControllerContext& context, Milliseconds duration){
-                            ride_ahead(stream, context, duration);
+                            ride_to(stream, context, {0, +1}, duration);
                         }
                     );
                 },
@@ -201,6 +214,61 @@ void ride_to_porto_marinada(const ProgramInfo& info, VideoStream& stream, ProCon
             "ride_to_porto_marinada(): The player is not at the Pokecenter after the flight.",
             stream
         );
+    }
+}
+
+
+StoodStillWatcher::StoodStillWatcher(Milliseconds still_for)
+    : VisualInferenceCallback("StoodStillWatcher")
+    , m_still_for(still_for)
+{}
+bool StoodStillWatcher::process_frame(const VideoSnapshot& frame){
+    if (!m_before){
+        m_before = frame;
+        return false;
+    }
+    const Milliseconds passed = std::chrono::duration_cast<Milliseconds>(frame.timestamp - m_before.timestamp);
+    if (passed < STILL_INTERVAL){
+        return false;
+    }
+    //  After a gap, a turn and back can look like standing still.
+    const bool still = passed < 3 * STILL_INTERVAL && story_player_stood_still(m_before, frame);
+    m_still = still ? m_still + passed : Milliseconds(0);
+    m_before = frame;
+    return m_still >= m_still_for;
+}
+
+
+void RideAround::go_around(VideoStream& stream, ProControllerContext& context, Milliseconds ridden){
+    m_times++;
+    if (ridden > FREE_RIDE){
+        //  Past the last one. This is another.
+        m_detour = StoryTrainingDetour();
+    }
+    //  A battle can have ended the last one halfway: then it goes on to the same side.
+    bool stood_still = m_detour.turn() == 0;
+    while (true){
+        const bool was_ahead = m_detour.turn() == 0;
+        if (was_ahead && !stood_still){
+            stream.log("The way ahead is free.");
+            return;
+        }
+        if (m_detour.stepped(stood_still)){
+            stream.log(m_detour.text(), COLOR_ORANGE);
+            if (m_detour.gave_up()){
+                return;
+            }
+        }
+        const double turn = m_detour.turn() == 0 ? 0 : m_detour.turn() > 0 ? ASIDE : -ASIDE;
+        context.wait_for_all_requests();
+        const VideoSnapshot before = stream.video().snapshot();
+        ride_to(
+            stream, context, {-std::sin(turn), std::cos(turn)},
+            turn == 0 ? Milliseconds(2400) : Milliseconds(1440)
+        );
+        context.wait_for_all_requests();
+        const VideoSnapshot after = stream.video().snapshot();
+        stood_still = before && after && story_player_stood_still(before, after);
     }
 }
 
@@ -330,10 +398,53 @@ public:
     }
 };
 
+class Test_StoodStillWatcher : public UnitTest{
+public:
+    Test_StoodStillWatcher() : UnitTest("PokemonSV::StoryRide - a ride notices that the player stands still") {}
+
+    //  One picture per half second. 0 to 9: where the player is, -1: the map is open.
+    //  Returns how many pictures it took, 0 if it never stopped the ride.
+    static size_t stopped_at(const std::vector<int>& places){
+        StoodStillWatcher watcher;
+        const WallClock start = current_time();
+        for (size_t c = 0; c < places.size(); c++){
+            ImageRGB32 image(960, 540);
+            for (size_t y = 0; y < image.height(); y++){
+                for (size_t x = 0; x < image.width(); x++){
+                    //  Blocks with colors of their own, that move along with the player.
+                    const uint32_t block = (uint32_t)((x / 24) * 31 + ((y + 30 * (size_t)std::max(places[c], 0)) / 24) * 17);
+                    image.pixel(x, y) = places[c] < 0 ? 0xffc0c0c0 : 0xff000000 | (block * 2654435761u >> 8);
+                }
+            }
+            if (watcher.process_frame(VideoSnapshot(std::move(image), start + Milliseconds(500 * (int64_t)c)))){
+                return c + 1;
+            }
+        }
+        return 0;
+    }
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        if (stopped_at({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5}) != 0){
+            return "It stops a player that gets ahead.";
+        }
+        //  Four seconds on the same place.
+        const size_t still = stopped_at({0, 1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4});
+        if (still < 13 || still > 15){
+            return "It stops at picture " + std::to_string(still) + ".";
+        }
+        //  Three seconds, and then on.
+        if (stopped_at({0, 1, 2, 2, 2, 2, 2, 2, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7}) != 0){
+            return "It does not wait long enough.";
+        }
+        return true;
+    }
+};
+
 }
 
 
 void add_tests_StoryRide(UnitTestDatabase& database){
+    database.add<Test_StoodStillWatcher>();
     database.add<Test_RideToPortoMarinada>();
     database.add<Test_KofuOrArven>();
 }
