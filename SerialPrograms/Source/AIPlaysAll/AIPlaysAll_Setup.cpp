@@ -23847,6 +23847,11 @@ int run_setup_test(QApplication& application, const QString& folder){
             setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2 &&
             setup_log_level("COM4 is in use, most likely by another program. (Error = 5)\nClose it, or unplug the board.", 0) == 2,
             "harmless lines are no warning or error, real ones still are");
+        checker.check(setup_log_level("[Console 0]: StreamHistory worker thread lagging: 1 frame dropped.", 2) == 1 &&
+            setup_log_level("[Console 0]: The console shows a message with only the button OK, such as \"There is no internet connection\". Pressing A (window 1 of at most 7).", 2) == 1 &&
+            setup_log_level("[Console 0]: An update of the game waits in the downloads. Starting the game without it (window 2 of at most 7).", 2) == 1 &&
+            setup_log_level("[Console 0]: UserSetupError: The console does not start the game: it keeps showing a window about the game or its update.", 2) == 2,
+            "what the program dealt with by itself is a warning, not the first error of a run");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
 

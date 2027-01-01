@@ -876,6 +876,18 @@ int setup_log_level(const QString& text, int by_color){
     if (text.contains("Serial Port Removed: ")){
         return 1;
     }
+    //  Red too, and dealt with by the program itself: a frame that is missing
+    //  in the video kept for an error report, and a window of the console
+    //  before the game starts ("There is no internet connection", an update
+    //  that waits), which it closes. Each stood as the first error of a run
+    //  that went on for hours after it (build 0.3.26.11). A window that stays
+    //  ends the run with an error of its own.
+    static const QRegularExpression DEALT_WITH(
+        "StreamHistory worker thread lagging|\\(window \\d+ of at most \\d+\\)"
+    );
+    if (text.contains(DEALT_WITH)){
+        return 1;
+    }
     if (by_color > 0){
         return by_color;
     }
