@@ -83,8 +83,9 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Quick start for testers](docs/QUICKSTART.md) | Install, set up, a first program, report a problem |
 | [What it does](docs/FEATURES.md) | Every feature, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
-| The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Brilliant Diamond and Shining Pearl](docs/BDSP-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md), [Let's Go](docs/LGPE-AUTOSTORY.md), [Red, Blue and Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver and Crystal](docs/GSC-AUTOSTORY.md) | Where each Auto Story goes, chapter by chapter, and what you do yourself |
+| The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md), [Let's Go](docs/LGPE-AUTOSTORY.md), [Red, Blue and Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver and Crystal](docs/GSC-AUTOSTORY.md) | Where each Auto Story goes, chapter by chapter, and what you do yourself |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item; [what ran where](docs/HARDWARE-STATUS.md) |
+| [The story of Brilliant Diamond and Shining Pearl](docs/BDSP-AUTOSTORY.md) | Its Auto Story: the 59 checkpoints, a small map where each starts, and what you do yourself |
 | [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
 | [Credits](CREDITS.md) | Whose work is in AIPlaysAll, with the licenses |
 | [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
