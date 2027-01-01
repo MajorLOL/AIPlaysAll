@@ -30,10 +30,18 @@ static constexpr double JOYSTICK_MAX_THRESHOLD = 260. / 2048.;   //  260
 //  scheduled state leaves as the Joy-Con 2's native report. The gyro
 //  API is omitted as in the Pro Controller 2 (it is being revamped);
 //  the calls wait out their duration and do nothing else.
+//
+//  AIPlaysAll: "JoyconType" is LeftJoycon or RightJoycon, as for the Joy-Cons
+//  of the first Switch. Upstream's is a JoyconController of neither side, and
+//  the programs that ask for a right Joy-Con (all of Pokemon Let's Go) stop on
+//  that with "Incompatible Controller".
+template <typename JoyconType>
 class PABotBase2_JoyconBase :
-    public NintendoSwitch::JoyconController,
+    public JoyconType,
     public PABotBase2_OemController
 {
+    using PABotBase2_Controller = NintendoSwitch::PABotBase2_Controller;
+
 public:
     PABotBase2_JoyconBase(
         Logger& logger,
@@ -41,7 +49,7 @@ public:
         ControllerType controller_type,
         ControllerClass controller_class
     )
-        : NintendoSwitch::JoyconController(logger, controller_class)
+        : JoyconType(logger, controller_class)
         , PABotBase2_OemController(
             logger, AbstractController::logging_throttler(),
             connection, controller_type,
@@ -171,7 +179,7 @@ private:
     }
 };
 
-class PABotBase2_LeftJoycon final : public PABotBase2_JoyconBase{
+class PABotBase2_LeftJoycon final : public PABotBase2_JoyconBase<NintendoSwitch::LeftJoycon>{
 public:
     PABotBase2_LeftJoycon(
         Logger& logger,
@@ -273,7 +281,7 @@ protected:
     }
 };
 
-class PABotBase2_RightJoycon final : public PABotBase2_JoyconBase{
+class PABotBase2_RightJoycon final : public PABotBase2_JoyconBase<NintendoSwitch::RightJoycon>{
 public:
     PABotBase2_RightJoycon(
         Logger& logger,

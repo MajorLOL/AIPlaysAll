@@ -2262,3 +2262,8 @@ Not counted in the table above.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
+
+## The Joy-Cons of the Switch 2 (1 January 2027)
+
+- Pokémon Automation's #2316, #2320, #2328, #2329 and #2332: A `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_Joycon.h`, M `NintendoSwitch_PABotBase2_Joycon.h` there, `SerialPrograms/Source/NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.h`, `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp`
