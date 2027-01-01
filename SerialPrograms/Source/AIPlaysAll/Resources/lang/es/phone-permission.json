@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: el mensaje de que el móvil aún no permite este ordenador, en este idioma.",
+ "Look at your phone": "Mira tu móvil",
+ "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick 'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on.": "Desbloquea el móvil y mira la pantalla. Después de reiniciar este ordenador puede volver a pedir tu permiso: toca Permitir y marca 'Permitir siempre desde este ordenador' si aparece. ¿No pregunta nada? Desconecta el móvil, vuelve a conectarlo y comprueba que la depuración por USB está activada.",
+ "Then press Start again.": "Después pulsa Start otra vez.",
+ "Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.": "Empieza solo en cuanto el móvil permita este ordenador. Cierra este mensaje para evitarlo.",
+ "The phone is there. Starts by itself in %1 s. Close this message to prevent it.": "El móvil ya está. Empieza solo en %1 s. Cierra este mensaje para evitarlo."
+}

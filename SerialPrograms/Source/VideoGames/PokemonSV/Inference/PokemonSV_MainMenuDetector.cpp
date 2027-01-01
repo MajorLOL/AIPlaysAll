@@ -107,6 +107,10 @@ bool MainMenuDetector::move_cursor(
     bool target_reached = false;
     while (true){
         context.wait_for_all_requests();
+        if (moves >= 10){
+            //  AIPlaysAll: with a slow capture card it goes past the target each time.
+            context.wait_for(std::chrono::milliseconds(500));
+        }
         VideoSnapshot screen = stream.video().snapshot();
         std::pair<MenuSide, int> current = this->detect_location(screen);
 
@@ -181,7 +185,10 @@ bool MainMenuDetector::move_cursor(
 
         int diff = (rows + current.second - row) % rows;
 //        cout << "diff = " << diff << endl;
-        if (diff < 4){
+        //  AIPlaysAll: below the last row on the right there can be one for the DLC (row 6), which not
+        //  every version of the game has. Down from the last row leads there and not to the top, and up
+        //  from there to the last row again. So never down past the last row.
+        if (diff < 4 || (side == MenuSide::RIGHT && current.second > row)){
             if (fast){
                 for (int c = 0; c < diff - 1; c++){
                     pbf_press_dpad(context, DPAD_UP, 80ms, 80ms);

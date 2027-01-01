@@ -30,6 +30,7 @@
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_DestinationMarkerDetector.h"
 #include "VideoGames/PokemonSV/Inference/Map/PokemonSV_MapPokeCenterIconDetector.h"
 #include "PokemonSV_AutoStoryRun.h"
+#include "PokemonSV_StoryRide.h"
 #include "PokemonSV_AutoStoryTools.h"
 
 //#include <iostream>
@@ -328,7 +329,8 @@ void overworld_navigation(
     double x, double y,
     uint16_t seconds_timeout, uint16_t seconds_realign, 
     bool auto_heal,
-    bool detect_wipeout
+    bool detect_wipeout,
+    bool skip_phone_calls
 ){
     bool should_realign = true;
     if (seconds_timeout <= seconds_realign){
@@ -429,6 +431,12 @@ void overworld_navigation(
                 return;
             }
             if (stop_condition == NavigationStopCondition::STOP_MARKER){
+                if (skip_phone_calls && was_phone_call(stream, context)){
+                    try{
+                        realign_player(info, stream, context, PlayerRealignMode::REALIGN_OLD_MARKER);
+                    }catch (UnexpectedBattleException&){}
+                    break;
+                }
                 OperationFailedExceptionWithScreenshot::fire(
                     ErrorReportMode::SEND_ERROR_REPORT,
                     "overworld_navigation(): Unexpectedly detected dialog.",
@@ -1492,6 +1500,7 @@ void checkpoint_reattempt_loop(
         if (day_skip && (i > 0 || ENABLE_TEST)){
             day_skip_from_overworld(env.console, context);
             save_game_from_overworld(env.program_info(), env.console, context);
+            heal_first = false;     //  The lead is healed in this save.
         }
 
         env.console.log(checkpoint_text + " Num attempts: " + std::to_string(i));

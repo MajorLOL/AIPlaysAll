@@ -389,7 +389,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
     //  cartridge does.
     {
         std::vector<HomeGame> listed;
-        describe_all_games(listed);
+        std::vector<HomeProgram> listed_programs;
+        describe_all_games(listed, nullptr, &listed_programs);
         bool found = false;
         for (const HomeGame& listed_game : listed){
             if (listed_game.name == QString::fromStdString(GAME)){
@@ -402,7 +403,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         }
         //  Each console has its own games: Pokemon GO is the phone's, the
         //  AI Plays of the PlayStation 3 and of the original Xbox those
-        //  consoles', those of the retro consoles (BlueRetro) theirs, the
+        //  consoles', those of the PlayStation, the PlayStation 2, the
+        //  GameCube, the Nintendo 64 and the Dreamcast (BlueRetro) theirs, the
         //  others are the Switch's.
         {
             bool go_ok = false;
@@ -426,7 +428,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool retro_wrong = false;
             bool switch_ok = true;
             int phone_ok = 0;
-            const char* const OTHERS[] = {"mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds"};
+            const char* const OTHERS[] = {"mobile", "ps3", "xbox", "ps1", "ps2", "gamecube", "n64", "dreamcast", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds", "mgba"};
             //  The lists of the Xbox 360, Remote Play, the iPhone and the PlayStation Classic, and their consoles.
             const std::map<QString, const char*> LATER{
                 {"Xbox 360 games", "xbox360"},
@@ -441,14 +443,16 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 {"Gran Turismo 7", "psdirect"},
             };
             int later_ok = 0;
-            const QStringList RETRO_LISTS{
-                "PlayStation games", "PlayStation 2 games", "GameCube games", "Nintendo 64 games", "Dreamcast games",
+            //  The five consoles of BlueRetro, each with its own list.
+            const std::map<QString, const char*> RETRO_LISTS{
+                {"PlayStation games", "ps1"}, {"PlayStation 2 games", "ps2"}, {"GameCube games", "gamecube"},
+                {"Nintendo 64 games", "n64"}, {"Dreamcast games", "dreamcast"},
             };
             for (const HomeGame& listed_game : listed){
                 const bool go = listed_game.name.endsWith(" GO");
                 const bool ps3 = listed_game.name == "PlayStation 3 games";
                 const bool xbox = listed_game.name == "Original Xbox games";
-                const bool retro = RETRO_LISTS.contains(listed_game.name);
+                const bool retro = RETRO_LISTS.count(listed_game.name) != 0;
                 const bool wiiu = listed_game.name == WiiU::WIIU_LIST_NAME;
                 const bool vita = listed_game.name == Vita::VITA_LIST_NAME;
                 const bool n3ds = listed_game.name == ThreeDS::LIST_NAME;
@@ -465,7 +469,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 //  The two GameCube games in Orre: Pokemon XD is on the Switch 2 too, in its GameCube app.
                 const bool xd = listed_game.name.endsWith(" XD: Gale of Darkness");
                 const bool colosseum = listed_game.name.endsWith(" Colosseum");
-                //  Battles over the network: it needs no console.
+                //  Battles over the network: a game of the PC.
                 const bool showdown = listed_game.name.endsWith(" Showdown");
                 const auto only = [&](const char* console){
                     bool fine = game_is_for_console(listed_game, console) &&
@@ -492,11 +496,11 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (forza){
                     forza_ok = listed_game.programs == 3 && only("steam");
                 }else if (xd){
-                    xd_ok = listed_game.programs == 10 && listed_game.consoles == QStringList{"switch2", "retro"};
+                    xd_ok = listed_game.programs == 10 && listed_game.consoles == QStringList{"switch2", "gamecube"};
                 }else if (colosseum){
-                    colosseum_ok = listed_game.programs == 11 && only("retro");
+                    colosseum_ok = listed_game.programs == 11 && only("gamecube");
                 }else if (showdown){
-                    showdown_ok = listed_game.programs == 1 && listed_game.consoles == QStringList{"switch", "switch2", "steam", "mgba"};
+                    showdown_ok = listed_game.programs == 1 && only("steam");
                 }else if (android){
                     android_ok = listed_game.programs == (int)Android::android_program_count() && only("mobile");
                 }else if (PhoneGame::own_lists().contains(listed_game.name)){
@@ -510,7 +514,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }else if (ds_games){
                     ds_games_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"3ds", "steam"};
                 }else if (rse){
-                    rse_ok = listed_game.consoles == QStringList{"switch", "switch2", "retro"};
+                    rse_ok = listed_game.consoles == QStringList{"switch", "switch2", "gamecube"};
                 }else if (xy){
                     xy_ok = listed_game.programs == (int)ThreeDS::xy_program_count() && only("3ds");
                 }else if (LATER.count(listed_game.name) != 0){
@@ -520,23 +524,24 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                         retro_wrong = true;
                     }
                 }else if (retro){
-                    if (listed_game.programs == 2 && only("retro")){
+                    if (listed_game.programs == 2 && only(RETRO_LISTS.at(listed_game.name))){
                         retro_ok++;
                     }else{
                         retro_wrong = true;
                     }
                 }else if (game_is_for_console(listed_game, "mgba")){
-                    //  The built-in emulator needs no console: under "Game Boy" for
-                    //  who has none, and with the games of both Switches.
+                    //  The built-in emulator: under "Game Boy", and nowhere else.
                     //  AI Plays and Macro, for the two of Pokemon the Auto Story, and for
                     //  Gold, Silver and Crystal the three shiny hunts.
                     const bool rby = listed_game.name.endsWith(" Red, Blue, and Yellow");
                     const bool gsc = listed_game.name.endsWith(" Gold, Silver, and Crystal");
-                    if (listed_game.programs == (gsc ? 6 : rby ? 3 : 2) && listed_game.consoles == QStringList{"switch", "switch2", "mgba"}){
+                    if (listed_game.programs == (gsc ? 6 : rby ? 3 : 2) && only("mgba")){
                         game_boy_ok++;
                     }
                 }else{
-                    bool fine = game_is_for_console(listed_game, "switch");
+                    //  (Two games are of the Switch 2 alone: checked below.)
+                    const bool switch2_game = listed_game.name.endsWith(" Pokopia") || listed_game.name == "Splatoon Raiders";
+                    bool fine = game_is_for_console(listed_game, "switch2") && game_is_for_console(listed_game, "switch") != switch2_game;
                     for (const char* other : OTHERS){
                         if (game_is_for_console(listed_game, other)){
                             fine = false;
@@ -547,12 +552,62 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             }
             if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !xy_ok || !ds_ok || !ds_games_ok || !rse_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || !showdown_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
-                logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
+                logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five of BlueRetro, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
             }
             //  Red/Blue/Yellow, Gold/Silver/Crystal, and "Game Boy" for the rest.
             if (game_boy_ok != 3){
                 failed++;
-                logger.log("UI test: the three lists of the built-in emulator are not under the Game Boy and the Switches", COLOR_RED);
+                logger.log("UI test: the three lists of the built-in emulator are not under the Game Boy alone", COLOR_RED);
+            }
+            //  A program that is for fewer consoles than its game: it still exists, and
+            //  the tile counts only the programs for its console.
+            {
+                const auto count = [&](const char* ending, const char* console){
+                    for (size_t c = 0; c < listed.size(); c++){
+                        if (listed[c].name.endsWith(ending)){
+                            return programs_on_console(listed, listed_programs, (int)c, console);
+                        }
+                    }
+                    return -1;
+                };
+                const auto of = [&](const char* ending){
+                    return count(ending, "");
+                };
+                const char* const RSE = " Ruby, Sapphire, and Emerald";
+                const char* const XD = " XD: Gale of Darkness";
+                if (count(RSE, "gamecube") != 2 || count(RSE, "switch") != of(RSE) - 2 || count(XD, "gamecube") != of(XD) - 2 || count(XD, "switch2") != of(XD)){
+                    failed++;
+                    logger.log("UI test: the programs of a game on more than one console are not divided over them: " +
+                        std::to_string(count(RSE, "gamecube")) + " and " + std::to_string(count(RSE, "switch")) + " of " + std::to_string(of(RSE)) + ", " +
+                        std::to_string(count(XD, "gamecube")) + " and " + std::to_string(count(XD, "switch2")) + " of " + std::to_string(of(XD)), COLOR_RED);
+                }
+                for (const char* id : {
+                    "PokemonRSE:ShinyJirachi", "PokemonRSE:JirachiCalculator", "PokemonXD:ShinyEevee", "PokemonXD:ClaudePlays",
+                    "NintendoSwitch:SwitchWake", "NintendoSwitch:Switch2Wireless",
+                }){
+                    const bool there = std::any_of(listed_programs.begin(), listed_programs.end(), [&](const HomeProgram& program){
+                        return program.id == id && !program.consoles.isEmpty();
+                    });
+                    if (!there){
+                        failed++;
+                        logger.log(std::string("UI test: no program is called ") + id + ", which has consoles of its own", COLOR_RED);
+                    }
+                }
+                //  The two games of the Switch 2 alone.
+                int switch2_games = 0;
+                for (const HomeGame& game : listed){
+                    if (game.name.endsWith(" Pokopia") || game.name == "Splatoon Raiders"){
+                        switch2_games += game.consoles == QStringList{"switch2"} ? 1 : 0;
+                    }
+                }
+                if (switch2_games != 2){
+                    failed++;
+                    logger.log("UI test: Pokopia and Splatoon Raiders are not games of the Switch 2 alone", COLOR_RED);
+                }
+                if (console_of_old_retro("Dreamcast games") != "dreamcast" || console_of_old_retro("PlayStation 3 games") != "gamecube" || console_of_old_retro("") != "gamecube"){
+                    failed++;
+                    logger.log("UI test: the old console \"retro\" does not become the console of its last game", COLOR_RED);
+                }
             }
             if (phone_ok != (int)PhoneGame::own_lists().size()){
                 failed++;
@@ -4873,6 +4928,8 @@ int check_old_settings(Logger& logger){
     check(program_name_now("Pokemon FRLG: AutoStory") == "Pokemon FRLG: Auto Story", "also behind the name of its game");
     check(program_name_now("Auto Story") == "Auto Story" && program_name_now("Egg Fetcher") == "Egg Fetcher", "other names stay as they are");
     check(program_name_now("PokemonFRLG:AutoStory") == "PokemonFRLG:AutoStory", "the name that its options are saved under stays as it is");
+    check(AIPlaysAll::list_name_now("Nintendo 3DS") == ThreeDS::LIST_NAME && AIPlaysAll::list_name_now("Dreamcast games") == "Dreamcast games", "the list of the 3DS is that of the 2DS and the 3DS");
+    check(program_name_now("Nintendo 3DS: AI Plays") == std::string(ThreeDS::LIST_NAME) + ": AI Plays", "also in front of the name of a program");
 
     logger.log(
         "Old settings test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",

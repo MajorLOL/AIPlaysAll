@@ -17,7 +17,7 @@
  *  (InputRedirectionClient-Qt, Snickerstream, Chokistream); no code of
  *  theirs is in it.
  *
- *  The console's list ("Nintendo 3DS") has two programs: one that starts the
+ *  The console's list ("Nintendo 2DS/3DS") has two programs: one that starts the
  *  stream and tests the buttons with HOME, and AI Plays, with the tools of
  *  ClaudePlays_AnyGame.h and a touch on the lower screen.
  *

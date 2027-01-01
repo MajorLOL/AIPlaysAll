@@ -58,6 +58,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
@@ -1218,10 +1219,20 @@ bool set_mobile_token(const QString& token, QString& error){
     return store.set(Assistant::Secret::MOBILE_TOKEN, token, error);
 }
 
+namespace{
+//  "error" in small letters. The phone asks "Allow USB debugging?" ("still authorizing": it was asked a moment ago).
+bool asks_permission(const QString& error){
+    return error.contains("unauthorized") || error.contains("still authorizing");
+}
+bool no_phone_found(const QString& error){
+    return error.contains("no devices") || error.contains("device not found") || (error.contains("not found") && error.contains("device"));
+}
+}
+
 //  The steps of what to do, one a line: the setup numbers them (the phone is on this computer's USB).
-QString mobile_advice(const QString& error){
+QString mobile_advice(const QString& error, bool plugged_in){
     const QString e = error.toLower();
-    if (e.contains("unauthorized")){
+    if (asks_permission(e)){
         return tr_ui("Unlock the phone and look at its screen.") + "\n"
              + tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.") + "\n"
              + tr_ui("No question on the phone? In the Developer options, tap 'Revoke USB debugging authorizations', then unplug the phone and plug it in again.") + "\n"
@@ -1231,7 +1242,16 @@ QString mobile_advice(const QString& error){
         return tr_ui("Unplug the other phones and tablets, and close Android emulators.") + "\n"
              + tr_ui("Press Test the connection again.");
     }
-    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
+    if (no_phone_found(e) && plugged_in){
+        //  The cable is fine: the phone keeps adb out.
+        return tr_ui("Unlock the phone and look at its screen.") + "\n"
+             + tr_ui("It asks 'Allow USB debugging?': tick 'Always allow from this computer' and tap Allow.") + "\n"
+             + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
+             + tr_ui("Is USB debugging greyed out on a Samsung? First turn off Auto Blocker in Settings > Security and privacy.") + "\n"
+             + tr_ui("Unplug the phone and plug it in again.") + "\n"
+             + tr_ui("Press Test the connection again.");
+    }
+    if (no_phone_found(e)){
         return tr_ui("Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).") + "\n"
              + tr_ui("Plug it straight into a USB port of the computer, not into a charger or the charging port of a dock: those only give power.") + "\n"
              + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
@@ -1254,15 +1274,15 @@ bool phone_refuses_touches(const QString& error){
 }
 
 //  What went wrong, in one line of plain words: adb's own talk ("$ADB_VENDOR_KEYS is not set ...") is left out.
-QString mobile_problem(const QString& error){
+QString mobile_problem(const QString& error, bool plugged_in){
     const QString e = error.toLower();
-    if (e.contains("unauthorized")){
+    if (asks_permission(e) || (no_phone_found(e) && plugged_in)){
         return tr_ui("the phone has not allowed this computer yet");
     }
     if (e.contains("more than one")){
         return tr_ui("more than one phone is plugged into this computer");
     }
-    if (e.contains("no devices") || e.contains("device not found") || (e.contains("not found") && e.contains("device"))){
+    if (no_phone_found(e)){
         return tr_ui("no phone is found on the USB of this computer");
     }
     if (e.contains("offline")){
@@ -1283,6 +1303,25 @@ QString mobile_problem(const QString& error){
     return error.trimmed();
 }
 
+QString phone_permission_advice(){
+    return tr_ui(
+        "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick "
+        "'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on."
+    );
+}
+QString phone_permission_text(const QString& error, bool plugged_in){
+    const QString e = error.toLower();
+    if (!asks_permission(e) && !no_phone_found(e) && !e.contains("device offline")){
+        return QString();
+    }
+    QString problem = mobile_problem(error, plugged_in);
+    problem[0] = problem[0].toUpper();
+    return problem + ".\n\n" + phone_permission_advice();
+}
+bool phone_waits_for_person(const QString& text){
+    return text.contains(phone_permission_advice());
+}
+
 //  The test of the setup for the address "usb": the agent of this computer is started (adb and scrcpy's
 //  server are downloaded the first time), then it is asked for the phone. No token typed: the one of that agent.
 bool check_usb_phone(const QString& token, QString& message){
@@ -1300,8 +1339,9 @@ bool check_usb_phone(const QString& token, QString& message){
     MobileInfo info;
     QString error;
     if (!agent.info(info, &error)){
-        message = tr_ui("No phone: %1.").arg(mobile_problem(error));
-        message += "\n" + mobile_advice(error);
+        const bool plugged_in = phone_plugged_in();
+        message = tr_ui("No phone: %1.").arg(mobile_problem(error, plugged_in));
+        message += "\n" + mobile_advice(error, plugged_in);
         return false;
     }
     QString phone = info.model.isEmpty() ? tr_ui("a phone") : info.model;

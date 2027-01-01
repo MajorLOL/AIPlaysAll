@@ -1,0 +1,344 @@
+/*  Story Ride
+ *
+ *  AIPlaysAll's own.
+ *
+ */
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/UnexpectedBattleException.h"
+#include "CommonTools/Async/InferenceRoutines.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.h"
+#include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_DialogDetector.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_NoMinimapDetector.h"
+#include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_OverworldDetector.h"
+#include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
+#include "PokemonSV_AutoStoryRun.h"
+#include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
+#include "PokemonSV_StoryRide.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonSV{
+
+
+namespace{
+
+const size_t BATTLES_PER_HEAL = 2;
+const size_t MAX_BATTLES = 20;
+const size_t MAX_DIALOGS = 5;
+
+MapPlace porto_marinada_pokecenter(){
+    return paldea_place(627, 2355);
+}
+
+//  The stick is let go as soon as a battle or a dialog begins. Otherwise it moves the cursor of the
+//  battle menu.
+void ride_ahead(VideoStream& stream, ProControllerContext& context, Milliseconds duration){
+    NoMinimapWatcher no_minimap(stream.logger(), COLOR_RED, Milliseconds(250));
+    context.wait_for_all_requests();
+    const int ret = run_until<ProControllerContext>(
+        stream, context,
+        [&](ProControllerContext& context){
+            pbf_move_left_joystick(context, {0, +1}, duration, 160ms);
+        },
+        {no_minimap}
+    );
+    if (ret != 0){
+        return;
+    }
+    stream.log("The minimap is gone. Waiting for a battle or a dialog.");
+    OverworldWatcher overworld(stream.logger(), COLOR_CYAN);
+    context.wait_for_all_requests();
+    wait_until(stream, context, std::chrono::seconds(60), {overworld});
+}
+
+void heal_on_the_way(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    try{
+        auto_heal_from_menu_or_overworld(info, stream, context, 0, true);
+    }catch (OperationFailedException& e){
+        stream.log("The lead could not be healed on the way. " + e.message(), COLOR_RED);
+        back_to_overworld_to_save(info, stream, context);
+    }
+}
+
+}
+
+
+void ride_by_map(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const std::vector<MapPlace>& route,
+    const std::function<void(const MapPlace& place)>& on_dialog
+){
+    PaldeaWalk ride(route, 0, MAP_RIDE_SPEED);
+    size_t battles = 0;
+    size_t dialogs = 0;
+    while (!ride.is_done()){
+        NormalBattleMenuWatcher battle(COLOR_BLUE);
+        AdvanceDialogWatcher dialog(COLOR_RED);
+        context.wait_for_all_requests();
+        int ret = 0;
+        try{
+            ret = run_until<ProControllerContext>(
+                stream, context,
+                [&](ProControllerContext& context){
+                    ride.go_on(
+                        info, stream, context,
+                        [&](ProControllerContext& context, Milliseconds duration){
+                            ride_ahead(stream, context, duration);
+                        }
+                    );
+                },
+                {battle, dialog}
+            );
+        }catch (UnexpectedBattleException&){}
+        context.wait_for(std::chrono::milliseconds(100));
+
+        switch (ret){
+        case 0:
+            battles++;
+            stream.log("A wild battle on the way, number " + std::to_string(battles) + ".");
+            run_wild_battle_press_A(stream, context, BattleStopCondition::STOP_OVERWORLD);
+            if (battles % BATTLES_PER_HEAL == 0){
+                heal_on_the_way(info, stream, context);
+            }
+            break;
+        case 1:{
+            dialogs++;
+            stream.log("A dialog on the way.");
+            mash_button_till_overworld(stream, context, BUTTON_A, 360);
+            const std::optional<MapPlace> place = locate_player(info, stream, context, {ride.expected(), 250});
+            if (on_dialog){
+                on_dialog(place ? *place : ride.expected());
+            }
+            break;
+        }
+        default:;
+        }
+        if (battles > MAX_BATTLES || dialogs > MAX_DIALOGS){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "ride_by_map(): Too many " + std::string(battles > MAX_BATTLES ? "battles" : "dialogs") + " on the way.",
+                stream
+            );
+        }
+    }
+}
+
+
+const std::vector<MapPlace>& route_from_cascarrafa_to_porto_marinada(){
+    static const std::vector<MapPlace> ROUTE{
+        paldea_place(1425, 2542),   //  The Pokemon Center.
+        paldea_place(1350, 2547),   //  Out of the town to the west. So far the old way went well too,
+        paldea_place(1225, 2555),
+        paldea_place(1100, 2563),
+        paldea_place( 975, 2568),   //  and to here. Straight on is the rock, at (745, 2587).
+        paldea_place( 885, 2540),   //  Around the hill in the north,
+        paldea_place( 838, 2490),   //  up where the desert goes over into the grass,
+        paldea_place( 815, 2450),   //  and along the road.
+        paldea_place( 752, 2388),
+        paldea_place( 700, 2362),
+        paldea_place( 655, 2352),   //  Next to the Pokemon Center. West and south of it are cliffs.
+    };
+    return ROUTE;
+}
+
+bool is_kofu_near(const MapPlace& place){
+    //  He stands between the desert and the Pokemon Center.
+    const MapPlace edge = paldea_place(950, 2510);
+    return place.x < edge.x && place.y > edge.y;
+}
+
+void ride_to_porto_marinada(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    bool seen_kofu = false;
+    const auto on_dialog = [&](const MapPlace& place){
+        if (is_kofu_near(place)){
+            stream.log("That was Kofu.", COLOR_BLUE);
+            seen_kofu = true;
+        }else{
+            stream.log("That was not Kofu yet.");
+        }
+    };
+    ride_by_map(info, stream, context, route_from_cascarrafa_to_porto_marinada(), on_dialog);
+    if (!seen_kofu){
+        //  To where the old way saw him, and back.
+        stream.log("No dialog with Kofu on the way. Looking for him east of the Pokecenter.", COLOR_ORANGE);
+        //  Two rides: one that ends where it starts is over at once.
+        const MapPlace last = route_from_cascarrafa_to_porto_marinada().back();
+        std::vector<MapPlace> search{last, paldea_place(745, 2355), paldea_place(800, 2485)};
+        ride_by_map(info, stream, context, search, on_dialog);
+        std::reverse(search.begin(), search.end());
+        ride_by_map(info, stream, context, search, on_dialog);
+    }
+    if (!seen_kofu){
+        //  Without him, the next step of the story fails for good.
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "ride_to_porto_marinada(): Kofu is not seen on the way.",
+            stream
+        );
+    }
+
+    const MapPlace pokecenter = porto_marinada_pokecenter();
+    if (!attempt_fly_to_overlapping_flypoint(info, stream, context)){
+        pbf_press_button(context, BUTTON_B, 160ms, 1000ms);
+        leave_phone_to_overworld(info, stream, context);
+        stream.log("Not close enough to the Pokecenter to fly to it.", COLOR_ORANGE);
+        ride_by_map(info, stream, context, {paldea_place(655, 2352), paldea_place(641, 2353)});
+        fly_to_pokecenter_at(info, stream, context, pokecenter, {paldea_place(641, 2353), 100}, false);
+    }
+    const std::optional<MapPlace> landed = locate_player(info, stream, context, {pokecenter, 200});
+    if (!landed || paldea_distance(*landed, pokecenter) > 40){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "ride_to_porto_marinada(): The player is not at the Pokecenter after the flight.",
+            stream
+        );
+    }
+}
+
+
+bool was_phone_call(VideoStream& stream, ProControllerContext& context){
+    const WallClock start = current_time();
+    while (current_time() - start < std::chrono::minutes(3)){
+        NormalBattleMenuWatcher battle(COLOR_BLUE);
+        AdvanceDialogWatcher dialog(COLOR_RED);
+        DialogBoxWatcher black_dialog(COLOR_BLACK, true, Milliseconds(250), DialogType::DIALOG_BLACK);
+        OverworldWatcher overworld(stream.logger(), COLOR_CYAN);
+        context.wait_for_all_requests();
+        int ret = wait_until(
+            stream, context, std::chrono::seconds(60),
+            {battle, dialog, black_dialog, overworld}
+        );
+        context.wait_for(std::chrono::milliseconds(100));
+        if (ret == 3){
+            //  Before the battle with a Titan, the overworld can be there for a moment too.
+            NormalBattleMenuWatcher battle_later(COLOR_BLUE);
+            DialogBoxWatcher dialog_later(COLOR_RED, true);
+            NoMinimapWatcher no_minimap(stream.logger(), COLOR_RED, Milliseconds(250));
+            ret = wait_until(
+                stream, context, std::chrono::seconds(3),
+                {battle_later, dialog_later, no_minimap}
+            );
+            if (ret < 0){
+                stream.log("The dialog was a phone call.");
+                return true;
+            }
+            if (ret > 0){
+                continue;
+            }
+        }
+        if (ret == 0){
+            return false;
+        }
+        if (ret < 0){
+            break;
+        }
+        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+    }
+    //  The caller looks for the battle, and says what is wrong if there is none.
+    return false;
+}
+
+
+namespace{
+
+class Test_RideToPortoMarinada : public UnitTest{
+public:
+    Test_RideToPortoMarinada() : UnitTest("PokemonSV::StoryRide - the ride to Porto Marinada") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::vector<MapPlace>& route = route_from_cascarrafa_to_porto_marinada();
+        if (paldea_distance(route.front(), closest_pokecenter(route.front())) > 1){
+            return "It does not start at a Pokecenter.";
+        }
+        const MapPlace porto = porto_marinada_pokecenter();
+        //  From there the map lets the player fly to it.
+        if (paldea_distance(route.back(), porto) > 30 || paldea_distance(porto, closest_pokecenter(porto)) > 1){
+            return "It does not end at the Pokecenter.";
+        }
+
+        //  In meters: hills, cliffs and the rock that stopped the old way, as circles.
+        struct Obstacle{
+            std::string name;
+            double x, z, radius;
+        };
+        const std::vector<Obstacle> OBSTACLES{
+            {"the hill in the north", 1000, 2440, 55},
+            {"the west end of the hill in the north", 905, 2455, 40},
+            {"the hill in the south", 1200, 2665, 75},
+            {"the end of the cliff", 772, 2525, 30},
+            {"the rock", 735, 2587, 20},
+            {"the cliff south of the Pokecenter", 640, 2371, 10},
+            {"the cliff at the sea", 660, 2490, 60},
+            {"the Titan", 670, 2674, 90},
+        };
+        for (size_t c = 1; c < route.size(); c++){
+            const double length = paldea_distance(route[c - 1], route[c]);
+            //  The map is looked at in between, but a long leg hides where the route leads.
+            if (length > 150){
+                return "Leg " + std::to_string(c) + " is too long.";
+            }
+            for (double part = 0; part <= 1; part += 0.02){
+                const MapPlace place{
+                    route[c - 1].x + part * (route[c].x - route[c - 1].x),
+                    route[c - 1].y + part * (route[c].y - route[c - 1].y)
+                };
+                for (const Obstacle& obstacle : OBSTACLES){
+                    if (paldea_distance(place, paldea_place(obstacle.x, obstacle.z)) < obstacle.radius){
+                        return "Leg " + std::to_string(c) + " leads through " + obstacle.name + ".";
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
+class Test_KofuOrArven : public UnitTest{
+public:
+    Test_KofuOrArven() : UnitTest("PokemonSV::StoryRide - Kofu or Arven") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        struct Case{
+            double x, z;
+            bool kofu;
+            std::string name;
+        };
+        const std::vector<Case> CASES{
+            {745, 2355, true, "where the old way saw Kofu"},
+            {800, 2485, true, "on the way to there"},
+            {655, 2352, true, "at the Pokecenter"},
+            {748, 2587, false, "at the rock"},
+            {670, 2674, false, "near the Titan"},
+            {1100, 2563, false, "in the desert"},
+            {1350, 2400, false, "in the north of the desert"},
+        };
+        for (const Case& c : CASES){
+            if (is_kofu_near(paldea_place(c.x, c.z)) != c.kofu){
+                return "Wrong " + c.name + ".";
+            }
+        }
+        return true;
+    }
+};
+
+}
+
+
+void add_tests_StoryRide(UnitTestDatabase& database){
+    database.add<Test_RideToPortoMarinada>();
+    database.add<Test_KofuOrArven>();
+}
+
+
+}
+}
+}

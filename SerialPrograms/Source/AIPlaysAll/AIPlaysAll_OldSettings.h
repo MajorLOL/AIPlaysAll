@@ -47,6 +47,11 @@ std::string settings_store(const char* application);
 //  ("Pokemon FRLG: AutoStory"). Any other name stays as it is.
 std::string program_name_now(const std::string& name);
 
+//  The same for the name of a game's list: "Nintendo 3DS" is "Nintendo 2DS/3DS"
+//  since 1 January 2027 (the two play the same games). program_name_now()
+//  knows it in front of a program's name ("Nintendo 3DS: AI Plays").
+std::string list_name_now(const std::string& name);
+
 
 
 }

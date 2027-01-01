@@ -1033,8 +1033,9 @@ public:
     //  ---- the test log: one zip with the debug report, the error pictures
     //  and videos of the run and the end of the log (AIPlaysAll_TestLog.h)
     //  Not made yet for this error (once per error and run).
+    //  Not when the phone waits for a person: there is nothing to look into.
     bool test_log_due(const QString& error) const{
-        return !error.isEmpty() && error != m_test_log_error;
+        return !error.isEmpty() && error != m_test_log_error && !phone_waits_for_person(error);
     }
     //  Makes it in the folder Debug and, when "show", Explorer shows it there.
     //  "since": the start of the run (ms since the epoch); 0: the start of the
@@ -1309,12 +1310,16 @@ public:
         m_resume_program = program;
         redraw();
     }
-    const QString& resume_game() const{
-        return m_resume_game;
+    //  What was open last, to go on with. Empty when it is not for the console
+    //  that is in use: a game of the PlayStation 3 is nothing to go on with on
+    //  a GameCube.
+    QString resume_game() const{
+        return resume_fits() ? m_resume_game : QString();
     }
-    const QString& resume_program() const{
-        return m_resume_program;
+    QString resume_program() const{
+        return resume_fits() ? m_resume_program : QString();
     }
+    bool resume_fits() const;
     virtual void set_state(bool busy, const QString& text) override{
         if (busy && !m_app_busy){
             //  A new run: its error gets a test log of its own, with the
@@ -2987,17 +2992,18 @@ bool console_wired_only(const QString& console){
         console == "psclassic" || console == "psdirect" || console == "xboxdirect" || console == "steam";
 }
 //  The consoles that take only a wireless board (a Switch Pro Controller over
-//  Bluetooth): the retro consoles, through a BlueRetro adapter, which takes a
-//  Bluetooth pad. The ESP32-S3 has no Bluetooth for a pad.
+//  Bluetooth): the PlayStation, the PlayStation 2, the GameCube, the Nintendo
+//  64 and the Dreamcast, through a BlueRetro adapter, which takes a Bluetooth
+//  pad. The ESP32-S3 has no Bluetooth for a pad.
 bool console_wireless_only(const QString& console){
-    return console == "retro";
+    return is_retro_console(console);
 }
 
 //  The pictures of those consoles (with the pictures of the consoles,
 //  further down).
 QPixmap ps3_picture();
 QPixmap xbox_picture();
-QPixmap retro_picture();
+QPixmap retro_picture(const QString& console);
 QPixmap xbox360_picture();
 QPixmap remote_picture(bool xbox);
 QPixmap iphone_picture();
@@ -3006,7 +3012,7 @@ QPixmap steam_picture();
 QPixmap direct_picture(bool xbox);
 QPixmap console_picture(const QString& console){
     return console == "xbox" ? xbox_picture()
-        : console == "retro" ? retro_picture()
+        : is_retro_console(console) ? retro_picture(console)
         : console == "xbox360" ? xbox360_picture()
         : console == "psremote" ? remote_picture(false)
         : console == "xboxremote" ? remote_picture(true)
@@ -3070,7 +3076,7 @@ const std::vector<const char*>& console_needs(const QString& console){
     };
     return console == "ps3" ? PS3
         : console == "xbox" ? XBOX
-        : console == "retro" ? RETRO
+        : is_retro_console(console) ? RETRO
         : console == "xbox360" ? XBOX360
         : console == "psremote" ? PS_REMOTE
         : console == "xboxremote" ? XBOX_REMOTE
@@ -3888,7 +3894,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         "Wireless, through a BlueRetro adapter. Experimental. Seven steps.", "NS1: Wireless Pro Controller",
         1, 3, 4, 5, 6, false
     };
-    if (console == "retro" && board != "esp32s3"){
+    if (is_retro_console(console) && board != "esp32s3"){
         return board == "esp32" ? ESP32_RETRO_SPEC : PICO_RETRO_SPEC;
     }
 
@@ -4697,7 +4703,7 @@ private:
         draw_picture(painter, linked, sw, a * m_link.value);
         draw_text(
             painter,
-            m_console == "retro" ? T("BlueRetro and your console")
+            is_retro_console(m_console) ? T("BlueRetro and your console")
                 : other ? console_display_name(m_console) : QString("Nintendo Switch"),
             CX_PICO, sw.bottom() + 4, ui_font(26, 500), white(0.6 * a), Qt::AlignHCenter
         );
@@ -5873,7 +5879,7 @@ private:
             for (int pass = 0; pass < 2; pass++){
                 for (size_t c = 0; c < programs.size(); c++){
                     const HomeProgram& program = programs[c];
-                    if (!shown(program.game)){
+                    if (!shown(program.game) || !program_is_for_console(program, m_games[(size_t)program.game], canvas.console_code())){
                         continue;
                     }
                     const bool in_name = program.name.contains(query, Qt::CaseInsensitive);
@@ -6132,7 +6138,8 @@ private:
             const QString fitted = QFontMetricsF(font).elidedText(shown, Qt::ElideRight, text_w);
             draw_text_cy(painter, fitted, text_x, box.bottom() - 45, font, white(a));
         }
-        const QString programs = game.programs == 1 ? tr_ui("1 program") : tr_ui("%1 programs").arg(game.programs);
+        const int count = programs_on_console(m_games, canvas.request().programs, index, canvas.console_code());
+        const QString programs = count == 1 ? tr_ui("1 program") : tr_ui("%1 programs").arg(count);
         draw_text_cy(painter, programs, text_x, box.bottom() - 19, ui_font(20, 500), white(0.55 * a));
 
         if (focus){
@@ -6200,6 +6207,8 @@ std::atomic<bool> g_window_on_screen{true};
 //  The test of the interface: the capture card that "is not connected"
 //  (LiveInput::missing_card()), as its made-up cards never come or go.
 QString g_test_missing_card;
+//  The phone that "does not let this computer in" (LiveInput::phone_missing()).
+bool g_test_no_phone = false;
 //  The board that "came loose" (ProgramsPage::board_away()).
 QString g_test_lost_board;
 //  And how far (ms) it is ahead of the clock, for a restart that waits.
@@ -6389,6 +6398,11 @@ public:
     //  The picture is that of a phone (a tall one: the page fits it in, it does not cut it).
     bool phone() const{
         return m_phone_mode;
+    }
+    //  And it gives no picture: it is not there, or it does not let this
+    //  computer in (yet). Also right while the window is not on the screen.
+    bool phone_missing() const{
+        return m_phone_mode && (m_synthetic ? g_test_no_phone : !live());
     }
     //  The console needs no capture card.
     bool no_card() const{
@@ -7575,8 +7589,14 @@ public:
         , m_test_probe(canvas.test_mode())
     {
         const SetupRequest& request = canvas.request();
+        //  Only the programs for the console that is in use, and the one that
+        //  was asked for. A game of another console (found in the list of all
+        //  commands) shows all of its programs.
+        const bool on_console = game_is_for_console(*m_game_info, canvas.console_code());
         for (const HomeProgram& program : request.programs){
-            if (program.game == game){
+            if (program.game == game && (
+                !on_console || program.name == picked || program_is_for_console(program, *m_game_info, canvas.console_code())
+            )){
                 m_programs.push_back(program);
             }
         }
@@ -8862,6 +8882,13 @@ protected:
             m_restart_at_msec = restart_clock() + CARD_BACK_WAIT_MS;
             m_restart_program = m_run_program;
         }
+        if (m_restart_at_msec == 0 && m_by_itself && m_input.phone_missing() && phone_waits_for_person(error)){
+            //  The same for a phone that does not let this computer in yet
+            //  (after a restart of the computer it asks again).
+            m_restart_on_phone = true;
+            m_restart_at_msec = restart_clock() + CARD_BACK_WAIT_MS;
+            m_restart_program = m_run_program;
+        }
         if (!error.isEmpty()){
             //  A card over the picture that stays until it is closed or the
             //  next start (a toast went by unread), with what to do.
@@ -8870,6 +8897,9 @@ protected:
             //  again by itself: nobody may be there, and a stream may be on).
             if (m_not_started){
                 //  It did not play: there is nothing to look into.
+            }else if (phone_waits_for_person(error)){
+                //  Nor here. (A message that waits for the test log goes without.)
+                Discord::story_stop_test_log(QString());
             }else if (canvas.test_log_due(error)){
                 save_test_log(canvas, error, m_restart_at_msec == 0);
             }else{
@@ -8881,7 +8911,7 @@ protected:
     //  The restart that waits is not done (the card was closed, another
     //  program was picked or started).
     void cancel_auto_restart(){
-        if (m_restart_at_msec != 0 && !m_restart_on_card){
+        if (m_restart_at_msec != 0 && !m_restart_on_card && !m_restart_on_phone){
             if (m_resume_card){
                 resume_cancelled();
             }else{
@@ -8890,6 +8920,7 @@ protected:
         }
         m_resume_card = false;
         m_restart_on_card = false;
+        m_restart_on_phone = false;
         m_restart_at_msec = 0;
         m_restart_program.clear();
         m_restart_why.clear();
@@ -8911,6 +8942,10 @@ protected:
             m_restart_at_msec = now + CARD_BACK_WAIT_MS;
             return;
         }
+        if (m_restart_on_phone && m_input.phone_missing()){
+            m_restart_at_msec = now + CARD_BACK_WAIT_MS;
+            return;
+        }
         if (m_restart_board_away){
             m_restart_at_msec = std::max(m_restart_at_msec, now + BOARD_BACK_WAIT_MS);
             return;
@@ -8923,6 +8958,15 @@ protected:
             m_restart_on_card = false;
             global_logger_tagged().log(
                 "Starting " + m_restart_program.toStdString() + " again by itself: the capture card of this installation is connected again.",
+                COLOR_BLUE
+            );
+            start(canvas, false);
+            return;
+        }
+        if (m_restart_on_phone){
+            m_restart_on_phone = false;
+            global_logger_tagged().log(
+                "Starting " + m_restart_program.toStdString() + " again by itself: the phone lets this computer in now.",
                 COLOR_BLUE
             );
             start(canvas, false);
@@ -10157,7 +10201,7 @@ protected:
     //  begins (the question stops short of it).
     double paint_game_badge(Canvas& canvas, QPainter& painter, double a){
         const HomeGame& game = *m_game_info;
-        const QString count = game.programs == 1 ? tr_ui("1 program") : tr_ui("%1 programs").arg((int)m_programs.size());
+        const QString count = m_programs.size() == 1 ? tr_ui("1 program") : tr_ui("%1 programs").arg((int)m_programs.size());
         const QFont name_font = ui_font(28, 700);
         const QFont count_font = ui_font(24, 500);
         //  Left of the buttons in the corner of a window of its own.
@@ -11753,6 +11797,9 @@ public:
         if (error.contains(missing_card_advice())){
             return missing_card_advice();
         }
+        if (phone_waits_for_person(error)){
+            return phone_permission_advice() + " " + T("Then press Start again.");
+        }
         const QString e = error.toLower();
         const QString no_buttons = no_buttons_advice(error);
         if (!no_buttons.isEmpty()){
@@ -11811,20 +11858,33 @@ public:
         return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.");
     }
 protected:
+    //  The phone did not let this computer in: the card asks to look at the
+    //  phone. Not an error, so nothing to copy or to report.
+    bool phone_card() const{
+        return !m_resume_card && phone_waits_for_person(m_error_card);
+    }
+    //  When it starts again by itself, for a card that waits for the phone.
+    QString phone_restart_text(qint64 left) const{
+        return m_input.phone_missing()
+            ? T("Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.")
+            : T("The phone is there. Starts by itself in %1 s. Close this message to prevent it.").arg(left);
+    }
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
         const QRectF card = m_video_rect.united(m_checks_rect);
         //  Blue for a start again after a crash or a restart of the computer
         //  (AIPlaysAll_Resume.h): nothing went wrong in the game.
-        const QColor edge = m_resume_card ? QColor(120, 190, 255) : ERROR_RED;
+        const bool phone = phone_card();
+        const QColor edge = m_resume_card || phone ? QColor(120, 190, 255) : ERROR_RED;
         panel(painter, card, 26, with_alpha(QColor(24, 24, 27), 0.97 * a), with_alpha(edge, 0.9 * a), 2.0);
         const double x = card.left() + 28;
         const double w = card.width() - 56;
         double y = card.top() + 26;
-        draw_text(painter, m_resume_card ? T("Going on where it was") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
+        draw_text(painter, m_resume_card ? T("Going on where it was") : phone ? T("Look at your phone") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
         y += 42;
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
-        const QString error = no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
+        const QString error = phone ? QString(m_error_card).remove(phone_permission_advice()).trimmed()
+            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
             ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
             : m_error_card.simplified().section(". ", 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
@@ -11841,7 +11901,8 @@ protected:
         if (m_restart_at_msec != 0){
             //  It starts again by itself (AIPlaysAll_AutoRestart.h).
             const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
-            const QString restart = m_restart_on_card && m_input.card_missing()
+            const QString restart = m_restart_on_phone ? phone_restart_text(left)
+                : m_restart_on_card && m_input.card_missing()
                 ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
                 : m_restart_board_away
                 ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
@@ -11857,6 +11918,7 @@ protected:
         const QString advice = m_resume_card
             ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
             : m_restart_on_card ? QString()     //  (What it waits for is said above.)
+            : m_restart_on_phone ? phone_permission_advice()
             : m_restart_at_msec != 0 && !board_lost_advice(m_error_card).isEmpty()
             ? board_lost_advice(m_error_card, true)
             : error_advice(m_error_card);
@@ -11882,6 +11944,10 @@ protected:
             y += line_height;
         }
         const double by = card.bottom() - 74;
+        if (phone){
+            draw_button(canvas, painter, "errcard:close", T("Close"), x - 4, by, ButtonKind::PRIMARY, a);
+            return;
+        }
         const QString copy = T("Copy for AI");
         const double copy_w = button_width(copy, ButtonKind::PRIMARY);
         draw_button(canvas, painter, "errcard:copy", copy, x - 4, by, ButtonKind::PRIMARY, a);
@@ -11972,6 +12038,8 @@ protected:
     //  that is back.
     static constexpr qint64 CARD_BACK_WAIT_MS = 10000;
     bool m_restart_on_card = false;
+    //  The same for the phone that does not let this computer in yet.
+    bool m_restart_on_phone = false;
     qint64 m_restart_at_msec = 0;
     QString m_restart_program;
     QString m_restart_why;
@@ -13084,15 +13152,13 @@ QPixmap wiiu_picture(){
     return cache;
 }
 
-//  The retro consoles (BlueRetro plays the console's own pad): the
-//  Nintendo 64's pad with its three grips at the back and a GameCube pad in
-//  front of it: the picture of the console "retro".
-QPixmap retro_picture(){
+//  The Nintendo 64's pad, with its three grips.
+QPixmap n64_picture(){
     static QPixmap cache;
     if (!cache.isNull()){
         return cache;
     }
-    constexpr int W = 600;
+    constexpr int W = 340;
     constexpr int H = 300;
     QImage image(W, H, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
@@ -13100,10 +13166,10 @@ QPixmap retro_picture(){
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(Qt::NoPen);
 
-    //  The two pads, nearer the top: the picture has no room over them.
-    p.translate(0, -112);
+    //  Nearer the top: the picture has no room over it.
+    p.translate(0, -102);
 
-    //  The Nintendo 64's pad: gray, a curved bar with three grips.
+    //  Gray, a curved bar with three grips.
     const QPainterPath n64 = pad_outline(170, QPointF(170, 124), {
         {QPointF(110, 122), QPointF(52, 120), QPointF(32, 146)},
         {QPointF(16, 166), QPointF(18, 194), QPointF(28, 214)},
@@ -13123,8 +13189,27 @@ QPixmap retro_picture(){
     pad_button(p, QPointF(238, 198), 12, QColor(48, 156, 80));
     pad_button(p, QPointF(260, 224), 12, QColor(52, 92, 200));
     pad_four(p, QPointF(290, 170), 13, 7, QColor(236, 196, 44));
+    p.end();
+    cache = QPixmap::fromImage(image);
+    return cache;
+}
 
-    //  The GameCube pad, in front: indigo, round grips.
+//  The GameCube's pad.
+QPixmap gamecube_picture(){
+    static QPixmap cache;
+    if (!cache.isNull()){
+        return cache;
+    }
+    constexpr int W = 360;
+    constexpr int H = 226;
+    QImage image(W, H, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.translate(-250, -188);
+
+    //  Indigo, round grips.
     const QPainterPath cube = pad_outline(430, QPointF(430, 214), {
         {QPointF(390, 210), QPointF(318, 206), QPointF(294, 226)},
         {QPointF(268, 248), QPointF(262, 290), QPointF(272, 332)},
@@ -13167,6 +13252,54 @@ QPixmap retro_picture(){
     p.end();
     cache = QPixmap::fromImage(image);
     return cache;
+}
+
+//  The Dreamcast's pad: white, the window of the VMU in the middle.
+QPixmap dreamcast_picture(){
+    static QPixmap cache;
+    if (!cache.isNull()){
+        return cache;
+    }
+    constexpr int W = 400;
+    constexpr int H = 300;
+    QImage image(W, H, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+
+    const QPainterPath body = pad_outline(200, QPointF(200, 22), {
+        {QPointF(140, 22), QPointF(80, 26), QPointF(50, 62)},
+        {QPointF(16, 104), QPointF(18, 190), QPointF(38, 238)},
+        {QPointF(54, 276), QPointF(96, 274), QPointF(112, 240)},
+        {QPointF(126, 214), QPointF(150, 206), QPointF(200, 206)},
+    });
+    pad_body(p, body, QColor(236, 237, 241), QColor(160, 162, 172), QColor(248, 248, 250));
+    //  The window of the VMU, START under it.
+    pad_screen(p, QRectF(156, 50, 88, 66), QRectF(164, 58, 72, 50), QColor(150, 166, 150), QColor(112, 130, 114), 6);
+    p.setBrush(QColor(232, 130, 40));
+    p.drawPolygon(QPolygonF({QPointF(188, 180), QPointF(212, 180), QPointF(200, 160)}));
+    //  The stick over the d-pad on the left, the four buttons on the right.
+    pad_stick(p, QPointF(92, 92), 30, QColor(120, 122, 132), QColor(206, 208, 216));
+    pad_cross(p, QPointF(92, 164), 24, 15, QColor(70, 72, 82));
+    pad_button(p, QPointF(308, 156), 15, QColor(214, 60, 56));
+    pad_button(p, QPointF(338, 124), 15, QColor(52, 96, 204));
+    pad_button(p, QPointF(278, 124), 15, QColor(236, 190, 48));
+    pad_button(p, QPointF(308, 92), 15, QColor(52, 160, 90));
+    p.end();
+    cache = QPixmap::fromImage(image);
+    return cache;
+}
+
+//  The consoles of BlueRetro, which plays the console's own pad: that pad. The
+//  PlayStation's is the one of the PlayStation Classic; the PlayStation 2's has
+//  the shape of the PlayStation 3's.
+QPixmap retro_picture(const QString& console){
+    return console == "n64" ? n64_picture()
+        : console == "dreamcast" ? dreamcast_picture()
+        : console == "ps1" ? psclassic_picture()
+        : console == "ps2" ? ps3_picture()
+        : gamecube_picture();
 }
 
 //  A screen with a stream on it, and the pad of the console in front of it:
@@ -13453,6 +13586,8 @@ struct ConsoleInfo{
 //  picture yet gets the small tile, so it only has to be moved up in this list
 //  and given a picture in ConsolePage::paint_tile().
 constexpr ConsoleInfo CONSOLES[] = {
+    //  The three that are really used come first. The others are in the order
+    //  of their makers.
     {"switch",      "Nintendo Switch",      "Switch 1 and the OLED model",          true},
     {"switch2",     "Nintendo Switch 2",    "International and Japan-only models",  true},
     //  An Android phone, into this computer's USB: no board, no capture card,
@@ -13460,61 +13595,66 @@ constexpr ConsoleInfo CONSOLES[] = {
     //  "usb").
     //  Experimental: not tried with a real phone on a computer yet.
     {"mobile",      "Android phone",        "Straight into this computer over USB", true, true},
-    //  The ESP32-S3 as the Switch's wired controller (a HORIPAD S): a plain
-    //  USB gamepad, which the PlayStation 3 takes. Experimental: not tried
-    //  on a PlayStation 3 yet.
-    {"ps3",         "PlayStation 3",        "Through an ESP32-S3, wired",           true},
-    //  The same board, plugged into a Raspberry Pi Pico with OGX-Mini (MIT),
-    //  which takes it as a Switch pad and plays an original Xbox controller.
-    //  Experimental: not tried on an Xbox yet.
-    {"xbox",        "Original Xbox",        "ESP32-S3 and a Pico with OGX-Mini",    true},
-    //  PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast: a
-    //  wireless board (a Switch Pro Controller over Bluetooth) to a BlueRetro
-    //  adapter (Apache-2.0, an ESP32 in the console's controller port), which
-    //  plays the console's own pad. One console here: the board and the steps
-    //  are the same for all of them; each has a list of games of its own.
-    //  Experimental: not tried with BlueRetro yet.
-    {"retro",       "Retro consoles",       "Through BlueRetro: PS1, PS2, GameCube, N64, Dreamcast", true},
-    //  The ESP32-S3 through a Pico with OGX-Mini in its XInput mode: only an
-    //  OGX-Mini-2026 answers the check of an unmodified Xbox 360 (the older
-    //  OGX-Mini needs UsbdSecPatch). Experimental.
-    {"xbox360",     "Xbox 360",             "Through a Pico with OGX-Mini-2026", true},
-    //  Remote Play: the ESP32-S3 as a USB gamepad of the computer, which the
-    //  Remote Play client passes on (the consoles themselves take only pads
-    //  that pass their check). Experimental.
-    {"psremote",    "PS4 and PS5",          "Remote Play on the computer",  true},
-    {"xboxremote",  "Xbox One and Series",  "Remote Play, through a Pico with OGX-Mini", true},
-    //  The ESP32-S3 as a keyboard, with Full Keyboard Access. Experimental.
-    {"iphone",      "iPhone",               "As a keyboard, with Full Keyboard Access", true},
-    //  The ESP32-S3 through a Pico with OGX-Mini in its PlayStation Classic
-    //  mode. Experimental.
-    {"psclassic",   "PlayStation Classic",  "Through a Pico with OGX-Mini", true},
     //  A Raspberry Pi that the Wii U takes as its GamePad (Vanilla, GPL-2.0,
     //  with the bridge of WiiU/vanilla-bridge): no board and no capture card,
     //  the picture is the GamePad's screen. Experimental: not tried on a Wii
     //  U yet.
     {"wiiu",        "Nintendo Wii U",       "A Raspberry Pi as its GamePad",        true},
-    //  The PlayStation 4 and 5 and the Xbox One and Series once more, straight
-    //  into the console through a bought Brook Wingman (faster than Remote
-    //  Play: no network, no stream). Experimental: not tried yet.
-    {"psdirect",    "PS4 and PS5, direct",  "Through a bought Brook Wingman XE or P5",    true},
-    {"xboxdirect",  "Xbox One and Series, direct", "Through a bought Brook Wingman XB 3", true},
-    //  A Steam Deck or a PC with Steam: the wired board as its USB gamepad.
-    //  Experimental: not tried yet.
-    {"steam",       "Steam Deck and PC",    "The wired board as a gamepad for Steam", true},
-    //  A PlayStation Vita with vita-agent-bridge (MIT, a separate project):
-    //  no board and no capture card, its buttons, touches and pictures go
-    //  over the network. Experimental: not tried on a Vita yet.
-    {"vita",        "PlayStation Vita",     "Over Wi-Fi, with vita-agent-bridge",   true},
-    //  A Nintendo 3DS with Luma3DS (InputRedirection, for the buttons) and
-    //  NTR-HR (GPL-2.0, a separate project, for the picture): no board and no
-    //  capture card. Experimental: not tried on a 3DS yet.
-    {"3ds",         "Nintendo 3DS",         "Over Wi-Fi, with Luma3DS and NTR-HR",  true},
+    //  GameCube, Nintendo 64, PlayStation, PlayStation 2 and Dreamcast: a
+    //  wireless board (a Switch Pro Controller over Bluetooth) to a BlueRetro
+    //  adapter (Apache-2.0, an ESP32 in the console's controller port), which
+    //  plays the console's own pad. The board and the steps are the same for
+    //  the five (is_retro_console()); each has its own list of games. They
+    //  were one console, "retro", until 1 January 2027.
+    //  Experimental: not tried with BlueRetro yet.
+    {"gamecube",    "Nintendo GameCube",    "Through a BlueRetro adapter",          true},
+    {"n64",         "Nintendo 64",          "Through a BlueRetro adapter",          true},
+    //  A Nintendo 3DS or 2DS with Luma3DS (InputRedirection, for the buttons)
+    //  and NTR-HR (GPL-2.0, a separate project, for the picture): no board and
+    //  no capture card. Experimental: not tried on a 3DS yet.
+    {"3ds",         "Nintendo 2DS/3DS",     "Over Wi-Fi, with Luma3DS and NTR-HR",  true},
     //  The games of a Game Boy, a Game Boy Color and a Game Boy Advance in the
     //  emulator that is built into the program (AIPlaysAll_MgbaBuiltIn.h): no
     //  console, no board and no capture card, only the user's own game file
     //  (ClaudePlays_EasyStart.h). The games come right after it. Experimental.
     {"mgba",        "Game Boy",             "On this computer, with your own game file", true},
+    {"ps1",         "PlayStation",          "Through a BlueRetro adapter",          true},
+    {"ps2",         "PlayStation 2",        "Through a BlueRetro adapter",          true},
+    //  The ESP32-S3 as the Switch's wired controller (a HORIPAD S): a plain
+    //  USB gamepad, which the PlayStation 3 takes. Experimental: not tried
+    //  on a PlayStation 3 yet.
+    {"ps3",         "PlayStation 3",        "Through an ESP32-S3, wired",           true},
+    //  Remote Play: the ESP32-S3 as a USB gamepad of the computer, which the
+    //  Remote Play client passes on (the consoles themselves take only pads
+    //  that pass their check). Experimental. "psdirect" is the same console,
+    //  straight through a bought Brook Wingman (faster than Remote Play: no
+    //  network, no stream). Experimental: not tried yet.
+    {"psremote",    "PS4 and PS5",          "Remote Play on the computer",  true},
+    {"psdirect",    "PS4 and PS5, direct",  "Through a bought Brook Wingman XE or P5",    true},
+    //  The ESP32-S3 through a Pico with OGX-Mini in its PlayStation Classic
+    //  mode. Experimental.
+    {"psclassic",   "PlayStation Classic",  "Through a Pico with OGX-Mini", true},
+    //  A PlayStation Vita with vita-agent-bridge (MIT, a separate project):
+    //  no board and no capture card, its buttons, touches and pictures go
+    //  over the network. Experimental: not tried on a Vita yet.
+    {"vita",        "PlayStation Vita",     "Over Wi-Fi, with vita-agent-bridge",   true},
+    //  The ESP32-S3, plugged into a Raspberry Pi Pico with OGX-Mini (MIT),
+    //  which takes it as a Switch pad and plays an original Xbox controller.
+    //  Experimental: not tried on an Xbox yet.
+    {"xbox",        "Original Xbox",        "ESP32-S3 and a Pico with OGX-Mini",    true},
+    //  The ESP32-S3 through a Pico with OGX-Mini in its XInput mode: only an
+    //  OGX-Mini-2026 answers the check of an unmodified Xbox 360 (the older
+    //  OGX-Mini needs UsbdSecPatch). Experimental.
+    {"xbox360",     "Xbox 360",             "Through a Pico with OGX-Mini-2026", true},
+    //  The same two ways as the PlayStation 4 and 5.
+    {"xboxremote",  "Xbox One and Series",  "Remote Play, through a Pico with OGX-Mini", true},
+    {"xboxdirect",  "Xbox One and Series, direct", "Through a bought Brook Wingman XB 3", true},
+    {"dreamcast",   "Dreamcast",            "Through a BlueRetro adapter",          true},
+    //  A Steam Deck or a PC with Steam: the wired board as its USB gamepad.
+    //  Experimental: not tried yet.
+    {"steam",       "Steam Deck and PC",    "The wired board as a gamepad for Steam", true},
+    //  The ESP32-S3 as a keyboard, with Full Keyboard Access. Experimental.
+    {"iphone",      "iPhone",               "As a keyboard, with Full Keyboard Access", true},
 };
 constexpr int CONSOLE_COUNT = (int)(sizeof(CONSOLES) / sizeof(CONSOLES[0]));
 
@@ -13523,6 +13663,11 @@ QString console_display_name(const QString& code){
         if (code == CONSOLES[c].code){
             return CONSOLES[c].name;
         }
+    }
+    //  An installation that has not been opened since the five of BlueRetro
+    //  became consoles of their own (split_retro_consoles()).
+    if (code == "retro"){
+        return "BlueRetro";
     }
     return code;
 }
@@ -13565,14 +13710,15 @@ public:
         const double sub_y = 250 + heading_height(heading, 80, 1500) + 26;
         draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 34, 1500);
 
-        const double top = sub_y + sub_height(sub, 34, 1500) + 36;
+        const double top = sub_y + sub_height(sub, 34, 1500) + (large_rows() > 3 ? 24 : 36);
+        m_room = 938 - top;
         for (int c = 0; c < CONSOLE_COUNT; c++){
-            const double begin = in.bar + 0.07 * c;
+            const double begin = in.bar + 0.05 * c;
             paint_tile(canvas, painter, c, tile_rect(c, top), eo(prog(t, begin, begin + 0.6)));
         }
         //  Over the consoles that are not supported yet.
         if (supported_count() < CONSOLE_COUNT){
-            const double begin = in.bar + 0.07 * supported_count();
+            const double begin = in.bar + 0.05 * supported_count();
             const double reveal = eo(prog(t, begin, begin + 0.6));
             const double y = top + large_block() + 24;
             draw_text_cy(painter, T("Coming soon"), 144, y + 14, ui_font(24, 600), white(0.68 * reveal));
@@ -13676,6 +13822,9 @@ private:
     static constexpr double SIX_COLUMN_HEIGHT = 164;
     static constexpr double THREE_ROW_HEIGHT = 150;
     static constexpr double ROW_GAP = 20;
+    //  Four rows: as high as they can be above the buttons ("m_room").
+    static constexpr double FOUR_ROW_GAP = 12;
+    double m_room = 484;
     static constexpr int SMALL_COLUMNS = 5;
     bool m_again = false;                   //  chosen again, from the games
 
@@ -13701,14 +13850,18 @@ private:
         const int columns = std::max(1, large_columns());
         return (supported_count() + columns - 1) / columns;
     }
-    static double large_height(){
+    static double row_gap(){
+        return large_rows() > 3 ? FOUR_ROW_GAP : ROW_GAP;
+    }
+    double large_height() const{
         //  Six to a row: narrower still, so the text gets a line more.
-        return large_rows() > 2 ? THREE_ROW_HEIGHT
+        return large_rows() > 3 ? std::min(THREE_ROW_HEIGHT, (m_room - (large_rows() - 1) * row_gap()) / large_rows())
+            : large_rows() > 2 ? THREE_ROW_HEIGHT
             : large_rows() > 1 ? (large_columns() >= 6 ? SIX_COLUMN_HEIGHT : TWO_ROW_HEIGHT) : BIG_HEIGHT;
     }
     //  The height of all the large tiles together.
-    static double large_block(){
-        return large_rows() * large_height() + (large_rows() - 1) * ROW_GAP;
+    double large_block() const{
+        return large_rows() * large_height() + (large_rows() - 1) * row_gap();
     }
     //  The next console after "from" in this direction that can be picked, or -1.
     static int next_enabled(int from, int direction){
@@ -13732,17 +13885,17 @@ private:
 
     //  The supported consoles are large tiles side by side; under them, after
     //  a line of text, the others in rows of small tiles.
-    static QRectF tile_rect(int index, double top){
+    QRectF tile_rect(int index, double top) const{
         constexpr double LEFT = 140;
         constexpr double RIGHT = 1780;
         const int large = supported_count();
         if (index < large){
-            constexpr double GAP = 40;
+            const double GAP = large_rows() > 3 ? 20 : 40;
             const int columns = large_columns();
             const double width = (RIGHT - LEFT - GAP * (columns - 1)) / columns;
             return QRectF(
                 LEFT + (width + GAP) * (index % columns),
-                top + (large_height() + ROW_GAP) * (index / columns),
+                top + (large_height() + row_gap()) * (index / columns),
                 width, large_height()
             );
         }
@@ -13797,6 +13950,7 @@ private:
         const bool narrowest = large_columns() >= 5;
         const bool tightest = large_columns() >= 6;
         const bool low = large_rows() > 1;
+        const bool lowest = large_rows() > 3;
         const QString code = QString::fromLatin1(info.code);
         const QPixmap picture =
             code == "switch" ? plain_picture("switch")
@@ -13810,8 +13964,8 @@ private:
             : console_is_other(code) ? console_picture(code)
             : phone_picture();
         const QRectF room(
-            box.left() + (tightest ? 10 : narrowest ? 14 : narrower ? 18 : narrow ? 26 : 36), box.top() + (low ? 22 : 30),
-            tightest ? 64 : narrowest ? 92 : narrower ? 120 : low ? 150 : narrow ? 200 : 360, box.height() - (low ? 44 : 60)
+            box.left() + (tightest ? 10 : narrowest ? 14 : narrower ? 18 : narrow ? 26 : 36), box.top() + (lowest ? 14 : low ? 22 : 30),
+            tightest ? 64 : narrowest ? 92 : narrower ? 120 : low ? 150 : narrow ? 200 : 360, box.height() - (lowest ? 28 : low ? 44 : 60)
         );
         if (!picture.isNull()){
             const double scale = std::min(room.width() / picture.width(), room.height() / picture.height());
@@ -13821,22 +13975,29 @@ private:
         }
         const double text_x = room.right() + (tightest ? 10 : narrowest ? 12 : narrower ? 16 : narrow ? 22 : 36);
         const double text_w = box.right() - (tightest ? 12 : narrowest ? 16 : narrower ? 20 : 28) - text_x;
-        const double name_px = tightest ? 21 : narrowest ? 23 : narrower ? 25 : narrow ? 28 : 36;
-        const double note_px = tightest ? 16 : narrowest ? 17 : narrower ? 19 : narrow ? 21 : 23;
+        const double name_px = lowest ? 19 : tightest ? 21 : narrowest ? 23 : narrower ? 25 : narrow ? 28 : 36;
+        const double note_px = lowest ? 15 : tightest ? 16 : narrowest ? 17 : narrower ? 19 : narrow ? 21 : 23;
         const QFont name_font = ui_font(name_px, 600);
         const QStringList name_lines = wrap_text(name_font, QString::fromLatin1(info.name), text_w);
         const double name_line = name_px * 1.22;
         const QString note = T(info.note);
         const QFont note_font = ui_font(note_px, 500);
-        const QStringList note_lines = wrap_text(note_font, note, text_w);
-        const double note_line = note_px * 1.35;
-        const double block = (double)name_lines.size() * name_line + 14 + (double)note_lines.size() * note_line;
+        QStringList note_lines = wrap_text(note_font, note, text_w);
+        const double note_line = note_px * (lowest ? 1.25 : 1.35);
+        const double space = lowest ? 5 : 14;
+        //  Four rows are low: the note ends with "..." where it has no room.
+        const int fit = std::max(1, (int)((box.height() - 12 - space - (double)name_lines.size() * name_line) / note_line));
+        if (note_lines.size() > fit){
+            note_lines[fit - 1] = QFontMetricsF(note_font).elidedText(note_lines[fit - 1] + " " + note_lines[fit], Qt::ElideRight, text_w);
+            note_lines = note_lines.mid(0, fit);
+        }
+        const double block = (double)name_lines.size() * name_line + space + (double)note_lines.size() * note_line;
         double y = box.center().y() - block / 2.0;
         for (const QString& line : name_lines){
             draw_text(painter, line, text_x, y, name_font, white(a));
             y += name_line;
         }
-        y += 14;
+        y += space;
         for (const QString& line : note_lines){
             draw_text(painter, line, text_x, y, note_font, white(0.55 * a));
             y += note_line;
@@ -13844,7 +14005,7 @@ private:
         if (selected){
             //  Narrow tiles have the text up to the right edge: the mark goes
             //  at the top left, over the empty corner of the picture.
-            const QRectF badge = narrow ? QRectF(box.left() + 16, box.top() + 16, 40, 40) : QRectF(box.right() - 24 - 40, box.top() + 22, 40, 40);
+            const QRectF badge = lowest ? QRectF(box.left() + 8, box.top() + 8, 32, 32) : narrow ? QRectF(box.left() + 16, box.top() + 16, 40, 40) : QRectF(box.right() - 24 - 40, box.top() + 22, 40, 40);
             painter.setPen(Qt::NoPen);
             painter.setBrush(with_alpha(ORANGE, a));
             painter.drawEllipse(badge);
@@ -14782,7 +14943,7 @@ public:
             ChipKind state_kind = busy ? ChipKind::ORANGE_FILL : ChipKind::RING;
             if (!busy && !canvas.app_error().isEmpty()){
                 //  It stopped with an error: that, instead of "Ready".
-                text = QFontMetricsF(ui_font(21, 600)).elidedText(
+                text = phone_waits_for_person(canvas.app_error()) ? T("Look at your phone") : QFontMetricsF(ui_font(21, 600)).elidedText(
                     T("Stopped with an error: %1").arg(canvas.app_error()), Qt::ElideRight, 760
                 );
                 state_kind = ChipKind::ORANGE_RING;
@@ -15630,7 +15791,7 @@ const std::vector<OtherRoute>& other_routes(){
         {
             "TAStm32",
             "A board that plays a recorded input file into a retro console, frame by frame, over its own wired controller port. It replays; it does not take live commands from AIPlaysAll yet.",
-            "Retro consoles: the tile Retro consoles, through BlueRetro.",
+            "PlayStation 1 and 2, GameCube, Nintendo 64, Dreamcast: the tile of that console, through BlueRetro.",
         },
         {
             "Xbox Adaptive Controller",
@@ -15640,7 +15801,7 @@ const std::vector<OtherRoute>& other_routes(){
         {
             "Joypad OS",
             "Open firmware for a wired adapter in a retro console's controller port: quicker than Bluetooth. AIPlaysAll has no firmware for it yet.",
-            "Retro consoles: the tile Retro consoles, through BlueRetro.",
+            "PlayStation 1 and 2, GameCube, Nintendo 64, Dreamcast: the tile of that console, through BlueRetro.",
         },
     };
     return ROUTES;
@@ -19705,6 +19866,16 @@ std::vector<HomeGame> test_games(bool many = false){
     return games;
 }
 
+//  The tile of a console on the page of the consoles, by its code.
+QString console_tile_of(const char* code){
+    for (int c = 0; c < CONSOLE_COUNT; c++){
+        if (QLatin1String(CONSOLES[c].code) == QLatin1String(code)){
+            return "console:" + QString::number(c);
+        }
+    }
+    return QString();
+}
+
 //  The same games with their consoles (the games of the Switch are for the two
 //  Switches), and Pokemon GO as the last one: the game of the phone.
 std::vector<HomeGame> test_games_with_consoles(){
@@ -19722,13 +19893,13 @@ std::vector<HomeGame> test_games_with_consoles(){
     xbox.programs = 1;
     xbox.consoles = QStringList{"xbox"};
     games.push_back(xbox);
-    HomeGame retro;
-    retro.name = "GameCube games";
-    retro.programs = 1;
-    retro.consoles = QStringList{"retro"};
-    games.push_back(retro);
     for (const auto& other : {
-        std::pair<const char*, const char*>{"Xbox 360 games", "xbox360"},
+        std::pair<const char*, const char*>{"PlayStation games", "ps1"},
+        {"PlayStation 2 games", "ps2"},
+        {"GameCube games", "gamecube"},
+        {"Nintendo 64 games", "n64"},
+        {"Dreamcast games", "dreamcast"},
+        {"Xbox 360 games", "xbox360"},
         {"PS4 and PS5 games", "psremote"},
         {"Xbox One and Series games", "xboxremote"},
         {"iPhone apps", "iphone"},
@@ -20603,6 +20774,48 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
             "Start in the setup ends it with that program (" + canvas.result().game + ", " + canvas.result().program + ")");
     }
 
+    //  ---- the games of a console: only its own, also in "Go on where you were"
+    if (full){
+        struct OwnGames{
+            const char* code;
+            const char* game;
+            const char* other;
+        };
+        for (const OwnGames& test : {
+            OwnGames{"gamecube", "GameCube games", "PlayStation games"}, OwnGames{"ps1", "PlayStation games", "PlayStation 2 games"},
+            OwnGames{"ps2", "PlayStation 2 games", "PlayStation games"}, OwnGames{"n64", "Nintendo 64 games", "Dreamcast games"},
+            OwnGames{"dreamcast", "Dreamcast games", "Nintendo 64 games"},
+        }){
+            const QString code = QString::fromLatin1(test.code);
+            const QString own = QString::fromLatin1(test.game);
+            const QString other = QString::fromLatin1(test.other);
+            SetupRequest request = given;
+            request.console_code = code;
+            Canvas canvas(request, true);
+            canvas.set_new_look(true);
+            canvas.resize(1920, 1080);
+            canvas.set_scan([]{ return HardwareState(); });
+            canvas.start(nullptr);
+            canvas.show();
+            canvas.set_resume("PlayStation 3 games", "Auto play");
+            canvas.wait(1.0);
+            canvas.go_room("games");
+            canvas.wait(1.2);
+            checker.check(canvas.resume_game().isEmpty(), name + ": " + code + " does not go on with a game of the PlayStation 3: " + canvas.resume_game());
+            bool has_own = false;
+            bool has_other = false;
+            for (const HomeGame& game : request.games){
+                has_own = has_own || (game.name == own && game_is_for_console(game, code));
+                has_other = has_other || (game.name == other && game_is_for_console(game, code));
+            }
+            checker.check(has_own && !has_other, name + ": " + code + " has " + own + ", and not " + other);
+            canvas.set_resume(own, "Auto play");
+            canvas.wait(0.5);
+            checker.check(canvas.resume_game() == own, name + ": " + code + " goes on with its own game: " + canvas.resume_game());
+            shot(canvas, "-27-games-" + code);
+        }
+    }
+
     //  ---- the window of one console
     Canvas* screen = nullptr;
     QPointer<QWidget> content;
@@ -20864,6 +21077,159 @@ void test_other_consoles(Checker& checker, const QString& folder, const SetupReq
     checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
 }
 
+//  The phone does not let this computer in (after a restart of the computer it
+//  asks for permission again): the page says to look at the phone, without an
+//  error and a test log. What started by itself goes on when the phone is there.
+void test_phone_permission(Checker& checker, const QString& folder, const SetupRequest& given, bool new_look){
+    const QString name = new_look ? "phone-permission" : "setup-64j-phone-permission";
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    int started = 0;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        screen->host(label, game, screen->request().games[(size_t)game].name, program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = [&]{ started++; };
+    actions.stop_program = []{};
+    TestLog log;
+    SetupRequest request = given;
+    request.console_code = "mobile";
+    request.log_poll = log.source();
+    int go = -1;
+    for (size_t c = 0; c < request.games.size(); c++){
+        const QStringList& consoles = request.games[c].consoles;
+        if (consoles.contains("mobile") && request.games[c].name.contains("GO")){
+            go = (int)c;
+        }
+    }
+    checker.check(go >= 0, "Pokemon GO is one of the games");
+    if (go < 0){
+        return;
+    }
+    const QString before = current_language_code();
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(new_look);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.pick_program(go, "Auto play");
+    canvas.wait(2.0);
+    checker.check(canvas.page_name() == "programs" && canvas.page_state().contains(";source=phone;"), "the page of the phone: " + canvas.page_name() + " " + canvas.page_state());
+
+    //  As the main window gives it: on one line.
+    const auto asks = []{
+        return phone_permission_text("adb: adb.exe: no devices/emulators found", true).simplified();
+    };
+    const auto runs_and_fails = [&](const QString& error){
+        canvas.wait(1.0);
+        canvas.set_state(true, "Running Auto play 0:01");
+        canvas.wait(0.3);
+        log.add(2, "[Program]: UserSetupError: " + error);
+        log.add(2, "[Program]: Program stopped with an exception!");
+        canvas.wait(0.3);
+        canvas.set_error(error);
+        canvas.set_state(false, "Ready");
+        canvas.wait(0.6);
+        canvas.set_error(QString());
+    };
+    //  Started by a person, who is told. It waits for nothing.
+    g_test_no_phone = true;
+    canvas.click("start");
+    runs_and_fails(asks());
+    checker.check(started == 1 && canvas.has_hit("errcard:close"), "the card about the phone is there");
+    checker.check(!canvas.has_hit("errcard:copy") && !canvas.has_hit("errcard:report"), "there is nothing to copy or to report");
+    checker.check(canvas.last_test_log().isEmpty(), "and no test log is made: " + canvas.last_test_log());
+    for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
+        //  (The card keeps the text in the language of the moment it stopped.)
+        canvas.click("errcard:close");
+        preview_language(code);
+        canvas.click("start");
+        runs_and_fails(asks());
+        Ink ink;
+        g_ink = &ink;
+        canvas.picture();
+        g_ink = nullptr;
+        QString words;
+        for (const Ink::Item& item : ink.items){
+            words += item.words;
+        }
+        words.remove(' ');
+        checker.check(ink.over.isEmpty(), QString("the card about the phone in ") + code + ": texts over each other: " + ink.over.join("; "));
+        checker.check(!new_look || !(words.contains("adb") || words.contains("exception") || words.contains("UserSetupError")),
+            QString("what happens says nothing of an error in ") + code + ": " + words);
+        checker.check(
+            new_look ? words.contains(phone_permission_advice().remove(' ')) && words.contains(T("Look at your phone").remove(' ')) : canvas.page_state().contains(";card=whole;"),
+            QString("the card about the phone says all that has to be done in ") + code
+        );
+        save(canvas, folder, name + "-" + code);
+    }
+    preview_language(before);
+    g_test_no_phone = false;
+    g_test_ahead_ms += 60 * 60 * 1000;
+    canvas.wait(0.3);
+    checker.check(started == 8, "a start by hand is not done again by itself: " + QString::number(started));
+    canvas.click("errcard:close");
+    canvas.wait(0.3);
+    checker.check(!canvas.has_hit("errcard:close"), "the card about the phone can be closed");
+
+    //  Refused before it ran at all: the same card, not "Not started yet".
+    canvas.click("start");
+    canvas.wait(0.3);
+    canvas.set_error(asks());
+    canvas.wait(2.0);
+    canvas.set_error(QString());
+    checker.check(started == 9 && canvas.has_hit("errcard:close") && !canvas.has_hit("errcard:copy"), "a start that was refused has the same card");
+    save(canvas, folder, name + "-not-started");
+    canvas.click("errcard:close");
+
+    //  Started by itself: it waits for the phone, as long as it takes.
+    canvas.click("start");
+    allow_restart(true);
+    (void)note_program_end("Auto play", RunEnd::GAME_FAILURE);
+    runs_and_fails("The game does not answer.");
+    g_test_no_phone = true;
+    g_test_ahead_ms += RESTART_WAIT_MS + 1000;
+    canvas.wait(0.3);
+    checker.check(started == 11, "it is started again by itself: " + QString::number(started));
+    runs_and_fails(asks());
+    save(canvas, folder, name + "-waits");
+    g_test_ahead_ms += 60 * 60 * 1000;
+    canvas.wait(0.3);
+    checker.check(started == 11 && canvas.has_hit("errcard:close"), "without the phone it waits");
+    g_test_no_phone = false;
+    canvas.wait(0.3);
+    checker.check(started == 11, "not at once when the phone is there");
+    save(canvas, folder, name + "-phone-is-there");
+    g_test_ahead_ms += 11 * 1000;
+    canvas.wait(0.3);
+    checker.check(started == 12, "but ten seconds later it goes on: " + QString::number(started));
+    //  Closed while it waits: not started, also when the phone is there.
+    g_test_no_phone = true;
+    runs_and_fails(asks());
+    canvas.click("errcard:close");
+    g_test_no_phone = false;
+    g_test_ahead_ms += 60 * 60 * 1000;
+    canvas.wait(0.6);
+    checker.check(started == 12 && !canvas.has_hit("errcard:close"), "not when the card was closed");
+    g_test_ahead_ms = 0;
+    //  (The tests after this one have restarts of their own.)
+    forget_restarts();
+}
+
 //  The page with the settings asks for a newer build when it opens, and says
 //  what came of it.
 void test_settings_update(Checker& checker, const QString& folder, const SetupRequest& given){
@@ -20980,6 +21346,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     preview_language("en");
     test_other_consoles(checker, folder, request);
     test_settings_update(checker, folder, request);
+    test_phone_permission(checker, folder, request, true);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
@@ -21067,17 +21434,22 @@ int run_setup_test(QApplication& application, const QString& folder){
     checker.check(has_content(canvas.picture()), "the console screen has something on it");
     {
         bool all = true;
-        for (int c = 0; c < 18; c++){
-            const QString tile = "console:" + QString::number(c);
+        for (const char* code : {
+            "switch", "switch2", "mobile", "wiiu", "gamecube", "n64", "3ds", "mgba", "ps1", "ps2", "ps3", "psremote", "psdirect",
+            "psclassic", "vita", "xbox", "xbox360", "xboxremote", "xboxdirect", "dreamcast", "steam", "iphone"
+        }){
+            const QString tile = console_tile_of(code);
             all = all && canvas.has_hit(tile) && canvas.hit_enabled(tile);
         }
         checker.check(all,
-            "the supported consoles (the two Switches, the phone on USB, the PlayStation 3, the original Xbox, the retro "
-            "consoles, the Xbox 360, the two of Remote Play, the iPhone, the PlayStation Classic, the Wii U, the two direct ways "
-            "through an adapter, the Steam Deck and PC, the Vita, the 3DS and the Game Boy of the emulator) are tiles that can be picked"
+            "the supported consoles (the two Switches, the phone on USB, the Wii U, the GameCube, the Nintendo 64, the 2DS and 3DS, "
+            "the Game Boy of the emulator, the PlayStation 1 to 3, the PlayStation 4 and 5 and the Xbox One and Series over Remote Play "
+            "and direct, the PlayStation Classic, the Vita, the original Xbox, the Xbox 360, the Dreamcast, the Steam Deck and PC and "
+            "the iPhone) are tiles that can be picked"
         );
+        checker.check(CONSOLE_COUNT == 22 && console_tile_of("retro").isEmpty(), "and there is no tile for the retro consoles together");
     }
-    checker.check(!canvas.has_hit("console:18"), "and no console is left that cannot be picked");
+    checker.check(!canvas.has_hit("console:22"), "and no console is left that cannot be picked");
     checker.check(canvas.has_hit("skip") && canvas.has_hit("continue"), "the console screen has Skip setup and Continue");
     //  "Compare the consoles": the Consoles guide over the page, on the overview
     //  while nothing is picked; Esc puts it away.
@@ -21105,25 +21477,20 @@ int run_setup_test(QApplication& application, const QString& folder){
     canvas.press_key(Qt::Key_Right);
     checker.check(canvas.focus_id() == "console:2", "to the phone on USB");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:3", "to the PlayStation 3");
+    checker.check(canvas.focus_id() == console_tile_of("wiiu"), "to the Wii U");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:4", "to the original Xbox");
-    canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:5", "to the retro consoles");
-    for (int c = 6; c < 18; c++){
+    checker.check(canvas.focus_id() == console_tile_of("gamecube"), "to the GameCube");
+    for (int c = 5; c < CONSOLE_COUNT; c++){
         canvas.press_key(Qt::Key_Right);
     }
-    checker.check(canvas.focus_id() == "console:17", "to the Game Boy, over the rows");
+    checker.check(canvas.focus_id() == console_tile_of("iphone"), "to the iPhone, over the rows");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:17", "and no further than the last");
+    checker.check(canvas.focus_id() == console_tile_of("iphone"), "and no further than the last");
     canvas.press_key(Qt::Key_Tab);
     canvas.press_key(Qt::Key_Tab);
-    checker.check(!canvas.focus_id().startsWith("console:") || canvas.focus_id() == "console:0" || canvas.focus_id() == "console:1" ||
-        canvas.focus_id() == "console:2" || canvas.focus_id() == "console:3" || canvas.focus_id() == "console:4" || canvas.focus_id() == "console:5" ||
-        canvas.focus_id() == "console:6" || canvas.focus_id() == "console:7" || canvas.focus_id() == "console:8" ||
-        canvas.focus_id() == "console:9" || canvas.focus_id() == "console:10" || canvas.focus_id() == "console:11" ||
-        canvas.focus_id() == "console:12" || canvas.focus_id() == "console:13" || canvas.focus_id() == "console:14" ||
-        canvas.focus_id() == "console:15" || canvas.focus_id() == "console:16",
+    checker.check(!canvas.focus_id().startsWith("console:") || (
+            canvas.hit_enabled(canvas.focus_id()) && canvas.focus_id() != console_tile_of("iphone")
+        ),
         "Tab does not stop on them either");
     canvas.set_focus_id("console:1");
     canvas.move_to("console:1");
@@ -22488,7 +22855,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         kept.press_key(Qt::Key_Escape);
         kept.wait(0.3);
         checker.check(kept.page_name() == "console" && !kept.finished(), "Escape does nothing here");
-        kept.click("console:0");
+        kept.click(console_tile_of("switch"));
         kept.wait(0.3);
         kept.press_key(Qt::Key_Return);
         kept.wait(2.0);
@@ -22544,7 +22911,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(back.page_name() == "games" && back.page_state() == "selected=" + game_two, "Escape goes back to the games, with the game still picked");
         back.click("console");
         back.wait(2.0);
-        back.click("console:1");
+        back.click(console_tile_of("switch2"));
         back.wait(0.3);
         checker.check(back.page_state() == "selected=switch2" && back.focus_id() == "continue", "another console is picked");
         back.click("continue");
@@ -22603,7 +22970,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         usb.start(&usb_loop);
         usb.show();
         usb.wait(2.5);
-        checker.check(usb.click("console:2") && usb.page_state() == "selected=mobile-usb", "the phone is the tile of the phone on USB");
+        checker.check(usb.click(console_tile_of("mobile")) && usb.page_state() == "selected=mobile-usb", "the phone is the tile of the phone on USB");
         save(usb, folder, "setup-67-console-phone-usb");
         usb.click("continue");
         usb.wait(2.8);
@@ -22708,7 +23075,6 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(net_failures == 0, "the checks of the consoles over the network");
         }
         struct NetConsole{
-            const char* tile;
             const char* code;
             const char* name;
             const char* host;
@@ -22716,9 +23082,9 @@ int run_setup_test(QApplication& application, const QString& folder){
             const char* steps;
         };
         const NetConsole net_consoles[] = {
-            {"console:11", "wiiu", "the Wii U", "192.168.7.20", "token=no", "steps=4"},
-            {"console:15", "vita", "the Vita", "192.168.7.21", "token=kept", "steps=4"},
-            {"console:16", "3ds", "the 3DS", "", "token=no", "steps=4"},
+            {"wiiu", "the Wii U", "192.168.7.20", "token=no", "steps=4"},
+            {"vita", "the Vita", "192.168.7.21", "token=kept", "steps=4"},
+            {"3ds", "the 3DS", "", "token=no", "steps=4"},
         };
         for (const NetConsole& net : net_consoles){
             const QString name = QString::fromLatin1(net.name);
@@ -22752,10 +23118,10 @@ int run_setup_test(QApplication& application, const QString& folder){
             net_canvas.start(&net_loop);
             net_canvas.show();
             net_canvas.wait(2.5);
-            checker.check(net_canvas.page_name() == "console" && net_canvas.click(net.tile) && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
+            checker.check(net_canvas.page_name() == "console" && net_canvas.click(console_tile_of(net.code)) && net_canvas.page_state() == "selected=" + QString::fromLatin1(net.code), name + " can be picked");
             net_canvas.wait(0.3);
             //  A double-click on the console goes on, as Continue does.
-            checker.check(net_canvas.double_click(net.tile), name + ": a double-click on the console goes on");
+            checker.check(net_canvas.double_click(console_tile_of(net.code)), name + ": a double-click on the console goes on");
             net_canvas.wait(2.8);
             const QString state = net_canvas.page_state();
             checker.check(net_canvas.page_name() == "net", name + " leads to the page of its connection, not to the boards");
@@ -23255,7 +23621,6 @@ int run_setup_test(QApplication& application, const QString& folder){
     //  ---- the PlayStation 3 and the original Xbox: only the wired board,
     //  with steps of their own
     struct WiredConsole{
-        const char* tile;
         const char* code;
         const char* name;
         const char* steps;
@@ -23264,16 +23629,16 @@ int run_setup_test(QApplication& application, const QString& folder){
         int video_step = -1;
     };
     for (const WiredConsole& wired : {
-        WiredConsole{"console:3", "ps3", "the PlayStation 3", "steps=6"},
-        WiredConsole{"console:4", "xbox", "the original Xbox", "steps=8"},
-        WiredConsole{"console:6", "xbox360", "the Xbox 360", "steps=8"},
-        WiredConsole{"console:7", "psremote", "Remote Play of a PlayStation", "steps=8", "type=NS1: Wired Controller", 4},
-        WiredConsole{"console:8", "xboxremote", "Remote Play of an Xbox", "steps=9", "type=NS1: Wired Controller", 6},
-        WiredConsole{"console:9", "iphone", "the iPhone", "steps=8", "type=HID: Keyboard"},
-        WiredConsole{"console:10", "psclassic", "the PlayStation Classic", "steps=8"},
-        WiredConsole{"console:12", "psdirect", "the PlayStation 4 and 5, direct", "steps=7"},
-        WiredConsole{"console:13", "xboxdirect", "the Xbox One and Series, direct", "steps=7"},
-        WiredConsole{"console:14", "steam", "the Steam Deck and PC", "steps=7", "type=NS1: Wired Controller", 4},
+        WiredConsole{"ps3", "the PlayStation 3", "steps=6"},
+        WiredConsole{"xbox", "the original Xbox", "steps=8"},
+        WiredConsole{"xbox360", "the Xbox 360", "steps=8"},
+        WiredConsole{"psremote", "Remote Play of a PlayStation", "steps=8", "type=NS1: Wired Controller", 4},
+        WiredConsole{"xboxremote", "Remote Play of an Xbox", "steps=9", "type=NS1: Wired Controller", 6},
+        WiredConsole{"iphone", "the iPhone", "steps=8", "type=HID: Keyboard"},
+        WiredConsole{"psclassic", "the PlayStation Classic", "steps=8"},
+        WiredConsole{"psdirect", "the PlayStation 4 and 5, direct", "steps=7"},
+        WiredConsole{"xboxdirect", "the Xbox One and Series, direct", "steps=7"},
+        WiredConsole{"steam", "the Steam Deck and PC", "steps=7", "type=NS1: Wired Controller", 4},
     }){
         const QString code = QString::fromLatin1(wired.code);
         const QString name = QString::fromLatin1(wired.name);
@@ -23290,7 +23655,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         ps3.start(&ps3_loop);
         ps3.show();
         ps3.wait(2.5);
-        checker.check(ps3.click(wired.tile) && ps3.page_state() == "selected=" + code, name + " can be picked");
+        checker.check(ps3.click(console_tile_of(wired.code)) && ps3.page_state() == "selected=" + code, name + " can be picked");
         save(ps3, folder, "setup-62-console-" + code);
         ps3.click("continue");
         ps3.wait(2.5);
@@ -23318,9 +23683,17 @@ int run_setup_test(QApplication& application, const QString& folder){
         }
     }
 
-    //  ---- the retro consoles: only the wireless boards, with the steps of
-    //  BlueRetro
-    for (const char* board : {"pico", "esp32"}){
+    //  ---- the consoles of BlueRetro: only the wireless boards, with the same
+    //  steps for each
+    struct RetroConsole{
+        const char* code;
+        const char* board;
+    };
+    for (const RetroConsole& test : {
+        RetroConsole{"gamecube", "pico"}, RetroConsole{"ps1", "esp32"}, RetroConsole{"ps2", "pico"},
+        RetroConsole{"n64", "esp32"}, RetroConsole{"dreamcast", "pico"},
+    }){
+        const QString code = QString::fromLatin1(test.code);
         SetupRequest retro_request;
         retro_request.ask_console = true;
         retro_request.ask_board = true;
@@ -23334,36 +23707,36 @@ int run_setup_test(QApplication& application, const QString& folder){
         retro.start(&retro_loop);
         retro.show();
         retro.wait(2.5);
-        const QString row = QString("row:") + board;
-        checker.check(retro.click("console:5") && retro.page_state() == "selected=retro", "the retro consoles can be picked");
-        save(retro, folder, "setup-62-console-retro");
+        const QString row = QString("row:") + test.board;
+        checker.check(retro.click(console_tile_of(test.code)) && retro.page_state() == "selected=" + code, "a console of BlueRetro can be picked (" + code + ")");
+        save(retro, folder, "setup-62-console-" + code);
         retro.click("continue");
         retro.wait(2.5);
-        checker.check(retro.result().console_chosen && retro.result().console_code == "retro", "the retro consoles are the answer");
-        checker.check(retro.page_name() == "board", "the board question follows the retro consoles");
-        checker.check(retro.page_state() == "needs=3", "with what the retro consoles need");
+        checker.check(retro.result().console_chosen && retro.result().console_code == code, "it is the answer (" + code + ")");
+        checker.check(retro.page_name() == "board", "the board question follows it (" + code + ")");
+        checker.check(retro.page_state() == "needs=3", "with what it needs (" + code + ")");
         retro.click("bar");
         retro.wait(0.9);
-        save(retro, folder, "setup-63-board-retro");
-        checker.check(!retro.click("row:esp32s3"), "the wired board cannot be picked for the retro consoles");
-        checker.check(retro.click(row), "a wireless board can (" + row + ")");
+        save(retro, folder, "setup-63-board-" + code);
+        checker.check(!retro.click("row:esp32s3"), "the wired board cannot be picked for it (" + code + ")");
+        checker.check(retro.click(row), "a wireless board can (" + code + ", " + row + ")");
         retro.wait(0.5);
         retro.click("continue");
         retro.wait(2.2);
-        checker.check(retro.page_name() == "steps", "the wireless board goes to its steps (retro, " + row + ")");
+        checker.check(retro.page_name() == "steps", "the wireless board goes to its steps (" + code + ", " + row + ")");
         checker.check(
             retro.page_state().contains("steps=7") && retro.page_state().contains("type=NS1: Wireless Pro Controller"),
-            "the steps of BlueRetro, with the wireless Pro Controller as the type (" + row + ")"
+            "the steps of BlueRetro, with the wireless Pro Controller as the type (" + code + ", " + row + ")"
         );
-        save(retro, folder, QString("setup-64-steps-retro-") + board);
+        save(retro, folder, "setup-64-steps-" + code + "-" + test.board);
     }
 
     //  ---- each console has its own games
     {
         //  The consoles of the lists before Pokemon GO, in their order in
         //  test_games_with_consoles().
-        const QStringList OTHERS{"ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "psdirect", "xboxdirect", "steam"};
-        for (const QString console : {"switch", "switch2", "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "psdirect", "xboxdirect", "steam"}){
+        const QStringList OTHERS{"ps3", "xbox", "ps1", "ps2", "gamecube", "n64", "dreamcast", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "psdirect", "xboxdirect", "steam"};
+        for (const QString console : {"switch", "switch2", "mobile", "ps3", "xbox", "ps1", "ps2", "gamecube", "n64", "dreamcast", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "psdirect", "xboxdirect", "steam"}){
             SetupRequest request_games;
             request_games.ask_game = true;
             request_games.games = test_games_with_consoles();
@@ -23438,7 +23811,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         HomeGame game_boy;
         game_boy.name = "Game Boy";
         game_boy.programs = 2;
-        game_boy.consoles = QStringList{"switch", "switch2", "mgba"};
+        game_boy.consoles = QStringList{"mgba"};
         gb_request.games.push_back(game_boy);
         HomeProgram plays;
         plays.game = gb_game;
@@ -23454,7 +23827,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         gb.start(&gb_loop);
         gb.show();
         gb.wait(2.5);
-        checker.check(gb.click("console:17") && gb.page_state() == "selected=mgba", "the Game Boy can be picked");
+        checker.check(gb.click(console_tile_of("mgba")) && gb.page_state() == "selected=mgba", "the Game Boy can be picked");
         save(gb, folder, "setup-62-console-mgba");
         gb.click("continue");
         gb.wait(2.8);
@@ -23473,6 +23846,18 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(gb.page_name() == "programs", "and then its programs");
         save(gb, folder, "setup-68-programs-mgba");
         save_preview(gb, folder, "preview-programs-mgba");
+    }
+
+    //  ---- the phone that does not let this computer in
+    {
+        SetupRequest phone_request;
+        phone_request.games = test_games_with_consoles();
+        HomeProgram auto_play;
+        auto_play.game = (int)phone_request.games.size() - 1;
+        auto_play.name = "Auto play";
+        auto_play.description = "Plays by itself.";
+        phone_request.programs.push_back(auto_play);
+        test_phone_permission(checker, folder, phone_request, false);
     }
 
     //  ---- the phone, picked again from the games
@@ -23495,7 +23880,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         again.wait(0.3);
         again.click("console");
         again.wait(2.0);
-        again.click("console:2");
+        again.click(console_tile_of("mobile"));
         again.wait(0.3);
         again.click("continue");
         again.wait(2.8);
@@ -23847,6 +24232,11 @@ int run_setup_test(QApplication& application, const QString& folder){
             setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2 &&
             setup_log_level("COM4 is in use, most likely by another program. (Error = 5)\nClose it, or unplug the board.", 0) == 2,
             "harmless lines are no warning or error, real ones still are");
+        checker.check(setup_log_level("[Console 0]: StreamHistory worker thread lagging: 1 frame dropped.", 2) == 1 &&
+            setup_log_level("[Console 0]: The console shows a message with only the button OK, such as \"There is no internet connection\". Pressing A (window 1 of at most 7).", 2) == 1 &&
+            setup_log_level("[Console 0]: An update of the game waits in the downloads. Starting the game without it (window 2 of at most 7).", 2) == 1 &&
+            setup_log_level("[Console 0]: UserSetupError: The console does not start the game: it keeps showing a window about the game or its update.", 2) == 2,
+            "what the program dealt with by itself is a warning, not the first error of a run");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
 
@@ -25527,7 +25917,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("console");
         window_screen.wait(2.5);
         checker.check(window_screen.page_name() == "console", "the console can be chosen again from the games");
-        window_screen.click("console:1");
+        window_screen.click(console_tile_of("switch2"));
         window_screen.wait(0.3);
         window_screen.click("continue");
         window_screen.wait(1.0);

@@ -29,9 +29,6 @@ namespace PokemonSV{
 
 namespace{
 
-//  How far walk_forward_while_clear_front_path() gets in a second, in pixels of MapPlace.
-const double WALK_SPEED = 8.4;
-
 //  How long to walk before the next look at the map, and after a step aside.
 const Milliseconds MAX_WALK(8000);
 const Milliseconds MAX_WALK_AFTER_SIDESTEP(4000);
@@ -76,6 +73,12 @@ double distance_to_line(const MapPlace& place, const MapPlace& start, const MapP
     double part = (place.x - start.x) * (end.x - start.x) + (place.y - start.y) * (end.y - start.y);
     part = std::clamp(part / (length * length), 0.0, 1.0);
     return distance(place, {start.x + part * (end.x - start.x), start.y + part * (end.y - start.y)});
+}
+
+//  Next to the way from this point to the next one already.
+bool is_past(const MapPlace& place, const MapPlace& point, const MapPlace& next){
+    return (place.x - point.x) * (next.x - point.x) + (place.y - point.y) * (next.y - point.y) > 0 &&
+        distance_to_line(place, point, next) < 3 * POINT_REACHED;
 }
 
 std::string to_string(const MapPlace& place){
@@ -136,8 +139,9 @@ const std::vector<MapPlace>& route_from_los_platos_to_mesagoza(){
 }
 
 
-WalkByMapPlanner::WalkByMapPlanner(std::vector<MapPlace> route)
+WalkByMapPlanner::WalkByMapPlanner(std::vector<MapPlace> route, double speed)
     : m_route(std::move(route))
+    , m_speed(speed)
     , m_expected(m_route.front())
     , m_last(m_route.front())
 {}
@@ -165,7 +169,10 @@ MapPlace WalkByMapPlanner::next_point(const MapPlace& from){
             }
         }
     }
-    while (m_next + 1 < m_route.size() && distance(from, m_route[m_next]) < POINT_REACHED){
+    //  Around a rock, the player can pass a point without coming close to it.
+    while (m_next + 1 < m_route.size() && (
+        distance(from, m_route[m_next]) < POINT_REACHED || is_past(from, m_route[m_next], m_route[m_next + 1])
+    )){
         m_next++;
     }
     return m_route[m_next];
@@ -181,30 +188,35 @@ WalkStep WalkByMapPlanner::next(const std::optional<MapPlace>& place){
     MapPlace here = place ? *place : m_expected;
     WalkStep step;
 
+    bool in_the_way = false;
     if (place && m_walked > Milliseconds(0)){
         const MapPlace way = ahead(m_direction);
         const double got_ahead = (here.x - m_last.x) * way.x + (here.y - m_last.y) * way.y;
-        m_stuck = got_ahead < STUCK_BELOW * WALK_SPEED * seconds(m_walked) ? m_stuck + 1 : 0;
+        m_stuck = got_ahead < STUCK_BELOW * m_speed * seconds(m_walked) ? m_stuck + 1 : 0;
+        in_the_way = m_stuck > 0;
     }
     m_last = here;
-    if (place && m_stuck > 0){
+    //  Not after a battle: then it is not known if the last step would have got ahead.
+    if (in_the_way){
         //  1 second to the left, then 2 to the right, 3 to the left: each time further around it.
         step.sidestep = m_stuck % 2 == 1 ? -1 : +1;
         step.sidestep_duration = Milliseconds(1000) * std::min<size_t>(m_stuck, 5);
         if (m_stuck % 3 == 0 && m_next + 1 < m_route.size()){
             m_next++;   //  The rock can be on this point of the route.
         }
-        here = moved(here, to_the_right(m_direction), step.sidestep * WALK_SPEED * seconds(step.sidestep_duration));
+        here = moved(here, to_the_right(m_direction), step.sidestep * m_speed * seconds(step.sidestep_duration));
     }
 
     const MapPlace point = next_point(here);
-    step.direction = std::atan2(here.x - point.x, point.y - here.y);
-    const Milliseconds needed((int64_t)(distance(here, point) / WALK_SPEED * 1000));
+    //  After a step aside it goes past what is in the way first. Straight to the point again can lead
+    //  against it once more, and something may have stopped the step aside too.
+    step.direction = in_the_way ? m_direction : std::atan2(here.x - point.x, point.y - here.y);
+    const Milliseconds needed((int64_t)(distance(here, point) / m_speed * 1000));
     step.duration = std::clamp(needed, MIN_WALK, step.sidestep == 0 ? MAX_WALK : MAX_WALK_AFTER_SIDESTEP);
 
     m_direction = step.direction;
     m_walked = place ? step.duration : Milliseconds(0);
-    m_expected = moved(here, ahead(step.direction), WALK_SPEED * seconds(step.duration));
+    m_expected = moved(here, ahead(step.direction), m_speed * seconds(step.duration));
     return step;
 }
 
@@ -370,7 +382,7 @@ public:
         const double PART_OF_SECOND = 0.05;
         auto go = [&](const MapPlace& towards, Milliseconds duration){
             for (double t = 0; t < seconds(duration); t += PART_OF_SECOND){
-                const MapPlace to = moved(player, towards, WALK_SPEED * PART_OF_SECOND);
+                const MapPlace to = moved(player, towards, MAP_WALK_SPEED * PART_OF_SECOND);
                 for (const MapPlace& rock : rocks){
                     if (distance(to, rock) < ROCK && distance(to, rock) < distance(player, rock)){
                         return;

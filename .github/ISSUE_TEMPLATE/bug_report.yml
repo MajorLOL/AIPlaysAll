@@ -46,7 +46,7 @@ body:
         - iPhone
         - Nintendo Wii U
         - PlayStation Vita
-        - Nintendo 3DS
+        - Nintendo 2DS or 3DS
         - Other (write it below)
     validations:
       required: true

@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: スマホがこのPCをまだ許可していないことを伝えるメッセージ。",
+ "Look at your phone": "スマホを確認してください",
+ "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick 'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on.": "スマホのロックを解除して、画面を確認してください。このPCを再起動すると、もう一度許可を求められることがあります。「許可（Allow）」をタップし、「このパソコンからのUSBデバッグを常に許可する（Always allow from this computer）」が表示されていればチェックを入れてください。何も表示されない場合は、スマホを抜いて接続し直し、USBデバッグ（USB debugging）がオンになっているか確認してください。",
+ "Then press Start again.": "そのあと、もう一度「開始」を押してください。",
+ "Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.": "スマホがこのPCを許可すると、自動で開始します。開始したくない場合は、このメッセージを閉じてください。",
+ "The phone is there. Starts by itself in %1 s. Close this message to prevent it.": "スマホが接続されました。%1秒後に自動で開始します。開始したくない場合は、このメッセージを閉じてください。"
+}

@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: de melding dat de telefoon deze computer nog niet toelaat, in deze taal.",
+ "Look at your phone": "Kijk op je telefoon",
+ "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick 'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on.": "Ontgrendel de telefoon en kijk op het scherm. Na een herstart van deze computer kan hij opnieuw om je toestemming vragen: tik op Toestaan, en vink 'Altijd toestaan vanaf deze computer' aan als dat erbij staat. Vraagt hij niets? Haal de telefoon los, sluit hem weer aan en controleer of USB-foutopsporing aan staat.",
+ "Then press Start again.": "Druk daarna opnieuw op Start.",
+ "Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.": "Start vanzelf zodra de telefoon deze computer toelaat. Sluit deze melding om dat te voorkomen.",
+ "The phone is there. Starts by itself in %1 s. Close this message to prevent it.": "De telefoon is er. Start vanzelf over %1 s. Sluit deze melding om dat te voorkomen."
+}

@@ -226,6 +226,10 @@ const std::vector<IconPart>& icon_parts(const QString& name){
         {"m-tower", "p0M22 6c4 12 4 32 0 46M42 6c-4 12-4 32 0 46M25 8h14M25 50h14M29 14v30M35 14v30"},
         {"m-box", "r06 18 52 22 3|p0M12 29h18M46 29h4"},
         {"m-cube", "r018 8 28 42 3|c032 17 4|p0M24 44h6"},
+        {"m-n64", "p0M6 24c10-8 42-8 52 0l-2 16H8zM14 40v6h8v-6M42 40v6h8v-6M24 18v-6h16v6M16 32h.1M24 32h.1M40 32h.1M48 32h.1"},
+        {"m-ps1", "r08 10 48 38 4|c032 27 12|c032 27 3|p0M13 42h8M43 42h8"},
+        {"m-ps2", "r022 4 22 50 1|p0M30 4v50M34 12h6M34 17h6"},
+        {"m-dream", "r08 12 48 36 5|c032 28 11|p0M15 42h.1M21 42h.1M43 42h.1M49 42h.1M29.5 31l2.5-5 2.5 5z"},
         {"m-vita", "r03 15 58 26 13|r017 18 30 20 1|p0M8 28h5M51 28h5"},
         {"m-clam", "r014 5 36 22 3|r014 30 36 22 3|p0M22 10h20v12H22zM25 35h14v12H25M18 41h3M43 41h3"},
         {"m-deck", "r02 15 60 27 9|r016 19 32 19 1|p0M8 24h3M53 24h3"},
@@ -856,6 +860,8 @@ QString machine_icon(const QString& code){
         {"switch", "m-handheld"}, {"switch2", "m-dock"}, {"mobile", "m-phone"}, {"iphone", "m-phone"},
         {"ps3", "m-tower"}, {"psremote", "m-tower"}, {"psdirect", "m-tower"},
         {"xbox", "m-box"}, {"xbox360", "m-tower"}, {"xboxremote", "m-box"}, {"xboxdirect", "m-box"},
+        {"gamecube", "m-cube"}, {"n64", "m-n64"}, {"ps1", "m-ps1"}, {"ps2", "m-ps2"}, {"dreamcast", "m-dream"},
+        //  (Of an older version: an installation that was not opened since.)
         {"retro", "m-cube"}, {"psclassic", "m-retro"}, {"wiiu", "m-wiiu"}, {"steam", "m-deck"},
         {"vita", "m-vita"}, {"3ds", "m-clam"}, {"mgba", "m-gb"},
     };
@@ -886,8 +892,9 @@ QColor light_of(const InstanceInfo& info){
     if (!info.running || info.closing){
         return skin().dim;
     }
-    if (!play_text(info, "error").isEmpty()){
-        return NEW_BAD;
+    const QString error = play_text(info, "error");
+    if (!error.isEmpty()){
+        return phone_waits_for_person(error) ? NEW_WARN : NEW_BAD;
     }
     return plays_now(info) ? NEW_OK : NEW_BLUE;
 }
@@ -1071,8 +1078,10 @@ private:
             kit.p.setPen(Qt::NoPen);
             kit.p.setBrush(QColor(0, 0, 0, 150));
             kit.p.drawRoundedRect(screen, 14, 14);
-            kit.icon("warn", screen.center().x(), screen.center().y() - 40, 54, NEW_BAD, 2);
-            kit.text(T("Stopped with an error"), screen.center().x(), screen.center().y() + 14, 22, 600, Qt::white, Qt::AlignHCenter);
+            //  (A phone that waits for its owner is no error.)
+            const bool phone = phone_waits_for_person(error);
+            kit.icon(phone ? "m-phone" : "warn", screen.center().x(), screen.center().y() - 40, 54, phone ? NEW_BLUE : NEW_BAD, 2);
+            kit.text(phone ? T("Look at your phone") : T("Stopped with an error"), screen.center().x(), screen.center().y() + 14, 22, 600, Qt::white, Qt::AlignHCenter);
             kit.text(error.simplified(), screen.center().x(), screen.center().y() + 44, 16, 500, QColor(255, 255, 255, 200), Qt::AlignHCenter, screen.width() - 80);
         }
 
@@ -1170,7 +1179,8 @@ private:
             kit.p.setPen(Qt::NoPen);
             kit.p.setBrush(QColor(0, 0, 0, 150));
             kit.p.drawRoundedRect(screen, 12, 12);
-            kit.icon("warn", screen.center().x(), screen.center().y(), 40, NEW_BAD, 2);
+            const bool phone = phone_waits_for_person(error);
+            kit.icon(phone ? "m-phone" : "warn", screen.center().x(), screen.center().y(), 40, phone ? NEW_BLUE : NEW_BAD, 2);
         }
         const double x = r.left() + 20;
         double y = r.bottom() - foot + 24;
@@ -1287,7 +1297,7 @@ public:
         : m_canvas(&canvas)
     {
         const SetupRequest& request = canvas.request();
-        const QString console = canvas.console_code().isEmpty() ? QString("switch") : canvas.console_code();
+        const QString console = console_shown(canvas);
         for (int c = 0; c < (int)request.games.size(); c++){
             if (request.games[(size_t)c].enabled && game_is_for_console(request.games[(size_t)c], console)){
                 m_order.push_back(c);
@@ -1316,7 +1326,7 @@ public:
         (void)t;
         Kit kit(canvas, painter);
         const Skin& s = kit.s;
-        const QString console = canvas.console_code().isEmpty() ? QString("switch") : canvas.console_code();
+        const QString console = console_shown(canvas);
         const double title_w = kit.title(T("Games"), 500);
         {
             const QString words = T("For %1").arg(console_display_name(console));
@@ -1413,6 +1423,10 @@ public:
     }
 
 private:
+    //  The console whose games are shown: none chosen yet counts as the Switch.
+    static QString console_shown(const Canvas& canvas){
+        return canvas.console_code().isEmpty() ? QString("switch") : canvas.console_code();
+    }
     void set_query(const QString& query){
         m_query = query;
         m_scroll.jump(0);
@@ -1476,7 +1490,8 @@ private:
             kit.picture(game_picture(info.name), art, 15);
             kit.focus(id, art, 15);
             kit.text(short_game_name(info.name), r.left() + 2, art.bottom() + 20, 16, 600, s.tx, Qt::AlignLeft, 192);
-            kit.text(info.programs == 1 ? T("1 program") : T("%1 programs").arg(info.programs), r.left() + 2, art.bottom() + 41, 14, 500, s.mut);
+            const int programs = programs_on_console(canvas.request().games, canvas.request().programs, game, console_shown(canvas));
+            kit.text(programs == 1 ? T("1 program") : T("%1 programs").arg(programs), r.left() + 2, art.bottom() + 41, 14, 500, s.mut);
         }
         const double rows = std::ceil((double)m_order.size() / COLUMNS);
         m_most = std::max(0.0, (y - start) + rows * STEP_Y + 20 - area.height());
@@ -1526,6 +1541,9 @@ private:
         for (size_t c = 0; c < programs.size(); c++){
             const HomeProgram& program = programs[c];
             if (program.game < 0 || std::find(m_order.begin(), m_order.end(), program.game) == m_order.end()){
+                continue;
+            }
+            if (!program_is_for_console(program, canvas.request().games[(size_t)program.game], console_shown(canvas))){
                 continue;
             }
             const QString& game = canvas.request().games[(size_t)program.game].name;
@@ -2913,21 +2931,24 @@ protected:
         kit.p.drawRoundedRect(STAGE, 18, 18);
         const Skin& s = kit.s;
         const QRectF r(STAGE.left() + 60, STAGE.top() + 30, STAGE.width() - 120, STAGE.height() - 60);
-        const QColor edge = m_resume_card ? NEW_BLUE : NEW_BAD;
+        const bool phone = phone_card();
+        const QColor edge = m_resume_card || phone ? NEW_BLUE : NEW_BAD;
         kit.box(r, 20, s.panel, edge, 2);
-        kit.icon(m_resume_card ? "play" : "warn", r.left() + 46, r.top() + 46, 32, edge, 2.4);
-        kit.head(m_resume_card ? T("Going on where it was") : m_not_started ? T("Not started yet") : T("Stopped with an error"), r.left() + 78, r.top() + 46, 34, s.tx, r.width() - 110);
+        kit.icon(m_resume_card ? "play" : phone ? "m-phone" : "warn", r.left() + 46, r.top() + 46, phone ? 40 : 32, edge, 2.4);
+        kit.head(m_resume_card ? T("Going on where it was") : phone ? T("Look at your phone") : m_not_started ? T("Not started yet") : T("Stopped with an error"), r.left() + 78, r.top() + 46, 34, s.tx, r.width() - 110);
         const double x = r.left() + 32;
         const double w = r.width() - 64;
         double y = r.top() + 82;
         const QString advice = m_resume_card
             ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
-            : m_not_started ? T("Set it in the options, then press Start.") : error_advice(m_error_card);
-        const QString error = QString(m_error_card).remove(advice).simplified();
+            : m_restart_on_phone ? phone_permission_advice()
+            : m_not_started && !phone ? T("Set it in the options, then press Start.") : error_advice(m_error_card);
+        const QString error = QString(m_error_card).remove(phone ? phone_permission_advice() : advice).simplified();
         y = kit.para(error, x, y, w, 15, s.mut, 21, 3) + 10;
         if (m_restart_at_msec != 0){
             const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
-            const QString again = m_restart_on_card && m_input.card_missing()
+            const QString again = m_restart_on_phone ? phone_restart_text(left)
+                : m_restart_on_card && m_input.card_missing()
                 ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
                 : m_restart_board_away
                 ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
@@ -2945,6 +2966,11 @@ protected:
             kit.button(id, words, QRectF(bx, by, bw, 46), kind, icon, true, 17);
             bx += bw + 10;
         };
+        if (phone){
+            put("errcard:again", T("Start again"), Press::BLUE, "play");
+            put("errcard:close", T("Close"), Press::EMPTY, QString());
+            return;
+        }
         if (m_not_started){
             put("errcard:close", T("To the options"), Press::BLUE, "gear");
             return;
@@ -3018,8 +3044,11 @@ protected:
                 m_seen_badges.clear();
                 m_seen_counters.clear();
                 m_seen_part.clear();
+                m_phone_asks = false;
             }else if (m_run == RunState::NONE && (m_seen_run == RunState::RUNNING || m_seen_run == RunState::STOPPING)){
-                if (!m_error_card.isEmpty()){
+                if (phone_card()){
+                    add_event("m-phone", NEW_BLUE, QString(m_error_card).remove(phone_permission_advice()).simplified());
+                }else if (!m_error_card.isEmpty()){
                     add_event("warn", NEW_BAD, m_error_card.simplified().left(200));
                 }else{
                     add_event("stop", NEW_BLUE, T("%1 is done").arg(m_run_program));
@@ -3032,11 +3061,14 @@ protected:
         std::vector<const LogEntry*> fresh;
         for (size_t c = m_log.size(); c-- > 0 && m_log[c].serial > m_event_serial;){
             fresh.push_back(&m_log[c]);
+            //  (The card says it. What the log says around it, adb's words and
+            //  a program that stopped with an exception, is no news here.)
+            m_phone_asks |= m_log[c].msec >= m_run_started_msec && phone_waits_for_person(m_log[c].text);
         }
         for (size_t c = fresh.size(); c-- > 0;){
             const LogEntry& entry = *fresh[c];
             m_event_serial = entry.serial;
-            if (entry.level >= 1 && entry.msec >= m_run_started_msec && running_here()){
+            if (entry.level >= 1 && entry.msec >= m_run_started_msec && running_here() && !m_phone_asks){
                 add_event("warn", entry.level >= 2 ? NEW_BAD : NEW_WARN, plain_line(entry.text).left(220), entry.msec);
             }
         }
@@ -3129,6 +3161,7 @@ protected:
     double m_ai_day_most = 0;
     QString m_tell;                     //  what is typed for the AI
     std::string m_seen_part;
+    bool m_phone_asks = false;      //  This run stopped as the phone does not let this computer in.
     std::set<std::string> m_seen_badges;
     std::map<std::string, uint64_t> m_seen_counters;
     int64_t m_seen_saved = 0;
@@ -4662,7 +4695,7 @@ private:
         QColor color = s.mut;
         if (!play_text(info, "error").isEmpty()){
             doing = play_text(info, "error");
-            color = NEW_BAD;
+            color = phone_waits_for_person(doing) ? NEW_WARN : NEW_BAD;
         }else if (plays_now(info) && !info.title.isEmpty()){
             doing = info.title;
         }
@@ -4889,9 +4922,12 @@ public:
             const bool on = c == m_selected;
             const bool over = kit.hit(id, r, CONSOLES[c].supported);
             kit.box(r, 18, over && !on ? s.ctl : s.panel, on ? NEW_BLUE : QColor(), 2.8);
-            kit.icon(machine_icon(CONSOLES[c].code), r.center().x(), r.top() + 64, 76, on ? NEW_BLUE : s.tx, 2.2);
-            kit.text(CONSOLES[c].name, r.center().x(), r.top() + 114, 17, 600, s.tx, Qt::AlignHCenter, r.width() - 20);
-            double y = r.top() + 136;
+            //  (Four rows of tiles are lower than three: the icon stays under the word "experimental".)
+            const bool low = r.height() < 180;
+            kit.icon(machine_icon(CONSOLES[c].code), r.center().x(), r.top() + (low ? 53 : 64), low ? 50 : 76, on ? NEW_BLUE : s.tx, 2.2);
+            const bool fits = text_width(ui_font(17, 600), CONSOLES[c].name) <= r.width() - 20;
+            kit.text(CONSOLES[c].name, r.center().x(), r.top() + (low ? 92 : 114), fits ? 17 : 13.5, 600, s.tx, Qt::AlignHCenter, r.width() - (fits ? 20 : 10));
+            double y = r.top() + (low ? 110 : 136);
             const QFont font = ui_font(13.5, 500);
             QStringList lines = wrap_text(font, T(CONSOLES[c].note), r.width() - 24);
             if (lines.size() > 2){
@@ -5647,7 +5683,7 @@ std::vector<InstanceInfo> sample_consoles(){
     out.back().board_open = true;
     out.push_back(make("4", "Phone", "mobile", "running", "Android phone: AI Plays - Any Game", 1.2));
     out.back().play["doing"] = "Opens the daily missions";
-    out.push_back(make("5", "GameCube", "retro", "off", "", 0));
+    out.push_back(make("5", "GameCube", "gamecube", "off", "", 0));
     out.back().board_port = "COM9";
     return out;
 }
@@ -5756,7 +5792,7 @@ QJsonObject Canvas::play_report(const PlayNow& now) const{
     if (live > 0){
         out["live_since"] = (double)live;
     }
-    if (!m_resume_game.isEmpty()){
+    if (!resume_game().isEmpty()){
         out["resume_game"] = m_resume_game;
         out["resume_program"] = m_resume_program;
     }
@@ -5864,9 +5900,28 @@ int Canvas::game_index(const QString& name) const{
     }
     return -1;
 }
+bool Canvas::resume_fits() const{
+    const QString console = console_code();
+    if (console.isEmpty() || m_resume_game.isEmpty()){
+        return true;
+    }
+    const int game = game_index(m_resume_game);
+    if (game < 0){
+        //  The list of the games is not read yet.
+        const QStringList consoles = consoles_of_game(m_resume_game);
+        return consoles.isEmpty() || consoles.contains(console);
+    }
+    const HomeGame& info = m_request.games[(size_t)game];
+    for (const HomeProgram& program : m_request.programs){
+        if (program.game == game && program.name == m_resume_program){
+            return program_is_for_console(program, info, console);
+        }
+    }
+    return game_is_for_console(info, console);
+}
 void Canvas::go_on(){
     fill_games();
-    const int game = game_index(m_resume_game);
+    const int game = game_index(resume_game());
     if (game >= 0 && !m_resume_program.isEmpty()){
         run_program(game, m_resume_program);
     }else{
@@ -5875,7 +5930,7 @@ void Canvas::go_on(){
 }
 void Canvas::go_resume_page(){
     fill_games();
-    const int game = game_index(m_resume_game);
+    const int game = game_index(resume_game());
     if (game >= 0 && !m_resume_program.isEmpty()){
         pick_program(game, m_resume_program);
     }else{
@@ -6148,8 +6203,9 @@ void Canvas::paint_side(QPainter& painter){
         painter.drawEllipse(QPointF(pic.right() - 3, pic.bottom() - 3), 6, 6);
         kit.text(instance_name_text(info), r.left() + 110, r.top() + 27, 16, 600, s.tx, Qt::AlignLeft, 126);
         const QString error = play_text(info, "error");
-        const QString more = !error.isEmpty() ? T("Stopped with an error") : plays ? (title.program.isEmpty() ? info.title : title.program) : instance_state_text(info);
-        kit.text(more, r.left() + 110, r.top() + 50, 13.5, 500, !error.isEmpty() ? NEW_BAD : title.program.contains("AI Plays") ? NEW_AI : s.mut, Qt::AlignLeft, 126);
+        const bool phone = phone_waits_for_person(error);
+        const QString more = phone ? T("Look at your phone") : !error.isEmpty() ? T("Stopped with an error") : plays ? (title.program.isEmpty() ? info.title : title.program) : instance_state_text(info);
+        kit.text(more, r.left() + 110, r.top() + 50, 13.5, 500, phone ? NEW_WARN : !error.isEmpty() ? NEW_BAD : title.program.contains("AI Plays") ? NEW_AI : s.mut, Qt::AlignLeft, 126);
         kit.focus(id, r, 14);
     }
 
@@ -6503,8 +6559,9 @@ void HostPage::paint_new(Canvas& canvas, QPainter& painter){
         QString words = canvas.app_state_text().isEmpty() ? (busy ? T("Running") : T("Ready")) : canvas.app_state_text();
         QColor color = busy ? NEW_OK : s.dim;
         if (!busy && !canvas.app_error().isEmpty()){
-            words = T("Stopped with an error: %1").arg(canvas.app_error());
-            color = NEW_BAD;
+            const bool phone = phone_waits_for_person(canvas.app_error());
+            words = phone ? T("Look at your phone") : T("Stopped with an error: %1").arg(canvas.app_error());
+            color = phone ? NEW_WARN : NEW_BAD;
         }
         words = QFontMetricsF(ui_font(16, 500)).elidedText(words, Qt::ElideRight, 420);
         const double w = text_width(ui_font(16, 500), words) + 18;
