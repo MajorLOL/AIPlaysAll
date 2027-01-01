@@ -125,7 +125,7 @@ struct Gen1{
     static constexpr int GENERATION = 1;
     static constexpr BattleBrain::Generation RULES = BattleBrain::Generation::RED_BLUE_YELLOW;
     //  wOptions
-    static constexpr uint8_t FAST = 1, SPEED_BITS = 0x0f, OTHER_BITS = 0xc0, OTHER_WANTED = 0xc0;
+    static constexpr uint8_t FAST = 1, SPEED_BITS = 0x0f;
 
     static std::string name(Edition edition){
         return edition == Edition::RED ? "Pokemon Red" : edition == Edition::BLUE ? "Pokemon Blue" : "Pokemon Yellow";
@@ -179,7 +179,7 @@ struct Gen2{
     using MapNumber = uint16_t;
     static constexpr int GENERATION = 2;
     static constexpr BattleBrain::Generation RULES = BattleBrain::Generation::GOLD_SILVER_CRYSTAL;
-    static constexpr uint8_t FAST = 1, SPEED_BITS = 0x07, OTHER_BITS = 0xc0, OTHER_WANTED = 0xc0;
+    static constexpr uint8_t FAST = 1, SPEED_BITS = 0x07;
 
     static std::string name(Edition edition){
         return edition == Edition::GOLD ? "Pokemon Gold" : edition == Edition::SILVER ? "Pokemon Silver" : "Pokemon Crystal";

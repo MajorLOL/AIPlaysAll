@@ -1,4 +1,4 @@
-/*  AIPlaysAll: the AutoStory of the Game Boy Pokemon games (mGBA only)
+/*  AIPlaysAll: the Auto Story of the Game Boy Pokemon games (mGBA only)
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -9,7 +9,7 @@
  *  SerialPrograms/Tools/GBStoryGen (docs/RBY-AUTOSTORY.md and
  *  docs/GSC-AUTOSTORY.md); GameBoyStory_Engine.h plays it.
  *
- *  As in the AutoStory of FireRed the game is played with buttons only: nothing
+ *  As in the Auto Story of FireRed the game is played with buttons only: nothing
  *  is written into its memory. What is different is that the program does not
  *  have to look at the picture: it reads the memory of the game.
  *

@@ -86,6 +86,30 @@ What it cannot see: whether the way is open at that moment, and whether the
 battles can be won. For that a story is played on the model of the games in
 `Model/`.
 
+## Play a story on the model
+
+`gb_play` lets the program's own engine and routines play a story on an imitation
+of the game, a whole story in less than a minute. It needs
+the parts of AIPlaysAll itself, so it is built with the program (Linux; it takes as
+long as the program the first time):
+
+```
+cmake -S SerialPrograms -B build -DCMAKE_BUILD_TYPE=Release -DAIPLAYSALL_GB_PLAY=ON
+cmake --build build --target gb_play gb_gen1_check gb_gen2_check
+build/gb_play FOLDER Yellow
+build/gb_play FOLDER Silver --starter TOTODILE --seed 3 --keep states
+build/gb_play FOLDER Silver --starter TOTODILE --from C4_04_MORTY --keep states --trace what.txt
+```
+
+`FOLDER` is the one with the four checkouts. The options are at the top of
+`Model/Play.cpp`. Another `--seed` gives other battles: a change to a story or to
+the engine is only good when a few seeds of every starter come to the end.
+`gb_gen1_check FOLDER EDITION` and `gb_gen2_check FOLDER` try the model itself.
+
+The model shows the program the memory and the tiles of the screen, and takes its
+buttons. It is written after the same disassemblies as the stories, so what both
+understand wrongly it does not show: only the real game does.
+
 ## Files
 
 | Files | Role |

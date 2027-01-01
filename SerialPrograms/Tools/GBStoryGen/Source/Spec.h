@@ -25,6 +25,7 @@
 #ifndef GBStoryGen_Spec_H
 #define GBStoryGen_Spec_H
 
+#include <initializer_list>
 #include <string>
 #include <vector>
 #include "../../../Source/AIPlaysAll/GameBoyStory/GameBoyStory_Script.h"

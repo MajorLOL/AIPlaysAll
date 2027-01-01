@@ -6,7 +6,15 @@ What the Auto Story does in each part of the story, from a new game to the Hall 
 
 Each part is a **segment**: 10 to 40 minutes of play. The program reads the memory of the game, so it knows by itself what is done and what comes next: it can go on from any save. At the end of each segment it saves the game. After a battle that was lost it trains the first Pokémon of the team at the place in the last column, and tries again. Steps marked with a starter or a version are only done with that one.
 
-Experimental: every place, person and condition of the stories is checked against the public disassemblies of the games; that is not the same as having played each of them on the game itself.
+**Experimental, and not tried with a real game yet.** Every place, person and condition of the stories is checked against the public disassemblies of the games, and the program has played each story from a new game to the Hall of Fame, with every starter, on a model of the game that is written after those disassemblies. A real game can still do something that the model does not.
+
+## Before you start
+
+1. Your own English game, as a `.gb` or `.gbc` file. AIPlaysAll does not include or download one.
+2. On the tile of the game, under *Video Input*, pick *Built-in mGBA (experimental)* and choose that file. As the controller: *TCP: mGBA Link* with its default address. ([More about it](../mGBA/README.md).)
+3. Choose *Auto Story* and press Start. Without a save it begins a new game; with one it goes on from there. *Start a new game* replaces the save on the cartridge: keep a copy of the `.sav` file next to your game if it matters to you.
+
+## The chapters
 
 - [Pokémon Gold and Silver](#gold_silver)
 - [Pokémon Crystal](#crystal)

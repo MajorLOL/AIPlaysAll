@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <map>
 #include <stdexcept>
+#include <utility>
 #include "Asm.h"
 #include "Check.h"
 #include "Write.h"
@@ -405,8 +406,17 @@ std::string guide(const std::string& title, const std::vector<Told>& stories){
         "done and what comes next: it can go on from any save. At the end of each segment it saves the game. After a battle that was "
         "lost it trains the first Pokemon of the team at the place in the last column, and tries again. Steps marked with a starter or a "
         "version are only done with that one.\n\n"
-        "Experimental: every place, person and condition of the stories is checked against the public disassemblies of the games; "
-        "that is not the same as having played each of them on the game itself.\n\n";
+        "**Experimental, and not tried with a real game yet.** Every place, person and condition of the stories is checked against the "
+        "public disassemblies of the games, and the program has played each story from a new game to the Hall of Fame, with every "
+        "starter, on a model of the game that is written after those disassemblies. A real game can still do something that the model "
+        "does not.\n\n"
+        "## Before you start\n\n"
+        "1. Your own English game, as a `.gb` or `.gbc` file. AIPlaysAll does not include or download one.\n"
+        "2. On the tile of the game, under *Video Input*, pick *Built-in mGBA (experimental)* and choose that file. As the controller: "
+        "*TCP: mGBA Link* with its default address. ([More about it](../mGBA/README.md).)\n"
+        "3. Choose *Auto Story* and press Start. Without a save it begins a new game; with one it goes on from there. "
+        "*Start a new game* replaces the save on the cartridge: keep a copy of the `.sav` file next to your game if it matters to you.\n\n"
+        "## The chapters\n\n";
     if (stories.size() > 1){
         for (const Told& one : stories){
             ret += "- [" + one.story->game + "](#" + lower(one.story->name) + ")\n";

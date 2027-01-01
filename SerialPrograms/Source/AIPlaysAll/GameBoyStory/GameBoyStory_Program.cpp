@@ -1,4 +1,4 @@
-/*  AIPlaysAll: the AutoStory of the Game Boy Pokemon games (mGBA only)
+/*  AIPlaysAll: the Auto Story of the Game Boy Pokemon games (mGBA only)
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -284,7 +284,7 @@ std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
 AutoStory_Descriptor::AutoStory_Descriptor(const Family& family)
     : SingleSwitchProgramDescriptor(
         family.identifier,
-        Pokemon::STRING_POKEMON + family.category, "AutoStory",
+        Pokemon::STRING_POKEMON + family.category, "Auto Story",
         "",
         "Play the story from a new game to the Hall of Fame, in the built-in mGBA. Experimental.",
         PanelQualityStanding::EXPERIMENTAL,
@@ -322,7 +322,7 @@ AutoStory::AutoStory(const Family& family)
         "The program plays with buttons only. It reads from the memory of the game where it is and what is done, so it can go "
         "on from any save, also one of your own. It saves in the game after each part. After a lost battle it trains and tries "
         "again; when something goes wrong it resets the game and goes on from the last save.<br><br>"
-        "Experimental: tested on a model of these games, not with every version of the real ones yet."
+        "Experimental: tested on a model of these games, not with the real ones yet."
         :
         "<b>What it needs:</b> no console, capture card or board, but your own English Pokemon Gold, Silver or Crystal in the "
         "built-in mGBA. Under Video Input, pick <i>Built-in mGBA (experimental)</i> and choose the file of your game (.gbc); as "
@@ -330,7 +330,7 @@ AutoStory::AutoStory(const Family& family)
         "The program plays with buttons only. It reads from the memory of the game where it is and what is done, so it can go "
         "on from any save, also one of your own. It saves in the game after each part. After a lost battle it trains and tries "
         "again; when something goes wrong it resets the game and goes on from the last save.<br><br>"
-        "Experimental: tested on a model of these games, not with every version of the real ones yet."
+        "Experimental: tested on a model of these games, not with the real ones yet."
     )
     , STARTER(
         family.generation == 1
@@ -620,9 +620,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
     }
 
     //  Where the program is, for the stream and for a start again after an error.
-    const RunResetsScope resets_scope("AutoStory", options.retries);
+    const RunResetsScope resets_scope("Auto Story", options.retries);
     const StoryProgressScope progress_scope(
-        game + ": AutoStory", std::vector<std::string>(story->badges, story->badges + story->badge_count)
+        game + ": Auto Story", std::vector<std::string>(story->badges, story->badges + story->badge_count)
     );
     allow_restart(
         RESTART_AFTER_ERROR && !options.new_game,
