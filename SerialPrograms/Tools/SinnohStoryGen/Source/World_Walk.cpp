@@ -10,7 +10,10 @@
 #include <algorithm>
 #include <compare>
 #include <cstdlib>
+#include <functional>
+#include <map>
 #include <queue>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -638,13 +641,16 @@ bool World::make_boulder_path(const Goal& goal, std::vector<PathStep>& path, int
         const Key* before = nullptr;
         PathStep step;
         bool closed = false;
+        size_t number = 0;
     };
     std::map<Key, Node> nodes;
-    using Entry = std::pair<int, const Key*>;
+    //  Of two that cost the same, the one that was found first: never the order of
+    //  their addresses, which is another one on every system.
+    using Entry = std::tuple<int, size_t, const Key*>;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     auto start = nodes.emplace(Key{place_key(m_place), boulders}, Node()).first;
     start->second.place = m_place;
-    open.emplace(0, &start->first);
+    open.emplace(0, size_t(0), &start->first);
 
     auto boulder_at = [&](const Key& key, int x, int z, int32_t y){
         for (size_t i = 0; i < key.second.size(); i++){
@@ -655,8 +661,11 @@ bool World::make_boulder_path(const Goal& goal, std::vector<PathStep>& path, int
         return -1;
     };
     auto add = [&](const Key& from, Key&& next, const Place& place, const PathStep& step, int cost){
-        auto iter = nodes.emplace(std::move(next), Node()).first;
+        auto [iter, fresh] = nodes.emplace(std::move(next), Node());
         Node& node = iter->second;
+        if (fresh){
+            node.number = nodes.size();
+        }
         if (node.closed || (node.before != nullptr && node.cost <= cost) || &iter->first == &start->first){
             return;
         }
@@ -664,11 +673,11 @@ bool World::make_boulder_path(const Goal& goal, std::vector<PathStep>& path, int
         node.cost = cost;
         node.before = &from;
         node.step = step;
-        open.emplace(cost, &iter->first);
+        open.emplace(cost, node.number, &iter->first);
     };
 
     while (!open.empty() && nodes.size() < 4000000){
-        const Key& key = *open.top().second;
+        const Key& key = *std::get<2>(open.top());
         open.pop();
         Node& node = nodes.find(key)->second;
         if (node.closed){
