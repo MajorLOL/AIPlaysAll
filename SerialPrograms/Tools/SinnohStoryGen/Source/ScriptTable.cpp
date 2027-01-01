@@ -16,6 +16,16 @@ const ScriptCommand SCRIPT_TABLE[SCRIPT_COMMANDS] = {
 };
 #undef SCRIPT_COMMAND
 
+#define SCRIPT_COMMAND(name, params) {#name, params},
+static const ScriptCommand PLATINUM_TABLE[] = {
+#include "ScriptCommandsPlatinum.inc"
+};
+#undef SCRIPT_COMMAND
+
+const ScriptCommand& script_command(int opcode){
+    return opcode >= PLATINUM_COMMANDS ? PLATINUM_TABLE[opcode - PLATINUM_COMMANDS] : SCRIPT_TABLE[opcode];
+}
+
 
 }
 }

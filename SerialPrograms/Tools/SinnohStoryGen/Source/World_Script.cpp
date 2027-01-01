@@ -9,6 +9,7 @@
  */
 
 #include "World.h"
+#include "Decomp_Platinum.h"
 #include "ScriptTable.h"
 #include "Tiles.h"
 
@@ -43,7 +44,7 @@ int World::next_answer(int fallback){
         ret = m_answers.front();
         m_answers.pop_front();
     }
-    happened(Happening::Question, m_message, ret, m_bank);
+    happened(Happening::Question, m_message, ret, m_bank).line = ret;
     return ret;
 }
 
@@ -106,6 +107,9 @@ void World::run_script(int script, int talked){
     m_talked = talked;
     if (talked >= 0){
         m_vars[VAR_LAST_TALKED] = talked;
+    }
+    if (is_platinum()){
+        start_hidden_item(script);
     }
     Context context;
     context.file = &file;
@@ -258,6 +262,9 @@ void World::add_item(int item, int count){
 }
 
 void World::trainer_battle(int trainer, int second, int partner){
+    if (is_platinum() && partner == 0 && m_partner && second != 0 && second != trainer){
+        partner = var(m_decomp->platinum()->constant("VAR_PARTNER_TRAINER_ID"));
+    }
     Battle battle;
     battle.trainer = trainer;
     battle.second = second;
@@ -276,11 +283,24 @@ void World::trainer_battle(int trainer, int second, int partner){
     battle.x = m_place.x;
     battle.z = m_place.z;
     battle.asked = m_approaching[0] < 0;
+    if (is_platinum() && second != 0 && second == trainer){
+        battle.kind = "double";     //  Two Pokemon at a time
+    }
     m_journal.battles.emplace_back(battle);
     happened(Happening::Fight, 0, 0, static_cast<int>(m_battles.size()));
     m_battles.emplace_back(battle);
     if (m_trace != nullptr){
         *m_trace << "    battle " << battle.who << ": " << battle.team << "\n";
+    }
+    if (is_platinum()){
+        //  One who always looks the same way sees every player who passes.
+        bool certain = true;
+        for (int who : m_approaching){
+            certain = certain && (who < 0 || !(m_objects[static_cast<size_t>(who)].looked_around || looks(m_objects[static_cast<size_t>(who)]).size() != 1));
+        }
+        m_battles.back().certain = certain;
+        m_journal.battles.back().certain = certain;
+        earn_prize(battle, certain);
     }
     refresh_after_battle();
 }
@@ -293,6 +313,8 @@ void World::wild_battle(const std::string& kind, int species, int level){
     battle.x = m_place.x;
     battle.z = m_place.z;
     battle.asked = true;
+    battle.species = species;
+    battle.level = level;
     m_journal.battles.emplace_back(battle);
     happened(Happening::Fight, 0, 0, static_cast<int>(m_battles.size()));
     m_battles.emplace_back(battle);
@@ -344,6 +366,10 @@ Motion motion_of(int action){
         go(96, 1);
     }else if (action <= 116){
         ret.turns = false;
+    }else if (action <= 120){
+        go(117, 3);             //  Platinum, in the Distortion World
+    }else if (action == 153){
+        ret.turns = false;      //  Platinum: a sign over the head
     }else{
         ret.known = false;
     }
@@ -364,6 +390,9 @@ void World::apply_movement(int target, const std::vector<MovementStep>& steps){
     }
     bool locked = false;
     for (const MovementStep& step : steps){
+        if (is_platinum() && distortion_movement(who, step)){
+            continue;
+        }
         Motion motion = motion_of(step.action);
         if (!motion.known){
             throw WorldError(where() + ": movement " + std::to_string(step.action) + " is not modelled");
@@ -426,6 +455,10 @@ void World::apply_movement(int target, const std::vector<MovementStep>& steps){
 
 //  Rides on water and rocks: straight on, as long as the tiles last.
 void World::ride(FieldMove move){
+    if (m_puzzle == Puzzle::Distortion && m_place.parts != 0){
+        distortion_surf();
+        return;
+    }
     int dx = DIR_DX[static_cast<int>(m_facing)];
     int dz = DIR_DZ[static_cast<int>(m_facing)];
     const int from_x = m_place.x;
@@ -470,6 +503,12 @@ void World::command(Context& context, const Instruction& instruction){
         return *found;
     };
 
+    if (is_platinum() && command_platinum(context, instruction)){
+        return;
+    }
+    if (instruction.opcode >= PLATINUM_COMMANDS){
+        not_modelled(instruction);
+    }
     switch (instruction.opcode){
     //  Only shows, plays or waits.
     case Op::Noop: case Op::Dummy: case Op::WaitTime: case Op::WaitABPress: case Op::WaitButton: case Op::OpenMessage:
@@ -792,9 +831,9 @@ void World::command(Context& context, const Instruction& instruction){
     case Op::StartDestroyObstacleAnimation: out(1, 1); return;
 
     //  The clock and chance: noon, on a Monday, and the first of the choices.
-    case Op::GetTimeOfDay: out(0, 1); return;
-    case Op::GetHour: out(0, 12); return;
-    case Op::GetDayOfWeek: out(0, 1); return;
+    case Op::GetTimeOfDay: out(0, m_clock.time); return;
+    case Op::GetHour: out(0, m_clock.hour); return;
+    case Op::GetDayOfWeek: out(0, m_clock.day); return;
     case Op::GetRandom: case Op::GetRandom2: out(0, 0); return;
     case Op::GetGameVersion: out(0, 10); return;
     case Op::GetFloorsAbove: out(0, floors_above()); return;
@@ -841,6 +880,9 @@ void World::active_move(const Instruction& instruction, bool& state){
 }
 
 bool World::has_move(int move) const{
+    if (is_platinum()){
+        return knows_move(move) >= 0;
+    }
     switch (move){
     case 15:  return item_count(420) > 0;       //  Cut
     case 19:  return item_count(421) > 0;       //  Fly
@@ -882,6 +924,7 @@ void World::approach(int index){
     int d = static_cast<int>(trainer.facing);
     set_object_place(trainer, m_place.x - DIR_DX[d], m_place.z - DIR_DZ[d], trainer.y);
     //  It waits there for the rest of the visit.
+    trainer.looked_around = trainer.looked_around || looks(trainer).size() != 1;
     trainer.movement = 0;
     if (index == 0){
         m_facing = opposite(trainer.facing);

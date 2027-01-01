@@ -8,6 +8,10 @@ name: Sinnoh generator in C++
 # from). Each has to be the one in the repository, byte for byte. So a change to
 # the story that is not written out (or a file edited by hand) fails here.
 #
+# The same tool plays Pokemon Platinum from pret/pokeplatinum for the Auto Story of
+# the DS games (SerialPrograms/Source/AIPlaysAll/DsStory/). Its story file is played
+# once more from that file alone, for each starter.
+#
 # Runs only when the generator, what it writes or this file changes.
 
 on:
@@ -21,6 +25,9 @@ on:
       - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/StoryData/**'
       - 'docs/BDSP-AUTOSTORY.md'
       - 'docs/images/bdsp-autostory/**'
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json'
+      - 'SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h'
+      - 'docs/PLATINUM-AUTOSTORY.md'
       - '.github/workflows/sinnoh-storygen.yml'
   pull_request:
     paths:
@@ -31,6 +38,9 @@ on:
       - 'SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/StoryData/**'
       - 'docs/BDSP-AUTOSTORY.md'
       - 'docs/images/bdsp-autostory/**'
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json'
+      - 'SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h'
+      - 'docs/PLATINUM-AUTOSTORY.md'
       - '.github/workflows/sinnoh-storygen.yml'
   workflow_dispatch:
 
@@ -116,3 +126,21 @@ jobs:
           git status --short -- docs
           git diff -- docs/BDSP-AUTOSTORY.md | head -n 80
           test -z "$(git status --porcelain -- docs)"
+
+      - name: Platinum's story, its tables and its guide
+        shell: bash
+        run: |
+          exe=build/sinnoh_storygen
+          if [ -f build/Release/sinnoh_storygen.exe ]; then exe=build/Release/sinnoh_storygen.exe; fi
+          story=SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json
+          tables=SerialPrograms/Source/AIPlaysAll/DsStory/DsStory_BattleData_Tables.h
+          guide=docs/PLATINUM-AUTOSTORY.md
+          platinum(){ "$exe" --game platinum --platinum pokeplatinum "$@"; }
+          platinum check-scripts
+          platinum ds-story "$story" > play.txt || { tail -n 40 play.txt; exit 1; }
+          platinum replay "$story" > play.txt || { tail -n 40 play.txt; exit 1; }
+          tail -n 3 play.txt
+          platinum battle-data "$tables"
+          platinum chapter-guide "$guide"
+          git diff --stat -- "$story" "$tables" "$guide"
+          git diff --exit-code --quiet -- "$story" "$tables" "$guide"

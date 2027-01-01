@@ -43,7 +43,12 @@ public:
     uint32_t u32(size_t at) const;
     int32_t s32(size_t at) const;
 
+    //  A script of Platinum: other commands from 707 on, and a few other sizes.
+    bool platinum() const{ return m_platinum; }
+    void set_platinum(){ m_platinum = true; }
+
 private:
+    bool m_platinum = false;
     std::string m_data;
     std::string m_name;
 };
@@ -55,6 +60,13 @@ constexpr int DIR_DZ[4] = {-1, 1, 0, 0};
 const char* dir_name(Dir dir);
 Dir opposite(Dir dir);
 
+
+//  Script numbers from `first` on are those of a common file.
+struct ScriptRange{
+    int first;
+    int file;
+    int messages;
+};
 
 struct MapHeader{
     int id = 0;
@@ -72,6 +84,8 @@ struct MapHeader{
     bool run = false;
     bool escape_rope = false;
     bool fly = false;
+    //  Platinum: the common scripts. Diamond (null): the table in Script.cpp.
+    const std::vector<ScriptRange>* ranges = nullptr;
 };
 
 struct Matrix{
@@ -94,6 +108,8 @@ struct HeightPlate{
     int32_t x[3], z[3];
     int64_t nx, ny, nz;
     int64_t constant;
+    //  Platinum: a rectangle, from the first point to the second.
+    bool box = false;
 };
 
 struct LandData{
@@ -211,9 +227,17 @@ struct Names{
 };
 
 
+class PlatinumFiles;
+
 class Decomp{
 public:
     Decomp(std::string diamond, std::string platinum);
+    //  Platinum itself, from pret/pokeplatinum alone (Decomp_Platinum.cpp).
+    explicit Decomp(std::string platinum);
+    ~Decomp();
+
+    //  Null: this is Diamond.
+    const PlatinumFiles* platinum() const{ return m_files.get(); }
 
     const std::vector<MapHeader>& maps() const{ return m_maps; }
     const MapHeader& map(int id) const;
@@ -240,6 +264,7 @@ private:
     void read_names();
 
 private:
+    std::unique_ptr<PlatinumFiles> m_files;
     std::string m_diamond;
     std::string m_platinum;
     std::vector<MapHeader> m_maps;

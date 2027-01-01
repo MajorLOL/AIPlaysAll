@@ -4,12 +4,16 @@
  *
  */
 
+#include "BattleData.h"
 #include "Decomp.h"
+#include "Decomp_Platinum.h"
+#include "DsStoryJson.h"
 #include "Guide.h"
 #include "Maps.h"
 #include "Plans.h"
 #include "Script.h"
 #include "Story.h"
+#include "PlatinumGuide.h"
 #include "StoryJson.h"
 #include "Tiles.h"
 #include "World.h"
@@ -65,6 +69,14 @@ void print_map(std::ostream& out, const Decomp& decomp, const MapHeader& map){
 
 //  The tiles around the player: # wall, letters and signs for what is special.
 void print_tiles(std::ostream& out, const World& world, int around){
+    //  And lower case p: where the player can walk to.
+    std::set<std::pair<int, int>> reached;
+    World::Goal anywhere;
+    anywhere.here = [&](const Place& place){
+        reached.emplace(place.x, place.z);
+        return false;
+    };
+    static_cast<void>(world.distance(anywhere));
     for (int z = std::max(0, world.z() - around); z <= world.z() + around; z++){
         std::string line;
         for (int x = std::max(0, world.x() - around); x <= world.x() + around; x++){
@@ -96,6 +108,9 @@ void print_tiles(std::ostream& out, const World& world, int around){
                 if (object.x == x && object.z == z){
                     ch = object.event.gfx == 84 ? 'O' : object.event.gfx == 85 ? 'o' : '@';
                 }
+            }
+            if (ch == '.' && reached.count({x, z}) != 0){
+                ch = 'p';
             }
             line += x == world.x() && z == world.z() ? 'P' : ch;
         }
@@ -157,6 +172,12 @@ void explore(Story& story, std::istream& in, std::ostream& out){
                 }else{
                     story.push(dir, times);
                 }
+            }else if (command == "lift"){
+                story.lift(number(0), number(1));
+            }else if (command == "water"){
+                story.down_the_water();
+            }else if (command == "boulder"){
+                story.boulder(number(0), number(1), number(2));
             }else if (command == "heal"){
                 story.heal();
             }else if (command == "center"){
@@ -164,7 +185,32 @@ void explore(Story& story, std::istream& in, std::ostream& out){
             }else if (command == "item"){
                 story.item(number(0));
             }else if (command == "catch"){
-                story.catch_one(args[0]);
+                if (world.is_platinum()){
+                    story.catch_wild(args[0]);
+                }else{
+                    story.catch_one(args[0]);
+                }
+            }else if (command == "bicycle"){
+                story.bicycle(number(0) != 0);
+            }else if (command == "beat"){
+                story.beat(number(0));
+            }else if (command == "teach"){
+                story.teach(args.at(0), args.at(1));
+            }else if (command == "shop"){
+                Story::Shopping list;
+                for (size_t i = 1; i + 1 < args.size(); i += 2){
+                    list.emplace_back(args[i], number(i + 1));
+                }
+                story.shop(number(0), list);
+            }else if (command == "doors"){
+                //  door:warp, as "0:1 1:2 2:3"
+                std::vector<std::pair<int, size_t>> doors;
+                for (const std::string& door : args){
+                    doors.emplace_back(std::stoi(door), static_cast<size_t>(std::stoi(door.substr(door.find(':') + 1))));
+                }
+                story.right_door(doors);
+            }else if (command == "money"){
+                out << world.money() << "\n";
             }else if (command == "fly"){
                 story.fly(args[0]);
             }else if (command == "look"){
@@ -208,6 +254,16 @@ void write_file(const std::string& path, const std::string& text){
     }
 }
 
+//  Another hour is also another day and other luck.
+World::Clock clock_at(int hour){
+    World::Clock ret;
+    ret.hour = hour;
+    ret.time = hour < 4 ? 4 : hour < 10 ? 0 : hour < 17 ? 1 : hour < 20 ? 2 : 3;
+    ret.day = hour % 7;
+    ret.chance = hour;
+    return ret;
+}
+
 void print_totals(std::ostream& out, Story& story){
     int tiles = 0;
     size_t steps = 0;
@@ -223,23 +279,34 @@ void print_totals(std::ostream& out, Story& story){
 
 int run(const std::vector<std::string>& args){
     std::string diamond, platinum, command;
+    std::string game = "diamond";
     std::vector<std::string> rest;
     int starter = 390;
+    World::Clock clock;
     for (size_t i = 0; i < args.size(); i++){
         if (args[i] == "--diamond" && i + 1 < args.size()){
             diamond = args[++i];
         }else if (args[i] == "--platinum" && i + 1 < args.size()){
             platinum = args[++i];
+        }else if (args[i] == "--game" && i + 1 < args.size()){
+            game = args[++i];
         }else if (args[i] == "--starter" && i + 1 < args.size()){
             const std::string name = args[++i];
             starter = name == "turtwig" ? 387 : name == "chimchar" ? 390 : name == "piplup" ? 393 : 0;
+        }else if (args[i] == "--hour" && i + 1 < args.size()){
+            clock = clock_at(std::stoi(args[++i]));
         }else if (command.empty()){
             command = args[i];
         }else{
             rest.emplace_back(args[i]);
         }
     }
-    if (diamond.empty() || platinum.empty() || command.empty() || starter == 0){
+    const bool plays_platinum = game == "platinum";
+    if (!plays_platinum && game != "diamond"){
+        std::cerr << "--game diamond or --game platinum\n";
+        return 2;
+    }
+    if ((diamond.empty() && !plays_platinum) || platinum.empty() || command.empty() || starter == 0){
         std::cerr << "sinnoh_storygen --diamond <pret/pokediamond> --platinum <pret/pokeplatinum>"
             << " [--starter turtwig|chimchar|piplup] <command>\n"
             << "    play [until]                 plays the story; exit code 1 when something stops it\n"
@@ -249,10 +316,20 @@ int run(const std::vector<std::string>& args){
             << "    chapter-guide <page> <plans> writes docs/BDSP-AUTOSTORY.md and its plans (docs/images/bdsp-autostory)\n"
             << "    check-maps <folder>          compares with the first 22 maps of the program\n"
             << "    explore [until | -]          steps from the keyboard after that checkpoint\n"
-            << "    maps, map <map>, script <map> <number>, check-scripts\n";
+            << "    maps, map <map>, script <map> <number>, check-scripts\n"
+            << "sinnoh_storygen --game platinum --platinum <pret/pokeplatinum> [--starter ...] [--hour 0..23] <command>\n"
+            << "    play [until], explore [until | -], maps, map, script, check-scripts: as above\n"
+            << "    ds-story <file>              writes the story file for the DS\n"
+            << "    replay <file>                plays that file again in the model; exit code 1 when it does not hold\n"
+            << "    chapter-guide <page>         writes docs/PLATINUM-AUTOSTORY.md\n"
+            << "    battle-data <file>           writes the tables for the program's battles\n";
         return 2;
     }
-    Decomp decomp(diamond, platinum);
+    const Decomp decomp = plays_platinum ? Decomp(platinum) : Decomp(diamond, platinum);
+    if (plays_platinum && command == "check-scripts"){
+        check_platinum_scripts(std::cout, decomp);
+        return 0;
+    }
     if (command == "check-scripts"){
         check_scripts(std::cout, decomp);
         return 0;
@@ -276,6 +353,7 @@ int run(const std::vector<std::string>& args){
     if (command == "play"){
         World world(decomp);
         world.set_starter(starter);
+        world.set_clock(clock);
         Story story(world, std::cout);
         const bool ok = play_story(story, rest.empty() ? "" : rest[0], std::cout);
         print_totals(std::cout, story);
@@ -285,6 +363,7 @@ int run(const std::vector<std::string>& args){
         //  "explore -" from the new game, "explore 04.02" from there.
         World world(decomp);
         world.set_starter(starter);
+        world.set_clock(clock);
         Story story(world, std::cout);
         const std::string from = rest.empty() ? "" : rest[0];
         if (from == "-"){
@@ -312,6 +391,32 @@ int run(const std::vector<std::string>& args){
         std::cout << rest[0] << ": " << story.checkpoints().size() << " checkpoints\n";
         return 0;
     }
+    if (plays_platinum && command == "ds-story" && !rest.empty()){
+        std::vector<std::pair<int, PokemonAutomation::FRLGStoryGen::Json>> stories;
+        for (int species : {390, 387, 393}){
+            World world(decomp);
+            world.set_starter(species);
+            std::ostringstream report;
+            Story story(world, report);
+            if (!play_story(story, rest.size() > 1 ? rest[1] : "", report)){
+                std::cerr << report.str();
+                return 1;
+            }
+            stories.emplace_back(species, ds_story_json(story));
+        }
+        std::ostringstream hours;
+        const std::string text = ds_story_text(ds_story_any_hour(hours, decomp, ds_story_for_all(stories)));
+        check_ds_story(std::cout, decomp, text);
+        write_file(rest[0], text);
+        return 0;
+    }
+    if (plays_platinum && command == "battle-data" && !rest.empty()){
+        std::cout << rest[0] << (write_battle_data(platinum, rest[0]) ? ": written\n" : ": the same\n");
+        return 0;
+    }
+    if (plays_platinum && command == "replay" && !rest.empty()){
+        return check_ds_story(std::cout, decomp, PokemonAutomation::FRLGStoryGen::read_file(rest[0])) ? 0 : 1;
+    }
     if (command == "gen-maps" && !rest.empty()){
         std::set<int> maps;
         for (size_t i = 1; i < rest.size(); i++){
@@ -334,6 +439,23 @@ int run(const std::vector<std::string>& args){
             write_file(rest[0] + "/" + map_box(decomp, map).name + ".json", runtime_map_text(runtime_map(decomp, map)));
         }
         std::cout << rest[0] << ": " << maps.size() << " maps\n";
+        return 0;
+    }
+    if (plays_platinum && command == "chapter-guide" && !rest.empty()){
+        World world(decomp);
+        world.set_starter(starter);
+        std::ostringstream report;
+        Story story(world, report);
+        if (!play_story(story, "", report)){
+            std::cerr << report.str();
+            return 1;
+        }
+        std::string text = platinum_guide(story);
+        for (size_t at = 0; (at = text.find('\n', at)) != std::string::npos; at += 2){
+            text.insert(at, 1, '\r');
+        }
+        write_file(rest[0], text);
+        std::cout << rest[0] << ": " << story.checkpoints().size() << " checkpoints\n";
         return 0;
     }
     if (command == "chapter-guide" && rest.size() >= 2){

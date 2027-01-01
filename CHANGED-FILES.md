@@ -2312,3 +2312,12 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Auto Story for Pokémon Platinum (1 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/DsStory/` (all of it)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/ds-story/platinum.json` (made by the generator), `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/platinum-auto-story.json`, `SerialPrograms/Source/AIPlaysAll/Licenses/libretro-MIT.txt`
+- A `docs/PLATINUM-AUTOSTORY.md` (made by the generator)
+- A in `SerialPrograms/Tools/SinnohStoryGen/Source/`: what reads, plays and writes Platinum (`Assembler.*`, `BattleData.cpp`, `Decomp_Platinum.cpp`, `DistortionWorld.*`, `DsStoryJson.cpp`, `Platinum*`, `ScriptCommandsPlatinum.inc`, `World_Distortion.cpp`, `World_Platinum*.cpp`); M the files it shares with Diamond, whose output stays the same
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonDS.cpp`, `AIPlaysAll_PokemonDS.h` (the program in the tile), `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/sinnoh-storygen.yml`

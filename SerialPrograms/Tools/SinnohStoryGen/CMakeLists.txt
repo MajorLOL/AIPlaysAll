@@ -17,8 +17,18 @@ endif()
 add_executable(sinnoh_storygen
     ../FRLGStoryGen/Source/Json.cpp
     ../FRLGStoryGen/Source/Json.h
+    Source/Assembler.cpp
+    Source/Assembler.h
+    Source/BattleData.cpp
+    Source/BattleData.h
     Source/Decomp.cpp
     Source/Decomp.h
+    Source/Decomp_Platinum.cpp
+    Source/Decomp_Platinum.h
+    Source/DistortionWorld.cpp
+    Source/DistortionWorld.h
+    Source/DsStoryJson.cpp
+    Source/DsStoryJson.h
     Source/Guide.cpp
     Source/Guide.h
     Source/Maps.cpp
@@ -26,9 +36,26 @@ add_executable(sinnoh_storygen
     Source/PlanTeam.h
     Source/Plans.cpp
     Source/Plans.h
+    Source/PlatinumChapter00.cpp
+    Source/PlatinumChapter01.cpp
+    Source/PlatinumChapter02.cpp
+    Source/PlatinumChapter03.cpp
+    Source/PlatinumChapter04.cpp
+    Source/PlatinumChapter05.cpp
+    Source/PlatinumChapter06.cpp
+    Source/PlatinumChapter07.cpp
+    Source/PlatinumChapter08.cpp
+    Source/PlatinumChapter09.cpp
+    Source/PlatinumChapter10.cpp
+    Source/PlatinumGuide.cpp
+    Source/PlatinumGuide.h
+    Source/PlatinumLevels.cpp
+    Source/PlatinumSteps.cpp
+    Source/PlatinumStory.cpp
     Source/Script.cpp
     Source/Script.h
     Source/ScriptCommands.inc
+    Source/ScriptCommandsPlatinum.inc
     Source/ScriptTable.cpp
     Source/ScriptTable.h
     Source/Story.cpp
@@ -48,7 +75,10 @@ add_executable(sinnoh_storygen
     Source/Tiles.h
     Source/World.cpp
     Source/World.h
+    Source/World_Distortion.cpp
     Source/World_Natives.cpp
+    Source/World_Platinum.cpp
+    Source/World_PlatinumNatives.cpp
     Source/World_Script.cpp
     Source/World_Walk.cpp
     Source/main.cpp

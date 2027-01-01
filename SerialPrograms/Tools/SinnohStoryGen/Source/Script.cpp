@@ -20,15 +20,10 @@ namespace SinnohStoryGen{
 
 
 const char* Instruction::name() const{
-    return SCRIPT_TABLE[opcode].name;
+    return script_command(opcode).name;
 }
 
 
-struct ScriptRange{
-    int first;
-    int file;
-    int messages;
-};
 //  From the table in Diamond's LoadScriptsAndMessagesByMapId.
 const ScriptRange SCRIPT_RANGES[] = {
     {10300, 977, 496},      //  Counterpart
@@ -62,6 +57,19 @@ const ScriptRange SCRIPT_RANGES[] = {
 
 ScriptPlace script_place(const MapHeader& map, int script){
     ScriptPlace ret;
+    if (map.ranges != nullptr){
+        for (const ScriptRange& range : *map.ranges){
+            if (script >= range.first){
+                ret.file = range.file;
+                ret.messages = range.messages;
+                ret.index = script - range.first;
+                return ret;
+            }
+        }
+        if (script < 1){
+            throw DecompError("Platinum: script " + std::to_string(script) + " of " + map.name);
+        }
+    }
     for (const ScriptRange& range : SCRIPT_RANGES){
         if (script >= range.first){
             ret.file = range.file;
@@ -102,11 +110,25 @@ Instruction read_instruction(const Bytes& file, size_t at){
     Instruction ret;
     ret.at = at;
     ret.opcode = file.u16(at);
-    if (ret.opcode < 0 || static_cast<size_t>(ret.opcode) >= SCRIPT_COMMANDS){
+    if (file.platinum() && ret.opcode >= PLATINUM_FIRST){
+        ret.opcode += PLATINUM_COMMANDS - PLATINUM_FIRST;
+        if (ret.opcode >= PtOp::END){
+            throw DecompError(file.name() + ": no command at " + std::to_string(at));
+        }
+    }else if (ret.opcode < 0 || static_cast<size_t>(ret.opcode) >= SCRIPT_COMMANDS){
         throw DecompError(file.name() + ": no command " + std::to_string(ret.opcode) + " at " + std::to_string(at));
     }
     at += 2;
-    std::string params = SCRIPT_TABLE[ret.opcode].params;
+    std::string params = script_command(ret.opcode).params;
+    if (file.platinum()){
+        switch (ret.opcode){
+        case Op::ShowCurrentFloor: params = "bbhh"; break;
+        case Op::StartFirstBattle: params = "h"; break;
+        case Op::BattleTower_SendCommMessage: params = "hhh"; break;
+        case Op::GivePoffin: params = "hhhhhhh"; break;
+        default: break;
+        }
+    }
     if (params == "v"){
         int first;
         switch (ret.opcode){
@@ -190,7 +212,7 @@ std::vector<Instruction> reachable(const Bytes& file, const std::vector<size_t>&
             Instruction instruction = read_instruction(file, at);
             size_t next = instruction.next;
             int opcode = instruction.opcode;
-            const std::string params = SCRIPT_TABLE[opcode].params;
+            const std::string params = script_command(opcode).params;
             if (opcode == Op::ApplyMovement){
                 read_movement(file, static_cast<size_t>(instruction.args[1]));
             }else{
@@ -234,7 +256,7 @@ std::string argument(const Decomp& decomp, const Instruction& instruction, size_
     int64_t value = instruction.args[index];
     int number = static_cast<int>(value);
     std::string name = instruction.name();
-    const std::string params = SCRIPT_TABLE[instruction.opcode].params;
+    const std::string params = script_command(instruction.opcode).params;
     if (index < params.size() && params[index] == 'r'){
         return "->" + std::to_string(value);
     }
@@ -332,8 +354,14 @@ size_t check_scripts(std::ostream& out, const Decomp& decomp){
         files.insert(map.scripts);
         decomp.init_scripts(map.init_scripts);
     }
-    for (const ScriptRange& range : SCRIPT_RANGES){
-        files.insert(range.file);
+    if (decomp.platinum() != nullptr){
+        for (const ScriptRange& range : *decomp.maps().front().ranges){
+            files.insert(range.file);
+        }
+    }else{
+        for (const ScriptRange& range : SCRIPT_RANGES){
+            files.insert(range.file);
+        }
     }
     size_t total = 0;
     size_t failed = 0;
