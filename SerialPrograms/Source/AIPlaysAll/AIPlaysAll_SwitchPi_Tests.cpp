@@ -502,13 +502,14 @@ public:
 
         //  The same in the line below the program.
         SwitchPi_Connection connection(logger, pi.address(), m_case.token, quick());
-        if (!wait_until_true([&]{ return connection.status() == ControllerConnection::Status::FAILED_TO_CONNECT; })){
-            return "it does not say that it failed";
-        }
-        const std::string status = connection.raw_status_text();
+        //  (Not the first try that fails: a busy computer can stand still for
+        //  longer than a try waits for an answer, and then it tries again.)
         const std::string what = SwitchPi::problem_text(answer.outcome, address).what.toStdString();
-        if (what.empty() || !status.starts_with(what)){
-            return "it says \"" + status + "\", not \"" + what + "\"";
+        if (what.empty() || !wait_until_true([&]{
+            return connection.status() == ControllerConnection::Status::FAILED_TO_CONNECT &&
+                connection.raw_status_text().starts_with(what);
+        })){
+            return "it says \"" + connection.raw_status_text() + "\", not \"" + what + "\"";
         }
         if (connection.is_open() || !pi.lines().empty()){
             return "it plays: " + joined(pi.lines());
