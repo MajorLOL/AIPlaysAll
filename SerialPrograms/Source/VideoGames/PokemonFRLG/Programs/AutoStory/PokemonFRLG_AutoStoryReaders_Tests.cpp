@@ -1111,6 +1111,58 @@ public:
 
 
 
+//  B only with both HP boxes on the screen: on the background of an evolution it
+//  stops the evolution. Painted with the colors of that scene (1 January 2027:
+//  an ABRA stayed one up to level 19).
+class Test_BothHpBoxes : public UnitTest{
+public:
+    Test_BothHpBoxes()
+        : UnitTest("PokemonFRLG::AutoStory both HP boxes")
+    {
+        m_memory = 1920ull * 1080 * 4;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](const std::string& what, const ImageRGB32& frame, bool bars, bool expected){
+            if ((read_foe_hp(frame) >= 0 && read_player_hp(frame) > 0) != bars){
+                failures += what + ": the bars " + (bars ? "are not read; " : "are read; ");
+            }
+            if (both_hp_boxes(frame) != expected){
+                failures += what + ": the boxes " + (expected ? "are not seen; " : "are seen; ");
+            }
+        };
+        for (size_t height : {(size_t)720, (size_t)1080}){
+            const std::string size = std::to_string(height) + "p ";
+            check(size + "a battle", screen(height, CREAM, CREAM, 30), true, true);
+            check(size + "a battle, no HP left", screen(height, CREAM, CREAM, 0), false, false);
+            check(size + "an evolution", screen(height, EVOLUTION, EVOLUTION, 30), true, false);
+            check(size + "only the foe's box", screen(height, CREAM, EVOLUTION, 30), true, false);
+            check(size + "only the player's box", screen(height, EVOLUTION, CREAM, 30), true, false);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    static constexpr uint32_t EVOLUTION = 0xff293131;
+
+    //  "foe" and "own": what is around the two bars.
+    static ImageRGB32 screen(size_t height, uint32_t foe, uint32_t own, int filled){
+        ImageRGB32 frame(height * 16 / 9, height);
+        paint(frame, 0, 0, 240, 160, EVOLUTION);
+        paint(frame, 14, 18, 102, 41, foe);
+        paint(frame, 138, 77, 226, 105, own);
+        paint(frame, 52, 33, 100, 37, EVOLUTION);
+        paint(frame, 174, 90, 222, 95, EVOLUTION);
+        paint(frame, 174, 90, 174 + filled, 95, 0xff7ab5de);
+        return frame;
+    }
+};
+
+
+
 //  The YES/NO box of the nurse's question, painted at the places of the game's
 //  script: the floor of a Pokemon Center with the lines of its tiles, the
 //  text box, and the box from x = "left" to "right" with the two words in it.
@@ -1383,6 +1435,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_TrainingSlots>();
     database.add<Test_AutomaticFossil>();
     database.add<Test_VideoGap>();
+    database.add<Test_BothHpBoxes>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
     database.add<Test_LoadMenuDexCount>();

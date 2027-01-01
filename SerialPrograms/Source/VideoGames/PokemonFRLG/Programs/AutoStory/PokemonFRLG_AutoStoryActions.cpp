@@ -1378,6 +1378,75 @@ void story_buy(
 
 
 
+bool story_sell(StoryRuntime& rt, const std::string& words, const std::string& what, const std::string& label){
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    std::vector<std::string> parts;
+    for (size_t start = 0; start <= words.size();){
+        const size_t bar = std::min(words.find('|', start), words.size());
+        parts.emplace_back(words.substr(start, bar - start));
+        start = bar + 1;
+    }
+    std::vector<const char*> any;
+    for (const std::string& part : parts){
+        any.push_back(part.c_str());
+    }
+
+    //  "Hi there! May I help you?" BUY / SELL / SEE YA, cursor on BUY. SELL: the
+    //  bag.
+    console.log("Selling one " + what + ".");
+    story_talk_start(rt, label);
+    pbf_wait(context, 1500ms);
+    dpad(context, DPAD_DOWN, 400ms);
+    press(context, BUTTON_A, 2000ms);
+    context.wait_for_all_requests();
+    bool sold = false;
+    BagWatcher bag(COLOR_RED);
+    if (wait_until(console, context, 5000ms, { bag }) != 0){
+        console.log("The bag did not open at the clerk: " + what + " is not sold.", COLOR_ORANGE);
+    }else if (select_bag_item(rt, BagPocket::ITEMS, any, {}, what, false, false, true)){
+        //  With one of it, and with "How many would you like to sell?" before
+        //  that for more: "I can pay $X. Would that be okay?" YES / NO. Then
+        //  "Turned over the X worth $X." Each page goes by what it says: one A
+        //  too many, and the next item of the bag is on sale.
+        press(context, BUTTON_A, 1000ms);
+        bool asked = false;
+        for (int look = 0; look < 12; look++){
+            pbf_wait(context, 700ms);
+            context.wait_for_all_requests();
+            const std::string text = story_read_dialog(rt);
+            if (contains(text, "turned") || contains(text, "worth")){
+                console.log("Sold: \"" + text + "\"", COLOR_BLUE);
+                press(context, BUTTON_A, 1000ms);
+                sold = true;
+                break;
+            }
+            if (!asked && (contains(text, "can pay") || contains(text, "okay"))){
+                SelectionDialogWatcher yes_no(COLOR_RED);
+                if (wait_until(console, context, 1500ms, { yes_no }) != 0){
+                    continue;       //  Still printing.
+                }
+                console.log("The clerk: \"" + text + "\" YES.");
+                press(context, BUTTON_A, 500ms);
+                asked = true;
+                continue;
+            }
+            if (!asked && (contains(text, "how many") || contains(text, "like to sell"))){
+                press(context, BUTTON_A, 500ms);        //  One.
+            }
+        }
+        if (!sold){
+            console.log("The clerk's words were not read: was " + what + " sold?", COLOR_ORANGE);
+        }
+    }
+    //  Out of the bag, "Is there anything else I can do?", "Please come again!"
+    pbf_mash_button(context, BUTTON_B, 4000ms);
+    context.wait_for_all_requests();
+    story_back_to_overworld(rt, "Poke Mart");
+    return sold;
+}
+
+
 void story_take_mail(StoryRuntime& rt, int party_slot, const std::string& label){
     StoryMemoryScope memory_scope("party menu");
     ConsoleHandle& console = rt.console;
@@ -4536,6 +4605,9 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
         for (const std::string& slug : listed){
             if (rt.caught.count(slug) == 0){
                 wanted.insert(slug);
+                if (rt.dex_more.count(slug) != 0){
+                    extra.insert(slug);
+                }
             }
         }
         looked_for = wanted;

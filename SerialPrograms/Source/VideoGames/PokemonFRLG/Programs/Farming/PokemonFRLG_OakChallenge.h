@@ -3,10 +3,11 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Before the first gym (Brock), register every Pokemon that can be had by
- *  then: caught in the wild, and evolved by training. Then beat Brock. It
- *  starts in front of the nurse of Viridian City, and keeps its progress in
- *  the page's table.
+ *  Before each gym, register every Pokemon that can be had by then: caught in
+ *  the wild, bought, traded for in the game, and evolved by training or with a
+ *  stone. Then beat the gym leader. Up to and including Misty. It starts in
+ *  front of the nurse of Viridian City (or of a later town), and keeps its
+ *  progress in the page's table.
  *
  *  Experimental: not tried on a Switch yet.
  *
@@ -38,7 +39,7 @@ namespace PokemonFRLG{
 //  it is.
 class OakChallengeRow : public StaticTableRow{
 public:
-    OakChallengeRow(std::string slug);
+    OakChallengeRow(std::string slug, OakStatus first_status);
 
     LabelCellOption species;
     LabelCellOption source;
@@ -51,7 +52,8 @@ public:
 //  to "starter-3").
 class OakChallengeTable : public StaticTableOption{
 public:
-    OakChallengeTable(const OakPart& part);
+    //  All species of these parts.
+    OakChallengeTable(const std::vector<OakPart>& parts);
     virtual std::vector<std::string> make_header() const override;
 
     //  The names and numbers of this starter.
@@ -60,7 +62,7 @@ public:
     void write(const OakTable& table, int starter);
 
 private:
-    const OakPart& m_part;
+    const std::vector<OakPart>& m_parts;
 };
 
 
@@ -89,12 +91,25 @@ public:
         CHARMANDER,
     };
 
+    enum class Version{
+        FIRERED,
+        LEAFGREEN,
+    };
+    enum class Until{
+        BEFORE_BROCK,
+        BROCK,
+        BEFORE_MISTY,
+        MISTY,
+    };
+
     //  What the page says about the length of it all (the tests hold it to
-    //  oak_battles_total()).
+    //  oak_battles_total()). Before Brock, and from him to Misty.
     static constexpr int PAGE_BATTLES = 4100;
     static constexpr int PAGE_HOURS = 45;
     static constexpr int PAGE_BATTLES_BULBASAUR = 3700;
     static constexpr int PAGE_HOURS_BULBASAUR = 40;
+    static constexpr int PAGE_BATTLES_MISTY = 1550;
+    static constexpr int PAGE_HOURS_MISTY = 17;
 
 private:
     virtual void on_config_value_changed(void* object) override;
@@ -103,10 +118,12 @@ private:
     StaticTextOption SETUP_TEXT;
     DeferredStopButtonOption STOP_AFTER_CURRENT;
     EnumDropdownOption<Starter> STARTER;
+    EnumDropdownOption<Version> VERSION;
+    EnumDropdownOption<Until> UNTIL;
+    IntegerEnumDropdownOption PLACE;
     OakChallengeTable PROGRESS;
     BooleanCheckBoxOption BUY_BALLS;
     BooleanCheckBoxOption HIT_FIRST;
-    BooleanCheckBoxOption BEAT_BROCK;
     BooleanCheckBoxOption STOP_AT_SHINY;
     BooleanCheckBoxOption SAVE;
     SimpleIntegerOption<uint16_t> SAVE_EVERY;
