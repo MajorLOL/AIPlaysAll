@@ -667,6 +667,7 @@ struct PlayNow{
     qint64 since = 0;       //  ms since 1970
     QString error;          //  it stopped with this
     bool can_stop = false;
+    bool stopping = false;  //  Stop was pressed, and it has not ended yet
     QString doing;
 };
 
@@ -878,6 +879,10 @@ public:
     virtual PlayNow playing() const{
         return PlayNow();
     }
+    //  Stop, pressed somewhere else: what plays here stops.
+    virtual void stop_playing(Canvas& canvas){
+        (void)canvas;
+    }
 };
 
 struct Hit{
@@ -938,6 +943,11 @@ public:
     QImage player_picture() const;
     bool player_can_stop() const;
     void stop_player();
+    //  Of any console, without opening it: its program stops. An installation
+    //  in which nothing plays closes.
+    void stop_console(const QString& id);
+    void close_quiet_console(const QString& id);
+    bool console_stops(const InstanceInfo& info) const;
     void go_room(const QString& name);
     bool lacks_games() const;
     void go_main_window(const QString& room);
@@ -1911,6 +1921,10 @@ private:
     std::vector<InstanceInfo> m_consoles;
     std::vector<QPixmap> m_console_pictures;
     double m_consoles_wait = 100;
+    //  Pressed here, until its own status says it: the start of the run that is
+    //  stopped and until when (ms since 1970), and until when it is closing.
+    std::map<QString, std::pair<double, qint64>> m_stop_asked;
+    std::map<QString, qint64> m_close_asked;
     bool m_say_open = false;
     QString m_say_text;
     std::vector<SayRow> m_say_rows;
@@ -8744,6 +8758,12 @@ protected:
         m_run_spans.push_back({m_clock, -1.0});
         canvas.set_focus_id("start");
     }
+    virtual void stop_playing(Canvas& canvas) override{
+        if (m_run == RunState::STARTING){
+            m_stop_wanted = true;       //  As soon as it runs.
+        }
+        stop_here(canvas);
+    }
     void stop_here(Canvas& canvas){
         if (m_run != RunState::RUNNING){
             return;
@@ -8832,6 +8852,10 @@ protected:
         case RunState::STARTING:
             if (busy){
                 m_run = RunState::RUNNING;
+                if (m_stop_wanted){
+                    m_stop_wanted = false;
+                    stop_here(canvas);
+                }
             }else if (m_run_wait > 12.0 || (m_run_wait > 1.2 && !canvas.app_error().isEmpty())){
                 //  It did not start (its controller is not there, say). When it
                 //  was refused it says why (the window tells that twice a second).
@@ -8905,6 +8929,7 @@ protected:
             toast(T("Your own controller can connect now: press L + R on it. Turn it off before the next Start."), 8.0);
         }
         m_run = RunState::NONE;
+        m_stop_wanted = false;
         //  A program can change its own options (a story program sets its
         //  start to the last save): they are made again from the settings.
         //  Nothing is lost: they were locked while it ran.
@@ -12219,6 +12244,7 @@ protected:
     bool m_resume_card = false;
     bool m_card_whole = true;       //  All of the advice is on the error card.
     double m_run_wait = 0;
+    bool m_stop_wanted = false;     //  Stop was pressed elsewhere while it started
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;
     //  Its loops of the last minutes, and the counters it logged last (see note_loop()).
@@ -19891,6 +19917,11 @@ void show_room(const QString& name){
         g_room_canvas->go_room(name);
     }
 }
+void stop_room_program(){
+    if (g_room_canvas != nullptr){
+        g_room_canvas->stop_player();
+    }
+}
 
 AppView* make_app_view(QWidget* parent, const SetupRequest& request, AppActions actions, bool test){
     Canvas* canvas = new Canvas(request, test, parent, &actions);
@@ -21223,6 +21254,18 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.wait(1.5);
         shot(canvas, "-26-stage-18-badges");
         checker.check(words.contains(T("Next: %1").arg("Quaking Earth Titan")), name + ": of 18 badges the next one is named: " + words.join(", ").left(300));
+        //  Stop in the bar on the left, from another page (this installation
+        //  is the first of the samples).
+        canvas.go_room("runs");
+        canvas.wait(1.2);
+        checker.check(canvas.click("arm:stop:1"), name + ": what plays here can be stopped from every page");
+        canvas.wait(0.3);
+        checker.check(stopped == 1 && canvas.page_name() == "runs", name + ": Stop in the bar stops it and stays on the page: " + QString::number(stopped) + ", " + canvas.page_name());
+        canvas.click("arm:stop:1");
+        checker.check(stopped == 1, name + ": it is stopped once: " + QString::number(stopped));
+        stopped = 0;
+        canvas.go_stage();
+        canvas.wait(1.0);
         canvas.set_state(false, QString());
         story_progress_end();
         canvas.wait(0.6);
@@ -21363,6 +21406,65 @@ void test_other_consoles(Checker& checker, const QString& folder, const SetupReq
     list[1].running = false;
     canvas.come_on_screen();
     checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
+}
+
+//  Stop, and Close when nothing plays, for a console that is not opened first (2
+//  January 2027, MajorLOL: "an extra stop option, it takes too long now"): in the
+//  bar on the left, on Devices and on Now.
+void test_stop_consoles(Checker& checker, const QString& folder, const SetupRequest& given){
+    std::vector<InstanceInfo> list = sample_consoles();
+    list[3].running = true;     //  Id 5: open, and nothing plays.
+    list[3].state = "games";
+    SetupRequest request = given;
+    request.console_code = "switch";
+    request.instance_list = [&list]{ return list; };
+    AppActions actions;
+    actions.stream_state = []{ return StreamButtonState(); };
+    Canvas canvas(request, true, nullptr, &actions);
+    canvas.set_new_look(true);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(1.5);
+    canvas.go_room("games");
+    canvas.wait(1.2);
+    checker.check(canvas.has_hit("arm:stop:2") && canvas.has_hit("arm:stop:4") && !canvas.has_hit("arm:close:2"), "a console that plays has Stop in the bar");
+    checker.check(canvas.has_hit("arm:close:5") && !canvas.has_hit("arm:stop:5"), "a console in which nothing plays has Close there");
+    canvas.move_to("arm:stop:4");
+    canvas.wait(0.3);
+    save(canvas, folder, "stop-01-bar");
+    checker.check(canvas.click("arm:stop:2") && canvas.last_url() == "stop:2", "Stop goes to the console of that line: " + canvas.last_url());
+    checker.check(canvas.page_name() == "games", "and the page stays: " + canvas.page_name());
+    canvas.wait(0.3);
+    checker.check(!canvas.click("arm:stop:2"), "a console that stops is not stopped twice");
+    save(canvas, folder, "stop-02-bar-stops");
+    //  Its own status takes over; it has ended; and then it plays again.
+    list[1].play["stopping"] = true;
+    canvas.wait(6.0);
+    checker.check(canvas.has_hit("arm:stop:2") && !canvas.click("arm:stop:2"), "also as long as its own status says that it stops");
+    list[1].play.remove("stopping");
+    list[1].state = "games";
+    list[1].title.clear();
+    canvas.wait(1.5);
+    checker.check(!canvas.has_hit("arm:stop:2") && canvas.has_hit("arm:close:2"), "once it has stopped, the same place closes it");
+    checker.check(canvas.click("arm:close:5") && canvas.last_url() == "close:5", "Close closes that one, in one press: " + canvas.last_url());
+
+    canvas.go_room("devices");
+    canvas.wait(1.5);
+    checker.check(canvas.has_hit("dev-stop:4") && !canvas.has_hit("dev-stop:5"), "Devices has Stop at what plays");
+    save(canvas, folder, "stop-03-devices");
+    checker.check(canvas.click("dev-stop:4") && canvas.last_url() == "stop:4", "and stops that one: " + canvas.last_url());
+    canvas.wait(0.3);
+    save(canvas, folder, "stop-04-devices-stops");
+
+    canvas.go_room("now");
+    canvas.wait(1.5);
+    checker.check(canvas.has_hit("now-stop:1") && !canvas.click("now-stop:4"), "Now has Stop at every console, and shows which one stops");
+    save(canvas, folder, "stop-05-now");
+    list[2].play["since"] = (double)QDateTime::currentMSecsSinceEpoch();
+    canvas.wait(1.5);
+    checker.check(canvas.click("now-stop:4"), "what started since can be stopped again");
 }
 
 //  A console that sends its picture over the network (an older 2DS showed the game
@@ -21757,6 +21859,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     }
     preview_language("en");
     test_other_consoles(checker, folder, request);
+    test_stop_consoles(checker, folder, request);
     test_settings_update(checker, folder, request);
     test_phone_permission(checker, folder, request, true);
     test_network_page(checker, folder, request, true);

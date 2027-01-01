@@ -668,6 +668,8 @@ public:
 //  The new look: this room of the main window's screen ("stage", "together"),
 //  as another window of AIPlaysAll asks for it ("room stage", Main.cpp).
 void show_room(const QString& name);
+//  Stop, pressed in another window of AIPlaysAll ("stop-program", Main.cpp).
+void stop_room_program();
 
 //  Makes the screens as the main window's own screen. Starts on the games.
 //  "test": no clock of its own (time only passes in wait()), and nothing

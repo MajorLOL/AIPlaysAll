@@ -121,6 +121,11 @@ public:
 
     std::string start_program();    //  Returns before the program is fully started up.
     std::string stop_program();     //  Returns before the program is completely stopped.
+    //  AIPlaysAll: the same, but it does not wait for the program to end, which
+    //  stop_program() does (Pokemon GO takes 3 to 20 seconds). For a window: it
+    //  goes on meanwhile. The listeners hear when it is STOPPED. Nothing
+    //  happens when no program runs, or when it stops already.
+    void request_stop();
 
     //  Temporary
     virtual void async_start() override{ start_program(); }
@@ -181,6 +186,9 @@ private:
     mutable Mutex m_last_error_lock;
     std::string m_last_error;
     std::atomic<bool> m_was_stopped{false};
+    //  AIPlaysAll: request_stop() came before the program had its scope. Under
+    //  the lock.
+    bool m_stop_early = false;
 
     std::atomic<WallClock> m_last_state_change;
     std::atomic<ProgramState> m_state;

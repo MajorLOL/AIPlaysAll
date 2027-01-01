@@ -2312,3 +2312,9 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Stop and Close for a console that is not opened first (2 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`, `ProgramSession.h` (`request_stop()`), `Main.cpp` (the command `stop-program`), `Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp`, `AIPlaysAll_Instances.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
+- M `CHANGES.md`, `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`

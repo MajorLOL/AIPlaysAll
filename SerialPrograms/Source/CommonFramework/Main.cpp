@@ -466,6 +466,11 @@ int run_program(int argc, char *argv[]){
                     QTimer::singleShot(0, qApp, []{
                         AIPlaysAll::handle_close_if_idle();
                     });
+                }else if (command == AIPlaysAll::STOP_PROGRAM_COMMAND){
+                    QTimer::singleShot(0, qApp, []{
+                        global_logger_tagged().log("Installations: Stop was pressed for this one in another window.", COLOR_BLUE);
+                        AIPlaysAll::stop_room_program();
+                    });
                 }else if (command == AIPlaysAll::CardClaim::RELEASE_CARD_COMMAND){
                     //  A program in another installation needs the capture
                     //  card that this one only shows (AIPlaysAll_CardClaim.h).
