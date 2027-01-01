@@ -25,15 +25,15 @@ using Pokemon::StoryFailure;
 //  The X menu
 //
 
-StoryResult open_story_menu(SwShStoryBackend& backend){
+StoryResult open_story_menu(SwShStoryBackend& backend, size_t presses){
     if (backend.read_screen().main_menu){
         return std::nullopt;
     }
     //  The menu is there within a second. The game does not take an X while it
     //  still fades out of a save or a scene, so there is another one for a
     //  player who seems to be free.
-    for (size_t presses = 0; presses < 3; presses++){
-        if (presses == 0 || seen_on(backend.read_screen()) == StorySeen::OVERWORLD){
+    for (size_t c = 0; c < 3; c++){
+        if (c == 0 || (c < presses && seen_on(backend.read_screen()) == StorySeen::OVERWORLD)){
             backend.tap(BUTTON_X, 500ms);
         }
         if (backend.wait_for_screen(1700ms, [](const StoryScreen& screen){ return screen.main_menu; })){
@@ -91,11 +91,11 @@ StoryResult go_to_story_menu_tile(SwShStoryBackend& backend, size_t tile){
     }
 }
 
-StoryResult confirm_story_control(SwShStoryBackend& backend){
+StoryResult confirm_story_control(SwShStoryBackend& backend, size_t presses){
     if (backend.read_screen().y_comm){
         return std::nullopt;
     }
-    if (StoryResult failure = open_story_menu(backend)){
+    if (StoryResult failure = open_story_menu(backend, presses)){
         return failure;
     }
     return close_story_menu(backend);

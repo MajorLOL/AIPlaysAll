@@ -317,6 +317,43 @@ UnitTestResult check_unknown_names(CancellableScope& scope){
 }
 
 
+//  A door that holds the player still for a while before it fades. After it, the player
+//  can walk right away.
+UnitTestResult check_slow_door(CancellableScope& scope){
+    class SlowDoor : public MadeUpGame{
+    public:
+        using MadeUpGame::MadeUpGame;
+        Milliseconds opens_after = 0ms;
+        bool opened = false;
+    protected:
+        virtual void pass(Milliseconds duration) override{
+            MadeUpGame::pass(duration);
+            if (showing != Showing::UNKNOWN){
+                return;
+            }
+            m_waited += duration;
+            if (m_waited >= opens_after){
+                opened = true;
+                triggers.clear();
+                start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::FADE});
+            }
+        }
+    private:
+        Milliseconds m_waited = 0ms;
+    };
+    for (Milliseconds after = 0ms; after <= 6000ms; after += 500ms){
+        SlowDoor game(scope);
+        game.like_a_console();
+        game.opens_after = after;
+        game.triggers = {{-500, 2000, 500, 2100, Showing::UNKNOWN}};
+        const StoryResult result = walk_story(game, {.legs = {{0, 8000ms}}, .end = StoryWalkEnd::FADE_BLACK});
+        if (result || game.y > 2300){
+            return std::format("a door that opens after {} ms: {}, at {:.0f}", after.count(), text_of(result), game.y);
+        }
+    }
+    return true;
+}
+
 //  An X that comes too soon after a scene is lost.
 UnitTestResult check_lost_x(CancellableScope& scope){
     class DeafGame : public MadeUpGame{
@@ -1486,6 +1523,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("camera and bike", check_camera);
     database.add<Test>("names of areas in another language", check_unknown_names);
     database.add<Test>("save", check_save);
+    database.add<Test>("a door that opens slowly", check_slow_door);
     database.add<Test>("an X that comes too soon", check_lost_x);
     database.add<Test>("a save with trouble", check_troubled_saves);
     database.add<Test>("into the save", check_enter_save);

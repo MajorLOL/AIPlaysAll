@@ -1448,8 +1448,13 @@ private:
     }
     //  Of a search for a ladder: not back by the one that led to the start, nor a wrong
     //  one. When no other one is found, only the last wrong one of several is left out.
+    //  After a long search the player can be far from where the map says. Then only the
+    //  way it goes tells that it is the one back.
     bool is_refused(const StoryPlace& foot, double degrees) const{
-        if (m_came_by.climbed && same_door(StoryPlace(), foot) && angle_between(degrees, *m_came_by.climbed + 180) <= 50){
+        if (m_came_by.climbed && angle_between(degrees, *m_came_by.climbed + 180) <= 50 && (
+            same_door(StoryPlace(), foot) ||
+            (is_to_ladder() && angle_between(degrees, m_explore.hints.back().degrees) > 90)
+        )){
             return true;
         }
         const std::vector<StoryPlace>& wrong = m_learned.wrong_doors;
@@ -1820,10 +1825,11 @@ private:
 StoryResult explore_story(SwShStoryBackend& backend, const StoryExplore& explore){
     Explorer explorer(backend, explore);
     StoryResult result = explorer.run();
-    if (result && result->code == "way_not_found" && !result->learned && backend.last_door.climbed && !explorer.knew_the_way()){
-        //  Nothing is where it should be behind that ladder, and another try would find
-        //  no more.
-        result->learned = remember_wrong_story_door(backend);
+    //  Nothing is where it should be behind that ladder. A search that ends with its hints
+    //  followed all of them, so another try would find no more, also where the map grew.
+    const bool looked = result && (!result->learned || explore.end == StoryExplore::End::HINTS);
+    if (looked && result->code == "way_not_found" && backend.last_door.climbed && !explorer.knew_the_way()){
+        result->learned = remember_wrong_story_door(backend) || result->learned;
     }
     return result;
 }
@@ -1854,7 +1860,9 @@ bool remember_wrong_story_door(SwShStoryBackend& backend){
         //  The others come first the next time.
         std::rotate(again, again + 1, wrong.end());
     }else{
+        //  The next one it finds can be another one, and that changes what is behind it.
         learned->way.clear();
+        learned->ladder++;
         wrong.clear();
     }
     backend.save_learned_ways(write_learned_way(backend.load_learned_ways(), door.id, *learned));

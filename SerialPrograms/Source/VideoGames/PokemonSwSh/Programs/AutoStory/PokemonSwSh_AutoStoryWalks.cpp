@@ -483,7 +483,9 @@ private:
             }
         }
 
-        const bool control = !confirm_story_control(m_backend);
+        //  One X: a slow door or a scene does not take it, and a later one would open the
+        //  menu in the next room.
+        const bool control = !confirm_story_control(m_backend, 1);
         if (!control){
             if (end_seen(m_walk) && (!m_walk.clear_battles || end_shows())){
                 m_backend.log("Walk: a scene took over, so the end is reached.");

@@ -706,6 +706,77 @@ UnitTestResult check_chain_of_ladders(CancellableScope& scope){
     }, 2, 8);
 }
 
+//  The wrong ladders K and M lead to a closed ledge, with no way on and a ladder back. Not
+//  one of the searches for a ladder takes that one, and a few tries are enough.
+UnitTestResult check_wrong_ladders_in_chain(CancellableScope& scope){
+    const std::vector<std::string> map{
+        "#################",
+        "#!              #",
+        "##############g##",
+        "#################",
+        "###########M##G##",
+        "#               #",
+        "#               #",
+        "##f##############",
+        "#################",
+        "##F##############",
+        "#               #",
+        "#               #",
+        "##############e##",
+        "#################",
+        "##########K###E##",
+        "#               #",
+        "#               #",
+        "##b##############",
+        "#################",
+        "##B##############",
+        "#               #",
+        "#               #",
+        "##############l##",
+        "#################",
+        "##############L##",
+        "#               #",
+        "# S             #",
+        "#################",
+        "#       #       #",
+        "#       #       #",
+        "###k#######m#####",
+        "#################",
+    };
+    const size_t LADDERS = 5;
+    for (uint32_t seed = 0; seed < 4; seed++){
+        std::string learned;
+        std::string told = std::format("seed {}:", seed);
+        bool done = false;
+        for (uint32_t c = 0; c < 5 && !done; c++){
+            World world(scope, map);
+            world.noise = seed == 0 ? 0 : 1;
+            world.seed = 1000 * seed + c + 1;
+            world.save_learned_ways(learned);
+            StoryResult result;
+            for (size_t index = 0; index < LADDERS && !result; index++){
+                result = world.explore(std::format(
+                    R"({{"id": "s{}", "hints": [{{"toward": {}, "ms": 4000}}, {{"toward": 0, "until": "ladder", "ms": 3000}}], "end": "hints", "limit_s": 900}})",
+                    index, index % 2 == 0 ? 90 : 270
+                ));
+            }
+            told += std::format(" try {} took the ladders '{}'.", c + 1, world.climbed);
+            if (std::any_of(world.climbed.begin(), world.climbed.end(), [](char tile){ return tile >= 'a' && tile <= 'z'; })){
+                return told + " That is back down." + log_of(world);
+            }
+            if (!result){
+                result = world.explore(R"({"id": "last", "hints": [{"toward": 270, "ms": 4000}], "end": "scene", "limit_s": 900})");
+                done = !result;
+            }
+            if (!done && c == 4){
+                return told + log_of(world);
+            }
+            learned = world.load_learned_ways();
+        }
+    }
+    return true;
+}
+
 UnitTestResult check_someone_before_ladder(CancellableScope& scope){
     //  All of the ways to the ladder are closed in the first try.
     const std::vector<std::string> map{
@@ -1457,6 +1528,7 @@ void add_tests_AutoStoryExplore(UnitTestDatabase& database){
     database.add<Test>("search: scenes and people who talk", check_scenes);
     database.add<Test>("search: a ladder", check_ladder);
     database.add<Test>("search: a chain of ladders", check_chain_of_ladders);
+    database.add<Test>("search: wrong ladders in a chain", check_wrong_ladders_in_chain);
     database.add<Test>("search: someone in front of a ladder", check_someone_before_ladder);
     database.add<Test>("search: two ladders close together", check_two_ladders);
     database.add<Test>("search: a ladder right at the start", check_ladder_at_start);
