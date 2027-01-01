@@ -89,6 +89,33 @@ void do_rng_advances(
     Milliseconds release_duration
 );
 
+// AIPlaysAll
+// A click can be lost, and then all that was calculated from the state is wrong. So with more advances to go than
+// this the state is read again when so many are left. Reading it takes 10 to 25 advances and about half a minute.
+const size_t MAX_UNCHECKED_ADVANCES = 300;
+const size_t ADVANCES_LEFT_AFTER_CHECK = 50;
+
+// Goes on until no advances are needed anymore. "needed_advances" gets a state and says how many it is from the target.
+// "click" does so many clicks; what comes after the last time is not checked. "read_again" gets the state before the clicks and how
+// many advances from it the game can be, and returns where it is.
+void advance_to_target(
+    Xoroshiro128Plus& rng,
+    const std::function<size_t(Xoroshiro128PlusState)>& needed_advances,
+    const std::function<void(size_t advances, bool checked)>& click,
+    const std::function<Xoroshiro128PlusState(Xoroshiro128PlusState before, size_t min_advances, size_t max_advances)>& read_again
+);
+
+// The same with the clicks on the party screen. Clicks that are not checked are not faster than five a second.
+void do_rng_advances_to_target(
+    VideoStream& stream, ProControllerContext& context,
+    Xoroshiro128Plus& rng,
+    const std::function<size_t(Xoroshiro128PlusState)>& needed_advances,
+    Milliseconds press_duration,
+    Milliseconds release_duration,
+    bool save_screenshots,
+    bool log_values
+);
+
 Xoroshiro128PlusState predict_state_after_menu_close(Xoroshiro128PlusState current_state, uint8_t num_npcs);
 
 // Returns every NPC count up to max_npcs that explains current_state: the state after the menu
