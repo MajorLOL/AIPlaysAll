@@ -2271,6 +2271,14 @@ Not counted in the table above.
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
 - No empty list of games next to the first step of the setup, and the page with the consoles says which installation changes: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/change-console.json`
 
+## Taken from Pokémon Automation: drawing less, the type Water in HOME (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoOverlayWidget.cpp`, `VideoOverlayWidget.h`, `VideoOverlayDrawer.cpp`, `VideoOverlayDrawer.h`, `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayTypes.h` (#2271)
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioPipelineOptions.h`, `UI/AudioDisplayWidget.cpp`, `UI/AudioDisplayWidget.h` (#2287), and with this fork's own fix also `Spectrum/AudioSpectrumHolder.cpp`, `Spectrum/AudioSpectrumHolder.h`
+- M `SerialPrograms/Source/Pokemon/Inference/Pokemon_TypeReader.cpp`, `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`, `PokemonHome_SummaryReader.h`, `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxNavigation.cpp`, and three new test pictures in the other readers of `SerialPrograms/Source/VideoGames/PokemonHome/Inference/` (#2252)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/upstream-sync-jan1.json`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the test pictures at v2.1.0)
+
 ## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp`, `AIPlaysAll_3DSHzMod.h`
