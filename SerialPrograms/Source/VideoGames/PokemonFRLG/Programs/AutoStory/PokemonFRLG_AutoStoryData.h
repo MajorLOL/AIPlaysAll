@@ -62237,7 +62237,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::TALK_YES, "Surf", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WAIT, "Surf start", -1, 2000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "ToDottedHoleDoor_3", 1639, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::FIELD_MOVE, "Cut the braille", -1, 1, 0, -1, 0, 0, DPAD_UP, "CUT", 0, 0, 0},
+    {StepType::FIELD_MOVE, "Cut the braille", -1, 2, 0, -1, 0, 0, DPAD_UP, "CUT", 0, 0, 0},
     {StepType::CUTSCENE, "The door opens", -1, 2000, 20000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "Sapphire", 1640, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "Sapphire_1", 1641, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -105014,7 +105014,7 @@ inline const StoryScript& story_CHARMANDER(){
 }
 
 //  A digest of all of the above.
-inline constexpr const char* DATA_ID = "7c14b7ee53";
+inline constexpr const char* DATA_ID = "dc98d29d79";
 
 }
 }
