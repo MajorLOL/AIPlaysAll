@@ -1133,6 +1133,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A graphics card that goes away in the middle of a run (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::GraphicsWatch`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`

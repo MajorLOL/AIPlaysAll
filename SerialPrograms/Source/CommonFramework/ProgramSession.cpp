@@ -21,6 +21,7 @@
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll/AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "CommonFramework/ProgramStats/StatsDatabase.h"
 #include "CommonFramework/Notifications/ProgramInfo.h"
@@ -417,7 +418,13 @@ void ProgramSession::run_program(){
             logger().log("<b>Starting Program: " + identifier() + "</b>");
             env->log_to_ui("- Starting Program -");
             m_instance->run_start_program_checks(m_descriptor, *env);
-            internal_run_program(*env);
+            {
+                //  AIPlaysAll: stops it when the graphics card of this computer
+                //  goes away (AIPlaysAll_GraphicsWatch.h).
+                AIPlaysAll::GraphicsWatch graphics_watch(logger(), *m_scope);
+                internal_run_program(*env);
+                graphics_watch.throw_if_stopped();
+            }
             env->log_to_ui("- Program Finished -");
             logger().log("Program finished normally!", COLOR_BLUE);
             program_end = AIPlaysAll::Discord::ProgramEnd::FINISHED;
