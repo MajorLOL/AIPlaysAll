@@ -110,8 +110,12 @@ jobs:
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" start-positions out/story.json pokefirered start CHARMANDER
-          cmp start/START-POSITIONS.md SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md
+          for starter in CHARMANDER BULBASAUR SQUIRTLE; do
+            "$exe" start-positions out/story.json pokefirered start "$starter"
+          done
+          for guide in START-POSITIONS START-POSITIONS-BULBASAUR START-POSITIONS-SQUIRTLE; do
+            cmp "start/$guide.md" "SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/$guide.md"
+          done
           diff <(ls start/images) <(ls SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images)
 
       - name: The guide to the chapters

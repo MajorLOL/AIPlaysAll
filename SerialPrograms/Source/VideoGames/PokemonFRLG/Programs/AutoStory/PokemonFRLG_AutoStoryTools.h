@@ -540,6 +540,19 @@ struct StoryRuntime{
     int party_extras_at_save = 0;
     bool party_order_final = false;
     bool party_order_final_at_save = false;
+    //  A program that goes on from a save does not know of a shiny caught in
+    //  the run before (LAPRAS came in the slot after a shiny ODDISH, and the
+    //  slot of LAPRAS could not learn SURF: a tester, 30 December 2026). So
+    //  the first step that uses a party slot looks at the party, as long as
+    //  the team is still joining ("party_team_joins": up to chapter 19; after
+    //  that the story takes Pokemon out of the boxes on purpose). This many
+    //  looks are left, 0: every slot was read. "party_count_seen": how many
+    //  there were in the party then; with as many, its order is the same.
+    static constexpr int PARTY_LOOKS = 3;
+    int party_looks_left = PARTY_LOOKS;
+    int party_looks_left_at_save = PARTY_LOOKS;
+    bool party_team_joins = false;
+    int party_count_seen = 0;
 
     //  Save the game after every heal at a Pokemon Center.
     bool save_after_heal = true;

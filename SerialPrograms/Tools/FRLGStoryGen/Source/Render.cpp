@@ -571,7 +571,7 @@ int start_positions_main(const std::vector<std::string>& argv){
         args.erase(k, k + 2);
     }
     if (args.size() < 3){
-        std::fprintf(stderr, "Usage: frlg_storygen start-positions <story.json> <pokefirered> <guide_dir> [CHARMANDER] [--images-url URL]\n");
+        std::fprintf(stderr, "Usage: frlg_storygen start-positions <story.json> <pokefirered> <guide_dir> [CHARMANDER|BULBASAUR|SQUIRTLE] [--images-url URL]\n");
         return 2;
     }
     std::string story_path = args[0], decomp_root = args[1], out_dir = args[2];
@@ -715,12 +715,28 @@ int start_positions_main(const std::vector<std::string>& argv){
     std::vector<std::string> L;
     L.push_back("# Start positions (" + cap + ")");
     L.push_back("");
+    //  The steps of a segment are not the same for each starter: a guide each.
+    auto file_of = [](const std::string& starter){
+        return starter == "CHARMANDER" ? std::string("START-POSITIONS.md") : "START-POSITIONS-" + starter + ".md";
+    };
+    {
+        std::string others;
+        for (const char* starter : {"BULBASAUR", "CHARMANDER", "SQUIRTLE"}){
+            if (variant == starter) continue;
+            std::string name = starter;
+            for (size_t i = 1; i < name.size(); i++) name[i] = (char)(name[i] - 'A' + 'a');
+            others += (others.empty() ? "[" : " or [") + name + "](" + file_of(starter) + ")";
+        }
+        L.push_back("The step numbers are those of a game that began with " + cap + ". Another starter: " + others + ".");
+        L.push_back("");
+    }
     L.push_back("Where the player must stand (and face) for every **Start at segment** and **Start at step** "
         "the program can begin from: the start of each segment and every step it can go on from "
         "after a save (the log says it: `Saved. To go on from this save later: start at segment X, step N.`).");
     L.push_back("");
     L.push_back("- Save the game **standing on the red tile, facing the way the player faces in the picture**, then "
-        "set *Start at segment* and *Start at step* to the values in the table.");
+        "set *Start at segment* and *Start at step* to the values in the table and press Start. When the program "
+        "then says that it last saved somewhere else, set both again and press Start once more.");
     L.push_back("- The coordinates are the map's tile coordinates of the game data (x to the right, y down, "
         "from the top left corner of the map); the picture is the easier way to find the tile.");
     L.push_back("- Steps after healing are only save points with **Save after healing** on (the default).");
@@ -795,7 +811,7 @@ int start_positions_main(const std::vector<std::string>& argv){
     for (size_t i = 0; i < L.size(); i++){
         md += (i ? "\n" : "") + L[i];
     }
-    write_text(join_path(out_dir, "START-POSITIONS.md"), md + "\n");
+    write_text(join_path(out_dir, file_of(variant)), md + "\n");
     std::printf("%d start points, %d pictures\n", (int)uniq.size(), (int)images.size());
     for (const auto& pr : problems){
         std::printf("CHECK: %s\n", pr.c_str());

@@ -135,6 +135,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/README.md`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS-BULBASAUR.md`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS-SQUIRTLE.md`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_48_12_down.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_Gym_6_5_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_PokemonCenter_1F_7_4_up.png`
@@ -163,7 +165,9 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_PlayersHouse_2F_6_6_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_10_5_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_6_4_up.png`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_7_4_right.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_7_8_down.png`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_9_5_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PewterCity_Gym_6_6_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PewterCity_PokemonCenter_1F_7_4_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PokemonLeague_AgathasRoom_6_6_up.png`

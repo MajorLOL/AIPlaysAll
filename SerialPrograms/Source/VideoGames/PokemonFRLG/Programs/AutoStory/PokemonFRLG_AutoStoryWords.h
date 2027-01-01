@@ -113,6 +113,14 @@ bool story_says_no_hit(const std::string& text);
 //  found (28 December 2026).
 char story_x_item(const std::string& text);
 
+//  The field move that "text" describes, the line of the party menu under the
+//  cursor: "CUT", "FLY", "SURF", "STRENGTH", "FLASH", "ROCK SMASH" or
+//  "WATERFALL"; empty: of none of them. By the letters, a few of them read
+//  wrong as well: "Va a un lugar conocido." is read as "%a a un lugar
+//  sonocido." every time, and a tester's ZAPDOS that knew FLY never flew
+//  (30 December 2026).
+std::string story_field_move_described(const std::string& text);
+
 //  Where those words are in the text (std::string::npos: not there), and
 //  how long the alternative found is.
 size_t story_find(const std::string& text, const char* english, size_t* length = nullptr);
