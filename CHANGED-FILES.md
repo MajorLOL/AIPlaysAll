@@ -2312,3 +2312,9 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Closing a program while its video is opened again (2 January 2027)
+
+- M `Common/Qt/Redispatch.cpp`, `Redispatch.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
