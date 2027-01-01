@@ -1948,6 +1948,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (one picture of the window without an update, not one for each reset)
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
 
+## Up to the desk of the Pokémon Center of Porto Marinada, in the Auto Story of Scarlet and Violet (1 January 2027)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp` (with a test), `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory_Segment_16.cpp`
+
 ## Around a rock on the way to a marker, in the Auto Story of Scarlet and Violet (1 January 2027)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h` (with a test)
