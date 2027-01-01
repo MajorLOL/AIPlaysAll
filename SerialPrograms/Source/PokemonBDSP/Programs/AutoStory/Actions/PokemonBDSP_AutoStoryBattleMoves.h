@@ -31,7 +31,8 @@ namespace PokemonBDSP{
 
 //  One move on the move menu as read: the slug of the move name dictionary
 //  ("" when the name was not read) and the PP left (-1 when not read).
-struct MoveSlot{
+//  MoveListReader has a MoveSlot of its own in this namespace, hence the name.
+struct StoryMoveSlot{
     std::string slug;
     int pp = -1;
 
@@ -68,25 +69,25 @@ std::optional<FoeTeam> known_foe_team(std::string_view name);
 //  whose name was not read is told by what the starters have in its slot
 //  and the PP it has left, which rules out moves with less most PP; one
 //  that might still be either comes after every attack, earliest first.
-size_t choose_move(const std::vector<MoveSlot>& slots, const FoeTeam& foe = {});
+size_t choose_move(const std::vector<StoryMoveSlot>& slots, const FoeTeam& foe = {});
 
 //  AIPlaysAll: the best move, 1-based, of our `own` (nullptr: a Pokemon that we do
 //  not know) against `foes`: the one that is out, or each that may be. Power,
 //  accuracy, type, our and their stats count, and a move with few uses is kept for
 //  the battles that count. A name that was not read comes after every attack.
 size_t choose_move(
-    const std::vector<MoveSlot>& slots, const OwnForm* own,
+    const std::vector<StoryMoveSlot>& slots, const OwnForm* own,
     const std::vector<FoeMember>& foes, BattleWeight weight
 );
 
 //  The names, in the story's language, and PP of the moves on the move
 //  menu `moves` of `screen`.
-std::vector<MoveSlot> read_move_menu(const ImageViewRGB32& screen, const BattleMoveMenuState& moves);
+std::vector<StoryMoveSlot> read_move_menu(const ImageViewRGB32& screen, const BattleMoveMenuState& moves);
 
 //  Updates `slots` from `cache` for unread names. If any newly-read slot
 //  differs from `cache`, the active Pokemon changed (e.g. a switch after a
 //  faint) and unread slots are cleared instead of keeping the old Pokemon's.
-void apply_remembered_moves(std::vector<MoveSlot>& slots, std::array<std::string, 4>& cache);
+void apply_remembered_moves(std::vector<StoryMoveSlot>& slots, std::array<std::string, 4>& cache);
 
 //  Clears the cross-turn move-name cache used by pick_best_move().
 void clear_remembered_moves();
@@ -107,7 +108,7 @@ size_t pick_best_move(
 );
 
 //  AIPlaysAll: how often these moves can still attack; -1 when a name or PP was not read.
-int attack_uses(const std::vector<MoveSlot>& slots);
+int attack_uses(const std::vector<StoryMoveSlot>& slots);
 
 //  AIPlaysAll: which of `slugs` the text on `image`, black on white, names; "" for
 //  none or more than one. For the question whether to learn a move.

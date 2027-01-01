@@ -411,7 +411,7 @@ std::array<std::string, 4>& remembered_move_cache(){
 } // namespace
 
 
-void apply_remembered_moves(std::vector<MoveSlot>& slots, std::array<std::string, 4>& cache){
+void apply_remembered_moves(std::vector<StoryMoveSlot>& slots, std::array<std::string, 4>& cache){
     bool switched = false;
     for (size_t i = 0; i < slots.size() && i < cache.size(); i++){
         if (!slots[i].slug.empty() && !cache[i].empty() && slots[i].slug != cache[i]){
@@ -449,7 +449,7 @@ bool remembered_move_includes(std::string_view slug){
 }
 
 
-std::string MoveSlot::describe(size_t slot) const{
+std::string StoryMoveSlot::describe(size_t slot) const{
     const KnownMove* known = known_move(slug);
     const KnownMove* guess = known ? nullptr : guess_unread_move(slot, pp);
     const std::string what = known || story_move(slug)
@@ -496,7 +496,7 @@ std::optional<FoeTeam> known_foe_team(std::string_view name){
     return ret.pokemon.empty() ? std::nullopt : std::make_optional(std::move(ret));
 }
 
-size_t choose_move(const std::vector<MoveSlot>& slots, const FoeTeam& foe){
+size_t choose_move(const std::vector<StoryMoveSlot>& slots, const FoeTeam& foe){
     std::vector<const KnownMove*> moves;
     for (size_t i = 0; i < slots.size(); i++){
         const KnownMove* known = known_move(slots[i].slug);
@@ -534,7 +534,7 @@ size_t choose_move(const std::vector<MoveSlot>& slots, const FoeTeam& foe){
 
 //  The rules of policy.js, which its cases hold these to (PokemonBDSP_AutoStoryTeamCases.h).
 size_t choose_move(
-    const std::vector<MoveSlot>& slots, const OwnForm* own,
+    const std::vector<StoryMoveSlot>& slots, const OwnForm* own,
     const std::vector<FoeMember>& foes, BattleWeight weight
 ){
     size_t best = 0;
@@ -575,9 +575,9 @@ size_t choose_move(
     return best + 1;
 }
 
-int attack_uses(const std::vector<MoveSlot>& slots){
+int attack_uses(const std::vector<StoryMoveSlot>& slots){
     int uses = 0;
-    for (const MoveSlot& slot : slots){
+    for (const StoryMoveSlot& slot : slots){
         const StoryMove* move = story_move(slot.slug);
         if (move == nullptr || slot.pp < 0){
             return -1;
@@ -587,10 +587,10 @@ int attack_uses(const std::vector<MoveSlot>& slots){
     return slots.empty() ? -1 : uses;
 }
 
-std::vector<MoveSlot> read_move_menu(const ImageViewRGB32& screen, const BattleMoveMenuState& moves){
-    std::vector<MoveSlot> slots;
+std::vector<StoryMoveSlot> read_move_menu(const ImageViewRGB32& screen, const BattleMoveMenuState& moves){
+    std::vector<StoryMoveSlot> slots;
     for (size_t i = 0; i < moves.move_count; i++){
-        MoveSlot slot;
+        StoryMoveSlot slot;
         slot.slug = read_move_name(screen, moves.buttons[i]);
         const KnownMove* known = known_move(slot.slug);
         const StoryMove* move = story_move(slot.slug);
@@ -608,7 +608,7 @@ size_t pick_best_move(
     const std::string folder = SCREENSHOTS_PATH() + "AutoStory/moves/";
     Filesystem::create_directories(Filesystem::Path(folder));
     screen.save(folder + now_to_filestring() + "-" + label + ".png");
-    std::vector<MoveSlot> slots = read_move_menu(screen, moves);
+    std::vector<StoryMoveSlot> slots = read_move_menu(screen, moves);
     apply_remembered_moves(slots, remembered_move_cache());
     for (size_t i = 0; i < slots.size(); i++){
         stream.log("[" + label + "] Move " + std::to_string(i + 1) + ": " + slots[i].describe(i) + ".");

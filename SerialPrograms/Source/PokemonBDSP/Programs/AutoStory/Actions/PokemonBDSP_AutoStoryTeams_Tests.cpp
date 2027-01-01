@@ -229,7 +229,7 @@ std::string check_choose_move(Logger&){
                 foes.push_back(trainer->team[i]);
             }
         }
-        std::vector<MoveSlot> slots;
+        std::vector<StoryMoveSlot> slots;
         for (size_t i = 0; i < 4; i++){
             slots.push_back({.slug = std::string(c.moves[i]), .pp = c.pp[i]});
         }
@@ -250,12 +250,12 @@ std::string check_bad_moves(Logger&){
         if (move == nullptr){
             return std::string(bad) + " is not in the table";
         }
-        const std::vector<MoveSlot> slots{{bad, 30}, {"scratch", 1}, {bad, 30}, {bad, 30}};
+        const std::vector<StoryMoveSlot> slots{{bad, 30}, {"scratch", 1}, {bad, 30}, {bad, 30}};
         if (move->worth >= story_move("scratch")->worth && choose_move(slots, infernape, foes, BattleWeight::BOSS) != 2){
             return std::string(bad) + " instead of an attack";
         }
     }
-    const std::vector<MoveSlot> status{{"leer", 30}, {"taunt", 20}, {"slack-off", 10}, {"scratch", 1}};
+    const std::vector<StoryMoveSlot> status{{"leer", 30}, {"taunt", 20}, {"slack-off", 10}, {"scratch", 1}};
     if (choose_move(status, infernape, foes, BattleWeight::ALONE) != 4){
         return "a move that does no damage";
     }

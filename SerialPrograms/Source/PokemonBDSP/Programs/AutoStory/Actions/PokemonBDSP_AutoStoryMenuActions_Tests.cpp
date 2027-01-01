@@ -787,11 +787,11 @@ UnitTestResult test_move_menu_unreadable(Logger&){
     const ImageRGB32 frame(64, 36);
     const ImageViewRGB32 inputs[] = {ImageViewRGB32(), frame};
     for (const ImageViewRGB32& screen : inputs){
-        const std::vector<MoveSlot> slots = read_move_menu(screen, moves);
+        const std::vector<StoryMoveSlot> slots = read_move_menu(screen, moves);
         if (slots.size() != 2){
             return "read_move_menu returned " + std::to_string(slots.size()) + " slots, expected 2.";
         }
-        for (const MoveSlot& slot : slots){
+        for (const StoryMoveSlot& slot : slots){
             if (!slot.slug.empty() || slot.pp != -1){
                 return "a button outside the frame read a move.";
             }
@@ -801,7 +801,7 @@ UnitTestResult test_move_menu_unreadable(Logger&){
 }
 
 UnitTestResult test_choose_move(Logger&){
-    struct Case{ std::string_view name; std::vector<MoveSlot> slots; size_t best; };
+    struct Case{ std::string_view name; std::vector<StoryMoveSlot> slots; size_t best; };
     const Case cases[] = {
         {"no name read, PP 35 and 22", {{"", 35}, {"", 22}}, 1},
         {"no name read, PP 35 and 30", {{"", 35}, {"", 30}}, 1},
@@ -825,7 +825,7 @@ UnitTestResult test_choose_move(Logger&){
         }
     }
     std::array<std::string, 4> cache{"scratch", "leer", "ember", "taunt"};
-    std::vector<MoveSlot> shinx{{"tackle", 35}, {"leer", 30}, {"", 30}, {"", 20}};
+    std::vector<StoryMoveSlot> shinx{{"tackle", 35}, {"leer", 30}, {"", 30}, {"", 20}};
     apply_remembered_moves(shinx, cache);
     if (!shinx[2].slug.empty() || !shinx[3].slug.empty()){
         return "Switching active Pokemon must clear stale unread move cache slots.";
@@ -837,7 +837,7 @@ UnitTestResult test_choose_move(Logger&){
 //  Pokemon that takes it worst.
 struct ChooseMoveAgainstFoeCase{
     std::string_view name;
-    struct Input{ std::vector<MoveSlot> slots; std::string_view foe; } input;
+    struct Input{ std::vector<StoryMoveSlot> slots; std::string_view foe; } input;
     size_t best;
 };
 const ChooseMoveAgainstFoeCase CHOOSE_MOVE_AGAINST_FOE_CASES[] = {
@@ -865,7 +865,7 @@ UnitTestResult test_move_menu_screenshots(Logger& logger){
     struct Case{
         std::string file;
         Language language;
-        std::vector<MoveSlot> slots;
+        std::vector<StoryMoveSlot> slots;
         size_t best;
     };
     const Case cases[] = {
@@ -883,7 +883,7 @@ UnitTestResult test_move_menu_screenshots(Logger& logger){
         }
         const ImageRGB32 screen(path);
         const StoryLanguageOnThisThread language(c.language);
-        const std::vector<MoveSlot> slots = read_move_menu(screen, detect_battle_move_menu(screen));
+        const std::vector<StoryMoveSlot> slots = read_move_menu(screen, detect_battle_move_menu(screen));
         std::string read;
         for (size_t i = 0; i < slots.size(); i++){
             read += " [" + slots[i].describe(i) + "]";
