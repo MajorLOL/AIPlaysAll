@@ -1351,7 +1351,7 @@ StoryBattleResult story_grass_run(
         result = story_battle(rt, wild_kind, label, throw_on_loss);
         break;
     case RunEvent::DIALOG:
-        if (story_close_repel_text(rt)){
+        if (story_close_text_on_the_way(rt)){
             break;
         }
         if (rt.in_safari){
@@ -1454,6 +1454,10 @@ StoryBattleResult story_checked_step(
         if (ret == 2 && rt.in_safari){
             rt.console.log("Text in the Safari Zone: the Safari Game is over.", COLOR_BLUE);
             rt.safari_over = true;
+            return StoryBattleResult::NO_BATTLE;
+        }
+        if (ret == 2 && story_close_text_on_the_way(rt)){
+            step_back();
             return StoryBattleResult::NO_BATTLE;
         }
         StoryBattleKind kind = (ret == 2 || trainer) ? StoryBattleKind::TRAINER : wild_kind;
@@ -1928,7 +1932,7 @@ bool walk_run(
             );
             if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
                 story_battle(rt, battle_kind, label);
-            }else if (step.event == RunEvent::DIALOG && !story_close_repel_text(rt)){
+            }else if (step.event == RunEvent::DIALOG && !story_close_text_on_the_way(rt)){
                 story_battle(rt, StoryBattleKind::TRAINER, label);
                 rt.facing = DPAD_NONE;
             }
@@ -2274,8 +2278,8 @@ bool walk_run(
             battle = story_battle(rt, battle_kind, label);
             break;
         case RunEvent::DIALOG:
-            //  The REPEL wore off: the walk goes on.
-            if (story_close_repel_text(rt)){
+            //  The REPEL wore off, or a sign: the walk goes on.
+            if (story_close_text_on_the_way(rt)){
                 break;
             }
             //  A trainer saw the player (or a sign or person talks). In
@@ -2294,8 +2298,8 @@ bool walk_run(
                 callbacks.emplace_back(battle_starting);
             }
             int ret = wait_until(rt.console, rt.context, 3000ms, callbacks);
-            if (ret == 2 && story_close_repel_text(rt)){
-                //  (The REPEL wore off.)
+            if (ret == 2 && story_close_text_on_the_way(rt)){
+                //  (The REPEL wore off, or a sign.)
             }else if (ret == 2){
                 battle = story_battle(rt, StoryBattleKind::TRAINER, label);
             }else if (ret >= 0){
@@ -2489,7 +2493,7 @@ bool walk_run(
                 at_end = story_battle(rt, battle_kind, label);
             }else if (words){
                 rt.console.log("Someone talks at the end of the run on the water.", COLOR_ORANGE);
-                if (!story_close_repel_text(rt)){
+                if (!story_close_text_on_the_way(rt)){
                     at_end = story_battle(rt, StoryBattleKind::TRAINER, label);
                 }
             }else if (ret == 0){
@@ -2827,7 +2831,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
             if (blind.event == RunEvent::NONE){
                 break;
             }
-            if (blind.event != RunEvent::DIALOG || !story_close_repel_text(rt)){
+            if (blind.event != RunEvent::DIALOG || !story_close_text_on_the_way(rt)){
                 story_battle(
                     rt, blind.event == RunEvent::DIALOG ? StoryBattleKind::TRAINER : StoryBattleKind::WILD, label
                 );
@@ -2883,8 +2887,8 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
             stopped = true;
             break;
         case RunEvent::DIALOG:
-            //  The REPEL wore off, or a trainer saw the player.
-            if (!story_close_repel_text(rt)){
+            //  The REPEL wore off, a sign, or a trainer saw the player.
+            if (!story_close_text_on_the_way(rt)){
                 story_battle(rt, StoryBattleKind::TRAINER, label);
                 rt.facing = DPAD_NONE;
             }
@@ -2926,7 +2930,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
             }else if (screen && box_talks < 2 && (talking.detect(screen) || text_box.detect(screen))){
                 //  (A few tries only: some places look like a text box.)
                 box_talks++;
-                if (!story_close_repel_text(rt)){
+                if (!story_close_text_on_the_way(rt)){
                     rt.console.log("Someone is talking.", COLOR_ORANGE);
                     story_battle(rt, StoryBattleKind::TRAINER, label);
                     rt.facing = DPAD_NONE;
@@ -3011,7 +3015,7 @@ int steps_left_before_spinner(
             return left;
         }
     }
-    if (!story_close_repel_text(rt)){
+    if (!story_close_text_on_the_way(rt)){
         rt.console.log("Someone is talking.", COLOR_ORANGE);
         story_battle(rt, StoryBattleKind::TRAINER, where);
         rt.facing = DPAD_NONE;
@@ -5069,9 +5073,43 @@ StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed
     }
 }
 
-bool story_close_repel_text(StoryRuntime& rt){
-    const std::string text = story_read_dialog(rt);
-    if (!story_says(text, "wore off") && !story_says(text, "effect wore")){
+namespace{
+//  The text of a sign: closed, page by page. False when it is no sign.
+bool close_sign_text(StoryRuntime& rt){
+    SignTextDetector sign(COLOR_RED);
+    VideoSnapshot screen = rt.console.video().snapshot();
+    if (!screen || !sign.detect(screen)){
+        return false;
+    }
+    rt.console.log("The player walked against a sign, and its text came up: no one is talking. Closing it.", COLOR_BLUE);
+    for (int press = 0; press < 12; press++){
+        pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+        rt.context.wait_for_all_requests();
+        screen = rt.console.video().snapshot();
+        if (!screen || !sign.detect(screen)){
+            break;
+        }
+    }
+    return true;
+}
+}
+
+bool story_close_text_on_the_way(StoryRuntime& rt){
+    if (close_sign_text(rt)){
+        return true;
+    }
+    auto wore_off = [](const std::string& text){
+        return story_says(text, "wore off") || story_says(text, "effect wore");
+    };
+    std::string text = story_read_dialog(rt);
+    if (!wore_off(text) && story_fold(text).find("repel") != std::string::npos){
+        //  The line is still being printed. (30 December 2026 to 1 January
+        //  2027: "REPEL's effect" without its end was someone talking, twice
+        //  in each of three stories, 15 seconds each time.)
+        story_wait_for_page(rt, 2500ms, false);
+        text = story_read_dialog(rt);
+    }
+    if (!wore_off(text)){
         return false;
     }
     rt.console.log("\"REPEL's effect wore off...\": wild Pokemon again from here.", COLOR_BLUE);
