@@ -9582,6 +9582,18 @@ int check_leave_out(Logger& logger){
     }
     {
         StoryPlaceFailures places;
+        places.cannot_work("the segment for HO-OH");
+        const bool still_in = !places.place_out("the segment for HO-OH");
+        const bool out = places.failed("the segment for HO-OH", false);
+        places.leave_out("the segment for LUGIA");
+        check(
+            still_in && out && places.place_out("the segment for HO-OH") && places.place_out("the segment for LUGIA") &&
+            !places.place_out("the segment for DEOXYS"),
+            "a trip that cannot work is left out at its next failure"
+        );
+    }
+    {
+        StoryPlaceFailures places;
         places.failed("CollectRoute3", false);
         places.went_well("CollectRoute3");
         const bool again = places.failed("CollectRoute3", false);

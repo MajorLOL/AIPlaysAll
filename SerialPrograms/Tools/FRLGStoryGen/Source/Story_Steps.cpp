@@ -955,6 +955,12 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
     }
     if (const Json* f = step.get("field_move")){
         const Json* face = step.get("face");
+        //  The program opens the menu of this party slot: a slot that never
+        //  learned the move stops the story there.
+        const auto slot = taught_slots.find(f->as_string());
+        if (slot != taught_slots.end() && slot->second != at(step, "slot").as_int()){
+            throw StoryError(label_or(step, "Field move") + ": " + f->as_string() + " was taught to party slot " + std::to_string(slot->second));
+        }
         out.push_back(obj({
             {"type", "FIELD_MOVE"}, {"label", label_or(step, "Field move")}, {"p0", at(step, "slot")},
             {"text", *f}, {"dir", face == nullptr ? Json(nullptr) : *face},
@@ -1199,6 +1205,7 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
             taught["p3"] = 1;
         }
         out.push_back(taught);
+        taught_slots[move.substr(0, move.find('|'))] = at(*t, "party_slot").as_int();
         return true;
     }
     if (has(step, "catch")){

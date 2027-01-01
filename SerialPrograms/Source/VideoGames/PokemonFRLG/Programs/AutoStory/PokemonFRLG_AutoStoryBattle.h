@@ -319,9 +319,21 @@ struct StoryBattleMemory{
     //  Moves the game refused although they have PP: the foe's DISABLE. Left
     //  out for a moment, then tried again.
     StoryRefusedMoves refused;
+    //  "X has no moves left!": no PP for any move of the one that is out. The
+    //  game takes STRUGGLE by itself when FIGHT is picked, no move list comes.
+    bool no_moves_left = false;
+    int no_list_in_row = 0;         //  FIGHT picked, no move list: turns in a row
+    //  Team play: the members it was read of since the party was last healed.
+    std::set<int> team_no_moves;
     //  The party was healed (or the save reloaded): all PP back.
     void pp_restored(){
+        forget_pp();
+        team_no_moves.clear();
+    }
+    void forget_pp(){
         no_pp = 0;
+        no_moves_left = false;
+        no_list_in_row = 0;
         refused.reset();
         for (uint8_t& used : pp_used){
             used = 0;
@@ -388,7 +400,7 @@ struct StoryBattleMemory{
     //  LAPRAS's STRENGTH, and ZAPDOS and ARTICUNO, whose only attacks are in
     //  slot 4, used THUNDER WAVE six times and MIST fifteen times.)
     void reset_active(){
-        pp_restored();
+        forget_pp();
         fight.own_changed();
         last_slot = -1;
         list_back = 0;

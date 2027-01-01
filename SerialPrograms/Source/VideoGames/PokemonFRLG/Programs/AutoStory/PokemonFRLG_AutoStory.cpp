@@ -877,14 +877,18 @@ void set_wanted(StoryRuntime& rt, const StoryScript& script, const StorySegment&
     }
 }
 
-//  A segment with a trip to the Four Island Day Care.
-bool daycare_segment(const StoryScript& script, const StorySegment& segment){
+bool segment_has(const StoryScript& script, const StorySegment& segment, StepType type){
     for (size_t k = 0; k < segment.step_count; k++){
-        if (script.step(segment, k).type == StepType::DAYCARE_OUT){
+        if (script.step(segment, k).type == type){
             return true;
         }
     }
     return false;
+}
+
+//  A segment with a trip to the Four Island Day Care.
+bool daycare_segment(const StoryScript& script, const StorySegment& segment){
+    return segment_has(script, segment, StepType::DAYCARE_OUT);
 }
 
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
@@ -2423,6 +2427,16 @@ void AutoStory::run_segment(
                     std::to_string(story_daycare_room(rt).stays) + " is of the team, and the trip to the Day Care "
                     "needs it: the two parents have no room in the party. The next " + std::to_string(step.p0) +
                     " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else if (i == 0 && segment_has(script, segment, StepType::EGG_ROOM) && rt.team.size() >= 6){
+                //  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the
+                //  one that flies there and back): story_egg_room() does not
+                //  put it into a box. Not known at the PC first either.
+                env.log(
+                    label + ": the POKeDEX table has no " + slug + " yet, but all six of the party are of the team: "
+                    "the egg has no room in it. The next " + std::to_string(step.p0) + " steps are skipped.",
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
