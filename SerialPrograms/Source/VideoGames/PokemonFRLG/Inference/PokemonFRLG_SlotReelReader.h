@@ -2,10 +2,11 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  Reads the three Game Corner slot reels (LeafGreen). Each reel is centred at GBA x = 80 + 40 * reel and its
+ *  Reads the three Game Corner slot reels. Each reel is centred at GBA x = 80 + 40 * reel and its
  *  icons move down 8 px per frame, so every reel state (21 positions x 3 sub-steps) lies on an 8x8 cell grid.
  *  The reader averages the reel window into 8x8-cell colours and scores all 63 states against learned
  *  per-icon signatures (per-channel gain normalised, so moderate colour/brightness differences are tolerated).
+ *  Three of the seven icons are different in FireRed and LeafGreen. A state's score is that of the game it fits best.
  *
  *  A single frame can be ambiguous for reels 2 and 3 (their strips repeat short icon runs). Callers resolve
  *  that with tracking over time (see SlotMachineFarmer).
@@ -62,9 +63,11 @@ public:
 private:
     using Cells = std::array<std::array<std::array<float, 3>, SlotMachineData::CELL_COLS>, SlotMachineData::CELL_ROWS>;
     static Cells cells(const ImageViewRGB32& game, int reel);
+    //  How far the cells are from those expected: 0 is the same picture, whatever the brightness of each color.
+    static double mismatch(const Cells& obs, const Cells& expected);
 
-    //  Expected cells for every reel and state.
-    std::array<std::array<Cells, SlotMachineData::NUM_STATES>, 3> m_expected;
+    //  Expected cells for every reel and state, in LeafGreen [0] and in FireRed [1].
+    std::array<std::array<std::array<Cells, SlotMachineData::NUM_STATES>, 3>, 2> m_expected;
 };
 
 
