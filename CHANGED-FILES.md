@@ -2247,6 +2247,14 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.cpp`, `ClaudePlays_BattleBrain_Tests.cpp`, `ClaudePlays_Games.cpp`, `ClaudePlays_Program.cpp` (the program in the two lists), `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `SerialPrograms/CMakeLists.txt` (`AIPLAYSALL_GB_PLAY`, off by default)
 
+## Brilliant Diamond and Shining Pearl: the RNG state from fewer blinks (1 January 2027)
+
+Pokémon Automation's #2266 and #2275, with tests.
+
+- M `SerialPrograms/Source/Pokemon/Pokemon_BdspRng.cpp`, `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery.h`
+- M `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.cpp`, `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StaticSpots_Tests.cpp`
+- M `CHANGES.md`, `CHANGED-FILES.md`, `docs/HARDWARE-TESTS.md`
+
 ## Every game under its own console (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast as consoles), `SerialPrograms/Source/PanelLists.cpp` (the consoles of a program)
@@ -2262,11 +2270,3 @@ Not counted in the table above.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
-
-## Brilliant Diamond and Shining Pearl: the RNG state from fewer blinks (1 January 2027)
-
-Pokémon Automation's #2266 and #2275, with tests.
-
-- M `SerialPrograms/Source/Pokemon/Pokemon_BdspRng.cpp`, `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery.h`
-- M `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.cpp`, `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StaticSpots_Tests.cpp`
-- M `CHANGES.md`, `CHANGED-FILES.md`, `docs/HARDWARE-TESTS.md`
