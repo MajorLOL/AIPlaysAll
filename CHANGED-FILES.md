@@ -943,6 +943,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_HuntRouteCheck.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsData.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsDataRS.h` (generated)
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.cpp`
