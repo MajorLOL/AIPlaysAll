@@ -5614,17 +5614,21 @@ int check_updater(const QString& out, Logger& logger){
         check(held.open(QIODevice::ReadOnly) && this_one(true), "a file that it has: Windows names it");
         check(!this_one(false), "and it is left out of an answer for the user");
 #endif
+        //  (Each list has a name: g++ takes a list inside a condition for
+        //  something "used uninitialized".)
         const FileHolder editor{1, "Visual Studio Code", "Code.exe", false};
         const FileHolder scanner{2, "Virus Scanner", "scanner.exe", true};
+        const std::vector<FileHolder> four{
+            editor, {3, "Visual Studio Code", "Code.exe", false}, {4, "Steam.exe", "steam.exe", false}, {5, "Old", "", false}
+        };
+        check(holder_names(four) == "Visual Studio Code (Code.exe), Steam.exe, Old", "the names of who has it, each once");
+        const std::vector<FileHolder> both{editor, scanner};
+        const std::vector<FileHolder> service{scanner};
+        const std::vector<FileHolder> program{{1, "Virus Scanner", "scanner.exe", false}};
         check(
-            holder_names({editor, {3, "Visual Studio Code", "Code.exe", false}, {4, "Steam.exe", "steam.exe", false}, {5, "Old", "", false}}) ==
-            "Visual Studio Code (Code.exe), Steam.exe, Old",
-            "the names of who has it, each once"
-        );
-        check(
-            in_use_text("C:/a 2/b.dll", {editor, scanner}).contains("Visual Studio Code (Code.exe), Virus Scanner (scanner.exe)") &&
-            in_use_text("b.dll", {scanner}) != in_use_text("b.dll", {{1, "Virus Scanner", "scanner.exe", false}}) &&
-            in_use_text("b.dll", {}).isEmpty(),
+            in_use_text("C:/a 2/b.dll", both).contains("Visual Studio Code (Code.exe), Virus Scanner (scanner.exe)") &&
+            in_use_text("b.dll", service) != in_use_text("b.dll", program) &&
+            in_use_text("b.dll", std::vector<FileHolder>()).isEmpty(),
             "close a program, and wait for a virus scanner"
         );
     }
