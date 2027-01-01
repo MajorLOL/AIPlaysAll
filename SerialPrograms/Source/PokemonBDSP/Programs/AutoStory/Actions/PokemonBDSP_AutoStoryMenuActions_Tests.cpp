@@ -22,6 +22,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "CommonTools/OCR/OCR_Routines.h"
 #include "NintendoSwitch/Programs/MenuCursor/NintendoSwitch_MenuCursor_Tests.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryStoryMaps.h"
 #include "PokemonBDSP/Programs/AutoStory/Detect/PokemonBDSP_AutoStoryBattleMenuReader.h"
@@ -862,6 +863,10 @@ UnitTestResult test_choose_move_against_foe(Logger&){
 //  the game's language. The French ones read nothing before the names came
 //  from the move name dictionary.
 UnitTestResult test_move_menu_screenshots(Logger& logger){
+    //  The PP is read with it, in every language.
+    if (!OCR::tesseract_language_available(Language::English)){
+        return UnitTestResult(UnitTestResult::SKIPPED, "The English data of Tesseract is not there.");
+    }
     struct Case{
         std::string file;
         Language language;

@@ -585,6 +585,10 @@ jobs:
           path: 'dayfine-CommandLineTests-BDSP'
           sparse-checkout: |
             /NintendoSwitch/HomeTileReader/
+            /NintendoSwitch/SystemKeyboardDetector/BDSP-Dialog.png
+            /NintendoSwitch/SystemKeyboardDetector/HomeMenu.png
+            /NintendoSwitch/SystemKeyboardDetector/HomeMenu-OnlineLicensePopup.png
+            /NintendoSwitch/SystemKeyboardDetector/UserSelect.png
             /PokemonBDSP/MenuDetector/FrenchCursorOnMap_True.png
           sparse-checkout-cone-mode: false
 
@@ -628,6 +632,9 @@ jobs:
             EXE="./AIPlaysAll"
           fi
           cd Arduino-Source/SerialPrograms/bin
+          #  The tests that read numbers and names need Tesseract's English
+          #  data, which Packages has in a zip: without it they are skipped.
+          unzip -q -o ../../Packages/DownloadedResources/Tesseract.zip eng.traineddata -d DownloadedResources/Tesseract
           "$EXE" --command-line-test-mode --disable-file-logger ${OTHER_CARDS:+"$OTHER_CARDS"}
 
       #  Qt for ARM also brings the GStreamer media plugin, without the

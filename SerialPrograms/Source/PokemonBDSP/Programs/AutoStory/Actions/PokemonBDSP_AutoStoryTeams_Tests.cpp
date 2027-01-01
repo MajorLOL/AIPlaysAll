@@ -22,6 +22,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "CommonTools/OCR/OCR_Routines.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeamCases.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeamTables.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeams.h"
@@ -647,6 +648,9 @@ public:
         const std::string path = UNIT_TEST_RESOURCE_PATH() + "PokemonBDSP/MenuDetector/NotMenu_Battle.png";
         if (!Filesystem::is_regular_file(path)){
             return UnitTestResult(UnitTestResult::SKIPPED, "Screenshot not found: " + path);
+        }
+        if (!OCR::tesseract_language_available(Language::English)){
+            return UnitTestResult(UnitTestResult::SKIPPED, "The English data of Tesseract is not there.");
         }
         const ImageRGB32 screen(path);
         const StoryLanguageOnThisThread english(Language::English);

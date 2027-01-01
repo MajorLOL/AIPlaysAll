@@ -56,13 +56,13 @@ enum class KeyboardTheme{
 };
 
 //  The bar is white (245) in light theme and flat grey (76) in dark theme
-//  (HOME's dark theme is darker, around 51).
-std::optional<KeyboardTheme> keyboard_theme(const ImageViewRGB32& screen){
-    const ImageStats bar = image_stats(extract_box_reference(screen, BOTTOM_BAR));
+//  (HOME's dark theme is darker, around 51). A dark capture card makes the
+//  grey 60.
+std::optional<KeyboardTheme> keyboard_theme(const ImageStats& bar){
     if (is_white(bar)){
         return KeyboardTheme::LIGHT;
     }
-    if (is_grey(bar, /*min_rgb_sum=*/180, /*max_rgb_sum=*/270)){
+    if (is_grey(bar, /*min_rgb_sum=*/165, /*max_rgb_sum=*/270)){
         return KeyboardTheme::DARK;
     }
     return std::nullopt;
@@ -170,19 +170,21 @@ void SystemKeyboardDetector::make_overlays(VideoOverlaySet& items) const{
 }
 
 bool SystemKeyboardDetector::detect(const ImageViewRGB32& screen){
-    const std::optional<KeyboardTheme> theme = keyboard_theme(screen);
+    const ImageStats bar = image_stats(extract_box_reference(screen, m_bottom_bar));
+    const std::optional<KeyboardTheme> theme = keyboard_theme(bar);
     if (!theme){
         return false;
     }
     //  Each strip crosses keys and gaps, giving stddev sum ~11 (light) or ~12 (dark).
+    //  The dark theme's is 84, and 67 with a dark capture card.
     const double max_panel_stddev = 20;
     const ImageStats upper = image_stats(extract_box_reference(screen, m_key_panel_upper));
     const ImageStats lower = image_stats(extract_box_reference(screen, m_key_panel_lower));
     const ImageStats ok = image_stats(extract_box_reference(screen, m_ok_button));
     if (*theme == KeyboardTheme::DARK){
         const bool panel =
-            is_grey(upper, /*min_rgb_sum=*/210, /*max_rgb_sum=*/300, max_panel_stddev) ||
-            is_grey(lower, /*min_rgb_sum=*/210, /*max_rgb_sum=*/300, max_panel_stddev);
+            is_grey(upper, /*min_rgb_sum=*/185, /*max_rgb_sum=*/300, max_panel_stddev) ||
+            is_grey(lower, /*min_rgb_sum=*/185, /*max_rgb_sum=*/300, max_panel_stddev);
         //  OK is flat grey (100, 100, 100) while empty and flat cyan (0, 233, 211)
         //  with text; any flat fill passes.
         return panel && ok.stddev.sum() < 10;
@@ -193,8 +195,15 @@ bool SystemKeyboardDetector::detect(const ImageViewRGB32& screen){
     if (!panel){
         return false;
     }
-    //  OK is blue (40, 93, 255) with text, or flat grey (221, 221, 221) while empty.
-    return is_solid(ok, {0.103, 0.240, 0.657}) || is_grey(ok, /*min_rgb_sum=*/600, /*max_rgb_sum=*/690);
+    //  OK is blue (40, 93, 255) with text, or flat grey (221, 221, 221) while empty;
+    //  a dark capture card makes the grey (197, 195, 195).
+    if (is_solid(ok, {0.103, 0.240, 0.657}) || is_grey(ok, /*min_rgb_sum=*/550, /*max_rgb_sum=*/690)){
+        return true;
+    }
+    //  A capture card with a high contrast burns out the keys, the bar and the grey OK
+    //  to (255, 255, 255): only the cursor tells the keyboard from a white screen.
+    return bar.average.sum() > 750 && is_white(ok, /*min_rgb_sum=*/750)
+        && read_system_keyboard_cursor(screen).has_value();
 }
 
 
@@ -276,6 +285,29 @@ public:
 private:
     SystemKeyboardKey m_cursor;
     bool m_has_text;
+};
+
+class Test_NoSystemKeyboard : public ImageUnitTest{
+public:
+    Test_NoSystemKeyboard(const std::string& image)
+        : ImageUnitTest(std::format("NintendoSwitch::SystemKeyboardDetector - {}, no keyboard", image), {image})
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        if (SystemKeyboardDetector().detect(images[0])){
+            return "SystemKeyboardDetector sees a keyboard.";
+        }
+        //  The white of a fade.
+        ImageRGB32 white(images[0].width(), images[0].height());
+        white.fill(0xffffffff);
+        if (SystemKeyboardDetector().detect(white)){
+            return "SystemKeyboardDetector sees a keyboard on a white screen.";
+        }
+        return true;
+    }
 };
 
 //  No picture has the cursor on another page key of the bottom row, such as the one for the
@@ -385,6 +417,9 @@ void add_tests_SystemKeyboardDetector(UnitTestDatabase& database){
     database.add<Test_SystemKeyboardDetector>(test_image_path("PLZA-English-Empty-Dark.png"), key_1, false);
     //  "K" typed: OK turns solid cyan, which is not the cursor (on "8").
     database.add<Test_SystemKeyboardDetector>(test_image_path("PLZA-English-Typed-Dark.png"), SystemKeyboardKey{0, 7}, true);
+    for (std::string_view image : {"BDSP-Dialog.png", "HomeMenu.png", "HomeMenu-OnlineLicensePopup.png", "UserSelect.png"}){
+        database.add<Test_NoSystemKeyboard>(test_image_path(image));
+    }
     add_cursor_tests(database);
     add_planned_tests(database);
 }
