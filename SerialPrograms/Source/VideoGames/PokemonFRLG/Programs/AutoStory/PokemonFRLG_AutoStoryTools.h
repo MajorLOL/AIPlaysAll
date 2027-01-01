@@ -970,13 +970,14 @@ enum class StoryPage{
 };
 StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed_up);
 
-//  A text box on the way that is "REPEL's effect wore off...": closed, and
+//  A text box on the way that is not someone talking: "REPEL's effect wore
+//  off...", or the text of a sign that the player walked against. Closed, and
 //  true (the walk goes on). False for anything else (a trainer...).
-//  (Rarely seen: the game itself closes that box on the next press of the
-//  d-pad in another direction than the last talk's, WaitForAorBPress() in
-//  scrcmd.c, and the walk goes on. No run of the story ever logged it. So
-//  where a REPEL ends is counted by the generator, Builder: repel_plan().)
-bool story_close_repel_text(StoryRuntime& rt);
+//  (Often the game itself closes such a box on the next press of the d-pad in
+//  another direction than the last talk's, WaitForAorBPress() in scrcmd.c,
+//  and the walk goes on. So where a REPEL ends is counted by the generator,
+//  Builder: repel_plan().) "sign": whether it was a sign's.
+bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign = nullptr);
 
 //  Close menus and text boxes until the player can move.
 void story_back_to_overworld(StoryRuntime& rt, const std::string& where);
