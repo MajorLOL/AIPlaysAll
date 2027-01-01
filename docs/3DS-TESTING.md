@@ -97,6 +97,8 @@ All of these are separate projects. Only one program on the computer can take th
 4. Turn on **Start InputRedirection** in the Rosalina menu (below): it is off again after that restart.
 5. Press **Start** in AIPlaysAll.
 
+*To look at both screens in a viewer, without AIPlaysAll:* Snickerstream does not know ChirunoMod, [Chokistream](https://github.com/Eiim/Chokistream/releases) does (it needs Java 17 or newer). It asks for the top screen only until you choose **Mod Settings**, set *Requested Screen* to **Both** and press **Apply**. Close it again before you press Start in AIPlaysAll.
+
 ## When something goes wrong
 
 | What you see | What to try |

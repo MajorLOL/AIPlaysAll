@@ -443,8 +443,10 @@ int net_consoles_self_test(QStringList& report){
         const ThreeDS::MadeUpHzMod console(kind);
         if (console.listening()){
             const bool hzmod = kind == ThreeDS::HzKind::HZMOD;
+            //  (Asked first: the line below has its message. Only the one of HzMod names it, in every language.)
+            const bool answers = check_net_console("3ds", "127.0.0.1", "", message);
             check(
-                check_net_console("3ds", "127.0.0.1", "", message) && message.startsWith(hzmod ? "HzMod" : "ChirunoMod"),
+                answers && message.contains("ChirunoMod") && message.contains("HzMod") == hzmod,
                 "an older 3DS with " + QString(hzmod ? "HzMod" : "ChirunoMod") + " (" + message + ")"
             );
         }
