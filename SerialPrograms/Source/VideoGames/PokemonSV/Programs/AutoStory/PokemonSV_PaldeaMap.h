@@ -75,6 +75,12 @@ void fly_to_pokecenter_at(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const MapPlace& pokecenter, const PaldeaGuess& from, bool check_landing = true
 );
+//  The same without a look at where the player landed. Returns false if the map has no "Fly" for it, as
+//  long as the player has not been right at it yet. Then the map is still open, with a menu on it.
+[[nodiscard]] bool try_to_fly_to_pokecenter_at(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, const PaldeaGuess& from
+);
 //  The same with more than one try, and by way of another Pokemon Center if the direct way fails.
 void fly_to_pokecenter_with_retries(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
