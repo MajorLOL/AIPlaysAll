@@ -67,7 +67,7 @@ namespace ThreeDS{
 using namespace ClaudePlays;
 
 
-const char* const LIST_NAME = "Nintendo 3DS";
+const char* const LIST_NAME = "Nintendo 2DS/3DS";
 
 
 namespace{
@@ -584,7 +584,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 3DS: Connect the 3DS, experimental)", COLOR_BLUE);
+        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 2DS/3DS: Connect the 3DS, experimental)", COLOR_BLUE);
         TestReport report(env);
         try{
             test(env, scope, report);
@@ -692,7 +692,7 @@ private:
             report.say(
                 "The 3DS works: both screens come in, and HOME opened another screen and went back (" + changed + "). "
                 "The other buttons, the circle pad and the touch were not tried; they go the same way. "
-                "AI Plays (Nintendo 3DS) can play now.",
+                "AI Plays (Nintendo 2DS/3DS) can play now.",
                 COLOR_GREEN
             );
             return;
@@ -914,7 +914,7 @@ public:
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 3DS: AI Plays, experimental)", COLOR_BLUE);
+        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 2DS/3DS: AI Plays, experimental)", COLOR_BLUE);
 
         const bool external = WHO.claude_code();
         const std::string goal = trimmed(GOAL);
@@ -1110,7 +1110,7 @@ class UsumShinyReset : public ComputerProgramInstance{
 public:
     UsumShinyReset()
         : SETUP_TEXT(
-            EXPERIMENTAL + "Run \"Connect the 3DS\" (in the list Nintendo 3DS) once first.<br>"
+            EXPERIMENTAL + "Run \"Connect the 3DS\" (in the list Nintendo 2DS/3DS) once first.<br>"
             "<b>Before you start:</b> save in front of the Pokémon, so that pressing A a few times starts its "
             "battle. The program resets the game (L + R + START + SELECT), presses A through the title and to "
             "the Pokémon, and times how long the battle takes until its menu shows on the lower screen. A shiny "
@@ -1483,7 +1483,7 @@ ThreeDSList::ThreeDSList()
 
 std::vector<PanelEntry> ThreeDSList::make_panels() const{
     std::vector<PanelEntry> ret;
-    ret.emplace_back("---- Nintendo 3DS (experimental) ----");
+    ret.emplace_back("---- Nintendo 2DS/3DS (experimental) ----");
     ret.emplace_back(std::make_unique<ConnectProgram_Descriptor>());
     ret.emplace_back(std::make_unique<PlayProgram_Descriptor>());
     return ret;

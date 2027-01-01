@@ -127,7 +127,7 @@ UiLanguage language_of(const QString& code){
 }
 
 //  The console of the setup, as the codes of its screen ("switch", "switch2",
-//  "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote",
+//  "mobile", "ps3", "xbox", "ps1", "ps2", "gamecube", "n64", "dreamcast", "xbox360", "psremote", "xboxremote",
 //  "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds", "mgba"; empty: none
 
 //  chosen).
@@ -138,7 +138,13 @@ QString console_code_of(SetupConsole console){
     case SetupConsole::MOBILE:   return "mobile";
     case SetupConsole::PS3:      return "ps3";
     case SetupConsole::XBOX:     return "xbox";
-    case SetupConsole::RETRO:    return "retro";
+    //  (split_retro_consoles() makes it one of the five at the start: this is for who asks before that.)
+    case SetupConsole::RETRO:    return "gamecube";
+    case SetupConsole::PS1:      return "ps1";
+    case SetupConsole::PS2:      return "ps2";
+    case SetupConsole::GAMECUBE: return "gamecube";
+    case SetupConsole::N64:      return "n64";
+    case SetupConsole::DREAMCAST:    return "dreamcast";
     case SetupConsole::XBOX360:  return "xbox360";
     case SetupConsole::PS_REMOTE:    return "psremote";
     case SetupConsole::XBOX_REMOTE:  return "xboxremote";
@@ -161,7 +167,11 @@ SetupConsole console_of(const QString& code){
     if (code == "mobile") return SetupConsole::MOBILE;
     if (code == "ps3") return SetupConsole::PS3;
     if (code == "xbox") return SetupConsole::XBOX;
-    if (code == "retro") return SetupConsole::RETRO;
+    if (code == "ps1") return SetupConsole::PS1;
+    if (code == "ps2") return SetupConsole::PS2;
+    if (code == "gamecube") return SetupConsole::GAMECUBE;
+    if (code == "n64") return SetupConsole::N64;
+    if (code == "dreamcast") return SetupConsole::DREAMCAST;
     if (code == "xbox360") return SetupConsole::XBOX360;
     if (code == "psremote") return SetupConsole::PS_REMOTE;
     if (code == "xboxremote") return SetupConsole::XBOX_REMOTE;
@@ -1286,8 +1296,28 @@ static void move_phone_off_pi(){
     );
 }
 
+//  The PlayStation, the PlayStation 2, the GameCube, the Nintendo 64 and the Dreamcast were one console,
+//  "Retro consoles", until 1 January 2027. Who had that one gets the console of the game that was open
+//  last, once, at the start: nothing has to be set up again. (Their board and its steps are the same.)
+static void split_retro_consoles(){
+    GlobalSettings& settings = GlobalSettings::instance();
+    if (settings.GAME_CONSOLE.get() != SetupConsole::RETRO){
+        return;
+    }
+    const std::string* game = PERSISTENT_SETTINGS().panels.get_string("ProgramCategory");
+    const QString code = console_of_old_retro(game == nullptr ? QString() : QString::fromStdString(*game));
+    settings.GAME_CONSOLE.set(console_of(code));
+    PERSISTENT_SETTINGS().write();
+    global_logger_tagged().log(
+        "Setup: the retro consoles are five consoles of their own now. This installation is for \"" + code.toStdString() +
+        "\", by the game that was open last. Another one: Choose another console, on the page with the games.",
+        COLOR_BLUE
+    );
+}
+
 void show_start_screens(bool play_intro, bool ask_setup){
     move_phone_off_pi();
+    split_retro_consoles();
     GlobalSettings& settings = GlobalSettings::instance();
     const bool ask_language = ask_setup && settings.ASK_LANGUAGE;
     const bool ask_board = ask_setup && settings.ASK_SETUP;

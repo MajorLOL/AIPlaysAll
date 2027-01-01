@@ -2201,3 +2201,11 @@ Not counted in the table above.
 - The panel of the update grows while it downloads, so its buttons stay in sight: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Panel.cpp`, `AIPlaysAll_Panel.h`, `AIPlaysAll_SelfTest.cpp`
 - What went wrong stays inside its panel on Runs, and the card of a console whose window is not on the screen is no longer grey on Devices: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`; "Auto Story" instead of "Autostory" in three errors of Scarlet and Violet: M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryTools.cpp`
 - The badges of a game with many of them leave room for the text next to them, and the timeline has the colours of the look: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp` (its test looks at every page in all languages for texts over each other)
+
+## Every game under its own console (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast as consoles), `SerialPrograms/Source/PanelLists.cpp` (the consoles of a program)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_Home.h`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_ConsoleGuide.h`, `AIPlaysAll_OldSettings.cpp`, `AIPlaysAll_OldSettings.h`, `AIPlaysAll_Resume.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_3DSPokemon.cpp`, `AIPlaysAll_UsumRngPrograms.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`, `ClaudePlays_Consoles.h`, `ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `ClaudePlays_Calibrate.cpp`, `ClaudePlays_KnownGames.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/consoles-by-maker.json`, M `*.json`, `3ds-pokemon.json` and `3ds-usum-rng.json` there
+- M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`

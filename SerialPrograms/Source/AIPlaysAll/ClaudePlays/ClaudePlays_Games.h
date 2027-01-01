@@ -67,10 +67,11 @@ enum class GameId{
     PLAYSTATION_3,
     //  Whatever game an original Xbox shows: the list of that console.
     ORIGINAL_XBOX,
-    //  The retro consoles, each with a list of its own: a wireless board
+    //  The consoles of BlueRetro, each with a list of its own: a wireless board
     //  plays a Switch Pro Controller to a BlueRetro adapter (an ESP32 in
     //  the console's controller port), which passes it on as the console's
-    //  own pad. The setup has one console for all of them, "retro".
+    //  own pad. Each is a console of the setup: "ps1", "ps2", "gamecube",
+    //  "n64" and "dreamcast".
     PLAYSTATION_1,
     PLAYSTATION_2,
     GAMECUBE,
@@ -229,12 +230,12 @@ bool has_only_claude_plays(GameId id);
 bool is_other_games_choice(GameId id);
 
 //  The consoles of a list of games by its name, when the list is one of a
-//  game here that is not played on the Switch: {"ps3"}, {"xbox"}, {"retro"},
+//  game here that is not played on the Switch: {"ps3"}, {"xbox"}, {"gamecube"},
 //  {"xbox360"}, {"psremote"}, {"xboxremote"}, {"iphone"}, {"psclassic"},
-//  {"psdirect"}, {"xboxdirect"} or {"steam"}. Pokemon XD is on two:
-//  {"switch2", "retro"}, and so are the DS games: {"3ds", "steam"}. The games of the built-in mGBA need no console: they
-//  are shown for the Switches too, {"switch", "switch2", "mgba"}. Empty: not
-//  one of them.
+//  {"psdirect"}, {"xboxdirect"} or {"steam"}, and {"mgba"} for the games of the
+//  built-in mGBA. Pokemon XD is on two: {"switch2", "gamecube"}, and so are the
+//  DS games: {"3ds", "steam"} (an emulator on this computer). Empty: not one of
+//  them.
 std::vector<std::string> consoles_of_list(const std::string& list_name);
 
 //  The name of the list of games "Other Games".

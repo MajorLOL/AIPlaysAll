@@ -106,7 +106,7 @@ bool read_run_note(const QString& folder, RunNote& note){
         return false;
     }
     note = RunNote();
-    note.game = json.value("game").toString();
+    note.game = QString::fromStdString(list_name_now(json.value("game").toString().toStdString()));
     note.program = QString::fromStdString(program_name_now(json.value("program").toString().toStdString()));
     note.started = (int64_t)json.value("started").toDouble();
     note.alive = (int64_t)json.value("alive").toDouble();

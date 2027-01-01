@@ -74,7 +74,12 @@ enum class SetupConsole{
     MOBILE,     //  An Android phone, on this computer's USB (AIPlaysAll_PhoneUsb.h).
     PS3,        //  PlayStation 3, through a wired board that it sees as a USB gamepad.
     XBOX,       //  The original Xbox, through that board and a Pico with OGX-Mini.
-    RETRO,      //  PlayStation, PlayStation 2, GameCube, Nintendo 64, Dreamcast: a wireless board and BlueRetro.
+    RETRO,      //  Only in settings of before 1 January 2027, when the five below were one console. AIPlaysAll_Language.cpp makes it one of them at the start.
+    PS1,        //  The first PlayStation: a wireless board and a BlueRetro adapter, as the four after it.
+    PS2,        //  PlayStation 2.
+    GAMECUBE,   //  Nintendo GameCube.
+    N64,        //  Nintendo 64.
+    DREAMCAST,  //  Sega Dreamcast.
     XBOX360,    //  An Xbox 360: the wired board and a Pico with OGX-Mini-2026 (XInput, with the console's check).
     PS_REMOTE,  //  PlayStation 4 and 5 through Remote Play on the computer (chiaki-ng).
     XBOX_REMOTE,//  Xbox One and Series through Remote Play on the computer (xbox.com/remoteplay).
