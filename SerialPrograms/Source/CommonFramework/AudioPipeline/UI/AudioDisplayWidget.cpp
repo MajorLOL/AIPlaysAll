@@ -55,6 +55,14 @@ void AudioDisplayWidget::state_changed(){
         return;
     }
     m_last_spectrum_update.store(now);
+    queue_repaint();
+}
+//  AIPlaysAll: this one is never skipped. When the audio input is turned off,
+//  nothing follows it, and the last bars would stay on the screen.
+void AudioDisplayWidget::history_cleared(){
+    queue_repaint();
+}
+void AudioDisplayWidget::queue_repaint(){
     QMetaObject::invokeMethod(
         this, [this]{
             auto scope_check = m_sanitizer.check_scope();
