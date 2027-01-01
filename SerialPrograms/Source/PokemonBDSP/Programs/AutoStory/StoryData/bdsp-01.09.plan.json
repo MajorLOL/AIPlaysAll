@@ -1,0 +1,99 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.09",
+    "title": "Ravaged Path",
+    "start": {
+      "facing": "north",
+      "map": "RavagedPath",
+      "tiles": [
+        [
+          19,
+          50
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "west_of_the_rock",
+        "action": "route",
+        "why": "up the stairs and along the corridor",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "RavagedPath",
+            "tiles": [
+              [
+                21,
+                43
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "smash_the_rock",
+        "action": "smash_the_rock",
+        "why": "Rock Smash on the rock east of us",
+        "args": {
+          "pose_after": {
+            "facing": "east",
+            "map": "RavagedPath",
+            "tiles": [
+              [
+                21,
+                43
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "above_the_way_out",
+        "action": "route",
+        "why": "east through the rock's tile",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "RavagedPath",
+            "tiles": [
+              [
+                28,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "out_of_the_ravaged_path",
+        "action": "step",
+        "why": "the way out (28, 45)",
+        "args": {
+          "direction": "south",
+          "variant": "to_banner",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route204North",
+            "tiles": [
+              [
+                20,
+                26
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Ravaged Path"
+  }
+}

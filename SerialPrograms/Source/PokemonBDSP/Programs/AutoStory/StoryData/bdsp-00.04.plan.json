@@ -1,0 +1,565 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.04",
+    "title": "Home to Mom, then Dawn's catching tutorial on Route 202",
+    "start": {
+      "facing": "north",
+      "map": "RowansLab",
+      "tiles": [
+        [
+          7,
+          6
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "out_of_the_lab",
+        "action": "step",
+        "why": "out of the lab; Dawn's tour of Sandgem",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "north",
+            "map": "SandgemTown",
+            "tiles": [
+              [
+                26,
+                11
+              ],
+              [
+                27,
+                11
+              ],
+              [
+                28,
+                11
+              ],
+              [
+                26,
+                12
+              ],
+              [
+                27,
+                12
+              ],
+              [
+                28,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_path",
+        "action": "route",
+        "why": "to the east end of the path below the doors' row",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "SandgemTown",
+            "tiles": [
+              [
+                29,
+                12
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "to_route_201",
+        "action": "legs",
+        "why": "not planned: run west along the path until Route 201's banner",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 40
+            }
+          ],
+          "variant": "to_map",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route201",
+            "tiles": [
+              [
+                57,
+                5
+              ],
+              [
+                58,
+                5
+              ],
+              [
+                59,
+                5
+              ],
+              [
+                60,
+                5
+              ],
+              [
+                61,
+                5
+              ],
+              [
+                62,
+                5
+              ],
+              [
+                63,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_the_signs_row",
+        "action": "legs",
+        "why": "not planned: a tap north onto the border sign's row",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 1
+            }
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "Route201",
+            "tiles": [
+              [
+                57,
+                4
+              ],
+              [
+                58,
+                4
+              ],
+              [
+                59,
+                4
+              ],
+              [
+                60,
+                4
+              ],
+              [
+                61,
+                4
+              ],
+              [
+                62,
+                4
+              ],
+              [
+                63,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_ledge_column",
+        "action": "route",
+        "why": "west to the border sign, a row south, west to ledge column 55",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route201",
+            "tiles": [
+              [
+                55,
+                5
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "over_the_ledge",
+        "action": "route",
+        "why": "south over the ledge to the lower road",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route201",
+            "tiles": [
+              [
+                55,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "along_route_201_road",
+        "action": "route",
+        "why": "west along Route 201's road to the Twinleaf path",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route201",
+            "tiles": [
+              [
+                15,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_twinleaf",
+        "action": "route",
+        "why": "south down column 15 into Twinleaf Town",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                15,
+                22
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "to_moms_doorstep",
+        "action": "route",
+        "why": "east to Mom's house doorstep",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "into_the_house",
+        "action": "step",
+        "why": "the house's door",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "beside_mom",
+        "action": "route",
+        "why": "west of Mom at (7, 7)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "mom",
+        "action": "talk",
+        "why": "Mom"
+      },
+      {
+        "id": "mom_heals_us",
+        "action": "scene",
+        "why": "Mom heals us; Barry's mom gives us his parcel",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                7,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_the_east_corner",
+        "action": "legs",
+        "why": "not planned: north, east and south to the walls, into the room's east corner",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 4
+            },
+            {
+              "direction": "east",
+              "tiles": 6
+            },
+            {
+              "direction": "south",
+              "tiles": 4
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "south",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                11,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_moms_call",
+        "action": "route",
+        "why": "round Mom and west along row 9 until her call stops us on (6, 9)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                9
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "moms_hat",
+        "action": "scene",
+        "why": "Mom's hat; she walks out with us",
+        "args": {
+          "pose_after": {
+            "facing": "east",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                19,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_twinleafs_west_wall",
+        "action": "legs",
+        "why": "not planned: west along the row to the town's west wall",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 16
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "west",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                6,
+                22
+              ],
+              [
+                6,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "short_of_the_catch_tutorial",
+        "action": "route",
+        "why": "through Sandgem onto Route 202, east of its trigger column",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route202",
+            "tiles": [
+              [
+                22,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "catch_tutorial_trigger",
+        "action": "step",
+        "why": "the trigger (21, 25..29), VAR_ROUTE_202_STATE 0",
+        "args": {
+          "direction": "west"
+        }
+      },
+      {
+        "id": "catch_tutorial",
+        "action": "catch_tutorial",
+        "why": "Dawn's catching tutorial"
+      },
+      {
+        "id": "catch_pokemon",
+        "action": "catch_pokemon",
+        "why": "a Pokemon of our own from the grass",
+        "args": {
+          "pose_after": {
+            "map": "Route202",
+            "tiles": [
+              [
+                15,
+                25
+              ],
+              [
+                16,
+                25
+              ],
+              [
+                17,
+                25
+              ],
+              [
+                18,
+                25
+              ],
+              [
+                19,
+                25
+              ],
+              [
+                20,
+                25
+              ],
+              [
+                21,
+                25
+              ],
+              [
+                15,
+                26
+              ],
+              [
+                16,
+                26
+              ],
+              [
+                17,
+                26
+              ],
+              [
+                18,
+                26
+              ],
+              [
+                19,
+                26
+              ],
+              [
+                20,
+                26
+              ],
+              [
+                21,
+                26
+              ],
+              [
+                15,
+                27
+              ],
+              [
+                16,
+                27
+              ],
+              [
+                17,
+                27
+              ],
+              [
+                18,
+                27
+              ],
+              [
+                19,
+                27
+              ],
+              [
+                20,
+                27
+              ],
+              [
+                21,
+                27
+              ],
+              [
+                21,
+                28
+              ],
+              [
+                21,
+                29
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Sandgem Town"
+  }
+}

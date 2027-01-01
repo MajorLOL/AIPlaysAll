@@ -1,0 +1,54 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "SunyshoreCityGymRoom3",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0297.bin; zone_event narc_0155; decomp only, not checked on the console",
+        "revision": "b623abef1b4dfe204ca50aab42447ac00c134290",
+        "date": "2026-12-29"
+    },
+    "tiles": [
+        "#######################",
+        "#######################",
+        "#######################",
+        "#.....................#",
+        "#.....................#",
+        "#.....................#",
+        "#...##.####.####.##...#",
+        "#...##.####.####.##...#",
+        "#.....................#",
+        "#...##.####.####.##...#",
+        "#...##.####.####.##...#",
+        "##.###.####.####.###.##",
+        "##.###.####.####.###.##",
+        "##.#...............#.##",
+        "##.###.####.####.###.##",
+        "##.###.####.####.###.##",
+        "##.###.####.####.###.##",
+        "##.###.####.####.###.##",
+        "##.#...............#.##",
+        "##.###.####.####.###.##",
+        "##.###.####.####.###.##",
+        "#.......##............#",
+        "#.......##............#",
+        "#.......##............#",
+        "#.......##............#",
+        "#.......##.D..........#",
+        "#######################"
+    ],
+    "points": {
+        "warp_0": [11, 25]
+    },
+    "coord_events": [
+        {"name": "coord_event_0", "coord": [6, 8], "width": 1, "length": 1, "var": "VAR_MAP_LOCAL_0x00(0x4000)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0155.bin coord_events[0] (6, 8), script 2"},
+        {"name": "coord_event_1", "coord": [16, 13], "width": 1, "length": 1, "var": "VAR_MAP_LOCAL_0x00(0x4000)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0155.bin coord_events[1] (16, 13), script 2"},
+        {"name": "coord_event_2", "coord": [6, 18], "width": 1, "length": 1, "var": "VAR_MAP_LOCAL_0x00(0x4000)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0155.bin coord_events[2] (6, 18), script 3"},
+        {"name": "coord_event_3", "coord": [16, 18], "width": 1, "length": 1, "var": "VAR_MAP_LOCAL_0x00(0x4000)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0155.bin coord_events[3] (16, 18), script 3"}
+    ],
+    "npcs": [
+        {"name": "volkner_0", "coord": [11, 3], "facing": "south"},
+        {"name": "ace_trainer_f_1", "coord": [4, 23], "facing": "east"},
+        {"name": "guitarist_2", "coord": [3, 3], "facing": "south"},
+        {"name": "guitarist_3", "coord": [16, 23]},
+        {"name": "ace_trainer_m_4", "coord": [21, 10], "facing": "west"}
+    ]
+}

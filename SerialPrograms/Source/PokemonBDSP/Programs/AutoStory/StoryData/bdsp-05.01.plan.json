@@ -1,0 +1,840 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "05.01",
+    "title": "Hearthome Gym: Fantina",
+    "start": {
+      "facing": "south",
+      "map": "CelesticTown",
+      "tiles": [
+        [
+          15,
+          9
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "fly_to_hearthome_city_01",
+        "action": "fly",
+        "why": "fly to HEARTHOME_CITY",
+        "args": {
+          "to": "HearthomeCity",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_02",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_03",
+        "action": "heal",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_04",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                47,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_05",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                51,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_gym_entrance_room_06",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                9,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_entrance_room_07",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                9,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_08",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_entrance_room_09",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                14,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_gym_leader_room_10",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_leader_room_11",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                8,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_12",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_leader_room_13",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_dp_gym_elevator_room_1_14",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                9,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_1_15",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                8,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_16",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_1_17",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_dp_gym_elevator_room_2_18",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                9,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_2_19",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_LEADER_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                8,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_20",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_DP_GYM_LEADER_ROOM",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_2_21",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_LEADER_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                14,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_dp_gym_leader_room_22",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_DP_GYM_LEADER_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityDpGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_leader_room_23",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityDpGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_fantina_0_24",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_318_25",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:318"
+        }
+      },
+      {
+        "id": "scene_26",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_leader_room_27",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_dp_gym_elevator_room_2_28",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_2",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                14,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_2_29",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                9,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_30",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_2_31",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymElevatorRoom2",
+            "tiles": [
+              [
+                9,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_dp_gym_elevator_room_1_32",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_DP_GYM_ELEVATOR_ROOM_1",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_1_33",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                8,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_34",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_dp_gym_elevator_room_1_35",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityDpGymElevatorRoom1",
+            "tiles": [
+              [
+                9,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_gym_leader_room_36",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_GYM_LEADER_ROOM",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_leader_room_37",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                8,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_38",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_leader_room_39",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityGymLeaderRoom",
+            "tiles": [
+              [
+                9,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_gym_entrance_room_40",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_GYM_ENTRANCE_ROOM",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                14,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_entrance_room_41",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                9,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_42",
+        "action": "slide",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                9,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_gym_entrance_room_43",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityGymEntranceRoom",
+            "tiles": [
+              [
+                9,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_44",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                51,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_45",
+        "action": "scene",
+        "why": "go to HEARTHOME_CITY"
+      },
+      {
+        "id": "to_hearthome_city_46",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                21,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_47",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_48",
+        "action": "heal",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Celestic Town"
+  }
+}

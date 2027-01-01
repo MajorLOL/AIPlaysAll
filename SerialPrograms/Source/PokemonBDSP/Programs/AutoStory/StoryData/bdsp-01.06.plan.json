@@ -1,0 +1,65 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.06",
+    "title": "Route 203 to Jubilife",
+    "start": {
+      "facing": "west",
+      "map": "Route203",
+      "tiles": [
+        [
+          55,
+          9
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "up_jubilifes_road",
+        "action": "route",
+        "why": "down Route 203 (its ledges only south), west along it into Jubilife's street, north up the road's west column",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                41,
+                8
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "below_rowans_trigger",
+        "action": "route",
+        "why": "east along row 8 to the sign's wall",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                47,
+                8
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Route 203"
+  }
+}

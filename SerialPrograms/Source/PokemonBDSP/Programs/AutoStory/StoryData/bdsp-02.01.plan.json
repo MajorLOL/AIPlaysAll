@@ -1,0 +1,335 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "02.01",
+    "title": "Floaroma Meadow: two Grunts and the Works Key",
+    "start": {
+      "facing": "north",
+      "map": "FloaromaTown",
+      "tiles": [
+        [
+          3,
+          26
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_floaroma_town_01",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_02",
+        "action": "heal",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_03",
+        "action": "route",
+        "why": "go to ROUTE_205_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                19,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_04",
+        "action": "route",
+        "why": "start scene 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                17,
+                86
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_05",
+        "action": "route",
+        "why": "start scene 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                19,
+                86
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_06",
+        "action": "scene",
+        "why": "start scene 6",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "Route205South",
+            "tiles": [
+              [
+                19,
+                86
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_07",
+        "action": "route",
+        "why": "go to FLOAROMA_MEADOW",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                21,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_08",
+        "action": "route",
+        "why": "go to FLOAROMA_MEADOW",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                3,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_09",
+        "action": "route",
+        "why": "go to FLOAROMA_MEADOW",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                3,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_floaroma_meadow_10",
+        "action": "step",
+        "why": "go to FLOAROMA_MEADOW",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaMeadow",
+            "tiles": [
+              [
+                13,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_11",
+        "action": "route",
+        "why": "start scene 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaMeadow",
+            "tiles": [
+              [
+                13,
+                48
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "fight_296_12",
+        "action": "battle",
+        "why": "start scene 2",
+        "args": {
+          "foe": "trainer:296"
+        }
+      },
+      {
+        "id": "fight_297_13",
+        "action": "battle",
+        "why": "start scene 2",
+        "args": {
+          "foe": "trainer:297"
+        }
+      },
+      {
+        "id": "scene_14",
+        "action": "scene",
+        "why": "start scene 2"
+      },
+      {
+        "id": "to_floaroma_meadow_15",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "FloaromaMeadow",
+            "tiles": [
+              [
+                13,
+                53
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_floaroma_town_16",
+        "action": "step",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                3,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_17",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                3,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_18",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_19",
+        "action": "heal",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Floaroma Town"
+  }
+}
