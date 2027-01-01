@@ -345,7 +345,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     AIPlaysAll::PartCounts::tells_its_parts();
     AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)attempts - 1);
 
-    SwShConsoleBackend backend(console, context, GAME_LANGUAGE == StoryLanguage::ENGLISH);
+    const Language language = ocr_language(GAME_LANGUAGE);
+    SwShConsoleBackend backend(console, context, language);
     const StoryNewGameChoices choices{.language = GAME_LANGUAGE, .look = PLAYER_LOOK, .name = PLAYER_NAME};
     const SwShStoryHooks hooks{
         .backend = &backend,
@@ -529,7 +530,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 stop_with_error(console, context, "Auto Story stopped at " + what);
             }
             const AIPlaysAll::ClaudePlays::GameRescueResult rescue = AIPlaysAll::ClaudePlays::play_game_rescue(
-                env, context, AIPlaysAll::ClaudePlays::GameId::SWORD_SHIELD, ocr_language(GAME_LANGUAGE),
+                env, context, AIPlaysAll::ClaudePlays::GameId::SWORD_SHIELD, language,
                 story_rescue_goal(checkpoints[failed], what, RESCUE_MINUTES),
                 RESCUE_MAX_COST, 300, (int64_t)RESCUE_MINUTES * 60000,
                 "AI rescue of " + checkpoints[failed].id

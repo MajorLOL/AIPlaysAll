@@ -4923,11 +4923,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryAreaBanner.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryAreaBanner.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBattle.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBattle.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBattle_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBoxes.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBoxes.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBoxes_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryFighters.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryFighters.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal_Tests.cpp

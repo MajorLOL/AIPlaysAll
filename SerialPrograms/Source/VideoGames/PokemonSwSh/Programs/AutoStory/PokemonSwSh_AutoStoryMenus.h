@@ -35,8 +35,15 @@ StoryResult confirm_story_control(SwShStoryBackend& backend);
 //  The goal of the story, from the overworld and back to it. It can be empty: the
 //  menu shows none, or it did not open.
 StoryGoal look_at_story_goal(SwShStoryBackend& backend);
+//  Against the goal "before". NOT_SEEN: one of the two is empty.
+enum class StoryGoalChange{
+    NEW,
+    SAME,
+    NOT_SEEN,
+};
+StoryGoalChange look_for_new_story_goal(SwShStoryBackend& backend, const StoryGoal& before);
 //  A failure when the menu still gives the goal "before". "what" is what should
-//  have changed it.
+//  have changed it. What is not seen passes.
 StoryResult expect_new_story_goal(SwShStoryBackend& backend, const StoryGoal& before, const std::string& what);
 
 //  From the overworld, and back to it, with a second try. Calls "note" when the
@@ -77,8 +84,8 @@ struct StoryMash{
 StoryResult mash_story(SwShStoryBackend& backend, const StoryMash& mash);
 
 struct StoryTalk{
-    //  The directions to look in, one after the other, until A starts a text.
-    //  None: the way the player looks now.
+    //  The directions to look in, one after the other, until A starts a text, or the
+    //  battle that "mash" wants. None: the way the player looks now.
     std::vector<double> faces = {};
     //  They start to talk themselves, so nothing is pressed until then.
     bool wait_for_them = false;

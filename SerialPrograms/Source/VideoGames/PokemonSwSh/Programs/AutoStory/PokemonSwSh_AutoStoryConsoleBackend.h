@@ -22,8 +22,8 @@ namespace PokemonSwSh{
 
 class SwShConsoleBackend : public SwShStoryBackend{
 public:
-    //  "english": the game's own language.
-    SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context, bool english = true);
+    //  "language": the game's own.
+    SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context, Language language = Language::English);
 
     virtual void press(Button button, Milliseconds hold, Milliseconds release) override;
     virtual void dpad(DpadPosition direction, Milliseconds hold, Milliseconds release) override;
@@ -44,10 +44,13 @@ public:
 
     virtual std::optional<size_t> read_move_slot() override;
     virtual BattleView read_battle() override;
+    virtual BattleMoves read_moves() override;
+    virtual StoryFighters read_fighters() override;
+    virtual std::array<std::string, BATTLE_PARTY> read_party_names(const std::vector<size_t>& rows) override;
     virtual std::string read_text_box() override;
     virtual StoryGoal read_goal() override;
     virtual bool is_english() const override{
-        return m_english;
+        return m_language == Language::English;
     }
 
     virtual WallClock now() override;
@@ -60,7 +63,7 @@ public:
 private:
     ConsoleHandle& m_console;
     ProControllerContext& m_context;
-    const bool m_english;
+    const Language m_language;
     HomeMenuDetector m_home;
 };
 

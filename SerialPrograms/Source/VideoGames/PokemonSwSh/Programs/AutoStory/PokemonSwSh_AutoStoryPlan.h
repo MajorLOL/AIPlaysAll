@@ -47,6 +47,9 @@ std::vector<Pokemon::StoryCheckpoint> load_swsh_story(const SwShStoryHooks& hook
 //  The checkpoint makes a new game, so there is no save before it.
 bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);
 
+//  How the battles of a checkpoint are fought, after it "lost" so many in this run.
+StoryBattlePlan story_battle_plan(const std::string& checkpoint_id, size_t lost);
+
 //  What the player does after this checkpoint before the next one can start:
 //  nobody has a route for it yet. "": nothing.
 std::string own_part_after(const std::string& checkpoint_id);

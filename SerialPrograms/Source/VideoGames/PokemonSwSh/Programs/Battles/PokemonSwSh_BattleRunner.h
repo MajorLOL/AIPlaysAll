@@ -143,10 +143,29 @@ public:
     virtual void on_money(uint32_t amount){}
 };
 
+//  Somebody who knows more of a battle than the plan does, such as which Pokemon fight.
+//  An answer of "nothing" leaves it to the plan.
+class BattleAdviser{
+public:
+    virtual ~BattleAdviser() = default;
+    //  While the list of moves shows. The runner takes care that it is tried a few times
+    //  a battle at most.
+    virtual bool wants_dynamax() = 0;
+    virtual std::optional<size_t> choose_move(const BattleMoment& moment) = 0;
+    //  After a faint. "rows": those in the list who can come in.
+    virtual std::optional<size_t> choose_next(const std::vector<size_t>& rows) = 0;
+    //  While the battle menu shows: another opponent than at the menu before it. False
+    //  when that is not known.
+    virtual bool is_new_opponent() const = 0;
+};
+
 
 class BattleRunner{
 public:
-    BattleRunner(BattleDriver& driver, BattleListener& listener, const BattlePlan& plan);
+    BattleRunner(
+        BattleDriver& driver, BattleListener& listener, const BattlePlan& plan,
+        BattleAdviser* adviser = nullptr
+    );
 
     //  Until the listener says stop: nothing. Otherwise why it cannot go on.
     std::optional<std::string> run();
@@ -231,6 +250,7 @@ private:
     BattleDriver& m_driver;
     BattleListener& m_listener;
     const BattlePlan& m_plan;
+    BattleAdviser* const m_adviser;
 
     std::optional<std::string> m_failure;
     bool m_stop = false;
