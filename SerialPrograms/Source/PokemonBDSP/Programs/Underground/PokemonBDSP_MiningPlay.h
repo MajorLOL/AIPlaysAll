@@ -12,6 +12,7 @@
 #ifndef PokemonAutomation_PokemonBDSP_MiningPlay_H
 #define PokemonAutomation_PokemonBDSP_MiningPlay_H
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,15 +32,29 @@ struct DigResult{
     std::vector<DugItem> items;
 };
 
+//  For a wall that is worked out in advance.
+struct DigForecast{
+    //  With the question whether to dig on the screen: press A at the right moment.
+    std::function<void()> press;
+    //  With the wall on the screen, before the first hit. "cursor" hides 4 tiles. "announced_items"
+    //  is 0 if it may not have been read. Returns the items in it, or nothing if they are not known.
+    std::function<std::vector<KnownItem>(
+        const MiningCells& cells, const MiningTile& cursor, int announced_items
+    )> find_items;
+};
+
+
 //  With a dialog on the screen: if it asks whether to dig, do so. If not, close it and return
 //  nothing.
 std::optional<DigResult> dig_from_dialog(
-    VideoStream& stream, ProControllerContext& context, MiningGoal goal
+    VideoStream& stream, ProControllerContext& context, MiningGoal goal,
+    const DigForecast& forecast = DigForecast()
 );
 
 //  With the wall on the screen, or fading in.
 DigResult dig_wall(
-    VideoStream& stream, ProControllerContext& context, MiningGoal goal, int announced_items
+    VideoStream& stream, ProControllerContext& context, MiningGoal goal, int announced_items,
+    const DigForecast& forecast = DigForecast()
 );
 
 //  Press through the items that came out of the wall.
