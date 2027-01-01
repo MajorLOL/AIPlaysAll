@@ -5,8 +5,9 @@
  *  Joins what the minimap shows while the player runs into one map of the city,
  *  tells where on it the player is, and finds a way through it.
  *
- *  The program knows no streets beforehand: what the minimap has not shown yet
- *  counts as open until it turns out otherwise.
+ *  It begins with the streets of PokemonLZA_LumioseMap once the player's place
+ *  in the city is known. Before that it knows no streets: what the minimap has
+ *  not shown yet counts as open until it turns out otherwise.
  *
  */
 
@@ -24,8 +25,12 @@ namespace NintendoSwitch{
 namespace PokemonLZA{
 
 
-//  In metres from where the map began: at the player's first place, or at the
-//  first place after a jump (a fast travel, a door).
+class LumioseMap;
+
+
+//  In metres: on the map of the city from its north west corner. As long as the
+//  player's place in the city is not known, from where the map began: at their
+//  first place, or at the first place after a jump (a fast travel, a door).
 struct CityPoint{
     double east = 0;
     double south = 0;
@@ -68,7 +73,7 @@ enum class RouteSearch{
 class CityMap{
 public:
     //  Metres from the first place in every direction: more than the city.
-    static constexpr int REACH = 1024;
+    static constexpr int REACH = 1060;
 
     //  Most goals are a door or stand in front of one: up to so many metres
     //  from the goal a building may be the one with the goal in it.
@@ -79,6 +84,19 @@ public:
 
     //  Forgets all of it.
     void clear();
+
+    //  Begins again with the known streets of the city, the player at `player`.
+    //  `city` has to outlive this map.
+    void start_in_city(const LumioseMap& city, const CityPoint& player);
+    bool in_city() const{
+        return m_city != nullptr;
+    }
+    //  The player turned up at another place of the same map: a fast travel.
+    void set_player(const CityPoint& player);
+
+    //  How much of the square around the player, `reach` metres to each side,
+    //  the known map draws as a building: all of it on a roof. 0 outside the city.
+    double building_around(int reach) const;
 
     //  Adds what the minimap shows, and finds the player by it. False, and
     //  nothing is added, when the view fits nothing near the last place.
@@ -160,7 +178,12 @@ private:
     //  Looks at most `margin` metres outside the box around the player and the goal.
     CityRoute search_route(const CityPoint& goal, double wall_at_goal, double goal_radius, int margin) const;
 
+    //  The minimap draws a wall there that is none.
+    bool passage(int east, int south) const;
+
     bool m_started = false;
+    //  None as long as the player's place in the city is not known.
+    const LumioseMap* m_city = nullptr;
     CityPoint m_player;
     //  MinimapGround in the low bits, BLOCKED on top.
     std::vector<uint8_t> m_cells;

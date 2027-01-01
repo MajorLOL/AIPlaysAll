@@ -1,0 +1,249 @@
+{
+ "about": "The main story of Legends: Z-A: where each part of it happens, and the ways there that the minimap does not show. Written by SerialPrograms/Tools/LZAStoryGen; do not edit.",
+ "missions": [
+  {"mission":3,"title":"A New Life in Lumiose City","parts":[
+   {"name":"back to Hotel Z, for the end of the mission","at":[660.0,872.0]}
+  ]},
+  {"mission":4,"title":"Battling in the Z-A Royale","level":9,"parts":[
+   {"name":"to your rival in front of Hotel Z","at":[666.5,881.7]},
+   {"name":"through the arch into the battle zone","at":[691.0,904.3]},
+   {"name":"the first three Trainers of the Z-A Royale","kind":"points"},
+   {"name":"to your rival at Vert Pok\u00e9mon Center","at":[763.1,871.2]},
+   {"name":"to Zach for the promotion match","at":[874.0,831.4]},
+   {"name":"back to Hotel Z","at":[660.0,872.0]}
+  ]},
+  {"mission":5,"title":"The City in the Shadow of Prism Tower","level":15,"parts":[
+   {"name":"to your rival at the ladder behind Hotel Z","at":[662.1,856.0]},
+   {"name":"your rival breaks the crystals in front of the ladder","at":[662.1,856.0],"marker":false,"rows":[2,1],"by_hand":"Face the crystals at the foot of the ladder, hold ZL and use a damaging move until they break. Or talk to your rival, take the second row and then the first."},
+   {"name":"up the ladder to the narrow walkway","at":[641.8,831.0],"by_hand":"Climb the ladder in the corner behind Hotel Z, cross the roof to the north-west and jump down to the lower roof. The narrow walkway over the street begins at its north side.","ways":[[["climb",660.2,852.8,315.0],["roof",654.0,844.9],["drop",651.0,840.5],["roof",641.8,831.0]],[["hit",660.0,852.5],["climb",660.2,852.8,315.0],["roof",654.0,844.9],["drop",651.0,840.5],["roof",641.8,831.0]]]},
+   {"name":"over the walkway to the view of Prism Tower","at":[646.6,790.1],"by_hand":"Cross the narrow walkway and go on over the roof to your rival. If crystals are in the way, hold ZL and use a damaging move until they break.","ways":[[["climb",660.2,852.8,315.0],["roof",654.0,844.9],["drop",651.0,840.5],["roof",641.0,828.0],["roof",636.1,820.7],["roof",632.5,813.0],["roof",634.5,805.0],["roof",646.6,790.1]]]},
+   {"name":"to the edge of the last roof","at":[645.8,756.8],"by_hand":"Go north over the roofs, down one step, to the edge above the canal.","ways":[[["climb",660.2,852.8,315.0],["roof",654.0,844.9],["drop",651.0,840.5],["roof",641.0,828.0],["roof",636.1,820.7],["roof",632.5,813.0],["roof",634.5,805.0],["roof",646.6,790.1],["roof",650.5,783.4],["roof",650.0,770.0],["roof",647.0,765.5],["drop",644.5,760.5],["roof",645.8,756.8]]]},
+   {"name":"the jump down into the street","at":[646.9,749.5],"by_hand":"Run off the north edge of the roof, into the street beside the canal. No button is needed.","ways":[[["climb",660.2,852.8,315.0],["roof",654.0,844.9],["drop",651.0,840.5],["roof",641.0,828.0],["roof",636.1,820.7],["roof",632.5,813.0],["roof",634.5,805.0],["roof",646.6,790.1],["roof",650.5,783.4],["roof",650.0,770.0],["roof",647.0,765.5],["drop",644.5,760.5],["roof",645.8,756.8],["drop",646.9,749.5]]]},
+   {"name":"to your rival at the Nouveau Caf\u00e9","at":[548.9,587.5]},
+   {"name":"past Centrico Pok\u00e9mon Center","at":[507.8,417.5]},
+   {"name":"to Jos\u00e9e at Rouge Plaza","at":[502.7,322.6]},
+   {"name":"catch a Pikachu in Wild Zone 3","at":[519.0,284.0],"kind":"catch","marker":false,"side":true,"wild":true,"by_hand":"Catch a Pikachu on the south-east lawn of Wild Zone 3. Put it in the party and do not evolve it.","ways":[[["walk",500.0,285.0],["walk",507.5,276.8],["walk",519.0,284.0]]]},
+   {"name":"to the Looker Bureau","at":[449.3,191.7]},
+   {"name":"to the man with the big Bunnelby, near Rouge Plaza","at":[563.8,254.9],"marker":false,"side":true},
+   {"name":"to the client at the west gate of the cemetery","at":[511.9,126.3],"marker":false,"side":true},
+   {"name":"the ring at the far end of the cemetery","at":[621.5,103.5],"marker":false,"side":true,"by_hand":"Follow the cemetery path to its north-east end, press A at the bare patch of ground, take the first row and beat the Sableye.","ways":[[["walk",548.9,124.1],["walk",577.0,126.4],["walk",589.0,109.0],["walk",599.0,117.6],["walk",614.0,112.1],["walk",621.5,103.5]]]},
+   {"name":"the ring back to the client at the gate","at":[511.9,126.3],"marker":false,"side":true},
+   {"name":"into the alley with the big Bunnelby","at":[675.2,121.7],"marker":false,"side":true,"by_hand":"Turn on the guide of this side mission in the mission list and follow its marker into the yard of the block just east of the cemetery. Talk to the man there and beat the Bunnelby.","ways":[[["walk",669.8,164.0],["line",669.8,145.0],["line",675.2,121.7]],[["walk",646.5,122.5],["line",666.0,122.5],["line",675.2,121.7]]]},
+   {"name":"to the man in the alley again","at":[675.2,121.7],"marker":false,"side":true,"by_hand":"Talk to the man in the alley once more. If the side mission is already done, go on with the next one.","ways":[[["walk",669.8,164.0],["line",669.8,145.0],["line",675.2,121.7]],[["walk",646.5,122.5],["line",666.0,122.5],["line",675.2,121.7]]]},
+   {"name":"to the woman in the Passage du Palais","at":[539.6,64.0],"marker":false,"side":true,"by_hand":"Turn on the guide of this side mission, go into the arcade behind Rouge Pok\u00e9mon Center by its west entrance and talk to the woman.","ways":[[["walk",510.5,63.8],["line",539.6,64.0]]]},
+   {"name":"the trade with her: a Pikachu for a Heracross","at":[539.6,64.0],"marker":false,"side":true,"rows":[1],"by_hand":"Talk to the woman again, take the first row and choose Pikachu in the list.","ways":[[["walk",510.5,63.8],["line",539.6,64.0]]]},
+   {"name":"back to Emma in the Looker Bureau","at":[445.2,190.0]},
+   {"name":"to Emma in the little park beside the Bureau","at":[444.5,169.4]}
+  ]},
+  {"mission":6,"title":"Reaching Rank X","level":16,"parts":[
+   {"name":"3,000 points in the Z-A Royale","kind":"points"},
+   {"name":"to Yvon in the middle of Bleu Plaza","at":[362.2,690.8]},
+   {"name":"back to Hotel Z","at":[660.0,872.0]}
+  ]},
+  {"mission":7,"title":"Reaching Rank W","level":21,"parts":[
+   {"name":"to Naveen in the courtyard of Hotel Z","at":[664.0,878.0]},
+   {"name":"4,000 points in the Z-A Royale","kind":"points"},
+   {"name":"to Xavi in the courtyard of Acad\u00e9mie \u00c9toile","at":[620.5,256.6],"by_hand":"Go into Acad\u00e9mie \u00c9toile by the front entrance in the small garden at its south-west end. Go straight on through the first yard and under the covered walkway to the big yard. Xavi stands in the middle of it.","ways":[[["walk",582.6,307.9],["line",588.2,300.3],["line",600.0,284.3],["line",611.0,269.5],["line",620.5,256.6]]]},
+   {"name":"back to Hotel Z","at":[660.0,872.0]}
+  ]},
+  {"mission":8,"title":"Reaching Rank V","level":26,"parts":[
+   {"name":"to Lida in the yard south of Wild Zone 2","at":[604.9,775.6],"by_hand":"South of Wild Zone 2, go through the archway into the narrow street, and from there through a passage in the house on your left into the yard. Talk to Lida.","ways":[[["walk",586.8,771.6],["line",601.5,774.6],["line",604.9,775.6]],[["climb",660.2,852.8,315.0],["roof",654.0,844.9],["drop",651.0,840.5],["roof",641.0,828.0],["roof",636.1,820.7],["roof",632.5,813.0],["roof",629.5,801.0],["roof",616.0,793.0],["drop",613.5,784.0],["line",604.9,775.6]]]},
+   {"name":"5,000 points in the Z-A Royale","kind":"points"},
+   {"name":"to Rintaro in Restaurant Le Nah","at":[913.4,678.5]}
+  ]},
+  {"mission":9,"title":"Chase That Mysterious Pok\u00e9mon!","level":25,"parts":[
+   {"name":"after the black Pok\u00e9mon, along the canal","at":[820.6,541.2],"by_hand":"Run after the black Pok\u00e9mon: over the steps north of the restaurant, around the end of the canal and west along its other side, up to the house with the stairs. When the game walks you back, let go of the stick.","ways":[[["walk",902.8,660.0],["walk",906.7,648.5],["walk",939.4,649.3],["walk",956.0,630.0],["walk",939.8,614.9],["walk",909.5,605.1],["walk",880.0,593.4],["walk",842.8,582.8],["walk",811.7,564.0],["walk",820.6,541.2]]]}
+  ]},
+  {"mission":10,"title":"The Secrets of Mega Evolution","level":33,"parts":[
+   {"name":"to your rival in front of Hotel Z, with Absol","at":[666.5,881.7],"by_hand":"Open the menu with X, go right to Absol in the party, press A, choose to give it an item to hold and take the Absolite from the Mega Stones. If Absol is not in the party, take it out of the Boxes first. Then talk to your rival again."},
+   {"name":"to the two Dedenne in front of Quasartico Inc.","at":[270.0,225.6]},
+   {"name":"to the battle court behind Quasartico Inc.","at":[254.6,282.3]},
+   {"name":"6,000 points in the Z-A Royale","kind":"points"},
+   {"name":"to Vinnie on the battle court","at":[254.6,282.3]},
+   {"name":"into Quasartico Inc.","at":[256.5,235.0],"rows":[1,1,2],"by_hand":"At the counter for Mega Shards take the second row. If its shop opens, close it with B. Then leave by the same door.","ways":[[["walk",261.0,231.8],["line",256.5,235.0]]]},
+   {"name":"to the Nouveau Caf\u00e9","at":[546.7,580.3]},
+   {"name":"to the meeting in Hotel Z","at":[660.0,872.0]},
+   {"name":"to Zygarde in front of Hotel Z","at":[658.7,871.2],"after":[11,12,13]},
+   {"name":"into Hotel Z, the end of the mission","at":[660.0,872.0]}
+  ]},
+  {"mission":11,"title":"Rogue Mega Slowbro","level":34,"parts":[
+   {"name":"to your rival at the pond, south-west of Vernal Pok\u00e9mon Center","at":[425.0,880.2],"by_hand":"In the park south-west of Vernal Pok\u00e9mon Center, cross the lawn west of the path to the gap in the wall and go down the steps to the water. Your rival stands on the small green island on the right.","ways":[[["walk",459.0,862.0],["walk",437.0,874.0],["line",431.5,874.0],["line",431.5,882.5],["line",427.0,881.5],["line",425.0,880.2]]]}
+  ]},
+  {"mission":12,"title":"Rogue Mega Camerupt","level":34,"parts":[
+   {"name":"to the building crew in Jaune Sector 3","at":[649.9,371.9]},
+   {"name":"up the scaffold to Lida on the roof","at":[633.5,386.7],"by_hand":"Climb the ladder on the south-east side of the house, look for the next ladder on each platform, and climb on up to the roof. Talk to Lida there.","ways":[[["climb",639.4,386.2,315.0],["roof",633.5,386.7]]]}
+  ]},
+  {"mission":13,"title":"Rogue Mega Victreebel","level":34,"parts":[
+   {"name":"to Naveen in the small garden, Magenta Sector 9","at":[179.0,164.3]}
+  ]},
+  {"mission":14,"title":"Reaching Rank E","level":39,"parts":[
+   {"name":"to Naveen in the courtyard of Hotel Z","at":[664.0,878.0]},
+   {"name":"the ticket for Rank E in the Z-A Royale","kind":"points"},
+   {"name":"to Naveen in Hotel Z, with the ticket","at":[660.0,872.0]},
+   {"name":"to Naveen at the electrical substation","at":[116.3,391.6]},
+   {"name":"to the guard at the gate, with the password","at":[89.6,388.9],"rows":[3,1,2],"by_hand":"Talk to the guard and take the third row, then the first row, then the second row."},
+   {"name":"the first question: the green area","at":[65.0,431.5],"marker":false,"by_hand":"Run to the green area, with a check mark or a circle, on the north side, and press A.","ways":[[["press",65.0,431.5]]]},
+   {"name":"the second question: the red area with the cross","at":[60.0,454.5],"marker":false,"by_hand":"Run past the crowd on its west side to the red area with the cross, on the south side, and press A.","ways":[[["walk",63.5,445.5],["press",60.0,454.5]]]},
+   {"name":"the third question: the green area again","at":[65.0,431.5],"marker":false,"by_hand":"Run back to the green area on the north side and press A.","ways":[[["walk",63.5,439.0],["press",65.0,431.5]]]},
+   {"name":"to Canari at the stage","at":[68.3,444.3]},
+   {"name":"the galette from Caf\u00e9 Gallant","at":[328.8,546.0]},
+   {"name":"back to the stage with the galette","at":[68.3,444.3],"rows":[[4,4]],"by_hand":"Talk at the stage, beat Mani, and answer the question that has four rows with the fourth row."},
+   {"name":"to Tarragon in Racine Construction","at":[858.7,793.1],"by_hand":"The door of Racine Construction is on its south-east side, towards South Boulevard. Inside, talk to Tarragon at the desk. After the battle, look for Canari in the small room in the far corner of the garage."}
+  ]},
+  {"mission":15,"title":"A Job for Team MZ!","parts":[
+   {"name":"to Hotel Z, the plan with Lida","at":[660.0,872.0]},
+   {"name":"back to Hotel Z with the news","at":[660.0,872.0],"after":[16,17,18]}
+  ]},
+  {"mission":16,"title":"A Rogue Mega Beedrill","level":41,"parts":[
+   {"name":"to the rival, by the ladder behind the hotel","at":[644.5,841.3],"ways":[[["climb",660.2,852.8,315.0],["roof",651.5,847.3],["drop",647.0,843.5],["roof",644.5,841.3]]]},
+   {"name":"the first glide, south-west to the next roof","at":[631.5,852.5],"by_hand":"Run off the south-west edge of the roof where your rival stands, press A as soon as you fall, and steer to the lower roof in front of you. After a fall into the street, begin again at the ladder behind the hotel.","ways":[[["climb",660.2,852.8,315.0],["roof",651.5,847.3],["drop",647.0,843.5],["roof",644.5,841.3],["glide",631.5,852.5]]]},
+   {"name":"over two spider webs to the Beedrill","at":[608.0,808.2],"by_hand":"Follow the roofs west until a spider web hangs between two houses. Hit the middle of the web with a move, walk over it, and do the same with the second web a little further north. The Beedrill is on the roof of the next block, north-west of the hotel.","ways":[[["climb",660.2,852.8,315.0],["roof",651.5,847.3],["drop",647.0,843.5],["roof",644.5,841.3],["glide",631.5,852.5],["roof",622.0,856.0],["roof",611.0,861.0],["roof",601.5,864.5],["hit",600.0,860.0],["roof",592.5,839.0],["hit",592.0,833.8],["roof",586.5,820.5],["roof",584.5,808.0],["roof",588.0,803.0],["roof",608.0,808.2]],[["climb",660.2,852.8,315.0],["roof",651.5,847.3],["drop",647.0,843.5],["roof",644.5,841.3],["glide",631.5,852.5],["roof",619.0,855.0],["hit",614.0,854.0],["line",601.5,850.0],["roof",592.5,839.0],["hit",592.0,833.8],["roof",586.5,820.5],["roof",584.5,808.0],["roof",588.0,803.0],["roof",608.0,808.2]]]}
+  ]},
+  {"mission":17,"title":"A Rogue Mega Hawlucha","level":41,"parts":[
+   {"name":"to Lida, by the Holovator on Estival Avenue","at":[214.7,560.2],"ways":[[["lift",287.1,551.6],["roof",284.0,545.5],["roof",255.0,554.0],["roof",225.0,563.0],["roof",214.7,560.2]]]},
+   {"name":"over the scaffold to the Hawlucha","at":[212.1,442.9],"by_hand":"From Lida, follow the roof north to its end, turn right and jump down to the slightly lower roof. Look along its north edge for the scaffold that crosses the street, walk over it, and go on to the north end of that building.","ways":[[["lift",287.1,551.6],["roof",284.0,545.5],["roof",255.0,554.0],["roof",225.0,563.0],["roof",214.7,560.2],["roof",211.0,553.0],["roof",203.5,527.0],["drop",215.0,521.0],["roof",232.0,512.5],["roof",231.5,480.0],["roof",226.5,472.0],["roof",221.5,449.5],["roof",212.1,442.9]],[["lift",287.1,551.6],["roof",284.0,545.5],["roof",255.0,554.0],["roof",225.0,563.0],["roof",214.7,560.2],["roof",211.0,553.0],["roof",203.5,527.0],["drop",215.0,521.0],["roof",220.5,515.0],["roof",224.5,487.0],["roof",226.5,472.0],["roof",221.5,449.5],["roof",212.1,442.9]]]}
+  ]},
+  {"mission":18,"title":"A Rogue Mega Banette","level":41,"parts":[
+   {"name":"to Naveen in the alley north-east of the city hall","at":[850.6,408.0]}
+  ]},
+  {"mission":19,"title":"Reaching Rank D","level":47,"parts":[
+   {"name":"points for the Challenger's Ticket","kind":"points"},
+   {"name":"to the Justice Dojo, through the arch","at":[690.4,499.0],"ways":[[["walk",698.0,478.5],["line",694.6,488.9],["line",690.4,499.0]]]},
+   {"name":"to the Looker Bureau","at":[449.3,191.7]},
+   {"name":"to Emma and Ivor, north of the city hall","at":[814.7,428.5],"ways":[[["walk",804.5,405.5],["walk",810.5,423.5]]]},
+   {"name":"to the man who saw Gwynn, east of the city hall","at":[852.8,445.8],"marker":false,"by_hand":"Talk to the people on the square east of the city hall until one of them has seen Gwynn. He stands about in the middle of the square. All the others only chat."},
+   {"name":"to the Nouveau Caf\u00e9 on Centrico Plaza","at":[547.5,583.0]},
+   {"name":"to Canari in Racine Construction","at":[860.5,790.5],"rows":[1,[4,2]]},
+   {"name":"a Vanillite for Ice Beam, in Wild Zone 12","at":[438.0,838.5],"kind":"catch","marker":false,"wild":true,"by_hand":"Put a Pok\u00e9mon that knows Ice Beam first in the party. If you have none, catch a Vanillite of level 35 or higher on the lawn in the middle of Wild Zone 12. If the party was full, take it out of the Boxes."},
+   {"name":"to the Clawitzer fountain, through the arch","at":[265.3,877.1],"rows":[1,1,3],"by_hand":"From the Bleu Pok\u00e9mon Center go a little north along the street, to an arch in the house on the right hand side. The fountain is in the yard behind it. To the last question, answer that you would stop the water.","ways":[[["walk",248.0,862.4],["line",254.1,866.7],["line",258.2,869.6],["walk",265.3,877.1]]]},
+   {"name":"freeze the fountain","at":[265.5,876.0],"by_hand":"Stand at the Clawitzer fountain, send out the Pok\u00e9mon that knows Ice Beam, aim at the fountain with ZL and use Ice Beam. Other moves do nothing.","ways":[[["walk",248.0,862.4],["line",254.1,866.7],["line",258.2,869.6],["walk",265.5,876.0],["hit",261.3,872.5]]]},
+   {"name":"down into the dry basin, to the sewer door","at":[272.5,875.7],"by_hand":"The basin is only empty once Ice Beam has frozen the fountain. Go down the short stairs next to the fountain and into the basin. The door is in the basin's north-east wall. Inside, follow Ivor to the locked gate and look at everything that the list offers.","ways":[[["walk",248.0,862.4],["line",254.1,866.7],["line",258.2,869.6],["walk",266.0,868.2],["line",273.0,872.4],["drop",272.0,876.5]]]},
+   {"name":"sewers: the Klefki with the keys","at":[272.5,875.7],"kind":"catch","wild":true,"by_hand":"Follow the Klefki up to the higher level of the sewers and catch it: throw balls at once. If it faints it comes back, and you try again.","ways":[[["walk",248.0,862.4],["line",254.1,866.7],["line",258.2,869.6],["walk",266.0,868.2],["line",273.0,872.4],["drop",272.0,876.5]]]},
+   {"name":"sewers: after the Chandelure, to Gwynn","at":[272.5,875.7],"rows":[4,1],"by_hand":"In the room where the way ends, look at four things: the pipes, the row of machines, the electric panels and the crates. Then walk straight through the wall across from where you came in, it is not real. Follow the Chandelure to Gwynn; to the question who did it, answer that nobody did.","ways":[[["walk",248.0,862.4],["line",254.1,866.7],["line",258.2,869.6],["walk",266.0,868.2],["line",273.0,872.4],["drop",272.0,876.5]]]},
+   {"name":"to Ivor in the Justice Dojo","at":[689.5,503.0],"by_hand":"The story leaves you in the dry basin of the fountain. Open the map and travel to the Justice Dojo.","ways":[[["walk",698.0,478.5],["line",694.6,488.9],["line",690.4,499.0],["walk",689.5,503.0]]]}
+  ]},
+  {"mission":20,"title":"A Request from the Rust Syndicate","level":49,"parts":[
+   {"name":"to the gate of the Rust Syndicate","at":[327.3,647.8]},
+   {"name":"into the Rust Syndicate Office","at":[317.7,625.0],"ways":[[["walk",326.3,649.0],["walk",324.2,641.5],["walk",319.0,628.0]]]},
+   {"name":"to Hotel Z, the next plan with Lida","at":[660.0,872.0]},
+   {"name":"back to Hotel Z with the news","at":[660.0,872.0],"after":[21,22,23]},
+   {"name":"to the haunted house in Bleu","at":[176.2,772.5],"by_hand":"Go in at the door behind the man. In the middle of the room, beat or catch every Ghost Pok\u00e9mon: Gastly, Haunter and Gengar. Then talk to the man in the corner near the door."},
+   {"name":"to the sewer door on the river bank: 27 crystals","at":[134.6,365.0],"by_hand":"Smash all 27 Mega Crystals in the sewers with a move; the counter is at the top left. Walk along every wall, and look at all sides of the pillars and into the corners. Then talk to the grunt at the entrance.","ways":[[["walk",236.0,400.0],["walk",133.5,368.0]],[["walk",60.0,343.5],["walk",133.5,368.0]]]},
+   {"name":"to the battle court near Centrico Plaza","at":[464.2,399.0]},
+   {"name":"to the bank","at":[421.4,378.8]},
+   {"name":"to Hotel Z, after the three jobs","at":[660.0,872.0]},
+   {"name":"to Corbeau in the Rust Syndicate Office","at":[317.7,625.0],"ways":[[["walk",326.3,649.0],["walk",324.2,641.5],["walk",319.0,628.0]]]}
+  ]},
+  {"mission":21,"title":"A Rogue Mega Mawile","level":48,"parts":[
+   {"name":"to the Mawile, up the scaffold on the south-east wall","at":[40.9,477.2],"by_hand":"Climb the ladder on the south-east side of the building and follow the scaffold along the wall. Glide over the gap, climb the second ladder, and go up the ramp to the roof. Your rival waits there.","ways":[[["climb",50.7,509.1,315.0],["line",54.0,502.0],["glide",58.5,495.5],["line",62.0,488.5],["roof",56.0,486.0],["roof",49.0,481.5],["roof",40.9,477.2]]]}
+  ]},
+  {"mission":22,"title":"A Rogue Mega Barbaracle","level":48,"parts":[
+   {"name":"to the Barbaracle, through the tunnel at the canal","at":[338.0,789.2],"by_hand":"Go down the north-west stairs to the canal and into the tunnel in the wall at their foot. Turn right inside, hit the block of ice so that it turns into a bridge, and go straight on to the open yard with the pool.","ways":[[["walk",329.8,834.5],["walk",321.0,848.6],["line",305.2,839.7],["hit",307.7,836.0],["line",325.4,809.9],["line",333.0,798.8],["line",338.0,789.2]]]}
+  ]},
+  {"mission":23,"title":"A Rogue Mega Ampharos","level":48,"parts":[
+   {"name":"to Naveen at the Holovator without power","at":[647.4,192.7]},
+   {"name":"to Gwynn, a little further west","at":[625.8,196.6]},
+   {"name":"by the Holovator and over the roofs to the Ampharos","at":[595.4,190.1],"by_hand":"Take the Holovator, follow the roofs west and cross the scaffold on the way. Jump down to the lower roof, and climb the ladder in its south wall. The Ampharos is on the roof above.","ways":[[["lift",649.2,188.2],["roof",634.5,181.0],["roof",610.5,181.0],["drop",605.0,177.0],["roof",592.0,177.5],["climb",591.7,178.5,180.0],["roof",594.2,183.0],["roof",595.4,190.1]]]}
+  ]},
+  {"mission":24,"title":"Reaching Rank C","level":52,"parts":[
+   {"name":"points for the Challenger's Ticket","kind":"points"},
+   {"name":"to Corbeau in the Rust Syndicate Office","at":[317.7,625.0],"ways":[[["walk",326.3,649.0],["walk",324.2,641.5],["walk",319.0,628.0]]]},
+   {"name":"to Hotel Z, after the battle","at":[660.0,872.0]}
+  ]},
+  {"mission":25,"title":"A Showdown on the Battle Court","level":50,"parts":[
+   {"name":"to Lida and Naveen on the battle court","at":[539.8,807.6],"ways":[[["walk",537.5,818.5],["walk",537.5,810.0]]]}
+  ]},
+  {"mission":26,"title":"An Invitation from the SBC","level":54,"parts":[
+   {"name":"to Asami in front of the Boutique Couture","at":[504.6,906.2],"by_hand":"Win with a Mega-Evolved Pok\u00e9mon: use weak moves until the Mega Ring is full, press the right stick, and only then knock out the Florges. A win without Mega Evolution does not count; talk to Asami again and try once more."},
+   {"name":"to Lebanne in Hotel Richissime","at":[752.6,87.0]},
+   {"name":"to Hotel Z, the plan with Lida","at":[660.0,872.0]},
+   {"name":"back to Hotel Z with the news","at":[660.0,872.0],"after":[27,28,29]}
+  ]},
+  {"mission":27,"title":"A Rogue Mega Froslass","level":53,"parts":[
+   {"name":"to the grunt at the broken Holovator (side mission 061)","at":[402.8,763.5],"marker":false,"side":true,"by_hand":"Talk to the Rust Syndicate grunt in front of the red Holovator north of Wild Zone 12, and take on side mission 061.","ways":[[["walk",384.5,761.8],["walk",394.0,761.8]]]},
+   {"name":"the battle against the grunt (side mission 061)","at":[402.8,763.5],"marker":false,"side":true,"by_hand":"Talk to the same grunt once more and win the battle. The Holovator behind him works from then on.","ways":[[["walk",384.5,761.8],["walk",394.0,761.8]]]},
+   {"name":"by the Holovator and over the ice bridge to the Froslass","at":[480.6,872.9],"by_hand":"Take the Holovator, cross the arch to the house south of it, and go to the east end of that roof. Hit the block of ice so that it turns into a bridge, cross it, and follow the roofs east and then south to the end. Break any other ice that stands in the way.","ways":[[["walk",384.5,761.8],["walk",394.0,761.8],["lift",402.5,759.4],["roof",412.0,757.5],["roof",427.3,769.0],["roof",427.6,786.0],["roof",430.5,790.5],["hit",434.0,790.8],["roof",447.0,791.5],["roof",471.5,794.0],["roof",478.0,809.0],["roof",478.0,828.0],["roof",479.5,849.0],["roof",480.9,867.5],["roof",480.6,872.9]],[["walk",384.5,761.8],["walk",394.0,761.8],["lift",402.5,759.4],["roof",412.0,757.5],["roof",427.3,769.0],["roof",427.6,786.0],["roof",430.5,790.5],["hit",434.0,790.8],["roof",447.0,791.5],["roof",471.5,794.0],["roof",478.0,809.0],["hit",478.0,814.0],["roof",478.0,828.0],["roof",479.5,849.0],["roof",480.9,867.5],["roof",480.6,872.9]]]}
+  ]},
+  {"mission":28,"title":"A Rogue Mega Altaria","level":53,"parts":[
+   {"name":"by the Holovator north-west of Wild Zone 7 to the roof with the Altaria","at":[303.9,342.0],"by_hand":"Go up the stairs of the curved house north-west of Wild Zone 7 and take the Holovator at its west end. Cross the roof to the north-east, run off the edge towards the Altaria and press A at once to glide over the narrow street. Farther round to the east a scaffold leads over as well.","ways":[[["walk",262.0,382.0],["line",260.8,372.3],["line",250.0,374.0],["lift",240.8,376.2],["roof",254.0,364.5],["roof",270.0,357.5],["roof",286.5,353.0],["glide",291.5,342.5],["roof",303.9,342.0]],[["walk",262.0,382.0],["line",260.8,372.3],["line",250.0,374.0],["lift",240.8,376.2],["roof",254.0,364.5],["roof",268.0,360.0],["roof",286.5,361.5],["climb",287.1,361.5,90.0],["roof",300.0,367.0],["roof",313.0,365.5],["glide",308.0,351.0],["roof",303.9,342.0]]]}
+  ]},
+  {"mission":29,"title":"A Rogue Mega Venusaur","level":53,"parts":[
+   {"name":"to the pavilion in the park west of Jaune Pok\u00e9mon Center","at":[838.5,315.3],"ways":[[["walk",843.9,326.8],["line",840.3,318.5],["line",838.5,315.3]]]}
+  ]},
+  {"mission":30,"title":"Reaching Rank B","level":59,"parts":[
+   {"name":"41,000 points for the Challenger's Ticket","kind":"points"},
+   {"name":"to the tournament in Hotel Richissime","at":[750.9,86.3],"by_hand":"Heal your party with items after every round, then talk to Lebanne at the side of the court for the next one. In the final, walk up to Zygarde on the court and take the first row. After it, heal and talk to Jacinthe herself."}
+  ]},
+  {"mission":31,"title":"A Summons from Vinnie","parts":[
+   {"name":"to Vinnie in front of Quasartico Inc.","at":[259.7,234.1]},
+   {"name":"to Hotel Z, the plan with Lida","at":[660.0,872.0]},
+   {"name":"back to Hotel Z with the news","at":[660.0,872.0],"after":[32,33,34]}
+  ]},
+  {"mission":32,"title":"A Rogue Mega Dragonite","level":58,"parts":[
+   {"name":"through the sludge beside Caf\u00e9 Cyclone and over the roofs to the Dragonite","at":[736.5,598.2],"by_hand":"Stand in front of Caf\u00e9 Cyclone, facing it, and go left along the street: a tunnel under the houses there is closed by purple sludge. Clear it with a Water move and take the Holovator in the yard behind it. On the roof turn round, climb the scaffold, and go north to a ladder. From the plank at the north edge, glide to the lower roof across the street and follow it north to the Dragonite.","ways":[[["walk",696.5,711.0],["hit",700.5,715.0],["line",706.0,720.5],["lift",708.7,721.9],["roof",702.5,721.0],["roof",704.0,712.5],["roof",710.0,695.0],["roof",713.5,683.5],["climb",714.0,682.8,0.0],["roof",716.2,674.5],["roof",717.8,670.0],["glide",720.5,653.5],["roof",714.0,647.0],["roof",709.5,639.0],["roof",718.5,610.0],["roof",722.0,601.0],["roof",731.0,597.5],["roof",736.5,598.2]],[["walk",703.0,690.0],["hit",706.0,691.5],["line",717.5,694.5],["line",710.0,718.0],["lift",708.7,721.9],["roof",702.5,721.0],["roof",704.0,712.5],["roof",710.0,695.0],["roof",713.5,683.5],["climb",714.0,682.8,0.0],["roof",716.2,674.5],["roof",717.8,670.0],["glide",720.5,653.5],["roof",714.0,647.0],["roof",709.5,639.0],["roof",718.5,610.0],["roof",722.0,601.0],["roof",731.0,597.5],["roof",736.5,598.2]]]}
+  ]},
+  {"mission":33,"title":"A Rogue Mega Tyranitar","level":58,"parts":[
+   {"name":"through the passage south of Hibernal Pok\u00e9mon Center into the yard","at":[686.0,316.0],"ways":[[["walk",716.0,304.8],["line",698.0,312.7],["walk",686.0,316.0]]]}
+  ]},
+  {"mission":34,"title":"A Rogue Mega Starmie","level":59,"parts":[
+   {"name":"side mission 92: to the worker at the broken Holovator","at":[162.4,826.1],"marker":false,"side":true},
+   {"name":"side mission 92: the four Beldum in front of the Holovator","at":[167.0,826.7],"marker":false,"side":true,"by_hand":"Press A at the Beldum in front of the Holovator, take the first row and beat all four. Then read the worker's talk to the end."},
+   {"name":"by the Holovator and over the roofs to the Rust Syndicate","at":[188.1,757.1],"by_hand":"Take the Holovator, follow the roof north-west, then turn north-east with it and go down to the lower part. The man of the Rust Syndicate stands at the scaffold bridge at the north end.","ways":[[["lift",168.1,822.8],["roof",170.5,812.0],["roof",159.0,795.0],["roof",161.0,787.0],["roof",168.0,786.0],["roof",174.0,784.0],["roof",187.0,768.0],["roof",188.1,757.1]]]},
+   {"name":"from Philippe's roof down to the Starmie","at":[148.4,743.2],"by_hand":"Run off the roof on the side of the pool and press A to glide to the island in the middle, where the Starmie is. If you land beside the pool, walk through the water: it is shallow.","ways":[[["lift",168.1,822.8],["roof",170.5,812.0],["roof",159.0,795.0],["roof",161.0,787.0],["roof",168.0,786.0],["roof",174.0,784.0],["roof",187.0,768.0],["roof",188.1,757.1],["roof",185.6,754.2],["line",171.0,748.7],["roof",162.4,760.1],["roof",158.5,755.5],["glide",148.4,743.2]],[["lift",168.1,822.8],["roof",170.5,812.0],["roof",159.0,795.0],["roof",161.0,787.0],["roof",168.0,786.0],["roof",174.0,784.0],["roof",187.0,768.0],["roof",188.1,757.1],["roof",185.6,754.2],["line",171.0,748.7],["roof",162.4,760.1],["roof",169.5,743.5],["drop",165.5,738.5],["line",157.8,732.2],["line",148.4,743.2]]]}
+  ]},
+  {"mission":35,"title":"Reaching Rank A","level":63,"parts":[
+   {"name":"to Emma in the Looker Bureau","at":[450.4,199.8]},
+   {"name":"the battle with Emma in the garden behind her office","at":[443.3,170.0]},
+   {"name":"to Mable in the Pok\u00e9mon Research Lab","at":[534.0,983.0],"rows":[2]},
+   {"name":"to Grisham and Griselle at the Nouveau Caf\u00e9 truck","at":[541.1,585.8]},
+   {"name":"the battle with Griselle in front of Lysandre Caf\u00e9","at":[338.9,378.9]},
+   {"name":"into Lysandre Caf\u00e9 and through the labs below it","at":[341.0,382.0],"rows":[1,2],"by_hand":"In the first room of the labs take the right-hand way to a glowing panel on a wall: it switches a warp panel on, the nearest warp panel leads to a sparkle on a desk, and that is Key Card A for the locked door left of the elevator. It goes on like that twice: panel, warp panel and Key Card B in the green part, then door B in its north-west, the panel far in the north, and Key Card C on the desk at the north wall of the very large room, for door C beyond its south-east corner. Behind door C beat the big Aegislash, use the last panel, take the Elevator Key from the desk, warp back to the first room, take the elevator to B3F (second row), read all four files, and go back up to the caf\u00e9."},
+   {"name":"back to Hotel Z, to AZ","at":[660.0,872.0]},
+   {"name":"45,000 points for the Challenger's Ticket","kind":"points"},
+   {"name":"to Grisham at the truck for the promotion match","at":[541.6,585.8]}
+  ]},
+  {"mission":36,"title":"Prism Tower's Dark Turn","level":64,"parts":[
+   {"name":"to your friends and your rival in Centrico Plaza","at":[497.5,578.5]},
+   {"name":"from the roof down to the plaza, to the two Rogue Megas","at":[498.6,581.3],"by_hand":"After the film you stand on the long roof south of the plaza. Run north over it, the tower in front of you, and down to the street; or run off its east side into the avenue. Then go north into the plaza."}
+  ]},
+  {"mission":37,"title":"Operation Protect Lumiose","level":62,"parts":[
+   {"name":"through the park to Ivor and Gwynn","at":[571.3,654.7],"ways":[[["walk",498.5,645.0],["walk",526.0,650.5],["walk",526.0,622.0],["walk",541.0,628.0],["walk",556.0,641.0],["walk",557.5,657.5],["walk",571.3,654.7]]]},
+   {"name":"behind Ivor to the canal","at":[653.6,558.1]},
+   {"name":"over the fallen wall to Canari","at":[657.0,451.4],"by_hand":"Cross the canal on the wall that has fallen over it. On the other side turn left and go up to the street, follow the canal back to the east, take the long stairs on the left, and at the top go left between the houses.","ways":[[["walk",615.8,547.8],["line",620.0,547.0],["line",625.0,522.0],["walk",606.0,509.0],["walk",640.0,513.0],["walk",666.0,507.0],["walk",673.0,485.0],["walk",665.0,476.5],["walk",657.0,451.4]],[["walk",615.8,547.8],["line",627.0,546.0],["line",634.0,522.5],["walk",606.0,509.0],["walk",640.0,513.0],["walk",666.0,507.0],["walk",673.0,485.0],["walk",665.0,476.5],["walk",657.0,451.4]]]},
+   {"name":"through the scaffolds","at":[590.2,431.7],"by_hand":"Go into the scaffolds by the short stairs and always follow the painted arrows: up every yellow ladder to the top and over to the platform with an item. From there glide to the opening just below the four traffic cones, climb to the top again, and jump into the large square hole. After a fall, begin again at the first ladder."},
+   {"name":"up the stairs to Jacinthe and Lebanne","at":[645.3,400.3]},
+   {"name":"into the hall of the Galerie de la Lune to Corbeau","at":[560.2,364.1],"by_hand":"Go down the stairs to the avenue and left along it. The open door is in the middle of the long house on the other side; walk straight in.","ways":[[["walk",634.0,360.5],["walk",627.0,356.5],["walk",619.5,351.5],["walk",576.5,376.0],["line",560.2,364.1]]]},
+   {"name":"out at the other side to Corbeau's people","at":[502.6,353.7],"ways":[[["walk",576.5,376.0],["line",560.2,364.1],["line",551.6,356.7],["line",541.0,355.8],["line",524.0,354.5],["line",511.0,354.0],["walk",502.6,353.7]]]},
+   {"name":"up the human ladder and over the roofs to Grisham and Griselle","at":[348.5,387.3],"by_hand":"Corbeau's people stand on each other's shoulders at the house west of the avenue: press A there and hold the stick up until you stand on the roof. Turn right and follow the roofs to the west, over piles of scaffolding and the thick roots of the tower. Glide where there is a gap.","ways":[[["walk",493.5,353.8],["climb",488.5,353.8,270.0],["roof",481.0,338.0],["roof",474.0,328.0],["roof",452.0,314.5],["roof",440.0,319.0],["glide",427.0,330.0],["roof",404.5,342.0],["glide",376.5,367.5],["roof",367.0,375.0],["glide",356.0,383.0],["roof",348.5,387.3]]]},
+   {"name":"behind Zygarde up to the tower and the last battle","at":[401.1,432.0],"by_hand":"Keep Zygarde in sight and climb after it over the roots to the top of the tall house. On the tower, beat the red and blue flowers with your own Pok\u00e9mon; when they are gone hold ZL and use Zygarde's move, and run into its green circle whenever the great beam comes. At the end your bag opens: choose the Pebble, take the first row, press the right stick, and answer the last beam with Zygarde's new move.","ways":[[["walk",493.5,353.8],["climb",488.5,353.8,270.0],["roof",481.0,338.0],["roof",474.0,328.0],["roof",452.0,314.5],["roof",440.0,319.0],["glide",427.0,330.0],["roof",404.5,342.0],["glide",376.5,367.5],["roof",367.0,375.0],["glide",356.0,383.0],["roof",348.5,387.3],["roof",340.8,406.5],["roof",353.0,418.0],["glide",372.0,413.5],["roof",388.0,421.0],["roof",401.1,432.0]]]}
+  ]},
+  {"mission":38,"title":"The Future of Lumiose City","parts":[
+   {"name":"down to the lobby and out of Hotel Z","at":[660.0,872.0]},
+   {"name":"to Vinnie in Centrico Plaza","at":[500.0,574.0]}
+  ]},
+  {"mission":39,"title":"The Infinite Z-A Royale","level":71,"parts":[
+   {"name":"50,000 points for the first Challenger's Ticket","kind":"points"},
+   {"name":"to the reception of Quasartico Inc. for one reward match","at":[256.5,235.8],"by_hand":"Go in at the garden side of Quasartico Inc. and straight on to the woman at the reception on the right. Take the first row.","ways":[[["walk",262.0,232.7],["line",256.5,235.8]]]},
+   {"name":"to L in the lobby of Hotel Z","at":[660.0,872.0]}
+  ]},
+  {"mission":40,"title":"The One That Gives","level":75,"parts":[
+   {"name":"to Mable in the Pok\u00e9mon Research Lab","at":[534.0,983.0],"rows":[2]},
+   {"name":"the big Steelix in Wild Zone 3","at":[499.3,280.0],"kind":"beat","marker":false,"by_hand":"Go into Wild Zone 3 from the south and along the middle path. The Steelix is near the middle; beat it or catch it."},
+   {"name":"the big Gallade in Wild Zone 5","at":[368.0,605.0],"kind":"beat","marker":false,"by_hand":"Take the short stairs from the avenue into the garden in the west of Wild Zone 5. The Gallade is on the grass there, near a market stall; beat it or catch it."},
+   {"name":"the big Pangoro on a roof in Wild Zone 9","at":[67.0,611.0],"kind":"beat","marker":false,"by_hand":"Go into Wild Zone 9 from the south-east, turn left behind the battle court and break the rocks under the scaffold. A little farther on a tall ladder on the left leads up to the roof with the Pangoro; beat it or catch it.","ways":[[["walk",121.7,609.0],["walk",115.5,588.0],["walk",111.5,581.8],["walk",88.0,589.3],["hit",80.0,594.0],["walk",68.0,598.0],["climb",66.3,599.6,157.5],["roof",67.0,611.0]]]},
+   {"name":"back to Mable","at":[534.0,983.0],"rows":[2]},
+   {"name":"down to the sparkle at the river in Wild Zone 11","at":[844.9,605.8],"ways":[[["walk",812.5,562.0],["walk",820.0,569.5],["walk",831.5,579.5],["walk",826.5,587.0],["walk",836.0,597.0],["walk",844.9,605.8]]]},
+   {"name":"Xerneas","at":[832.6,596.8],"kind":"catch","by_hand":"Talk to Xerneas, beat it, and throw balls whenever you like, all through the battle. If you lose or knock it out, talk to it again."}
+  ]},
+  {"mission":41,"title":"The One That Takes","level":75,"parts":[
+   {"name":"to Grisham at the Nouveau Caf\u00e9 truck","at":[544.0,584.6]},
+   {"name":"to Vinnie in Quasartico Inc., three Rogue Megas one by one","at":[256.5,235.8],"by_hand":"After the first talk Vinnie stands at his machine on the left side of the hall. Take the first row each time until Victreebel, Hawlucha and Tyranitar are beaten. The last row lets you go to heal.","ways":[[["walk",262.0,232.7],["line",256.5,235.8]]]},
+   {"name":"up the scaffolds to the dome of the Galerie de la Lune","at":[546.5,353.8],"by_hand":"Start at the left end of the scaffolds on the north-east side of the building. Go up two levels, onto the narrow beam, and let yourself fall to the deck below it; a ladder is a little farther to the north-west. From the top glide to a second ladder on the inner side, climb it, glide to the glass dome and press A at the sparkle.","ways":[[["walk",588.5,331.5],["line",575.0,322.5],["climb",568.2,319.4,225.0],["roof",563.5,326.5],["glide",558.5,334.5],["climb",559.6,333.0,22.5],["roof",561.0,329.5],["glide",554.5,341.0],["roof",546.5,353.8]],[["climb",568.2,319.4,225.0],["roof",562.0,329.5],["glide",554.5,341.0],["roof",546.5,353.8]]]},
+   {"name":"a second glide to the dome, to Yveltal","at":[544.3,350.6],"kind":"catch","by_hand":"After the film you stand on the roof around the dome, looking at it: run off the edge, press A to glide to the dome, and talk to Yveltal. Beat it and throw balls whenever you like. If you lose or knock it out, talk to it again.","ways":[[["walk",588.5,331.5],["line",575.0,322.5],["climb",568.2,319.4,225.0],["roof",563.5,326.5],["glide",558.5,334.5],["climb",559.6,333.0,22.5],["roof",556.0,320.0],["roof",546.5,317.0],["roof",543.2,324.3],["glide",544.5,338.0],["roof",544.3,350.6]]]}
+  ]},
+  {"mission":42,"title":"To Keep the World in Balance","level":84,"parts":[
+   {"name":"to L in the courtyard of Hotel Z","at":[661.0,873.5],"after":[40,41]},
+   {"name":"to Zygarde under Prism Tower","at":[499.9,507.2],"kind":"catch","by_hand":"Walk under the tower between its two southern legs, straight to the north, and talk to Zygarde. Beat its three forms one after the other, and throw a ball only when you are told to: that ball always catches it.","ways":[[["walk",499.5,546.0],["line",499.9,507.2]]]}
+  ]}
+ ]
+}

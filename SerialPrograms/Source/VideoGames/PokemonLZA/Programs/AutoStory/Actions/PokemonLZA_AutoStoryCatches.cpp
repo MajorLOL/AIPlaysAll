@@ -58,6 +58,8 @@ const BallThrowOptions STORY_THROW{
     .after_throw = Milliseconds(8000),
 };
 
+constexpr int FULL_PARTY = 6;
+
 constexpr Milliseconds LINES_QUIET(3000);
 constexpr Milliseconds LINES_LIMIT(30000);
 
@@ -212,13 +214,17 @@ bool throw_ball_watched(StoryEnv& env, PlzaBackend& backend, int target_party){
 //  finds nothing to lock on, or `max_throws` throws.
 CatchResult weaken_then_throw(StoryEnv& env, PlzaBackend& backend, int max_throws, int target_party){
     CatchResult out;
+    bool thrown_in_battle = false;
     while (out.throws < max_throws){
         const int landed = weaken_target(env, backend);
         if (landed == 0 && out.throws > 0){
             backend.log(std::format("[PLZA] catch_in_zone: nothing to lock on in round {}: gone", out.throws + 1));
+            //  A full party cannot tell: the end of the battle after a ball has to.
+            out.caught = thrown_in_battle && !wild_battle_on(env);
             return out;
         }
         press_a_through_lines(backend, LINES_QUIET, LINES_LIMIT);
+        thrown_in_battle = target_party > FULL_PARTY && wild_battle_on(env);
         const bool reached = throw_ball_watched(env, backend, target_party);
         out.throws++;
         backend.log(std::format("[PLZA] catch_in_zone: round {}: {} attacks landed, then a throw", out.throws, landed));
@@ -404,7 +410,9 @@ TargetThrows throw_at_target(StoryEnv& env, PlzaBackend& backend, const LockTarg
             held.emplace(env);
             relocked = held->wait_for_plate(LOCK_ON_WAIT);
         }
-        const bool caught = aimed.caught == false && !battle && !relocked;
+        //  In a full party's case another one there may be locked on to next.
+        const bool caught = aimed.caught == false && !battle &&
+            (!relocked || (target_party > FULL_PARTY && relocked->caught == true));
         backend.log(std::format("[PLZA] catch_in_zone: throw {} at plate y {:.2f}: {}", out.result.throws, aimed.y, caught ? "caught" : "miss"));
         if (caught){
             out.result.caught = true;
@@ -616,6 +624,16 @@ std::optional<Pokemon::StoryFailure> catch_in_zone(StoryEnv& env, PlzaBackend& b
             ? std::format("the party holds {} species of {} ({} throws at {})", *party_slots, target_party, result.throws, spot_name)
             : std::format("no catch at {} in {} throws", spot_name, result.throws),
     };
+}
+
+bool catch_one_around(StoryEnv& env, PlzaBackend& backend, int max_throws){
+    //  With a full party the new one goes to the boxes: the bar does not tell.
+    const int filled = read_party_slots(env, backend).value_or(FULL_PARTY);
+    const CatchResult result = catch_at_stop(env, backend, "the place of the story", max_throws, filled + 1);
+    if (filled >= FULL_PARTY || result.party_reached){
+        return result.caught;
+    }
+    return result.throws > 0 && read_party_slots(env, backend).value_or(0) > filled;
 }
 
 

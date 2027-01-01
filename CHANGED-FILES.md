@@ -1109,6 +1109,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/`, `Inference/Map/PokemonLZA_MinimapReader.*`, `PokemonLZA_MissionMarkerReader.*`, `PokemonLZA_TrackedMissionReader.*`, `PokemonLZA_PilotReaders_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Inference/PokemonLZA_Inference_Tests.h`, `Programs/AutoStory/PokemonLZA_AutoStory.*`, `PokemonLZA_AutoStoryConsoleBackend.*` (three functions public), `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Follow the Story of Legends: Z-A knows Main Missions 4 to 42 (experimental, 29 December 2026)
+
+- A `SerialPrograms/Tools/LZAStoryGen/`, `.github/workflows/lza-storygen.yml`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/`, `StoryPlan/`, `PokemonLZA_LumioseMap.*`, `PokemonLZA_StoryPlan.*`, `PokemonLZA_StoryGuide.*`, `PokemonLZA_WayWalk.*`, `PokemonLZA_PilotLumiose.*`, `PokemonLZA_Lumiose_Tests.*`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Tests.cpp`, `Programs/AutoStory/PokemonLZA_AutoStory.cpp`, `Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_Programs_Tests.cpp`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Programs/Pilot/PokemonLZA_CityMap.*`, `PokemonLZA_FollowStory.*`, `PokemonLZA_MenuMemory.*`, `PokemonLZA_MissionWalk.*`, `PokemonLZA_PilotConsole.*`, `PokemonLZA_StoryPilot.*`
+- M `SerialPrograms/CMakeLists.txt` (the two data files), `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`

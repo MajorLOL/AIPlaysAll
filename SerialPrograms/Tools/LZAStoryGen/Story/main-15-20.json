@@ -1,0 +1,339 @@
+{
+ "missions": [
+  {
+   "mission": 15,
+   "title": "A Job for Team MZ!",
+   "parts": [
+    {
+     "name": "to Hotel Z, the plan with Lida",
+     "at": [660.0, 872.0],
+     "guide": "Lida is in the room behind the lobby. Missions 16, 17 and 18 start together after her talk, in any order: choose one in the mission list, and the marker shows the way to that one.",
+     "sure": "high"
+    },
+    {
+     "name": "back to Hotel Z with the news",
+     "after": [16, 17, 18],
+     "at": [660.0, 872.0],
+     "guide": "A phone call sends you back to the hotel.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 16,
+   "title": "A Rogue Mega Beedrill",
+   "level": 41,
+   "before": [
+    "One Pokémon in the party holds its own Mega Stone. That helps against every Rogue Mega from here on.",
+    "One Pokémon has a move that does damage from a distance, for the spider webs."
+   ],
+   "parts": [
+    {
+     "name": "to the rival, by the ladder behind the hotel",
+     "at": [644.5, 841.3],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 651.5, 847.3], ["drop", 647.0, 843.5], ["roof", 644.5, 841.3]]
+     ],
+     "guide": "The ladder is in the north corner of the hotel's yard. Your rival waits on the lower roof across from it and shows the Roto-Glide.",
+     "sure": "high"
+    },
+    {
+     "name": "the first glide, south-west to the next roof",
+     "at": [631.5, 852.5],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 651.5, 847.3], ["drop", 647.0, 843.5], ["roof", 644.5, 841.3],
+       ["glide", 631.5, 852.5]]
+     ],
+     "by_hand": "Run off the south-west edge of the roof where your rival stands, press A as soon as you fall, and steer to the lower roof in front of you. After a fall into the street, begin again at the ladder behind the hotel.",
+     "guide": "The Roto-Glide starts with A while you fall. Hold the stick towards the roof.",
+     "sure": "medium"
+    },
+    {
+     "name": "over two spider webs to the Beedrill",
+     "at": [608.0, 808.2],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 651.5, 847.3], ["drop", 647.0, 843.5], ["roof", 644.5, 841.3],
+       ["glide", 631.5, 852.5], ["roof", 622.0, 856.0], ["roof", 611.0, 861.0], ["roof", 601.5, 864.5],
+       ["hit", 600.0, 860.0], ["roof", 592.5, 839.0],
+       ["hit", 592.0, 833.8], ["roof", 586.5, 820.5], ["roof", 584.5, 808.0],
+       ["roof", 588.0, 803.0], ["roof", 608.0, 808.2]],
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 651.5, 847.3], ["drop", 647.0, 843.5], ["roof", 644.5, 841.3],
+       ["glide", 631.5, 852.5], ["roof", 619.0, 855.0],
+       ["hit", 614.0, 854.0], ["line", 601.5, 850.0], ["roof", 592.5, 839.0],
+       ["hit", 592.0, 833.8], ["roof", 586.5, 820.5], ["roof", 584.5, 808.0],
+       ["roof", 588.0, 803.0], ["roof", 608.0, 808.2]]
+     ],
+     "by_hand": "Follow the roofs west until a spider web hangs between two houses. Hit the middle of the web with a move, walk over it, and do the same with the second web a little further north. The Beedrill is on the roof of the next block, north-west of the hotel.",
+     "guide": "A web that is hit in the middle turns into a bridge. The battle begins when you say that you are ready; your rival heals the party first.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 17,
+   "title": "A Rogue Mega Hawlucha",
+   "level": 41,
+   "parts": [
+    {
+     "name": "to Lida, by the Holovator on Estival Avenue",
+     "at": [214.7, 560.2],
+     "ways": [
+      [["lift", 287.1, 551.6], ["roof", 284.0, 545.5], ["roof", 255.0, 554.0], ["roof", 225.0, 563.0], ["roof", 214.7, 560.2]]
+     ],
+     "guide": "The Holovator is on the south side of the block, near its east end. Lida waits on the roof at the west end.",
+     "sure": "high"
+    },
+    {
+     "name": "over the scaffold to the Hawlucha",
+     "at": [212.1, 442.9],
+     "ways": [
+      [["lift", 287.1, 551.6], ["roof", 284.0, 545.5], ["roof", 255.0, 554.0], ["roof", 225.0, 563.0], ["roof", 214.7, 560.2],
+       ["roof", 211.0, 553.0], ["roof", 203.5, 527.0], ["drop", 215.0, 521.0], ["roof", 232.0, 512.5],
+       ["roof", 231.5, 480.0], ["roof", 226.5, 472.0], ["roof", 221.5, 449.5], ["roof", 212.1, 442.9]],
+      [["lift", 287.1, 551.6], ["roof", 284.0, 545.5], ["roof", 255.0, 554.0], ["roof", 225.0, 563.0], ["roof", 214.7, 560.2],
+       ["roof", 211.0, 553.0], ["roof", 203.5, 527.0], ["drop", 215.0, 521.0], ["roof", 220.5, 515.0],
+       ["roof", 224.5, 487.0], ["roof", 226.5, 472.0], ["roof", 221.5, 449.5], ["roof", 212.1, 442.9]]
+     ],
+     "by_hand": "From Lida, follow the roof north to its end, turn right and jump down to the slightly lower roof. Look along its north edge for the scaffold that crosses the street, walk over it, and go on to the north end of that building.",
+     "guide": "The Hawlucha is on the north end of the block across the street. Plus Moves stop the attack that it charges.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 18,
+   "title": "A Rogue Mega Banette",
+   "level": 41,
+   "parts": [
+    {
+     "name": "to Naveen in the alley north-east of the city hall",
+     "at": [850.6, 408.0],
+     "guide": "All on the street. The Banette makes copies of itself: the real one has no small health bar, and the partner's Ariados always goes for the real one.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 19,
+   "title": "Reaching Rank D",
+   "level": 47,
+   "before": [
+    "A Pokémon that knows Ice Beam, as the first one in the party. Blizzard and Freeze-Dry work too. Without one, catch a Vanillite of level 35 in Wild Zone 12.",
+    "One free place in the Boxes, for a Klefki that has to be caught."
+   ],
+   "parts": [
+    {
+     "name": "points for the Challenger's Ticket",
+     "kind": "points",
+     "guide": "35,000 points in the Z-A Royale at night.",
+     "sure": "high"
+    },
+    {
+     "name": "to the Justice Dojo, through the arch",
+     "at": [690.4, 499.0],
+     "ways": [
+      [["walk", 698.0, 478.5], ["line", 694.6, 488.9], ["line", 690.4, 499.0]]
+     ],
+     "guide": "The dojo is a yard inside a block. Its only way in is the arch in the north side, where two members stand. Josée wants a battle.",
+     "sure": "high"
+    },
+    {
+     "name": "to the Looker Bureau",
+     "at": [449.3, 191.7],
+     "guide": "A talk with Emma.",
+     "sure": "high"
+    },
+    {
+     "name": "to Emma and Ivor, north of the city hall",
+     "at": [814.7, 428.5],
+     "ways": [
+      [["walk", 804.5, 405.5], ["walk", 810.5, 423.5]]
+     ],
+     "guide": "They want to know who has seen Gwynn.",
+     "sure": "high"
+    },
+    {
+     "name": "to the man who saw Gwynn, east of the city hall",
+     "at": [852.8, 445.8],
+     "marker": false,
+     "by_hand": "Talk to the people on the square east of the city hall until one of them has seen Gwynn. He stands about in the middle of the square. All the others only chat.",
+     "guide": "Many people around the city hall can be spoken to, and only one of them helps.",
+     "sure": "high"
+    },
+    {
+     "name": "to the Nouveau Café on Centrico Plaza",
+     "at": [547.5, 583.0],
+     "guide": "Say that Canari may be at Racine Construction.",
+     "sure": "high"
+    },
+    {
+     "name": "to Canari in Racine Construction",
+     "at": [860.5, 790.5],
+     "rows": [1, [4, 2]],
+     "guide": "A battle against Canari. Afterwards the question is which fountain she means: the one with the Clawitzer.",
+     "sure": "medium"
+    },
+    {
+     "name": "a Vanillite for Ice Beam, in Wild Zone 12",
+     "kind": "catch",
+     "wild": true,
+     "at": [438.0, 838.5],
+     "marker": false,
+     "by_hand": "Put a Pokémon that knows Ice Beam first in the party. If you have none, catch a Vanillite of level 35 or higher on the lawn in the middle of Wild Zone 12. If the party was full, take it out of the Boxes.",
+     "guide": "The fountain, the next place, has to be frozen with Ice Beam. Not needed when a Pokémon in the party already knows it. The Vanillite in Wild Zone 7 are too low to know it.",
+     "sure": "high"
+    },
+    {
+     "name": "to the Clawitzer fountain, through the arch",
+     "at": [265.3, 877.1],
+     "ways": [
+      [["walk", 248.0, 862.4], ["line", 254.1, 866.7], ["line", 258.2, 869.6], ["walk", 265.3, 877.1]]
+     ],
+     "rows": [1, 1, 3],
+     "by_hand": "From the Bleu Pokémon Center go a little north along the street, to an arch in the house on the right hand side. The fountain is in the yard behind it. To the last question, answer that you would stop the water.",
+     "guide": "The yard is inside a block, just north-east of the Bleu Pokémon Center.",
+     "sure": "medium"
+    },
+    {
+     "name": "freeze the fountain",
+     "at": [265.5, 876.0],
+     "ways": [
+      [["walk", 248.0, 862.4], ["line", 254.1, 866.7], ["line", 258.2, 869.6], ["walk", 265.5, 876.0], ["hit", 261.3, 872.5]]
+     ],
+     "by_hand": "Stand at the Clawitzer fountain, send out the Pokémon that knows Ice Beam, aim at the fountain with ZL and use Ice Beam. Other moves do nothing.",
+     "guide": "The ice stops the water, and the basin next to the fountain runs dry.",
+     "sure": "high"
+    },
+    {
+     "name": "down into the dry basin, to the sewer door",
+     "at": [272.5, 875.7],
+     "ways": [
+      [["walk", 248.0, 862.4], ["line", 254.1, 866.7], ["line", 258.2, 869.6], ["walk", 266.0, 868.2],
+       ["line", 273.0, 872.4], ["drop", 272.0, 876.5]]
+     ],
+     "by_hand": "The basin is only empty once Ice Beam has frozen the fountain. Go down the short stairs next to the fountain and into the basin. The door is in the basin's north-east wall. Inside, follow Ivor to the locked gate and look at everything that the list offers.",
+     "guide": "Inside the sewers the way goes straight on to a locked gate. Every row of the list there has to be chosen once.",
+     "sure": "medium"
+    },
+    {
+     "name": "sewers: the Klefki with the keys",
+     "kind": "catch",
+     "wild": true,
+     "at": [272.5, 875.7],
+     "ways": [
+      [["walk", 248.0, 862.4], ["line", 254.1, 866.7], ["line", 258.2, 869.6], ["walk", 266.0, 868.2],
+       ["line", 273.0, 872.4], ["drop", 272.0, 876.5]]
+     ],
+     "by_hand": "Follow the Klefki up to the higher level of the sewers and catch it: throw balls at once. If it faints it comes back, and you try again.",
+     "guide": "Emma gives ten Ultra Balls. The Klefki has to be caught, beating it is not enough. Then go back to the gate.",
+     "sure": "high"
+    },
+    {
+     "name": "sewers: after the Chandelure, to Gwynn",
+     "at": [272.5, 875.7],
+     "ways": [
+      [["walk", 248.0, 862.4], ["line", 254.1, 866.7], ["line", 258.2, 869.6], ["walk", 266.0, 868.2],
+       ["line", 273.0, 872.4], ["drop", 272.0, 876.5]]
+     ],
+     "rows": [4, 1],
+     "by_hand": "In the room where the way ends, look at four things: the pipes, the row of machines, the electric panels and the crates. Then walk straight through the wall across from where you came in, it is not real. Follow the Chandelure to Gwynn; to the question who did it, answer that nobody did.",
+     "guide": "The Chandelure flies ahead. Gwynn wants a battle at the end, and Emma heals the party before it.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Ivor in the Justice Dojo",
+     "at": [689.5, 503.0],
+     "ways": [
+      [["walk", 698.0, 478.5], ["line", 694.6, 488.9], ["line", 690.4, 499.0], ["walk", 689.5, 503.0]]
+     ],
+     "by_hand": "The story leaves you in the dry basin of the fountain. Open the map and travel to the Justice Dojo.",
+     "guide": "The battle for Rank D, against Pokémon up to level 47.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 20,
+   "title": "A Request from the Rust Syndicate",
+   "level": 49,
+   "before": [
+    "One Pokémon has a move that does damage from a distance, for 27 crystals in the sewers."
+   ],
+   "parts": [
+    {
+     "name": "to the gate of the Rust Syndicate",
+     "at": [327.3, 647.8],
+     "guide": "A battle against a grunt and then one against Philippe, who stands in the gate. The party is only healed after Philippe.",
+     "sure": "high"
+    },
+    {
+     "name": "into the Rust Syndicate Office",
+     "at": [317.7, 625.0],
+     "ways": [
+      [["walk", 326.3, 649.0], ["walk", 324.2, 641.5], ["walk", 319.0, 628.0]]
+     ],
+     "guide": "Philippe waits at the elevator inside. Running does not work there.",
+     "sure": "high"
+    },
+    {
+     "name": "to Hotel Z, the next plan with Lida",
+     "at": [660.0, 872.0],
+     "guide": "Missions 21, 22 and 23 start together, in any order. Mission 20 goes on after all three.",
+     "sure": "high"
+    },
+    {
+     "name": "back to Hotel Z with the news",
+     "after": [21, 22, 23],
+     "at": [660.0, 872.0],
+     "guide": "A phone call brings the first of three jobs.",
+     "sure": "high"
+    },
+    {
+     "name": "to the haunted house in Bleu",
+     "at": [176.2, 772.5],
+     "by_hand": "Go in at the door behind the man. In the middle of the room, beat or catch every Ghost Pokémon: Gastly, Haunter and Gengar. Then talk to the man in the corner near the door.",
+     "guide": "There is no marker inside. The man says so when a ghost is left.",
+     "sure": "high"
+    },
+    {
+     "name": "to the sewer door on the river bank: 27 crystals",
+     "at": [134.6, 365.0],
+     "ways": [
+      [["walk", 236.0, 400.0], ["walk", 133.5, 368.0]],
+      [["walk", 60.0, 343.5], ["walk", 133.5, 368.0]]
+     ],
+     "by_hand": "Smash all 27 Mega Crystals in the sewers with a move; the counter is at the top left. Walk along every wall, and look at all sides of the pillars and into the corners. Then talk to the grunt at the entrance.",
+     "guide": "The door is down on the bank of the canal, below the street near the Magenta Pokémon Center. The bank is open at its two ends. No guide lists the places of the crystals.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the battle court near Centrico Plaza",
+     "at": [464.2, 399.0],
+     "guide": "Two battles right after each other, without healing in between. The Centrico Pokémon Center is just east of the court.",
+     "sure": "high"
+    },
+    {
+     "name": "to the bank",
+     "at": [421.4, 378.8],
+     "guide": "A battle side by side with Corbeau.",
+     "sure": "high"
+    },
+    {
+     "name": "to Hotel Z, after the three jobs",
+     "at": [660.0, 872.0],
+     "guide": "A short talk.",
+     "sure": "high"
+    },
+    {
+     "name": "to Corbeau in the Rust Syndicate Office",
+     "at": [317.7, 625.0],
+     "ways": [
+      [["walk", 326.3, 649.0], ["walk", 324.2, 641.5], ["walk", 319.0, 628.0]]
+     ],
+     "guide": "Talk to Philippe at the elevator. The talk upstairs ends the mission and starts mission 24.",
+     "sure": "high"
+    }
+   ]
+  }
+ ]
+}

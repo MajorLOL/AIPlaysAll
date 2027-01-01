@@ -1,0 +1,382 @@
+{
+ "missions": [
+  {
+   "mission": 3,
+   "title": "A New Life in Lumiose City",
+   "parts": [
+    {
+     "name": "back to Hotel Z, for the end of the mission",
+     "at": [660.0, 872.0],
+     "guide": "Only what comes after the talk with Mable, where the Auto Story ends. The way out of the Pokémon Research Lab is by the elevator. The boulders that your rival tells about in front of it can wait.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 4,
+   "title": "Battling in the Z-A Royale",
+   "level": 9,
+   "parts": [
+    {
+     "name": "to your rival in front of Hotel Z",
+     "at": [666.5, 881.7],
+     "guide": "The mission begins with a dinner in the lobby. Then go outside, where your rival waits in the courtyard.",
+     "sure": "high"
+    },
+    {
+     "name": "through the arch into the battle zone",
+     "at": [691.0, 904.3],
+     "guide": "The way out of the courtyard is the arch under the hotel.",
+     "sure": "medium"
+    },
+    {
+     "name": "the first three Trainers of the Z-A Royale",
+     "kind": "points",
+     "guide": "Three wins are enough for the first ticket. Your rival stands nearby and heals your Pokémon.",
+     "sure": "high"
+    },
+    {
+     "name": "to your rival at Vert Pokémon Center",
+     "at": [763.1, 871.2],
+     "sure": "high"
+    },
+    {
+     "name": "to Zach for the promotion match",
+     "at": [874.0, 831.4],
+     "guide": "Zach fights with Slowpoke, Pidgey and Pikachu, up to level 9.",
+     "sure": "high"
+    },
+    {
+     "name": "back to Hotel Z",
+     "at": [660.0, 872.0],
+     "guide": "A talk and a dinner in the lobby end the mission.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 5,
+   "title": "The City in the Shadow of Prism Tower",
+   "level": 15,
+   "before": [
+    "Have some Poké Balls and a free place in the party: a side mission asks for a Pikachu.",
+    "For the Sableye of a side mission, have a move that is not Normal, Fighting or Psychic."
+   ],
+   "parts": [
+    {
+     "name": "to your rival at the ladder behind Hotel Z",
+     "at": [662.1, 856.0],
+     "guide": "From your room, take the elevator to the lobby and go outside. Your rival runs ahead into the corner of the courtyard behind the hotel.",
+     "sure": "high"
+    },
+    {
+     "name": "your rival breaks the crystals in front of the ladder",
+     "at": [662.1, 856.0],
+     "marker": false,
+     "rows": [2, 1],
+     "guide": "Talk to your rival once more: the second row and then the first make them break the crystals for you.",
+     "by_hand": "Face the crystals at the foot of the ladder, hold ZL and use a damaging move until they break. Or talk to your rival, take the second row and then the first.",
+     "sure": "high"
+    },
+    {
+     "name": "up the ladder to the narrow walkway",
+     "at": [641.8, 831.0],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 654.0, 844.9], ["drop", 651.0, 840.5],
+       ["roof", 641.8, 831.0]],
+      [["hit", 660.0, 852.5], ["climb", 659.1, 851.7, "north-west"], ["roof", 654.0, 844.9],
+       ["drop", 651.0, 840.5], ["roof", 641.8, 831.0]]
+     ],
+     "guide": "Up the ladder, north-west across the roof, and down one step to the next roof.",
+     "by_hand": "Climb the ladder in the corner behind Hotel Z, cross the roof to the north-west and jump down to the lower roof. The narrow walkway over the street begins at its north side.",
+     "sure": "medium"
+    },
+    {
+     "name": "over the walkway to the view of Prism Tower",
+     "at": [646.6, 790.1],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 654.0, 844.9], ["drop", 651.0, 840.5],
+       ["roof", 641.0, 828.0], ["roof", 636.1, 820.7], ["roof", 632.5, 813.0], ["roof", 634.5, 805.0],
+       ["roof", 646.6, 790.1]]
+     ],
+     "guide": "Your rival waits on the roof on the other side. Crystals on the way can be broken with any damaging move.",
+     "by_hand": "Cross the narrow walkway and go on over the roof to your rival. If crystals are in the way, hold ZL and use a damaging move until they break.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the edge of the last roof",
+     "at": [645.8, 756.8],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 654.0, 844.9], ["drop", 651.0, 840.5],
+       ["roof", 641.0, 828.0], ["roof", 636.1, 820.7], ["roof", 632.5, 813.0], ["roof", 634.5, 805.0],
+       ["roof", 646.6, 790.1], ["roof", 650.5, 783.4], ["roof", 650.0, 770.0], ["roof", 647.0, 765.5],
+       ["drop", 644.5, 760.5], ["roof", 645.8, 756.8]]
+     ],
+     "guide": "North over the roofs and down one step. Your rival is already in the street below.",
+     "by_hand": "Go north over the roofs, down one step, to the edge above the canal.",
+     "sure": "medium"
+    },
+    {
+     "name": "the jump down into the street",
+     "at": [646.9, 749.5],
+     "ways": [
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 654.0, 844.9], ["drop", 651.0, 840.5],
+       ["roof", 641.0, 828.0], ["roof", 636.1, 820.7], ["roof", 632.5, 813.0], ["roof", 634.5, 805.0],
+       ["roof", 646.6, 790.1], ["roof", 650.5, 783.4], ["roof", 650.0, 770.0], ["roof", 647.0, 765.5],
+       ["drop", 644.5, 760.5], ["roof", 645.8, 756.8], ["drop", 646.9, 749.5]]
+     ],
+     "guide": "Run straight off the edge to the north: nothing happens to you, the Rotom Phone catches you.",
+     "by_hand": "Run off the north edge of the roof, into the street beside the canal. No button is needed.",
+     "sure": "high"
+    },
+    {
+     "name": "to your rival at the Nouveau Café",
+     "at": [548.9, 587.5],
+     "guide": "Any drink is good.",
+     "sure": "high"
+    },
+    {
+     "name": "past Centrico Pokémon Center",
+     "at": [507.8, 417.5],
+     "guide": "A talk begins by itself on the way.",
+     "sure": "high"
+    },
+    {
+     "name": "to Josée at Rouge Plaza",
+     "at": [502.7, 322.6],
+     "guide": "A battle against Machop and Meditite, up to level 11.",
+     "sure": "high"
+    },
+    {
+     "name": "catch a Pikachu in Wild Zone 3",
+     "kind": "catch",
+     "wild": true,
+     "at": [519.0, 284.0],
+     "marker": false,
+     "side": true,
+     "ways": [
+      [["walk", 500.0, 285.0], ["walk", 507.5, 276.8], ["walk", 519.0, 284.0]]
+     ],
+     "guide": "A side mission of this mission trades a Pikachu, and here it is close by: the south-east lawn of Rouge Plaza, level 6 to 8.",
+     "by_hand": "Catch a Pikachu on the south-east lawn of Wild Zone 3. Put it in the party and do not evolve it.",
+     "sure": "high"
+    },
+    {
+     "name": "to the Looker Bureau",
+     "at": [449.3, 191.7],
+     "guide": "Emma asks you inside for help with three side missions. Then leave by the door.",
+     "sure": "high"
+    },
+    {
+     "name": "to the man with the big Bunnelby, near Rouge Plaza",
+     "at": [563.8, 254.9],
+     "marker": false,
+     "side": true,
+     "guide": "He runs off to an alley east of the cemetery. If the game offers to guide you there, accept it.",
+     "sure": "high"
+    },
+    {
+     "name": "to the client at the west gate of the cemetery",
+     "at": [511.9, 126.3],
+     "marker": false,
+     "side": true,
+     "guide": "A lost ring is to be found in the cemetery, which is Wild Zone 4.",
+     "sure": "high"
+    },
+    {
+     "name": "the ring at the far end of the cemetery",
+     "at": [621.5, 103.5],
+     "marker": false,
+     "side": true,
+     "ways": [
+      [["walk", 548.9, 124.1], ["walk", 577.0, 126.4], ["walk", 589.0, 109.0], ["walk", 599.0, 117.6],
+       ["walk", 614.0, 112.1], ["walk", 621.5, 103.5]]
+     ],
+     "guide": "Examine the bare ground at the end of the path in the north-east. A Sableye attacks: Normal, Fighting and Psychic moves do nothing to it.",
+     "by_hand": "Follow the cemetery path to its north-east end, press A at the bare patch of ground, take the first row and beat the Sableye.",
+     "sure": "high"
+    },
+    {
+     "name": "the ring back to the client at the gate",
+     "at": [511.9, 126.3],
+     "marker": false,
+     "side": true,
+     "sure": "high"
+    },
+    {
+     "name": "into the alley with the big Bunnelby",
+     "at": [675.2, 121.7],
+     "marker": false,
+     "side": true,
+     "ways": [
+      [["walk", 669.8, 164.0], ["line", 669.8, 145.0], ["line", 675.2, 121.7]],
+      [["walk", 646.5, 122.5], ["line", 666.0, 122.5], ["line", 675.2, 121.7]]
+     ],
+     "guide": "The alley is a yard inside the block east of the cemetery. Ghost moves do nothing to the Bunnelby, level 10.",
+     "by_hand": "Turn on the guide of this side mission in the mission list and follow its marker into the yard of the block just east of the cemetery. Talk to the man there and beat the Bunnelby.",
+     "sure": "low"
+    },
+    {
+     "name": "to the man in the alley again",
+     "at": [675.2, 121.7],
+     "marker": false,
+     "side": true,
+     "ways": [
+      [["walk", 669.8, 164.0], ["line", 669.8, 145.0], ["line", 675.2, 121.7]],
+      [["walk", 646.5, 122.5], ["line", 666.0, 122.5], ["line", 675.2, 121.7]]
+     ],
+     "guide": "The talk may come by itself after the battle. It ends this side mission.",
+     "by_hand": "Talk to the man in the alley once more. If the side mission is already done, go on with the next one.",
+     "sure": "low"
+    },
+    {
+     "name": "to the woman in the Passage du Palais",
+     "at": [539.6, 64.0],
+     "marker": false,
+     "side": true,
+     "ways": [
+      [["walk", 510.5, 63.8], ["line", 539.6, 64.0]]
+     ],
+     "guide": "The covered arcade is in the block of Rouge Pokémon Center, and she stands near its west entrance. The first talk only says what she wants: a Pikachu.",
+     "by_hand": "Turn on the guide of this side mission, go into the arcade behind Rouge Pokémon Center by its west entrance and talk to the woman.",
+     "sure": "medium"
+    },
+    {
+     "name": "the trade with her: a Pikachu for a Heracross",
+     "at": [539.6, 64.0],
+     "marker": false,
+     "side": true,
+     "ways": [
+      [["walk", 510.5, 63.8], ["line", 539.6, 64.0]]
+     ],
+     "rows": [1],
+     "guide": "Talk to her once more with the Pikachu in the party. The first row says yes, then a list opens.",
+     "by_hand": "Talk to the woman again, take the first row and choose Pikachu in the list.",
+     "sure": "medium"
+    },
+    {
+     "name": "back to Emma in the Looker Bureau",
+     "at": [445.2, 190.0],
+     "guide": "Go inside and talk to Emma when all three side missions are done.",
+     "sure": "high"
+    },
+    {
+     "name": "to Emma in the little park beside the Bureau",
+     "at": [444.5, 169.4],
+     "guide": "A battle against her Mareep, level 15.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 6,
+   "title": "Reaching Rank X",
+   "level": 16,
+   "parts": [
+    {
+     "name": "3,000 points in the Z-A Royale",
+     "kind": "points",
+     "guide": "A new battle zone has opened. The points buy the ticket for the next promotion match.",
+     "sure": "high"
+    },
+    {
+     "name": "to Yvon in the middle of Bleu Plaza",
+     "at": [362.2, 690.8],
+     "guide": "Down the stairs, in the round garden. The Pokémon there go up to level 16.",
+     "sure": "high"
+    },
+    {
+     "name": "back to Hotel Z",
+     "at": [660.0, 872.0],
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 7,
+   "title": "Reaching Rank W",
+   "level": 21,
+   "parts": [
+    {
+     "name": "to Naveen in the courtyard of Hotel Z",
+     "at": [664.0, 878.0],
+     "guide": "Take the elevator to the lobby and go outside. Naveen fights with Pokémon up to level 17.",
+     "sure": "high"
+    },
+    {
+     "name": "4,000 points in the Z-A Royale",
+     "kind": "points",
+     "sure": "high"
+    },
+    {
+     "name": "to Xavi in the courtyard of Académie Étoile",
+     "at": [620.5, 256.6],
+     "ways": [
+      [["walk", 582.6, 307.9], ["line", 588.2, 300.3], ["line", 600.0, 284.3], ["line", 611.0, 269.5],
+       ["line", 620.5, 256.6]]
+     ],
+     "guide": "The school has two yards, one behind the other, and Xavi stands in the big one. His Pokémon go up to level 21.",
+     "by_hand": "Go into Académie Étoile by the front entrance in the small garden at its south-west end. Go straight on through the first yard and under the covered walkway to the big yard. Xavi stands in the middle of it.",
+     "sure": "medium"
+    },
+    {
+     "name": "back to Hotel Z",
+     "at": [660.0, 872.0],
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 8,
+   "title": "Reaching Rank V",
+   "level": 26,
+   "parts": [
+    {
+     "name": "to Lida in the yard south of Wild Zone 2",
+     "at": [604.9, 775.6],
+     "ways": [
+      [["walk", 586.8, 771.6], ["line", 601.5, 774.6], ["line", 604.9, 775.6]],
+      [["climb", 659.1, 851.7, "north-west"], ["roof", 654.0, 844.9], ["drop", 651.0, 840.5],
+       ["roof", 641.0, 828.0], ["roof", 636.1, 820.7], ["roof", 632.5, 813.0], ["roof", 629.5, 801.0],
+       ["roof", 616.0, 793.0], ["drop", 613.5, 784.0], ["line", 604.9, 775.6]]
+     ],
+     "guide": "First AZ gives you things of Lida in the lobby. The yard is inside the large block south of Wild Zone 2, in Vert Sector 5. Lida fights at once, with Pokémon up to level 23.",
+     "by_hand": "South of Wild Zone 2, go through the archway into the narrow street, and from there through a passage in the house on your left into the yard. Talk to Lida.",
+     "sure": "low"
+    },
+    {
+     "name": "5,000 points in the Z-A Royale",
+     "kind": "points",
+     "guide": "By day, a bench lets you wait until night.",
+     "sure": "high"
+    },
+    {
+     "name": "to Rintaro in Restaurant Le Nah",
+     "at": [913.4, 678.5],
+     "guide": "Go inside and talk to Rintaro, with the ticket. His Pokémon go up to level 26.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 9,
+   "title": "Chase That Mysterious Pokémon!",
+   "level": 25,
+   "before": ["Have at most five Pokémon in the party: Absol joins you at the end, and the next mission needs it there."],
+   "parts": [
+    {
+     "name": "after the black Pokémon, along the canal",
+     "at": [820.6, 541.2],
+     "ways": [
+      [["walk", 902.8, 660.0], ["walk", 906.7, 648.5], ["walk", 939.4, 649.3], ["walk", 956.0, 630.0],
+       ["walk", 939.8, 614.9], ["walk", 909.5, 605.1], ["walk", 880.0, 593.4], ["walk", 842.8, 582.8],
+       ["walk", 811.7, 564.0], ["walk", 820.6, 541.2]]
+     ],
+     "guide": "It waits for you now and then, and losing it is no failure: the game walks you back to it. Then you fight as Lucario: use its moves, dodge the red ring and Mega Evolve when the gauge is full. After a loss the battle can go on with the damage kept.",
+     "by_hand": "Run after the black Pokémon: over the steps north of the restaurant, around the end of the canal and west along its other side, up to the house with the stairs. When the game walks you back, let go of the stick.",
+     "sure": "high"
+    }
+   ]
+  }
+ ]
+}

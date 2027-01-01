@@ -8,14 +8,18 @@
 #include <cmath>
 #include <cstdlib>
 #include <format>
+#include <numbers>
 #include <vector>
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_BattleHudDetectors.h"
 #include "VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MissionMarkerReader.h"
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_DialogChoiceBox.h"
+#include "VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_CatchFight.h"
 #include "PokemonLZA_PilotConsole.h"
 
 namespace PokemonAutomation{
@@ -115,6 +119,11 @@ PilotHooks PilotConsole::hooks(){
             const ImageRGB32* picture = picture_of(look);
             return picture != nullptr ? read_lead_hp(*picture) : std::nullopt;
         },
+        .catch_pokemon = [this](bool wild){ return catch_pokemon(wild); },
+        .ways = {
+            .glide = [this](double degrees, Milliseconds duration){ glide(degrees, duration); },
+            .strike = [this]{ strike(); },
+        },
     };
     if (m_options.royale){
         hooks.fly_to_battle_zone = [this]{
@@ -147,6 +156,62 @@ std::optional<MinimapView> PilotConsole::minimap(const ScreenObservation& look){
 bool PilotConsole::attack(){
     m_env.cached_map_pin.reset();
     return m_battle.attempt_one_attack(m_env.env, m_env.env.console, m_env.context);
+}
+
+void PilotConsole::strike(){
+    //  attack() waits for the names of moves that work on what is locked on to,
+    //  and rocks have none. Which move breaks them the picture does not tell.
+    m_env.cached_map_pin.reset();
+    ProControllerContext& context = m_env.context;
+    constexpr Button MOVES[] = {BUTTON_X, BUTTON_Y, BUTTON_A, BUTTON_B};
+    constexpr size_t ROUNDS = 2;
+    for (size_t round = 0; round < ROUNDS; round++){
+        for (const Button move : MOVES){
+            ssf_press_button(context, BUTTON_ZL, 240ms, 700ms, 80ms);
+            pbf_press_button(context, move, 160ms, 1200ms);
+        }
+        if (round == 0){
+            //  Nobody may have been out.
+            pbf_press_dpad(context, DPAD_UP, 300ms, 1500ms);
+        }
+    }
+    context.wait_for_all_requests();
+}
+
+void PilotConsole::glide(double degrees, Milliseconds duration){
+    m_env.cached_map_pin.reset();
+    ProControllerContext& context = m_env.context;
+    context.wait_for_all_requests();
+    const double radians = degrees * std::numbers::pi / 180.0;
+    //  No B for the run up to the edge: it would end the glide again.
+    ssf_press_left_joystick(context, {std::sin(radians), std::cos(radians)}, 0ms, duration, 0ms);
+    ssf_mash1_button(context, BUTTON_A, duration);
+    context.wait_for_all_requests();
+}
+
+CatchEnd PilotConsole::catch_pokemon(bool wild){
+    //  The strongest of the story take some 10 minutes.
+    constexpr Milliseconds LIMIT = 20min;
+    constexpr size_t MISSES_BEFORE_BALL = 2;
+    constexpr int THROWS_AT_A_WILD_ONE = 8;
+    m_env.cached_map_pin.reset();
+    if (wild){
+        return catch_one_around(m_env, m_backend, THROWS_AT_A_WILD_ONE) ? CatchEnd::CAUGHT : CatchEnd::MISSED;
+    }
+    const FightEnd end = fight_and_catch(
+        m_env.env, m_env.env.console, m_env.context, m_env.battle_ai,
+        BallThrowOptions{.after_throw = 6s}, MISSES_BEFORE_BALL, LIMIT, /*whole_team=*/true
+    );
+    switch (end){
+    case FightEnd::AFTER_BALL:  return CatchEnd::CAUGHT;
+    case FightEnd::LOST:        return CatchEnd::LOST;
+    case FightEnd::NEVER_BEGAN: return CatchEnd::NEVER_BEGAN;
+    case FightEnd::TIME_UP:     return CatchEnd::TOO_LONG;
+    case FightEnd::GONE:
+    case FightEnd::STUCK:
+        break;
+    }
+    return CatchEnd::MISSED;
 }
 
 

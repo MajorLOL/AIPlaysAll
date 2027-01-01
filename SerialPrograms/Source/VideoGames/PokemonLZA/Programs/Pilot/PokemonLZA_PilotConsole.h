@@ -42,6 +42,11 @@ public:
 private:
     std::optional<MinimapView> minimap(const ScreenObservation& look);
     bool attack();
+    //  Lets the first Pokemon use its moves on whatever is in front of the player.
+    void strike();
+    //  The stick with the glide on.
+    void glide(double degrees, Milliseconds duration);
+    CatchEnd catch_pokemon(bool wild);
     Guidance turn_on_guidance();
     //  What the bar of the full map says; none when the map did not open. The
     //  map is still open after it.
