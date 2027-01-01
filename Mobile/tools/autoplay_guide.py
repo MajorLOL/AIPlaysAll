@@ -126,17 +126,20 @@ POINTS = [
                 "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
                 "searched by name and CP, in the order lead, switch, closer, then DONE and the name. A Pokémon that the list "
                 "has not got any more (sent away, evolved or powered up since the last scan) is remembered as gone, the teams "
-                "are made again without it, and the party gets its new team in the same run. Your own parties "
+                "are made again without it, and the party gets its new team in the same run. A Pokémon that is pale in the list "
+                "cannot fight now: it lost all its HP (against Team GO Rocket for example) and needs a Revive, or it is away. The next "
+                "best one takes its place, and after 20 hours it is tried again (two of them a day at most). Your own parties "
                 "are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: "
                 "the battles are fought with the party of the game. With a full Pokémon storage the bot first looks at the Battle "
                 "screen: when a reward that does not fit is in the way, no battle can start, and the parties wait too.",
         "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
-                "party: no party for ", "is not there any more - the teams are made again without it", " is replaced by "],
+                "party: no party for ", "is not there any more - the teams are made again without it",
+                " is pale in the list, so it cannot fight now", " is replaced by "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
                      "g_party_search", "g_party_name", "g_party_name_ok", "g_party_name_after"],
         "funcs": ["make_battle_parties", "parties_due"],
         "stop": "Nothing is lost: the party is made again on the next run. *There are not three Pokémon left*: scan your "
-                "Pokémon again (*Your Pokémon and teams*). A picture in the log shows the screen "
+                "Pokémon again (*Your Pokémon and teams*). *Is pale in the list*: give that Pokémon a Revive in the game. A picture in the log shows the screen "
                 "that was not as expected; you can also make the party by hand on the PARTY tab and name it "
                 "AIPlaysAll.",
     },
@@ -155,11 +158,16 @@ POINTS = [
                 "Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not "
                 "fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the "
                 "bag has room. The same with *Your Pokémon storage is full*: the bot does not try again in this run while the "
-                "storage is full. Without such a reward it fights with a full storage too.",
+                "storage is full. Without such a reward it fights with a full storage too. In a fight the bot changes its Pokémon by "
+                "itself: at the start when its first one loses to theirs, later when the duel goes wrong, each time only when "
+                "another one of its own does clearly better, and when one faints. It waits until the game allows it (not during the "
+                "countdown 3, 2, 1, and only some time after the last change), looks at the name box to see who is there, and taps again "
+                "when the first tap did not count.",
         "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ",
                 "battle: the list with '", "battle: taking ", "battle: putting back ", "battle: it stays in the party: ", "battle: battle ",
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
-                "battle: the reward of the last set waits for room in the Pokémon storage", "battle: could not get back to the map - restarting the game"],
+                "battle: the reward of the last set waits for room in the Pokémon storage", "battle: could not get back to the map - restarting the game",
+                "battle: switching ", " is not on the field - the tap on its tile did not count, tapping again", " did not come in after "],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
                      "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full", "g_battle_storage_full",
                      "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_swap", "g_battle_wait", "g_battle_bars",
@@ -261,7 +269,10 @@ POINTS = [
                 "Before a leader the game asks *Use your Rocket Radar?*: that gets YES, and when the question stays it "
                 "is closed and the battle is given up. "
                 "Afterwards the Shadow Pokémon is caught by the normal play. A lost fight is closed with DONE, never "
-                "REMATCH, and that stop is left alone for 30 minutes. A party that the game does not take "
+                "REMATCH, and that stop is left alone for 30 minutes. With *give the Pokémon of my party a Max Revive* on "
+                "(experimental), the bot opens the bag at the next look at the map, taps Max Revive (or Revive, when there "
+                "is no Max Revive) and then the ones that fought, by their CP, and goes back to the map. REVIVE ALL is never "
+                "tapped, and when more in the list have that CP than fought with it, none of those gets one. A party that the game does not take "
                 "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
                 "30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, "
                 "and left alone for 30 minutes when the game says so instead of opening it. When the game says so at "
@@ -271,10 +282,11 @@ POINTS = [
                 "rocket: no better party against ", "rocket: 'Use your Rocket Radar?'", "rocket: USE THIS PARTY",
                 "rocket: the fight has started",
                 "rocket: fight ended after ", "rocket: the fight was lost", "rocket: back on the map",
+                "revive: looking in the bag for a ", "revive: no Revive and no Max Revive in the bag",
                 "rocket: the party was not taken",
                 "no battles with Team GO Rocket for ", "Team Rocket - not battling"],
-        "pictures": ["g_rocket", "g_rocket_sN", "g_rocket_list"],
-        "funcs": ["rocket_battle", "choose_party", "rocket_fight"],
+        "pictures": ["g_rocket", "g_rocket_sN", "g_rocket_list", "g_revive_bag", "g_revive_list", "g_revive_unread", "g_revive_tap"],
+        "funcs": ["rocket_battle", "choose_party", "rocket_fight", "revive_fainted"],
         "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "
                 "is left alone for 30 minutes.",
     },
@@ -286,7 +298,9 @@ POINTS = [
                 "is far away, close to the horizon, is not tapped either: it does not open from there. Low in front of "
                 "your trainer a tap hardly ever opens anything: the camera is turned first. A "
                 "screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen "
-                "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.",
+                "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes, or for 30 when nothing "
+                "opened there before either. A Pokémon that is clearly in view there is still tapped when what was tapped "
+                "before was not clear: the camera turns, so it is another place on the map.",
         "log": ["Pokémon on map (", "gone at second look", "the screen after the tap is not known yet",
                 "no encounter after tapping"],
         "pictures": ["g_pokemon_kaart", "g_look1", "g_look2", "g_pokemon_na_tik"],

@@ -13,6 +13,7 @@
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
 #ifdef QT_CORE_LIB
 #include "AIPlaysAll/AIPlaysAll_Firmware.h"
+#include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #endif
@@ -70,6 +71,11 @@ static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logge
         return descriptor;
     }
     if (!static_cast<const SerialPABotBase::SerialPABotBase2_Descriptor&>(*descriptor).name().empty()){
+        return descriptor;
+    }
+    if (AIPlaysAll::keep_off_devices()){
+        //  The setup page's board is connected to a console of the user.
+        AIPlaysAll::log_kept_off("the controller of the setup page");
         return descriptor;
     }
     std::shared_ptr<ControllerDescriptor> cached = option.get_descriptor_from_cache(ControllerInterface::SerialPABotBase2);

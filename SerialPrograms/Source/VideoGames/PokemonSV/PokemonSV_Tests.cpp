@@ -39,8 +39,11 @@
 #include "Programs/AutoStory/PokemonSV_AutoStory.h"
 #include "Programs/AutoStory/PokemonSV_AutoStoryNewGame.h"
 #include "Programs/AutoStory/PokemonSV_AutoStoryRun.h"
+#include "Programs/AutoStory/PokemonSV_PaldeaMap.h"
+#include "Programs/AutoStory/PokemonSV_StoryCatch.h"
 #include "Programs/AutoStory/PokemonSV_StoryLead.h"
 #include "Programs/AutoStory/PokemonSV_StoryMoves.h"
+#include "Programs/AutoStory/PokemonSV_AutoStory_Segment_10.h"
 #include "Programs/AutoStory/PokemonSV_StoryTeam.h"
 #include "Programs/AutoStory/PokemonSV_StoryTraining.h"
 #include "Programs/AutoStory/PokemonSV_MenuOptionPath.h"
@@ -50,6 +53,7 @@
 #include "Programs/Farming/PokemonSV_BBQTests.h"
 #include "Programs/Farming/PokemonSV_BlueberryQuestPlan.h"
 #include "Programs/Eggs/PokemonSV_EggAutonomous.h"
+#include "Programs/FormHunting/PokemonSV_RememberMove.h"
 #include "Programs/FormHunting/PokemonSV_ThreeSegmentDudunsparceFinder.h"
 #include "Programs/General/PokemonSV_AttackCheck.h"
 #include "Programs/General/PokemonSV_MarkWalker.h"
@@ -72,6 +76,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxInfoReader(database);
     add_tests_BoxSortPlan(database);
     add_tests_CandyRoutines(database);
+    add_tests_RememberMove(database);
     add_tests_ThreeSegmentDudunsparceFinder(database);
     add_tests_DialogArrowDetector(database);
     add_tests_DialogDetector(database);
@@ -113,8 +118,11 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AutoStoryNewGame(database);
     add_tests_AutoStoryStart(database);
     add_tests_AutoStoryRun(database);
+    add_tests_PaldeaMap(database);
+    add_tests_StoryCatch(database);
     add_tests_StoryLead(database);
     add_tests_StoryMoves(database);
+    add_tests_AutoStory_Segment_10(database);
     add_tests_StoryTeam(database);
     add_tests_StoryTraining(database);
     add_tests_WalkByMap(database);

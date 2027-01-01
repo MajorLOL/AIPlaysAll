@@ -223,27 +223,39 @@ std::string story_battle_name(StoryBattle battle){
     return battle_row(battle).name;
 }
 
+uint8_t StoryMove::learned_at(int level) const{
+    return levels[level < 16 ? 0 : level < 36 ? 1 : 2];
+}
+bool StoryMove::can_be_known(int level) const{
+    const uint8_t learned = learned_at(level);
+    return learned != 0 && learned <= level;
+}
+
 const std::array<std::vector<StoryMove>, 4>& story_move_set(StoryLead lead){
     //  Only moves that are learned by level: they need no TM. U-turn is left out: it takes the
     //  lead out of the battle.
+    //  The levels are from Pokemon Showdown (data/learnsets.ts, generation 9).
     static const std::array<std::vector<StoryMove>, 4> GARDEVOIR{};
     static const std::array<std::vector<StoryMove>, 4> SKELEDIRGE{{
-        {{"torch-song", 36, 140}, {"flamethrower", 32, 135}, {"incinerate", 17, 90}, {"ember", 1, 60}},
-        {{"shadow-ball", 38, 120}, {"bite", 15, 45}, {"lick", 7, 30}},
-        {{"hyper-voice", 42, 90}, {"round", 10, 60}, {"snarl", 24, 50}, {"tackle", 1, 40}},
-        {{"flamethrower", 32, 135}, {"incinerate", 17, 90}, {"ember", 1, 60}},
+        {{"torch-song", {0, 0, 36}, 140}, {"flamethrower", {28, 32, 32}, 135}, {"incinerate", {15, 17, 17}, 90}, {"ember", {1, 1, 1}, 60}},
+        {{"shadow-ball", {0, 0, 38}, 120}, {"bite", {12, 12, 15}, 45}, {"lick", {0, 7, 7}, 30}},
+        {{"hyper-voice", {32, 38, 42}, 90}, {"round", {7, 10, 10}, 60}, {"snarl", {21, 24, 24}, 50}, {"tackle", {1, 1, 1}, 40}},
+        {{"flamethrower", {28, 32, 32}, 135}, {"incinerate", {15, 17, 17}, 90}, {"ember", {1, 1, 1}, 60}},
     }};
     static const std::array<std::vector<StoryMove>, 4> MEOWSCARADA{{
-        {{"flower-trick", 36, 157}, {"seed-bomb", 20, 120}, {"magical-leaf", 13, 70}, {"leafage", 1, 60}},
-        {{"night-slash", 38, 110}, {"knock-off", 52, 100}, {"bite", 7, 65}},
-        {{"play-rough", 47, 85}, {"slash", 33, 75}, {"quick-attack", 15, 40}, {"scratch", 1, 40}},
-        {{"seed-bomb", 20, 120}, {"magical-leaf", 13, 70}, {"leafage", 1, 60}},
+        {{"flower-trick", {0, 0, 36}, 157}, {"seed-bomb", {17, 20, 20}, 120}, {"magical-leaf", {13, 13, 13}, 70}, {"leafage", {1, 1, 1}, 60}},
+        {{"night-slash", {0, 0, 38}, 110}, {"knock-off", {0, 0, 52}, 100}, {"bite", {7, 7, 7}, 65}},
+        {{"play-rough", {36, 42, 47}, 85}, {"slash", {28, 33, 33}, 75}, {"quick-attack", {15, 15, 15}, 40}, {"scratch", {1, 1, 1}, 40}},
+        {{"seed-bomb", {17, 20, 20}, 120}, {"magical-leaf", {13, 13, 13}, 70}, {"leafage", {1, 1, 1}, 60}},
     }};
     static const std::array<std::vector<StoryMove>, 4> QUAQUAVAL{{
-        {{"aqua-step", 36, 130}, {"liquidation", 47, 127}, {"aqua-cutter", 23, 105}, {"water-pulse", 17, 70}, {"aqua-jet", 13, 60}, {"water-gun", 1, 50}},
-        {{"close-combat", 58, 160}, {"low-sweep", 19, 97}, {"double-hit", 17, 60}, {"pound", 1, 40}},
-        {{"acrobatics", 43, 100}, {"air-slash", 27, 60}, {"wing-attack", 10, 60}},
-        {{"liquidation", 47, 127}, {"aqua-cutter", 23, 105}, {"aqua-jet", 13, 60}, {"water-gun", 1, 50}},
+        {
+            {"aqua-step", {0, 0, 36}, 130}, {"liquidation", {35, 43, 47}, 127}, {"aqua-cutter", {21, 23, 21}, 105},
+            {"water-pulse", {0, 17, 17}, 70}, {"aqua-jet", {13, 13, 13}, 60}, {"water-gun", {1, 1, 1}, 50},
+        },
+        {{"close-combat", {0, 0, 58}, 160}, {"low-sweep", {0, 19, 17}, 97}, {"double-hit", {17, 1, 1}, 60}, {"pound", {1, 1, 1}, 40}},
+        {{"acrobatics", {31, 38, 43}, 100}, {"air-slash", {24, 27, 27}, 60}, {"wing-attack", {10, 10, 10}, 60}},
+        {{"liquidation", {35, 43, 47}, 127}, {"aqua-cutter", {21, 23, 21}, 105}, {"aqua-jet", {13, 13, 13}, 60}, {"water-gun", {1, 1, 1}, 50}},
     }};
     switch (lead){
     case StoryLead::GARDEVOIR:
@@ -812,6 +824,7 @@ void run_starter_battle(
         NormalBattleMenuWatcher battle_menu(COLOR_BLUE);
         MoveSelectWatcher       move_select(COLOR_YELLOW);
         SwapMenuWatcher         fainted(COLOR_PURPLE);
+        NextPokemonOrRunWatcher next_or_run(COLOR_PURPLE);
         OverworldWatcher        overworld(stream.logger(), COLOR_CYAN);
         AdvanceDialogWatcher    dialog(COLOR_RED);
         DialogArrowWatcher      dialog_arrow(COLOR_RED, stream.overlay(), {0.850, 0.820, 0.020, 0.050}, 0.8365, 0.846);
@@ -834,6 +847,7 @@ void run_starter_battle(
         add_optional(CallbackEnum::NEXT_POKEMON,        next_pokemon,       row.kind != BattleKind::DOUBLE);
         add_optional(CallbackEnum::BATTLE_BAG,          bag,                row.kind == BattleKind::WILD);
         add_optional(CallbackEnum::SELECT_MOVE_TARGET,  select_move_target, row.kind == BattleKind::DOUBLE);
+        add_optional(CallbackEnum::NEXT_POKEMON_OR_RUN, next_or_run,        row.kind == BattleKind::WILD);
 
         context.wait_for_all_requests();
         const int ret = wait_until(stream, context, TIMEOUT, callbacks);
@@ -923,6 +937,12 @@ void run_starter_battle(
             battle.new_opponent();
             pbf_mash_button(context, BUTTON_B, 800ms);
             break;
+        case CallbackEnum::NEXT_POKEMON_OR_RUN:
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "run_story_battle(): Lead pokemon fainted.",
+                stream
+            );
         case CallbackEnum::SWAP_MENU:
             if (two_of_yours(row.battle) && sent_out < 20){
                 //  Mostly the second one, and the first one can still win. If it was the first one,
@@ -1135,7 +1155,7 @@ std::vector<std::string> wanted_moves(
     for (const std::vector<StoryMove>& slot : story_move_set(lead)){
         for (const StoryMove& move : slot){
             const bool has_it = slot_of(known, move.slug) >= 0;
-            const bool can_learn = (level == 0 || move.level <= level) && !not_in_list.contains(move.slug);
+            const bool can_learn = (level == 0 || move.can_be_known(level)) && !not_in_list.contains(move.slug);
             if ((has_it || can_learn) && std::find(wanted.begin(), wanted.end(), move.slug) == wanted.end()){
                 wanted.emplace_back(move.slug);
                 break;
@@ -1149,7 +1169,8 @@ std::vector<std::string> wanted_moves(
 
 LeadMoves prepare_lead_moves(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    const StoryTeam& team, uint8_t level
+    const StoryTeam& team, uint8_t level,
+    bool remember_moves
 ){
     LeadMoves ret;
     if (team.lead == StoryLead::GARDEVOIR){
@@ -1167,7 +1188,7 @@ LeadMoves prepare_lead_moves(
     std::set<std::string> not_in_list;
     std::vector<std::string> wanted;
     bool has_four = false;
-    for (int attempt = 0; attempt < 8; attempt++){
+    for (int attempt = 0; remember_moves && attempt < 8; attempt++){
         wanted = wanted_moves(team.lead, level, ret.moves, not_in_list);
         const auto missing = std::find_if(
             wanted.begin(), wanted.end(),
@@ -1259,8 +1280,16 @@ public:
         }
         for (const StoryLead lead : LEADS){
             for (const std::vector<StoryMove>& slot : story_move_set(lead)){
-                if (lead != StoryLead::GARDEVOIR && (slot.empty() || slot.back().level > 19)){
+                if (lead == StoryLead::GARDEVOIR){
+                    continue;
+                }
+                if (slot.empty() || !slot.back().can_be_known(19)){
                     return slot.empty() ? "A slot has no moves." : "Nothing at a low level: " + slot.back().slug;
+                }
+                for (const StoryMove& move : slot){
+                    if (!move.can_be_known(100)){
+                        return "The last form never learns " + move.slug + ".";
+                    }
                 }
             }
         }
@@ -1359,6 +1388,19 @@ public:
         TEST_RESULT_EQUAL_STR(
             wanted(20, {"ember", "leer", "yawn", "bite"}, EVERYTHING),
             std::string("incinerate bite round ember ")
+        );
+        //  Fuecoco never learns Lick, only what it evolves to does.
+        TEST_RESULT_EQUAL_STR(
+            wanted(10, {"ember", "leer", "tackle", "round"}, EVERYTHING),
+            std::string("ember round ")
+        );
+        TEST_RESULT_EQUAL_STR(
+            wanted(12, {"ember", "leer", "tackle", "round"}, EVERYTHING),
+            std::string("ember bite round ")
+        );
+        TEST_RESULT_EQUAL_STR(
+            wanted(17, {"ember", "leer", "tackle", "round"}, {"bite"}),
+            std::string("incinerate lick round ember ")
         );
         TEST_RESULT_EQUAL_STR(
             wanted(0, {"ember", "leer", "yawn", "bite"}, {"torch-song", "flamethrower", "shadow-ball"}),

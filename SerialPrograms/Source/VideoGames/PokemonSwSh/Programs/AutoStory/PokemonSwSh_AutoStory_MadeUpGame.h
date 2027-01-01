@@ -103,6 +103,16 @@ public:
     std::optional<size_t> empty_move;
     //  Whether the cursor in the list of moves can be read.
     bool reads_moves = true;
+    //  What shows after the last move of a battle: the empty bar of the one who
+    //  lost it, and the texts that say so. Or nothing of it.
+    bool loses = false;
+    bool shows_bars = true;
+    bool shows_texts = false;
+    size_t end_boxes = 2;
+    //  After a battle that was fought, once the player can walk.
+    std::function<void(bool lost)> battle_over;
+    //  What the player has to do next. Empty: the X menu does not say it.
+    std::string goal;
     //  What A does in front of the player.
     std::function<void()> talk;
 
@@ -145,6 +155,9 @@ public:
     ) override;
     virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) override;
     virtual std::optional<size_t> read_move_slot() override;
+    virtual BattleView read_battle() override;
+    virtual std::string read_text_box() override;
+    virtual StoryGoal read_goal() override;
     virtual std::optional<StoryAreaBanner> read_area_banner() override;
     virtual WallClock now() override{
         return WallClock::min() + m_now;
@@ -174,6 +187,8 @@ private:
     Milliseconds m_now = Milliseconds(0);
     Milliseconds m_shown_at = Milliseconds(0);
     bool m_back_to_moves = false;
+    //  The last move of a battle was made, and its texts show.
+    bool m_battle_ends = false;
     //  The area that the player is in, and since when.
     std::string m_area;
     Milliseconds m_area_since = Milliseconds(0);

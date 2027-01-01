@@ -109,7 +109,7 @@ QRect content_area(int width, int height, const std::function<bool(int x, int y)
         left++;
     }
     if (left >= width){
-        return all;     //  all black
+        return QRect();     //  all black
     }
     int right = width - 1;
     while (right > left && column_dark(right)){
@@ -127,49 +127,57 @@ QRect content_area(int width, int height, const std::function<bool(int x, int y)
     top &= ~1;
     const int w = (right + 1 - left) & ~1;
     const int h = (bottom + 1 - top) & ~1;
-    //  Too small for the game: a dark screen with a bit of text.
-    if (w < width / 4 || h < height / 4){
-        return all;
-    }
     return QRect(left, top, w, h);
 }
 
 QRect ContentCrop::update(int width, int height, const QRect& found){
     const QSize size(width, height);
+    const QRect all(0, 0, width, height);
     if (size != m_size){
         m_size = size;
-        m_used = QRect(0, 0, width, height);
+        m_used = all;
+        m_game = QRect();
         m_seen = QRect();
         m_count = 0;
     }
-    const QRect all(0, 0, width, height);
-    const QRect area = found.intersected(all);
-    if (area.isEmpty()){
-        return m_used;
-    }
-    if (!m_used.contains(area)){
-        //  More than the cut shows: at once.
-        m_used = m_used.united(area);
-        m_count = 0;
-        return m_used;
-    }
-    if (area == m_used){
-        m_count = 0;
-        return m_used;
-    }
     const int slack = std::max(4, std::min(width, height) / 100);
-    const bool same = m_count > 0
-        && std::abs(area.left() - m_seen.left()) <= slack && std::abs(area.top() - m_seen.top()) <= slack
-        && std::abs(area.right() - m_seen.right()) <= slack && std::abs(area.bottom() - m_seen.bottom()) <= slack;
-    if (same){
-        m_count++;
-        m_seen = m_seen.united(area);
-    }else{
-        m_seen = area;
-        m_count = 1;
+    const auto near_to = [slack](const QRect& a, const QRect& b){
+        return std::abs(a.left() - b.left()) <= slack && std::abs(a.top() - b.top()) <= slack
+            && std::abs(a.right() - b.right()) <= slack && std::abs(a.bottom() - b.bottom()) <= slack;
+    };
+    const QRect area = found.intersected(all);
+    //  A black picture, or a bit of text on one, does not show where the
+    //  edges of the game are: the cut stays as it is.
+    const bool too_small = area.width() < width / 4 || area.height() < height / 4;
+    if (area.isEmpty() || (too_small && m_used.contains(area))){
+        return m_used;
     }
-    if (m_count >= 3){
+    const bool same = m_count > 0 && near_to(area, m_seen);
+    m_count = same ? m_count + 1 : 1;
+    m_seen = same ? m_seen.united(area) : area;
+    //  More than the cut shows: at once.
+    m_used = m_used.united(area);
+    if (near_to(m_seen, m_used)){
+        if (m_count >= STAYS && near_to(m_used, all)){
+            //  The whole picture for a while (the HOME menu): the next game
+            //  may be another one, with other edges.
+            m_game = QRect();
+        }else if (m_count >= STAYS){
+            m_game = m_used;
+        }
+        if (m_count >= SLOW){
+            m_used = m_seen;
+        }
+        return m_used;
+    }
+    //  Less than the cut shows. Part of the game that was cut out before is
+    //  black (a dark cave), or a film scene has bars above and below: not the
+    //  edges of the game, unless it stays so.
+    const bool part_of_game = !m_game.isEmpty() && !near_to(area, m_game) && m_game.contains(area);
+    const bool film = area.left() <= slack && area.right() >= width - 1 - slack;
+    if (m_count >= (part_of_game || film ? SLOW : QUICK)){
         m_used = m_seen;
+        m_game = m_seen;
         m_count = 0;
     }
     return m_used;
@@ -1695,19 +1703,50 @@ int run_scene_self_check(QString& log){
             return !game.contains(x, y);
         };
         check(content_area(1280, 720, dark) == game, "the black edges are found");
-        check(content_area(1280, 720, [](int, int){ return true; }) == QRect(0, 0, 1280, 720), "all black: all of it");
-        check(content_area(1280, 720, [](int x, int y){ return !(x > 600 && x < 700 && y > 300 && y < 400); }) == QRect(0, 0, 1280, 720),
-            "a bit of text on black is not the game");
-        check(content_area(1280, 720, [](int, int){ return false; }) == QRect(0, 0, 1280, 720), "no edges: all of it");
+        const QRect all(0, 0, 1280, 720);
+        const QRect black = content_area(1280, 720, [](int, int){ return true; });
+        const QRect text = content_area(1280, 720, [](int x, int y){ return !(x > 600 && x < 700 && y > 300 && y < 400); });
+        check(black.isEmpty(), "all black: nothing is found");
+        check(!text.isEmpty() && game.contains(text) && text.width() <= 100, "a bit of text on black is found as small as it is");
+        check(content_area(1280, 720, [](int, int){ return false; }) == all, "no edges: all of it");
 
+        //  "times" checks with the same picture; the cut after them.
+        const auto look = [](ContentCrop& crop, const QRect& found, int times){
+            QRect cut;
+            for (int c = 0; c < times; c++){
+                cut = crop.update(1280, 720, found);
+            }
+            return cut;
+        };
         ContentCrop crop;
-        check(crop.update(1280, 720, game) == QRect(0, 0, 1280, 720), "a smaller cut not at once");
-        crop.update(1280, 720, game);
-        check(crop.update(1280, 720, game) == game, "a smaller cut after three times");
-        check(crop.update(1280, 720, QRect(0, 0, 1280, 720)) == QRect(0, 0, 1280, 720), "a bigger one at once");
-        crop.update(1280, 720, game);
-        crop.update(1280, 720, QRect(300, 200, 400, 300));
-        check(crop.update(1280, 720, game) == QRect(0, 0, 1280, 720), "a cut that changes is not taken");
+        check(look(crop, black, 5) == all && look(crop, text, 5) == all, "a dark screen at the start: all of it");
+        check(look(crop, game, 2) == all, "a smaller cut not at once");
+        check(look(crop, game, 1) == game, "a smaller cut after three times");
+        //  A door or a battle: black, a circle that opens, the game again
+        //  (29 December 2026: the game became small at each of them, and
+        //  large again three seconds later).
+        bool steady = look(crop, black, 1) == game;
+        steady &= look(crop, QRect(500, 220, 280, 280), 1) == game;
+        steady &= look(crop, QRect(340, 60, 600, 600), 1) == game;
+        steady &= look(crop, game, 1) == game && look(crop, black, 200) == game && look(crop, text, 200) == game;
+        check(steady, "a black screen, and one that opens from black, leave the cut as it is");
+        const QRect cave(400, 120, 480, 480);
+        check(look(crop, cave, 30) == game && look(crop, game, 1) == game, "a dark cave leaves the cut as it is");
+        const QRect message(0, 0, 1120, 680);
+        check(look(crop, message, 1) == message, "a message of the console next to the game is shown at once");
+        check(look(crop, message, 4) == message && look(crop, game, 2) == message && look(crop, game, 1) == game,
+            "and three checks after it the game is large again");
+        check(look(crop, all, 1) == all && look(crop, all, 20) == all, "the menu of the console is shown at once");
+        const QRect smaller(320, 120, 640, 480);
+        check(look(crop, smaller, 3) == smaller, "another game after it gets its own cut");
+        check(look(crop, QRect(330, 130, 600, 400), 59) == smaller && look(crop, QRect(330, 130, 600, 400), 1) == QRect(330, 130, 600, 400),
+            "what stays smaller for a minute is taken after all");
+        crop.reset();
+        check(look(crop, QRect(0, 90, 1280, 540), 30) == all, "the bars of a film scene are not the edges of the game");
+        crop.reset();
+        look(crop, game, 1);
+        look(crop, QRect(300, 200, 400, 300), 1);
+        check(look(crop, game, 1) == all, "a cut that changes is not taken");
     }
 
     //  Laying layers on NV12.
@@ -1786,7 +1825,7 @@ int run_scene_self_check(QString& log){
     {
         Twitch::StreamStatus status;
         status.phase = Twitch::Phase::VOTING;
-        status.game = "Pokemon FireRed: AutoStory";
+        status.game = "Pokemon FireRed: Auto Story";
         status.remaining_ms = 42000;
         Twitch::Choice a;
         a.idea = "catch a Pikachu";
@@ -1811,7 +1850,7 @@ int run_scene_self_check(QString& log){
         StoryProgress progress;
         check(qAlpha(draw_progress(progress, QSize(300, 400), 1.0).pixel(30, 20)) == 0, "no story: the progress card is empty");
         progress.running = true;
-        progress.game = "Pokemon FireRed: AutoStory";
+        progress.game = "Pokemon FireRed: Auto Story";
         progress.chapter = 8;
         progress.part = "Grind for Giovanni";
         progress.part_number = 80;
@@ -1837,7 +1876,7 @@ int run_scene_self_check(QString& log){
         //  With the chat: the story (and its badges) under the chat's card.
         Twitch::StreamStatus status;
         status.phase = Twitch::Phase::AUTO_PLAY;
-        status.game = "Pokemon FireRed: AutoStory";
+        status.game = "Pokemon FireRed: Auto Story";
         int top = 0;
         const QImage chat_card = draw_overlay(status, QSize(300, 400), 1.0, &top);
         check(top > 0 && top < 400 && qAlpha(chat_card.pixel(150, top + 20)) == 0, "the chat's card says how high it is");
@@ -1900,14 +1939,14 @@ int run_scene_self_check(QString& log){
         StoryProgress last;
         const QImage soon = draw_pause_card(run, last, now - 60000, now, true, QSize(300, 600), 1.0);
         check(qAlpha(soon.pixel(30, 20)) == 255, "starting soon: a card");
-        run.title = "Pokemon FRLG: AutoStory";
+        run.title = "Pokemon FRLG: Auto Story";
         run.started_when = now - 3600000;
         run.ended_when = now - 120000;
         run.end = ProgramRunEnd::FAILED;
         run.reason = "Player does not move.";
         const QImage paused = draw_pause_card(run, last, now - 7200000, now, true, QSize(300, 600), 1.0);
         check(qAlpha(paused.pixel(30, 20)) == 255, "paused: a card");
-        last.game = "Pokemon FireRed: AutoStory";
+        last.game = "Pokemon FireRed: Auto Story";
         last.part = "Defeat Brock (Boulder Badge)";
         last.part_number = 5;
         last.part_count = 10;

@@ -30,6 +30,8 @@ const double TILE_HALF = 0.055;                             //  half a tile
 const double TILE_Y[2] = {0.030, 0.150};                    //  the tile and the name that is under it, under the row of the CP
 const double NAME_Y[2] = {0.136, 0.150};                    //  the name alone
 const double TAP_Y = 0.075;                                 //  the middle of the tile
+const double TILE_BELOW = 0.05;                             //  in the list of the Pokémon: where a tile is tapped, under the middle of its CP ...
+const double CP_HALF = 0.018;                               //  ... and half the height of the row of that CP
 const int DARK = 130;                                       //  letters and a Pokémon that takes part have pixels darker than this ...
 const double DARK_SHARE = 0.003;                            //  ... and a faded one has none
 
@@ -169,19 +171,36 @@ bool same_name(const QString& a, const QString& b){
 //  narrow screen (picker_tiles() scales them), and its sides.
 const double FIRST_Y[2] = {0.082, 0.185};
 const double FIRST_X[2] = {0.06, 0.30};
+const double FIRST_CP_Y[2] = {0.084, 0.108};                //  its CP alone
+cv::Mat first_tile(const cv::Mat& list, int search_y, const double (&y)[2]){
+    const double search = (double)search_y / list.rows;
+    const double scale = std::max(search / Nav::PICKER_SEARCH[1], 1.0);
+    return part(list, search + y[0] * scale, search + y[1] * scale, FIRST_X[0], FIRST_X[1]);
+}
 bool nothing_there(const cv::Mat& list, int search_y){
     if (!usable(list)){
         return false;
     }
-    const double search = (double)search_y / list.rows;
-    const double scale = std::max(search / Nav::PICKER_SEARCH[1], 1.0);
-    const cv::Mat box = part(list, search + FIRST_Y[0] * scale, search + FIRST_Y[1] * scale, FIRST_X[0], FIRST_X[1]);
+    const cv::Mat box = first_tile(list, search_y, FIRST_Y);
     if (box.empty()){
         return false;
     }
     cv::Mat gray;
     cv::cvtColor(box, gray, cv::COLOR_BGR2GRAY);
     return cv::mean(gray)[0] > 200 && cv::countNonZero(gray < DARK) == 0;
+}
+
+//  The letters of a pale CP are 163 to 190 bright on 252 (the dark ones are 99): a part of the list with letters like that, and none that are dark.
+const int LIGHT = 225;                                      //  letters are darker than this, dark or pale
+const double LIGHT_SHARE = 0.02;
+bool pale_letters(const cv::Mat& box, double gain){
+    if (box.empty()){
+        return false;
+    }
+    cv::Mat gray;
+    cv::cvtColor(box, gray, cv::COLOR_BGR2GRAY);
+    const double all = (double)gray.total();
+    return cv::countNonZero(gray < DARK / gain) < DARK_SHARE * all && cv::countNonZero(gray < LIGHT / gain) >= LIGHT_SHARE * all;
 }
 
 //  The search for another Pokémon in the list.
@@ -227,6 +246,30 @@ QString not_sure(const cv::Mat& list, const std::vector<Nav::Lines>& looks, cons
         return *count == 0 ? QString() : QString("it says that it shows %1").arg(*count);
     }
     return nothing_there(list, search_y) ? QString() : QString("there is something in it that is not read");
+}
+
+bool is_pale(const cv::Mat& list, const Nav::Spot& at){
+    if (!usable(list)){
+        return false;
+    }
+    const double x = (double)at.first / list.cols;
+    const double y = (double)at.second / list.rows - TILE_BELOW;
+    return pale_letters(part(list, y - CP_HALF, y + CP_HALF, x - TILE_HALF, x + TILE_HALF), whiten(list));
+}
+
+bool pale_alone(const cv::Mat& list, const std::vector<Nav::Lines>& looks, const QString& name, int cp, int search_y){
+    if (!usable(list)){
+        return false;
+    }
+    bool typed = false;
+    std::optional<int> count;
+    for (const Nav::Lines& lines : looks){
+        typed = typed || shows_search(lines, name, cp, list.rows, search_y);
+        if (const std::optional<int> read = shown_count(lines, list.cols, list.rows, search_y)){
+            count = std::max(count.value_or(0), *read);
+        }
+    }
+    return typed && count == 1 && pale_letters(first_tile(list, search_y, FIRST_CP_Y), whiten(list));
 }
 
 const Nav::Word* search_word(const Nav::Lines& lines){
@@ -380,7 +423,7 @@ std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h, int search
             }
             Tile tile;
             tile.cp = m.captured(1).toInt();
-            tile.at = {(int)std::min((double)word.x, 0.85 * w), (int)(word.y + 0.05 * h)};
+            tile.at = {(int)std::min((double)word.x, 0.85 * w), (int)(word.y + TILE_BELOW * h)};
             for (const Nav::Line& below : lines){               //  the name: the longest word under the number, in its column
                 for (const Nav::Word& name : below.words){
                     const QString letters = QString(name.text).remove(not_letter);

@@ -41,6 +41,7 @@
 #include "VideoGames/ZeldaTotK/ZeldaTotK_Panels.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonGo.h"
+#include "AIPlaysAll/AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll/AIPlaysAll_ProgramList.h"
 #include "AIPlaysAll/AIPlaysAll_WiiU.h"
 #include "AIPlaysAll/AIPlaysAll_Vita.h"
@@ -669,7 +670,7 @@ void ProgramSelect::load_persistent_panel(){
     change_list(iter->second);
     str = PERSISTENT_SETTINGS().panels.get_string(PanelListWidget::JSON_PROGRAM_PANEL);
     if (str != nullptr){
-        m_active_list->set_panel(*str);
+        m_active_list->set_panel(AIPlaysAll::program_name_now(*str));
     }
 }
 
@@ -713,7 +714,7 @@ void ProgramSelect::persistent_panel(std::string& game, std::string& program) co
     game = *str;
     str = PERSISTENT_SETTINGS().panels.get_string(PanelListWidget::JSON_PROGRAM_PANEL);
     if (str != nullptr){
-        program = *str;
+        program = AIPlaysAll::program_name_now(*str);
     }
 }
 
@@ -755,7 +756,7 @@ void ProgramSelect::open_program(int game, const std::string& program){
         return;
     }
     change_list(game);
-    m_active_list->set_panel(program);
+    m_active_list->set_panel(AIPlaysAll::program_name_now(program));
 }
 bool ProgramSelect::open_program(const std::string& game, const std::string& program){
     auto iter = m_tab_map.find(game);

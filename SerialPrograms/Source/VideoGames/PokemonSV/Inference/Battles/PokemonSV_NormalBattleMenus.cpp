@@ -355,6 +355,20 @@ bool SwapMenuDetector::move_to_slot(VideoStream& stream, ProControllerContext& c
     }
 }
 
+NextPokemonOrRunDetector::NextPokemonOrRunDetector(Color color)
+    : m_arrow(color, GradientArrowType::RIGHT, {0.262, 0.330, 0.045, 0.150})
+    , m_below(0.300, 0.4865, 0.150, 0.0065)
+{}
+void NextPokemonOrRunDetector::make_overlays(VideoOverlaySet& items) const{
+    m_arrow.make_overlays(items);
+    items.add(COLOR_WHITE, m_below);
+}
+bool NextPokemonOrRunDetector::detect(const ImageViewRGB32& screen){
+    //  The white edge below the last line.
+    return is_white(extract_box_reference(screen, m_below), 600, 20) && m_arrow.detect(screen);
+}
+
+
 WipeoutDetector::WipeoutDetector(Color color)
     : m_blackscreen(COLOR_RED, {0.1, 0.1, 0.8, 0.6})
     , m_dialog(color, true, DialogType::DIALOG_WHITE)

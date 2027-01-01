@@ -150,8 +150,14 @@ private:
                 m_stuck--;
             }else if (*grant != KeySender::RUN_ON_GRANT){
                 m_frame = std::max(m_frame, *grant);
+                m_paced |= *grant != 0;
             }
             return std::format("OK {}\n", m_frame);
+        }
+        //  (Not of the protocol either: has the pacer granted since the last
+        //  LOAD or RESET?)
+        if (line == "PACED"){
+            return m_paced ? "OK 1\n" : "OK 0\n";
         }
         //  (Not of the protocol: the emulator does not get to run for so many
         //  GRANTs, on a computer that is too busy.)
@@ -160,6 +166,7 @@ private:
             return "OK\n";
         }
         if (line.starts_with("LOAD ")){
+            m_paced = false;
             std::optional<uint64_t> loaded = number_after(line, "LOAD ");
             if (!loaded){
                 return "ERR load failed\n";
@@ -168,6 +175,7 @@ private:
             return std::format("OK {}\n", m_frame);
         }
         if (line == "RESET"){
+            m_paced = false;
             m_frame = RESET_FRAME;
             return "OK\n";
         }
@@ -189,6 +197,8 @@ private:
     std::vector<std::string> m_commands;
     uint64_t m_frame = BRIDGE_FRAME;
     uint64_t m_stuck = 0;
+    //  A test without a LOAD or RESET has nothing to wait for.
+    bool m_paced = true;
 };
 
 //  The registry: which connection a lookup finds after publications start
@@ -874,6 +884,21 @@ void run_reanchor_actions(
     later.wait_and_ignore_exceptions();
 }
 
+//  The pacer grants on a thread of its own, and nothing while keys are sent.
+//  When its first turn falls in such a moment, a computer that is busy with
+//  other tests can keep it waiting for the next one for longer than a short
+//  case takes (a build of 29 December 2026: no GRANT in 0.13 s, and the test
+//  failed). So the case ends when the first GRANT is there; one that never
+//  comes still fails it.
+void wait_for_the_pacer(Connection& connection){
+    const WallClock give_up = current_time() + std::chrono::seconds(5);
+    try{
+        while (connection.command("PACED") != "OK 1" && current_time() < give_up){
+            std::this_thread::sleep_for(milliseconds(5));
+        }
+    }catch (ConnectionException&){}
+}
+
 //  Checks the frames of every KEYS and pacer GRANT against the timeline
 //  they belong to, and keeps the other commands and the KEYS masks in
 //  order (see ReanchorExpectation).
@@ -960,15 +985,17 @@ public:
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
         WallClock start = current_time();
+        milliseconds run_time{};
         std::vector<std::string> results;
         std::optional<std::vector<std::string>> commands = with_fake_link(
             logger,
-            [&](ThreadPool& thread_pool, LinkRegistry& registry, const std::string& address, std::shared_ptr<Connection>){
+            [&](ThreadPool& thread_pool, LinkRegistry& registry, const std::string& address, std::shared_ptr<Connection> connection){
                 KeySender sender(logger, thread_pool, registry, address);
                 run_reanchor_actions(m_case.input.actions, sender, thread_pool, results);
+                run_time = std::chrono::duration_cast<milliseconds>(current_time() - start);
+                wait_for_the_pacer(*connection);
             }
         );
-        milliseconds run_time = std::chrono::duration_cast<milliseconds>(current_time() - start);
         if (!commands){
             return UnitTestResult(UnitTestResult::SKIPPED, "No free port for the fake bridge.");
         }

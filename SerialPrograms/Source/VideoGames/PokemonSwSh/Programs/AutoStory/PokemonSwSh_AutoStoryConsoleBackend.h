@@ -43,7 +43,10 @@ public:
     virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) override;
 
     virtual std::optional<size_t> read_move_slot() override;
-    virtual bool knows_area_names() const override{
+    virtual BattleView read_battle() override;
+    virtual std::string read_text_box() override;
+    virtual StoryGoal read_goal() override;
+    virtual bool is_english() const override{
         return m_english;
     }
 

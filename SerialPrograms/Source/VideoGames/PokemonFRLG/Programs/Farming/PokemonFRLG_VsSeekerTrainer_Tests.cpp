@@ -470,7 +470,7 @@ public:
         const StoryScript& script = autostory_routes();
         VsSeekerRound round;
         if (!vs_seeker_route13(script, round)){
-            return "The AutoStory has no round to Route 13.";
+            return "The Auto Story has no round to Route 13.";
         }
         const auto starts = [&](const StoryStep* step, const std::string& where){
             const std::string start = script.leg_start(script.leg(step->leg));

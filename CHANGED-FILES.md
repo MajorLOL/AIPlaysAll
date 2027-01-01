@@ -824,6 +824,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.cpp`
 
 ## `SerialPrograms/Source/VideoGames/PokemonHome`
 
@@ -1745,6 +1746,14 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp` (the program in the tile of Ultra Sun and Ultra Moon), `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`, M `SerialPrograms/Source/PanelLists.cpp` (the tile of X and Y)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Let's Go: Auto Story (29 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/AutoStory/` (all of it)
+- A `SerialPrograms/Tools/LGPEStoryGen/` (all of it), `.github/workflows/lgpe-storygen.yml`, `docs/LGPE-AUTOSTORY.md`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/lgpe-autostory.json`
+- M `SerialPrograms/Source/VideoGames/PokemonLGPE/PokemonLGPE_Panels.cpp` (the program in the list)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Let's Go: Hidden Item RNG (27 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.cpp`, `PokemonLGPE_HiddenItemRNG.h`, `PokemonLGPE_HiddenItemRNG_Program.cpp`, `PokemonLGPE_HiddenItemRNG_Program.h`, `PokemonLGPE_HiddenItemRNG_Tests.cpp`
@@ -1862,6 +1871,11 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory_Segment_00.cpp`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The Auto Story of Scarlet and Violet starts with the game open on a menu (29 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.cpp` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp`
+
 ## Start of the Auto Story of Scarlet and Violet loads its last save first (28 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`
@@ -1883,6 +1897,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_03.cpp`, and those of segments 08, 09, 10, 12, 22, 29, 31, 32, 33, 38, 39 and 40
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
 
+## No memory dump for an ordinary error (29 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/ErrorReports/ErrorReports.cpp`, `ErrorReports.h`
+
 ## The clock check before the main story of Scarlet and Violet (28 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.cpp`, `NintendoSwitch_DateManip.h`
@@ -1890,6 +1908,54 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp` (one text)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-clock-sync.json`
+
+## The Pokémon Center in the west of Mesagoza, in the Auto Story of Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+
+## Three Pokémon for the bases of Team Star, in the Auto Story of Scarlet and Violet (30 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp` (one text and a test)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-story-starter.json`
+
+## The Auto Story of Scarlet and Violet stops sooner when its errors change (30 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryRun.h` (with a test), `PokemonSV_AutoStory.cpp` (one text)
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (one picture of the window without an update, not one for each reset)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
+
+## The Pokémon of speedrunners, in the Auto Story of Scarlet and Violet (30 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryCatch.cpp`, `PokemonSV_StoryCatch.h` (with tests)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryLead.h`, `PokemonSV_WalkByMap.cpp`, `PokemonSV_WalkByMap.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h` (one option), `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-speedrun-catch.json`
+
+## Healing where nobody answers at the desk, in the Auto Story of Scarlet and Violet (30 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryCatch.cpp`, `PokemonSV_StoryLead.cpp`, `PokemonSV_StoryMoves.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_15.cpp` (more time on the way to the base, and it heals before the way back)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.cpp`, `PokemonSV_NormalBattleMenus.h`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h` (the menu "Choose next Pokémon")
+
+## The bag and a battle that was not lost, in the training of Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.cpp`, `PokemonSV_PokemonSummaryReader.cpp`, `PokemonSV_PokemonSummaryReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryLead.cpp` (with a test)
+
+## Over the low wall in the west of Mesagoza, or through the gate, in the Auto Story of Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_10.cpp`, `PokemonSV_AutoStory_Segment_10.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`
+
+## An empty list "Remember Moves" in Scarlet and Violet (29 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.cpp`, `PokemonSV_RememberMove.h` (with a test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.cpp`, `PokemonSV_StoryMoves.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 
 ## Your own starter plays the main story in the Auto Story of Scarlet and Violet (28 December 2026)
 
@@ -2101,6 +2167,40 @@ Not counted in the table above.
 - M `.github/workflows/frlg-storygen.yml`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryWalk.cpp` (the same steps with the screens of Ruby and Sapphire)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-species.json`
+
+## Legends: Arceus: the Auto Story (29 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.*`, `PokemonLA_AutoStoryAnswers.*`, `PokemonLA_AutoStoryBattle.*`, `PokemonLA_AutoStoryConsole.*`, `PokemonLA_AutoStoryData.*`, `PokemonLA_AutoStoryRun.*`, `PokemonLA_AutoStory_Tests.*`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.*`, `PokemonLA_RegionMapReader.*`, `SerialPrograms/Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.*`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceusHands.h`, M `ClaudePlays_LegendsArceus.cpp` (its walking and battle routines, for the story too)
+- M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`, `PokemonLA_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/la-autostory.json`, `docs/LA-AUTOSTORY.md`, `.github/scripts/la_story_guide.py`
+
+## A steady picture on the stream (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamFrames.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_DirectStreamScene.cpp`, `AIPlaysAll_DirectStreamScene.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CardClaim.cpp`, `AIPlaysAll_CardClaim.h`, `AIPlaysAll_Setup.cpp` (`LiveInput`)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/STREAMING.md`
+
+## The window with the cross (29 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ScreenErrors.h` (a program that could not start tells it on its page instead of in a window)
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Now.h`, M `ClaudePlays_Orders.cpp` (what the AI thinks and presses now, for that page)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_Host.cpp`, `AIPlaysAll_Instances.cpp`, `AIPlaysAll_Instances.h` (what an installation plays, for the other windows), `AIPlaysAll_CaptureCards.cpp`, `AIPlaysAll_Firmware.cpp`, `AIPlaysAll_SelfTest.cpp` (the interface test goes along the new pages)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--new-design-pictures <folder>`), `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- The page Settings asks for a newer build when it opens, in every installation: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateDialog.cpp`, `AIPlaysAll_UpdateDialog.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_SelfTest.cpp`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- *Live* on the side bar of every console while one of them streams, and no old picture when another console is shown: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/Framework/ComputerProgramWidget.cpp`, `SerialPrograms/Source/GameConsole/UI/ConsoleProgramWidget.cpp`, `MultiConsoleProgramWidget.cpp` (no loose window for an error that the page shows)
+- M `.github/workflows/aiplaysall-windows.yml` (the pages test: `--new-design-pictures`)
+- The look, the language, *Start with Windows*, *Go on after a restart* and *Keep the screen on* are the same in every installation: A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SharedSettings.cpp`, `AIPlaysAll_SharedSettings.h`; M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp` (its checks), `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/resume-after-restart.json`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A test, or a start with `--no-devices`, opens no board, capture card, phone or console on the network: M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_Camera.cpp`, `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `SerialPrograms/Source/NintendoSwitch/Controllers/SysbotBase/SysbotBase_Descriptor.cpp`, `SerialPrograms/Source/CommonFramework/Main.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp`, `AIPlaysAll_Firmware.cpp`, `AIPlaysAll_Mobile.cpp`, `AIPlaysAll_PhoneUsb.cpp`, `AIPlaysAll_SwitchPiController.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/newdesign.json`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- The panel of the update grows while it downloads, so its buttons stay in sight: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Panel.cpp`, `AIPlaysAll_Panel.h`, `AIPlaysAll_SelfTest.cpp`
+- What went wrong stays inside its panel on Runs, and the card of a console whose window is not on the screen is no longer grey on Devices: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`; "Auto Story" instead of "Autostory" in three errors of Scarlet and Violet: M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.cpp`, `PokemonSV_AutoStoryTools.cpp`
+- The badges of a game with many of them leave room for the text next to them, and the timeline has the colours of the look: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp` (its test looks at every page in all languages for texts over each other)
 
 ## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
 

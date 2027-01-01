@@ -1320,6 +1320,27 @@ void open_fly_map_from_overworld(ConsoleHandle& console, ProControllerContext& c
     }
 }
 
+//  How many places right of and below the top left corner of the map a town
+//  is (pokefirered, region_map_layout_kanto.h).
+static std::pair<int, int> kanto_map_cell(KantoFlyLocation destination){
+    switch (destination){
+    case KantoFlyLocation::pallettown:      return {4, 11};
+    case KantoFlyLocation::viridiancity:    return {4, 8};
+    case KantoFlyLocation::pewtercity:      return {4, 4};
+    case KantoFlyLocation::route4:          return {8, 3};
+    case KantoFlyLocation::ceruleancity:    return {14, 3};
+    case KantoFlyLocation::vermilioncity:   return {14, 9};
+    case KantoFlyLocation::route10:         return {18, 3};
+    case KantoFlyLocation::lavendertown:    return {18, 6};
+    case KantoFlyLocation::celadoncity:     return {11, 6};
+    case KantoFlyLocation::saffroncity:     return {14, 6};
+    case KantoFlyLocation::fuschiacity:     return {12, 12};
+    case KantoFlyLocation::cinnabarisland:  return {4, 14};
+    case KantoFlyLocation::indigoplateau:   return {2, 3};
+    default:                                return {0, 0};
+    }
+}
+
 void fly_from_kanto_map(ConsoleHandle& console, ProControllerContext& context, KantoFlyLocation destination, uint64_t max_errors){
     uint64_t errors = 0;
     
@@ -1335,8 +1356,22 @@ void fly_from_kanto_map(ConsoleHandle& console, ProControllerContext& context, K
         pbf_move_left_joystick(context, {-1, +1}, 4000ms, 500ms);
         context.wait_for_all_requests();
 
+        const std::pair<int, int> cell = kanto_map_cell(destination);
+        if (errors > 0 && cell.first > 0){
+            //  Holding the direction ended next to the town: the cursor moves
+            //  one place about every 5 frames, so the time for the 18 places
+            //  to Route 10 has some 4 frames to spare. (FireRed on the
+            //  built-in mGBA: one place short 18 times out of 18.) One press
+            //  for each place counts them, however slow the game is.
+            console.log("Moving the cursor one place at a time.");
+            for (int c = 0; c < cell.second; c++){
+                pbf_press_dpad(context, DPAD_DOWN, 56ms, 104ms);
+            }
+            for (int c = 0; c < cell.first; c++){
+                pbf_press_dpad(context, DPAD_RIGHT, 56ms, 104ms);
+            }
         // blindly move the cursor to the specified fly spot
-        switch (destination){
+        }else switch (destination){
         case KantoFlyLocation::pallettown:
             pbf_move_left_joystick(context, {0, -1}, 900ms, 100ms);
             pbf_move_left_joystick(context, {+1, 0}, 317ms, 100ms);

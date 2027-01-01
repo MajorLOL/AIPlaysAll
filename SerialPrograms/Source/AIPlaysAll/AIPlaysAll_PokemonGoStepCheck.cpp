@@ -12,7 +12,8 @@
  *  parts, and at the end of every call what it returned (or raised) and what it remembers.  The first event that differs ends that story.
  *
  *  What only the C++ bot does at a PokéStop with Team GO Rocket while the storage is full is not in those stories: check_full_storage() plays it
- *  on a pretend game (AIPlaysAll_PokemonGoPretend.h).  check_lost_fight() does so with the page after a lost fight that the battle did not get away from.
+ *  on a pretend game (AIPlaysAll_PokemonGoPretend.h).  check_lost_fight() does so with the page after a lost fight that the battle did not get away from,
+ *  and check_revives_left() with the list of a Revive that was still open.
  *
  */
 
@@ -749,6 +750,21 @@ public:
     }
 };
 
+//  A tap on a Pokémon that opened nothing: its place is kept with how clear that Pokémon was.
+class OpenedNothing : public RocketStop{
+public:
+    OpenedNothing() : RocketStop(false, false){}
+
+    bool only_unclear(bool clear){
+        m_map.last_tap.kind = QString("pokemon");
+        m_map.last_tap.xy = Point{460, 1583};
+        m_map.last_tap.clear = clear;
+        State state;
+        (void)Step::step(*this, m_map, state);
+        return std::any_of(m_map.cooldown.begin(), m_map.cooldown.end(), [](const Map::Cool& c){ return c.x == 460 && c.y == 1583 && c.only_unclear; });
+    }
+};
+
 //  28 December 2026, 18:22:54: the battle ended on the page after a lost fight, and the green button of that page was tapped: REMATCH, with three fainted
 //  Pokémon.  Here the battle does not get away from that page either.
 class LostFight : public RocketStop{
@@ -763,6 +779,9 @@ public:
     bool flickers = false;                          //  the classifier says something else of the page with every look
     int rematches = 0;
     int others = 0;
+    int told_lost = 0;                              //  how often the bot was told that the party lost (they get Revives)
+
+    void party_lost() override{ told_lost++; }
 
     cv::Mat picture() override{
         cv::Mat img = m_lost ? Pretend::lost_fight() : RocketStop::picture();
@@ -843,21 +862,99 @@ private:
     int m_looks = 0;
 };
 
+//  The bot was stopped in the middle of the Revives after a lost fight, and it starts again with their list on the screen.  The green button of that list is
+//  REVIVE ALL.
+class RevivesLeft : public RocketStop{
+public:
+    explicit RevivesLeft(const char* screen) : RocketStop(false, false){ show(screen); }
+
+    bool reads_title = true;                        //  the name of the item is read, or only the words on the button
+    int all = 0;                                    //  taps on REVIVE ALL
+    int others = 0;
+    int looks = 0;
+
+    void leave(){
+        State state;
+        while (!map && looks++ < 12){
+            Pretend::Game::sleep(Step::step(*this, m_map, state));
+        }
+    }
+
+    cv::Mat picture() override{
+        if (!m_open){
+            return RocketStop::picture();
+        }
+        cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, Pretend::REVIVE_PAGE);
+        Pretend::draw_revive_list(img, true);
+        return img;
+    }
+    QString ocr_line(const cv::Mat& img, int) override{
+        cv::Size whole;
+        cv::Point from;
+        img.locateROI(whole, from);
+        const cv::Point middle(from.x + img.cols / 2, from.y + img.rows / 2);
+        if (!m_open || whole.height != Loop::REF_H){
+            return QString();
+        }
+        return Pretend::REVIVE_TITLE_AT.contains(middle) ? QString(reads_title ? "MAX REVIVE" : "") : Pretend::REVIVE_ALL_AT.contains(middle) ? QString("REVIVE ALL") : QString();
+    }
+    std::vector<Detection> buttons(const cv::Mat&) override{
+        Detection green;
+        green.label = "clickable";
+        green.score = 0.9;
+        green.cx = Pretend::REVIVE_ALL_AT.x + Pretend::REVIVE_ALL_AT.width / 2;
+        green.cy = Pretend::REVIVE_ALL_AT.y + Pretend::REVIVE_ALL_AT.height / 2;
+        green.w = Pretend::REVIVE_ALL_AT.width;
+        green.h = Pretend::REVIVE_ALL_AT.height;
+        return m_open ? std::vector<Detection>{green} : std::vector<Detection>();
+    }
+    void touch(int x, int y) override{
+        if (m_open && std::abs(x - Pretend::REVIVE_X_AT.x) < 80 && std::abs(y - Pretend::REVIVE_X_AT.y) < 80){
+            m_open = false;                         //  (to the bag)
+            show("menusScreen");
+        }else if (m_open && Pretend::REVIVE_ALL_AT.contains(cv::Point(x, y))){
+            all++;
+        }else{
+            others++;
+        }
+    }
+
+private:
+    bool m_open = true;
+};
+
+int check_revives_left(QStringList& report){
+    int failed = 0;
+    for (const char* screen : {"onbekend", "rewardScreen", "menusScreen", "rocketScreen", "summaryScreen", "pokestopScreen", "encounterScreen", "areneScreen"}){
+        for (const bool title : {true, false}){
+            RevivesLeft game(screen);
+            game.reads_title = title;
+            game.leave();
+            if (!game.map || game.all != 0 || game.others != 0 || game.battles != 0 || game.looks > 4){
+                report << QString("FAILED: the list of the Revives is still open (%1): %2 taps on REVIVE ALL, %3 others, %4 battles, %5 on the map after %6 looks (%7)")
+                    .arg(screen).arg(game.all).arg(game.others).arg(game.battles).arg(game.map ? "" : "not").arg(game.looks).arg(game.told.mid(0, 8).join(" / "));
+                failed++;
+            }
+        }
+    }
+    return failed;
+}
+
 int check_lost_fight(QStringList& report){
     int failed = 0;
     int played = 0;
-    const auto check = [&](LostFight& game, bool restarts, const QString& what){
+    const auto check = [&](LostFight& game, bool restarts, const QString& what, int lost = 1){
         game.play(4 * 60);                          //  (the battle takes 140 s; every minute more costs the check a second for each of these games)
         played++;
-        if (game.battles != 1 || game.rematches != 0 || game.others != 0 || !game.map || game.told.contains("RESTARTED") != restarts){
-            report << QString("FAILED: the page after a lost fight with Team GO Rocket, %1: %2 battles, %3 taps on REMATCH and %4 beside the buttons, %5 on the map (%6)")
-                .arg(what).arg(game.battles).arg(game.rematches).arg(game.others).arg(game.map ? "" : "not").arg(game.told.mid(0, 12).join(" / "));
+        if (game.battles != 1 || game.rematches != 0 || game.others != 0 || !game.map || game.told.contains("RESTARTED") != restarts || game.told_lost != lost){
+            report << QString("FAILED: the page after a lost fight with Team GO Rocket, %1: %2 battles, %3 taps on REMATCH and %4 beside the buttons, %5 on the map, told %7 times that it was lost (%6)")
+                .arg(what).arg(game.battles).arg(game.rematches).arg(game.others).arg(game.map ? "" : "not").arg(game.told.mid(0, 12).join(" / ")).arg(game.told_lost);
             failed++;
         }
     };
     LostFight closed(true, true);
     closed.closed = true;
-    check(closed, false, "the battle closed it");
+    check(closed, false, "the battle closed it", 0);        //  (that one told it itself)
     for (const char* screen : {"onbekend", "rewardScreen", "menusScreen", "rocketScreen"}){
         LostFight done(true, false);
         done.after = screen;
@@ -878,7 +975,7 @@ int check_lost_fight(QStringList& report){
     check(flickers, false, "DONE closes it, and the classifier changes its mind with every look");
     LostFight started(true, false);
     started.starts_on_it();
-    check(started, false, "a run starts on it");
+    check(started, false, "a run starts on it", 2);         //  (and then the battle)
     LostFight stays(false, false);
     check(stays, true, "nothing closes it");
     report << QString("step of the bot: the page after a lost fight with Team GO Rocket played %1 times, %2 went another way").arg(played).arg(failed);
@@ -887,6 +984,13 @@ int check_lost_fight(QStringList& report){
 
 int check_caught(QStringList& report){
     int failed = 0;
+    for (const bool clear : {true, false}){
+        OpenedNothing game;
+        if (game.only_unclear(clear) == clear || game.told.filter("no encounter after tapping (460, 1583)").size() != 1){
+            report << QString("FAILED: a tap that opened nothing (clear: %1) (%2)").arg(clear).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    }
     {
         EggsLeft game;
         game.one_look();
@@ -1005,7 +1109,7 @@ int run_step_checks(const QString& golden, QStringList& report, bool stop_at_fir
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = check_full_storage(report) + check_caught(report) + check_lost_fight(report);
+    int failed = check_full_storage(report) + check_caught(report) + check_lost_fight(report) + check_revives_left(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

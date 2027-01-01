@@ -189,7 +189,7 @@ GlobalSettings::GlobalSettings()
         true
     )
     , KEEP_SCREEN_ON(
-        "<b>Keep the screen on:</b><br>Holds off the screen's sleep while the program is open. It is switched at the foot of an open program, and kept for the next start.",
+        "<b>Keep the screen on:</b><br>Holds off the screen's sleep while the program is open. It is switched at the foot of an open program, and kept for the next start. It is one setting for all your consoles.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
@@ -224,14 +224,15 @@ GlobalSettings::GlobalSettings()
         "When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer "
         "for an update), the next start opens that program's page and starts it again after a minute, "
         "from the last save for a story program. Close the card on the picture to prevent it. "
-        "At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run.",
+        "At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run. "
+        "It is one setting for all your consoles.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
     , START_WITH_WINDOWS(
         "<b>Start AIPlaysAll when Windows starts:</b><br>"
         "Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart "
-        "of the computer by itself. Set in installation 1; it is for the whole program. "
+        "of the computer by itself. It is one setting for all your consoles. "
         "For a restart without signing in, turn on automatic sign-in in Windows yourself.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false

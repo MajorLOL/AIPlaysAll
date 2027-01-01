@@ -701,9 +701,24 @@ void remember_board_port(const std::string& port){
         .setValue(instance_setting_key("board_port"), name);
 }
 
+bool keep_off_board_port(const std::string& port){
+    if (!keep_off_devices()){
+        return false;
+    }
+    const QString name = board_port_name(QString::fromStdString(port));
+    if (QSerialPortInfo(name).isNull()){
+        return false;
+    }
+    log_kept_off("the board on " + name.toStdString());
+    return true;
+}
 bool claim_board_port(const std::string& port, std::string& why){
     why.clear();
     const QString name = board_port_name(QString::fromStdString(port));
+    if (keep_off_board_port(port)){
+        why = "A test of AIPlaysAll does not use the board on " + name.toStdString() + ".";
+        return false;
+    }
     if (CardClaim::claim(board_port_key(name), true)){
         return true;
     }
@@ -841,7 +856,7 @@ PortUser port_user(const PortInfo& port, const std::vector<InstanceInfo>& instal
 }
 
 QString setup_board_port(){
-    if (setup_choices_off()){
+    if (setup_choices_off() || current_console_code() == "mgba"){
         return QString();
     }
     return pick_board_port(find_ports());
@@ -1032,6 +1047,14 @@ void EspFlashJob::start(){
 }
 
 void EspFlashJob::launch(bool underscore){
+    if (keep_off_board_port(m_port.toStdString())){
+        m_status = "A test of AIPlaysAll does not use this board.";
+        m_error_kind = "tool";
+        m_running = false;
+        m_done = true;
+        m_ok = false;
+        return;
+    }
     if (m_process != nullptr){
         m_process->disconnect();
         m_process.release()->deleteLater();

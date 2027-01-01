@@ -75,6 +75,12 @@ bool story_says_prize(const std::string& text);
 //  wrong, as far as no other text of the game comes near.
 bool story_says_lost(const std::string& text);
 
+//  Whether "text" can be the page before "Will PLAYER change POKeMON?" (Battle
+//  Style Shift): "ELITE FOUR AGATHA is about to use HAUNTER." In a language
+//  without these words: any text that names a Pokemon but does not say that one
+//  got experience or grew a level.
+bool story_says_next_foe(const std::string& text);
+
 //  Whether "text" says that the move just picked cannot be used now: "IVYSAUR's
 //  TACKLE is disabled!" (the foe's DISABLE). Not the text of DISABLE itself
 //  ("was disabled!"), nor its end ("IVYSAUR is disabled no more!").
@@ -87,6 +93,25 @@ bool story_says_disabled(const std::string& text);
 //  in otherwise: it looks at the HP of the one picked first
 //  (TrySwitchInPokemon()).
 bool story_says_cannot_leave(const std::string& text);
+
+//  Whether "text", of a battle, says why the move that was just picked took
+//  none of the foe's HP although nothing is wrong with the move: the player's
+//  Pokemon did not move ("IVYSAUR is paralyzed! It can't move!", asleep,
+//  frozen, flinched, in love, hurt itself in its confusion) or its attack
+//  missed ("Foe GLOOM avoided the attack!" as well). Not the other lines when
+//  they are of the foe ("Foe GLOOM is fast asleep.", "Wild PIDGEY ..."),
+//  and not "It may be unable to move!", which only says that it is paralyzed
+//  now. Also with the end of the line not printed yet ("... It c").
+//  By this a move is only left without a verdict for one turn.
+bool story_says_no_hit(const std::string& text);
+
+//  The X item that "text", a description in the bag, is of: 'A' X ATTACK, 'D'
+//  X DEFEND, 'P' X SPEED, 'Y' X ACCURACY, 'S' X SPECIAL; 0: of none of them.
+//  By the letters, a few of them read wrong as well: "Aumenta el ATAQUE en
+//  combate." is read as "ataoue", "ataole" or "atagle" in about half of all
+//  pictures (the Q of the game's font), and a tester's 8 ATAQUE X were never
+//  found (28 December 2026).
+char story_x_item(const std::string& text);
 
 //  Where those words are in the text (std::string::npos: not there), and
 //  how long the alternative found is.

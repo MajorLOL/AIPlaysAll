@@ -41,6 +41,17 @@ const double BTN_X[2] = {0.307, 0.690};
 const double BTN_MID = 0.50;
 const double SIDE_TILE_X = 0.90;
 const double SIDE_TILE_Y[2] = {0.685, 0.844};
+//  (in the upper tile, the lower one is SIDE_TILE_STEP further down; measured on 1768 x 2208, the same on 618 x 772 and on the video of 704 x 880)
+static const double SIDE_TILE_STEP = 0.1581;
+static const double SIDE_LINE[4] = {0.8518, 0.9548, 0.7251, 0.7305};    //  the line of its HP: x0, x1, y0, y1 ...
+static const double SIDE_LINE_ABOVE = 0.7215;                           //  ... and a row between it and the Pokémon: no line there
+static const double SIDE_HAND[4] = {0.8824, 0.8993, 0.9050, 0.9219};    //  left and right of 12 o'clock, x0 and x1 of each ...
+static const double SIDE_HAND_Y[2] = {0.6295, 0.6350};                  //  ... above the CP
+static const double SIDE_CP[4] = {0.8778, 0.9615, 0.6332, 0.6621};      //  the digits of the CP
+static const double SIDE_SHUT = 15.0;       //  the pale part is some 40 lighter than the rest of the tile; without it the two sides differ by 6 at most in the
+                                            //  plain fight (by up to 22 when a white line of the field lies behind the tile: then it is open and not taken for it)
+static const double SIDE_LINE_START = 0.01; //  the line starts within this part of the width after x0 (its end is round and pale, and that is not the same everywhere)
+static const double SIDE_LINE_FROM = 0.06;  //  (a Pokémon that is nearly down has a short line, from the left)
 const double TAP_FAST[2] = {0.50, 0.45};
 const double TAP_SHIELD[2] = {0.50, 0.70};
 const double TAP_NOT_NOW[2] = {0.50, 0.91};
@@ -1275,6 +1286,82 @@ std::optional<Spot> exit_yes(const cv::Mat& img){
 }
 
 
+SideTiles side_tiles(const cv::Mat& img){
+    SideTiles out;
+    if (!valid(img)){
+        return out;
+    }
+    //  A line of the colour of an HP bar (green, yellow, red) that starts at the left end; how much of the row at `y` it is.  The green of the bar
+    //  leans to blue and that of grass does not: of what green has more than red, blue has 0.44 or more in the lines on our pictures and 0.35 or
+    //  less in the grass (light grass without a tile on it was taken for one, 29 December 2026).
+    const auto line_at = [&](double y){
+        const int row = std::min(pyint(y * img.rows), img.rows - 1);
+        const int x0 = pyint(SIDE_LINE[0] * img.cols);
+        const int x1 = pyint(SIDE_LINE[1] * img.cols);
+        const int start = x0 + pyint(SIDE_LINE_START * img.cols);
+        const uchar* p = img.ptr<uchar>(row);
+        int n = 0;
+        for (int x = x0; x < x1; x++){
+            const uchar* q = p + 3 * x;
+            const int most = std::max<int>(q[1], q[2]);
+            const bool grass = q[1] - q[2] >= 30 && 10 * (q[0] - q[2]) < 4 * (q[1] - q[2]);
+            if (most < 120 || most - mn3(q) < 50 || most == q[0] || grass){
+                if (n > 0 || x >= start){
+                    break;
+                }
+                continue;
+            }
+            n++;
+        }
+        return x1 > x0 ? n / (double)(x1 - x0) : 0.0;
+    };
+    const auto light = [&](double x0, double x1, double y0, double y1){
+        const Win b = slice(img, pyint(y0 * img.rows), pyint(y1 * img.rows) + 1, pyint(x0 * img.cols), pyint(x1 * img.cols));
+        double sum = 0.0;
+        for (int y = b.y0; y < b.y1; y++){
+            const uchar* p = img.ptr<uchar>(y);
+            for (int x = 3 * b.x0; x < 3 * b.x1; x++){
+                sum += p[x];
+            }
+        }
+        return b.size() > 0 ? sum / (3.0 * (double)b.size()) : 0.0;
+    };
+    for (int i = 0; i < 2; i++){
+        const double down = i * SIDE_TILE_STEP;
+        double most = 0.0;
+        for (int k = 0; k <= 4; k++){
+            most = std::max(most, line_at(SIDE_LINE[2] + down + k * (SIDE_LINE[3] - SIDE_LINE[2]) / 4));
+        }
+        out.shown[i] = most >= SIDE_LINE_FROM && line_at(SIDE_LINE_ABOVE + down) < 0.5 * most;
+        out.shut[i] = light(SIDE_HAND[0], SIDE_HAND[1], SIDE_HAND_Y[0] + down, SIDE_HAND_Y[1] + down)
+                    - light(SIDE_HAND[2], SIDE_HAND[3], SIDE_HAND_Y[0] + down, SIDE_HAND_Y[1] + down) >= SIDE_SHUT;
+    }
+    return out;
+}
+
+cv::Mat side_tile_cp(const cv::Mat& canvas, int tile){
+    if (!valid(canvas) || tile < 0 || tile > 1){
+        return cv::Mat();
+    }
+    const double down = tile * SIDE_TILE_STEP;
+    const Win b = box(canvas, SIDE_CP[0], SIDE_CP[2] + down, SIDE_CP[1], SIDE_CP[3] + down);
+    if (b.size() == 0){
+        return cv::Mat();
+    }
+    cv::Mat dark(b.rows(), b.cols(), CV_8UC1);              //  (the digits are white: the lowest of the three colours tells them best from the ground)
+    for (int y = 0; y < b.rows(); y++){
+        const uchar* p = canvas.ptr<uchar>(b.y0 + y);
+        uchar* q = dark.ptr<uchar>(y);
+        for (int x = 0; x < b.cols(); x++){
+            q[x] = static_cast<uchar>(255 - mn3(p + 3 * (b.x0 + x)));
+        }
+    }
+    cv::Mat out;
+    cv::resize(dark, out, cv::Size(), 2.0, 2.0, cv::INTER_CUBIC);
+    return out;
+}
+
+
 Seen features(const cv::Mat& img){
     Seen out;
     out.hud = hud_visible(img);
@@ -1294,6 +1381,7 @@ Seen features(const cv::Mat& img){
     out.get_ready = out.hud && !out.ring && get_ready(img);
     if (out.hud){
         out.balls = ball_slots(img);                    //  (who can still fight: only with the name boxes)
+        out.tiles = side_tiles(img);
     }
     return out;
 }
@@ -1621,6 +1709,83 @@ int run_vision_checks(const QString& golden, const QString& fixtures, QStringLis
                 wrong++;
                 report << QString("FAILED: our HP bar at %1 of the height of a picture %2 wide says 28%, read was %3").arg(y).arg(size.width)
                     .arg(hp.me.has_value() ? QString::number(*hp.me) : QString("nothing"));
+            }
+        }
+    }
+    //  Grass where the line of the HP of a tile would be, and no tile.
+    for (const char* name : {"day3_ghost_row.jpg", "day3_ghost_hidden.jpg", "day_get_ready.jpg", "day3_get_ready_sky.jpg"}){
+        const cv::Mat& frame = pictures.frame(name);
+        const SideTiles none = side_tiles(frame);
+        if (frame.empty() || none.shown[0] || none.shown[1] || none.open()){
+            wrong++;
+            report << QString("FAILED: the grass on %1 is taken for a tile: upper %2, lower %3").arg(name).arg(none.shown[0]).arg(none.shown[1]);
+        }
+    }
+    //  The tiles of our other Pokémon on the right of the fight, open and under the pale clock hand of the game (drawn over them here: with the time that
+    //  passes it uncovers the tile clockwise, what is left of 12 o'clock last).
+    struct TileCase{ const char* name; int upper; int lower; };
+    for (const TileCase& c : {TileCase{"fight_ready.jpg", 1, 1}, TileCase{"day2_ready_new.jpg", 1, 1}, TileCase{"fight_lanturn.jpg", 1, 0}, TileCase{"day2_last.jpg", 0, 0}}){
+        const cv::Mat& frame = pictures.frame(c.name);
+        if (frame.empty()){
+            wrong++;
+            report << QString("FAILED: the picture %1 is not there").arg(c.name);
+            continue;
+        }
+        //  As big as the video and a screenshot are, and the picture a little to the side.
+        for (const std::pair<cv::Size, int>& how : {std::pair<cv::Size, int>{{704, 880}, 0}, {{704, 880}, -3}, {{704, 880}, 3}, {{1768, 2208}, 0}}){
+            cv::Mat img;
+            cv::resize(frame, img, how.first, 0, 0, how.first.width < frame.cols ? cv::INTER_AREA : cv::INTER_LINEAR);
+            if (how.second != 0){
+                const cv::Mat move = (cv::Mat_<double>(2, 3) << 1, 0, how.second, 0, 1, 0);
+                cv::Mat moved;
+                cv::warpAffine(img, moved, move, img.size(), cv::INTER_NEAREST, cv::BORDER_REPLICATE);
+                img = moved;
+            }
+            const QString which = QString("%1 (%2 wide, moved by %3)").arg(c.name).arg(img.cols).arg(how.second);
+            const SideTiles open = side_tiles(img);
+            if (open.shown[0] != (c.upper == 1) || open.shown[1] != (c.lower == 1) || open.shut[0] || open.shut[1] || open.open() != (c.upper + c.lower > 0)){
+                wrong++;
+                report << QString("FAILED: the tiles on %1: shown %2 / %3, shut %4 / %5").arg(which).arg(open.shown[0]).arg(open.shown[1]).arg(open.shut[0]).arg(open.shut[1]);
+            }
+            if (c.upper + c.lower == 2 && how.first.width > 1000){
+                //  The digits of the CP: dark ones on most of the length of the cut and nothing dark at its ends, and not the same on the two tiles.
+                cv::Mat cp[2] = {side_tile_cp(img, 0), side_tile_cp(img, 1)};
+                for (int i = 0; i < 2; i++){
+                    int columns = 0;
+                    int at_ends = 0;
+                    for (int x = 0; x < cp[i].cols; x++){
+                        double least = 255;
+                        cv::minMaxLoc(cp[i].col(x), &least);
+                        columns += least < 90;
+                        at_ends += least < 90 && std::min(x, cp[i].cols - 1 - x) * 20 < cp[i].cols;
+                    }
+                    if (cp[i].empty() || columns * 10 < cp[i].cols * 5 || at_ends != 0){
+                        wrong++;
+                        report << QString("FAILED: the CP of tile %1 on %2 is not cut out: digits in %3 of %4 columns").arg(i).arg(which).arg(columns).arg(cp[i].cols);
+                    }
+                }
+                if (!cp[0].empty() && !cp[1].empty()){
+                    cv::resize(cp[1], cp[1], cp[0].size());     //  (a row more or less)
+                }
+                if (cp[0].size() != cp[1].size() || cv::norm(cp[0], cp[1], cv::NORM_L1) < 10.0 * (double)cp[0].total()){
+                    wrong++;
+                    report << QString("FAILED: the CP of the two tiles on %1 is cut out of the same one").arg(which);
+                }
+            }
+            for (int i = 0; i < 2; i++){
+                const double down = i * SIDE_TILE_STEP;
+                cv::Mat part = img(cv::Rect(cv::Point(pyint(0.845 * img.cols), pyint((0.625 + down) * img.rows)),
+                                            cv::Point(pyint(0.902 * img.cols), pyint((0.735 + down) * img.rows))));
+                part.convertTo(part, -1, 0.75, 0.25 * 255);
+            }
+            const SideTiles shut = side_tiles(img);
+            if (!shut.shut[0] || !shut.shut[1] || shut.open()){
+                wrong++;
+                report << QString("FAILED: the tiles on %1 are under the clock hand, and they are taken for open").arg(which);
+            }
+            if (!side_tile_cp(img, 2).empty() || !side_tile_cp(cv::Mat(), 0).empty()){
+                wrong++;
+                report << QString("FAILED: a CP is cut out where there is no tile");
             }
         }
     }

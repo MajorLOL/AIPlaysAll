@@ -390,6 +390,18 @@ QString Reader::chars_line(const cv::Mat& img, const QString& chars) const{
     return QString::fromUtf8(output).trimmed();
 }
 
+QString Reader::number(const cv::Mat& img) const{
+    if (img.empty()){
+        return QString();
+    }
+    //  (Of 1,020 numbers made of digits of the game, 69 pixels high, 1,018 are read right at this size and 1,011 at their own.)
+    cv::Mat black;
+    cv::resize(img.channels() == 1 ? img : grey_of(img, 1.0), black, cv::Size(), 0.6, 0.6, cv::INTER_AREA);
+    cv::threshold(black, black, 128, 255, cv::THRESH_BINARY);
+    cv::copyMakeBorder(black, black, 20, 20, 20, 20, cv::BORDER_CONSTANT, cv::Scalar(255));
+    return chars_line(black, "0123456789");
+}
+
 
 //  ---- the check
 

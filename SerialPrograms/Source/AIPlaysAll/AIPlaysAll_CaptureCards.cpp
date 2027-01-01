@@ -661,7 +661,7 @@ std::string id_now(const std::string& saved_id){
 }
 }
 SetupCard setup_capture_card(){
-    if (setup_choices_off()){
+    if (setup_choices_off() || current_console_code() == "mgba"){
         return SetupCard();
     }
     QStringList names;

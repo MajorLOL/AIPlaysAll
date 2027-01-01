@@ -2561,16 +2561,16 @@ std::string twitch_test_failures(){
 
     //  The channel itself (AIPlaysAll_TwitchChannel.h).
     {
-        check(twitch_category_of("Pokemon FireRed: AutoStory") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of FireRed");
-        check(twitch_category_of("Pokemon LeafGreen: AutoStory") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of LeafGreen");
-        check(twitch_category_of("Pokemon Emerald: AutoStory") == "Pok\xC3\xA9mon Emerald", "category of Emerald");
+        check(twitch_category_of("Pokemon FireRed: Auto Story") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of FireRed");
+        check(twitch_category_of("Pokemon LeafGreen: Auto Story") == "Pok\xC3\xA9mon FireRed/LeafGreen", "category of LeafGreen");
+        check(twitch_category_of("Pokemon Emerald: Auto Story") == "Pok\xC3\xA9mon Emerald", "category of Emerald");
         check(twitch_category_of("Chat test (no game)").empty(), "no category for the chat test");
         check(twitch_category_of("").empty(), "no category without a game");
         check(
-            stream_title_of("  {game} plays itself | !help ", "Pokemon FireRed: AutoStory") == "Pokemon FireRed plays itself | !help",
-            "title: " + stream_title_of("  {game} plays itself | !help ", "Pokemon FireRed: AutoStory")
+            stream_title_of("  {game} plays itself | !help ", "Pokemon FireRed: Auto Story") == "Pokemon FireRed plays itself | !help",
+            "title: " + stream_title_of("  {game} plays itself | !help ", "Pokemon FireRed: Auto Story")
         );
-        check(stream_title_of("", "Pokemon FireRed: AutoStory").empty(), "no title");
+        check(stream_title_of("", "Pokemon FireRed: Auto Story").empty(), "no title");
         check(stream_title_of(std::string(200, 'x'), "").size() == 140, "title at most 140");
         check(marker_description("Shiny:\na shiny Pidgey") == "Shiny: a shiny Pidgey", "marker on one line");
         check(marker_description(std::string(300, 'y')).size() == 140, "marker at most 140");
@@ -2581,15 +2581,15 @@ std::string twitch_test_failures(){
         check(!new_token_needed(0, false), "no new token is needed: it does not expire");
         //  The highlights' clips (14 December 2026).
         check(
-            clip_title("Zapdos caught!", "Pokemon FireRed: AutoStory") == "Zapdos caught! | Pokemon FireRed AutoStory",
-            "clip title: " + clip_title("Zapdos caught!", "Pokemon FireRed: AutoStory")
+            clip_title("Zapdos caught!", "Pokemon FireRed: Auto Story") == "Zapdos caught! | Pokemon FireRed Auto Story",
+            "clip title: " + clip_title("Zapdos caught!", "Pokemon FireRed: Auto Story")
         );
         check(clip_title("Boulder\nBadge  won!", "") == "Boulder Badge won!", "clip title on one line");
-        check(clip_title(std::string(300, 'z'), "Pokemon FireRed: AutoStory").size() == 100, "clip title at most 100");
+        check(clip_title(std::string(300, 'z'), "Pokemon FireRed: Auto Story").size() == 100, "clip title at most 100");
         check(clip_seconds(2) == 5 && clip_seconds(45) == 45 && clip_seconds(90) == 60, "clip length 5 to 60");
         check(
-            clip_chat_line("Mewtwo caught! | Pokemon FireRed AutoStory", "AbC-1") ==
-                "Clip: Mewtwo caught! | Pokemon FireRed AutoStory https://clips.twitch.tv/AbC-1",
+            clip_chat_line("Mewtwo caught! | Pokemon FireRed Auto Story", "AbC-1") ==
+                "Clip: Mewtwo caught! | Pokemon FireRed Auto Story https://clips.twitch.tv/AbC-1",
             "clip line in the chat"
         );
     }

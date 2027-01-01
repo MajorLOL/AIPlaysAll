@@ -33,6 +33,7 @@
 #include <string>
 #include <vector>
 #include "Common/Cpp/Color.h"
+#include "AIPlaysAll/AIPlaysAll_FightRecap.h"
 
 namespace PokemonAutomation{
 
@@ -111,7 +112,10 @@ struct StoryBattleReport{
     std::string other_lead;
     bool wild = false;
     std::vector<std::string> foes;      //  species, as the game writes them
+    std::vector<std::string> fainted;   //  those of them that were seen to faint
+    std::vector<std::string> moves;     //  the moves of the turns ("TACKLE")
     double hp_left = 1;                 //  the lead's HP bar, 0 to 1
+    double hp_lost = -1;                //  how much of it the battle cost, -1: not known
     bool low_pp = false;                //  low_on_damage_pp()
     int levels_gained = 0;
     //  The level is that of the own health box, not only counted.
@@ -129,6 +133,12 @@ StoryBattleReport run_story_battle(
     ConsoleHandle& console, ProControllerContext& context,
     const StoryBattleSettings& settings, StoryBattleMemory& memory,
     const std::function<void(int level)>& level_changed
+);
+
+//  The battle, for the overview of it on the stream (AIPlaysAll_FightRecap.h).
+//  "where": the label of the battle, "starter": StoryBattleSettings::starter.
+AIPlaysAll::FightRecap::Fight fight_of(
+    const StoryBattleReport& report, const std::string& where, const std::string& starter
 );
 
 

@@ -26,6 +26,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll_Resume.h"
 
 #ifdef _WIN32
@@ -106,7 +107,7 @@ bool read_run_note(const QString& folder, RunNote& note){
     }
     note = RunNote();
     note.game = json.value("game").toString();
-    note.program = json.value("program").toString();
+    note.program = QString::fromStdString(program_name_now(json.value("program").toString().toStdString()));
     note.started = (int64_t)json.value("started").toDouble();
     note.alive = (int64_t)json.value("alive").toDouble();
     note.resume = json.value("resume").toBool();

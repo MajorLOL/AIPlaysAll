@@ -213,6 +213,9 @@ public:
             for (InstanceInfo& info : list){
                 const auto it = m_embedded.find(info.id);
                 info.closing = it != m_embedded.end() && it->second.closing.isValid() && running(info.id);
+                //  Made a moment ago and closed again: it is not on its way, so
+                //  Open can be pressed at once.
+                info.starting = info.starting && running(info.id);
             }
             return list;
         };
@@ -945,6 +948,40 @@ int run_host_test(QApplication& application, const QString& folder){
         return QString("%1x%2 in %3x%4").arg(child.width()).arg(child.height()).arg(parent.width()).arg(parent.height());
     };
 
+    //  An installation is opened from Now, or from Devices when there are more than fit there. It is closed on Devices.
+    auto on_devices = [&](AppView* view, const QString& button){
+        if (view->page() != "devices"){
+            view->click("arm:devices");
+            wait_for(1200);
+        }
+        for (int tries = 0; tries < 12 && !view->has_button(button); tries++){
+            view->scroll("dev-new", tries < 6 ? -2 : 2);
+            wait_for(250);
+        }
+        return view->has_button(button);
+    };
+    auto is_listed = [](AppView* view, const QString& id){
+        return view->has_button("now-open:" + id) || view->has_button("now:" + id) || view->has_button("dev-open:" + id);
+    };
+    auto press_open = [&](AppView* view, const QString& id){
+        if (view->click("now-open:" + id) || view->click("now:" + id)){
+            return true;
+        }
+        //  (Right after Close the list says for a moment that it is closing.)
+        for (int tries = 0; tries < 24; tries++){
+            if (on_devices(view, "dev-open:" + id) && view->click("dev-open:" + id)){
+                return true;
+            }
+            wait_for(250);
+        }
+        return false;
+    };
+    auto press_close = [&](AppView* view, const QString& id){
+        on_devices(view, "dev-close:" + id);
+        view->click("dev-close:" + id);
+        view->click("dev-close:" + id);
+    };
+
     //  ---- A. An installation that is only a colour: what Windows says.
     {
         const QString id = "ci-host";
@@ -968,12 +1005,12 @@ int run_host_test(QApplication& application, const QString& folder){
         check(link.listening(), "A: the main window listens for what the installations tell it");
         wait_for(2500);
         AppView* view = window.view();
-        check(view->page() == "instances", "A: the main window starts on the overview");
-        check(view->has_button("inst:" + id) && view->has_button("inst-new"), "A: it lists the installation and has a place to make a new one");
+        check(view->page() == "now", "A: the main window starts on Now");
+        check(is_listed(view, id) && view->has_button("now-devices"), "A: it lists the installation and has a place to make a new one");
         check(count_top_level_windows(own_pid) == 1, "A: the program has one window on the taskbar (" + QString::number(count_top_level_windows(own_pid)) + ")");
         save(grab_window(window), "host-a1-overview");
 
-        check(view->click("inst:" + id), "A: a click on the installation opens it");
+        check(press_open(view, id), "A: a click on the installation opens it");
         bool shown = false;
         for (int tries = 0; tries < 300 && !shown; tries++){
             wait_for(200);
@@ -1003,10 +1040,10 @@ int run_host_test(QApplication& application, const QString& folder){
         check(window.current().isEmpty(), "A: it shows the overview again");
         check(!is_red(picture, picture.width() / 4, picture.height() / 4), "A: and the overview is on the screen, not the installation");
         check(window.running(id), "A: the installation runs on");
-        check(view->has_button("inst:" + id), "A: with its miniature");
+        check(is_listed(view, id), "A: with its miniature");
 
         //  Again, and the window changes size.
-        check(view->click("inst:" + id), "A: the installation is opened again");
+        check(press_open(view, id), "A: the installation is opened again");
         wait_for(800);
         check(window.current() == id, "A: it is shown again");
         window.resize(1000, 600);
@@ -1017,15 +1054,16 @@ int run_host_test(QApplication& application, const QString& folder){
         }
         check(follows, "A: it follows the main window when that is made larger (" + size_text(child_size, parent_size) + ")");
 
-        //  Close, from the overview: two presses.
+        //  Close, from the overview (Devices): two presses.
+        window.show_overview();
+        wait_for(1500);
         bool can_close = false;
         for (int tries = 0; tries < 40 && !can_close; tries++){
             wait_for(250);
-            can_close = view->has_button("inst-close:" + id);
+            can_close = on_devices(view, "dev-close:" + id);
         }
         check(can_close, "A: the installation says that it runs, so it can be closed");
-        view->click("inst-close:" + id);
-        view->click("inst-close:" + id);
+        press_close(view, id);
         bool gone = false;
         for (int tries = 0; tries < 100 && !gone; tries++){
             wait_for(200);
@@ -1035,7 +1073,7 @@ int run_host_test(QApplication& application, const QString& folder){
         check(window.current().isEmpty(), "A: the overview is shown after it");
 
         //  Closing the main window closes what is in it.
-        check(view->click("inst:" + id), "A: opened once more");
+        check(press_open(view, id), "A: opened once more");
         shown = false;
         for (int tries = 0; tries < 300 && !shown; tries++){
             wait_for(200);
@@ -1062,7 +1100,7 @@ int run_host_test(QApplication& application, const QString& folder){
         });
         wait_for(2500);
         AppView* view = window.view();
-        check(view->click("inst:" + id), what + ": a click on the installation starts it");
+        check(press_open(view, id), what + ": a click on the installation starts it");
         bool shown = false;
         for (int tries = 0; tries < 600 && !shown; tries++){
             wait_for(250);
@@ -1105,7 +1143,7 @@ int run_host_test(QApplication& application, const QString& folder){
             bool can_close = false;
             for (int tries = 0; tries < 120 && !can_close; tries++){
                 wait_for(250);
-                can_close = view->has_button("inst-close:" + id);
+                can_close = on_devices(view, "dev-close:" + id);
             }
             check(can_close, what + ": it tells the overview that it runs");
             if (!can_close){
@@ -1117,8 +1155,7 @@ int run_host_test(QApplication& application, const QString& folder){
                 note("its folder: " + QDir(where).entryList(QDir::Files).join(", ") + "; status.json: " + content +
                     "; the list says: " + (info.running ? "running" : "not running") + ", state '" + info.state + "'");
             }
-            view->click("inst-close:" + id);
-            view->click("inst-close:" + id);
+            press_close(view, id);
             bool gone = false;
             for (int tries = 0; tries < 150 && !gone; tries++){
                 wait_for(200);
@@ -1153,7 +1190,7 @@ int run_host_test(QApplication& application, const QString& folder){
         window.raise();
         window.activateWindow();
         wait_for(2500);
-        check(window.view()->click("inst:" + id), what + ": a click on the installation starts it");
+        check(press_open(window.view(), id), what + ": a click on the installation starts it");
         bool shown = false;
         for (int tries = 0; tries < 300 && !shown; tries++){
             wait_for(200);

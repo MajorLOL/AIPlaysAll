@@ -1272,6 +1272,38 @@ jobs:
           }
           Write-Host "The host test passed."
 
+      #  Every page of the window with the cross (Now, Games, Devices, Together,
+      #  Runs, Settings, the first start), drawn with sample consoles in both
+      #  looks and pressed through (see Source/AIPlaysAll/AIPlaysAll_NewRooms.h).
+      #  Reports and does not stop the build until it has been seen to pass
+      #  here. The pictures go with the build.
+      - name: Pages test
+        id: pages_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "pages-screenshots" | Out-Null
+          $shots = (Resolve-Path "pages-screenshots").Path
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--new-design-pictures", "`"$shots`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(300000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The pages test: exit code $code."
+          if (Test-Path "$shots/report.txt") {
+            Get-Content "$shots/report.txt" | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The test wrote no report."
+          }
+          if ($code -ne 0) {
+            throw "The pages test failed (exit code $code): see the lines above."
+          }
+          Write-Host "The pages test passed."
+
       #  A window on this computer as the video input (see
       #  Source/AIPlaysAll/AIPlaysAll_WindowVideo.h): the program looks at a
       #  real window of a second process of its own, as Windows gives it, and
@@ -1723,6 +1755,7 @@ jobs:
           EMBEDDING: ${{ steps.embedding_test.outcome }}
           HOST: ${{ steps.host_test.outcome }}
           WINDOW: ${{ steps.window_test.outcome }}
+          PAGES: ${{ steps.pages_test.outcome }}
           SELFTEST: ${{ steps.self_test.outcome }}
           CRASH: ${{ steps.crash_test.outcome }}
           PACKAGES: ${{ steps.packages_test.outcome }}
@@ -1732,7 +1765,7 @@ jobs:
           MODELS: ${{ steps.models.outcome }}
           POKEMON: ${{ steps.pokemon_tests.outcome }}
         run: |
-          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Signature test=$SIGNATURE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Window test=$WINDOW" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+          for pair in "Intro test=$INTRO" "Pages test=$PAGES" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Signature test=$SIGNATURE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Window test=$WINDOW" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
             if [ "${pair#*=}" = "failure" ]; then
               echo "::warning::${pair%%=*} failed: see its step."
             fi
@@ -1756,6 +1789,7 @@ jobs:
             host-screenshots/*.jpg
             host-screenshots/*.txt
             window-screenshots/*.png
+            pages-screenshots/*.png
             window-screenshots/*.txt
 
       - name: Upload what a failed interface test left behind

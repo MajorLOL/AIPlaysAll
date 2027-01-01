@@ -322,7 +322,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         let_run(300);
     };
     const std::string GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
-    const std::string PROGRAM = "AutoStory";
+    const std::string PROGRAM = "Auto Story";
     auto open_named = [&](const std::string& program){
         logger.log("UI test: opening " + GAME + ", " + program);
         if (!window.open_program(GAME, program)){
@@ -926,7 +926,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             "commit_changes",
             QJsonObject{
                 {"topic", "League loss limit"},
-                {"message", "FRLG AutoStory: stop after ten League losses in a row\n\nThe limit was seven."},
+                {"message", "FRLG Auto Story: stop after ten League losses in a row\n\nThe limit was seven."},
             }
         );
         backend.claude_says(
@@ -2732,7 +2732,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 //  each save of the game.) On the build machine, with the real file.
 int check_settings_file(MainWindow& window, Logger& logger){
     const std::string GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
-    const std::string PROGRAM = "AutoStory";
+    const std::string PROGRAM = "Auto Story";
     const std::string KEY = "AIPlaysAll:SettingsTest";
     int checks = 0;
     int wrong = 0;
@@ -3148,7 +3148,7 @@ int check_assistant(const QString& out, Logger& logger){
             chat.find("reached=true") == std::string::npos
         ){
             wrong++;
-            logger.log("Assistant test: failed: the goal of the AI's rescue in the AutoStory", COLOR_RED);
+            logger.log("Assistant test: failed: the goal of the AI's rescue in the Auto Story", COLOR_RED);
         }
     }
     //  ... and that step, for every step of the three stories.
@@ -3157,9 +3157,9 @@ int check_assistant(const QString& out, Logger& logger){
         const std::vector<std::string> failed = NintendoSwitch::PokemonFRLG::test_story_rescue(plans);
         for (const std::string& line : failed){
             wrong++;
-            logger.log("Assistant test: failed: the step for the AI's rescue in the AutoStory: " + line, COLOR_RED);
+            logger.log("Assistant test: failed: the step for the AI's rescue in the Auto Story: " + line, COLOR_RED);
         }
-        logger.log("Assistant test: " + std::to_string(plans) + " steps of the AutoStory that the AI can be given.");
+        logger.log("Assistant test: " + std::to_string(plans) + " steps of the Auto Story that the AI can be given.");
     }
     //  The way back after a chat's detour that paused the AutoStory in the
     //  middle of a step: the spot, the facing, what the detour did, the
@@ -3188,7 +3188,7 @@ int check_assistant(const QString& out, Logger& logger){
             goal.find("reached=true") == std::string::npos
         ){
             wrong++;
-            logger.log("Assistant test: failed: the goal of the AI's way back after a detour in the AutoStory:\n" + goal, COLOR_RED);
+            logger.log("Assistant test: failed: the goal of the AI's way back after a detour in the Auto Story:\n" + goal, COLOR_RED);
         }
         //  Of a long detour the newest calls are in that goal.
         std::vector<std::string> calls(30, "press " + std::string(70, 'A'));
@@ -4863,6 +4863,15 @@ int check_old_settings(Logger& logger){
     check(!AIPlaysAll::take_over_old_settings(folder_utf8, ""), "no name takes nothing");
     check(!QFile::exists(new_file), "and no file is made");
 
+    //  The names that programs had before: the program of the last time, the
+    //  runs and the counts of an older build go on under the name of now.
+    using AIPlaysAll::program_name_now;
+    check(program_name_now("AutoStory") == "Auto Story", "FireRed's AutoStory is Auto Story");
+    check(program_name_now("AutoStory (Emerald)") == "Auto Story", "and so is Emerald's");
+    check(program_name_now("Pokemon FRLG: AutoStory") == "Pokemon FRLG: Auto Story", "also behind the name of its game");
+    check(program_name_now("Auto Story") == "Auto Story" && program_name_now("Egg Fetcher") == "Egg Fetcher", "other names stay as they are");
+    check(program_name_now("PokemonFRLG:AutoStory") == "PokemonFRLG:AutoStory", "the name that its options are saved under stays as it is");
+
     logger.log(
         "Old settings test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
@@ -5187,6 +5196,49 @@ int check_updates(Logger& logger){
         check(got.state == UpdateState::NO_BUILDS && got.channel == UpdateChannel::DEV, "no build at all: nothing to offer, and no error");
     }
     {
+        //  The page with the settings: asks at once, in any installation, and
+        //  not again within a minute.
+        ScriptedTransport transport;
+        const char NEWEST[] =
+            "{\"tag_name\":\"v0.1.0.88\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-30T08:00:00Z\","
+            "\"body\":\"## What's new\\n\\n* Eighty-eight\\n\"}";
+        const auto answers = [&](int status){
+            transport.answer = releases_answer(status, RELEASES_JSON);
+            transport.answers_by_end = {{"/releases/latest", releases_answer(status, NEWEST)}};
+        };
+        QWidget window;
+        const auto ask = [&](const char* build, bool pressed) -> size_t{
+            const size_t before = transport.requests.size();
+            look_for_update(&window, PROJECT_URL, build, pressed, &transport);
+            const bool looking = update_look().state == UpdateLook::State::LOOKING || !update_look().build.isEmpty();
+            const size_t sent = transport.requests.size() - before;
+            check(sent == 0 || looking, "it says that it looks");
+            look_for_update(&window, PROJECT_URL, build, true, &transport);
+            check(transport.requests.size() == before + sent || sent == 0, "one check at a time");
+            let_run(50);
+            return sent;
+        };
+        answers(500);
+        check(ask("0.1.0.88", false) == 1 && update_look().state == UpdateLook::State::FAILED, "no answer: it does not say that this is the newest one");
+        answers(200);
+        check(ask("0.1.0.88", false) == 1 && update_look().state == UpdateLook::State::NEWEST, "after no answer it asks again, and this is the newest one");
+        const size_t before = transport.requests.size();
+        look_for_update(&window, PROJECT_URL, "0.1.0.88", false, &transport);
+        check(transport.requests.size() == before, "not again within a minute");
+        check(ask("0.1.0.80", true) == 1, "the button asks at any time");
+        check(
+            update_look().state == UpdateLook::State::NEWER && update_look().build == "0.1.0.88" && !update_look().skipped && newer_build() == "0.1.0.88",
+            "a newer build is told, and is in the top bar"
+        );
+        check(newer_build_tip().contains("0.1.0.88"), "with what is new in it");
+        answers(500);
+        check(ask("0.1.0.80", true) == 1 && update_look().state == UpdateLook::State::NEWER, "without an answer the newer build stays");
+        answers(200);
+        check(ask("0.1.0.88", true) == 1 && update_look().state == UpdateLook::State::NEWEST && newer_build().isEmpty(), "and it goes when there is none");
+        look_for_update(&window, PROJECT_URL, "a build without a number", true, &transport);
+        check(update_look().state == UpdateLook::State::OWN_BUILD, "a build without a number is not compared");
+    }
+    {
         //  Stopped by its end: nothing is called afterwards.
         ScriptedTransport transport;
         transport.answer = releases_answer(200, RELEASES_JSON);
@@ -5351,9 +5403,9 @@ int check_updater(const QString& out, Logger& logger){
     check(whats_new_items("* a point without a heading").isEmpty(), "no section, no points");
     check(
         whats_new_items(
-            "## What's new\n\n* Fixed: AutoStory saves with slow text (#273)\n* New: a button (#5)\n"
+            "## What's new\n\n* Fixed: Auto Story saves with slow text (#273)\n* New: a button (#5)\n"
             "* A title without a kind\n\nSince v0.2.0.1: https://x\n\n## About this build\n\ntext\n"
-        ) == QStringList({"Fixed: AutoStory saves with slow text (#273)", "New: a button (#5)", "A title without a kind"}),
+        ) == QStringList({"Fixed: Auto Story saves with slow text (#273)", "New: a button (#5)", "A title without a kind"}),
         "the points of .github/scripts/release_notes.py, kinds and numbers kept"
     );
     {
@@ -5586,7 +5638,7 @@ int check_updater(const QString& out, Logger& logger){
         const int64_t now = 1800000000000LL;
         RunNote note;
         note.game = "Pokemon FRLG";
-        note.program = "AutoStory";
+        note.program = "Auto Story";
         note.started = now - 120 * MIN;
         note.alive = now - 5 * MIN;
         note.resume = true;
@@ -5847,6 +5899,35 @@ int check_updater(const QString& out, Logger& logger){
         check(panel->is_open() && shown != nullptr && shown->objectName() == "ppUpdateWindow", "the update opens in the panel of the window");
         check(shown != nullptr && !shown->isWindow(), "and not as a window of its own");
         if (shown != nullptr){
+            //  The download shows its progress in it, and the buttons stay in
+            //  sight (29 December 2026: they fell off the bottom).
+            QProgressBar* progress = shown->findChild<QProgressBar*>("ppUpdateProgress");
+            QLabel* status = shown->findChild<QLabel*>("ppUpdateStatus");
+            QPushButton* later = shown->findChild<QPushButton*>("ppUpdateLater");
+            check(progress != nullptr && status != nullptr && later != nullptr, "the update has its progress and its buttons");
+            if (progress != nullptr && status != nullptr && later != nullptr){
+                host.resize(1000, 1000);
+                let_run(50);
+                const auto in_sight = [&]{
+                    return later->visibleRegion().boundingRect().height() == later->height();
+                };
+                const int before = panel->card_rect().height();
+                check(in_sight(), "the buttons are in sight");
+                const QString one_line = "47 / 142 MB";
+                const QString three_lines = QStringList{one_line, one_line, one_line}.join("<br>");
+                progress->show();
+                status->setText(three_lines);
+                let_run(100);
+                const int during = panel->card_rect().height();
+                check(during > before && in_sight(), ("the panel grows with the download: " + std::to_string(before) + ", " + std::to_string(during)).c_str());
+                host.grab().save(out + "/updater-panel-download.png");
+                status->setText(one_line);
+                let_run(100);
+                check(panel->card_rect().height() == during, "and does not jump back while it is open");
+                host.resize(1000, 500);
+                let_run(100);
+                check(panel->card_rect().height() <= 500, "it stays inside a small window");
+            }
             shown->setProperty("ppUpdateBusy", true);
             panel->hide_panel();
             check(panel->is_open(), "the panel stays while the update is busy");
@@ -5881,11 +5962,11 @@ int check_name_mark(Logger& logger){
         if (end == std::string::npos){
             end = failures.size();
         }
-        logger.log("AutoStory test: failed: " + failures.substr(at, end - at), COLOR_RED);
+        logger.log("Auto Story test: failed: " + failures.substr(at, end - at), COLOR_RED);
         at = end + 1;
     }
     logger.log(
-        "AutoStory test: the mark at the end of a NIDORAN's name was read right in " +
+        "Auto Story test: the mark at the end of a NIDORAN's name was read right in " +
         std::to_string(cases - wrong) + " of " + std::to_string(cases) + " cases (drawn names, and what real runs read).",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -5902,11 +5983,11 @@ int check_text_lines(Logger& logger){
     size_t at = 0;
     while (at < failures.size()){
         const size_t end = std::min(failures.size(), failures.find('\n', at));
-        logger.log("AutoStory test: failed: " + failures.substr(at, end - at), COLOR_RED);
+        logger.log("Auto Story test: failed: " + failures.substr(at, end - at), COLOR_RED);
         at = end + 1;
     }
     logger.log(
-        "AutoStory test: the lines of a text box: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        "Auto Story test: the lines of a text box: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -5924,7 +6005,7 @@ int check_collection_lists(const QString& out, Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
     //  The center of the Safari Zone (PokemonFRLG_AutoStoryData.h).
@@ -6124,7 +6205,7 @@ int check_collection_lists(const QString& out, Logger& logger){
         );
     }
     logger.log(
-        "AutoStory test: the lists of what comes where in each game, and the POKeDEX table through its file: " +
+        "Auto Story test: the lists of what comes where in each game, and the POKeDEX table through its file: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -6146,7 +6227,7 @@ int check_money_trip(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
 
@@ -6301,7 +6382,7 @@ int check_money_trip(Logger& logger){
     );
     check(joins >= 8 && joins_fine, "the steps skipped when a Safari Game is not joined");
     logger.log(
-        "AutoStory test: money for the collection (a Safari Game not joined: the gate house on drawn pictures; "
+        "Auto Story test: money for the collection (a Safari Game not joined: the gate house on drawn pictures; "
         "which places wait; the money trip in the story's data: " + std::to_string(rematch_wins) +
         " battles, a walk of " + std::to_string(shortest_walk) + " steps for the VS SEEKER, " +
         std::to_string(joins) + " Safari Games): " +
@@ -6324,7 +6405,7 @@ int check_battle_question(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
 
@@ -6406,7 +6487,7 @@ int check_battle_question(Logger& logger){
     check(!question.detect(look(WHITE, 0, Right::NOTHING)), "a text with a \"?\" on a white floor, and no YES/NO box");
     check(!question.detect(look(WHITE, 0, Right::HP_BOX)), "the HP box of the player's Pokemon on a white floor");
     logger.log(
-        "AutoStory test: the YES/NO questions of a battle, on drawn pictures: " +
+        "Auto Story test: the YES/NO questions of a battle, on drawn pictures: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -6427,7 +6508,7 @@ int check_ferry_talk(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
 
@@ -6562,7 +6643,7 @@ int check_ferry_talk(Logger& logger){
     );
 
     logger.log(
-        "AutoStory test: the sailor at the pier of Vermilion City (his pages and menus pressed through without "
+        "Auto Story test: the sailor at the pier of Vermilion City (his pages and menus pressed through without "
         "reading them: the first time with both tickets' texts in " + std::to_string(first.presses) +
         " presses, slow text in " + std::to_string(slow.presses) + ", later times in " +
         std::to_string(later.presses) + "; presses missed by the game; the text box not made out for a "
@@ -6589,7 +6670,7 @@ int check_bump(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
 
@@ -6791,7 +6872,7 @@ int check_bump(Logger& logger){
     check(cave_bumps == 12 && lap_bumps == 4, "the Lost Cave and the laps off Five Island in the story's data: the same water");
 
     logger.log(
-        "AutoStory test: runs that end where the way is shut (over open water the video cannot count tiles: "
+        "Auto Story test: runs that end where the way is shut (over open water the video cannot count tiles: "
         "up the channel in " + std::to_string(channel.inputs) + " inputs with the first one a tile short, "
         "onto the beach in " + std::to_string(beach.inputs) + "; " + std::to_string(ways) +
         " ways with a wild battle on the way; the video not sure at the end, the way shut from the start; "
@@ -6820,7 +6901,7 @@ int check_slow_steps(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
     auto bit = [](int step){ return (uint64_t)1 << step; };
@@ -6972,7 +7053,7 @@ int check_slow_steps(Logger& logger){
     check(to_grass == bit(7) && to_nurse == bit(11), "the stairs south of Seven Island in the walk to the Canyon Entrance and back");
 
     logger.log(
-        "AutoStory test: rock stairs in the timing of a walk (a step up from them or down onto them takes 23 "
+        "Auto Story test: rock stairs in the timing of a walk (a step up from them or down onto them takes 23 "
         "frames, not 16: marked in the route's data on " + std::to_string(bulbasaur.runs) + ", " +
         std::to_string(squirtle.runs) + " and " + std::to_string(charmander.runs) +
         " runs for the three starters, " + std::to_string(bulbasaur.steps) + ", " + std::to_string(squirtle.steps) +
@@ -7006,7 +7087,7 @@ int check_look_after_stop(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
     struct Dice{
@@ -7064,7 +7145,7 @@ int check_look_after_stop(Logger& logger){
         Screen after;
         draw(after, map, 8 * T, 8 * T, 200, 64, noise);
         const TileOffset offset = AutoStoryScroll::tile_offset_along(before, after, -1, 0, 3);
-        logger.log("AutoStory test: look after a stop, 2 tiles left with a box over the screen: " + offset.summary());
+        logger.log("Auto Story test: look after a stop, 2 tiles left with a box over the screen: " + offset.summary());
         check(offset.x == -2 && offset.y == 0, "the look after the stop did not find the 2 tiles (" + offset.summary() + ")");
         check(!offset.clear, "the box was meant to make the look unclear (" + offset.summary() + ")");
         check(offset.likely, "the look did not stand out with a box over part of the screen (" + offset.summary() + ")");
@@ -7101,7 +7182,7 @@ int check_look_after_stop(Logger& logger){
     check(!AutoStoryScroll::likely_offset(18.0, 22.0), "a margin under 1.5 times the mismatch");
 
     logger.log(
-        "AutoStory test: the look after a stop with part of the screen changed: " +
+        "Auto Story test: the look after a stop with part of the screen changed: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -7125,7 +7206,7 @@ int check_place(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
     uint32_t dice = 7;
@@ -7182,7 +7263,7 @@ int check_place(Logger& logger){
             continue;
         }
         const Place place = AutoStoryPlace::find_place(screen, c.map, c.x, c.y);
-        logger.log(std::string("AutoStory test: place on the map, ") + c.what + ": " + place.summary());
+        logger.log(std::string("Auto Story test: place on the map, ") + c.what + ": " + place.summary());
         check(
             place.clear && place.x == c.off_x && place.y == c.off_y,
             std::string("the place on the map, ") + c.what + " (" + place.summary() + ")"
@@ -7301,7 +7382,7 @@ int check_place(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: the player's place on the map: " +
+        "Auto Story test: the player's place on the map: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -7310,8 +7391,8 @@ int check_place(Logger& logger){
 
 
 //  Where the FRLG AutoStory runs from wild battles to keep the lead's HP for the
-//  trainers ahead: Mt. Moon with BULBASAUR and SQUIRTLE, and up to a battle that
-//  was lost.
+//  trainers ahead: Viridian Forest and Mt. Moon with BULBASAUR and SQUIRTLE, and
+//  up to a battle that was lost.
 int check_spare_hp(Logger& logger){
     using namespace NintendoSwitch::PokemonFRLG;
     int checks = 0;
@@ -7320,7 +7401,7 @@ int check_spare_hp(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory saving HP: " + what, COLOR_RED);
+            logger.log("Auto Story saving HP: " + what, COLOR_RED);
         }
     };
 
@@ -7336,19 +7417,20 @@ int check_spare_hp(Logger& logger){
     }){
         const std::string starter = story.starter;
         const StoryScript& script = story.script;
-        bool found = false;
+        int found = 0;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
-            const bool mt_moon = std::string(segment.id) == "C2_02_MT_MOON";
-            found |= mt_moon;
-            //  Up to the last trainer in Mt. Moon, and nowhere else.
+            const bool way = std::string(segment.id) == "C1_03_VIRIDIAN_FOREST" ||
+                std::string(segment.id) == "C2_02_MT_MOON";
+            found += way ? 1 : 0;
+            //  Up to the last trainer in there, and nowhere else.
             size_t last = (size_t)-1;
-            for (size_t k = 0; mt_moon && story.hard && k < segment.step_count; k++){
+            for (size_t k = 0; way && story.hard && k < segment.step_count; k++){
                 if (script.step(segment, k).type == StepType::BATTLE){
                     last = k;
                 }
             }
-            check(!mt_moon || !story.hard || last != (size_t)-1, starter + ": there are trainers in Mt. Moon");
+            check(!way || !story.hard || last != (size_t)-1, starter + ": there are trainers in " + segment.id);
             for (size_t k = 0; k < segment.step_count; k++){
                 const bool expected = last != (size_t)-1 && k <= last;
                 check(
@@ -7359,17 +7441,19 @@ int check_spare_hp(Logger& logger){
                 //  are run from all the way.
                 check(
                     !expected || script.step(segment, k).type != StepType::HEAL,
-                    starter + ": healed in Mt. Moon, step " + std::to_string(k + 1)
+                    starter + ": healed in " + segment.id + ", step " + std::to_string(k + 1)
                 );
             }
         }
-        check(found, starter + ": the story goes through Mt. Moon");
+        check(found == 2, starter + ": the story goes through Viridian Forest and Mt. Moon");
 
         //  Three POTIONs of the Mart in Pewter City (its second item), after
         //  BROCK and before the first trainers on the way to Mt. Moon, and
         //  three SUPER POTIONs of the one in Cerulean City (its second item
         //  too) before the rival there and of the one in Vermilion City (the
-        //  same) for Rock Tunnel.
+        //  same) for Rock Tunnel. Bulbasaur and Squirtle also buy three there
+        //  for the rival on the S.S. Anne, and eight in Fuchsia City (its third
+        //  item) for Koga.
         std::string potions;
         for (size_t s = 0; s < script.segment_count; s++){
             const StorySegment& segment = script.segments[s];
@@ -7378,7 +7462,10 @@ int check_spare_hp(Logger& logger){
                 const StoryStep& step = script.step(segment, k);
                 battles |= step.type == StepType::BATTLE;
                 const std::string label = step.label == nullptr ? "" : step.label;
-                if (step.type == StepType::BUY && (label == "BuyPotions" || label.find("SuperPotions") != std::string::npos)){
+                if (step.type == StepType::BUY && (
+                    label == "BuyPotions" || label.find("SuperPotions") != std::string::npos ||
+                    label.find("HyperPotions") != std::string::npos
+                )){
                     potions += std::string(segment.id) + " " + label + " " + std::to_string(step.p0) + " " +
                         std::to_string(step.p1) + (battles ? " late;" : ";");
                 }
@@ -7386,9 +7473,12 @@ int check_spare_hp(Logger& logger){
         }
         check(
             potions ==
-                "C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;"
-                "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;",
-            starter + ": the POTIONs for Mt. Moon, the rival and Rock Tunnel: " + potions
+                std::string("C2_01_RUNNING_SHOES_ROUTE3 BuyPotions 1 3;C2_04_RIVAL_NUGGET_BRIDGE BuySuperPotions 1 3;") +
+                (starter == "CHARMANDER" ? "" : "C3_02_SS_ANNE BuySuperPotionsForSSAnne 1 3;") +
+                "C4_01_ROUTE9 BuySuperPotionsForRockTunnel 1 3;" +
+                (starter == "CHARMANDER" ? "" : "C6_03_GRIND_KOGA BuySuperPotionsForKoga 2 8;") +
+                (starter == "SQUIRTLE" ? "C7_02_SILPH_CARD_KEY BuyHyperPotionsForSilph 1 5;" : ""),
+            starter + ": the POTIONs for Mt. Moon, the rival, Rock Tunnel, Koga and Silph Co.: " + potions
         );
     }
 
@@ -7407,7 +7497,7 @@ int check_spare_hp(Logger& logger){
     check(lost.ahead(12, 11) && lost.ahead(13, 0) && !lost.ahead(14, 0), "the next one");
 
     logger.log(
-        "AutoStory test: saving HP for the trainers ahead: " +
+        "Auto Story test: saving HP for the trainers ahead: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -7427,7 +7517,7 @@ int check_short_story(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory short story: " + what, COLOR_RED);
+            logger.log("Auto Story short story: " + what, COLOR_RED);
         }
     };
 
@@ -7447,6 +7537,7 @@ int check_short_story(Logger& logger){
         const bool charmander = script == &AutoStoryData::story_CHARMANDER();
         const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
         std::string only_short;
+        std::string venusaur;
         int elixirs = 0;
         int trainings = 0;
         int skipped = 0;
@@ -7458,6 +7549,15 @@ int check_short_story(Logger& logger){
                 const StoryStep& step = script->step(segment, k);
                 if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
                     elixirs++;
+                }
+                //  What Venusaur gets for the Elite Four in the whole story
+                //  too, with a save after it at the end of the segment.
+                const std::string label = step.label == nullptr ? "" : step.label;
+                if ((step.type == StepType::TALK && label.find("Max Elixir (Route 23)") != std::string::npos) ||
+                    (step.type == StepType::TEACH_HM && segment.chapter == 10)
+                ){
+                    venusaur += std::string(segment.id) + " " + label +
+                        (script->step(segment, segment.step_count - 1).type == StepType::SAVE ? ";" : " not saved;");
                 }
                 if (step.type == StepType::SKIP_UNLESS_SHORT){
                     //  After the segment's last save, to its end, and with a
@@ -7519,10 +7619,14 @@ int check_short_story(Logger& logger){
             "the trainings that change: " + changed
         );
         check(
-            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
-                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
-                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+            only_short == (charmander || squirtle ? "C9_04_VICTORY_ROAD:;" :
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;"),
             "the steps that are only for it: " + only_short
+        );
+        check(
+            venusaur == (charmander || squirtle ? "" :
+                "C9_04_VICTORY_ROAD Pick up item: Max Elixir (Route 23);C10_02_ITEMS Teach EARTHQUAKE;"),
+            "what Venusaur gets for the Elite Four: " + venusaur
         );
         check(elixirs == 1, "the MAX ELIXIR once, in the first League");
     }
@@ -7586,11 +7690,8 @@ int check_short_story(Logger& logger){
     check(story_short_room_again(1, 0, 0), "a team that was not counted");
     check(story_short_room_again(1, 4, 1) && !story_short_room_again(1, 4, 2), "the whole team: half of it down is too much");
 
-    check(story_league_kit(4, 2, true) == 8 && story_league_kit(4, 1, true) == 4, "more MAX POTIONs, not more REVIVEs");
-    check(story_league_kit(4, 2, false) == 4 && story_league_kit(12, 2, true) == 12, "never fewer, and only for the short team");
-
     logger.log(
-        "AutoStory test: the short story: " +
+        "Auto Story test: the short story: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -7610,7 +7711,7 @@ int check_early_birds(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory early birds: " + what, COLOR_RED);
+            logger.log("Auto Story early birds: " + what, COLOR_RED);
         }
     };
 
@@ -7913,7 +8014,7 @@ int check_early_birds(Logger& logger){
     );
 
     logger.log(
-        "AutoStory test: Zapdos and Articuno before the Elite Four: " +
+        "Auto Story test: Zapdos and Articuno before the Elite Four: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -7933,7 +8034,7 @@ int check_prize_money(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory prize money: " + what, COLOR_RED);
+            logger.log("Auto Story prize money: " + what, COLOR_RED);
         }
     };
 
@@ -8041,7 +8142,7 @@ int check_prize_money(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: the prize money for the Elite Four: " +
+        "Auto Story test: the prize money for the Elite Four: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -8083,7 +8184,7 @@ int check_poison_flash(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+            logger.log(std::string("Auto Story test: failed: ") + what, COLOR_RED);
         }
     };
 
@@ -8529,7 +8630,7 @@ int check_poison_flash(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: the video tracker and the flash of a poisoned Pokemon (the map as a mosaic for 10 "
+        "Auto Story test: the video tracker and the flash of a poisoned Pokemon (the map as a mosaic for 10 "
         "frames every five steps, the player walking on): of " + std::to_string(walks) + " walks with two "
         "flashes on the way " + std::to_string(followed) + " followed to the end (the map found again " +
         std::to_string(found_again) + " times), surfing " + std::to_string(surfing_followed) +
@@ -8566,7 +8667,7 @@ int check_safari_table(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
 
@@ -8695,7 +8796,7 @@ int check_safari_table(Logger& logger){
     check(nidoran_balls_only, "a NIDORAN: balls only, as before");
 
     logger.log(
-        "AutoStory test: bait, rocks and balls in the Safari Zone (Pokemon Automation's table of Safari actions "
+        "Auto Story test: bait, rocks and balls in the Safari Zone (Pokemon Automation's table of Safari actions "
         "by the game's own rules: " + std::to_string(files) + " species, 1 to 30 SAFARI BALLs left, worse than "
         "balls alone in " + std::to_string(worse) + " of " + std::to_string(cases) + " cases; with 30 balls a "
         "CHANSEY is caught " + std::to_string((int)(chansey_table * 1000 + 0.5)) + " times in 1000, with balls "
@@ -8725,7 +8826,7 @@ int check_next_steps(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
 
@@ -8976,7 +9077,7 @@ int check_next_steps(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: the next steps of the collection (what a cast of a rod says; in the story's data " +
+        "Auto Story test: the next steps of the collection (what a cast of a rod says; in the story's data " +
         std::to_string(fishing_places) + " visits of places fished at, " + std::to_string(lap_places) +
         " of laps with " + std::to_string(lap_steps) + " steps, " + std::to_string(rod_ways) + " ways to a rod, " +
         std::to_string(gifts) + " gifts (" + gift_names + "), " + std::to_string(woken) + " woken with the POKe FLUTE): " +
@@ -9004,7 +9105,7 @@ int check_vitamins_and_coins(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
 
@@ -9416,7 +9517,7 @@ int check_vitamins_and_coins(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: the vitamins' aim and the coins window: " + std::to_string(checks - wrong) + " of " +
+        "Auto Story test: the vitamins' aim and the coins window: " + std::to_string(checks - wrong) + " of " +
         std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -9433,7 +9534,7 @@ int check_leave_out(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
 
@@ -10161,7 +10262,7 @@ int check_leave_out(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: a place that fails twice in a row is left out for the run (in the story's data " +
+        "Auto Story test: a place that fails twice in a row is left out for the run (in the story's data " +
         std::to_string(trips) + " trips to " + std::to_string(places.size()) + " places, " +
         std::to_string(fishing_trips) + " of them to fish and " + std::to_string(lap_trips) + " to walk laps; " +
         std::to_string(others) + " checks that are not one trip; " + std::to_string(rod_ways) + " ways to a rod; " +
@@ -10189,7 +10290,7 @@ int check_boxes(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
 
@@ -11641,7 +11742,7 @@ int check_boxes(Logger& logger){
     }
 
     logger.log(
-        "AutoStory test: the PC's boxes are read, and what is in them gets its stone or is traded (the PC's "
+        "Auto Story test: the PC's boxes are read, and what is in them gets its stone or is traded (the PC's "
         "texts, the cells, the list as a file, the six stones, the trades for " + trade_gets + "; of the " +
         std::to_string(table.size()) + " species of FireRed with Charmander " +
         std::to_string(by_level + by_stone + by_friendship + by_other) + " only come by evolving: " +
@@ -11671,10 +11772,10 @@ int check_species_names(Logger& logger){
     try{
         dex = &Pokemon::SLUGS_TO_NATIONAL_DEX();
     }catch (const Exception& e){
-        logger.log("AutoStory test: the species names were not compared: " + e.to_str(), COLOR_ORANGE);
+        logger.log("Auto Story test: the species names were not compared: " + e.to_str(), COLOR_ORANGE);
         return 0;
     }catch (const std::exception& e){
-        logger.log(std::string("AutoStory test: the species names were not compared: ") + e.what(), COLOR_ORANGE);
+        logger.log(std::string("Auto Story test: the species names were not compared: ") + e.what(), COLOR_ORANGE);
         return 0;
     }
     int checks = 0;
@@ -11683,7 +11784,7 @@ int check_species_names(Logger& logger){
         checks++;
         if (!fine){
             wrong++;
-            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+            logger.log("Auto Story test: failed: " + what, COLOR_RED);
         }
     };
     auto unknown = [&](const std::string& slug){
@@ -11733,7 +11834,7 @@ int check_species_names(Logger& logger){
     check(named > 5 && steps_wrong.empty(), "species the story's steps name that Pokemon Automation names otherwise: " + steps_wrong);
 
     logger.log(
-        "AutoStory test: the species names are Pokemon Automation's (" + std::to_string(known_species) + " species, " +
+        "Auto Story test: the species names are Pokemon Automation's (" + std::to_string(known_species) + " species, " +
         std::to_string(rows) + " rows of the POKeDEX table with their numbers, " + std::to_string(named) +
         " species the story's steps name): " + std::to_string(checks - wrong) + " of " + std::to_string(checks) +
         " checks passed.",
@@ -11864,33 +11965,62 @@ int check_app_interface(const QString& out, Logger& logger){
         }
         return picture;
     };
+    //  The cross on the left is on every page: Games, Devices, Together and
+    //  Runs on its arms, what plays in its middle, and the search and the
+    //  settings under it.
     auto menu_there = [&]{
-        //  (Output is not among them: the name of the Output log opens the log,
-        //  and only a program on its own page has Output in the top bar.)
-        return view->has_button("app:settings") && view->has_button("app:claude") &&
-            view->has_button("app:buttons") && view->has_button("app:about");
+        for (const char* id : {"arm:games", "arm:devices", "arm:together", "arm:runs", "arm:now", "arm:say", "arm:settings"}){
+            if (!view->has_button(id)){
+                logger.log(std::string("App interface test: not there: ") + id, COLOR_RED);
+                return false;
+            }
+        }
+        return true;
     };
 
     //  ---- the games
     logger.log("App interface test: the games.");
     view->wait(2.5);
     check(view->page() == "games", "the window starts on the games");
-    check(menu_there(), "the buttons of the top bar are along the top");
-    check(!view->has_button("app:games"), "no Games in the top bar: the same bar on every page");
-    check(!view->has_button("app:log"), "and no Output in the top bar");
+    check(menu_there(), "the cross is on the left, with the search and the settings");
+    check(!view->has_button("app:settings") && !view->has_button("app:about"), "no bar along the top");
     check(!view->has_button("later"), "no 'Choose later': there is nothing to leave");
     check(has_content(save("games", true)), "the games are drawn");
+
+    //  ---- every arm of the cross, and back on the games
+    struct Arm{
+        const char* id;
+        const char* page;
+    };
+    for (const Arm& arm : {
+        Arm{"arm:devices", "devices"}, Arm{"arm:together", "together"}, Arm{"arm:runs", "runs"},
+        Arm{"arm:now", "now"}, Arm{"arm:settings", "preferences"}, Arm{"arm:games", "games"},
+    }){
+        logger.log(std::string("App interface test: ") + arm.id + ".");
+        check(view->click(arm.id), "an arm of the cross can be pressed");
+        view->wait(1.5);
+        if (view->page() != arm.page){
+            logger.log(std::string("App interface test: ") + arm.id + " leads to " + view->page().toStdString() + ", not to " + arm.page, COLOR_RED);
+        }
+        check(view->page() == arm.page, "each arm of the cross leads to its own page");
+        check(menu_there(), "and the cross is there too");
+        check(has_content(save(arm.page, true)), "which is drawn");
+    }
+
+    //  ---- say what you want
+    logger.log("App interface test: say what you want.");
+    check(view->click("arm:say"), "'Say what you want' can be pressed");
+    view->wait(0.5);
+    check(view->has_button("say:box") && view->has_button("say:row:0"), "it opens over the page, with the first choices");
+    check(has_content(save("say", true)), "and is drawn");
+    view->click("say:close");
+    view->wait(0.4);
+    check(!view->has_button("say:box") && view->page() == "games", "a click next to it closes it");
 
     //  A game that has programs.
     logger.log("App interface test: a game and its programs.");
     for (int c = 0; c < 40 && view->page() != "programs"; c++){
-        const QString tile = "game:" + QString::number(c);
-        if (!view->has_button(tile)){
-            break;
-        }
-        if (view->click(tile)){
-            view->wait(0.2);
-            view->click("start");
+        if (view->click("game:" + QString::number(c))){
             view->wait(1.8);
         }
     }
@@ -11898,9 +12028,8 @@ int check_app_interface(const QString& out, Logger& logger){
     if (view->page() != "programs"){
         return wrong;
     }
-    check(menu_there() && view->has_button("all"), "the buttons of the top bar are on the programs too, and All games");
-    check(view->has_button("app:log"), "the name of the Output log opens the whole log");
-    check(view->has_button("all") && !view->has_button("later"), "back to the games, and no 'Choose later'");
+    check(menu_there() && view->has_button("room-back"), "the cross is on the programs too, and the way back to the games");
+    check(!view->has_button("later"), "and no 'Choose later'");
     check(has_content(save("programs", true)), "the programs are drawn");
 
     //  Start: the program runs on the page with the programs.
@@ -11966,7 +12095,7 @@ int check_app_interface(const QString& out, Logger& logger){
     const std::string HOST_GAME = Pokemon::STRING_POKEMON + " FireRed and LeafGreen";
     int refused = 0;
     for (int c = 0; c < 40 && view->page() != "host"; c++){
-        if (window.open_program(HOST_GAME, "AutoStory")){
+        if (window.open_program(HOST_GAME, "Auto Story")){
             view->wait(1.8);
         }else{
             refused++;
@@ -11979,36 +12108,40 @@ int check_app_interface(const QString& out, Logger& logger){
             ", hosting " + (view->hosting() ? "yes" : "no") + ", the window refused " + std::to_string(refused) + " times.", COLOR_RED);
     }
     check(view->page() == "host" && view->hosting(), "a program on its own page is in the window, it does not leave");
-    check(view->has_button("host-back") && view->has_button("host-sleep"), "the way back and the sleep switch are there");
-    check(menu_there() && !view->has_button("app:games"), "the buttons of the top bar are on the program too");
-    check(!view->has_button("app:log"), "without Output: the top bar is the same on every page");
+    check(view->has_button("host-back"), "the way back is there");
+    check(menu_there(), "the cross is on the program too");
     check(has_content(save("program", true)), "the program is drawn");
     let_run(300);
 
-    //  Claude.
-    logger.log("App interface test: Claude.");
+    //  The AI Assistant.
+    logger.log("App interface test: the AI Assistant.");
     check(!view->claude_shown(), "the AI Assistant is not shown at first");
-    view->click("app:claude");
+    window.show_assistant(true);
     view->wait(0.3);
-    check(view->claude_shown(), "the button shows the AI Assistant");
+    check(view->claude_shown(), "it can be shown next to the program");
     check(has_content(save("program-claude", true)), "the AI Assistant is drawn");
-    view->click("app:claude");
+    window.show_assistant(false);
     view->wait(0.2);
-    check(!view->claude_shown(), "and hides it again");
+    check(!view->claude_shown(), "and hidden again");
 
-    //  Settings over the program.
+    //  All the settings, from the page with the most used ones.
     logger.log("App interface test: the settings.");
-    view->click("app:settings");
+    check(view->click("arm:settings"), "the settings can be pressed over a program that does not run");
     view->wait(1.8);
-    check(view->page() == "host" && view->hosting(), "the settings open in the window");
-    check(menu_there() && !view->has_button("app:games") && !view->has_button("app:log"),
-        "with the same top bar as the games: no Output (they are no program)");
+    check(view->page() == "preferences", "they are a page of their own");
+    check(view->click("all-settings"), "'All settings' can be pressed");
+    view->wait(1.8);
+    check(view->page() == "host" && view->hosting(), "all the settings open in the window");
+    check(menu_there(), "with the same cross");
     check(has_content(save("settings", true)), "the settings are drawn");
 
     //  Back.
     logger.log("App interface test: back.");
     check(view->click("host-back"), "the way back can be pressed");
     view->wait(1.8);
+    if (view->page() != "games" || view->hosting()){
+        logger.log("App interface test: back leads to " + view->page().toStdString() + (view->hosting() ? ", with a program open" : ""), COLOR_RED);
+    }
     check(view->page() == "games" && !view->hosting(), "back from the settings leads to the games");
 
 

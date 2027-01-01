@@ -136,6 +136,9 @@ public:
     virtual QString incubate_eggs() = 0;
     //  The Team GO Rocket battle: 'failed' when it did not work out, 'full' when the game refuses it (throws std::runtime_error).
     virtual QString rocket_battle() = 0;
+    //  The page after a lost battle with them is on the screen, and it is closed here: rocket_battle() ended before it saw it (the phone did not answer), or
+    //  could not close it.
+    virtual void party_lost(){}
     //  What is done at the map, the stop and the catch screen: the seconds to wait.  (The host calls Map::do_map(), Map::do_pokestop() and
     //  Catch::do_encounter() with its own State and Eyes.)
     virtual double do_map(const cv::Mat& img) = 0;

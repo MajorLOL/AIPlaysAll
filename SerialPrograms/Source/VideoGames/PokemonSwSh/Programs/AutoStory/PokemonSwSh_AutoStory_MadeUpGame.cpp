@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <format>
 #include <numbers>
+#include <utility>
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "PokemonSwSh_AutoStory_MadeUpGame.h"
 
@@ -105,7 +106,7 @@ StoryScreen MadeUpGame::read_screen(){
         ret.save = StorySaveScreen::SAVING_OR_DONE;
         break;
     case Showing::TEXT:
-        ret.dialog = StoryDialog::WHITE;
+        ret.dialog = m_battle_ends ? StoryDialog::BLACK : StoryDialog::WHITE;
         break;
     case Showing::FADE:
         ret.fade = StoryFade::BLACK;
@@ -126,6 +127,49 @@ StoryScreen MadeUpGame::read_screen(){
 }
 std::optional<size_t> MadeUpGame::read_move_slot(){
     return reads_moves && showing == Showing::MOVES ? std::optional<size_t>(move) : std::nullopt;
+}
+BattleView MadeUpGame::read_battle(){
+    BattleView ret;
+    switch (showing){
+    case Showing::BATTLE:
+        ret.scene = BattleScene::MENU;
+        ret.row = slot;
+        ret.rows = 4;
+        break;
+    case Showing::MOVES:
+        ret.scene = BattleScene::MOVES;
+        ret.row = move;
+        ret.rows = 4;
+        break;
+    case Showing::TEXT:
+        ret.scene = BattleScene::TEXT;
+        break;
+    default:
+        return ret;
+    }
+    if (shows_bars && (showing != Showing::TEXT || m_battle_ends)){
+        ret.own_hp = m_battle_ends && loses ? 0 : 0.6;
+        ret.opponent_hp = m_battle_ends && !loses ? 0 : 0.4;
+    }
+    return ret;
+}
+std::string MadeUpGame::read_text_box(){
+    if (!m_battle_ends || !shows_texts){
+        return "";
+    }
+    return loses ? "You gave 1,200 to the winner..." : "You got 9,600 for winning!";
+}
+StoryGoal MadeUpGame::read_goal(){
+    StoryGoal ret;
+    if (showing != Showing::X_MENU || goal.empty()){
+        return ret;
+    }
+    ret.text = goal;
+    for (size_t c = 0; c < 200; c++){
+        const char letter = goal[c % goal.size()];
+        ret.ink.emplace_back((float)(((size_t)letter * (c + 7) * 31) % 101) / 100);
+    }
+    return ret;
 }
 std::optional<StoryAreaBanner> MadeUpGame::read_area_banner(){
     const Milliseconds since = m_now - m_area_since;
@@ -282,6 +326,9 @@ void MadeUpGame::on_button(Button button){
             if (--boxes == 0){
                 showing = m_back_to_moves ? Showing::MOVES : Showing::WORLD;
                 m_back_to_moves = false;
+                if (std::exchange(m_battle_ends, false) && battle_over){
+                    battle_over(loses);
+                }
             }
         }
         break;
@@ -308,7 +355,8 @@ void MadeUpGame::on_button(Button button){
             showing = Showing::BATTLE;
             if (turns <= 1){
                 showing = Showing::TEXT;
-                boxes = 2;
+                boxes = end_boxes;
+                m_battle_ends = true;
             }
             turns -= turns > 0;
         }

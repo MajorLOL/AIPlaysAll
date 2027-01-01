@@ -141,6 +141,12 @@ struct StoryRuntime{
     //  battles before it.
     bool last_leg_dark = false;
     uint64_t trainer_battles_before_leg = 0;
+    //  The last leg walked ended where wild Pokemon are, turned toward what
+    //  is talked to next: a battle from its last tile only shows after the
+    //  walk (not known on a dark map, where the screen is black anyway).
+    bool wild_before_talk = false;
+    //  The same, but it can also be a trainer who saw the player there.
+    bool trainer_before_talk = false;
 
     //  The last walked leg ended early: the trainer it went to talk to saw
     //  the player and came, and the battle is over.
@@ -152,7 +158,8 @@ struct StoryRuntime{
     //  tile off (the fog on Pokemon Tower 3F to 7F fools the video): -1 one
     //  too far likely (a battle stopped it where the video could not tell
     //  how far it got), +1 one short likely (a step back for "one too far",
-    //  or a last move taken as made), 0 not known to be off.
+    //  a last move taken as made, or a battle's first frames taken for a
+    //  step), 0 not known to be off.
     DpadPosition last_run_direction = DPAD_NONE;
     int last_run_off = 0;
     //  Where the run being walked ends by the map data (see AutoStoryPlace):
@@ -547,6 +554,12 @@ struct StoryRuntime{
     //  screen (story_find_language()).
     bool find_language = false;
     bool options_unsaved = false;   //  ... and changed, but not saved yet: a reset loses them.
+    //  Battle Style: SET for the lead alone (nobody to change to, and no
+    //  question at each new foe). SHIFT once the whole team fights, from the
+    //  first League on: "Will PLAYER change POKeMON?" is a free switch to the
+    //  best answer, with SET each one costs a turn (story_battle_style_shift()).
+    bool want_battle_shift = false;
+    std::string battle_style;       //  What the option showed last ("set", "shift"; "" = not read).
     size_t step_index = 0;          //  The running step, in its segment.
     bool next_is_save = false;      //  The next step saves anyway.
 
@@ -699,6 +712,10 @@ StoryBattleResult story_battle(
     StoryRuntime& rt, StoryBattleKind kind, const std::string& where,
     bool throw_on_loss = true
 );
+
+//  How many wild battles from the end of a walk what comes after it takes
+//  (StoryRuntime::wild_before_talk).
+constexpr int STORY_MAX_BATTLES_AFTER_WALK = 5;
 
 
 //  The species of a catch step ("a,b,c"; of a place, "a:20:5,b:10:10": the

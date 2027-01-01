@@ -1579,6 +1579,9 @@ std::string lead_choice(const Data& data, const Mon& me, const Mon& foe){
             if (me.pp_get(m, 0) <= 0) continue;
             if (pass == 0 && ability_blocks(foe, data.move(m))) continue;
             double s = autostory_value(data, m, me.types, &foe.types);
+            if (data.move(m).type == "GROUND" && foe.ability == "LEVITATE"){
+                s = 0;          //  effectiveness(): it knows who has LEVITATE.
+            }
             if (in(data.move(m).effect, CHARGES_FIRST)){
                 s *= 0.8;       //  best_move_slot(): the foe hits while it charges.
             }

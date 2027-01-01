@@ -48,6 +48,7 @@
 #include <QFontMetricsF>
 #include <QHash>
 #include <QImage>
+#include <QJsonObject>
 #include <QIntValidator>
 #include <QRandomGenerator>
 #include <QKeyEvent>
@@ -72,6 +73,7 @@
 #include <QScrollArea>
 #include <QSettings>
 #include <QSpinBox>
+#include <QStorageInfo>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QSysInfo>
@@ -88,10 +90,16 @@
 #include <QVideoWidget>
 #include <QWheelEvent>
 #include <QWidget>
+#include <QWindow>
 #include "Common/Cpp/Cryptography/SecretSeal.h"
+#include "Common/Cpp/Json/JsonArray.h"
+#include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/Globals.h"
+#include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
+#include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
@@ -108,15 +116,19 @@
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_ConsoleGuide.h"
 #include "AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll_Avatar.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Resume.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Favorites.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_KeysAfterRun.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_LetGo.h"
@@ -137,16 +149,22 @@
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_BugReport.h"
+#include "AIPlaysAll_ScreenErrors.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_SwitchPi.h"
 #include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_Twitch.h"
+#include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_OldSettings.h"
+#include "Assistant/Assistant_Budget.h"
+#include "Assistant/Assistant_Service.h"
 #include "Assistant/Assistant_Settings.h"
+#include "ClaudePlays/ClaudePlays_Now.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -217,8 +235,22 @@ QColor with_alpha(QColor color, double alpha){
     color.setAlphaF((float)clamp01(alpha));
     return color;
 }
+//  The pages are white on dark. What the new look also uses (the timeline) is
+//  drawn on a light panel in its Day: then the same places are dark.
+bool g_on_light = false;
+struct OnLight{
+    explicit OnLight(bool light) : before(g_on_light){
+        g_on_light = light;
+    }
+    ~OnLight(){
+        g_on_light = before;
+    }
+    OnLight(const OnLight&) = delete;
+    void operator=(const OnLight&) = delete;
+    const bool before;
+};
 QColor white(double alpha){
-    return with_alpha(Qt::white, alpha);
+    return with_alpha(g_on_light ? QColor(0x14, 0x16, 0x1a) : QColor(Qt::white), alpha);
 }
 
 //  A value that follows its target.
@@ -304,6 +336,50 @@ double text_height(const QFont& font){
     return QFontMetricsF(font).height();
 }
 
+//  What a test writes down of one painting: where each text came, so that it can
+//  say which ones run over each other (see texts_over_each_other()). Not there
+//  in normal use.
+struct Ink{
+    struct Item{
+        QRectF where;
+        QString words;
+    };
+    std::vector<Item> items;
+    QStringList over;
+
+    //  On the picture, and only what is inside the clip.
+    static QRectF seen(const QPainter& painter, const QRectF& rect){
+        QRectF ret = painter.combinedTransform().mapRect(rect);
+        if (painter.hasClipping()){
+            ret &= painter.combinedTransform().mapRect(painter.clipBoundingRect());
+        }
+        return ret;
+    }
+    void add(const QPainter& painter, const QRectF& rect, double alpha, const QString& words){
+        const QRectF where = seen(painter, rect);
+        if (where.isEmpty() || painter.opacity() * alpha < 0.15){
+            return;
+        }
+        for (const Item& item : items){
+            const QRectF both = item.where & where;
+            if (both.width() > 3 && both.height() > 3){
+                over << QString("\"%1\" and \"%2\" at %3, %4").arg(item.words, words)
+                    .arg((int)std::lround(both.left())).arg((int)std::lround(both.top()));
+            }
+        }
+        items.push_back({where, words});
+    }
+    //  Something that hides what was under it.
+    void cover(const QPainter& painter, const QRectF& rect, double alpha){
+        if (painter.opacity() * alpha < 0.5){
+            return;
+        }
+        const QRectF where = seen(painter, rect).adjusted(-1, -1, 1, 1);
+        items.erase(std::remove_if(items.begin(), items.end(), [&](const Item& item){ return where.contains(item.where); }), items.end());
+    }
+};
+Ink* g_ink = nullptr;
+
 //  (x, y) is the top left; with AlignRight the right end; with AlignHCenter the middle.
 void draw_text(
     QPainter& painter, const QString& text, double x, double y,
@@ -322,6 +398,9 @@ void draw_text(
     painter.setFont(font);
     painter.setPen(color);
     painter.drawText(QPointF(left, y + metrics.ascent()), text);
+    if (g_ink != nullptr){
+        g_ink->add(painter, metrics.tightBoundingRect(text).translated(left, y + metrics.ascent()), color.alphaF(), text);
+    }
 }
 //  Vertically centered on cy.
 void draw_text_cy(
@@ -410,6 +489,12 @@ QStringList wrap_text(const QFont& font, const QString& text, double max_width){
     if (has_cjk(text)){
         return wrap_cjk(font, text, max_width);
     }
+    //  The end of a line in the text itself (the message of an error) is a
+    //  space here: without it the last word of one line and the first of the
+    //  next one were drawn as one.
+    if (text.contains('\n')){
+        return wrap_text(font, QString(text).replace('\n', ' '), max_width);
+    }
     const QFontMetricsF metrics(font);
     QStringList lines;
     QString line;
@@ -443,6 +528,9 @@ void panel(
     painter.setPen(has_ring ? QPen(ring, ring_width) : QPen(Qt::NoPen));
     painter.setBrush(fill.isValid() && fill.alphaF() > 0.004 ? QBrush(fill) : QBrush(Qt::NoBrush));
     painter.drawRoundedRect(inner, radius, radius);
+    if (g_ink != nullptr && fill.isValid()){
+        g_ink->cover(painter, inner, fill.alphaF());
+    }
 }
 
 //  A soft light around a rounded box.
@@ -566,6 +654,20 @@ void draw_picture(QPainter& painter, const QPixmap& pixmap, const QRectF& target
 //  ---------------------------------------------------------------------
 
 class Canvas;
+
+//  What a page plays, for the new look (Page::playing()).
+struct PlayNow{
+    bool on = false;
+    QString game;
+    QString program;
+    QImage picture;
+    double fps = 0;
+    bool sound = false;
+    qint64 since = 0;       //  ms since 1970
+    QString error;          //  it stopped with this
+    bool can_stop = false;
+    QString doing;
+};
 
 class Page{
 public:
@@ -736,6 +838,45 @@ public:
         (void)error;
         return false;
     }
+
+    //  ---- the new look (AIPlaysAll_NewRooms.h)
+    //  A room: the bar with the cross stands next to it.
+    virtual bool is_room() const{
+        return false;
+    }
+    //  The arm of the cross that it belongs to ("games").
+    virtual const char* arm() const{
+        return "";
+    }
+    //  What has the focus when it comes up; empty: the page does that itself.
+    virtual QString first_focus() const{
+        return QString();
+    }
+    //  It fills the window, the bar too (the picture in full screen).
+    virtual bool covers_all() const{
+        return false;
+    }
+    //  A program plays on it (or starts by itself in a moment).
+    virtual bool plays() const{
+        return false;
+    }
+    //  It has to live on when another room is shown (Canvas::put_aside()).
+    virtual bool stays() const{
+        return false;
+    }
+    //  Put aside, or back on the screen.
+    virtual void park(Canvas& canvas, bool away){
+        (void)canvas;
+        (void)away;
+    }
+    //  It can go now. False: something is still open and stays so.
+    virtual bool may_leave(Canvas& canvas){
+        (void)canvas;
+        return true;
+    }
+    virtual PlayNow playing() const{
+        return PlayNow();
+    }
 };
 
 struct Hit{
@@ -759,8 +900,64 @@ public:
         if (m_painting_part){
             return;
         }
-        m_hits.push_back({id, rect, enabled, tab_stop});
+        //  (A room that scrolls: only what is in sight can be pressed.)
+        const QRectF seen = m_hit_clip.isEmpty() ? rect : rect.intersected(m_hit_clip);
+        if (!seen.isEmpty()){
+            m_hits.push_back({id, seen, enabled, tab_stop});
+        }
     }
+    void set_hit_clip(const QRectF& clip){
+        m_hit_clip = clip;
+    }
+
+    //  ---- the new look (AIPlaysAll_NewRooms.h)
+    bool new_look() const{
+        return m_new;
+    }
+    //  The rooms are being checked or drawn: the self-check has the old
+    //  screens otherwise.
+    void set_new_look(bool on){
+        m_new = on;
+    }
+    //  The stream is of another installation than this one: that one, else null.
+    const InstanceInfo* live_elsewhere() const;
+    //  This window is on the screen again: what it shows is read again and
+    //  drawn, before what it had drawn last can be seen.
+    void come_on_screen();
+    int times_shown() const{
+        return m_times_shown;
+    }
+    const std::vector<InstanceInfo>& installations() const{
+        return m_consoles;
+    }
+    const QPixmap& installation_picture(size_t index) const;
+    //  The installation of this window; empty: the overview.
+    QString own_id() const;
+    PlayNow play_now() const;
+    QImage player_picture() const;
+    bool player_can_stop() const;
+    void stop_player();
+    void go_room(const QString& name);
+    void go_stage();
+    void go_on();
+    void go_resume_page();
+    //  Another installation (or this one) on the screen, in this room.
+    void open_console(const QString& id, const QString& room);
+    //  The board and the card this console found, for Devices.
+    void know_devices(const QString& board, const QString& card){
+        m_known_board = board;
+        m_known_card = card;
+    }
+    QString create_installation();
+    void close_installation(const QString& id);
+    bool remove_installation(const QString& id);
+    void rename_installation(const QString& id, const QString& name);
+    void set_installation_at_start(const QString& id, bool on);
+    //  The field "Say what you want" is over the page: its widgets are hidden.
+    bool covered_by_new() const{
+        return m_say_open;
+    }
+    void open_say();
     bool hovered(const QString& id) const{
         return m_hover == id;
     }
@@ -913,7 +1110,7 @@ public:
     //  main window (Settings and the panels) ends the setup, and the main
     //  window opens it: see SetupResult::open_panel.
     bool shows_own_menu() const{
-        if (!can_minimize() || m_request.overview || m_page == nullptr){
+        if (m_new || !can_minimize() || m_request.overview || m_page == nullptr){
             return false;
         }
         const QString name = QString::fromLatin1(m_page->name());
@@ -923,7 +1120,7 @@ public:
     //  over this page: the main window's screen, and the games and the
     //  programs of a window of its own.
     bool shows_top_bar() const{
-        return m_page != nullptr && m_page->shows_menu()
+        return !m_new && m_page != nullptr && m_page->shows_menu()
             && (m_app_mode || (shows_own_menu() && m_page->shows_buttons()));
     }
     //  The right end of the square button in the corner (the overview, or the
@@ -936,7 +1133,7 @@ public:
     //  and programs of a window of its own, the main window's screen), not on
     //  the overview itself. (It is not in the top bar.)
     bool shows_overview_button() const{
-        if (m_page == nullptr || m_request.overview){
+        if (m_new || m_page == nullptr || m_request.overview){
             return false;
         }
         if (m_app_mode){
@@ -1020,6 +1217,9 @@ public:
     }
     bool app_busy() const{
         return m_app_busy;
+    }
+    qint64 app_busy_since() const{
+        return m_app_busy_since;
     }
     const QString& app_state_text() const{
         return m_app_state;
@@ -1182,6 +1382,9 @@ public:
             return;
         }
         const QString error = m_app_error;
+        if (m_parked != nullptr && m_parked->program_error(*this, error)){
+            return;
+        }
         if (m_page == nullptr || !m_page->program_error(*this, error)){
             make_test_log(basic_report(error), QStringList(), error, 0, true);
         }
@@ -1628,7 +1831,9 @@ public:
     //  Types the letters one by one.
     void type_text(const QString& text);
     //  Turns the wheel over the middle of it (positive: up).
-    bool scroll(const QString& id, int notches);
+    virtual bool scroll(const QString& id, int notches) override;
+    //  The same over a place of the 1920 x 1080 screen, a notch at a time.
+    bool scroll_at(const QPointF& at, int notches);
     //  Drags over it, from one place to another (0 to 1 of its width).
     bool drag_over(const QString& id, double from, double to);
     //  Time passes (with pictures drawn on the way).
@@ -1650,12 +1855,54 @@ protected:
     virtual void focusOutEvent(QFocusEvent* event) override;
     virtual void wheelEvent(QWheelEvent* event) override;
     virtual void closeEvent(QCloseEvent* event) override;
+    virtual bool eventFilter(QObject* object, QEvent* event) override;
     //  Tab moves between the places of the page, as long as the keyboard is
     //  on the page itself; in a widget of the page (its options) it moves
     //  between its widgets, as Qt does.
     virtual bool focusNextPrevChild(bool next) override;
 
 private:
+    //  ---- the new look
+    void refresh_consoles(double dt);
+    QJsonObject play_report(const PlayNow& now) const;
+    std::unique_ptr<Page> take_parked();
+    std::unique_ptr<Page> make_game(int game, const QString& program, bool run);
+    void put_aside();
+    void step_parked(double dt);
+    int game_index(const QString& name) const;
+    void paint_flat(QPainter& painter);
+    void paint_side(QPainter& painter);
+    bool side_activate(const QString& id);
+    struct SayRow{
+        QString icon;
+        QString words;
+        QString more;
+        QString act;
+        bool ai = false;
+    };
+    void close_say();
+    void fill_say();
+    void say_activate(const QString& id);
+    bool say_key(QKeyEvent& event);
+    void paint_say(QPainter& painter);
+    bool m_new = false;
+    QRectF m_hit_clip;
+    std::unique_ptr<Page> m_parked;     //  plays on while another room is shown
+    std::vector<InstanceInfo> m_consoles;
+    std::vector<QPixmap> m_console_pictures;
+    double m_consoles_wait = 100;
+    bool m_say_open = false;
+    QString m_say_text;
+    std::vector<SayRow> m_say_rows;
+    int m_say_pick = 0;
+    double m_say_since = 0;
+    QTimer m_room_timer;                //  the other installation that is asked for a room
+    QString m_room_for;
+    QString m_room_wanted;
+    QString m_known_board;
+    QString m_known_card;
+    int m_room_tries = 0;
+
     void set_page(std::unique_ptr<Page> page);
     void queue_page(std::function<std::unique_ptr<Page>()> make);
     void paint_background(QPainter& painter);
@@ -1751,6 +1998,8 @@ private:
     bool m_covered = false;
     //  The window is on the screen (see tick()).
     bool m_on_screen = true;
+    int m_times_shown = 0;                  //  (come_on_screen())
+    QPointer<QWindow> m_window_looked_at;   //  (its events, see eventFilter())
     double m_screen_wait = 0;
     double m_hidden_time = 0;
     //  AIPlaysAll: since the last movement of the mouse, click, key or wheel:
@@ -6252,6 +6501,21 @@ public:
     bool borrowed() const{
         return (bool)m_borrowed;
     }
+    //  A program that plays on behind this page has the card open (the page
+    //  of the link trade while a story plays): opening it here would take it
+    //  from that program, and from the stream (29 December 2026: five seconds
+    //  without a picture). This page shows the picture of the program's page,
+    //  and opens the card a second after the program let go of it (not at
+    //  once: a program that starts its video again lets go of it for a moment).
+    void wait_for_program(const QByteArray& card){
+        m_program_card = card;
+        m_card_free = 0;
+        m_program_serial = 0;
+        global_logger_tagged().log("Capture card: a program that plays here has it: this page shows its picture.", COLOR_BLUE);
+    }
+    bool waits_for_program() const{
+        return !m_program_card.isEmpty();
+    }
     //  A touch of the person on the phone's picture: a tap at "from" (held
     //  "ms"), or a swipe from "from" to "to" over "ms". The places are parts
     //  of the picture (0 to 1). Sent from a thread of its own, one after the
@@ -6301,8 +6565,11 @@ public:
         if (m_synthetic){
             return m_video_index >= 0;
         }
+        //  (Not on the screen, a program's picture is asked for once a second:
+        //  see step_borrowed().)
+        const double patience = (m_borrowed || waits_for_program()) && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
         return m_has_picture && (
-            (double)m_clock.elapsed() / 1000.0 - m_last_frame < 2.0 ||
+            (double)m_clock.elapsed() / 1000.0 - m_last_frame < patience ||
             (m_phone_mode && m_phone_video != nullptr && m_phone_video->follows_screen())
         );
     }
@@ -6389,6 +6656,9 @@ public:
         if (m_shared != nullptr){
             step_shared(dt);
         }
+        if (!m_program_card.isEmpty()){
+            step_program_card(dt);
+        }
         if (m_since_devices >= 3.0){
             m_since_devices = 0;
             const QStringList before = m_video_names;
@@ -6454,25 +6724,26 @@ private:
     //  The program's picture, about fifteen times a second; eight while
     //  this installation streams without OBS (13 December 2026: the PC was
     //  full while streaming, and the stream shows the game anyway).
+    //  Not on the screen (the main window shows one installation at a time):
+    //  a small one, once a second. The other windows show it, and that the
+    //  card gives a picture. (Until 29 December 2026 none was made then: on
+    //  Devices the capture card of every console but the one on the screen
+    //  was grey, with a dashed line, and its small picture stood still.)
     void step_borrowed(double dt){
         m_since_borrow += dt;
-        const double rate = AIPlaysAll::DirectStream::running() ? 8.0 : 15.0;
+        const bool seen = !m_has_picture || g_window_on_screen.load(std::memory_order_relaxed);
+        const double rate = !seen ? 1.0 : AIPlaysAll::DirectStream::running() ? 8.0 : 15.0;
         if (m_since_borrow < 1.0 / rate){
             return;
         }
         m_since_borrow = 0;
-        //  Not on the screen: the program's picture is not made smaller for
-        //  nobody (the main window shows one installation at a time).
-        if (m_has_picture && !g_window_on_screen.load(std::memory_order_relaxed)){
-            return;
-        }
         UsageScope usage(UsagePart::PAGE_PICTURE);
         double fps = 0;
         QSize full;
         //  Made as wide as the page draws it, in one step (before: a copy of
         //  the whole frame, 8 MB at 1080p, and then made smaller, 15 times
         //  a second on the window's thread).
-        const QImage image = m_borrowed(fps, m_preview_w, full);
+        const QImage image = m_borrowed(fps, seen ? m_preview_w : std::min(m_preview_w, 640), full);
         m_fps = fps;
         if (image.isNull()){
             return;
@@ -6706,6 +6977,30 @@ private:
         m_shared_serial = 0;
         m_holder = CardClaim::Holder();
         m_notice.clear();
+        m_program_card.clear();
+    }
+
+    //  (See wait_for_program().)
+    void step_program_card(double dt){
+        for (const LiveInput* input : inputs()){
+            if (input == this || !input->m_borrowed || input->m_no_card || !input->m_has_picture){
+                continue;
+            }
+            m_fps = input->m_fps;
+            if (input->m_picture_serial != m_program_serial){
+                m_program_serial = input->m_picture_serial;
+                m_last_frame = (double)m_clock.elapsed() / 1000.0;
+                m_size = input->m_size;
+                m_picture = input->m_picture;
+                m_picture_serial++;
+                m_has_picture = true;
+            }
+            break;
+        }
+        m_card_free = CardClaim::used_by_program_here(m_program_card) ? 0 : m_card_free + dt;
+        if (m_card_free >= 1.0){
+            select_video(m_video_index, false);
+        }
     }
 
     //  The card is open in another installation (Windows gives it to one
@@ -6825,6 +7120,18 @@ private:
         }
         if (!found){
             m_error = "The card went away.";
+            return;
+        }
+        if (keep_off_devices()){
+            log_kept_off("the capture card");
+            m_error = "A test does not open the card.";
+            return;
+        }
+        //  A program of this window has it.
+        if (CardClaim::used_by_program_here(device.id())){
+            m_advice = capture_advice(device.description(), capture_modes(device));
+            m_has_advice = true;
+            wait_for_program(device.id());
             return;
         }
         //  Open in another installation: not opened here (AIPlaysAll_CardClaim.h).
@@ -7063,6 +7370,11 @@ private:
     QString m_notice;
     bool m_bars = false;
     double m_since_holder = 0;
+    //  A program that plays behind this page has the card (see
+    //  wait_for_program()); empty: none.
+    QByteArray m_program_card;
+    double m_card_free = 0;
+    quint64 m_program_serial = 0;
     uint64_t m_let_go = 0;
     QImage m_picture;
     int m_preview_w = 640;
@@ -7903,7 +8215,7 @@ public:
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
-private:
+protected:
     //  ---- the places, in the 1920 x 1080 of the screen
     static constexpr double ROW_PITCH = 51;
     static constexpr double HEAD_PITCH = 40;
@@ -8442,8 +8754,9 @@ private:
         case RunState::STARTING:
             if (busy){
                 m_run = RunState::RUNNING;
-            }else if (m_run_wait > 12.0){
-                //  It did not start (its controller is not there, say).
+            }else if (m_run_wait > 12.0 || (m_run_wait > 1.2 && !canvas.app_error().isEmpty())){
+                //  It did not start (its controller is not there, say). When it
+                //  was refused it says why (the window tells that twice a second).
                 end_run(canvas, true);
             }
             break;
@@ -8495,6 +8808,7 @@ private:
     void end_run(Canvas& canvas, bool close_it){
         //  Why it stopped, before the program and its error are gone.
         const QString error = canvas.app_error();
+        m_not_started = m_run == RunState::STARTING && !error.isEmpty();
         //  The keyboard is the page's again, and the console lets go of
         //  what it held (before it is closed).
         if (m_keys_given && canvas.hosting_run_here() && canvas.app().program_keyboard){
@@ -8554,7 +8868,9 @@ private:
             m_error_card = error;
             //  The zip for testers, and Explorer shows it (not when it starts
             //  again by itself: nobody may be there, and a stream may be on).
-            if (canvas.test_log_due(error)){
+            if (m_not_started){
+                //  It did not play: there is nothing to look into.
+            }else if (canvas.test_log_due(error)){
                 save_test_log(canvas, error, m_restart_at_msec == 0);
             }else{
                 //  The same error as the zip before: that one.
@@ -9346,7 +9662,7 @@ private:
         m_options.reset();
         m_options_for.clear();
     }
-    void ensure_host(){
+    virtual void ensure_host(){
         if (m_host != nullptr){
             return;
         }
@@ -9410,6 +9726,11 @@ private:
             widget->setAutoFillBackground(false);
             //  The scroll bar (when there are many options) goes beside them, not over them.
             widget->setContentsMargins(0, 0, 12, 0);
+            //  A long line in a drop-down does not make them wider than their place.
+            for (QComboBox* box : widget->findChildren<QComboBox*>()){
+                box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+                box->setMinimumWidth(90);
+            }
             m_host_font = 0;
             if (!m_wide_user){
                 m_wide.target = count_controls(widget) >= MANY_OPTIONS ? 1.0 : 0.0;
@@ -9502,7 +9823,7 @@ private:
         place_options();
     }
     //  The widgets are over the picture once the panel is all the way open.
-    void place_options(){
+    virtual void place_options(){
         if (m_host == nullptr){
             return;
         }
@@ -9720,7 +10041,7 @@ private:
     //  The places that go with the layout, and with how far the panel with
     //  the options is open: it takes room from the picture, the checks, the
     //  log and the timeline, which get narrower.
-    void relayout(){
+    virtual void relayout(){
         const double p = m_open.value;
         //  Wide: it goes over the rest, which fades away under it.
         m_options_rect = QRectF(OPT_X, OPT_Y, (OPT_W + (WIDE_W - OPT_W) * m_wide.value) * p, OPT_H);
@@ -11077,11 +11398,14 @@ private:
         }
     }
 
-    void paint_lanes(Canvas& canvas, QPainter& painter, double a){
+    //  "framed": with its own panel (the new look has drawn one of its own).
+    void paint_lanes(Canvas& canvas, QPainter& painter, double a, bool framed = true){
         if (a < 0.004){
             return;
         }
-        panel(painter, m_lanes_rect, 26, with_alpha(PANEL, (0.80 + 0.14 * m_over) * a), white(0.24 * a), 1.6);
+        if (framed){
+            panel(painter, m_lanes_rect, 26, with_alpha(PANEL, (0.80 + 0.14 * m_over) * a), white(0.24 * a), 1.6);
+        }
         const double lx = m_lanes_rect.left() + 28;
         const double lane_y0 = m_lane_y0;
         const double lane_h = m_lane_h;
@@ -11486,7 +11810,7 @@ public:
         }
         return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.");
     }
-private:
+protected:
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
         const QRectF card = m_video_rect.united(m_checks_rect);
         //  Blue for a start again after a crash or a restart of the computer
@@ -11585,12 +11909,13 @@ private:
         return shown.isEmpty() ? text : shown;
     }
 
-private:
+protected:
     Canvas* m_canvas;
     int m_game;
     const SetupRequest* m_request;
     std::vector<QString> m_line_tips;   //  The lines of the log on the page, whole (tip()).
     QString m_error_card;               //  The error the last run here stopped with, until closed.
+    bool m_not_started = false;             //  It did not start at all: a choice is missing, say.
     QString m_health_tip;               //  The run health line, whole.
     const HomeGame* m_game_info;
     QString m_game_name;
@@ -14413,6 +14738,11 @@ public:
     }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
+        if (canvas.new_look()){
+            place();
+            paint_new(canvas, painter);
+            return;
+        }
         const Intro in = intro_for(canvas);
         const double a_head = eo(prog(t, in.head, in.head + 0.5));
         const double a_body = eo(prog(t, in.sub, in.sub + 0.5));
@@ -14606,6 +14936,9 @@ public:
     virtual void activate(Canvas& canvas, const QString& id) override{
         if (id == "host-back"){
             if (canvas.app_busy()){
+                if (m_canvas->new_look()){
+                    canvas.go_room("now");
+                }
                 return;
             }
             if (canvas.app().close_program && !canvas.app().close_program()){
@@ -14617,9 +14950,57 @@ public:
         }
     }
 
-private:
+    //  ---- the new look
+    virtual bool is_room() const override{
+        return m_canvas->new_look();
+    }
+    virtual const char* arm() const override{
+        return is_program() ? "games" : "settings";
+    }
+    virtual bool plays() const override{
+        return m_canvas->app_busy();
+    }
+    virtual bool stays() const override{
+        return m_canvas->app_busy();
+    }
+    virtual void park(Canvas& canvas, bool away) override{
+        (void)canvas;
+        m_away = away;
+        if (away && m_holder != nullptr && !m_holder->isHidden()){
+            m_holder->hide();
+        }
+    }
+    virtual bool may_leave(Canvas& canvas) override{
+        return canvas.app_busy() || !canvas.app().close_program || canvas.app().close_program();
+    }
+    virtual PlayNow playing() const override{
+        PlayNow out;
+        out.on = m_canvas->app_busy();
+        out.game = m_game_name;
+        out.program = m_title;
+        out.can_stop = out.on;
+        out.since = m_canvas->app_busy_since();
+        out.error = out.on ? QString() : m_canvas->app_error();
+        if (out.on && m_canvas->app().program_picture){
+            QSize full;
+            const QImage image = m_canvas->app().program_picture(out.fps, 640, full);
+            if (!image.isNull()){
+                m_last_picture = image;
+            }
+            out.picture = m_last_picture;
+        }
+        return out;
+    }
+    void paint_new(Canvas& canvas, QPainter& painter);  //  (AIPlaysAll_NewRooms.h)
+
+protected:
+    bool m_away = false;
+    mutable QImage m_last_picture;
     //  Under the header, over the footer; left of Claude when its panel is shown.
     static QRectF content_rect(const Canvas& canvas){
+        if (canvas.new_look()){
+            return QRectF(350, 104, 1540, 950);
+        }
         const double right = std::min(1860.0, canvas.app_right_edge() - 20);
         return QRectF(60, 112, right - 60, 920);
     }
@@ -14628,7 +15009,10 @@ private:
             return;
         }
         //  Only when the page is there as a whole, not while it fades.
-        if (m_canvas->page_fade() < 0.98){
+        if (m_away){
+            return;
+        }
+        if (m_canvas->page_fade() < 0.98 || m_canvas->covered_by_new()){
             if (!m_holder->isHidden()){
                 m_holder->hide();
             }
@@ -16115,6 +16499,9 @@ private:
 };
 
 
+#include "AIPlaysAll_NewRooms.h"
+
+
 //  ---------------------------------------------------------------------
 //  Canvas
 //  ---------------------------------------------------------------------
@@ -16126,6 +16513,9 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
     , m_timer(this)
     , m_presence(this)
 {
+    //  The check of the setup looks at the old screens (make_app_view() asks for
+    //  the rooms again: the window's own test goes along those).
+    m_new = !m_test_mode;
     if (app != nullptr){
         m_app_mode = true;
         m_app = *app;
@@ -16161,12 +16551,13 @@ void Canvas::start(QEventLoop* loop){
     m_loop = loop;
     if (m_app_mode){
         //  The window's own screen: it starts on the games and stays.
-        if (m_app.tour){
+        //  (The tours point at the old screens.)
+        if (m_app.tour && !m_new){
             m_tour_step = 0;
             m_tour_page = "games";
         }
-        m_program_tour_due = m_app.program_tour;
-        m_news_tour_due = m_app.news_tour && !m_app.program_tour;
+        m_program_tour_due = m_app.program_tour && !m_new;
+        m_news_tour_due = m_app.news_tour && !m_app.program_tour && !m_new;
         go_games();
         //  A program ran when AIPlaysAll was ended (a crash, a restart of the
         //  computer): its page, with the card that starts it again
@@ -16266,16 +16657,25 @@ void Canvas::tick(){
         if (m_screen_wait >= (m_on_screen ? 0.2 : 0.09)){
             m_screen_wait = 0;
             const bool shown = window_on_screen(this);
+            QWindow* handle = window()->windowHandle();
+            if (handle != m_window_looked_at){
+                if (m_window_looked_at != nullptr){
+                    m_window_looked_at->removeEventFilter(this);
+                }
+                m_window_looked_at = handle;
+                if (handle != nullptr){
+                    handle->installEventFilter(this);
+                }
+            }
             if (shown && !m_on_screen){
-                update();
-            }
-            if (shown != m_on_screen){
+                come_on_screen();
+            }else if (!shown && m_on_screen){
+                m_on_screen = false;
                 m_hidden_time = 0;
-                m_timer.setTimerType(shown ? Qt::PreciseTimer : Qt::CoarseTimer);
-                m_timer.setInterval(shown ? 16 : 100);
+                m_timer.setTimerType(Qt::CoarseTimer);
+                m_timer.setInterval(100);
+                g_window_on_screen.store(false, std::memory_order_relaxed);
             }
-            m_on_screen = shown;
-            g_window_on_screen.store(shown, std::memory_order_relaxed);
         }
         drop_pictures(dt);
         if (!m_on_screen){
@@ -16306,7 +16706,7 @@ void Canvas::tick(){
     //  processor, and with the video of the graphics card (QQuickWidget)
     //  every picture of the whole window went through the graphics card.
     const bool calm = m_page != nullptr && !m_pending && m_fade >= 1.0 && !m_holding && !m_releasing &&
-        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() &&
+        m_intro == IntroState::NONE && m_drag_id.isEmpty() && !tour_active() && !m_say_open &&
         (!m_since_input.isValid() || m_since_input.elapsed() > 1000) && m_page->calm(m_page_time);
     if (!calm){
         m_calm_wait = 0;
@@ -16432,26 +16832,27 @@ void Canvas::advance(double dt){
             }
         }
     }
+    if (m_new && (m_test_mode || m_on_screen)){
+        refresh_consoles(dt);
+    }
+    step_parked(dt);
     if (m_holding){
-        //  The page goes, the background stays.
         m_fade = std::max(0.0, m_fade - dt / 0.30);
         m_pending = nullptr;
         return;
     }
     if (m_pending){
-        m_fade -= dt / 0.20;
+        m_fade -= dt / (m_new ? 0.09 : 0.20);
         if (m_fade <= 0){
             m_fade = 0;
             std::function<std::unique_ptr<Page>()> make = std::move(m_pending);
             m_pending = nullptr;
-            //  The page before goes first: what it holds (the camera of the
-            //  programs, say) is free for the page that comes.
-            m_page.reset();
+            put_aside();
             m_hits.clear();
             set_page(make());
         }
     }else if (m_fade < 1.0){
-        m_fade = std::min(1.0, m_fade + dt / 0.25);
+        m_fade = std::min(1.0, m_fade + dt / (m_new ? 0.15 : 0.25));
     }
     if (m_page){
         m_page->step(dt);
@@ -16480,6 +16881,9 @@ void Canvas::advance(double dt){
 
 void Canvas::set_page(std::unique_ptr<Page> page){
     m_page = std::move(page);
+    if (m_page != nullptr && !m_page->first_focus().isEmpty()){
+        m_focus = m_page->first_focus();
+    }
     m_page_time = 0;
     m_hits.clear();
     m_hover.clear();
@@ -16506,7 +16910,7 @@ void Canvas::go_language(){
 }
 void Canvas::go_console(){
     queue_page([this]{
-        return std::unique_ptr<Page>(new ConsolePage(*this));
+        return m_new ? std::unique_ptr<Page>(new ConsoleRoom(*this)) : std::unique_ptr<Page>(new ConsolePage(*this));
     });
 }
 void Canvas::go_console_again(int games_selected){
@@ -16581,17 +16985,17 @@ void Canvas::go_done_phone(){
 void Canvas::go_games(int selected){
     fill_games();
     queue_page([this, selected]{
-        return std::unique_ptr<Page>(new GamesPage(*this, selected));
+        return m_new ? std::unique_ptr<Page>(new GamesRoom(*this, selected)) : std::unique_ptr<Page>(new GamesPage(*this, selected));
     });
 }
 void Canvas::go_programs(int game){
     queue_page([this, game]{
-        return std::unique_ptr<Page>(new ProgramsPage(*this, game));
+        return m_new ? make_game(game, QString(), false) : std::unique_ptr<Page>(new ProgramsPage(*this, game));
     });
 }
 void Canvas::go_instances(){
     queue_page([this]{
-        return std::unique_ptr<Page>(new InstancesPage(*this));
+        return m_new ? std::unique_ptr<Page>(new NowRoom(*this)) : std::unique_ptr<Page>(new InstancesPage(*this));
     });
 }
 
@@ -16789,7 +17193,7 @@ void Canvas::finish(){
             //  it was asked for): a program runs on that page.
             if (has_programs(index)){
                 queue_page([this, index, program, run]{
-                    return std::unique_ptr<Page>(new ProgramsPage(*this, index, program, run));
+                    return m_new ? make_game(index, program, run) : std::unique_ptr<Page>(new ProgramsPage(*this, index, program, run));
                 });
             }else{
                 open_program_page(index, program, run);
@@ -17292,8 +17696,12 @@ void Canvas::paintEvent(QPaintEvent* event){
         m_page && m_intro == IntroState::NONE && m_page->can_paint_part()
     ){
         painter.setClipRect(event->rect());
-        painter.fillRect(event->rect(), Qt::black);
-        paint_background(painter);
+        if (m_new){
+            paint_flat(painter);
+        }else{
+            painter.fillRect(event->rect(), Qt::black);
+            paint_background(painter);
+        }
         if (shows_top_bar() || shows_overview_button()){
             paint_top_shade(painter);
         }
@@ -17319,7 +17727,9 @@ void Canvas::paintEvent(QPaintEvent* event){
     //  Left of Claude's panel when it is shown: the panel takes its own room.
     m_scale = window_scale();
     m_offset = QPointF((view_width() - DW * m_scale) / 2.0, (height() - DH * m_scale) / 2.0);
-    if (!m_intro_keep || m_intro != IntroState::FADE){
+    if (m_new && (!m_intro_keep || m_intro != IntroState::FADE)){
+        paint_flat(painter);
+    }else if (!m_intro_keep || m_intro != IntroState::FADE){
         paint_background(painter);
         //  The top bar over a calm strip of the background.
         if (shows_top_bar() || shows_overview_button()){
@@ -17334,13 +17744,19 @@ void Canvas::paintEvent(QPaintEvent* event){
     if (m_page){
         painter.setOpacity(eo(clamp01(m_fade)));
         m_page->paint(*this, painter, m_page_time);
-        //  The top bar: the main window's screen, and the games and the
-        //  programs of a window of its own (the same bar in the same place).
+        m_hit_clip = QRectF();
+        if (m_new && m_page->is_room() && !m_page->covers_all()){
+            painter.setOpacity(1.0);
+            paint_side(painter);
+        }
+        if (m_say_open){
+            paint_say(painter);
+        }
         if (shows_top_bar()){
             painter.setOpacity(1.0);
             paint_app_menu(painter);
         }
-        if (can_minimize() && m_page->shows_buttons() && !shows_own_menu() && m_request.overview){
+        if (!m_new && can_minimize() && m_page->shows_buttons() && !shows_own_menu() && m_request.overview){
             paint_close_button(painter);
         }
         if (shows_overview_button()){
@@ -17367,6 +17783,35 @@ void Canvas::paintEvent(QPaintEvent* event){
         draw_fitted(painter, m_intro_still, m_intro_still_scaled, m_intro_still_for,
             m_intro_keep ? 1.0 : fade * fade * (3.0 - 2.0 * fade));
     }
+}
+
+void Canvas::come_on_screen(){
+    m_on_screen = true;
+    m_times_shown++;
+    m_screen_wait = 0;
+    m_hidden_time = 0;
+    m_timer.setTimerType(Qt::PreciseTimer);
+    m_timer.setInterval(16);
+    g_window_on_screen.store(true, std::memory_order_relaxed);
+    if (m_new){
+        m_consoles_wait = 100;
+        refresh_consoles(0);
+    }
+    update();
+}
+//  The main window shows another installation: Windows asks the window of that
+//  one for its picture, and Qt gives the one it drew last, of when it was on the
+//  screen before. That could be an hour old, and it stood there until the clock
+//  above saw that the window is shown (29 December 2026: the phone's page of an
+//  hour ago, in the look of then). Seen here first, the whole is drawn anew
+//  before that picture goes to the screen.
+bool Canvas::eventFilter(QObject* object, QEvent* event){
+    if (!m_on_screen && !m_test_mode && object == m_window_looked_at &&
+        (event->type() == QEvent::Expose || event->type() == QEvent::Paint) && window_on_screen(this)
+    ){
+        come_on_screen();
+    }
+    return QWidget::eventFilter(object, event);
 }
 
 void Canvas::resizeEvent(QResizeEvent* event){
@@ -17404,7 +17849,7 @@ void Canvas::update_hover(const QPointF& window_point){
         QString tip;
         if (id == "app:twitch" && m_app.twitch_on){
             tip = m_app.twitch_on() > 0
-                ? tr_ui("Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.")
+                ? tr_ui("Twitch chat: on (green dot). While the Auto Story runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.")
                 : tr_ui("Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.");
         }else if (id == "app:update" && m_app.update_tip){
             tip = m_app.update_tip();
@@ -17530,6 +17975,9 @@ void Canvas::mouseDoubleClickEvent(QMouseEvent* event){
         return;
     }
     m_pressed.clear();
+    if (m_new && (m_say_open || hit->id.startsWith("arm:") || hit->id.startsWith("app:"))){
+        return;     //  (Its first click did it already.)
+    }
     m_page->double_activate(*this, hit->id);
     update();
 }
@@ -17609,7 +18057,10 @@ void Canvas::keyPressEvent(QKeyEvent* event){
         update();
         return;
     }
-    if (event->key() == Qt::Key_F1 && !tour_active() && !m_page->keyboard_plays()){
+    if (m_new && say_key(*event)){
+        return;
+    }
+    if (event->key() == Qt::Key_F1 && !m_new && !tour_active() && !m_page->keyboard_plays()){
         m_keys_card = true;
         update();
         return;
@@ -17718,7 +18169,7 @@ void Canvas::wheelEvent(QWheelEvent* event){
         return;
     }
     m_page->person_active(*this);
-    if (m_page->wheel(*this, to_design(event->position()), event->angleDelta().y())){
+    if (!m_say_open && m_page->wheel(*this, to_design(event->position()), event->angleDelta().y())){
         event->accept();
         update();
     }
@@ -17733,6 +18184,14 @@ void Canvas::closeEvent(QCloseEvent* event){
     QWidget::closeEvent(event);
 }
 
+bool Canvas::scroll_at(const QPointF& at, int notches){
+    bool used = false;
+    for (int c = 0; c < std::abs(notches) && m_page != nullptr && !m_pending; c++){
+        used = m_page->wheel(*this, at, notches > 0 ? 120 : -120) || used;
+    }
+    update();
+    return used;
+}
 bool Canvas::click(const QString& id){
     for (const Hit& hit : m_hits){
         if (hit.id == id){
@@ -17814,6 +18273,15 @@ QImage Canvas::picture(){
 
 void Canvas::dispatch(const QString& id){
     if (m_page == nullptr){
+        return;
+    }
+    if (m_new && (id.startsWith("say:") || id.startsWith("arm:"))){
+        if (id.startsWith("say:")){
+            say_activate(id);
+        }else{
+            side_activate(id);
+        }
+        redraw();
         return;
     }
     if (id == "instances"){
@@ -17922,7 +18390,8 @@ bool Canvas::tour_active() const{
 }
 
 void Canvas::show_tour(){
-    if (!m_app_mode){
+    //  (The tours point at the old screens.)
+    if (!m_app_mode || m_new){
         return;
     }
     m_tour_step = 0;
@@ -18180,6 +18649,21 @@ void Canvas::report_presence(){
         state = "running";
     }else{
         state = "games";
+    }
+    if (m_new){
+        const PlayNow now = play_now();
+        set_instance_play(play_report(now));
+        m_presence_reports++;
+        const bool setup = !m_app_mode && (m_page == nullptr || (!m_page->is_room() || page_name() == "console"));
+        QImage picture;
+        if (now.on && (m_presence_reports % 2) == 1 && m_intro != IntroState::FILM){
+            picture = fit_miniature(now.picture);
+        }
+        write_instance_report(
+            now.on || m_app_busy ? QString("running") : setup ? QString("setup") : m_hosting ? QString("program") : QString("games"),
+            now.on ? now.game + ": " + now.program : QString(), picture
+        );
+        return;
     }
     m_presence_reports++;
     //  The state every second, the miniature every five (the first at once):
@@ -18664,7 +19148,10 @@ bool Canvas::app_activate(const QString& id){
             m_app.discord();
         }
     }else if (id == "app:stream"){
-        if (m_app.stream_pressed){
+        const InstanceInfo* live = m_new ? live_elsewhere() : nullptr;
+        if (live != nullptr){
+            open_console(live->id, "together");
+        }else if (m_app.stream_pressed){
             m_app.stream_pressed();
         }
     }else if (id == "app:update"){
@@ -18713,6 +19200,10 @@ bool Canvas::own_menu_activate(const QString& id){
 
 void Canvas::leave_host(int game){
     m_hosting = false;
+    if (m_new && m_page != nullptr && m_page->playing().program == TRADE_PROGRAM){
+        go_room("trade");
+        return;
+    }
     if (game >= 0 && game < (int)m_request.games.size() && has_programs(game)){
         go_programs(game);
     }else{
@@ -18750,7 +19241,7 @@ void Canvas::run_program(int game, const QString& program){
         return;
     }
     queue_page([this, game, program]{
-        return std::unique_ptr<Page>(new ProgramsPage(*this, game, program, true));
+        return m_new ? make_game(game, program, true) : std::unique_ptr<Page>(new ProgramsPage(*this, game, program, true));
     });
 }
 
@@ -18763,7 +19254,7 @@ void Canvas::pick_program(int game, const QString& program){
         return;
     }
     queue_page([this, game, program]{
-        return std::unique_ptr<Page>(new ProgramsPage(*this, game, program, false));
+        return m_new ? make_game(game, program, false) : std::unique_ptr<Page>(new ProgramsPage(*this, game, program, false));
     });
 }
 
@@ -18787,7 +19278,7 @@ void Canvas::open_program_page(int game, const QString& program, bool run){
         }
         m_hosted.reset();
         //  It did not open (a program runs, say): back where it was picked.
-        return std::unique_ptr<Page>(new ProgramsPage(*this, game));
+        return m_new ? make_game(game, QString(), false) : std::unique_ptr<Page>(new ProgramsPage(*this, game));
     });
 }
 
@@ -18818,7 +19309,7 @@ void Canvas::host(QWidget* content, int game, const QString& game_name, const QS
             if (m_hosted != nullptr){
                 return std::move(m_hosted);
             }
-            return std::unique_ptr<Page>(new GamesPage(*this, -1));
+            return m_new ? std::unique_ptr<Page>(new GamesRoom(*this, -1)) : std::unique_ptr<Page>(new GamesPage(*this, -1));
         });
     }
 }
@@ -19046,8 +19537,25 @@ SetupResult run_setup(const SetupRequest& request){
     return result;
 }
 
+namespace{
+QPointer<Canvas> g_room_canvas;
+}
+bool screen_shows_program_errors(){
+    return g_room_canvas != nullptr && g_room_canvas->hosting_run_here();
+}
+void show_room(const QString& name){
+    if (g_room_canvas != nullptr){
+        g_room_canvas->go_room(name);
+    }
+}
+
 AppView* make_app_view(QWidget* parent, const SetupRequest& request, AppActions actions, bool test){
     Canvas* canvas = new Canvas(request, test, parent, &actions);
+    //  The window's own test looks at the pages that the window has.
+    canvas->set_new_look(true);
+    if (!test){
+        g_room_canvas = canvas;
+    }
     canvas->start(nullptr);
     return canvas;
 }
@@ -19343,7 +19851,7 @@ class RichTestOptions final : public SetupProgramOptions{
 public:
     explicit RichTestOptions(QWidget* parent){
         g_test_options.made++;
-        g_test_options.programs << "AutoStory";
+        g_test_options.programs << "Auto Story";
         QWidget* panel = new QWidget(parent);
         QVBoxLayout* layout = new QVBoxLayout(panel);
         auto text = [&](const QString& words){
@@ -19489,7 +19997,7 @@ void check_overview(Checker& checker, const QString& folder){
         info.picture = image;
         return info;
     };
-    fake->list.push_back(make("1", true, "running", "Pokemon FireRed: AutoStory", picture(QColor(40, 90, 160), QColor(70, 130, 60), "FIRERED")));
+    fake->list.push_back(make("1", true, "running", "Pokemon FireRed: Auto Story", picture(QColor(40, 90, 160), QColor(70, 130, 60), "FIRERED")));
     fake->list.push_back(make("2", true, "setup", QString(), QImage()));
     InstanceInfo stopped = make("3", false, QString(), QString(), picture(QColor(120, 60, 140), QColor(60, 60, 70), "SHINY HUNT"));
     stopped.name = "Shiny hunter";
@@ -19893,6 +20401,592 @@ int run_instances_overview(const SetupRequest& request, const QString& screensho
     return 0;
 }
 
+
+//  ---------------------------------------------------------------------
+//  The new look: a picture of every room, with sample consoles
+//  ---------------------------------------------------------------------
+
+namespace{
+
+//  One round through the rooms of a window with a console ("app"), or of the
+//  window around them ("overview").
+void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& given, const QString& name, bool full, bool pictures = true){
+    //  A picture of each page, on which no text may run over another one.
+    int marks = 0;
+    QStringList words;
+    const auto shot = [&](Canvas& canvas, const QString& page){
+        Ink ink;
+        g_ink = &ink;
+        const QImage picture = canvas.picture();
+        g_ink = nullptr;
+        marks = (int)std::count_if(ink.items.begin(), ink.items.end(), [](const Ink::Item& item){ return item.words == QString(QChar(0x25cf)); });
+        words.clear();
+        for (const Ink::Item& item : ink.items){
+            words << item.words;
+        }
+        checker.check(ink.over.isEmpty(), name + page + ": " + QString::number(ink.over.size()) + " times over each other: " + ink.over.mid(0, 8).join("; "));
+        if (pictures || !ink.over.isEmpty()){
+            QDir().mkpath(folder);
+            picture.save(QDir(folder).filePath(name + page + ".png"));
+        }
+    };
+    //  ---- the window around the consoles
+    {
+        SetupRequest request = given;
+        request.overview = true;
+        request.host = true;
+        request.instance_list = []{ return std::vector<InstanceInfo>(); };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        checker.check(canvas.page_name() == "now", "the window starts on Now, not on " + canvas.page_name());
+        shot(canvas, "-01-now");
+        canvas.go_room("devices");
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "devices", "the cross goes left to Devices");
+        shot(canvas, "-02-devices");
+        canvas.go_room("runs");
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "runs", "the cross goes down to Runs");
+        shot(canvas, "-03-runs");
+        checker.check(canvas.page_state().contains("wrong=0-3/5;inside=1"), "what went wrong stays inside its panel: " + canvas.page_state());
+        canvas.scroll_at(Kit::on_canvas(QRectF(400, 700, 1, 1)).topLeft(), -9);
+        canvas.wait(0.3);
+        checker.check(canvas.page_state().contains("-5/5;inside=1"), "and the wheel goes to the oldest one: " + canvas.page_state());
+        shot(canvas, "-03-runs-oldest");
+    }
+    //  A story with many badges on the large card of Now, also after days of
+    //  playing on a board in the network.
+    for (int c = 0; c < 2; c++){
+        std::vector<InstanceInfo> list = sample_consoles();
+        std::swap(list[0], list[1]);
+        InstanceInfo& info = list[0];
+        info.title = "Pokemon Scarlet and Violet: Auto Story";
+        info.play["doing"] = "Training: level 10 of 17";
+        info.play["part"] = 11;
+        info.play["parts"] = 41;
+        info.play["part_name"] = "10: Cortondo Gym (Bug): Go to Cortondo city";
+        info.play["badges"] = c == 0 ? 3 : 11;
+        info.play["badges_total"] = 18;
+        info.play["fps"] = 60;
+        info.play["since"] = (double)(QDateTime::currentMSecsSinceEpoch() - (c == 0 ? (qint64)62760000 : (qint64)459960000));
+        info.board_port = c == 0 ? "COM9" : "192.168.100.100";
+        SetupRequest request = given;
+        request.overview = true;
+        request.host = true;
+        request.instance_list = [list]{ return list; };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        shot(canvas, c == 0 ? "-22-now-18-badges" : "-23-now-18-badges-long");
+        checker.check(marks >= 18 || (c == 1 && words.contains(T("Badge %1 of %2").arg(11).arg(18))) || (c == 1 && !words.contains(T("Picture %1 a second").arg(60))),
+            name + ": 18 badges are on the card, as marks or as words: " + QString::number(marks) + " marks");
+        canvas.go_room("devices");
+        canvas.wait(1.0);
+        shot(canvas, c == 0 ? "-24-devices" : "-25-devices-long");
+    }
+    //  The picture of a program goes on while its window is not on the screen
+    //  (no card: made-up pictures).
+    {
+        LiveInput input(false, PhoneSource(), false, true);
+        int asked = 0;
+        int widest = 0;
+        input.borrow([&](double& fps, int width, QSize& size) -> QImage{
+            asked++;
+            widest = width;
+            fps = 60;
+            size = QSize(1920, 1080);
+            QImage image(width, width * 9 / 16, QImage::Format_ARGB32);
+            image.fill(QColor(asked, 0, 0));
+            return image;
+        });
+        const bool before = g_window_on_screen.exchange(true);
+        input.set_preview_width(1200);
+        input.step(0.1);
+        checker.check(asked == 1 && widest == 1200 && input.live(), "a program on the screen gives its picture as wide as it is drawn");
+        g_window_on_screen.store(false);
+        const quint64 serial = input.picture_serial();
+        for (int c = 0; c < 26; c++){
+            input.step(0.125);
+        }
+        checker.check(asked == 4 && input.picture_serial() == serial + 3 && widest == 640 && input.live() && input.fps() == 60,
+            "and a small one each second while it is not on the screen: " + QString::number(asked - 1) + " in 3.25 seconds, " + QString::number(widest) + " wide");
+        g_window_on_screen.store(before);
+    }
+    //  A page that is opened while a program plays behind it leaves that
+    //  program its card, and shows its picture.
+    {
+        const QByteArray card = "a card of the test";
+        LiveInput playing(false);
+        playing.borrow([](double& fps, int, QSize& size) -> QImage{
+            fps = 60;
+            size = QSize(1920, 1080);
+            QImage image(640, 360, QImage::Format_ARGB32);
+            image.fill(Qt::darkGreen);
+            return image;
+        });
+        checker.check(CardClaim::claim(card, true), "a program has the card");
+        LiveInput page(false);
+        page.wait_for_program(card);
+        for (int c = 0; c < 20; c++){
+            playing.step(0.1);
+            page.step(0.1);
+        }
+        checker.check(page.waits_for_program() && page.live() && page.fps() == 60 && page.picture_size() == QSize(1920, 1080) &&
+            page.picture().pixelColor(100, 100) == QColor(Qt::darkGreen),
+            "a page that is opened while a program plays behind it shows the picture of that program");
+        CardClaim::release(card, true);
+        page.step(0.5);
+        checker.check(page.waits_for_program(), "it leaves the card alone when the program lets go of it for a moment");
+        CardClaim::claim(card, true);
+        page.step(0.6);
+        CardClaim::release(card, true);
+        page.step(0.6);
+        checker.check(page.waits_for_program(), "also a second time");
+        page.step(0.6);
+        checker.check(!page.waits_for_program(), "and takes it back once the program is closed");
+    }
+
+    //  ---- the first start of a new copy: the setup, then a game and a program
+    if (full){
+        SetupRequest request = given;
+        request.ask_language = true;
+        request.ask_console = true;
+        request.ask_board = true;
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.set_scan([]{ return HardwareState(); });
+        QEventLoop loop;
+        canvas.start(&loop);
+        canvas.show();
+        canvas.wait(3.3);
+        checker.check(canvas.page_name() == "language" && !canvas.has_hit("arm:games"), "a first start asks the language, without the cross");
+        shot(canvas, "-19-first-language");
+        canvas.click("continue");
+        canvas.wait(2.5);
+        checker.check(canvas.page_name() == "console", "then the console, not " + canvas.page_name());
+        shot(canvas, "-20-first-console");
+    }
+    if (full){
+        SetupRequest request = given;
+        request.ask_game = true;
+        request.console_code = "switch";
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.set_scan([]{ return HardwareState(); });
+        QEventLoop loop;
+        canvas.start(&loop);
+        canvas.show();
+        canvas.wait(2.0);
+        checker.check(canvas.page_name() == "games", "the setup ends on the games, not on " + canvas.page_name());
+        int game = -1;
+        for (size_t c = 0; c < request.games.size(); c++){
+            if (request.games[c].name.contains("FireRed")){
+                game = (int)c;
+                break;
+            }
+        }
+        canvas.pick_program(game, "Auto Story");
+        canvas.wait(1.5);
+        shot(canvas, "-21-first-game");
+        canvas.click("start");
+        canvas.wait(0.5);
+        checker.check(canvas.finished() && game >= 0 && canvas.result().game == request.games[(size_t)game].name && canvas.result().program == "Auto Story",
+            "Start in the setup ends it with that program (" + canvas.result().game + ", " + canvas.result().program + ")");
+    }
+
+    //  ---- the window of one console
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    QString opened;
+    int started = 0;
+    int stopped = 0;
+    TestLog log;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        opened = program;
+        screen->host(label, game, short_game_name(screen->request().games[(size_t)game].name), program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = [&]{ started++; };
+    actions.stop_program = [&]{ stopped++; };
+    const auto scene = [](const char* kind){
+        return [kind](double& fps, int width, QSize& size) -> QImage{
+            fps = 60;
+            size = QSize(1920, 1080);
+            return game_picture(QString::fromLatin1(kind)).toImage()
+                .scaled(std::max(width, 320), std::max(width, 320) * 9 / 16, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+        };
+    };
+    actions.program_picture = scene("Pokemon FireRed and LeafGreen");
+    actions.second_picture = scene("Pokemon Emerald");
+    actions.stream_state = []{ return StreamButtonState(); };
+    SetupRequest request = given;
+    request.console_code = "switch";
+    request.build = "AIPlaysAll test build";
+    request.log_poll = log.source();
+    request.options_text = [](int, const QString& program){
+        return program.contains("AI")
+            ? QString("AIPlaysAll:Sample\nGOAL: \"Reach the next town\"\nMAX_COST: 2\nALLOW_SAVE: true\n"
+                "RULES: {\"NO_RELEASE\":true,\"NO_SHOP\":true,\"NO_TRADE\":true,\"NO_MASTER_BALL\":true,\"NO_OPTIONS\":false,\"NO_NICKNAME\":true}")
+            : QString("AIPlaysAll:Sample\nSTART_SEGMENT: \"Misty\"\nSAVE_OFTEN: true\nMOST_RESETS: 3");
+    };
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(true);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.go_room("games");
+    canvas.wait(1.2);
+    checker.check(canvas.page_name() == "games", "the cross goes up to Games, not to " + canvas.page_name());
+    shot(canvas, "-04-games");
+
+    int frlg = -1;
+    for (size_t c = 0; c < request.games.size(); c++){
+        if (request.games[c].name.contains("FireRed")){
+            frlg = (int)c;
+            break;
+        }
+    }
+    checker.check(frlg >= 0, "FireRed and LeafGreen is one of the games");
+    if (frlg >= 0){
+        canvas.pick_program(frlg, "Auto Story");
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() == "programs", "a game has its page, not " + canvas.page_name());
+        shot(canvas, "-05-game");
+        canvas.click("start");
+        canvas.wait(1.0);
+        checker.check(started == 1 && opened == "Auto Story", "Start starts the program that is picked (" + opened + ")");
+        canvas.set_state(true, "Running Auto Story 3:24:10");
+        log.add(0, "[Program]: <b>Starting Program: PokemonFRLG:AutoStory</b>", 90000);
+        log.add(0, "[Program]: Leaves the Pokemon Center of Cerulean City.", 60000);
+        log.add(1, "[Program]: The way north is blocked: it takes the way around.", 40000);
+        log.add(0, "[Program]: Current Stats: Loops: 41 - Errors: 1", 20000);
+        log.add(0, "[Program]: Battle won against Lass Ali.", 5000);
+        story_progress_start("Pokemon FireRed: Auto Story", {
+            "Boulder Badge", "Cascade Badge", "Thunder Badge", "Rainbow Badge", "Soul Badge", "Marsh Badge", "Volcano Badge", "Earth Badge"
+        });
+        story_progress_part(2, "C2_04_MISTY", "Defeat Misty (Cascade Badge)", 12, 48, 1);
+        story_progress_step(3, 7, "Battle: Misty in the gym of Cerulean City");
+        story_progress_saved("Pokemon Center, Cerulean City");
+        canvas.wait(1.5);
+        shot(canvas, "-06-stage");
+        for (const char* id : {"low:lanes", "tab:1", "tab:2"}){
+            checker.check(canvas.has_hit(id), name + ": the page that plays has " + id);
+            canvas.click(id);
+            canvas.wait(0.6);
+            shot(canvas, QString("-06-stage-") + QString(id).remove(':'));
+            if (QString(id) == "low:lanes"){
+                //  The timeline has the panel of the look, not a dark one in Day.
+                //  (The window is smaller than 1920 x 1080 on a small screen, as GitHub's.)
+                const QImage page = canvas.picture();
+                const double scale = std::min(page.width() / DW, page.height() / DH);
+                const QPointF low = Kit::on_canvas(QRectF(40, 660, 1, 1)).topLeft();
+                const QColor paper = page.pixelColor(
+                    (int)((page.width() - DW * scale) / 2 + low.x() * scale), (int)((page.height() - DH * scale) / 2 + low.y() * scale)
+                );
+                checker.check(paper == skin().panel, name + ": the timeline is on " + paper.name() + ", the panels are " + skin().panel.name());
+            }
+        }
+        canvas.click("tab:0");
+        canvas.click("low:route");
+        canvas.wait(0.3);
+        checker.check(canvas.has_hit("start"), "a program that runs can be stopped");
+        story_progress_badge("Cascade Badge");
+        canvas.wait(1.3);
+        shot(canvas, "-18-badge-won");
+        checker.check(canvas.page_state().contains("won=1"), "a badge that is won is shown over the game: " + canvas.page_state());
+        canvas.wait(2.5);
+        checker.check(!canvas.page_state().contains("won="), "and goes to its place on the way of the story: " + canvas.page_state());
+        canvas.go_room("runs");
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "runs", "a program that runs goes on while you look around, page " + canvas.page_name());
+        checker.check(!content.isNull() && stopped == 0, "and it was not stopped by that");
+        shot(canvas, "-07-runs-while-it-plays");
+        canvas.go_stage();
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "programs", "and back to the picture");
+        story_progress_start("Pokemon Scarlet/Violet: Auto Story", {
+            "Bug Badge", "Open Sky Titan", "Team Star Dark", "Water Badge", "Quaking Earth Titan", "Stony Cliff Titan", "Grass Badge",
+            "Team Star Fire", "Electric Badge", "Lurking Steel Titan", "Team Star Poison", "Normal Badge", "False Dragon Titan",
+            "Team Star Fairy", "Ghost Badge", "Ice Badge", "Team Star Fighting", "Psychic Badge"
+        });
+        story_progress_part(10, "", "10: Cortondo Gym (Bug): Go to Cortondo city", 11, 41, 4);
+        story_progress_step(3, 7, "Training: level 10 of 17");
+        story_progress_saved("Pokemon Center, Cortondo");
+        canvas.wait(1.5);
+        shot(canvas, "-26-stage-18-badges");
+        checker.check(words.contains(T("Next: %1").arg("Quaking Earth Titan")), name + ": of 18 badges the next one is named: " + words.join(", ").left(300));
+        canvas.set_state(false, QString());
+        story_progress_end();
+        canvas.wait(0.6);
+    }
+    //  An AI plays: what it thinks and presses, and the field to tell it something.
+    int ai_game = -1;
+    QString ai_program;
+    for (const HomeProgram& program : request.programs){
+        if (is_ai_program(program) && request.games[(size_t)program.game].name.contains("Emerald")){
+            ai_game = program.game;
+            ai_program = program.name;
+            break;
+        }
+    }
+    checker.check(ai_game >= 0, "Emerald has a program that an AI plays");
+    if (ai_game >= 0){
+        canvas.pick_program(ai_game, ai_program);
+        canvas.wait(1.2);
+        shot(canvas, "-15-ai-game");
+        const int before = started;
+        canvas.click("start");
+        canvas.wait(0.8);
+        checker.check(started == before + 1, "an AI starts to play with Start");
+        canvas.set_state(true, "Running AI Plays 0:04:10");
+        ClaudePlays::AiNow now;
+        now.playing = true;
+        now.thinking = true;
+        now.said = "I am on Route 103. The grass on the left hides wild Pokémon, so I walk around it and go north to the next town.";
+        now.tool = "press";
+        now.buttons = {"UP", "UP", "LEFT", "A"};
+        now.actions = 42;
+        now.cost_usd = 0.38;
+        ClaudePlays::set_ai_now(now);
+        canvas.wait(1.2);
+        canvas.type_text("heal first");
+        canvas.wait(0.5);
+        checker.check(canvas.has_hit("tell:send"), "an AI that plays can be told something");
+        shot(canvas, "-16-ai-stage");
+        canvas.press_key(Qt::Key_Return);
+        canvas.wait(0.6);
+        shot(canvas, "-17-ai-told");
+        ClaudePlays::set_ai_now(ClaudePlays::AiNow());
+        canvas.set_state(false, QString());
+        canvas.wait(0.6);
+    }
+    canvas.go_room("together");
+    canvas.wait(1.5);
+    checker.check(canvas.page_name() == "together", "the cross goes right to Together, not to " + canvas.page_name());
+    shot(canvas, "-08-together");
+    {
+        const StreamMoments& moments = StreamMoments::instance();
+        checker.check(moments.all().size() == 2, "a marker and its clip are one moment of the stream: " + QString::number(moments.all().size()));
+        checker.check(moments.count(false) == 1 && moments.count(true) == 1, "one clip and one idea of the chat");
+        checker.check(canvas.has_hit("clip:https://clips.twitch.tv/Sample-1"), "a clip can be opened");
+    }
+    for (const char* tab : {"players", "news"}){
+        const QString id = QString("side:") + tab;
+        if (canvas.has_hit(id)){
+            canvas.click(id);
+            canvas.wait(0.6);
+            shot(canvas, QString("-09-together-") + tab);
+        }
+    }
+    canvas.go_room("trade");
+    canvas.wait(1.5);
+    shot(canvas, "-10-trade");
+    canvas.go_room("devices");
+    canvas.wait(1.0);
+    shot(canvas, "-11-devices");
+    canvas.go_room("settings");
+    canvas.wait(1.0);
+    checker.check(canvas.page_name() == "preferences", "the settings are a room, not " + canvas.page_name());
+    shot(canvas, "-12-settings");
+    canvas.go_room("say");
+    canvas.type_text("shiny");
+    canvas.wait(0.6);
+    shot(canvas, "-13-say");
+    if (full){
+        canvas.press_key(Qt::Key_Escape);
+        canvas.wait(0.4);
+        canvas.go_room("setup");
+        canvas.wait(1.2);
+        shot(canvas, "-14-new-console");
+    }
+}
+
+}
+
+//  What a console shows of the others: that one of them streams, and what they do
+//  now when its window comes back on the screen.
+void test_other_consoles(Checker& checker, const QString& folder, const SetupRequest& given){
+    std::vector<InstanceInfo> list = sample_consoles();
+    int pressed = 0;
+    AppActions actions;
+    actions.stream_state = []{ return StreamButtonState(); };
+    actions.stream_pressed = [&]{ pressed++; };
+    SetupRequest request = given;
+    request.console_code = "switch";
+    request.instance_list = [&list]{ return list; };
+    Canvas canvas(request, true, nullptr, &actions);
+    canvas.set_new_look(true);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(1.5);
+    checker.check(canvas.live_elsewhere() == nullptr, "no console streams");
+    canvas.click("app:stream");
+    checker.check(pressed == 1 && canvas.last_url().isEmpty(), "then the button starts the stream of this one");
+
+    list[1].play["live_since"] = (double)(QDateTime::currentMSecsSinceEpoch() - 1218000);
+    list[2].title = "Android phone: Another Program";
+    canvas.come_on_screen();
+    checker.check(canvas.live_elsewhere() != nullptr && canvas.live_elsewhere()->id == "2", "Switch 2 streams");
+    checker.check(canvas.installations().size() == list.size() && canvas.installations()[2].title == list[2].title, "back on the screen it shows at once what the others do now");
+    canvas.go_room("together");
+    canvas.wait(1.0);
+    save(canvas, folder, "live-01-on-another-console");
+    canvas.click("app:stream");
+    checker.check(pressed == 1 && canvas.last_url() == "console:2/together", "the button goes to the console that streams, and starts no second stream: " + canvas.last_url());
+
+    list[1].running = false;
+    canvas.come_on_screen();
+    checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
+}
+
+//  The page with the settings asks for a newer build when it opens, and says
+//  what came of it.
+void test_settings_update(Checker& checker, const QString& folder, const SetupRequest& given){
+    using Look = UpdateLook::State;
+    int asked = 0;
+    int by_button = 0;
+    int offered = 0;
+    UpdateLook now;
+    AppActions actions;
+    actions.look_for_update = [&](bool pressed){
+        asked++;
+        by_button += pressed ? 1 : 0;
+        now.state = Look::LOOKING;
+    };
+    actions.update_look = [&]{ return now; };
+    actions.update_pressed = [&]{ offered++; };
+    actions.update_tip = []{ return QString("Build 0.3.25.15 is out.\n") + QChar(0x2022) + " Fixed: a Pokemon with exactly three moves can use its third one"; };
+    SetupRequest request = given;
+    request.console_code = "switch";
+    Canvas canvas(request, true, nullptr, &actions);
+    canvas.set_new_look(true);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(1.0);
+    checker.check(asked == 0, "nothing is asked before the settings open");
+    Ink ink;
+    const auto look = [&](const char* name){
+        canvas.wait(1.2);
+        ink = Ink();
+        g_ink = &ink;
+        canvas.picture();
+        g_ink = nullptr;
+        checker.check(ink.over.isEmpty(), QString("the settings, ") + name + ": texts over each other: " + ink.over.join("; "));
+        save(canvas, folder, QString("update-") + name);
+    };
+    canvas.go_room("settings");
+    look("01-looking");
+    checker.check(asked == 1 && by_button == 0, "the settings ask for a newer build when they open: " + QString::number(asked));
+    checker.check(!canvas.has_hit("look-update") && !canvas.has_hit("update"), "while it looks there is nothing to press for it");
+    now.state = Look::NEWEST;
+    look("02-newest");
+    checker.check(asked == 1 && canvas.has_hit("look-update") && canvas.has_hit("about"), "the newest one: it can be asked again");
+    canvas.click("look-update");
+    checker.check(asked == 2 && by_button == 1, "and the button asks");
+    now.state = Look::FAILED;
+    look("03-no-answer");
+    checker.check(canvas.has_hit("look-update"), "without an answer it can be asked again");
+    now.state = Look::NEWER;
+    now.build = "0.3.25.15";
+    look("04-newer");
+    checker.check(canvas.has_hit("update") && !canvas.has_hit("look-update"), "a newer build has the button to look at it");
+    canvas.click("update");
+    checker.check(offered == 1, "which offers it");
+    now.skipped = true;
+    look("05-skipped");
+    checker.check(canvas.has_hit("update"), "a build that was skipped is still told");
+    now = UpdateLook();
+    now.state = Look::OWN_BUILD;
+    look("06-own-build");
+    checker.check(!canvas.has_hit("look-update") && !canvas.has_hit("update"), "a build without a number has nothing to look for");
+    asked = 0;
+    canvas.come_on_screen();
+    canvas.wait(0.5);
+    checker.check(asked == 1, "back on the screen with the settings open it asks again: " + QString::number(asked));
+    canvas.go_room("now");
+    canvas.wait(0.5);
+    canvas.come_on_screen();
+    canvas.wait(0.5);
+    checker.check(asked == 1, "but not on another page");
+    canvas.go_room("settings");
+    canvas.wait(0.5);
+    checker.check(asked == 2, "and when they are opened again it asks again");
+}
+
+int run_new_design_pictures(QApplication& application, const QString& folder, const SetupRequest& request){
+    (void)application;
+    Checker checker;
+    const auto look = [](UiThemeMode mode){
+        GlobalSettings::instance().THEME->set(mode);
+        QCoreApplication::processEvents();
+    };
+    const UiThemeMode before = *GlobalSettings::instance().THEME;
+    {
+        //  The check of the texts itself.
+        QImage image(400, 100, QImage::Format_ARGB32);
+        QPainter painter(&image);
+        Ink ink;
+        g_ink = &ink;
+        draw_text_cy(painter, "one", 20, 50, ui_font(20), Qt::white);
+        draw_text_cy(painter, "two", 200, 50, ui_font(20), Qt::white);
+        const bool apart = ink.over.isEmpty() && ink.items.size() == 2;
+        draw_text_cy(painter, "three", 25, 52, ui_font(20), Qt::white);
+        const bool found = ink.over.size() == 1;
+        panel(painter, QRectF(0, 0, 150, 100), 0, Qt::black);
+        draw_text_cy(painter, "four", 20, 50, ui_font(20), Qt::white);
+        g_ink = nullptr;
+        checker.check(apart && found && ink.over.size() == 1, "a text over another one is found, and one that is covered does not count: " + ink.over.join("; "));
+    }
+    preview_language("en");
+    look(UiThemeMode::POCKET_NIGHT);
+    picture_rooms(checker, folder, request, "night", true);
+    look(UiThemeMode::POCKET_DAY);
+    picture_rooms(checker, folder, request, "day", false);
+    look(UiThemeMode::POCKET_NIGHT);
+    preview_language("nl");
+    picture_rooms(checker, folder, request, "dutch", true);
+    //  The other languages only for texts that do not fit.
+    for (const char* code : {"de", "fr", "es", "ja", "zh"}){
+        preview_language(code);
+        picture_rooms(checker, folder, request, code, true, false);
+    }
+    preview_language("en");
+    test_other_consoles(checker, folder, request);
+    test_settings_update(checker, folder, request);
+    look(before);
+    QFile report(QDir(folder).filePath("report.txt"));
+    if (report.open(QIODevice::WriteOnly)){
+        report.write((checker.lines.join('\n') + "\n" + (checker.failures == 0 ? "passed" : "FAILED") + "\n").toUtf8());
+    }
+    return checker.failures == 0 ? 0 : 1;
+}
 
 int run_setup_test(QApplication& application, const QString& folder){
     (void)application;
@@ -22421,13 +23515,13 @@ int run_setup_test(QApplication& application, const QString& folder){
         rich.programs = test_programs();
         HomeProgram story;
         story.game = 0;
-        story.name = "AutoStory";
+        story.name = "Auto Story";
         story.description = "Play the FireRed/LeafGreen story from the bedroom to the Hall of Fame and on after it (the legendary Pokemon, the Sevii Islands, 60 species for the National POKeDEX, the Ruby and the Sapphire, the roaming legendary with the Master Ball, Mewtwo, then the Pokedex collection: what the chosen game can still register in the grass, caves and Safari Zone), on routes generated from the game's map data.";
         story.tag = "beta";
         story.tag_meaning = "It is new: it can still go wrong.";
         rich.programs.insert(rich.programs.begin() + 9, story);
         rich.make_options = [](QWidget* parent, int, const QString& program) -> std::unique_ptr<SetupProgramOptions>{
-            if (program == "AutoStory"){
+            if (program == "Auto Story"){
                 return std::unique_ptr<SetupProgramOptions>(new RichTestOptions(parent));
             }
             return std::unique_ptr<SetupProgramOptions>(new TestOptions(parent, program));
@@ -22456,7 +23550,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         wide.wait(2.0);
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 30);
         wide.wait(0.2);
-        checker.check(wide.page_state().contains("selected=AutoStory;") && wide.page_state().contains(";options=ready;host=shown;full=no;wide=yes;"), "a program with many options opens wide");
+        checker.check(wide.page_state().contains("selected=Auto Story;") && wide.page_state().contains(";options=ready;host=shown;full=no;wide=yes;"), "a program with many options opens wide");
         checker.check(!wide.has_hit("video-full") && !wide.has_hit("source") && !wide.has_hit("drag:lanes"), "the picture, the log and the timeline give way");
         checker.check(wide.has_hit("opt-wide") && wide.has_hit("opt-close") && wide.has_hit("start"), "the panel keeps its buttons, and Start stays");
         save(wide, folder, "setup-55-programs-options-wide");
@@ -22770,18 +23864,18 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  The resets back to the save and the retries set (AutoStory): next
         //  to the button while the program runs, and in the report.
         {
-            AIPlaysAll::RunResetsScope resets_scope("AutoStory", 8);
+            AIPlaysAll::RunResetsScope resets_scope("Auto Story", 8);
             AIPlaysAll::run_resets_count();
             AIPlaysAll::run_resets_count();
             AIPlaysAll::run_resets_count();
             programs_canvas.wait(0.3);
             save(programs_canvas, folder, "setup-47b-programs-resets");
             programs_canvas.click("copy-claude");
-            checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, running now)"),
+            checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (Auto Story, running now)"),
                 "Copy for AI has the resets and the retries set");
         }
         programs_canvas.click("copy-claude");
-        checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, its last run)"),
+        checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (Auto Story, its last run)"),
             "and keeps them after the program ended");
 
         //  The test log: the report, the error pictures of the run, the end of
@@ -24279,7 +25373,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
             checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
             checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
-            checker.check(advice("AutoStory stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
+            checker.check(advice("Auto Story stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
             checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
             checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
             preview_language(before);

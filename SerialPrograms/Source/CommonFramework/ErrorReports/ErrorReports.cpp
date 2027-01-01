@@ -162,9 +162,10 @@ SendableErrorReport::SendableErrorReport(
             m_video_name = "Video.mp4";
         }
     }
-    if (program_dump(logger, m_directory + ERROR_DUMP_NAME)){
-        m_dump_name = ERROR_DUMP_NAME;
-    }
+    //  AIPlaysAll: no memory dump here, only for a crash. The program goes on after this report, and
+    //  Windows stops all of its other threads to write a dump. If one of them holds a lock that the
+    //  dump needs, everything stands still for good: seen on 29 December 2026.
+    m_dump_name.clear();
 }
 
 SendableErrorReport::SendableErrorReport(std::string directory)

@@ -185,13 +185,15 @@ public:
     //  The text reader: the lines of a part of the picture (rows y0 to y1, scaled), or one line of text.
     virtual Nav::Lines ocr_lines(const cv::Mat& img, int y0 = 0, std::optional<int> y1 = {}, double scale = 1.0) = 0;
     virtual QString ocr_line(const cv::Mat& img, int lines = 1) = 0;
+    //  The number on this part of the picture (dark on light), read with digits only (Text::Reader::number()).
+    virtual QString digits_line(const cv::Mat& img){ return ocr_line(img); }
 
     //  The options, and what earlier fights taught.
     virtual bool give_up_enabled() = 0;                     //  'Give up a lost battle'
     virtual bool aim_enabled() = 0;                         //  fast attacks tapped on the button that is wanted next
     virtual void aim_disabled() = 0;                        //  they do not count there: not in the next fights either
-    //  A switch at the start of a fight when our lead loses to the foe's lead (Fight::lead_switch).  Off unless the host says so: the
-    //  fights of loop_golden were played without it.
+    //  A switch of our own when ours loses and another one does clearly better: at the start (Fight::lead_switch) and later in the fight
+    //  (Fight::duel_switch).  Off unless the host says so: the fights of loop_golden were played without it.
     virtual bool lead_switch_enabled(){ return false; }
     //  The charged attacks of our Pokémon as their buttons showed them in earlier fights: "species|cp" -> move ids, left to right (one
     //  id: one button in the middle).  Nothing by default: the fights of loop_golden read the buttons themselves.
@@ -268,7 +270,7 @@ QString result_words(Host& host, const cv::Mat& pic);
 bool fight_on_screen(Host& host);
 //  The same for a picture that is there already.
 bool fight_on_picture(Host& host, const cv::Mat& shot);
-//  battle_fight.state(battle_vision.features(small)) of a small picture (704 wide): "fight", "prompt", "result" or "other".
+//  battle_fight.state(battle_vision.features(small)) of a small picture (704 wide): "fight", "prompt", "result" or "other" (a Pokémon to catch too).
 QString fight_state(Host& host, const cv::Mat& small);
 //  gamebot._fight_box(): the name and the CP in one of the two name boxes at the top of a picture on the canvas (mine on the left, the foe's on the right).
 Nav::NameBox fight_name_box(Host& host, const cv::Mat& canvas, bool me);

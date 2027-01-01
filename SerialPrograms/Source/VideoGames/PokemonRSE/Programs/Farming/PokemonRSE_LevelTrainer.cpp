@@ -21,6 +21,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
@@ -53,7 +54,7 @@ LevelTrainer_Descriptor::LevelTrainer_Descriptor()
         Pokemon::STRING_POKEMON + " RSE", "Level Trainer",
         "",
         "Train the first Pokémon of the party to a level, in the grass where the player stands or at one of the "
-        "AutoStory's training places, healing on the way.",
+        "Auto Story's training places, healing on the way.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -111,7 +112,7 @@ LevelTrainer::LevelTrainer()
         Game::EMERALD
     )
     , PLACE(
-        "<b>Where to train:</b><br>The training places are those of the Emerald AutoStory, with its walks from the "
+        "<b>Where to train:</b><br>The training places are those of the Emerald Auto Story, with its walks from the "
         "nurse to the grass and back. Ruby and Sapphire have the same ones.",
         {
             {Place::HERE,           "here",         "Where the player stands (stops when HP or PP are low)"},
@@ -312,6 +313,7 @@ private:
         m_story.just_seen = false;
         m_story.seen_clearly = false;
         m_lead = report.lead;
+        AIPlaysAll::Commentary::fight_over(fight_of(report, where, settings.starter));
         m_stats.battles++;
         m_stats.levels += (uint64_t)std::max(0, report.levels_gained);
         m_env.update_stats();

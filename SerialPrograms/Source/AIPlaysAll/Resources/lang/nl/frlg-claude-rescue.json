@@ -1,5 +1,5 @@
 {
- "@what": "AIPlaysAll: de opties \"The AI rescues when stuck\" van de FRLG AutoStory (de AI als redder als de AutoStory vastloopt), in deze taal.",
+ "@what": "AIPlaysAll: de opties \"The AI rescues when stuck\" van de FRLG Auto Story (de AI als redder als de Auto Story vastloopt), in deze taal.",
  "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices; the invoice is what counts. A rescue stops there wherever it is.": "<b>Redding: kosten hoogstens (US-dollar):</b><br>Per redding, geschat met de openbare prijzen; de factuur telt. Een redding stopt dan waar hij is.",
  "<b>Rescue: minutes at most:</b><br>For each rescue. Then it is stopped wherever it is, and the save is loaded again.": "<b>Redding: minuten hoogstens:</b><br>Per redding. Daarna wordt hij gestopt waar hij is, en wordt de save opnieuw geladen.",
  "<b>Rescues in a run at most:</b><br>Together with the cost above this is the most a run can spend on rescues (3 x 0.25 = 0.75 US dollars).": "<b>Reddingen per run hoogstens:</b><br>Samen met de kosten hierboven is dit het meeste dat een run aan reddingen kan uitgeven (3 x 0,25 = 0,75 US-dollar)."

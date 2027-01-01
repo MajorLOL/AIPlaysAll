@@ -12,6 +12,7 @@
 #define PokemonAutomation_PokemonSwSh_AutoStoryMenus_H
 
 #include <functional>
+#include <string>
 #include <vector>
 #include "PokemonSwSh_AutoStoryBackend.h"
 
@@ -30,6 +31,13 @@ StoryResult go_to_story_menu_tile(SwShStoryBackend& backend, size_t tile);
 //  The player can walk: the Y-Comm icon shows, or the X menu opens (and is
 //  closed again).
 StoryResult confirm_story_control(SwShStoryBackend& backend);
+
+//  The goal of the story, from the overworld and back to it. It can be empty: the
+//  menu shows none, or it did not open.
+StoryGoal look_at_story_goal(SwShStoryBackend& backend);
+//  A failure when the menu still gives the goal "before". "what" is what should
+//  have changed it.
+StoryResult expect_new_story_goal(SwShStoryBackend& backend, const StoryGoal& before, const std::string& what);
 
 //  From the overworld, and back to it, with a second try. Calls "note" when the
 //  game saved, also when the program is stopped in it: the game finishes a save
@@ -58,11 +66,14 @@ struct StoryMash{
     bool flee = false;
     //  Until the battle menu shows, instead of until the player can walk.
     bool until_battle = false;
+    //  The story goes on when the player loses. Else a lost battle is a failure.
+    bool may_lose = false;
     Milliseconds timeout = std::chrono::minutes(10);
 };
 
 //  Through text, scenes and battles, until the player can walk. A battle is
-//  fought as the backend's battle plan says.
+//  fought as the backend's battle plan says, and the backend's battle_end says how
+//  the last one ended.
 StoryResult mash_story(SwShStoryBackend& backend, const StoryMash& mash);
 
 struct StoryTalk{

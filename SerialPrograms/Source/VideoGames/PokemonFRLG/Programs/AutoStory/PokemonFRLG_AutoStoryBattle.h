@@ -23,6 +23,7 @@
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "AIPlaysAll/AIPlaysAll_FightRecap.h"
 #include "PokemonFRLG_AutoStoryDex.h"
 #include "PokemonFRLG_AutoStoryRefusedMove.h"
 
@@ -263,8 +264,8 @@ struct StoryBattleSettings{
     //  Hyper/Super Potion...). In the League, played as one gauntlet (the PP
     //  do not come back between the rooms), the Champion is beaten far more
     //  often (team_sim --gauntlet). Off in the League again (chapters 13
-    //  and 15), which has four of them, not fifteen: there they are worth
-    //  more between the rooms (league-again-sim).
+    //  and 15), but for its last battle: it has fewer of them, worth more
+    //  between the rooms (league-again-sim).
     bool heal_in_battle = true;
 
     //  Set by run_story_battle(): a trainer battle. LEECH SEED is worth its
@@ -298,6 +299,9 @@ struct StoryBattleMemory{
     uint64_t move_names_reused = 0;
     uint64_t battles = 0;
     uint64_t lead_faints = 0;
+    //  What was seen of the last battle, for the overview of it on the stream
+    //  (AIPlaysAll_FightRecap.h).
+    AIPlaysAll::FightRecap::FightNotes fight;
     //  Set when "... grew to LV. X!" was seen. The grinding clears it after
     //  reading the lead's level.
     bool level_up_seen = false;
@@ -328,15 +332,29 @@ struct StoryBattleMemory{
     //  the player's Pokemon) or the foe is immune. Left out until the foe
     //  changes. A turn without damage alone does not tell: the player's
     //  Pokemon may not have moved (asleep, paralyzed, confused) or missed.
-    //  So after such a turn another move is tried once ("probe"); only if
-    //  that one (or any other) did damage and the first one again did not,
-    //  the first one does nothing.
+    //  So after such a turn the same move is used again, for two turns in a
+    //  row. Where an ability of the species may take the move
+    //  (story_foe_may_swallow()), or from the third turn on, another move is
+    //  tried once ("probe"); only if that one (or any other) did damage and
+    //  the first one again did not, the first one does nothing.
     uint8_t useless = 0;
     uint8_t probe = 0;              //  left out for the next pick only
     uint8_t no_damage[4] = {0, 0, 0, 0};
+    //  The move of "slot" missed, or it was not used: the ones that took none
+    //  before it, which it was tried instead of, stay out for one more pick.
+    void suspects_left_out(int slot){
+        for (int i = 0; i < 4; i++){
+            if (i != slot && no_damage[slot] == 0 && no_damage[i] > 0){
+                probe |= (uint8_t)(1 << i);
+            }
+        }
+    }
     int damage_turns = 0;           //  turns in which the foe lost HP
     int damage_turns_at[4] = {0, 0, 0, 0};  //  ... when a slot first did nothing
     double foe_hp = -1;             //  the foe's HP bar when the last move was picked
+    //  The battle's text said since then why the move could not take any HP:
+    //  the player's Pokemon did not move, or it missed (story_says_no_hit()).
+    bool no_hit_read = false;
     //  Turns in a row in which the move took none of the foe's HP (a heal
     //  of the foe not counted). Many in a row while every move does damage
     //  by its type: the active one cannot hit (confused, asleep, the foe's
@@ -371,6 +389,7 @@ struct StoryBattleMemory{
     //  slot 4, used THUNDER WAVE six times and MIST fifteen times.)
     void reset_active(){
         pp_restored();
+        fight.own_changed();
         last_slot = -1;
         list_back = 0;
         for (int& m : moves){
@@ -380,6 +399,7 @@ struct StoryBattleMemory{
     }
     //  The slot picked last, -1 if none in this battle.
     int last_slot = -1;
+    WallClock last_picked = WallClock::min();   //  when (for "fight")
     //  How many times in a row the move list came back after picking
     //  "last_slot" (a press the game missed brings it back once).
     int list_back = 0;
@@ -513,6 +533,33 @@ StoryBattleResult run_story_battle(
 int story_legendary_level(const std::string& slug);
 double fixed_damage_share(const std::string& slug, int damage);
 bool fixed_damage_hit_safe(double foe_hp, double share);
+//  The same with a move whose damage varies: "drop" is the most one hit of
+//  the one that is out took so far (0 to 1; -1: none yet). Without one, a hit
+//  only at the start of the battle ("first"), or at a foe with most of its HP.
+bool story_weaken_hit_safe(double foe_hp, double drop, bool first);
+//  Whether a legendary Pokemon still has to lose HP before the balls: the game
+//  counts its HP for a ball in steps for them, and the last one is a quarter.
+bool story_weaken_more(double foe_hp);
+//  Whether it knows RECOVER at the level the game gives it.
+bool story_legendary_heals(const std::string& slug);
+//  Whether hits that took at most "drop" (-1: not known) are worth their
+//  turns against it.
+bool story_weaken_worth(const std::string& slug, double drop);
+//  The slot of the move to weaken a Pokemon with: the one whose hit does the
+//  least damage, without "excluded" (bit mask) and without a hit of more than
+//  "strongest" (-1: any). Below 0: none that takes some of its HP, only one
+//  that is too strong, or no move was read. A hit's points (0: does nothing),
+//  and the most of them that surely leaves the foe some HP ("drop_per_score":
+//  the most a hit took so far for each point; -1: not known).
+constexpr int STORY_WEAKEN_NONE = -1;
+constexpr int STORY_WEAKEN_TOO_STRONG = -2;
+constexpr int STORY_WEAKEN_NOT_READ = -3;
+int story_weaken_move(
+    const int moves[4], const StoryBattleSettings& settings, const std::string& foe,
+    uint8_t excluded, double strongest
+);
+double story_hit_score(int move, const StoryBattleSettings& settings, const std::string& foe);
+double story_weaken_strongest(double foe_hp, double drop_per_score);
 bool fixed_damage_line(const std::set<std::string>& line);
 
 //  Few attacks left: the PP of the moves that do damage, counted from what
@@ -544,6 +591,11 @@ int story_pick_move(
     const std::string& foe, double foe_hp
 );
 int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe);
+
+//  Can a hit of this type ("fire") do nothing to this foe (its slug) although
+//  its own types say it does damage: an ability takes it (WATER ABSORB), or the
+//  foe's type changes in the battle (DITTO). Yes for a foe that was not read.
+bool story_foe_may_swallow(const std::string& foe, const std::string& type);
 
 //  The value of a move without knowing the opponent (power, accuracy,
 //  same-type bonus). Used to decide what to learn.

@@ -772,6 +772,28 @@ int check_kept_moves(QStringList& report){
     return wrong;
 }
 
+//  One line of text as the text reader gives it: the words and where they start.
+Nav::Line line_of(const std::vector<std::pair<QString, int>>& parts){
+    Nav::Line line;
+    QStringList text;
+    for (const std::pair<QString, int>& part : parts){
+        line.words.push_back(Nav::Word{part.first, part.second, 40});
+        text << part.first;
+    }
+    line.text = text.join(' ');
+    line.x = parts[0].second;
+    line.y = 40;
+    return line;
+}
+//  What stands in a name box ("CP 1497 Doublade"), word by word.
+Nav::Lines box_of(const QString& box){
+    std::vector<std::pair<QString, int>> parts;
+    for (const QString& word : box.split(' ', Qt::SkipEmptyParts)){
+        parts.emplace_back(word, 60 + 120 * (int)parts.size());
+    }
+    return parts.empty() ? Nav::Lines() : Nav::Lines{line_of(parts)};
+}
+
 //  A whole fight with a lead that is not known (27 December 2026): its buttons are read and thrown for what they say, its little game is swiped for that
 //  type, and what is learned is kept only when the name box says who it is.
 class Unknown : public Endless{
@@ -791,30 +813,13 @@ public:
     void save_mine(const std::map<QString, QStringList>& mine) override{ saved = mine; }
     Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int>, double) override{
         if (img.rows == REF_H){                 //  (the names under the buttons)
-            return y0 > 1900 ? Nav::Lines{words({{"FELL", 400}, {"STINGER", 520}, {"WILD", 1150}, {"CHARGE", 1290}})} : Nav::Lines();
+            return y0 > 1900 ? Nav::Lines{line_of({{"FELL", 400}, {"STINGER", 520}, {"WILD", 1150}, {"CHARGE", 1290}})} : Nav::Lines();
         }
         const bool mine = img.cols < 685;       //  (the name boxes: ours is the smaller one, 636 pixels and its border)
-        const QString box = mine ? m_mine : QString("CP 1463 Azumarill");
-        std::vector<std::pair<QString, int>> parts;
-        for (const QString& word : box.split(' ', Qt::SkipEmptyParts)){
-            parts.emplace_back(word, 60 + 120 * (int)parts.size());
-        }
-        return parts.empty() ? Nav::Lines() : Nav::Lines{words(parts)};
+        return box_of(mine ? m_mine : QString("CP 1463 Azumarill"));
     }
 
 private:
-    static Nav::Line words(const std::vector<std::pair<QString, int>>& parts){
-        Nav::Line line;
-        QStringList text;
-        for (const std::pair<QString, int>& part : parts){
-            line.words.push_back(Nav::Word{part.first, part.second, 40});
-            text << part.first;
-        }
-        line.text = text.join(' ');
-        line.x = parts[0].second;
-        line.y = 40;
-        return line;
-    }
     QString m_mine;
 };
 
@@ -838,6 +843,257 @@ int check_unknown_lead(QStringList& report){
                 .arg(game.saved.size()).arg(told);
         }
     }
+    return wrong;
+}
+
+//  A fight in which ours loses at the start and loses again later (29 December 2026): Toxtricity, Doublade and Aerodactyl, one CP apart each, as in the fight
+//  in which the tap for Doublade fell in the countdown and nobody noticed.  The pretend game keeps the tiles shut while it counts down and for 45 seconds
+//  after a switch, and what a tap does is up to it.
+struct SwitchRules{
+    int lost = 0;                               //  this many taps on an open tile do nothing
+    bool in_place = false;                      //  the one that leaves gets the tile of the one that came in (else the tiles stand in party order)
+    bool digits = true;                         //  the CP on a tile can be read
+    bool names = true;                          //  the names in our name box can be read (else only the CP)
+    bool tiles = true;                          //  the tiles are recognised
+    const char* foes[2] = {"Seismitoad", "Azumarill"};      //  the lead of the foe, and the one that comes in later
+    bool question = false;                      //  the foe attacks just after the first tap: a shield question
+    bool misread = false;                       //  the CP in our name box is that of another one of ours (its name is right)
+    double late = 0;                            //  seconds until our name box is read as that of the new one
+    double hp = 0.8;                            //  the HP of the one that is there at the start (the others: 80%)
+    double hit = 0;                             //  ... and after the first tap (0: the same)
+    bool blank = false;                         //  our name box is never read
+    double next_foe = 30.0;
+    double open = 3.5;                          //  the tiles are shut until then
+    int red = 3;                                //  the red Poké Balls of ours
+};
+class Switching : public Endless{
+public:
+    static constexpr double COUNTDOWN = 3.5;    //  seconds with the name boxes and the HP bars on the picture
+    static constexpr double TIMER = 45.0;
+
+    Switching(const std::vector<Battle::Mon>& party, const SwitchRules& rules)
+        : Endless(cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(120, 170, 90)), 75)
+        , m_party(party)
+        , m_rules(rules)
+        , m_digits(Vision::side_tile_cp(cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(120, 170, 90)), 0).size())
+        , m_open(rules.open)
+    {
+        seen = [this](double after){
+            Vision::Seen out;
+            if (m_question.has_value() && after > *m_question && after < *m_question + 4){
+                out.ring = true;
+                out.count = "8";
+                out.hex = true;
+                return out;
+            }
+            out.hud = true;
+            out.hp.me = on != 0 ? 0.8 : m_rules.hit > 0 && taps > 0 ? m_rules.hit : m_rules.hp;
+            out.hp.foe = 0.9;
+            out.balls = Vision::BallSlots();
+            out.balls->me = {m_rules.red, 3 - m_rules.red};
+            out.balls->foe = {3, 0};
+            for (int i = 0; i < 2; i++){
+                out.tiles.shown[i] = m_rules.tiles;
+                out.tiles.shut[i] = m_rules.tiles && after < m_open;
+            }
+            return out;
+        };
+    }
+    int on = 0;                                 //  who is on the field
+    int early = 0;                              //  taps on a tile that was shut
+    int taps = 0;                               //  ... and on one that was open
+    double first = 0;                           //  when that was, for the first time
+    std::vector<double> came;                   //  when somebody came in
+
+    bool lead_switch_enabled() override{ return true; }
+    void touch(int x, int y) override{
+        for (int i = 0; i < 2; i++){
+            if (std::abs(x - Vision::SIDE_TILE_X * REF_W) > 3 || std::abs(y - Vision::SIDE_TILE_Y[i] * REF_H) > 3){
+                continue;
+            }
+            const double after = t - 1000;
+            if (after < m_open){
+                early++;
+                return;
+            }
+            first = taps == 0 ? after : first;
+            taps++;
+            if (m_rules.question && !m_question.has_value()){
+                m_question = after + 0.2;
+            }
+            if (m_rules.lost > 0){
+                m_rules.lost--;
+                return;
+            }
+            const int in = m_tiles[i];
+            m_before = on;
+            m_tiles[i] = on;
+            on = in;
+            if (!m_rules.in_place && m_tiles[0] > m_tiles[1]){
+                std::swap(m_tiles[0], m_tiles[1]);
+            }
+            m_open = after + TIMER;
+            came.push_back(after);
+        }
+    }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int>, double) override{
+        const int there = !came.empty() && t - 1000 < came.back() + m_rules.late ? m_before : on;
+        const Battle::Mon& mine = m_party[(size_t)there];
+        if (img.rows == REF_H){                 //  (the names under the buttons)
+            std::vector<std::pair<QString, int>> under;
+            for (size_t i = 0; y0 > 1900 && i < mine.charged.size(); i++){
+                int x = i == 0 ? 400 : 1150;
+                for (const QString& word : mine.charged[i].name.toUpper().split(' ')){
+                    under.emplace_back(word, x);
+                    x += 130;
+                }
+            }
+            return under.empty() ? Nav::Lines() : Nav::Lines{line_of(under)};
+        }
+        if (img.cols >= 685){                   //  (the name boxes: ours is the smaller one)
+            return box_of("CP 1492 " + QString::fromLatin1(m_rules.foes[t - 1000 < m_rules.next_foe ? 0 : 1]));
+        }
+        if (m_rules.blank){
+            return Nav::Lines();
+        }
+        return box_of(QString("CP %1").arg(m_rules.misread ? m_party[(size_t)(there + 1) % 3].cp : mine.cp) + (m_rules.names ? " " + mine.name : QString()));
+    }
+    QString ocr_line(const cv::Mat& img, int) override{
+        if (img.size() != m_digits || !m_rules.digits){
+            return QString();
+        }
+        m_read = 1 - m_read;                    //  (the upper tile is read first, then the lower one)
+        return QString::number(m_party[(size_t)m_tiles[m_read]].cp);
+    }
+
+private:
+    const std::vector<Battle::Mon> m_party;
+    SwitchRules m_rules;
+    const cv::Size m_digits;
+    int m_tiles[2] = {1, 2};
+    int m_read = 1;
+    int m_before = 0;                           //  who was on the field before the last switch
+    double m_open;
+    std::optional<double> m_question;
+};
+
+int check_switches(QStringList& report){
+    const std::optional<std::vector<Battle::Mon>> party = Battle::team_from_party({{"Toxtricity", 1498}, {"Doublade", 1497}, {"Aerodactyl", 1496}}, {});
+    if (!party.has_value() || party->size() != 3){
+        report << "FAILED: the party Toxtricity, Doublade, Aerodactyl is not made from the data";
+        return 1;
+    }
+    int wrong = 0;
+    //  Against Seismitoad Toxtricity loses and Aerodactyl does best; against Azumarill Aerodactyl loses and Toxtricity does best.
+    const auto play = [&](const char* what, const SwitchRules& rules, const std::function<QString(const Switching&, const QString&)>& judge){
+        Switching game(*party, rules);
+        const Result end = fight_battle(game, *party);
+        const QString told = game.told.join(" | ");
+        const QString why = end.why != "stopped" ? "it ended with '" + end.why + "'" : judge(game, told);
+        if (!why.isEmpty()){
+            wrong++;
+            report << QString("FAILED: switching in a fight, %1: %2 (%3 on the field, %4 taps, %5 early): %6").arg(QString::fromLatin1(what), why)
+                .arg((*party)[(size_t)game.on].name).arg(game.taps).arg(game.early).arg(told);
+        }
+    };
+    //  Twice, each with one tap: after the countdown, and as soon as the game allows it again.
+    const auto twice = [](const Switching& game, const QString& told) -> QString{
+        if (game.early != 0){
+            return "a tile that is shut was tapped";
+        }
+        if (game.came.size() != 2 || game.on != 0 || game.taps != 2){
+            return "Aerodactyl was to come in first and Toxtricity later, with one tap each";
+        }
+        if (game.came[0] > Switching::COUNTDOWN + 2 || game.came[1] > game.came[0] + Switching::TIMER + 3){
+            return QString("it took too long: at %1 s and at %2 s").arg(game.came[0]).arg(game.came[1]);
+        }
+        if (told.count("s after the tap") != 2 || !told.contains("switching at the start - ") || !told.contains("switching in the middle of the fight - ")
+            || told.contains("tapping again") || told.contains("fainted")){
+            return "the log says something else";
+        }
+        return QString();
+    };
+    play("the tiles in party order", {}, twice);
+    SwitchRules rules;
+    rules.in_place = true;
+    play("the one that leaves on the tile of the other", rules, twice);
+    rules = {};
+    rules.names = false;
+    play("only the CP in the name box", rules, twice);
+    rules = {};
+    rules.misread = true;
+    play("the CP in the name box is that of another one", rules, twice);
+    //  Toxtricity does best against the second foe, but not with the HP that it left with.
+    rules = {};
+    rules.hp = 0.3;
+    rules.late = 1.0;
+    play("one with little HP leaves", rules, [](const Switching& game, const QString&) -> QString{
+        return game.early == 0 && game.came.size() == 1 && game.on == 2 ? QString() : QString("it was to stay out: it has 30% HP");
+    });
+    rules = {};
+    rules.question = true;
+    play("a shield question right after the tap", rules, [](const Switching& game, const QString& told) -> QString{
+        return game.early == 0 && game.taps == (int)game.came.size() && !game.came.empty() && told.contains("shield question - ")
+            && told.count("s after the tap") == game.taps && !told.contains("did not count")
+            ? QString() : QString("Aerodactyl came in before the question, and that was to be seen after it");
+    });
+
+    rules = {};
+    rules.lost = 1;
+    play("the first tap is lost", rules, [](const Switching& game, const QString& told) -> QString{
+        return game.early == 0 && game.came.size() == 2 && game.taps == 3 && game.came[0] < Switching::COUNTDOWN + 6
+            && told.count("tapping again") == 1 && told.count("s after the tap") == 2 ? QString() : QString("it was to be tapped again, once");
+    });
+    rules.blank = true;                         //  (then the tiles tell it: they are still open)
+    play("the first tap is lost and our name box is not read", rules, [](const Switching& game, const QString&) -> QString{
+        return !game.came.empty() && game.came[0] < game.first + 2.5 ? QString() : QString("the tiles were still open: it was to be tapped again soon");
+    });
+    rules.blank = false;
+    rules.hit = 0.3;
+    rules.late = 1.0;
+    play("the first tap is lost and one with little HP leaves", rules, [](const Switching& game, const QString&) -> QString{
+        return game.early == 0 && game.came.size() == 1 && game.on == 2 ? QString() : QString("it was to stay out: it had 30% HP at the second tap");
+    });
+    rules = {};
+    rules.lost = 1;
+    rules.next_foe = Switching::COUNTDOWN + 1;
+    play("the first tap is lost and the foe switches", rules, [](const Switching& game, const QString& told) -> QString{
+        return game.early == 0 && game.taps == 1 && game.came.empty() && told.contains("the name of the foe changed")
+            ? QString() : QString("Toxtricity does best against the new one: no other tap");
+    });
+    rules = {};
+    rules.lost = 1000;
+    rules.foes[0] = rules.foes[1] = "Nidoqueen";
+    play("no tap counts", rules, [](const Switching& game, const QString& told) -> QString{
+        return game.early == 0 && game.came.empty() && game.taps == 9 && told.count("did not come in after 3 taps") == 3
+            && !told.contains("s after the tap") ? QString() : QString("three times three taps, and then no more");
+    });
+    //  The other one comes in: the name box says so, and the fight goes on with that one.
+    rules = {};
+    rules.in_place = true;
+    rules.digits = false;
+    play("the wrong tile", rules, [](const Switching& game, const QString& told) -> QString{
+        return game.came.size() == 2 && game.on == 1 && told.contains("battle: Doublade is on the field") && !told.contains("fainted")
+            ? QString() : QString("Doublade came in, and that was not seen");
+    });
+    //  The tiles are not recognised: once at the start, when the countdown is surely over, and not in the middle of the fight.
+    rules = {};
+    rules.tiles = false;
+    play("the tiles are not recognised", rules, [](const Switching& game, const QString&) -> QString{
+        return game.early == 0 && game.taps == 1 && game.on == 2 ? QString() : QString("one switch, at the start");
+    });
+    //  A fight that is taken up again in the middle: the tiles are shut since a switch before that, or one of ours has fainted already.
+    rules = {};
+    rules.open = 40;
+    rules.next_foe = 1000;
+    play("the tiles are shut for long", rules, [](const Switching& game, const QString&) -> QString{
+        return game.early == 0 && !game.came.empty() && game.came[0] > 40 ? QString() : QString("a tile that is shut was tapped, or none when it was open");
+    });
+    rules = {};
+    rules.red = 2;
+    play("one has fainted before", rules, [](const Switching& game, const QString&) -> QString{
+        return game.early == 0 && game.taps == 0 ? QString() : QString("a tile was tapped, and it is not known who has fainted");
+    });
     return wrong;
 }
 
@@ -969,6 +1225,7 @@ int run_loop_checks(const QString& golden, const QString& fixtures, const QStrin
     wrong += check_ready_attack(report);
     wrong += check_kept_moves(report);
     wrong += check_unknown_lead(report);
+    wrong += check_switches(report);
     wrong += check_touches_apart(report);
 
     int events = 0;

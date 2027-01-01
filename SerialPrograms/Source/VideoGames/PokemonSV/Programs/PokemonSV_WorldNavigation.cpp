@@ -2,6 +2,7 @@
  *
  */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <sstream>
@@ -42,20 +43,60 @@ namespace NintendoSwitch{
 namespace PokemonSV{
 
 
+//  A console can miss a press right after the map opens: about 1 in 5 on a
+//  Switch 1 with a game older than 2.0.1. The bar on the map tells whether it
+//  zoomed.
+void press_map_zoom(
+    VideoStream& stream, ProControllerContext& context,
+    Button button, Milliseconds hold, Milliseconds release
+){
+    const size_t MAX_PRESSES = 6;
+    const int last_level = button == BUTTON_ZR ? 3 : 0;
+
+    context.wait_for_all_requests();
+    const int before = read_map_zoom_level(stream.video().snapshot());
+    for (size_t presses = 1;; presses++){
+        //  The console can miss short presses several times in a row.
+        pbf_press_button(context, button, presses == 1 ? hold : std::max(hold, Milliseconds(320)), release);
+        context.wait_for_all_requests();
+        if (before < 0 || before == last_level){
+            return;
+        }
+        if (read_map_zoom_level(stream.video().snapshot()) != before){
+            return;
+        }
+        //  A slow console can still be busy with it.
+        context.wait_for(500ms);
+        if (read_map_zoom_level(stream.video().snapshot()) != before){
+            return;
+        }
+        if (presses >= MAX_PRESSES){
+            stream.log("The map does not zoom. It stays at level " + std::to_string(before) + ".", COLOR_RED);
+            return;
+        }
+        stream.log("The map did not zoom. Pressing again. Zoom level: " + std::to_string(before), COLOR_ORANGE);
+    }
+}
+
+
 namespace{
 
-//  Zoom out one step to fly somewhere, but never to the whole region: there A
-//  does not open a menu. How far the map is zoomed in when it opens is not
-//  always the same, so one press of ZL without looking can end up there.
+//  Zoom out to fly somewhere, but never to the whole region: there A does not
+//  open a menu. How far the map is zoomed in when it opens is not always the
+//  same, so one press of ZL without looking can end up there.
 void zoom_out_map_to_fly(VideoStream& stream, ProControllerContext& context){
     context.wait_for_all_requests();
-    const int level = read_map_zoom_level(stream.video().snapshot());
-    stream.log("Zoom level of the map: " + (level < 0 ? "unknown" : std::to_string(level)));
-    if (level == 1){
-        return;
+    for (size_t c = 0; c < 3; c++){
+        const int level = read_map_zoom_level(stream.video().snapshot());
+        stream.log("Zoom level of the map: " + (level < 0 ? "unknown" : std::to_string(level)));
+        if (level == 1){
+            return;
+        }
+        press_map_zoom(stream, context, level == 0 ? BUTTON_ZR : BUTTON_ZL, 320ms, 800ms);
+        if (level < 0){
+            return;
+        }
     }
-    pbf_press_button(context, level == 0 ? BUTTON_ZR : BUTTON_ZL, 320ms, 800ms);
-    context.wait_for_all_requests();
 }
 
 //  Move the cursor of the map a little and back again. In a game older than
@@ -82,10 +123,10 @@ void zoom_map_after_no_response(VideoStream& stream, ProControllerContext& conte
     );
     stream.overlay().add_log("No menu on map. Zooming", COLOR_RED);
     if (level == 3){
-        pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
-        pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+        press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
+        press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
     }else{
-        pbf_press_button(context, BUTTON_ZR, 320ms, 800ms);
+        press_map_zoom(stream, context, BUTTON_ZR, 320ms, 800ms);
     }
     context.wait_for_all_requests();
 }
@@ -373,18 +414,18 @@ void place_marker_offset_from_flypoint(
             // move cursor near landmark (pokecenter)
             switch(move_cursor_near_flypoint.zoom_change){
             case ZoomChange::ZOOM_IN:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;
             case ZoomChange::ZOOM_IN_TWICE:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;                
             case ZoomChange::ZOOM_OUT:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;    
             case ZoomChange::ZOOM_OUT_TWICE:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;                  
             case ZoomChange::KEEP_ZOOM:
                 break;
@@ -609,7 +650,7 @@ void fly_to_closest_pokecenter_on_map(const ProgramInfo& info, VideoStream& stre
     
     while(true){
         try{
-            pbf_press_button(context, BUTTON_ZR, 320ms, 800ms);
+            press_map_zoom(stream, context, BUTTON_ZR, 320ms, 800ms);
             // try different magnitudes of cursor push with each failure.
             double push_scale = 0.29 * adjustment_table[try_count];
             // std::cout << "push_scale: " << std::to_string(push_scale) << std::endl;
@@ -638,8 +679,8 @@ void fly_to_closest_pokecenter_on_map(const ProgramInfo& info, VideoStream& stre
     // Zoom out to the max warpable level and try pressing on the player character.
     stream.log("Zoom to max map level to try searching for Pokecenter again.");
     stream.overlay().add_log("Pokecenter Icon occluded");
-    pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
-    pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+    press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
+    press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
 
     const bool check_fly_menuitem = true;
     if (fly_to_overworld_from_map(info, stream, context, check_fly_menuitem)){
@@ -683,7 +724,7 @@ void fly_to_closest_pokecenter_on_map(const ProgramInfo& info, VideoStream& stre
             press_Bs_to_back_to_overworld(info, stream, context);
             open_map_from_overworld(info, stream, context);
             // zoom out to max warpable level
-            pbf_press_button(context, BUTTON_ZL, 320ms, 800ms);
+            press_map_zoom(stream, context, BUTTON_ZL, 320ms, 800ms);
         }
     }
 }
@@ -950,6 +991,7 @@ void run_battle_press_A(
     while (true){
         NormalBattleMenuWatcher battle(COLOR_BLUE);
         SwapMenuWatcher         fainted(COLOR_PURPLE);
+        NextPokemonOrRunWatcher next_or_run(COLOR_PURPLE);
         OverworldWatcher        overworld(stream.logger(), COLOR_CYAN);
         AdvanceDialogWatcher    dialog(COLOR_RED);
         DialogArrowWatcher dialog_arrow(COLOR_RED, stream.overlay(), {0.850, 0.820, 0.020, 0.050}, 0.8365, 0.846);
@@ -960,11 +1002,11 @@ void run_battle_press_A(
 
         std::vector<PeriodicInferenceCallback> callbacks; 
         std::vector<CallbackEnum> enum_all_callbacks;
-        //  mandatory callbacks: Battle, Overworld, Advance Dialog, Swap menu, Move select
+        //  mandatory callbacks: Battle, Overworld, Advance Dialog, Swap menu, Move select, Next Pokemon or run
         //  optional callbacks: DIALOG_ARROW, NEXT_POKEMON, SELECT_MOVE_TARGET, BATTLE_BAG
 
         // merge the mandatory and optional callbacks as a set, to avoid duplicates. then convert to vector
-        std::unordered_set<CallbackEnum> enum_all_callbacks_set{CallbackEnum::BATTLE, CallbackEnum::OVERWORLD, CallbackEnum::ADVANCE_DIALOG, CallbackEnum::SWAP_MENU, CallbackEnum::MOVE_SELECT}; // mandatory callbacks
+        std::unordered_set<CallbackEnum> enum_all_callbacks_set{CallbackEnum::BATTLE, CallbackEnum::OVERWORLD, CallbackEnum::ADVANCE_DIALOG, CallbackEnum::SWAP_MENU, CallbackEnum::MOVE_SELECT, CallbackEnum::NEXT_POKEMON_OR_RUN}; // mandatory callbacks
         enum_all_callbacks_set.insert(enum_optional_callbacks.begin(), enum_optional_callbacks.end()); // append the mandatory and optional callback sets together
         enum_all_callbacks.assign(enum_all_callbacks_set.begin(), enum_all_callbacks_set.end());
 
@@ -988,6 +1030,9 @@ void run_battle_press_A(
             case CallbackEnum::SWAP_MENU:  // detecting Swap Menu implies your lead fainted.
                 callbacks.emplace_back(fainted);
                 break;                     
+            case CallbackEnum::NEXT_POKEMON_OR_RUN:  // the question before the Swap Menu, in a wild battle.
+                callbacks.emplace_back(next_or_run);
+                break;
             case CallbackEnum::MOVE_SELECT:
                 callbacks.emplace_back(move_select_menu);
                 break;
@@ -1022,6 +1067,11 @@ void run_battle_press_A(
         case CallbackEnum::BATTLE: // battle
             stream.log("Detected battle menu.");
             consecutive_move_select = 0;
+            //  AIPlaysAll: a battle that starts while the player walks can have the cursor on another
+            //  line, because of the stick. A would open the list of your Pokemon, as if yours fainted.
+            if (battle.detect_slot(stream.video().snapshot()) > 0){
+                battle.move_to_slot(stream, context, 0);
+            }
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             break;
         case CallbackEnum::MOVE_SELECT:
@@ -1074,6 +1124,7 @@ void run_battle_press_A(
             pbf_mash_button(context, BUTTON_B, 800ms);
             break;
         case CallbackEnum::SWAP_MENU:
+        case CallbackEnum::NEXT_POKEMON_OR_RUN:
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
                 "run_battle_press_A(): Lead pokemon fainted.",

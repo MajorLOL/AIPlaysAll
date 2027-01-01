@@ -41,6 +41,12 @@ bool take_over_old_settings(const std::string& folder, const std::string& new_fi
 //  not): QSettings(QString::fromStdString(path), QSettings::IniFormat).
 std::string settings_store(const char* application);
 
+//  A program's name in the list as it is now, for a name that was kept by an
+//  older build. "AutoStory" and "AutoStory (Emerald)" are called "Auto Story",
+//  as in every other game (29 December 2026), also behind the name of the game
+//  ("Pokemon FRLG: AutoStory"). Any other name stays as it is.
+std::string program_name_now(const std::string& name);
+
 
 
 }

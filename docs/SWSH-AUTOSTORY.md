@@ -1,4 +1,4 @@
-# Sword and Shield AutoStory
+# Sword and Shield Auto Story
 
 *Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. Twice it stops for [a part that you play yourself](#what-you-play-yourself), and after the first trip to the Wild Area it needs the expansion The Crown Tundra. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Here they are written anew in C++, and this version has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
 
@@ -34,7 +34,7 @@ In **Sword** some people are others: Klara instead of Avery, and Bea instead of 
 
 ## When something goes wrong
 
-A checkpoint that fails loads the save before it and is played again, as often as *Attempts per Checkpoint* says. A new game that fails before its first save starts over from HOME. When it stops for good, the program takes a picture of the screen, goes to HOME and says at which checkpoint and step it was.
+A checkpoint that fails loads the save before it and is played again, as often as *Attempts per Checkpoint* says. A new game that fails before its first save starts over from HOME. A **lost battle** is such a failure too, except where the story goes on after a loss (Peony in `01.22` and the Onix in `03.03`): the program sees it from the HP bars, from what the game says to the loser (in English), and after a Gym Leader from the goal at the bottom of the X menu, which is another one once you have the badge. So the save from before the battle stays. When it loses the same battle on every attempt, make the team stronger, save in the same place and press Start again. When it stops for good, the program takes a picture of the screen, goes to HOME and says at which checkpoint and step it was.
 
 With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
 
@@ -201,6 +201,7 @@ Each one starts from the save at the end of the one before it. After `08.04` the
 
 - **Walks** are a list of directions and times. The program watches how the ground moves on the screen: a player who stands still is seen within half a second, and it walks around what is in the way. The time of a leg only counts while the player really walks. 103 of the 303 walks, all of them from `04.06` on, only go by the clock, as in GamePilot: there the game turns the camera or holds it still, or a scene comes in between, so the ground does not show whether the player walks.
 - **Texts** are read on with A (or B where A would start the talk again) until the player can walk: then X opens the menu.
+- **The goal** at the bottom of the X menu ("+ Check map") says whether a part of the story is done. The program compares how it looks, not what it says, so this works in every language.
 - **Battles** use Sobble's third move up to `01.25`. After that your own strong Pokémon leads: its first move, the next one after four turns, and the next one too when a move has no PP. Wild battles on the way are run from.
 - **The Wild Area** is walked by the names of its areas, which slide in at the bottom right, and with the camera turned back after each battle.
 - **The Gym missions**: in Turffield it sees how the Wooloo stand in the pen and how many are on the mat, and in Stow-on-Side in which lane the teacup is. In Hulbury it walks to each water switch and presses A until the switch answers, and in Motostoke it catches one Pokémon in each patch of grass. In Ballonlea it only walks and presses A, so Opal's questions get the first answer, right or wrong.

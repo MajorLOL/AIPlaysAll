@@ -817,7 +817,7 @@ OakChallenge::OakChallenge()
     , FAST_BATTLES(
         "<b>Faster battles (experimental):</b><br>Notice the end of a battle by the screen fading to black, "
         "instead of waiting 6 seconds for nothing of a battle to show any more: about 5 seconds less per "
-        "battle. See the same option of the AutoStory. Off: the battles end as in the AutoStory's test runs.",
+        "battle. See the same option of the Auto Story. Off: the battles end as in the Auto Story's test runs.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )

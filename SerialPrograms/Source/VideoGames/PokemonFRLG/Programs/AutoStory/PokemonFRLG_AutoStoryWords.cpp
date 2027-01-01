@@ -76,6 +76,15 @@ const std::vector<StoryWord>& spanish_words(){
     {"switching", "impide el cambio"},
     {"prevents", "impide el|impide e1"},
     {"do what", "que quieres hacer|seleccionado"},
+    //  Battle: a turn without a hit (story_says_no_hit)
+    {"can't move", "no se puede mover|paralizado! no"},
+    {"fast asleep", "dormido como"},
+    {"frozen solid", "esta congelado|fue congelado"},
+    {"flinched", "retrocedio"},
+    {"immobilized", "el amor impide"},
+    {"hurt itself", "tan confuso que se|a si mismo"},
+    {"avoided the attack", "evito el ataque|esquivo el ataque"},
+    {"evaded the attack", "evito el ataque|esquivo el ataque"},
     //  Balls (ball_rank)
     {"camouflage", "camuflaje"},
     {"ultimate", "es la mejor"},
@@ -91,6 +100,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"commemorate", "conmemorar"},
     //  Healing (heal_rank, REVIVE/FULL RESTORE in the bag)
     {"faint", "debilitado"},
+    {"poison", "enven"},
     {"revive", "revivir"},
     {"revives a", "hace revivir"},
     {" pp", " pp"},
@@ -106,7 +116,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"point", " ps "},
     //  X items (x_item_matches)
     {"base", "nutritiva"},
-    {"critical", "critico"},
+    {"critical", "critico|eritico"},
     {"reduction", "evita que bajen"},
     {"in battle", "en combate"},
     {"wears off", "desaparece"},
@@ -115,16 +125,16 @@ const std::vector<StoryWord>& spanish_words(){
     {"sp.atk", "at.esp"},
     {"sp atk", "at esp"},
     {"sp, atk", "at, esp"},
-    {"attack", "el ataque|e1 ataque"},
-    {"speed stat", "velocidad"},
-    {"speed", "velocidad|velocid"},
+    {"attack", "el ataque|e1 ataque|el ataq|el atao|el atag"},
+    {"speed stat", "velocidad|velocidao|velocioa"},
+    {"speed", "velocid|velocioa"},
     {"defense stat", "defensa"},
     {"defense", "defensa"},
     {"accuracy", "precision"},
     //  Bag: key items and items
-    {"tms and", "mt y mo"},
-    {"holds tm", "mt y mo"},
-    {"and hms", "mt y mo"},
+    {"tms and", "mt y mo|mt y m0"},
+    {"holds tm", "mt y mo|mt y m0"},
+    {"and hms", "mt y mo|mt y m0"},
     {"case that", "tubo que contiene"},
     {"escape instantly", "huir de una cueva"},
     {"durable rope", "resistente cuerda"},
@@ -143,15 +153,15 @@ const std::vector<StoryWord>& spanish_words(){
     {"pp of all", "todos los ataques"},
     {"of all", "todos los ataques"},
     {"selected move", "que elijas"},
-    {"base attack", "que aumenta el ataque|que aumenta e1 ataque"},
+    {"base attack", "que aumenta el ataque|que aumenta e1 ataque|que aumenta el ataq|que aumenta el atao|que aumenta el atag"},
     {"base atta", "que aumenta el ataq|que aumenta e1 ataq"},
     {"base defense", "que aumenta la defensa"},
     {"base defen", "que aumenta la defen"},
     {"colored orange", "naranja"},
     {"orange", "naranja"},
     {"thunderbolt", "un trueno"},
-    {"light blue", "azul claro"},
-    {"clear light", "azul claro"},
+    {"light blue", "azul claro|azul elaro"},
+    {"clear light", "azul claro|azul elaro"},
     {"leaf pattern", "una hoja"},
     {"a leaf", "una hoja"},
     {"night sky", "negra como"},
@@ -554,6 +564,13 @@ bool story_says_prize(const std::string& text){
         (!story_says(text, "exp") && text.find("puntos") == std::string::npos);
 }
 
+bool story_says_next_foe(const std::string& text){
+    if (story_language() == Language::English){
+        return story_says(text, "about to use");
+    }
+    return !text.empty() && !story_says(text, "exp") && !story_says(text, "grew to") && !story_says(text, "trying to learn");
+}
+
 bool story_says_lost(const std::string& text){
     if (story_says(text, "usable") || story_says(text, "whited") || story_says(text, "blacked")){
         return true;
@@ -601,6 +618,96 @@ bool story_says_cannot_leave(const std::string& text){
     //  the party menu is at least 6 letters away from both.)
     const std::string letters = only_letters(text);
     return letters_wrong(letters, "cantbeswitchedout") <= 4 || letters_wrong(letters, "preventsswitching") <= 4;
+}
+
+bool story_says_no_hit(const std::string& text){
+    //  Of a line without a name: the foe's own would have cost it HP.
+    if (story_says(text, "hurt itself")){
+        return true;
+    }
+    const bool spanish = story_language() == Language::Spanish;
+    const bool foe = spanish
+        ? text.find("enemigo") != std::string::npos || text.find("salvaje") != std::string::npos
+        : text.rfind("foe ", 0) == 0 || text.rfind("wild ", 0) == 0;
+    if (foe){
+        return story_says(text, "avoided the attack") || story_says(text, "evaded the attack");
+    }
+    //  Read while the game still printed it: "X is paralyzed!" can be the
+    //  start of "It can't move!" and of "It may be unable to move!". Taken for
+    //  the first: a turn too many without a verdict costs the least. The same
+    //  for "The attack of ..." in Spanish, of which the end was read as
+    //  "fa116!" (the same tester's log).
+    auto ends_with = [&](const char* end){
+        const std::string e = end;
+        return text.size() >= e.size() && text.compare(text.size() - e.size(), e.size(), e) == 0;
+    };
+    if (spanish
+        ? (ends_with(" esta paralizado!") && !ends_with(" no esta paralizado!")) || text.rfind("el ataqu", 0) == 0 || text.rfind("e1 ataqu", 0) == 0
+        : ends_with(" is paralyzed!") || text.find("paralyzed! it c") != std::string::npos
+    ){
+        return true;
+    }
+    //  ("Ya no esta congelado!": it moves again. "Pero fallo!" is what "But it
+    //  failed!" is in Spanish, of the foe's move as well.)
+    return
+        story_says(text, "can't move") ||
+        story_says(text, "fast asleep") ||
+        (story_says(text, "frozen solid") && text.find("no esta congelado") == std::string::npos) ||
+        story_says(text, "flinched") ||
+        story_says(text, "immobilized") ||
+        (!spanish && story_says(text, "attack missed"));
+}
+
+char story_x_item(const std::string& text){
+    //  How the description begins, the letters only. With the ones that come
+    //  nearest to them: DIRE HIT, and the vitamins (0).
+    struct Item{
+        char item;
+        const char* letters;
+    };
+    static const std::vector<Item> ENGLISH{
+        {'A', "raisestheattackstatofpokemoninbattle"},
+        {'D', "raisesthedefensestatofpokemoninbattle"},
+        {'P', "raisesthespeedstatofpokemoninbattle"},
+        {'Y', "raisestheaccuracystatofpokemoninbattle"},
+        {'S', "raisesthespatkstatofpokemoninbattle"},
+        {0, "raisesthecriticalhitratioofpokemoninbattle"},
+        {0, "itraisesthebaseattackstatofonepokemon"},
+        {0, "itraisesthebasedefensestatofonepokemon"},
+        {0, "itraisesthebasespeedstatofonepokemon"},
+        {0, "itraisesthebasespatkstatofonepokemon"},
+        {0, "itraisesthebasespdefstatofonepokemon"},
+    };
+    static const std::vector<Item> SPANISH{
+        {'A', "aumentaelataqueencombate"},
+        {'D', "aumentaladefensaencombate"},
+        {'P', "aumentalavelocidadencombate"},
+        {'Y', "aumentalaprecisiondelosataquesencombate"},
+        {'S', "aumentaelatespencombate"},
+        {0, "aumentaelindicedegolpecriticoencombate"},
+        {0, "bebidaqueaumentaelataquedeunpokemon"},
+        {0, "bebidaqueaumentaladefensadeunpokemon"},
+        {0, "bebidaquesubelavelocidaddeunpokemon"},
+        {0, "bebidaquesubeelatespdeunpokemon"},
+        {0, "bebidaqueaumentaladefespdeunpokemon"},
+    };
+    const std::vector<Item>& items = story_language() == Language::Spanish ? SPANISH : ENGLISH;
+    const std::string letters = only_letters(text);
+    size_t best = std::string::npos;
+    size_t next = std::string::npos;
+    char item = 0;
+    for (const Item& x : items){
+        const size_t wrong = letters_wrong(letters, x.letters);
+        if (wrong < best){
+            next = best;
+            best = wrong;
+            item = x.item;
+        }else{
+            next = std::min(next, wrong);
+        }
+    }
+    //  At most one letter in five wrong, and clearly nearer than any other.
+    return best <= 5 && best + 2 <= next ? item : (char)0;
 }
 
 std::vector<std::string> story_words_missing(){
@@ -755,11 +862,74 @@ std::string story_words_test_failures(){
         check(!story_says_cannot_leave(text), std::string("English: can leave: ") + text);
     }
 
+    //  A turn in which the player's own move could not take any HP.
+    for (const char* text : {
+        "venusaur is paralyzed! it can't move!",
+        "venusaur is paralyzed! it c",
+        "venusaur is paralyzed!",
+        "venusaur is fast asleep.",
+        "venusaur is frozen solid!",
+        "venusaur flinched!",
+        "venusaur is immobilized by love!",
+        "it hurt itself in its confusion!",
+        "venusaur's attack missed!",
+        "foe vileplume avoided the attack!",
+        "wild pidgey evaded the attack!",
+    }){
+        check(story_says_no_hit(text), std::string("English: no hit: ") + text);
+    }
+    for (const char* text : {
+        "",
+        "venusaur is paralyzed! it may be unable to move!",
+        "foe vileplume is paralyzed! it can't move!",
+        "foe vileplume is paralyzed!",
+        "venusaur is already paralyzed!",
+        "wild pidgey is fast asleep.",
+        "foe vileplume flinched!",
+        "foe vileplume's attack missed!",
+        "venusaur avoided the attack!",
+        "venusaur evaded the attack!",
+        "venusaur used cut!",
+        "it's not very effective...",
+        "but it failed!",
+    }){
+        check(!story_says_no_hit(text), std::string("English: not \"no hit\": ") + text);
+    }
+
+    //  The X items, and what comes near them.
+    struct Item{
+        const char* text;
+        char item;
+    };
+    auto check_items = [&](const std::vector<Item>& items, const std::string& language){
+        for (const Item& x : items){
+            const char item = story_x_item(story_fold(x.text));
+            check(item == x.item, language + ": X item '" + std::string((size_t)(item != 0), item) + "': " + x.text);
+        }
+    };
+    check_items({
+        {"Raises the ATTACK stat of\nPOK\xc3\xa9MON in battle. Wears off\nif the POK\xc3\xa9MON is withdrawn.", 'A'},
+        {"raises the attaek stat 0f pokmon in battle. wears off", 'A'},
+        {"Raises the DEFENSE stat of\nPOK\xc3\xa9MON in battle. Wears off\nif the POK\xc3\xa9MON is withdrawn.", 'D'},
+        {"Raises the SPEED stat of\nPOK\xc3\xa9MON in battle. Wears off\nif the POK\xc3\xa9MON is withdrawn.", 'P'},
+        {"Raises the accuracy stat of\nPOK\xc3\xa9MON in battle. Wears off\nif the POK\xc3\xa9MON is withdrawn.", 'Y'},
+        {"Raises the SP. ATK stat of\nPOK\xc3\xa9MON in battle. Wears off\nif the POK\xc3\xa9MON is withdrawn.", 'S'},
+        {"Raises the critical-hit ratio of\nPOK\xc3\xa9MON in battle. Wears off\nif the POK\xc3\xa9MON is withdrawn.", 0},
+        {"A nutritious drink for POK\xc3\xa9MON.\nIt raises the base ATTACK stat\nof one POK\xc3\xa9MON.", 0},
+        {"A nutritious drink for POK\xc3\xa9MON.\nIt raises the base SPEED stat\nof one POK\xc3\xa9MON.", 0},
+        {"A spray-type wound medicine.\nIt restores the HP of one\nPOK\xc3\xa9MON by 20 points.", 0},
+        {"", 0},
+    }, "English");
+
+    check(story_says_next_foe(story_fold("ELITE FOUR AGATHA is\nabout to use HAUNTER.")), "English: the next foe");
+    check(!story_says_next_foe(story_fold("VENUSAUR gained\n1234 EXP. Points!")), "English: not the next foe");
+
     //  Spanish: the table (the game's own lines, folded).
     story_set_language(Language::Spanish);
     check(story_language() == Language::Spanish, "Spanish: set");
     check(story_says(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!"), "defeated"), "Spanish: defeated");
     check(story_says(story_fold("\xc2\xbf" "Usas el siguiente POK\xc3\xa9MON?"), "next"), "Spanish: next");
+    check(!story_says_next_foe(story_fold("\xc2\xa1" "IVYSAUR gan\xc3\xb3 54\npuntos de EXP.!")), "Spanish: not the next foe");
     check(story_says(story_fold("Medicina en spray, que cura heridas y restaura 200 PS de un POK\xc3\xa9MON."), "point"), "Spanish: point");
     length = 0;
     const std::string potion = story_fold("restaura 200 PS de un POK\xc3\xa9MON.");
@@ -863,6 +1033,64 @@ std::string story_words_test_failures(){
     }){
         check(!story_says_lost(story_fold(text)), "Spanish: not lost: " + story_fold(text));
     }
+    //  A turn without a hit: the game's lines, and as a tester's run read
+    //  them, also with the end not printed yet (28 December 2026).
+    for (const char* text : {
+        "\xc2\xa1" "VENUSAUR est\xc3\xa1 paralizado!\n\xc2\xa1No se puede mover!",
+        "venusaur esta paralizado! no se puede mover",
+        "venusaur esta paralizado! no s",
+        "venusaur esta paralizado! no",
+        "venusaur esta paralizado!",
+        "el ataque de venusaur fa116!",
+        "e1 ataqu",
+        "VENUSAUR est\xc3\xa1\ndormido como un tronco.",
+        "\xc2\xa1VENUSAUR est\xc3\xa1\ncongelado!",
+        "\xc2\xa1VENUSAUR retrocedi\xc3\xb3!",
+        "\xc2\xa1" "El amor impide que\nVENUSAUR ataque!",
+        "\xc2\xa1" "Est\xc3\xa1 tan confuso que se\nhiri\xc3\xb3 a s\xc3\xad mismo!",
+        "\xc2\xa1" "El ataque de\nVENUSAUR fall\xc3\xb3!",
+        "\xc2\xa1VILEPLUME enemigo evit\xc3\xb3\nel ataque!",
+        "\xc2\xa1PIDGEY salvaje esquiv\xc3\xb3\nel ataque!",
+    }){
+        check(story_says_no_hit(story_fold(text)), "Spanish: no hit: " + story_fold(text));
+    }
+    for (const char* text : {
+        "",
+        "\xc2\xa1" "VENUSAUR est\xc3\xa1 paralizado!\n\xc2\xa1Quiz\xc3\xa1s no se mueva!",
+        "venusaur esta paralizado! qui",
+        "vileplume enemigo esta paralizado!",
+        "ataque de venusaur subio!",
+        "\xc2\xa1VILEPLUME enemigo est\xc3\xa1 paralizado!\n\xc2\xa1No se puede mover!",
+        "PIDGEY salvaje est\xc3\xa1\ndormido como un tronco.",
+        "\xc2\xa1VENUSAUR ya\nno est\xc3\xa1 paralizado!",
+        "\xc2\xa1VENUSAUR ya\nno est\xc3\xa1 congelado!",
+        "\xc2\xa1" "El ataque de\nVILEPLUME enemigo fall\xc3\xb3!",
+        "\xc2\xa1VENUSAUR evit\xc3\xb3\nel ataque!",
+        "\xc2\xa1VENUSAUR us\xc3\xb3\nCORTE!",
+        "vileplume enemigo uso paralizador!",
+        "\xc2\xa1Pero fall\xc3\xb3!",
+    }){
+        check(!story_says_no_hit(story_fold(text)), "Spanish: not \"no hit\": " + story_fold(text));
+    }
+    //  The X items, also as Pokemon Automation's reader gives pictures of
+    //  them in the game's font: the Q of ATAQUE and the D of VELOCIDAD.
+    check_items({
+        {"Aumenta el ATAQUE en combate.\nAl cambiar de POK\xc3\xa9MON, el efecto\ndesaparece.", 'A'},
+        {"aumenta el ataoue en combate. al cambiar de pokemon, el efecto desaparece.", 'A'},
+        {"aumenta el ataqle en combate. al cambiar de pokemon, el efecto desaparece.", 'A'},
+        {"aumenta el ataole en combate. a1 cambiar de pokemon, el efecto desaparece.", 'A'},
+        {"aumenta el atague en combate. al cambiar de pokemon, el efecto desaparece.", 'A'},
+        {"Aumenta la DEFENSA en combate.\nAl cambiar de POK\xc3\xa9MON, el efecto\ndesaparece.", 'D'},
+        {"Aumenta la VELOCIDAD en combate.\nAl cambiar de POK\xc3\xa9MON, el efecto\ndesaparece.", 'P'},
+        {"aumenta la velocioao en combate. al cambiar de pokemon, el efecto desaparece.", 'P'},
+        {"Aumenta la PRECISI\xc3\x93N de los\nataques en combate. Al cambiar\nde POK\xc3\xa9MON, el efecto desaparece.", 'Y'},
+        {"Aumenta el AT. ESP. en combate.\nAl cambiar de POK\xc3\xa9MON, el efecto\ndesaparece.", 'S'},
+        {"aumenta el indice de golpe eritico en combate. al cambiar de pokemon, el efecto desaparece.", 0},
+        {"Nutritiva bebida que aumenta\nel ATAQUE de un POK\xc3\xa9MON.", 0},
+        {"nutritiva bebida que aumenta el ataqlie de un pokemon.", 0},
+        {"Extra\xc3\xb1o tipo de hueso. Suelen\nllevarlo CUBONE o MAROWAK.\nAumenta el ATAQUE.", 0},
+        {"", 0},
+    }, "Spanish");
     //  A trainer is beaten when the prize money comes, not when the first of
     //  the Pokemon faints (a tester's run, 26 December 2026: "The trainer is
     //  beaten: ivysaur gano 157 puntos de exp.!").

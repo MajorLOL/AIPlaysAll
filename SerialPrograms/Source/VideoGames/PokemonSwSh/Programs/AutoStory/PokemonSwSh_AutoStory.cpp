@@ -214,7 +214,7 @@ std::string failure_for_people(const CheckpointFailure& failure, const StoryChec
 
 std::string story_rescue_goal(const StoryCheckpoint& checkpoint, const std::string& failure, uint16_t minutes){
     std::string goal = std::format(
-        "The program that plays the story of this game by itself (the AutoStory) is stuck in the part \"{}\". "
+        "The program that plays the story of this game by itself (the Auto Story) is stuck in the part \"{}\". "
         "The game is at the start of that part now. Play the part for it. These are its steps, in order:\n",
         checkpoint.title
     );
@@ -343,7 +343,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     ConsoleHandle& console = env.console;
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
     AIPlaysAll::PartCounts::tells_its_parts();
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)attempts - 1);
 
     SwShConsoleBackend backend(console, context, GAME_LANGUAGE == StoryLanguage::ENGLISH);
     const StoryNewGameChoices choices{.language = GAME_LANGUAGE, .look = PLAYER_LOOK, .name = PLAYER_NAME};
@@ -400,7 +400,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
 
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Sword and Shield: AutoStory", swsh_story_badges());
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Sword and Shield: Auto Story", swsh_story_badges());
 
     //  The checkpoint whose start the save is at. None: there is no save of
     //  this run, and none was loaded.
@@ -488,7 +488,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     try{
         if (save_at){
             if (const std::optional<StoryFailure> failure = load_story_save(console, context, backend)){
-                stop_with_error(console, context, std::format("AutoStory: the save could not be loaded: {}", *failure));
+                stop_with_error(console, context, std::format("Auto Story: the save could not be loaded: {}", *failure));
             }
         }
 
@@ -513,20 +513,20 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  The step matters more than that there was no way back.
                 what = failed_step + " (and there was no save to go back to)";
             }
-            env.log("AutoStory: " + what, COLOR_RED);
+            env.log("Auto Story: " + what, COLOR_RED);
 
             //  Only from a save right before it, and a step that failed.
             const bool can_rescue =
                 ai_rescue && save_at == failed && failure->event_index && !failure->failure.repeats &&
                 rescued.size() < RESCUE_COUNT && !rescued.contains(failed);
             if (!can_rescue){
-                stop_with_error(console, context, "AutoStory stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what);
             }
             rescued.insert(failed);
             stats.rescues++;
             AIPlaysAll::story_progress_note(std::format("Stuck in {}: the AI tries to get past it", checkpoints[failed].id));
             if (!reload()){
-                stop_with_error(console, context, "AutoStory stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what);
             }
             const AIPlaysAll::ClaudePlays::GameRescueResult rescue = AIPlaysAll::ClaudePlays::play_game_rescue(
                 env, context, AIPlaysAll::ClaudePlays::GameId::SWORD_SHIELD, ocr_language(GAME_LANGUAGE),
@@ -536,7 +536,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
             if (!rescue.reached || rescue.actions == 0 || confirm_story_control(backend)){
                 backend.log(std::format("The AI did not get past {}: {}", checkpoints[failed].id, rescue.note));
-                stop_with_error(console, context, "AutoStory stopped at " + what);
+                stop_with_error(console, context, "Auto Story stopped at " + what);
             }
 
             //  The AI can be wrong, and a save in the wrong place would lose
@@ -552,7 +552,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             once.save = [&](StoryBackend& story, const StoryCheckpoint& passed){ return game.save(story, passed); };
             if (const std::optional<CheckpointFailure> wrong = play(failed + 1, failed + 1, once)){
                 stop_with_error(console, context, std::format(
-                    "AutoStory stopped at {}. The AI said that it got past it, but then it stopped at {}. The save is still the one before {}.",
+                    "Auto Story stopped at {}. The AI said that it got past it, but then it stopped at {}. The save is still the one before {}.",
                     what, failure_for_people(*wrong, checkpoints[failed + 1]), checkpoints[failed].id
                 ));
             }
@@ -567,7 +567,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         throw;
     }
 
-    env.log(std::format("AutoStory: done through {}.", checkpoints[last].id), COLOR_BLUE);
+    env.log(std::format("Auto Story: done through {}.", checkpoints[last].id), COLOR_BLUE);
     std::string message = not_saved;
     auto add_to_message = [&](const std::string& text){
         message += (message.empty() ? "" : " ") + text;
@@ -587,7 +587,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
     if (!message.empty()){
-        env.log("AutoStory: " + message, COLOR_ORANGE);
+        env.log("Auto Story: " + message, COLOR_ORANGE);
         console.overlay().add_log(message);
     }
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, message);

@@ -90,6 +90,9 @@ protected:
 
 private:
     void place();
+    //  The content asks for more room than the card has (the update shows the
+    //  progress of its download): the card grows, as far as the window goes.
+    void grow();
     void put_away();
     bool must_stay_open() const;
 

@@ -116,6 +116,7 @@ struct LastTap{
     std::optional<Point> xy;
     std::optional<std::vector<Point>> alt;
     bool near = false;
+    bool clear = true;                  //  the look at the whole screen was sure of it (see Cool::only_unclear)
 };
 
 //  How long the looks of the rounds took (gamebot.perf), for the log line that starts a round.
@@ -137,6 +138,11 @@ struct Cool{
     //  is sure enough and gets a second look of its own (24 December 2026: one of 0.92 was all in view 21 seconds after a vote on the half of it
     //  that a stop did not hide, and was not tapped).
     bool only_weak = false;
+    //  What was tapped there was no clear Pokémon: only the enlarged looks saw it, or the look at the whole screen was not sure (CLEAR).  These places are
+    //  places on the screen, and with every turn of the camera something else stands there: a clear one is not left alone for it.  (29 December 2026: ten
+    //  taps on streets and houses, all of them seen by the enlarged looks alone, and Pokémon of 0.83 to 0.97 that came to stand within 122 pixels of
+    //  those places were left alone for 5 to 30 minutes.)  Only with the sight filters.
+    bool only_unclear = false;
 };
 
 //  A screenshot that was already taken (and looked at) while waiting for the catch result: the next step reuses it (gamebot.handoff).
@@ -216,8 +222,9 @@ double settle_left(Host& host, const Fired& fired);
 //  The camera was turned on right after the picture was taken and a Pokémon or stop in that picture is wanted: turn it back and look
 //  again.  True when that was done.
 bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired);
-//  Is the place (x, y) left alone for the moment?  (Takes the places whose time is over out of the list.)
-bool cooled(Host& host, State& state, int x, int y, bool weak = false);
+//  Is the place (x, y) left alone for the moment?  (Takes the places whose time is over out of the list.)  `weak`, `clear`: what is seen there now is a weak
+//  hit, or a clear Pokémon (Cool::only_weak, Cool::only_unclear).
+bool cooled(Host& host, State& state, int x, int y, bool weak = false, bool clear = false);
 //  Forget the Pokémon that was being caught (and say it fled when no ball won it).
 void reset_encounter(Host& host, State& state);
 //  May a full bag be cleaned up now?  Once per BAG_CLEAN_EVERY.  With a full Pokémon storage also sooner, as long as the last clean-up still found

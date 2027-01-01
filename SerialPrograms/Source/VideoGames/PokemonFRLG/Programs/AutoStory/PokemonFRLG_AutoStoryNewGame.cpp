@@ -615,9 +615,14 @@ bool set_story_options(StoryRuntime& rt, bool defaults, StoryOptionsMenu menu, b
     const Wanted wanted[] = {
         {OptionMenuItem::TEXT_SPEED,   "fast"},
         {OptionMenuItem::BATTLE_SCENE, "off"},
-        {OptionMenuItem::BATTLE_STYLE, "set"},
+        {OptionMenuItem::BATTLE_STYLE, rt.want_battle_shift ? "shift" : "set"},
     };
-    console.log("The game options: Text Speed Fast, Battle Scene Off, Battle Style Set.", COLOR_BLUE);
+    console.log(
+        std::string("The game options: Text Speed Fast, Battle Scene Off, Battle Style ") +
+        (rt.want_battle_shift ? "Shift (the whole team fights: changing to another Pokemon between two foes is free)." : "Set."),
+        COLOR_BLUE
+    );
+    rt.battle_style.clear();
 
     bool opened = false;
     for (int attempt = 0; attempt < 5 && !opened; attempt++){
@@ -678,6 +683,9 @@ bool set_story_options(StoryRuntime& rt, bool defaults, StoryOptionsMenu menu, b
                 console.log(name + ": " + now + " after one RIGHT from the default.", COLOR_ORANGE);
                 all = false;
             }
+            if (want.item == OptionMenuItem::BATTLE_STYLE){
+                rt.battle_style = now;
+            }
             continue;
         }
         const size_t count = option_menu_values(want.item).size();
@@ -687,6 +695,9 @@ bool set_story_options(StoryRuntime& rt, bool defaults, StoryOptionsMenu menu, b
             if (changed != nullptr){
                 *changed = true;
             }
+        }
+        if (want.item == OptionMenuItem::BATTLE_STYLE){
+            rt.battle_style = now;
         }
         if (now == want.value){
             console.log(name + ": " + now + ".");
@@ -793,7 +804,7 @@ bool story_find_language(StoryRuntime& rt, const char* where){
     if (!story_language_supported(found)){
         throw UserSetupError(
             console,
-            "The game is in " + language_data(found).name + " (read in " + where + "). The AutoStory plays "
+            "The game is in " + language_data(found).name + " (read in " + where + "). The Auto Story plays "
             "English and Spanish games for now. If that is wrong, choose the game's language under "
             "\"Game language\"."
         );
@@ -854,12 +865,19 @@ bool story_check_options(StoryRuntime& rt, bool has_pokemon){
     }
     if (!all){
         rt.console.log(
-            "Not all game options could be read: if the text is slow, set Text Speed: Fast, Battle Scene: Off, "
-            "Battle Style: Set in the game's OPTION by hand.",
+            std::string("Not all game options could be read: if the text is slow, set Text Speed: Fast, Battle Scene: Off, ") +
+            "Battle Style: " + (rt.want_battle_shift ? "Shift" : "Set") + " in the game's OPTION by hand.",
             COLOR_ORANGE
         );
     }
     return all;
+}
+
+void story_battle_style_shift(StoryRuntime& rt){
+    rt.want_battle_shift = true;
+    if (rt.battle_style != "shift"){
+        story_check_options(rt);
+    }
 }
 
 

@@ -226,7 +226,8 @@ build-storygen/frlg_storygen log-time AIPlaysAll.log [more logs ...] [--top 25]
 - `league-again-sim`: the League again for prize money (chapters 13 and 15),
   played the way the program plays it: what its healing items cost and
   bring, and whether a lost room is better played again from its save or
-  left as a whiteout.
+  left as a whiteout. The foe picks its next Pokemon and its Full Restores by
+  the game's own rules: without those, the Champion was far too easy.
 - `rse-sim`: every battle of the Emerald story with the starter alone, in
   order; see "The Emerald simulation" below.
 - `move-audit`: for every training spot, the wild Pokemon there, the move
@@ -330,7 +331,11 @@ of it was compared with a run on a console yet.
 `team-sim` plays each room of the League with the team at full HP and PP.
 `--gauntlet` plays the five rooms one after the other as the story does the
 first time (chapter 10): one bag for the whole League, and the PP do not come
-back. The options change the plan, the lead being the first of `--team`:
+back. Changing to another Pokemon between two foes is free, as with the game's
+Battle Style *Shift*, which the program sets before the League since 30 December
+2026 (with *Set*, as it was, each change cost it a turn: in a trial copy of this
+simulator Bulbasaur won 72 Leagues in 100 that way, and 88 now). The options change
+the plan, the lead being the first of `--team`:
 
 | Option | What it does |
 |---|---|
@@ -341,7 +346,7 @@ back. The options change the plan, the lead being the first of `--team`:
 | `--fights NAME,...` | Other fights than the League's rooms, each on its own with a full team, such as `GIOVANNI,BLAINE` (the keys of `FIGHTS` in `Source/Sim.cpp`). Not with `--gauntlet`. |
 | `--full-restores N` | The bag's FULL RESTOREs. In battle: below a third of its HP, a turn each. With `--gauntlet` also between the rooms, for who is below 60%, the lead first. 20 with `--gauntlet` (what the story buys), otherwise 0. |
 | `--revives N` | With `--gauntlet`: for who is down after a room. 4 (what the story buys). |
-| `--elixirs N`, `--max-elixirs N` | With `--gauntlet`: used on the lead between the rooms, when less than half of the PP of its attacks is left (a PP counts for the damage of its move), and before the Champion when any is missing. An ELIXIR gives each of its four moves 10 PP, a MAX ELIXIR all of them. 0: the program does not use them, and no shop sells them (they lie on the ground: an ELIXIR on Pokemon Tower 4F and in the Power Plant, and hidden ones, such as the MAX ELIXIRs of Route 17 and Route 23). ETHERs, for one move, are not simulated. |
+| `--elixirs N`, `--max-elixirs N` | With `--gauntlet`: used on the lead between the rooms, when less than half of the PP of its attacks is left (a PP counts for the damage of its move), and before the Champion when any is missing. An ELIXIR gives each of its four moves 10 PP, a MAX ELIXIR all of them. 0 without it. The program uses one MAX ELIXIR, after Bruno, on Venusaur and with *Short story* on every starter; no shop sells them (they lie on the ground: an ELIXIR on Pokemon Tower 4F and in the Power Plant, and hidden ones, such as the MAX ELIXIRs of Route 17 and Route 23). ETHERs, for one move, are not simulated. |
 | `--retry-room` | With `--gauntlet`: a lost room is played again from the save in front of it (the HP, PP, status and bag of then), 10 tries at most. The program itself starts the League over. |
 
 ```
