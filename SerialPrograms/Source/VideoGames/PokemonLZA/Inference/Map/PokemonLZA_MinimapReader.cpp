@@ -178,6 +178,7 @@ public:
         const CardColors back = undoing(card);
         MapPixels result(*this);
         result.m_card = &card;
+        result.m_back = back;
         for (uint32_t& pixel : result.m_pixels){
             const Color color(pixel);
             const Rgb was = back.show({(double)color.red(), (double)color.green(), (double)color.blue()});
@@ -196,7 +197,7 @@ public:
         for (int c = 0; c < 3; c++){
             channel(shown, c) = std::clamp(channel(shown, c), 0.0, 255.0);
         }
-        return undoing(*m_card).show(shown);
+        return m_back.show(shown);
     }
 
 private:
@@ -224,6 +225,7 @@ private:
 
     std::vector<uint32_t> m_pixels;
     const CardColors* m_card = nullptr;
+    CardColors m_back{};
 };
 
 
@@ -334,8 +336,12 @@ Rgb under_view(const Rgb& base, double view, const Rgb& blue = VIEW_BLUE){
     return result;
 }
 
-//  How much of the view's blue brings `base` closest to `color`.
-double view_over(const Rgb& base, const Rgb& color, double max_view, const Rgb& blue = VIEW_BLUE){
+//  How much of the view's blue brings `base` closest to `color`. `brightest`: what
+//  the picture shows of white.
+double view_over(
+    const Rgb& base, const Rgb& color, double max_view,
+    const Rgb& blue = VIEW_BLUE, const Rgb& brightest = {255, 255, 255}
+){
     double along = 0;
     double length = 0;
     for (int c = 0; c < 3; c++){
@@ -343,7 +349,8 @@ double view_over(const Rgb& base, const Rgb& color, double max_view, const Rgb& 
         const double to = channel(blue, c);
         const double here = channel(color, c);
         //  At its brightest or darkest it says no more than "at least".
-        if ((here >= 252 && (to >= 255 || from > 255)) || (here <= 3 && (to < 0 || from < 0))){
+        const double top = channel(brightest, c);
+        if ((here >= top - 3 && (to >= top || from > top)) || (here <= 3 && (to < 0 || from < 0))){
             continue;
         }
         along += (here - from) * (to - from);
@@ -686,56 +693,83 @@ constexpr int TAIL_LENGTH = 38;
 //  On the rim. The flag is as large as on the map.
 constexpr MarkerShape MARKER_ON_RIM{0.78, 7, -25};
 
-//  Of the marker, as the card leaves them.
+//  The arrow that shows the player lies over the marker. All of it within the
+//  first distance, and with its white edge up to the second one, which would do
+//  for the "!". (Only where it points, but on a card with a high contrast the
+//  points that are left beside it made a marker of that edge.)
+constexpr double PLAYER_ARROW = 13;
+constexpr double PLAYER_ARROW_END = 22;
+
+double from_player(int column, int row){
+    return std::hypot(column - CENTER_X, row - CENTER_Y);
+}
+
+//  Of the marker.
 struct MarkerColors{
-    Rgb orange;
+    static constexpr Rgb ORANGE{250, 191, 50};
+    static constexpr Rgb WHITE{255, 255, 255};
+    static constexpr Rgb PURPLE{240, 148, 255};
+    static constexpr Rgb BLUE{80, 180, 255};
+    static constexpr Rgb FLAG{182, 210, 59};
+    const MapPixels& pixels;
+    //  As the card leaves it: a cheap one cuts off all that is bright.
     Rgb white;
-    Rgb purple;
-    Rgb blue;
-    Rgb flag;
-    //  The view is much stronger at night: 0.7 at 14 m, 0.4 by day.
+    //  The view is much stronger at night: 0.7 at 14 m, 0.4 by day. Beside the
+    //  player it is strong by day too: 0.5 to 0.65 within 12 m.
     bool night;
     Rgb view_blue;
-    double max_view;
+    static constexpr double MAX_VIEW = 0.7;
+    static constexpr double MAX_VIEW_BY_DAY = 0.45;
+    static constexpr int BESIDE_PLAYER = 45;
 
-    MarkerColors(const MapPixels& pixels, bool at_night)
-        : orange(pixels.left_of({250, 191, 50}))
-        , white(pixels.left_of({255, 255, 255}))
-        , purple(pixels.left_of({240, 148, 255}))
-        , blue(pixels.left_of({80, 180, 255}))
-        , flag(pixels.left_of({182, 210, 59}))
+    MarkerColors(const MapPixels& measured, bool at_night)
+        : pixels(measured)
+        , white(measured.left_of(WHITE))
         , night(at_night)
         , view_blue(at_night ? VIEW_BLUE_AT_NIGHT : VIEW_BLUE)
-        , max_view(at_night ? 0.7 : 0.45)
     {}
 
-    //  How far a color is from one of the marker's, also under the view's blue.
-    double off(const Rgb& of_marker, const Rgb& color) const{
-        return distance(color, under_view(of_marker, view_over(of_marker, color, max_view, view_blue), view_blue));
+    //  The most of the view's blue there is so far from the player.
+    double most_view_at(int column, int row) const{
+        return night || from_player(column, row) < BESIDE_PLAYER ? MAX_VIEW : MAX_VIEW_BY_DAY;
+    }
+    //  What the card leaves of one of the marker's colors, under as much of the
+    //  view's blue as brings it closest to `color`.
+    Rgb seen(const Rgb& of_marker, const Rgb& color, double max_view) const{
+        return pixels.left_of(under_view(of_marker, view_over(of_marker, color, max_view, view_blue, white), view_blue));
+    }
+    double off(const Rgb& of_marker, const Rgb& color, double max_view) const{
+        return distance(color, seen(of_marker, color, max_view));
     }
     //  A wild zone whose green a card cut off is close to it too, but greener.
-    bool is_orange(const Rgb& color) const{
-        const Rgb here = under_view(orange, view_over(orange, color, max_view, view_blue), view_blue);
+    bool is_orange(const Rgb& color, double max_view) const{
+        const Rgb here = seen(ORANGE, color, max_view);
         return distance(color, here) < 52 && color.g - color.r < here.g - here.r + 16;
     }
     //  `down`: from the diamond's middle, as large as on the map.
-    bool is_hyperspace(const Rgb& color, int down) const{
-        const Rgb here = under_view(purple, (down + 20) / 40.0, blue);
-        return color.b > color.g + 40 && off(here, color) < 45;
+    bool is_hyperspace(const Rgb& color, int down, double max_view) const{
+        const Rgb here = under_view(PURPLE, (down + 20) / 40.0, BLUE);
+        return color.b > color.g + 40 && off(here, color, max_view) < 45;
     }
-    bool is_white(const Rgb& color) const{
+    bool is_white(const Rgb& color, double max_view) const{
         return (color.r > white.r - 55 && color.g > white.g - 40 && color.b > white.b - 90) ||
-            (night && off(white, color) < 30);
+            off(WHITE, color, max_view) < 30;
     }
     //  At night the view's blue makes a pale blue of the "!", close enough to the
     //  orange under it to be taken for it on a card that cuts off bright colors: the
     //  nearest of the two counts (11 to 16 from white there, and 40 to 48 from orange).
-    bool is_white_not_orange(const Rgb& color) const{
-        return is_white(color) && (!is_orange(color) || off(white, color) < off(orange, color));
+    bool is_white_not_orange(const Rgb& color, double max_view) const{
+        return is_white(color, max_view) &&
+            (!is_orange(color, max_view) || off(WHITE, color, max_view) < off(ORANGE, color, max_view));
     }
-    bool is_flag(const Rgb& color) const{
+    //  The green of a wild zone that a card cuts off is 21 from it. At the rim,
+    //  where the view is weak by day, that made a marker of a zone.
+    bool is_flag(int column, int row) const{
+        constexpr double TO_THE_RIM = 80;
+        const Rgb color = pixels.rgb(column, row);
+        const double most_off = night || from_player(column, row) < TO_THE_RIM ? 25 : 20;
         return (color.g > color.r + 6 && color.g > color.b + 60 && color.g > 165 && color.r > 120) ||
-            (night && off(flag, color) < 25);
+            off(FLAG, color, most_view_at(column, row)) < most_off;
     }
 };
 
@@ -772,26 +806,36 @@ MarkerScore marker_score(const MarkerPicture& picture, const MarkerShape& shape,
     const auto place = [&](const std::pair<int, int>& point){
         return std::pair(x + (int)std::lround(point.first * shape.scale), y + (int)std::lround(point.second * shape.scale));
     };
+    //  The color, and how blue the view can have made it.
     const auto at = [&](const std::pair<int, int>& point){
         const auto [column, row] = place(point);
-        return pixels.rgb(column, row);
+        return std::pair(pixels.rgb(column, row), colors.most_view_at(column, row));
     };
     //  The "!" first: nearly every place fails here.
     int white = 0;
+    int white_points = 0;
     for (const auto& point : WHITE_POINTS){
-        white += colors.is_white_not_orange(at(point));
+        const auto [column, row] = place(point);
+        if (from_player(column, row) < PLAYER_ARROW_END){
+            continue;
+        }
+        const auto [color, max_view] = at(point);
+        white += colors.is_white_not_orange(color, max_view);
+        white_points++;
     }
-    if (white < 4){
+    if (white < 3 || white < white_points - 1){
         return {};
     }
     double orange = 0;
     for (const auto& point : ORANGE_POINTS){
-        orange += colors.is_orange(at(point));
+        const auto [color, max_view] = at(point);
+        orange += colors.is_orange(color, max_view);
     }
     orange /= (double)std::size(ORANGE_POINTS);
     double hyperspace = 0;
     for (const auto& point : HYPERSPACE_POINTS){
-        hyperspace += colors.is_hyperspace(at(point), point.second);
+        const auto [color, max_view] = at(point);
+        hyperspace += colors.is_hyperspace(color, point.second, max_view);
     }
     hyperspace /= (double)std::size(HYPERSPACE_POINTS);
     const double color = std::max(orange, hyperspace);
@@ -803,11 +847,16 @@ MarkerScore marker_score(const MarkerPicture& picture, const MarkerShape& shape,
     int flag_points = 0;
     for (int down = 2; down <= 24; down += 3){
         for (const int right : {2, 15}){
-            flag += colors.is_flag(pixels.rgb(x + shape.flag_left + right, y + shape.flag_top + down));
+            const int column = x + shape.flag_left + right;
+            const int row = y + shape.flag_top + down;
+            if (from_player(column, row) < PLAYER_ARROW){
+                continue;
+            }
+            flag += colors.is_flag(column, row);
             flag_points++;
         }
     }
-    if (flag < flag_points / 4){
+    if (flag_points == 0 || flag < flag_points / 4){
         return {};
     }
     //  A card that cuts off the green of a wild zone leaves what looks like
@@ -823,7 +872,7 @@ MarkerScore marker_score(const MarkerPicture& picture, const MarkerShape& shape,
         return {};
     }
     return {
-        .score = (double)white / std::size(WHITE_POINTS) + color + (double)flag / flag_points,
+        .score = (double)white / white_points + color + (double)flag / flag_points,
         .hyperspace = hyperspace > orange,
     };
 }

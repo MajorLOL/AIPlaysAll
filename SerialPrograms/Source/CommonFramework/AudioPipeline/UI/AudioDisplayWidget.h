@@ -8,7 +8,9 @@
 #define PokemonAutomation_AudioPipeline_AudioDisplayWidget_H
 
 #include <QWidget>
+#include <atomic>
 #include "Common/Cpp/LifetimeSanitizer.h"
+#include "Common/Cpp/Time.h"
 #include "Common/Cpp/ValueDebouncer.h"
 #include "CommonFramework/AudioPipeline/AudioOption.h"
 #include "CommonFramework/AudioPipeline/AudioSession.h"
@@ -36,12 +38,14 @@ public:
 
 private:
     virtual void state_changed() override;
+    virtual void history_cleared() override;
 
 //    virtual void pre_input_change() override;
     virtual void post_display_change(AudioOption::AudioDisplayType display) override;
 
 
 private:
+    void queue_repaint();
     void update_size();
 
     void render_bars();
@@ -54,6 +58,9 @@ private:
 
     int m_previous_height = 0;
     ValueDebouncer<int> m_debouncer;
+
+    //  Spectrum repaints are limited to VISUALIZATION_FPS; see state_changed().
+    std::atomic<WallClock> m_last_spectrum_update{};
 
     LifetimeSanitizer m_sanitizer;
 };

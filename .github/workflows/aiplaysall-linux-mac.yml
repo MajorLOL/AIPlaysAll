@@ -472,7 +472,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: ${{ steps.pins.outputs.tests || '3a9f1dcef2e45a2e334f611f15fd17c31b2ef4d7' }}  # the same as the Windows build
+          ref: ${{ steps.pins.outputs.tests || '722f32ffe8baa437e598289506a4a6b21e5f86f0' }}  # the same as the Windows build
           path: 'CommandLineTests'
 
       #  The FRLG readers taken from dayfine's fork have their pictures in

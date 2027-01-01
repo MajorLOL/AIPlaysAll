@@ -374,6 +374,9 @@ void MainWindow::open_start_panel(const QString& panel){
         show_window_panel(WindowPanel::RUNS);
     }else if (panel == "about"){
         show_window_panel(WindowPanel::ABOUT);
+    }else if (panel.startsWith("room ")){
+        //  The new look: a room that was asked for in the setup.
+        AIPlaysAll::show_room(panel.mid(5));
     }
 }
 

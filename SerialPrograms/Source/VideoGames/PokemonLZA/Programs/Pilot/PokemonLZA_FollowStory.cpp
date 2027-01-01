@@ -236,9 +236,14 @@ void enter_game_from_home(SingleSwitchProgramEnvironment& env, ProControllerCont
 
 std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, PlzaBackend& backend, const FollowStoryRun& run){
     size_t reloads_in_vain = 0;
+    //  A save from before the end of a mission brings that mission again after
+    //  each load: so often in a row with one mission at most in between.
+    constexpr size_t MORE_CLOSE_RELOADS = 3;
+    size_t close_reloads = 0;
     PilotStory plan{
         .city = &LumioseMap::instance(), .plan = &StoryPlan::instance(),
         .mission = run.mission,
+        .loads_save = run.reloads > 0,
     };
     while (true){
         PilotConsole console(story, backend, PilotConsoleOptions{.royale = run.royale});
@@ -260,8 +265,10 @@ std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, P
         }
         env.console.log(std::format("Follow the Story: {}", failure), COLOR_RED);
 
-        if (!failure.repeats && reloads_in_vain < run.reloads){
+        close_reloads = told.missions <= 1 ? close_reloads : 0;
+        if (!failure.repeats && reloads_in_vain < run.reloads && close_reloads < run.reloads + MORE_CLOSE_RELOADS){
             reloads_in_vain++;
+            close_reloads++;
             run.on_reload();
             AIPlaysAll::run_resets_count();
             const VideoSnapshot frame = env.console.video().snapshot();
@@ -274,6 +281,7 @@ std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, P
             const std::optional<StoryFailure> not_loaded = reload_latest_save(story);
             if (!not_loaded){
                 plan.mission = pilot.main_mission();
+                plan.loaded = true;
                 continue;
             }
             env.console.log(std::format("Follow the Story: {}", *not_loaded), COLOR_RED);
