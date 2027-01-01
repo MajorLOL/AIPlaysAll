@@ -121,7 +121,9 @@ Json StoryWriter::battle(const Battle& fight){
         ret["who"] = fight.who;
         return ret;
     }
-    Json trainers = Json{trainer(fight.trainer)};
+    //  Not Json{trainer(..)}: of one Json, clang makes a copy and GCC a list.
+    Json trainers = arr();
+    trainers.push_back(trainer(fight.trainer));
     if (fight.second != 0 && fight.second != fight.trainer){
         trainers.push_back(trainer(fight.second));
     }
