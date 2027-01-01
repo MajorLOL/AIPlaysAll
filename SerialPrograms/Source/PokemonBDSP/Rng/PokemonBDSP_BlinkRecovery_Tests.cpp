@@ -571,6 +571,90 @@ private:
 };
 
 
+//  AIPlaysAll: the state must be solved from no more blinks than BlinkRecoveryConfig waits for,
+//  whichever blink of the record the program happens to start at.
+class Test_FewestBlinks : public UnitTest{
+public:
+    Test_FewestBlinks(std::string record)
+        : UnitTest("PokemonBDSP::BlinkRecovery - FewestBlinks - " + record)
+        , m_record(std::move(record))
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        const BlinkRecoveryConfig config;
+        if (config.window_events < config.min_rolls_to_try){
+            return std::format(
+                "The window keeps {} blinks, fewer than the {} that are needed for a try.",
+                config.window_events, config.min_rolls_to_try
+            );
+        }
+
+        BlinkRecord record;
+        std::string error = load_blink_record(m_record, record);
+        if (!error.empty()){
+            return error;
+        }
+
+        //  Every blink of the record, in the order they were seen.
+        struct Seen{
+            size_t stream;
+            BlinkEvent event;
+        };
+        std::vector<Seen> seen;
+        for (size_t s = 0; s < record.saved_blinks.size(); s++){
+            for (const BlinkEvent& event : record.saved_blinks[s]){
+                seen.emplace_back(Seen{s, event});
+            }
+        }
+        std::sort(seen.begin(), seen.end(), [](const Seen& a, const Seen& b){
+            return a.event.seconds < b.event.seconds;
+        });
+        if (seen.size() < config.min_rolls_to_try){
+            return std::format("The record has only {} blinks.", seen.size());
+        }
+
+        size_t starts = seen.size() - config.min_rolls_to_try + 1;
+        for (size_t start = 0; start < starts; start++){
+            std::vector<std::vector<BlinkEvent>> streams(record.saved_blinks.size());
+            for (size_t c = start; c < start + config.min_rolls_to_try; c++){
+                streams[seen[c].stream].emplace_back(seen[c].event);
+            }
+            std::vector<BlinkSample> samples;
+            std::string failure;
+            if (!build_samples(
+                streams, record.slots, record.humanoids, record.period_seconds, samples, failure
+            )){
+                return std::format("From blink {}: build_samples() failed: {}", start + 1, failure);
+            }
+            BlinkSolveResult solved = solve_state_from_samples(samples);
+            if (!solved.success){
+                return std::format("From blink {}: no state was solved: {}", start + 1, solved.failure_reason);
+            }
+
+            //  The record's state is the one on the tick of its first blink.
+            uint64_t ticks = (uint64_t)std::llround(
+                (seen[start].event.seconds - seen[0].event.seconds) / record.period_seconds
+            );
+            Xorshift128 expected(record.state);
+            expected.advance(ticks * record.humanoids);
+            if (solved.state != expected.state()){
+                return std::format(
+                    "From blink {}: expected state {}, solved {}.",
+                    start + 1, expected.state().to_string(), solved.state.to_string()
+                );
+            }
+        }
+        logger.log(std::format(
+            "Solved from {} blinks, from each of the {} blinks it can start at.", config.min_rolls_to_try, starts
+        ));
+        return true;
+    }
+
+private:
+    std::string m_record;
+};
+
+
 //  Where a Pokemon blinks too.
 
 //  A number from the record's summary.txt, or -1 if it has none.
@@ -919,6 +1003,7 @@ void add_tests_BlinkRecovery(UnitTestDatabase& database){
     database.add<Test_BuildSamples>();
     for (const char* record : RECORDS){
         database.add<Test_RecordReplay>(record);
+        database.add<Test_FewestBlinks>(record);
     }
     for (const char* record : SCENE_RECORDS){
         database.add<Test_PokemonPlace>(record);

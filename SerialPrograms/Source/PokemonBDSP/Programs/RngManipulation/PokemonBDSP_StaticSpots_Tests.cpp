@@ -442,6 +442,45 @@ public:
 };
 
 
+//  A roamer is made long before it is met, so a lead with Synchronize changes its nature and nothing else.
+class Test_RoamerSynchronize : public UnitTest{
+public:
+    Test_RoamerSynchronize()
+        : UnitTest("PokemonBDSP::StaticSpots - RoamerSynchronize")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint8_t NATURE = 3;
+        for (const char* slug : {"mesprit", "cresselia"}){
+            const BdspStaticTemplate& pokemon = bdsp_rng_target_info(slug).pokemon;
+            if (!pokemon.roamer){
+                return std::string(slug) + " should roam.";
+            }
+            Xorshift128 rng(STATE);
+            for (size_t advance = 0; advance < 200; advance++, rng.next()){
+                BdspPokemonResult alone = bdsp_generate_roamer(rng, pokemon, 0);
+                BdspPokemonResult led = bdsp_generate_roamer(rng, pokemon, 0, NATURE);
+                if (led.nature != NATURE){
+                    return std::format("{}, advance {}: Synchronize did not set the nature.", slug, advance);
+                }
+                if (led.ec != alone.ec || led.pid != alone.pid || led.shiny != alone.shiny
+                    || led.ivs.to_string() != alone.ivs.to_string()
+                    || led.ability != alone.ability || led.gender != alone.gender
+                ){
+                    return std::format("{}, advance {}: Synchronize changed more than the nature.", slug, advance);
+                }
+                if (led.height != alone.height || led.weight != alone.weight){
+                    return std::format(
+                        "{}, advance {}: height {} and weight {} with Synchronize, {} and {} without.",
+                        slug, advance, led.height, led.weight, alone.height, alone.weight
+                    );
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 }  //  namespace
 
 
@@ -451,6 +490,7 @@ void add_tests_StaticSpots(UnitTestDatabase& database){
     database.add<Test_TargetAfterWalk>();
     database.add<Test_SameSlate>();
     database.add<Test_WholeAttempt>();
+    database.add<Test_RoamerSynchronize>();
 }
 
 

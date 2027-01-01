@@ -583,7 +583,9 @@ void MadeUpHzMod::run(){
     m_listening = server.listen(QHostAddress::LocalHost, (quint16)HZMOD_PORT);
     m_ready = true;
     while (!m_stop && m_listening){
-        if (!server.waitForNewConnection(50)){
+        //  (On a busy computer two connections come in at once, and only the
+        //  first wakes the wait: the other one is taken here.)
+        if (!server.hasPendingConnections() && !server.waitForNewConnection(50)){
             continue;
         }
         QTcpSocket* const socket = server.nextPendingConnection();

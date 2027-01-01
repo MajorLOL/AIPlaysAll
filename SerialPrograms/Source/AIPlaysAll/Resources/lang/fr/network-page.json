@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll : la page des programmes d'une console dont l'image passe par le réseau.",
+ "@quality": "machine translation",
+ "This console needs no capture card: a program takes its picture over the network.": "Cette console n'a pas besoin de carte de capture : un programme prend son image par le réseau.",
+ "No capture card needed": "Carte de capture inutile",
+ "this console needs no board": "cette console n'a pas besoin de carte"
+}

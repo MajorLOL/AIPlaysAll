@@ -3,7 +3,8 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  Two YES/NO questions that Pokemon Automation's detectors do not see: one
- *  in a battle, and the nurse's.
+ *  in a battle, and the nurse's. And the text box of a sign, which they do
+ *  not tell from someone talking.
  *
  *  1. In a battle: Pokemon Automation's BattleLearnDialogDetector, and the
  *  one question it does not see.
@@ -21,9 +22,8 @@
  *  20th.
  *
  *  So the white YES/NO box is looked for with the edge of the text box
- *  above that strip as well (BattleDialogDetector). A white floor and a
- *  text box look the same to those two: the letters of the box tell them
- *  apart.
+ *  above that strip as well (BattleDialogDetector), and with the letters
+ *  of the box: a white floor has none.
  *
  *  2. The nurse's "Would you like me to heal your POKeMON back to perfect
  *  health?". Every other question on the maps has its box at the right edge
@@ -32,6 +32,14 @@
  *  is a list of choices (her script: "multichoice 19, 8,
  *  MULTICHOICE_YES_NO"), only as wide as its words: x 160 to 192. The floor
  *  of every Pokemon Center has the lines of its tiles there.
+ *
+ *  3. The text box of a sign has a frame of its own: gray around a band of
+ *  light gray, where the box of someone talking is blue and white. The game
+ *  reads a sign by itself when the player walks up or down against it
+ *  (TrySetUpWalkIntoSignpostScript() in field_control_avatar.c). (Kindle
+ *  Road, 31 December 2026: the grass where the story looks for Pokemon ends
+ *  above a sign. 120 times its text was "someone talking", and the program
+ *  waited 24 seconds for a battle.)
  *
  */
 
@@ -175,6 +183,59 @@ public:
     NurseQuestionWatcher(Color color)
         : DetectorToFinder("NurseQuestionWatcher", std::chrono::milliseconds(250), color)
     {}
+};
+
+
+//  The text box of a sign. In the game's 240 x 160 its band of light gray
+//  (206, 206, 222) is at x 7 to 15 and 225 to 233, with the gray of the frame
+//  (107, 115, 123) left of it. At the same places someone's box has white with
+//  a spot of light blue in it, and the blue (74, 115, 163) of its frame. So
+//  the band has to be one color and a little darker than the white of the
+//  box, and the frame dark and gray: that holds in the colors of every known
+//  capture card (CaptureCardCalibration).
+class SignTextDetector : public StaticScreenDetector{
+public:
+    SignTextDetector(Color color)
+        : m_text_box(color)
+        , m_white(0.0708, 0.747, 0.854, 0.006)      //  x 17 to 222, y 119.5 to 120.5
+        , m_band_left(0.0375, 0.775, 0.0188, 0.150) //  x 9 to 13.5, y 124 to 148
+        , m_band_right(0.9438, 0.775, 0.0188, 0.150)
+        , m_frame_left(0.0192, 0.775, 0.0067, 0.150)    //  x 4.6 to 6.2
+    {}
+
+    virtual void make_overlays(VideoOverlaySet& items) const override{
+        m_text_box.make_overlays(items);
+        const BoxOption& GAME_BOX = GameSettings::instance().GAME_BOX;
+        items.add(COLOR_RED, GAME_BOX.inner_to_outer(m_band_left));
+        items.add(COLOR_RED, GAME_BOX.inner_to_outer(m_band_right));
+        items.add(COLOR_RED, GAME_BOX.inner_to_outer(m_frame_left));
+    }
+    virtual bool detect(const ImageViewRGB32& screen) override{
+        if (!m_text_box.detect(screen)){
+            return false;
+        }
+        const ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
+        const double white = image_stats(extract_box_reference(game, m_white)).average.sum();
+        for (const ImageFloatBox& box : {m_band_left, m_band_right}){
+            const ImageStats band = image_stats(extract_box_reference(game, box));
+            const double part = band.average.sum() / white;
+            if (part < 0.70 || part > 0.98 || band.stddev.sum() > 8){
+                return false;
+            }
+        }
+        const ImageStats frame = image_stats(extract_box_reference(game, m_frame_left));
+        const double sum = frame.average.sum();
+        return sum > white * 0.25 && sum < white * 0.62
+            && frame.average.b - frame.average.r < sum * 0.12
+            && frame.stddev.sum() < 45;
+    }
+
+private:
+    WhiteDialogDetector m_text_box;
+    ImageFloatBox m_white;
+    ImageFloatBox m_band_left;
+    ImageFloatBox m_band_right;
+    ImageFloatBox m_frame_left;
 };
 
 
