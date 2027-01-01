@@ -2221,3 +2221,11 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow*`, `ClaudePlays_GoldSilverCrystal*` (walking, healing, shopping and what the battle needs, for AI Plays too)
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.cpp`, `ClaudePlays_BattleBrain_Tests.cpp`, `ClaudePlays_Games.cpp`, `ClaudePlays_Program.cpp` (the program in the two lists), `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `SerialPrograms/CMakeLists.txt` (`AIPLAYSALL_GB_PLAY`, off by default)
+
+## Every game under its own console (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast as consoles), `SerialPrograms/Source/PanelLists.cpp` (the consoles of a program)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_Home.h`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_ConsoleGuide.h`, `AIPlaysAll_OldSettings.cpp`, `AIPlaysAll_OldSettings.h`, `AIPlaysAll_Resume.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_3DSPokemon.cpp`, `AIPlaysAll_UsumRngPrograms.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`, `ClaudePlays_Consoles.h`, `ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `ClaudePlays_Calibrate.cpp`, `ClaudePlays_KnownGames.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/consoles-by-maker.json`, M `*.json`, `3ds-pokemon.json` and `3ds-usum-rng.json` there
+- M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`

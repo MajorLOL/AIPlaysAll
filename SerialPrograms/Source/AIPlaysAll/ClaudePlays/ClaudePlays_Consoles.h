@@ -68,7 +68,7 @@ struct InputTiming{
 };
 
 struct ConsoleTraits{
-    //  The code of the setup's console: "switch", "ps3", "retro", ...
+    //  The code of the setup's console: "switch", "ps3", "gamecube", ...
     std::string code;
     InputTiming timing;
     //  The shapes (width / height) the game's picture can have inside the
@@ -81,6 +81,9 @@ struct ConsoleTraits{
 //  The traits of a console by its code. An unknown code: those of the
 //  Switch.
 const ConsoleTraits& console_traits(const std::string& code);
+//  The PlayStation, the PlayStation 2, the GameCube, the Nintendo 64 and the
+//  Dreamcast: played through a BlueRetro adapter, with a wireless board.
+bool is_blueretro_console(const std::string& code);
 //  The code of the traits a game is played with: its console's, or "mgba"
 //  for the games of the mGBA built into the program.
 std::string traits_code(const GameProfile& profile);

@@ -29,6 +29,9 @@ const double ASPECT_GAME_BOY_ADVANCE = 240.0 / 160.0;
 const double IPHONE_UPRIGHT = 9.0 / 19.5;
 const double IPHONE_UPRIGHT_OLD = 9.0 / 16.0;
 
+//  The consoles that are played through a BlueRetro adapter.
+const char* const BLUERETRO_CONSOLES[] = {"ps1", "ps2", "gamecube", "n64", "dreamcast"};
+
 std::vector<ConsoleTraits> make_traits(){
     std::vector<ConsoleTraits> traits;
     auto add = [&](const char* code, InputTiming timing, std::vector<double> aspects, const char* why){
@@ -113,10 +116,12 @@ std::vector<ConsoleTraits> make_traits(){
         timing.direction_ms = 130;
         timing.gap_ms = 350;
         timing.settle_ms = 300;
-        add(
-            "retro", timing, {ASPECT_4_3},
-            "Bluetooth to BlueRetro, and games at 20 to 30 frames a second: longer presses. 4:3."
-        );
+        for (const char* code : BLUERETRO_CONSOLES){
+            add(
+                code, timing, {ASPECT_4_3},
+                "Bluetooth to BlueRetro, and games at 20 to 30 frames a second: longer presses. 4:3."
+            );
+        }
     }
     {
         //  The press goes over the network to the console and the picture
@@ -173,6 +178,15 @@ const ConsoleTraits& console_traits(const std::string& code){
         }
     }
     return traits[0];
+}
+
+bool is_blueretro_console(const std::string& code){
+    for (const char* console : BLUERETRO_CONSOLES){
+        if (code == console){
+            return true;
+        }
+    }
+    return false;
 }
 
 std::string traits_code(const GameProfile& profile){
@@ -410,8 +424,17 @@ int console_traits_tests(std::string& report){
         fail("the late picture of the Wii U and the 3DS");
     }
     //  The Switch: always the whole capture.
-    if (!console_traits("switch").picture_aspects.empty() || console_traits("retro").picture_aspects.empty()){
-        fail("the shapes of the pictures of the Switch and the retro consoles");
+    if (!console_traits("switch").picture_aspects.empty()){
+        fail("the shapes of the pictures of the Switch");
+    }
+    //  The five of BlueRetro: 4:3, and each with traits of its own.
+    for (const char* code : BLUERETRO_CONSOLES){
+        if (console_traits(code).code != code || console_traits(code).picture_aspects.empty() || !is_blueretro_console(code)){
+            fail(std::string("the traits of the console ") + code);
+        }
+    }
+    if (is_blueretro_console("switch") || is_blueretro_console("ps3") || is_blueretro_console("")){
+        fail("a console without BlueRetro counts as one with it");
     }
 
     //  A made-up capture of 1920 by 1080: lit inside "lit", black around it,
@@ -434,7 +457,7 @@ int console_traits_tests(std::string& report){
         return std::fabs(a.x - b.x) < 0.01 && std::fabs(a.y - b.y) < 0.01 &&
             std::fabs(a.width - b.width) < 0.01 && std::fabs(a.height - b.height) < 0.01;
     };
-    const std::vector<double> retro = console_traits("retro").picture_aspects;
+    const std::vector<double> retro = console_traits("gamecube").picture_aspects;
     const std::vector<double> iphone = console_traits("iphone").picture_aspects;
     const PictureBox four_three{0.125, 0, 0.75, 1};
 

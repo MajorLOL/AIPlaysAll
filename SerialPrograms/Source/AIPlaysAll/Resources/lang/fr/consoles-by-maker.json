@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll : chaque console a sa propre tuile (PlayStation, PlayStation 2, GameCube, Nintendo 64, Dreamcast).",
+ "PlayStation": "PlayStation",
+ "PlayStation 2": "PlayStation 2",
+ "Nintendo 64": "Nintendo 64",
+ "Dreamcast": "Dreamcast",
+ "BlueRetro maps the buttons by position.": "BlueRetro associe les boutons par position.",
+ "Quicker, being looked at: wired, with a TAStm32.": "Plus rapide, à l'étude : en filaire, avec un TAStm32."
+}

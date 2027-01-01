@@ -27,8 +27,8 @@ namespace AIPlaysAll{
 
 //  The guide as a widget, a child of "parent". "console_code" is the console
 //  that is shown first ("switch", "switch2", "mobile", "ps3", "xbox",
-//  "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic",
-//  "wiiu"); empty or unknown: the page that compares them all. It follows
+//  "gamecube", "xbox360", "psremote", "iphone", ...: the codes of the
+//  setup); empty or unknown: the page that compares them all. It follows
 //  the language. "open_setup" is called by its button "Set up this console"
 //  with the code of the page that is shown (empty on the overview: "Open the
 //  setup"), and

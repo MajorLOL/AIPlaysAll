@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll：ゲーム機ごとのタイル（PlayStation、PlayStation 2、ゲームキューブ、NINTENDO 64、ドリームキャスト）。",
+ "PlayStation": "PlayStation",
+ "PlayStation 2": "PlayStation 2",
+ "Nintendo 64": "NINTENDO 64",
+ "Dreamcast": "ドリームキャスト",
+ "BlueRetro maps the buttons by position.": "BlueRetroはボタンを位置で割り当てます。",
+ "Quicker, being looked at: wired, with a TAStm32.": "より速い方法（調査中）：TAStm32を使う有線接続。"
+}

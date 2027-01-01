@@ -61,7 +61,15 @@ bool take_over_old_settings(const std::string& folder, const std::string& new_fi
 }
 
 
+std::string list_name_now(const std::string& name){
+    return name == "Nintendo 3DS" ? "Nintendo 2DS/3DS" : name;
+}
+
 std::string program_name_now(const std::string& name){
+    const size_t colon = name.find(": ");
+    if (colon != std::string::npos && list_name_now(name.substr(0, colon)) != name.substr(0, colon)){
+        return list_name_now(name.substr(0, colon)) + name.substr(colon);
+    }
     for (const std::string old_name : {"AutoStory", "AutoStory (Emerald)"}){
         if (name == old_name || name.ends_with(": " + old_name)){
             return name.substr(0, name.size() - old_name.size()) + "Auto Story";

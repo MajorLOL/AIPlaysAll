@@ -7,6 +7,7 @@
 
 #include <QColor>
 #include <QString>
+#include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "ClaudePlays/ClaudePlays_Games.h"
 #include "Showdown/Showdown.h"
 #include "AIPlaysAll_Home.h"
@@ -45,14 +46,17 @@ QStringList consoles_of_game(const QString& name){
     if (name == Vita::VITA_LIST_NAME){
         return QStringList{"vita"};
     }
-    //  The list of the Nintendo 3DS (AIPlaysAll_3DS.h): over the network.
+    //  The list of the Nintendo 2DS and 3DS (AIPlaysAll_3DS.h): over the network.
     if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME || name == ThreeDS::XY_LIST_NAME || name == PokemonDS::LIST_NAME){
         return QStringList{"3ds"};
     }
-    //  Pokemon Showdown needs no console. So it is there for who plays Pokemon on one, for the PC, and
-    //  for who has nothing but this computer ("mgba").
+    //  Pokemon Showdown is a game of the PC: its battles go over the network, without a console.
     if (name == QString::fromStdString(Showdown::list_name())){
-        return QStringList{"switch", "switch2", "steam", "mgba"};
+        return QStringList{"steam"};
+    }
+    //  Games of the Switch 2 alone.
+    if (name.endsWith(" Pokopia") || name == "Splatoon Raiders"){
+        return QStringList{"switch2"};
     }
     //  The list of another console (the AI Plays of the PlayStation 3 and
     //  of the original Xbox).
@@ -67,8 +71,59 @@ QStringList consoles_of_game(const QString& name){
     return QStringList{"switch", "switch2"};
 }
 
+QStringList consoles_of_program(const QString& id){
+    //  Ruby, Sapphire and Emerald: the bonus disc with Jirachi is a disc of the GameCube, the rest of the
+    //  list is played on a Switch.
+    if (id == "PokemonRSE:ShinyJirachi" || id == "PokemonRSE:JirachiCalculator"){
+        return QStringList{"gamecube"};
+    }
+    if (id.startsWith("PokemonRSE:")){
+        return QStringList{"switch", "switch2"};
+    }
+    //  Pokemon XD: these two know only the buttons of the GameCube app. The others have the option "Console".
+    if (id == "PokemonXD:ShinyEevee" || id == "PokemonXD:ClaudePlays"){
+        return QStringList{"switch2"};
+    }
+    //  Tools for a board and the Switch 2.
+    if (id == "NintendoSwitch:SwitchWake" || id == "NintendoSwitch:Switch2Wireless"){
+        return QStringList{"switch2"};
+    }
+    return QStringList();
+}
+
 bool game_is_for_console(const HomeGame& game, const QString& console_code){
     return game.consoles.isEmpty() || console_code.isEmpty() || game.consoles.contains(console_code);
+}
+bool program_is_for_console(const HomeProgram& program, const HomeGame& game, const QString& console_code){
+    return game_is_for_console(game, console_code) &&
+        (program.consoles.isEmpty() || console_code.isEmpty() || program.consoles.contains(console_code));
+}
+int programs_on_console(
+    const std::vector<HomeGame>& games, const std::vector<HomeProgram>& programs, int game, const QString& console_code
+){
+    if (game < 0 || game >= (int)games.size()){
+        return 0;
+    }
+    const HomeGame& info = games[(size_t)game];
+    int count = info.programs;
+    for (const HomeProgram& program : programs){
+        if (program.game == game && !program_is_for_console(program, info, console_code)){
+            count--;
+        }
+    }
+    return count;
+}
+
+bool is_retro_console(const QString& console_code){
+    return ClaudePlays::is_blueretro_console(console_code.toStdString());
+}
+QString console_of_old_retro(const QString& game){
+    for (const QString& console : consoles_of_game(game)){
+        if (is_retro_console(console)){
+            return console;
+        }
+    }
+    return "gamecube";
 }
 
 QString short_game_name(const QString& name){
