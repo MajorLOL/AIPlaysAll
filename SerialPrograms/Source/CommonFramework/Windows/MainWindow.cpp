@@ -276,8 +276,8 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     //  runs since 5 December 2026: skipped there, the check of every half
     //  hour, the message after an update, "What's new" and the clean-up of
     //  Updates/ never ran (11 December 2026: no "Update" in the top bar
-    //  during a run). start_update_check_at_start() itself keeps it to
-    //  installation 1.
+    //  during a run). start_update_check_at_start() itself keeps all but
+    //  "What's new" to installation 1.
     if (!app_test){
         const AIPlaysAll::AboutInfo info = about_info();
         AIPlaysAll::start_update_check_at_start(this, info.project_url, info.build);
