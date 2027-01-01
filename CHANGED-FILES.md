@@ -1940,6 +1940,11 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_15.cpp` (more time on the way to the base, and it heals before the way back)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.cpp`, `PokemonSV_NormalBattleMenus.h`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `PokemonSV_WorldNavigation.h` (the menu "Choose next Pokémon")
 
+## Around a rock, and candies with the DLC, in the training of Scarlet and Violet (30 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_MainMenuDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTraining.h` (with tests)
+
 ## The bag and a battle that was not lost, in the training of Scarlet and Violet (29 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.cpp`, `PokemonSV_PokemonSummaryReader.cpp`, `PokemonSV_PokemonSummaryReader.h`

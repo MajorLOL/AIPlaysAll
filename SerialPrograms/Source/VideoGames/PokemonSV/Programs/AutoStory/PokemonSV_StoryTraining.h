@@ -15,7 +15,9 @@
  *    - Up to level 27 there in 2 hours and 43 minutes, and from 28 to 30 at the third place in 1 hour.
  *    - Catching for the party: a Swablu with one ball and a Numel with five.
  *    - At the west of Cascarrafa nobody answered at the desk: the flight ends behind the building.
- *      Going on at another Pokemon Center is tried in a made-up game only.
+ *      Since it heals at another Pokemon Center, from level 30 to 36 there.
+ *    - In Scarlet at the first place it walked against a rock, and stood there until the round was
+ *      over. What came out of that (StoryTrainingDetour) is tried in a made-up game only.
  *
  */
 
@@ -195,6 +197,35 @@ private:
     bool m_open_country;
     bool m_landed = false;
     std::vector<Way> m_ways;
+};
+
+
+//  A step ahead with `before` and `after` it. True if the player is still at the same place, since
+//  there is a rock, a wall or water in the way: walking moves the map in the minimap.
+bool story_player_stood_still(const ImageViewRGB32& before, const ImageViewRGB32& after);
+
+//  The way around what is in the way: some steps to the left, and then ahead again. To the right if
+//  there is no way to the left.
+class StoryTrainingDetour{
+public:
+    //  After each step. Returns true if the player has to turn now, or has to give up.
+    bool stepped(bool stood_still);
+    //  How far to turn from the way: the N on the minimap goes so much clockwise. 0: along the way.
+    double turn() const;
+    //  No way past it: another round goes another way.
+    bool gave_up() const{ return m_gave_up; }
+
+    //  For the log.
+    std::string text() const;
+
+private:
+    void go_aside();
+
+    bool m_left = true;
+    size_t m_aside = 0;         //  Steps to go to that side.
+    size_t m_gone_aside = 0;    //  In all, to that side.
+    size_t m_tries = 0;         //  To that side.
+    bool m_gave_up = false;
 };
 
 
