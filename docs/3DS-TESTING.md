@@ -95,7 +95,7 @@ All of these are separate projects. Only one program on the computer can take th
 2. On the HOME menu, start **ChLoad_HIMEM** for Sun, Moon, Ultra Sun or Ultra Moon, and **ChLoad** for other games. Such a big game restarts an older 3DS or 2DS when it opens; the HIMEM one is made for that.
 3. **Open the game now, before AIPlaysAll takes the picture.** An older 3DS or 2DS can freeze when a game is opened while its picture goes to the computer (its makers say so). The light of the 3DS turns light blue when ChirunoMod waits for the computer, yellow while it waits for the Wi-Fi, and green when the computer is connected.
 4. Turn on **Start InputRedirection** in the Rosalina menu (below): it is off again after that restart.
-5. Press **Start** in AIPlaysAll.
+5. Press **Start** in AIPlaysAll. The page then shows both screens, with the number of pictures a second in its corner. (Without a program that plays there is no picture: a 3DS needs no capture card.)
 
 *To look at both screens in a viewer, without AIPlaysAll:* Snickerstream does not know ChirunoMod, [Chokistream](https://github.com/Eiim/Chokistream/releases) does (it needs Java 17 or newer). It asks for the top screen only until you choose **Mod Settings**, set *Requested Screen* to **Both** and press **Apply**. Close it again before you press Start in AIPlaysAll.
 

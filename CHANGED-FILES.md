@@ -2295,3 +2295,10 @@ Pokémon Automation's #2266 and #2275, with tests.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
+
+## The page with the programs shows the console that is played over the network (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
+- M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`

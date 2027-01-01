@@ -37,6 +37,7 @@
 #include <mutex>
 #include <string>
 #include <QImage>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include "Common/Cpp/Options/BatchOption.h"
@@ -138,7 +139,7 @@ struct Pictures{
 //  The pictures, as they come.
 class Stream{
 public:
-    virtual ~Stream() = default;
+    virtual ~Stream();
 
     virtual void start() = 0;
     virtual void stop() = 0;
@@ -176,6 +177,13 @@ private:
     Pictures m_pictures;
     QString m_error;
 };
+
+//  For the page that a program runs on: the two screens of the program that plays
+//  a 3DS in this window, when there is a newer picture than the last time. (These
+//  programs have no capture card.) "fps": the pictures a second of each screen, and
+//  -1 when no picture came yet: then the page has nothing to show. "width": as wide
+//  as the page draws it, "full": the size of the two screens.
+QImage page_picture(double& fps, int width, QSize& full);
 
 //  What is said when the pictures stopped coming.
 std::string no_picture_text(const Stream& stream, const char* what);
