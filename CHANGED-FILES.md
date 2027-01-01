@@ -2254,6 +2254,7 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`, `ClaudePlays_Consoles.h`, `ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `ClaudePlays_Calibrate.cpp`, `ClaudePlays_KnownGames.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/consoles-by-maker.json`, M `*.json`, `3ds-pokemon.json` and `3ds-usum-rng.json` there
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
+- No empty list of games next to the first step of the setup, and the page with the consoles says which installation changes: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/change-console.json`
 
 ## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
 
