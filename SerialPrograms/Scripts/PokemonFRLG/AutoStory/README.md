@@ -1,6 +1,7 @@
 # FRLG AutoStory guide pictures
 
-`guide/START-POSITIONS.md` and the pictures in `guide/images/` are written by
+`guide/START-POSITIONS.md` (Charmander), `START-POSITIONS-BULBASAUR.md`,
+`START-POSITIONS-SQUIRTLE.md` and the pictures in `guide/images/` are written by
 the AutoStory generator, `frlg_storygen start-positions`
 ([`SerialPrograms/Tools/FRLGStoryGen`](../../../Tools/FRLGStoryGen/README.md)).
 They show where the player must stand (and face) for every place the

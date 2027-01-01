@@ -710,7 +710,8 @@ void story_fix_party_order(StoryRuntime& rt, bool force){
     if (rt.team.empty()){
         return;
     }
-    if (!force && (rt.party_extras <= 0 || rt.party_order_final)){
+    const bool look = rt.party_team_joins && rt.party_looks_left > 0;
+    if (!force && (rt.party_order_final || (rt.party_extras <= 0 && !look))){
         return;
     }
     StoryMemoryScope memory_scope("party order");
@@ -723,6 +724,10 @@ void story_fix_party_order(StoryRuntime& rt, bool force){
     const int count = (int)detect_last_occupied_party_slot(console) + 1;
     story_back_to_overworld(rt, "party menu");
     console.log("Pokemon in the party: " + std::to_string(count));
+    if (!force && rt.party_team_joins && count > 0 && count == rt.party_count_seen){
+        console.log("As many as at the last look: the team is where it was.");
+        return;
+    }
 
     std::vector<std::string> species((size_t)count + 1);
     bool all_read = true;
@@ -762,17 +767,35 @@ void story_fix_party_order(StoryRuntime& rt, bool force){
         rt.party_extras = count - in_place;
         console.log("Pokemon in the party besides the team: " + std::to_string(rt.party_extras));
     }
+    rt.party_looks_left = all_read ? 0 : std::max(0, rt.party_looks_left - 1);
+    rt.party_count_seen = all_read ? count : 0;
     rt.party_order_final = all_read && in_place == (int)rt.team.size();
     if (rt.party_order_final){
         console.log("The whole team is in its party slots.", COLOR_BLUE);
     }
 }
 
+//  A step did not find its Pokemon in its party slot. The program goes back to
+//  the last save: the first step there that uses a slot looks at the party.
+static void look_at_party_again(StoryRuntime& rt){
+    if (!rt.party_team_joins){
+        return;
+    }
+    rt.party_order_final = false;
+    rt.party_order_final_at_save = false;
+    rt.party_looks_left = StoryRuntime::PARTY_LOOKS;
+    rt.party_looks_left_at_save = StoryRuntime::PARTY_LOOKS;
+    rt.party_count_seen = 0;
+}
+
 //  In the overworld: the party menu, the actions of "party_slot", the cursor
 //  down the field moves until the one whose description has one of "words"
-//  (Fly: "Fly to a known town."). True: the cursor is on it. False: not
-//  found, back in the overworld.
-static bool open_field_move_action(StoryRuntime& rt, int party_slot, const std::vector<std::string>& words){
+//  (Fly: "Fly to a known town.") or is the one of "move" with a few letters
+//  read wrong. True: the cursor is on it. False: not found, back in the
+//  overworld.
+static bool open_field_move_action(
+    StoryRuntime& rt, int party_slot, const std::string& move, const std::vector<std::string>& words
+){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     open_party_menu_from_overworld(console, context);
@@ -796,6 +819,10 @@ static bool open_field_move_action(StoryRuntime& rt, int party_slot, const std::
                 return true;
             }
         }
+        if (story_field_move_described(text) == move){
+            console.log("That is " + move + ", with letters read wrong.");
+            return true;
+        }
     }
     pbf_mash_button(context, BUTTON_B, 2500ms);
     context.wait_for_all_requests();
@@ -803,7 +830,7 @@ static bool open_field_move_action(StoryRuntime& rt, int party_slot, const std::
     return false;
 }
 static bool open_fly_action(StoryRuntime& rt, int party_slot){
-    return open_field_move_action(rt, party_slot, {"fly", "known town"});
+    return open_field_move_action(rt, party_slot, "FLY", {"fly", "known town"});
 }
 
 void story_field_move(StoryRuntime& rt, int party_slot, const std::string& move, DpadPosition facing, const std::string& what){
@@ -839,7 +866,7 @@ void story_field_move(StoryRuntime& rt, int party_slot, const std::string& move,
         words = {lower};
     }
     for (int attempt = 0; attempt < 3; attempt++){
-        if (!open_field_move_action(rt, party_slot, words)){
+        if (!open_field_move_action(rt, party_slot, move, words)){
             story_face(rt, facing);
             continue;
         }
@@ -851,6 +878,7 @@ void story_field_move(StoryRuntime& rt, int party_slot, const std::string& move,
         console.log("Used " + move + ": " + what, COLOR_BLUE);
         return;
     }
+    look_at_party_again(rt);
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
         "story_field_move(): " + move + " not found in the party menu of slot " + std::to_string(party_slot) + ".",
@@ -904,6 +932,7 @@ void story_fly(StoryRuntime& rt, int party_slot, int destination, const std::str
         console.log("Landed: " + what, COLOR_BLUE);
         return;
     }
+    look_at_party_again(rt);
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
         "story_fly(): FLY not found in the actions of party slot " + std::to_string(party_slot) +
@@ -1033,6 +1062,7 @@ void story_teach_hm(
         pbf_mash_button(context, BUTTON_B, 4000ms);
         context.wait_for_all_requests();
         story_back_to_overworld(rt, "TM Case");
+        look_at_party_again(rt);
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "story_teach_hm(): Party slot " + std::to_string(party_slot) + " cannot learn " + move + ": " + text,

@@ -1,8 +1,10 @@
 # Start positions (Charmander)
 
+The step numbers are those of a game that began with Charmander. Another starter: [Bulbasaur](START-POSITIONS-BULBASAUR.md) or [Squirtle](START-POSITIONS-SQUIRTLE.md).
+
 Where the player must stand (and face) for every **Start at segment** and **Start at step** the program can begin from: the start of each segment and every step it can go on from after a save (the log says it: `Saved. To go on from this save later: start at segment X, step N.`).
 
-- Save the game **standing on the red tile, facing the way the player faces in the picture**, then set *Start at segment* and *Start at step* to the values in the table.
+- Save the game **standing on the red tile, facing the way the player faces in the picture**, then set *Start at segment* and *Start at step* to the values in the table and press Start. When the program then says that it last saved somewhere else, set both again and press Start once more.
 - The coordinates are the map's tile coordinates of the game data (x to the right, y down, from the top left corner of the map); the picture is the easier way to find the tile.
 - Steps after healing are only save points with **Save after healing** on (the default).
 - Segment starts marked *No save here* are not places the program stops at: the game cannot always be saved there by hand (a scene goes on), so start from the last save before it instead.

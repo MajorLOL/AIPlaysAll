@@ -28,7 +28,7 @@ removed.
 | `PokemonRSE_LevelTrainerDataRS.h` | `generate --game ruby` | The training places of the Level Trainer in Ruby and Sapphire: from the nurse to the grass and back |
 | `PokemonRSE_LevelTrainerMapsDataRS.h` | `gen-maps --game ruby` | The same brightness table for the maps of those walks |
 | `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
-| `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` and its pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
+| `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` (Charmander), `-BULBASAUR.md`, `-SQUIRTLE.md` and their pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
 
 The headers and guides are generated output. Do not edit them by hand:
 change the story or the tool and write them again.
@@ -117,15 +117,17 @@ may see the player. The C++ types of the program are in
 4. Write the guides for users again, so they show the changed story:
 
 ```
-build-storygen/frlg_storygen start-positions out/story.json /path/to/pokefirered \
-    SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide
+for starter in CHARMANDER BULBASAUR SQUIRTLE; do
+    build-storygen/frlg_storygen start-positions out/story.json /path/to/pokefirered \
+        SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide $starter
+done
 build-storygen/frlg_storygen chapter-guide --repo .
 ```
 
 Step numbers inside a segment are what the program's "Start at step"
 option counts. Adding or moving steps changes them for that segment.
 
-`start-positions` takes `[CHARMANDER]` (the starter of the guide) and
+`start-positions` takes the starter of the guide (`CHARMANDER` without one) and
 `--images-url URL` (link the pictures there, e.g. the assets of a release,
 so the page is one file that works on a wiki). Its pictures are a plan drawn
 from the game data (blocked, grass, water, ledges, doors, people as dots),

@@ -4000,12 +4000,16 @@ bool story_talk_answer(
     if (ret == 1){
         //  The text is up: on to the question, the A presses still spaced
         //  out from the first one (the box may come up on its own once the
-        //  text is printed).
+        //  text is printed). Blaine's fourth question has a page more in
+        //  Spanish than in English, and others do as well: with five times A
+        //  a tester's game stood one page before the box (30 December 2026).
+        //  Five where the question often does not come (STRENGTH).
+        const int pages = what == "Use Strength" ? 5 : 9;
         SelectionDialogWatcher yes_no(COLOR_RED);
         ret = run_until<ProControllerContext>(
             rt.console, rt.context,
-            [](ProControllerContext& context){
-                for (int i = 0; i < 5; i++){
+            [pages](ProControllerContext& context){
+                for (int i = 0; i < pages; i++){
                     pbf_wait(context, 2700ms);
                     pbf_press_button(context, BUTTON_A, 160ms, 140ms);
                 }
@@ -4314,6 +4318,7 @@ void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.friend_at_save = rt.friend_records;
     rt.party_extras_at_save = rt.party_extras;
     rt.party_order_final_at_save = rt.party_order_final;
+    rt.party_looks_left_at_save = rt.party_looks_left;
     rt.bag_revives_at_save = rt.bag_revives;
     rt.bag_restores_at_save = rt.bag_restores;
     rt.rods_in_bag_at_save = rt.rods_in_bag;

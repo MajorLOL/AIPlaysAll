@@ -157,6 +157,12 @@ private:
     EventNotificationOption NOTIFICATION_SHINY;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;
+
+private:
+    //  The start that CONTINUE_FROM_SAVE refused last (step 0: none since the
+    //  last run that began): chosen again by hand, it is meant.
+    size_t m_refused_segment = 0;
+    int m_refused_step = 0;
 };
 
 

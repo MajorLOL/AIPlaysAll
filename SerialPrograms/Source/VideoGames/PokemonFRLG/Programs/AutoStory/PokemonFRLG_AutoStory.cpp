@@ -358,9 +358,9 @@ AutoStory::AutoStory()
         "<b>Check the start against the program's last save:</b><br>At each save the program writes where "
         "to go on into a file of its own (UserSettings/PokemonFRLG-AutoStory-Save.txt; with a new build, copy "
         "the UserSettings folder into its folder). With this on, a run whose segment and step below are not "
-        "that place stops at once and names it. Turn it off to start from a save made by hand (the game "
-        "must then be saved where that segment and step start). \"Start a new game\" goes first: it does not "
-        "need this turned off.",
+        "that place stops once, names it and sets the start to it. To start from a save made by hand, choose "
+        "its segment and step again and press Start (the game must be saved where they start), or turn this "
+        "off. \"Start a new game\" goes first: it does not need this turned off.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -1417,6 +1417,7 @@ void AutoStory::run_segment(
     size_t first_step
 ){
     ProControllerContext& context = rt.context;
+    rt.party_team_joins = segment.chapter < 20;
 
     //  The trainer the last leg went to talk to came to the player on the
     //  way, and the battle is over: its talk and battle steps are skipped.
@@ -1941,7 +1942,10 @@ void AutoStory::run_segment(
                         }
                         OperationFailedExceptionWithScreenshot::fire(
                             ErrorReportMode::NO_ERROR_REPORT,
-                            label + " was not caught: the balls ran out (" + balls + " thrown). "
+                            label + " was not caught: the " + (
+                                rt.memory.legendary_ultra_balls >= StoryBattleMemory::LEGENDARY_ULTRA_TRY
+                                    ? "ULTRA BALLs" : "balls"
+                            ) + " ran out (" + balls + " thrown). "
                             "Loading the save before it to try again.",
                             rt.console
                         );
@@ -3519,6 +3523,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 START_SEGMENT.set_value(segment);
                 START_STEP.set((uint16_t)step);
                 start_is_save = true;
+            }else if (
+                (segment != START_SEGMENT.current_value() || step != (int)(uint16_t)START_STEP) &&
+                m_refused_segment == START_SEGMENT.current_value() && m_refused_step == (int)(uint16_t)START_STEP
+            ){
+                //  The start was set to the program's save when it refused this
+                //  one: it has been chosen again by hand since. (30 December
+                //  2026: a tester with a save made by hand chose step after
+                //  step, and each was set back; the option to turn off stood at
+                //  the end of the message, which the card cut off.)
+                env.log(
+                    "The program last saved at segment " + std::string(script.segments[segment].id) + ", step " +
+                    std::to_string(step) + ", but segment " + script.segments[START_SEGMENT.current_value()].id +
+                    ", step " + std::to_string((uint16_t)START_STEP) + " was chosen again: starting there.",
+                    COLOR_BLUE
+                );
             }else if (segment != START_SEGMENT.current_value() || step != (int)(uint16_t)START_STEP){
                 //  Not taken over without a word: a start chosen by hand for
                 //  a save made by hand (C15_04 step 7 in Fuchsia) went to
@@ -3530,18 +3549,20 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  spoken of). The start is set to the program's save, the
                 //  message says so, and a second press of Start goes on
                 //  from there.
-                const std::string was =
-                    "segment " + std::string(script.segments[START_SEGMENT.current_value()].id) + ", step " +
-                    std::to_string((uint16_t)START_STEP);
+                m_refused_segment = START_SEGMENT.current_value();
+                m_refused_step = (uint16_t)START_STEP;
                 START_SEGMENT.set_value(segment);
                 START_STEP.set((uint16_t)step);
+                const std::string save =
+                    std::string(script.segments[segment].id) + ", step " + std::to_string(step);
+                const std::string chosen =
+                    std::string(script.segments[m_refused_segment].id) + ", step " + std::to_string(m_refused_step);
+                //  (Short, both ways on first: a card shows the beginning.)
                 throw UserSetupError(
                     env.console,
-                    "The start was " + was + ", but the program last saved at segment " +
-                    script.segments[segment].id + ", step " + std::to_string(step) + ". The start is now set to "
-                    "that save: press Start again to go on from it. (Only if the game was saved by hand where "
-                    "the step you chose starts: choose that segment and step again and turn off \"Check the "
-                    "start against the program's last save\".)"
+                    "The program last saved at " + save + ": the start is now set to that. Press Start again to go "
+                    "on from there. Did you save by hand where " + chosen + " starts? Then choose that again and "
+                    "press Start."
                 );
             }else{
                 env.log("The start is where the program last saved.", COLOR_BLUE);
@@ -3551,6 +3572,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.log("No save of the program's yet (" + save_file + "): starting at the segment and step chosen.");
         }
     }
+
+    m_refused_step = 0;
 
     //  The birds this game caught early (StoryRuntime::birds_caught_early): only
     //  from the program's own save, also with the check of the start turned off.
@@ -4174,6 +4197,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (new_game || (first == 0 && first_step == 0)){
         COLLECTION.clear_counts();
         env.log("A new game: the POKeDEX table starts from 0.", COLOR_BLUE);
+        //  The party is known from its first Pokemon on.
+        rt.party_looks_left = 0;
+        rt.party_looks_left_at_save = 0;
     }else{
         //  The table of the last save, from its own file: the settings are
         //  written only when the program's window closes, so the table in
@@ -4440,6 +4466,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         rt.party_extras = rt.party_extras_at_save;
         rt.party_order_final = rt.party_order_final_at_save;
+        rt.party_looks_left = rt.party_looks_left_at_save;
+        rt.party_count_seen = 0;
         //  A team member may have been training in front.
         story_training_over(rt);
         rt.memory.no_heal_items = false;
