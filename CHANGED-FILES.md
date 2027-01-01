@@ -2262,3 +2262,11 @@ Not counted in the table above.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
+
+## Brilliant Diamond and Shining Pearl: the RNG state from fewer blinks (1 January 2027)
+
+Pokémon Automation's #2266 and #2275, with tests.
+
+- M `SerialPrograms/Source/Pokemon/Pokemon_BdspRng.cpp`, `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery.h`
+- M `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.cpp`, `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StaticSpots_Tests.cpp`
+- M `CHANGES.md`, `CHANGED-FILES.md`, `docs/HARDWARE-TESTS.md`
