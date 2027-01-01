@@ -340,6 +340,13 @@ void overworld_navigation(
     Milliseconds forward_duration = seconds_realign * 1000ms;
     // WallClock start = current_time();
 
+    //  AIPlaysAll: a rock in the way. Only where there is a marker to turn to again.
+    const bool can_go_around = movement_mode == NavigationMovementMode::DIRECTIONAL_ONLY && x == 0 && y > 0.5 && (
+        stop_condition == NavigationStopCondition::STOP_MARKER ||
+        (stop_condition == NavigationStopCondition::STOP_DIALOG && should_realign)
+    );
+    RideAround around;
+
     if (stop_condition == NavigationStopCondition::STOP_MARKER){
         context.wait_for(Milliseconds(2000)); // the "Destination arrived" notification can sometimes reappear if you opened the map too quickly after you reached the previous marker.
     }
@@ -362,6 +369,12 @@ void overworld_navigation(
 
                 for (int i = 0; i < seconds_timeout / seconds_realign; i++){
                     // if detect no minimap, then stop moving or spamming A.
+                    StoodStillWatcher stood_still;
+                    std::vector<PeriodicInferenceCallback> stop_riding = {no_minimap};
+                    if (can_go_around && around.is_on()){
+                        stop_riding.emplace_back(stood_still);
+                    }
+                    const WallClock ride_start = current_time();
                     int ret2 = run_until<ProControllerContext>(
                         stream, context,
                         [&](ProControllerContext& context){
@@ -378,16 +391,24 @@ void overworld_navigation(
                                 }
                             }
                         },
-                        { no_minimap }
+                        stop_riding
                     );
 
                     if (ret2 == 0){
                         stream.log("overworld_navigation: No minimap detected. Wait for Battle or Dialog.");
                         context.wait_for(Seconds(60));
                     }
+                    if (ret2 == 1){
+                        stream.log("overworld_navigation: The player stands still.", COLOR_ORANGE);
+                        around.go_around(
+                            stream, context,
+                            std::chrono::duration_cast<Milliseconds>(current_time() - ride_start)
+                        );
+                        i--;    //  The time that this took does not count.
+                    }
 
                     context.wait_for_all_requests();
-                    if (should_realign){
+                    if (should_realign || ret2 == 1){
                         try{
                             realign_player(info, stream, context, PlayerRealignMode::REALIGN_OLD_MARKER);
                    
