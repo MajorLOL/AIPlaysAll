@@ -4903,10 +4903,11 @@ public:
             const bool on = c == m_selected;
             const bool over = kit.hit(id, r, CONSOLES[c].supported);
             kit.box(r, 18, over && !on ? s.ctl : s.panel, on ? NEW_BLUE : QColor(), 2.8);
-            //  (Four rows of tiles are lower than three.)
+            //  (Four rows of tiles are lower than three: the icon stays under the word "experimental".)
             const bool low = r.height() < 180;
-            kit.icon(machine_icon(CONSOLES[c].code), r.center().x(), r.top() + (low ? 47 : 64), low ? 62 : 76, on ? NEW_BLUE : s.tx, 2.2);
-            kit.text(CONSOLES[c].name, r.center().x(), r.top() + (low ? 92 : 114), 17, 600, s.tx, Qt::AlignHCenter, r.width() - 20);
+            kit.icon(machine_icon(CONSOLES[c].code), r.center().x(), r.top() + (low ? 53 : 64), low ? 50 : 76, on ? NEW_BLUE : s.tx, 2.2);
+            const bool fits = text_width(ui_font(17, 600), CONSOLES[c].name) <= r.width() - 20;
+            kit.text(CONSOLES[c].name, r.center().x(), r.top() + (low ? 92 : 114), fits ? 17 : 13.5, 600, s.tx, Qt::AlignHCenter, r.width() - (fits ? 20 : 10));
             double y = r.top() + (low ? 110 : 136);
             const QFont font = ui_font(13.5, 500);
             QStringList lines = wrap_text(font, T(CONSOLES[c].note), r.width() - 24);

@@ -13657,12 +13657,12 @@ public:
         const double top = sub_y + sub_height(sub, 34, 1500) + (large_rows() > 3 ? 24 : 36);
         m_room = 938 - top;
         for (int c = 0; c < CONSOLE_COUNT; c++){
-            const double begin = in.bar + 0.07 * c;
+            const double begin = in.bar + 0.05 * c;
             paint_tile(canvas, painter, c, tile_rect(c, top), eo(prog(t, begin, begin + 0.6)));
         }
         //  Over the consoles that are not supported yet.
         if (supported_count() < CONSOLE_COUNT){
-            const double begin = in.bar + 0.07 * supported_count();
+            const double begin = in.bar + 0.05 * supported_count();
             const double reveal = eo(prog(t, begin, begin + 0.6));
             const double y = top + large_block() + 24;
             draw_text_cy(painter, T("Coming soon"), 144, y + 14, ui_font(24, 600), white(0.68 * reveal));
@@ -20716,6 +20716,48 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.wait(0.5);
         checker.check(canvas.finished() && game >= 0 && canvas.result().game == request.games[(size_t)game].name && canvas.result().program == "Auto Story",
             "Start in the setup ends it with that program (" + canvas.result().game + ", " + canvas.result().program + ")");
+    }
+
+    //  ---- the games of a console: only its own, also in "Go on where you were"
+    if (full){
+        struct OwnGames{
+            const char* code;
+            const char* game;
+            const char* other;
+        };
+        for (const OwnGames& test : {
+            OwnGames{"gamecube", "GameCube games", "PlayStation games"}, OwnGames{"ps1", "PlayStation games", "PlayStation 2 games"},
+            OwnGames{"ps2", "PlayStation 2 games", "PlayStation games"}, OwnGames{"n64", "Nintendo 64 games", "Dreamcast games"},
+            OwnGames{"dreamcast", "Dreamcast games", "Nintendo 64 games"},
+        }){
+            const QString code = QString::fromLatin1(test.code);
+            const QString own = QString::fromLatin1(test.game);
+            const QString other = QString::fromLatin1(test.other);
+            SetupRequest request = given;
+            request.console_code = code;
+            Canvas canvas(request, true);
+            canvas.set_new_look(true);
+            canvas.resize(1920, 1080);
+            canvas.set_scan([]{ return HardwareState(); });
+            canvas.start(nullptr);
+            canvas.show();
+            canvas.set_resume("PlayStation 3 games", "Auto play");
+            canvas.wait(1.0);
+            canvas.go_room("games");
+            canvas.wait(1.2);
+            checker.check(canvas.resume_game().isEmpty(), name + ": " + code + " does not go on with a game of the PlayStation 3: " + canvas.resume_game());
+            bool has_own = false;
+            bool has_other = false;
+            for (const HomeGame& game : request.games){
+                has_own = has_own || (game.name == own && game_is_for_console(game, code));
+                has_other = has_other || (game.name == other && game_is_for_console(game, code));
+            }
+            checker.check(has_own && !has_other, name + ": " + code + " has " + own + ", and not " + other);
+            canvas.set_resume(own, "Auto play");
+            canvas.wait(0.5);
+            checker.check(canvas.resume_game() == own, name + ": " + code + " goes on with its own game: " + canvas.resume_game());
+            shot(canvas, "-27-games-" + code);
+        }
     }
 
     //  ---- the window of one console
