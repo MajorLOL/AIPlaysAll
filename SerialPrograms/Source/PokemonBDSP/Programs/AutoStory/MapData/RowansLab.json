@@ -1,0 +1,41 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "RowansLab",
+    "source": {
+        "decomp_file": "pret/pokeplatinum: res/field/maps/data/map_data_222.bin; events_sandgem_town_pokemon_research_lab.json; decomp only, not checked on the console",
+        "revision": "c6689696d5fb",
+        "date": "2026-11-01"
+    },
+    "tiles": [
+        "######################",
+        "######################",
+        "###SSSS####S####.###S#",
+        "#........#...##......#",
+        "#.###................#",
+        "#...................##",
+        "#.............#....###",
+        "###........###########",
+        "###........###########",
+        "###........###########",
+        "#............#########",
+        "##..........##########",
+        "##..........##########",
+        "###........###########",
+        "###........###########",
+        "###....D...###########",
+        "######################",
+        "######################"
+    ],
+    "points": {
+        "door": [7, 15],
+        "rowan_talk": [7, 6]
+    },
+    "warps": [
+        {"coord": [7, 15], "to_map": "SandgemTown", "to_point": "lab_door"}
+    ],
+    "npcs": [
+        {"name": "rowan", "coord": [7, 5], "facing": "south"},
+        {"name": "scientist_m_1", "coord": [3, 12], "wander": {"min": [1, 12], "max": [5, 12]}},
+        {"name": "scientist_f_2", "coord": [10, 12]}
+    ]
+}

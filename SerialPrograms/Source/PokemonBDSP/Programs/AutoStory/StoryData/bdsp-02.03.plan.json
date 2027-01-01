@@ -1,0 +1,656 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "02.03",
+    "title": "Eterna Forest with Cheryl, to Eterna City",
+    "start": {
+      "facing": "south",
+      "map": "FloaromaTown",
+      "tiles": [
+        [
+          16,
+          27
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "turn_01",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_02",
+        "action": "heal",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_03",
+        "action": "route",
+        "why": "go to ROUTE_205_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                19,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_04",
+        "action": "route",
+        "why": "walk to (212, 650)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                0,
+                84
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_05",
+        "action": "route",
+        "why": "walk to (212, 650)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route205South",
+            "tiles": [
+              [
+                24,
+                84
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_06",
+        "action": "route",
+        "why": "walk to (212, 650)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route205South",
+            "tiles": [
+              [
+                20,
+                74
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_07",
+        "action": "train",
+        "why": "walk to (212, 650)",
+        "args": {
+          "level": 17
+        }
+      },
+      {
+        "id": "to_route_205_south_08",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                22,
+                77
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_09",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route205South",
+            "tiles": [
+              [
+                24,
+                84
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_10",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                26,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_11",
+        "action": "route",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_12",
+        "action": "heal",
+        "why": "go to FLOAROMA_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                16,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_floaroma_town_13",
+        "action": "route",
+        "why": "go to ROUTE_205_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                19,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_14",
+        "action": "route",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205South",
+            "tiles": [
+              [
+                0,
+                84
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_15",
+        "action": "route",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route205South",
+            "tiles": [
+              [
+                24,
+                84
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_16",
+        "action": "route",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route205South",
+            "tiles": [
+              [
+                16,
+                74
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_17",
+        "action": "route",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route205South",
+            "tiles": [
+              [
+                17,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_18",
+        "action": "route",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route205South",
+            "tiles": [
+              [
+                12,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_south_19",
+        "action": "route",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route205South",
+            "tiles": [
+              [
+                14,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_forest_20",
+        "action": "step",
+        "why": "go to ETERNA_FOREST",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                28,
+                86
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_21",
+        "action": "route",
+        "why": "start scene 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                28,
+                85
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_22",
+        "action": "scene",
+        "why": "start scene 1"
+      },
+      {
+        "id": "to_eterna_forest_23",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                36,
+                70
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_forest_24",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                38,
+                64
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_forest_25",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                50,
+                66
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_forest_26",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                55,
+                75
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_forest_27",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                66,
+                62
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_forest_28",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                82,
+                58
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_forest_29",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                78,
+                46
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_30",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                82,
+                37
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_31",
+        "action": "scene",
+        "why": "warp 3"
+      },
+      {
+        "id": "to_eterna_forest_32",
+        "action": "route",
+        "why": "warp 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaForest",
+            "tiles": [
+              [
+                85,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_205_north_33",
+        "action": "step",
+        "why": "warp 3",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route205North",
+            "tiles": [
+              [
+                3,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_205_north_34",
+        "action": "route",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route205North",
+            "tiles": [
+              [
+                15,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_35",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                10,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_36",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_37",
+        "action": "heal",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Floaroma Town"
+  }
+}

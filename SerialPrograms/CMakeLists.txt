@@ -260,6 +260,20 @@ pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/Pilo
 # The start of the story of Sword and Shield, one file per checkpoint.
 pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonSwSh/Programs/AutoStory/StoryData
     VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.h PokemonAutomation::NintendoSwitch::PokemonSwSh swsh_autostory_checkpoint_json)
+# The story of Brilliant Diamond and Shining Pearl: one file per checkpoint, the maps
+# its routes are planned on, and who and what stands on them at each walk from 02.01 on
+# (Tools/SinnohStoryGen writes them). The two folders after them are only for the tests of
+# the route planner.
+pa_embed_text_files(SerialProgramsLib Source/PokemonBDSP/Programs/AutoStory/StoryData
+    PokemonBDSP/Programs/AutoStory/PokemonBDSP_AutoStoryFiles.h PokemonAutomation::NintendoSwitch::PokemonBDSP bdsp_checkpoint_json)
+pa_embed_text_files(SerialProgramsLib Source/PokemonBDSP/Programs/AutoStory/MapData
+    PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMaps.h PokemonAutomation::NintendoSwitch::PokemonBDSP bdsp_map_json)
+pa_embed_text_files(SerialProgramsLib Source/PokemonBDSP/Programs/AutoStory/SinnohIndex
+    PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySinnoh.h PokemonAutomation::NintendoSwitch::PokemonBDSP bdsp_sinnoh_index_json)
+pa_embed_text_files(SerialProgramsLib Source/Pokemon/Navigation/Grid/Maps/TestMaps
+    Pokemon/Navigation/Grid/Maps/Pokemon_NavigationTestMaps.h PokemonAutomation::Pokemon navigation_test_map_json)
+pa_embed_text_files(SerialProgramsLib Source/Pokemon/Navigation/Grid/Planning/GateTestMaps
+    Pokemon/Navigation/Grid/Planning/Pokemon_NavigationGateTestMaps.h PokemonAutomation::Pokemon navigation_gate_test_map_json)
 
 # AIPlaysAll: mGBA's Game Boy and Game Boy Advance cores (libmgba, MPL 2.0), built into the
 # program for the built-in mGBA. Downloaded at its release tag; see cmake/Mgba.cmake.

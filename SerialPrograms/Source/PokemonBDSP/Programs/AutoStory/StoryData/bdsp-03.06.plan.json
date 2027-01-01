@@ -1,0 +1,1411 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "03.06",
+    "title": "Veilstone Gym: Maylene",
+    "start": {
+      "facing": "south",
+      "map": "VeilstoneCity",
+      "tiles": [
+        [
+          45,
+          36
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_veilstone_city_01",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_1f_02",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                10,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_03",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                13,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_2f_04",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_2F",
+        "args": {
+          "direction": "west",
+          "back": [
+            "west",
+            "east"
+          ],
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                7,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_2f_05",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                13,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_3f_06",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_3F",
+        "args": {
+          "direction": "west",
+          "back": [
+            "west",
+            "east"
+          ],
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneStore3F",
+            "tiles": [
+              [
+                7,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_3f_07",
+        "action": "route",
+        "why": "talk to object 4",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneStore3F",
+            "tiles": [
+              [
+                3,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_08",
+        "action": "buy",
+        "why": "talk to object 4",
+        "args": {
+          "items": [
+            {
+              "item": "tm35",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_veilstone_store_3f_09",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneStore3F",
+            "tiles": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_2f_10",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_2F",
+        "args": {
+          "direction": "east",
+          "back": [
+            "east",
+            "west"
+          ],
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                12,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_2f_11",
+        "action": "route",
+        "why": "talk to object 4",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                4,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_12",
+        "action": "buy",
+        "why": "talk to object 4",
+        "args": {
+          "items": [
+            {
+              "item": "x-defense",
+              "quantity": 2
+            },
+            {
+              "item": "x-sp-atk",
+              "quantity": 2
+            },
+            {
+              "item": "x-speed",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_veilstone_store_2f_13",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_1f_14",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "direction": "east",
+          "back": [
+            "east",
+            "west"
+          ],
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                12,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_15",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_16",
+        "action": "buy",
+        "why": "talk to object 5",
+        "args": {
+          "items": [
+            {
+              "item": "super-potion",
+              "quantity": 10
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_17",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                10,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_18",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_19",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_20",
+        "action": "heal",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_21",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                30,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_22",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                18,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_23",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                7,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_215_gate_to_veilstone_city_24",
+        "action": "step",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route215GateToVeilstoneCity",
+            "tiles": [
+              [
+                10,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_gate_to_veilstone_city_25",
+        "action": "route",
+        "why": "go to ROUTE_215",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route215GateToVeilstoneCity",
+            "tiles": [
+              [
+                2,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_215_26",
+        "action": "step",
+        "why": "go to ROUTE_215",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route215",
+            "tiles": [
+              [
+                95,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_27",
+        "action": "route",
+        "why": "walk to (658, 585)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route215",
+            "tiles": [
+              [
+                70,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_28",
+        "action": "route",
+        "why": "walk to (658, 585)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                82,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_29",
+        "action": "train",
+        "why": "walk to (658, 585)",
+        "args": {
+          "level": 32
+        }
+      },
+      {
+        "id": "to_route_215_30",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                70,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_31",
+        "action": "route",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215",
+            "tiles": [
+              [
+                94,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_215_gate_to_veilstone_city_32",
+        "action": "step",
+        "why": "go to ROUTE_215_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route215GateToVeilstoneCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_215_gate_to_veilstone_city_33",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route215GateToVeilstoneCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_34",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                6,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_35",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                18,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_36",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                38,
+                41
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_37",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_38",
+        "action": "heal",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_39",
+        "action": "route",
+        "why": "start scene 16",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                30,
+                51
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_40",
+        "action": "route",
+        "why": "start scene 16",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                22,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_41",
+        "action": "route",
+        "why": "start scene 16",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                12,
+                40
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_42",
+        "action": "scene",
+        "why": "start scene 16",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                12,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_43",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_GYM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                12,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_gym_44",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY_GYM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                12,
+                25
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_45",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                18,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_46",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                19,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_47",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                18,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_48",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                19,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_49",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                11,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_50",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                10,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_51",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                9,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_52",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                8,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_53",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                15,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_54",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                16,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_55",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                15,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_56",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                16,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_57",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                22,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_58",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                21,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_59",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                21,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_60",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                20,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_61",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                16,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_62",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                15,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_63",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                12,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_64",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                11,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_65",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                9,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_66",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                8,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_67",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                2,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_68",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_69",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                2,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_70",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                3,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_71",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                8,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_72",
+        "action": "push",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                9,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_gym_73",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                12,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_maylene_0_74",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_317_75",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:317"
+        }
+      },
+      {
+        "id": "scene_76",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_veilstone_city_gym_77",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCityGym",
+            "tiles": [
+              [
+                12,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_78",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                12,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_79",
+        "action": "scene",
+        "why": "go to VEILSTONE_CITY"
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Veilstone City"
+  }
+}

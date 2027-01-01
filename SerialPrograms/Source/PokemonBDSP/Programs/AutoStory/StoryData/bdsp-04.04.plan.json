@@ -1,0 +1,523 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "04.04",
+    "title": "After the Grunt to Valor Lakefront: the Secret Medicine",
+    "start": {
+      "facing": "south",
+      "map": "PastoriaCity",
+      "tiles": [
+        [
+          24,
+          16
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_pastoria_city_01",
+        "action": "route",
+        "why": "talk to object 21",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                37,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_21_02",
+        "action": "talk",
+        "why": "talk to object 21"
+      },
+      {
+        "id": "scene_03",
+        "action": "scene",
+        "why": "talk to object 21"
+      },
+      {
+        "id": "to_pastoria_city_04",
+        "action": "route",
+        "why": "talk to object 21",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                60,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_21_05",
+        "action": "talk",
+        "why": "talk to object 21"
+      },
+      {
+        "id": "fight_475_06",
+        "action": "battle",
+        "why": "talk to object 21",
+        "args": {
+          "foe": "trainer:475"
+        }
+      },
+      {
+        "id": "to_pastoria_city_07",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                62,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_gate_to_pastoria_city_08",
+        "action": "step",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route213GateToPastoriaCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_gate_to_pastoria_city_09",
+        "action": "route",
+        "why": "go to ROUTE_213",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213GateToPastoriaCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_10",
+        "action": "step",
+        "why": "go to ROUTE_213",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                6,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_11",
+        "action": "route",
+        "why": "talk to object 30",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_12",
+        "action": "route",
+        "why": "talk to object 30",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                30,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_13",
+        "action": "route",
+        "why": "talk to object 30",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                38,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_14",
+        "action": "route",
+        "why": "talk to object 30",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                43,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_30_15",
+        "action": "talk",
+        "why": "talk to object 30"
+      },
+      {
+        "id": "scene_16",
+        "action": "scene",
+        "why": "talk to object 30"
+      },
+      {
+        "id": "to_route_213_17",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                60,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_18",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route213",
+            "tiles": [
+              [
+                66,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_grand_lake_route_213_lobby_19",
+        "action": "step",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "GrandLakeRoute213Lobby",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_grand_lake_route_213_lobby_20",
+        "action": "route",
+        "why": "warp 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "GrandLakeRoute213Lobby",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_21",
+        "action": "step",
+        "why": "warp 0",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "Route213",
+            "tiles": [
+              [
+                66,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_22",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                34,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_23",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                46,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_5_24",
+        "action": "talk",
+        "why": "talk to object 5"
+      },
+      {
+        "id": "scene_25",
+        "action": "scene",
+        "why": "talk to object 5",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                46,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_26",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                50,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_5_27",
+        "action": "talk",
+        "why": "talk to object 5"
+      },
+      {
+        "id": "fight_847_28",
+        "action": "battle",
+        "why": "talk to object 5",
+        "args": {
+          "foe": "trainer:847",
+          "pose_after": {
+            "facing": "north",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                50,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_29",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                50,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_cynthia_0_30",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "scene_31",
+        "action": "scene",
+        "why": "talk to object 0",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "north",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                50,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "fly_to_solaceon_town_32",
+        "action": "fly",
+        "why": "fly to SOLACEON_TOWN",
+        "args": {
+          "to": "SolaceonTown",
+          "pose_after": {
+            "facing": "south",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_33",
+        "action": "route",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_34",
+        "action": "heal",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Pastoria City"
+  }
+}

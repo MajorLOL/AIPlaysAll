@@ -1,0 +1,302 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "04.01",
+    "title": "The warehouse of Veilstone City with Dawn: Fly",
+    "start": {
+      "facing": "south",
+      "map": "VeilstoneCity",
+      "tiles": [
+        [
+          12,
+          36
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_veilstone_city_01",
+        "action": "route",
+        "why": "talk to object 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                22,
+                56
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_02",
+        "action": "route",
+        "why": "talk to object 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                24,
+                51
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_03",
+        "action": "route",
+        "why": "talk to object 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                30,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_04",
+        "action": "route",
+        "why": "talk to object 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                23,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_var_0_6_05",
+        "action": "talk",
+        "why": "talk to object 6"
+      },
+      {
+        "id": "choose_06",
+        "action": "choose",
+        "why": "talk to object 6",
+        "args": {
+          "index": 0
+        }
+      },
+      {
+        "id": "fight_848_849_07",
+        "action": "battle",
+        "why": "talk to object 6",
+        "args": {
+          "foe": "trainer:848+849",
+          "variant": "doubles",
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                24,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_08",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_galactic_warehouse_09",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_galactic_warehouse_10",
+        "action": "route",
+        "why": "item 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                12,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_pokeball_2_11",
+        "action": "talk",
+        "why": "item 2"
+      },
+      {
+        "id": "scene_12",
+        "action": "scene",
+        "why": "item 2"
+      },
+      {
+        "id": "to_veilstone_city_galactic_warehouse_13",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                8,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_14",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_15",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                22,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_16",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                38,
+                41
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_17",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_18",
+        "action": "heal",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Veilstone City"
+  }
+}

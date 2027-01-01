@@ -93,8 +93,8 @@ std::vector<ConsoleTraits> make_traits(){
     {
         //  The 3DS: the presses go as UDP packets to InputRedirection, sent
         //  again every 50 ms (one that is lost must not end a press too
-        //  soon), and the picture comes back as JPEGs of NTR-HR, a frame or
-        //  more behind.
+        //  soon), and the picture comes back as JPEGs, a frame or more
+        //  behind.
         InputTiming timing;
         timing.press_ms = 170;
         timing.direction_ms = 130;
@@ -103,7 +103,7 @@ std::vector<ConsoleTraits> make_traits(){
         timing.video_delay_ms = 150;
         add(
             "3ds", timing, {},
-            "Presses over Wi-Fi with InputRedirection and the picture as a stream of NTR-HR: longer presses, and "
+            "Presses over Wi-Fi with InputRedirection and the picture as a stream: longer presses, and "
             "the picture is looked at later."
         );
     }

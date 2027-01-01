@@ -1,0 +1,76 @@
+BDSP AutoStory: the route bench. Each ROUTE step of the story table, its
+plan scored by Pokemon::score_route() as RouteWalker walks it (wall legs
+held, at a run after 00.03; open legs tapped), then the user's routes for
+three of them (TARGET). Written by the test "Route bench: no route scores
+worse than Data/route_bench.golden.txt"; rerun it with PA_UPDATE_ROUTE_BENCH=1
+to rewrite this file. A route is worse when its verdict leaves PASS, its
+expected or worst time grows or one of its human ratios grows past 1.00; a
+route that did not pass is better once it passes. No story route may STRAND.
+columns: case | expected ms (interruptions by chance) | worst ms (slowest start and
+the costliest single interruption) | nominal ms (slowest start, none) | stops (wall
+re-localizations) | recoveries (places an interruption may happen) | replans (of those,
+the ones the plan cannot absorb) | slower than human (expected / human ms) | riskier
+than human ((recoveries + 1) / (human's + 1)) | more backtracking than human ((replans +
+tiles walked back + 1) / (human's + 1); a planned stop at a wall is not backtracking) |
+the human's ms (the user's route, a recorded run, or the stand-in: the shortest safe
+walk run with no stops) | verdict (why). A ratio above 1.5 is flagged "!".
+
+00.01 below_the_flute | 4090 | 4090 | 4090 | 1 | 0 | 0 | 5.84! | 1.00 | 1.00 | 700 ms (stand-in) | PASS
+00.01 above_the_door | 7230 | 7230 | 7230 | 1 | 0 | 0 | 4.66! | 1.00 | 1.00 | 1550 ms (stand-in) | PASS
+00.01 short_of_barrys_door | 11950 | 11950 | 11950 | 1 | 0 | 0 | 4.35! | 1.00 | 1.00 | 2750 ms (stand-in) | PASS
+00.01 above_barrys_door | 7230 | 7230 | 7230 | 1 | 0 | 0 | 4.66! | 1.00 | 1.00 | 1550 ms (stand-in) | PASS
+00.02 to_the_lake_entrance | 900 | 900 | 900 | 0 | 0 | 0 | 2.25! | 1.00 | 1.00 | 400 ms (stand-in) | PASS
+00.03 into_rowans_scene | 3030 | 3030 | 3030 | 1 | 0 | 0 | 2.33! | 1.00 | 1.00 | 1300 ms (stand-in) | PASS
+00.03 into_dawns_scene | 61510 | 46690 | 34340 | 4 | 22 | 0 | 5.37! | 1.15 | 56.00! | 11450 ms (stand-in) | PASS
+00.04 onto_the_path | 4050 | 4050 | 4050 | 2 | 0 | 0 | 5.79! | 1.00 | 1.00 | 700 ms (stand-in) | PASS
+00.04 to_ledge_column | 3850 | 3850 | 3850 | 1 | 0 | 0 | 3.21! | 1.00 | 1.00 | 1200 ms (stand-in) | PASS
+00.04 over_the_ledge | 6500 | 6500 | 6500 | 0 | 0 | 0 | 4.06! | 1.00 | 1.00 | 1600 ms (stand-in) | PASS
+00.04 along_route_201_road | 23050 | 23050 | 23050 | 2 | 0 | 0 | 1.89! | 1.00 | 1.00 | 12200 ms (user's route) | PASS
+00.04 into_twinleaf | 10200 | 10200 | 10200 | 1 | 0 | 0 | 1.00 | 1.00 | 1.00 | 10200 ms (user's route) | PASS
+00.04 to_moms_doorstep | 4100 | 4100 | 4100 | 0 | 0 | 0 | 5.47! | 1.00 | 1.00 | 750 ms (stand-in) | PASS
+00.04 beside_mom | 1700 | 1700 | 1700 | 0 | 0 | 0 | 3.09! | 1.00 | 1.00 | 550 ms (stand-in) | PASS
+00.04 into_moms_call | 2550 | 2550 | 2550 | 1 | 0 | 0 | 1.00 | 1.00 | 1.00 | 2550 ms (user's route) | PASS
+00.04 short_of_the_catch_tutorial | 84001 | 81950 | 49900 | 6 | 19 | 7 | 4.73! | 1.00 | 57.00! | 17750 ms (stand-in) | PASS
+00.04b to_catch_grass | 11689 | 38550 | 6300 | 2 | 34 | 1 | 17.98! | 17.50! | 2.00! | 650 ms (stand-in) | PASS
+00.04b into_sandgem | 9520 | 19400 | 7050 | 3 | 12 | 0 | 2.93! | 4.33! | 1.00 | 3250 ms (stand-in) | PASS
+00.04d north_to_jubilife | 73575 | 42700 | 30350 | 8 | 35 | 0 | 7.21! | 1.24 | 80.00! | 10200 ms (stand-in) | PASS
+00.05 to_the_center | 9900 | 9900 | 9900 | 3 | 0 | 0 | 2.61! | 1.00 | 1.00 | 3800 ms (stand-in) | PASS
+00.05 to_the_school | 9700 | 9700 | 9700 | 0 | 0 | 0 | 6.69! | 1.00 | 1.00 | 1450 ms (stand-in) | PASS
+00.05b below_the_presidents_trigger | 4900 | 4900 | 4900 | 0 | 0 | 0 | 5.76! | 1.00 | 1.00 | 850 ms (stand-in) | PASS
+00.05b past_the_president | 1700 | 1700 | 1700 | 0 | 0 | 0 | 3.78! | 1.00 | 1.00 | 450 ms (stand-in) | PASS
+00.05b below_the_mart_clown | 8663 | 10800 | 7950 | 1 | 1 | 0 | 4.68! | 2.00! | 1.00 | 1850 ms (stand-in) | PASS
+00.05b below_the_tv_clown | 21463 | 23600 | 20750 | 1 | 1 | 0 | 4.57! | 2.00! | 5.00! | 4700 ms (stand-in) | PASS
+00.05b below_the_company_clown | 21900 | 21900 | 21900 | 0 | 0 | 0 | 6.74! | 1.00 | 3.00! | 3250 ms (stand-in) | PASS
+00.05c to_main_boulevard | 2500 | 2500 | 2500 | 0 | 0 | 0 | 3.57! | 1.00 | 1.00 | 700 ms (stand-in) | PASS
+00.05c along_main_boulevard | 24100 | 24100 | 24100 | 0 | 0 | 0 | 7.42! | 1.00 | 1.00 | 3250 ms (stand-in) | PASS
+00.05c beside_the_president | 10500 | 10500 | 10500 | 0 | 0 | 0 | 4.77! | 1.00 | 1.00 | 2200 ms (stand-in) | PASS
+00.05c below_the_route_203_street | 17800 | 17800 | 17800 | 0 | 0 | 0 | 5.93! | 1.00 | 1.00 | 3000 ms (stand-in) | PASS
+01.01 west_of_barrys_trigger | 7300 | 7300 | 7300 | 0 | 0 | 0 | 6.35! | 1.00 | 1.00 | 1150 ms (stand-in) | PASS
+01.02 south_to_the_cliff | 1800 | 1800 | 1800 | 1 | 0 | 0 | 2.57! | 1.00 | 1.00 | 700 ms (stand-in) | PASS
+01.02 by_the_gate | 24815 | 26050 | 13700 | 2 | 9 | 0 | 3.60! | 1.00 | 1.00 | 6900 ms (stand-in) | PASS
+01.02 west_of_the_hikers_trigger | 3950 | 3950 | 3950 | 2 | 0 | 0 | 8.78! | 1.00 | 2.00! | 450 ms (stand-in) | PASS
+01.02 past_curtis | 10500 | 10500 | 10500 | 0 | 0 | 0 | 6.77! | 1.00 | 1.00 | 1550 ms (stand-in) | PASS
+01.02 by_the_east_mouth | 4900 | 4900 | 4900 | 0 | 0 | 0 | 5.76! | 1.00 | 1.00 | 850 ms (stand-in) | PASS
+01.02 west_of_the_welcome | 8550 | 8550 | 8550 | 2 | 0 | 0 | 9.00! | 1.00 | 4.00! | 950 ms (stand-in) | PASS
+01.02b below_the_centers_door | 6663 | 8800 | 5950 | 2 | 1 | 0 | 2.38! | 2.00! | 2.00! | 2800 ms (stand-in) | PASS
+01.03 above_the_mine | 16350 | 16350 | 16350 | 3 | 0 | 0 | 2.75! | 1.00 | 5.00! | 5950 ms (stand-in) | PASS
+01.05 east_of_barrys_trigger | 26050 | 26050 | 26050 | 3 | 0 | 0 | 7.44! | 1.00 | 14.00! | 3500 ms (stand-in) | PASS
+01.05 through_the_gate | 12050 | 12050 | 12050 | 5 | 0 | 0 | 4.92! | 1.00 | 27.00! | 2450 ms (stand-in) | PASS
+01.06 up_jubilifes_road | 87286 | 119950 | 58350 | 3 | 10 | 4 | 7.66! | 2.20! | 20.00! | 11400 ms (stand-in) | PASS
+01.06 below_rowans_trigger | 1950 | 1950 | 1950 | 1 | 0 | 0 | 2.29! | 1.00 | 1.00 | 850 ms (stand-in) | PASS
+01.08 west_to_the_wall | 1650 | 1650 | 1650 | 1 | 0 | 0 | 3.00! | 1.00 | 1.00 | 550 ms (stand-in) | PASS
+01.08 below_the_ravaged_path | 27098 | 25150 | 12800 | 3 | 12 | 0 | 4.52! | 1.30 | 4.00! | 6000 ms (stand-in) | PASS
+01.09 west_of_the_rock | 7050 | 7050 | 7050 | 1 | 0 | 0 | 4.70! | 1.00 | 1.00 | 1500 ms (stand-in) | PASS
+01.09 above_the_way_out | 4550 | 4550 | 4550 | 2 | 0 | 0 | 4.14! | 1.00 | 2.00! | 1100 ms (stand-in) | PASS
+01.10 line_1 | 900 | 900 | 900 | 0 | 0 | 0 | 2.25! | 1.00 | 1.00 | 400 ms (stand-in) | PASS
+01.10 line_2 | 3250 | 3250 | 3250 | 1 | 0 | 0 | 2.83! | 1.00 | 1.00 | 1150 ms (stand-in) | PASS
+01.10 line_3 | 4100 | 4100 | 4100 | 0 | 0 | 0 | 4.10! | 1.00 | 1.00 | 1000 ms (stand-in) | PASS
+01.10 line_4 | 4050 | 4050 | 4050 | 1 | 0 | 0 | 3.86! | 1.00 | 1.00 | 1050 ms (stand-in) | PASS
+01.10 line_5 | 15110 | 20050 | 7700 | 1 | 6 | 0 | 7.75! | 1.17 | 1.00 | 1950 ms (stand-in) | PASS
+01.10 line_6 | 3150 | 3150 | 3150 | 1 | 0 | 0 | 3.00! | 1.00 | 1.00 | 1050 ms (stand-in) | PASS
+TARGET 00.04 along_route_201_road | 12200 | 12200 | 12200 | 2 | 0 | 0 | 1.00 | 1.00 | 1.00 | 12200 ms (user's route) | PASS
+TARGET 00.04 into_twinleaf | 10200 | 10200 | 10200 | 1 | 0 | 0 | 1.00 | 1.00 | 1.00 | 10200 ms (user's route) | PASS
+TARGET 00.04 into_moms_call | 2550 | 2550 | 2550 | 1 | 0 | 0 | 1.00 | 1.00 | 1.00 | 2550 ms (user's route) | PASS
+00.04 into_twinleaf after run 4's block, planned from the counted tile | 11250 | 11250 | 11250 | 1 | 0 | 0 | 5.00! | 1.00 | 2.00! | 2250 ms (stand-in) | FAIL (may end on (47, 85), off the goal)
+00.04 into_twinleaf after run 4's block | 10750 | 10750 | 10750 | 3 | 0 | 0 | 4.78! | 1.00 | 2.00! | 2250 ms (stand-in) | PASS
+00.04d north_to_jubilife, planned with the route's own costs (taps in the grass) | 84645 | 66250 | 33200 | 6 | 35 | 5 | 8.30! | 1.24 | 85.00! | 10200 ms (stand-in) | PASS

@@ -2220,6 +2220,21 @@ Not counted in the table above.
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/STREAMING.md`
 
+## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
+
+- A `SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/` (the program, its checkpoints in `StoryData/`, its maps in `MapData/`, its simulation in `Simulation/`, with their tests)
+- A `SerialPrograms/Source/Pokemon/Navigation/` (walks on a map of tiles, with their tests)
+- A new files in `SerialPrograms/Source/Pokemon/AutoStory/` (what this story shares with the others)
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_HomeScreenObserver.*`, `NintendoSwitch_HomeTileReader.*`, `SerialPrograms/Source/NintendoSwitch/Programs/MenuCursor/`
+- A `SerialPrograms/Source/Pokemon/Options/Pokemon_GameLanguages.*`, `SerialPrograms/Source/PokemonBDSP/Inference/PokemonBDSP_NameListDetector.*`, `PokemonBDSP_TransitionWatchers.*`, `SerialPrograms/Source/PokemonBDSP/Options/PokemonBDSP_PlayerModelOption.*`
+- A `SerialPrograms/Tools/SinnohStoryGen/` (the generator of the story from 02.01 on, its maps and its guide)
+- A `docs/BDSP-AUTOSTORY.md`, `docs/images/bdsp-autostory/`, `.github/workflows/sinnoh-storygen.yml`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-auto-story.json`
+- M `SerialPrograms/Source/PokemonBDSP/Inference/PokemonBDSP_MenuDetector.cpp`, `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp`, `NintendoSwitch_SystemKeyboardDetector.h`, `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStory_Tests.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp`
+- M `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/aiplaysall-windows.yml`, `.github/workflows/aiplaysall-linux-mac.yml`
+
 ## The window with the cross (29 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
@@ -2254,3 +2269,11 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`, `ClaudePlays_Consoles.h`, `ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `ClaudePlays_Calibrate.cpp`, `ClaudePlays_KnownGames.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/consoles-by-maker.json`, M `*.json`, `3ds-pokemon.json` and `3ds-usum-rng.json` there
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
+
+## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp`, `AIPlaysAll_3DSHzMod.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_3DSPokemonAdapter.h`, `AIPlaysAll_3DSPokemonHunt.cpp`, `AIPlaysAll_3DSPokemonHunt.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_NetConsoles.cpp`, `AIPlaysAll_Setup.cpp`, `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`

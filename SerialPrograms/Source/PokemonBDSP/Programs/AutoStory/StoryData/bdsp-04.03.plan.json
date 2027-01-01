@@ -1,0 +1,350 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "04.03",
+    "title": "Pastoria Gym: Wake",
+    "start": {
+      "facing": "south",
+      "map": "PastoriaCity",
+      "tiles": [
+        [
+          24,
+          16
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_pastoria_city_01",
+        "action": "route",
+        "why": "go to PASTORIA_CITY_GYM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                13,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pastoria_city_gym_02",
+        "action": "step",
+        "why": "go to PASTORIA_CITY_GYM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                13,
+                42
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_03",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                3,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_04",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                3,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_05",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                7,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_06",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                13,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_07",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                16,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_08",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                17,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_09",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_10",
+        "action": "slide",
+        "why": "talk to object 0",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                3,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_11",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                12,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_crasher_wake_0_12",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_316_13",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:316"
+        }
+      },
+      {
+        "id": "scene_14",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_pastoria_city_gym_15",
+        "action": "route",
+        "why": "go to PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                1,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_16",
+        "action": "route",
+        "why": "go to PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                1,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_gym_17",
+        "action": "route",
+        "why": "go to PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "PastoriaCityGym",
+            "tiles": [
+              [
+                13,
+                41
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pastoria_city_18",
+        "action": "step",
+        "why": "go to PASTORIA_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                13,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_19",
+        "action": "route",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_20",
+        "action": "heal",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Pastoria City"
+  }
+}

@@ -1,0 +1,754 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "03.01",
+    "title": "Team Galactic's building in Eterna City: Commander Jupiter",
+    "start": {
+      "facing": "south",
+      "map": "EternaCity",
+      "tiles": [
+        [
+          17,
+          19
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_eterna_city_01",
+        "action": "route",
+        "why": "go to ETERNA_CITY_MART",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                21,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_city_mart_02",
+        "action": "step",
+        "why": "go to ETERNA_CITY_MART",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "EternaCityMart",
+            "tiles": [
+              [
+                3,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_mart_03",
+        "action": "route",
+        "why": "talk to object 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCityMart",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 2",
+        "args": {
+          "items": [
+            {
+              "item": "super-potion",
+              "quantity": 8
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_eterna_city_mart_05",
+        "action": "route",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "EternaCityMart",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_city_06",
+        "action": "step",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                21,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_07",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_08",
+        "action": "heal",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_09",
+        "action": "route",
+        "why": "go to ROUTE_211_WEST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                27,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_10",
+        "action": "route",
+        "why": "go to ROUTE_211_WEST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                31,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_11",
+        "action": "route",
+        "why": "go to ROUTE_211_WEST",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                61,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_211_west_12",
+        "action": "route",
+        "why": "walk to (358, 535)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route211West",
+            "tiles": [
+              [
+                6,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_13",
+        "action": "train",
+        "why": "walk to (358, 535)",
+        "args": {
+          "level": 23
+        }
+      },
+      {
+        "id": "to_eterna_city_14",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                46,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_15",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                27,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_16",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_17",
+        "action": "heal",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_18",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                16,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "cut_19",
+        "action": "field_move",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_1F",
+        "args": {
+          "move": "cut",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                16,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_20",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_1f_21",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "TeamGalacticEternaBuilding1F",
+            "tiles": [
+              [
+                11,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_1f_22",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding1F",
+            "tiles": [
+              [
+                16,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_2f_23",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_2F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding2F",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_2f_24",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding2F",
+            "tiles": [
+              [
+                16,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_3f_25",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_3F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding3F",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_3f_26",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_4F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding3F",
+            "tiles": [
+              [
+                16,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_4f_27",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_4F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding4F",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_4f_28",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding4F",
+            "tiles": [
+              [
+                10,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_jupiter_0_29",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_406_30",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:406",
+          "pose_after": {
+            "facing": "west",
+            "map": "TeamGalacticEternaBuilding4F",
+            "tiles": [
+              [
+                10,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_4f_31",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding4F",
+            "tiles": [
+              [
+                7,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_3f_32",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_3F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding3F",
+            "tiles": [
+              [
+                15,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_3f_33",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding3F",
+            "tiles": [
+              [
+                7,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_2f_34",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_2F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding2F",
+            "tiles": [
+              [
+                15,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_2f_35",
+        "action": "route",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding2F",
+            "tiles": [
+              [
+                7,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_team_galactic_eterna_building_1f_36",
+        "action": "step",
+        "why": "go to TEAM_GALACTIC_ETERNA_BUILDING_1F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "TeamGalacticEternaBuilding1F",
+            "tiles": [
+              [
+                15,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_team_galactic_eterna_building_1f_37",
+        "action": "route",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "TeamGalacticEternaBuilding1F",
+            "tiles": [
+              [
+                11,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_eterna_city_38",
+        "action": "step",
+        "why": "go to ETERNA_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_39",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                16,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "cut_40",
+        "action": "field_move",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "move": "cut",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                16,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_eterna_city_41",
+        "action": "route",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_42",
+        "action": "heal",
+        "why": "go to ETERNA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "EternaCity",
+            "tiles": [
+              [
+                17,
+                19
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Eterna City"
+  }
+}

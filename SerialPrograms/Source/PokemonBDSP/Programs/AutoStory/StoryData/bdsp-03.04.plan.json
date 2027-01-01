@@ -1,0 +1,833 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "03.04",
+    "title": "Route 209 and the Lost Tower: Strength",
+    "start": {
+      "facing": "south",
+      "map": "HearthomeCity",
+      "tiles": [
+        [
+          17,
+          26
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_hearthome_city_01",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_MART",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                29,
+                39
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_mart_02",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY_MART",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "HearthomeCityMart",
+            "tiles": [
+              [
+                3,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_mart_03",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCityMart",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 0",
+        "args": {
+          "items": [
+            {
+              "item": "super-potion",
+              "quantity": 8
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_hearthome_city_mart_05",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCityMart",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_06",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                29,
+                39
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_07",
+        "action": "route",
+        "why": "go to ROUTE_209_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                29,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_08",
+        "action": "route",
+        "why": "go to ROUTE_209_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                37,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_09",
+        "action": "route",
+        "why": "go to ROUTE_209_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                56,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_gate_to_hearthome_city_10",
+        "action": "step",
+        "why": "go to ROUTE_209_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route209GateToHearthomeCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_gate_to_hearthome_city_11",
+        "action": "route",
+        "why": "go to ROUTE_209",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209GateToHearthomeCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_12",
+        "action": "step",
+        "why": "go to ROUTE_209",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route209",
+            "tiles": [
+              [
+                0,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_13",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route209",
+            "tiles": [
+              [
+                15,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_14",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209",
+            "tiles": [
+              [
+                37,
+                43
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_15",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route209",
+            "tiles": [
+              [
+                47,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_16",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route209",
+            "tiles": [
+              [
+                56,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_1f_17",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "Route209LostTower1F",
+            "tiles": [
+              [
+                7,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_1f_18",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209LostTower1F",
+            "tiles": [
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_2f_19",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_2F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route209LostTower2F",
+            "tiles": [
+              [
+                11,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_2f_20",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209LostTower2F",
+            "tiles": [
+              [
+                1,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_2f_21",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209LostTower2F",
+            "tiles": [
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_3f_22",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_3F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route209LostTower3F",
+            "tiles": [
+              [
+                11,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_3f_23",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_4F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route209LostTower3F",
+            "tiles": [
+              [
+                1,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_3f_24",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_4F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209LostTower3F",
+            "tiles": [
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_4f_25",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_4F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route209LostTower4F",
+            "tiles": [
+              [
+                11,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_4f_26",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_5F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209LostTower4F",
+            "tiles": [
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_5f_27",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_5F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route209LostTower5F",
+            "tiles": [
+              [
+                11,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_5f_28",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route209LostTower5F",
+            "tiles": [
+              [
+                7,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_old_woman_0_29",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "scene_30",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_route_209_lost_tower_5f_31",
+        "action": "route",
+        "why": "talk to object 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route209LostTower5F",
+            "tiles": [
+              [
+                8,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_old_woman_1_32",
+        "action": "talk",
+        "why": "talk to object 1"
+      },
+      {
+        "id": "scene_33",
+        "action": "scene",
+        "why": "talk to object 1"
+      },
+      {
+        "id": "to_route_209_lost_tower_5f_34",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_4F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route209LostTower5F",
+            "tiles": [
+              [
+                12,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_4f_35",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_4F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route209LostTower4F",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_4f_36",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_3F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route209LostTower4F",
+            "tiles": [
+              [
+                12,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_3f_37",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_3F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route209LostTower3F",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_3f_38",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route209LostTower3F",
+            "tiles": [
+              [
+                11,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_3f_39",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route209LostTower3F",
+            "tiles": [
+              [
+                12,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_2f_40",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_2F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route209LostTower2F",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_2f_41",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route209LostTower2F",
+            "tiles": [
+              [
+                11,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_2f_42",
+        "action": "route",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route209LostTower2F",
+            "tiles": [
+              [
+                12,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_lost_tower_1f_43",
+        "action": "step",
+        "why": "go to ROUTE_209_LOST_TOWER_1F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route209LostTower1F",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_lost_tower_1f_44",
+        "action": "route",
+        "why": "go to ROUTE_209",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route209LostTower1F",
+            "tiles": [
+              [
+                7,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_209_45",
+        "action": "step",
+        "why": "go to ROUTE_209",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route209",
+            "tiles": [
+              [
+                56,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_209_46",
+        "action": "route",
+        "why": "go to SOLACEON_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route209",
+            "tiles": [
+              [
+                51,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_solaceon_town_47",
+        "action": "route",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_48",
+        "action": "heal",
+        "why": "go to SOLACEON_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "SolaceonTown",
+            "tiles": [
+              [
+                22,
+                17
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Hearthome City"
+  }
+}

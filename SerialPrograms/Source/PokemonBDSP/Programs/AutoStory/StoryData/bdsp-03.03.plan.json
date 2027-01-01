@@ -1,0 +1,643 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "03.03",
+    "title": "Mt. Coronet to Hearthome City: Barry",
+    "start": {
+      "facing": "north",
+      "map": "Route207",
+      "tiles": [
+        [
+          14,
+          4
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_route_207_01",
+        "action": "route",
+        "why": "go to MT_CORONET_1F_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route207",
+            "tiles": [
+              [
+                14,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_207_02",
+        "action": "route",
+        "why": "go to MT_CORONET_1F_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route207",
+            "tiles": [
+              [
+                44,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_207_03",
+        "action": "route",
+        "why": "go to MT_CORONET_1F_SOUTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route207",
+            "tiles": [
+              [
+                52,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_mt_coronet_1fsouth_04",
+        "action": "step",
+        "why": "go to MT_CORONET_1F_SOUTH",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "MtCoronet1FSouth",
+            "tiles": [
+              [
+                4,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_05",
+        "action": "route",
+        "why": "start scene 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "MtCoronet1FSouth",
+            "tiles": [
+              [
+                14,
+                23
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_06",
+        "action": "scene",
+        "why": "start scene 2",
+        "args": {
+          "pose_after": {
+            "facing": "west",
+            "map": "MtCoronet1FSouth",
+            "tiles": [
+              [
+                14,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_mt_coronet_1fsouth_07",
+        "action": "route",
+        "why": "go to ROUTE_208",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "MtCoronet1FSouth",
+            "tiles": [
+              [
+                27,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_mt_coronet_1fsouth_08",
+        "action": "route",
+        "why": "go to ROUTE_208",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "MtCoronet1FSouth",
+            "tiles": [
+              [
+                26,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_208_09",
+        "action": "step",
+        "why": "go to ROUTE_208",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route208",
+            "tiles": [
+              [
+                8,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_208_10",
+        "action": "route",
+        "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route208",
+            "tiles": [
+              [
+                25,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_208_11",
+        "action": "route",
+        "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route208",
+            "tiles": [
+              [
+                43,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_208_12",
+        "action": "route",
+        "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route208",
+            "tiles": [
+              [
+                62,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_208_gate_to_hearthome_city_13",
+        "action": "step",
+        "why": "go to ROUTE_208_GATE_TO_HEARTHOME_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "Route208GateToHearthomeCity",
+            "tiles": [
+              [
+                1,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_208_gate_to_hearthome_city_14",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route208GateToHearthomeCity",
+            "tiles": [
+              [
+                9,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_15",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                6,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_16",
+        "action": "route",
+        "why": "start scene 23",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                13,
+                54
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_17",
+        "action": "scene",
+        "why": "start scene 23"
+      },
+      {
+        "id": "to_hearthome_city_18",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                36,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_19",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                36,
+                46
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_20",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_21",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_22",
+        "action": "heal",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_23",
+        "action": "route",
+        "why": "talk to object 35",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                30,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_fantina_35_24",
+        "action": "talk",
+        "why": "talk to object 35"
+      },
+      {
+        "id": "scene_25",
+        "action": "scene",
+        "why": "talk to object 35"
+      },
+      {
+        "id": "to_hearthome_city_26",
+        "action": "route",
+        "why": "go to CONTEST_HALL_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                31,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_contest_hall_lobby_27",
+        "action": "step",
+        "why": "go to CONTEST_HALL_LOBBY",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "ContestHallLobby",
+            "tiles": [
+              [
+                16,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_28",
+        "action": "scene",
+        "why": "go to CONTEST_HALL_LOBBY",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "ContestHallLobby",
+            "tiles": [
+              [
+                16,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_contest_hall_lobby_29",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "ContestHallLobby",
+            "tiles": [
+              [
+                16,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_hearthome_city_30",
+        "action": "step",
+        "why": "go to HEARTHOME_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                31,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_31",
+        "action": "route",
+        "why": "start scene 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                21,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_32",
+        "action": "route",
+        "why": "start scene 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                21,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_33",
+        "action": "route",
+        "why": "start scene 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                37,
+                46
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "fight_472_34",
+        "action": "battle",
+        "why": "start scene 2",
+        "args": {
+          "foe": "trainer:472"
+        }
+      },
+      {
+        "id": "to_hearthome_city_35",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_hearthome_city_36",
+        "action": "route",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_37",
+        "action": "heal",
+        "why": "go to HEARTHOME_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "HearthomeCity",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Route 207"
+  }
+}
