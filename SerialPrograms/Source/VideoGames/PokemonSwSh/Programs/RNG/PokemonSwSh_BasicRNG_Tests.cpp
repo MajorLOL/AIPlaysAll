@@ -110,6 +110,75 @@ public:
 };
 
 
+//  A game that loses clicks, and a target of which "needed_advances" only knows how it looks.
+class Test_AdvanceToTarget : public UnitTest{
+public:
+    Test_AdvanceToTarget()
+        : UnitTest("PokemonSwSh::BasicRNG - lost clicks on the way to a target")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const size_t TRIALS = 20;
+        Xoroshiro128Plus seeds(0x0123456789abcdef, 0xfedcba9876543210);
+        //  One of "rarity" states is a target, and one of "lost" checked clicks is lost (0: none).
+        for (size_t rarity : {(size_t)10, (size_t)100, (size_t)1000, (size_t)4000}){
+            for (size_t lost : {(size_t)0, (size_t)200, (size_t)10, (size_t)3}){
+                for (size_t trial = 0; trial < TRIALS; trial++){
+                    Xoroshiro128Plus game(random_state(seeds));
+                    Xoroshiro128Plus rng = game;
+                    size_t unchecked = 0;
+                    bool last_checked = true;
+                    std::string error;
+                    const auto is_target = [&](Xoroshiro128PlusState state){
+                        return Xoroshiro128Plus(state).nextInt(rarity) == 0;
+                    };
+                    advance_to_target(
+                        rng,
+                        [&](Xoroshiro128PlusState state){
+                            Xoroshiro128Plus search(state);
+                            size_t advances = 0;
+                            while (!is_target(search.state)){
+                                search.next();
+                                advances++;
+                            }
+                            return advances;
+                        },
+                        [&](size_t advances, bool checked){
+                            last_checked = checked;
+                            unchecked += checked ? 0 : advances;
+                            for (size_t c = 0; c < advances; c++){
+                                if (!checked || lost == 0 || seeds.nextInt(lost) != 0){
+                                    game.next();
+                                }
+                            }
+                        },
+                        [&](Xoroshiro128PlusState before, size_t min_advances, size_t max_advances){
+                            const AnimationMatch match = match_state(
+                                state_after(before, min_advances), max_advances - min_advances, game, DEFAULT_CONFIRMATIONS
+                            );
+                            if (!match.found){
+                                error = std::format("1 of {}, 1 of {} lost: the state was not found again.", rarity, lost);
+                                return game.state;
+                            }
+                            return state_after(before, min_advances + match.start + match.animations);
+                        }
+                    );
+                    if (!error.empty()){
+                        return error;
+                    }
+                    if (!same(rng.state, game.state) || !is_target(game.state)){
+                        return std::format("1 of {}, 1 of {} lost: the game is not at the target.", rarity, lost);
+                    }
+                    if (last_checked || unchecked > MAX_UNCHECKED_ADVANCES){
+                        return std::format("{} advances were not checked.", unchecked);
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 class Test_PossibleNpcCounts : public UnitTest{
 public:
     Test_PossibleNpcCounts()
@@ -244,6 +313,7 @@ public:
 void add_tests_BasicRNG(UnitTestDatabase& database){
     database.add<Test_MatchAnimationsInRange>();
     database.add<Test_MatchAnimationsOutOfRange>();
+    database.add<Test_AdvanceToTarget>();
     database.add<Test_PossibleNpcCounts>();
     database.add<Test_CountNpcs>();
     database.add<Test_CramomaticBalls>();
