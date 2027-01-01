@@ -53,6 +53,9 @@ public:
     StoryResult scene(const Route& next, bool catches = false);
     //  See StepType::CATCH.
     StoryResult catch_wild(const Route& grass, const std::vector<std::string>& slugs, size_t count);
+    //  The player stands inside the door of a Pokemon Center. Until the party is
+    //  healed and the player stands at the start of "outside", before the door.
+    StoryResult heal(const Route& outside);
 
     //  The game has just been started, by a user without a save of it. Until the
     //  player stands at the start of "bedroom".
@@ -103,6 +106,8 @@ private:
     //  After a door went dark: whether it led on.
     bool came_through(const Route& route, const Route* next);
     StoryResult talk(const Route& route, double degrees);
+    //  Whether something comes on the screen after this A.
+    bool somebody_answers();
     //  Whether the player stands at the start of this walk.
     bool at_start(const Route& route, const StoryLook& look) const;
 

@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -128,20 +129,25 @@ MeasuredWalk measure(
     struct Picture{
         size_t index;
         size_t stretch;
+        double second;
     };
     std::vector<Picture> pictures;
     for (size_t s = 0; s < seconds.size(); s++){
-        for (size_t i = 0; i < frames.size(); i++){
+        //  From a later second to an earlier one: the same way back.
+        const auto [from, to] = seconds[s];
+        const bool back = from > to;
+        for (size_t c = 0; c < frames.size(); c++){
+            const size_t i = back ? frames.size() - 1 - c : c;
             const double second = frames.second(i);
-            if (second >= seconds[s].first && second <= seconds[s].second && frames.view(i).has_ground()){
-                pictures.push_back({i, s});
+            if (second >= std::min(from, to) && second <= std::max(from, to) && frames.view(i).has_ground()){
+                pictures.push_back({i, s, back ? 2 * from - second : second});
             }
         }
     }
     if (pictures.size() < 2){
         throw std::runtime_error(name + ": no pictures.");
     }
-    auto second = [&](size_t k){ return frames.second(pictures[k].index); };
+    auto second = [&](size_t k){ return pictures[k].second; };
     auto view = [&](size_t k) -> const GroundView&{ return frames.view(pictures[k].index); };
 
     //  Where each picture is. None: left out.
@@ -152,7 +158,7 @@ MeasuredWalk measure(
     //  of it.
     auto speed_before = [&](size_t k) -> Speed{
         for (size_t j = 0; j < k; j++){
-            if (at[j] && at[k] && second(k) - second(j) <= 0.7){
+            if (at[j] && at[k] && second(k) > second(j) && second(k) - second(j) <= 0.7){
                 return {(*at[k] - *at[j]) * (1 / (second(k) - second(j))), true};
             }
         }
@@ -161,7 +167,7 @@ MeasuredWalk measure(
     auto speed_after = [&](size_t k) -> Speed{
         GroundPoint sum;
         size_t j = k;
-        while (j + 1 < pictures.size() && second(j + 1) - second(k) <= 0.7){
+        while (j + 1 < pictures.size() && second(j + 1) > second(k) && second(j + 1) - second(k) <= 0.7){
             const GroundView::Match match = view(j).match(view(j + 1), 8);
             if (match.score < SURE || too_fast(match.offset, second(j + 1) - second(j))){
                 break;

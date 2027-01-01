@@ -18,7 +18,8 @@ namespace LGPEStoryGen{
 
 
 //  A walk of the recording: from and to which second of it, for each stretch
-//  (a battle or a talk on the way is left out).
+//  (a battle or a talk on the way is left out). From a later second to an
+//  earlier one is the same way back.
 struct WalkSource{
     const char* name;
     std::vector<std::pair<double, double>> seconds;
@@ -31,7 +32,8 @@ struct Step{
     std::string type;
     //  What it does, for the log, the stream and the guide.
     std::string label;
-    //  The walk, or for a scene: the walk that comes after it.
+    //  The walk, or for a scene and a Pokemon Center: the walk that comes
+    //  after it.
     std::string walk;
     //  WALK: a WalkEnd, and the way to face or to push there, in degrees
     //  clockwise from up (-1: the way the walk goes).

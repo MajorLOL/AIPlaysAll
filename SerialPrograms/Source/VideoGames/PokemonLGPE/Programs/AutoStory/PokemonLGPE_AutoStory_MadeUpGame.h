@@ -52,6 +52,8 @@ public:
         double catch_chance = 0.6;
         //  Trainers and wild Pokemon on the way, for each 100 tiles.
         double meets = 5;
+        //  How far the nurse stands to the right of the door, in tiles.
+        double nurse = 0;
         //  This user has a save already: no new game.
         bool has_save = false;
     };
@@ -61,6 +63,8 @@ public:
     void start_new_game();
     //  At the start of a checkpoint ("01.04"), as if the story was played up to there.
     void start_at(const std::string& checkpoint_id);
+    //  In the first Pokemon Center of this checkpoint.
+    void start_inside(const std::string& checkpoint_id);
     //  Back to the last save. False: there is none.
     bool load_save();
 
@@ -70,6 +74,8 @@ public:
     size_t caught() const{ return m_caught; }
     size_t battles() const{ return m_battles; }
     size_t wild_met() const{ return m_wild_met; }
+    //  Visits to a nurse.
+    size_t healed() const{ return m_healed; }
     bool options_set() const{ return m_options == std::vector<int>{0, 0, 1, 1, 1, 0, 0, 0}; }
     bool knows_double_kick() const{ return m_double_kick; }
     const std::vector<std::string>& names() const{ return m_names; }
@@ -141,6 +147,10 @@ private:
 
     void advance(double ms);
     void move(double ms);
+    void move_inside(const GroundPoint& way);
+    void ask_nurse();
+    //  In a Pokemon Center: m_at is seen from its door.
+    bool inside() const;
     void check_place();
     void button(Button button);
     void flick(double degrees);
@@ -201,6 +211,7 @@ private:
     size_t m_caught = 0;
     size_t m_battles = 0;
     size_t m_wild_met = 0;
+    size_t m_healed = 0;
     bool m_double_kick = false;
     std::vector<int> m_options;
     std::vector<std::string> m_names;
