@@ -163,7 +163,7 @@ struct SetupRequest{
     //  are left out or skipped). Not for a console without a capture card.
     bool ask_card = false;
 
-    //  The console that was chosen before ("switch", "switch2", "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic" or "wiiu"),
+    //  The console that was chosen before ("switch", "switch2", "mobile", "ps3", "gamecube", ...: CONSOLES in AIPlaysAll_Setup.cpp),
     //  shown as picked; empty: none yet.
     QString console_code;
 
@@ -326,7 +326,7 @@ struct SetupResult{
     bool language_chosen = false;
     QString language_code = "en";
 
-    //  The console was chosen: its code ("switch", "switch2", "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic" or "wiiu").
+    //  The console was chosen: its code ("switch", "switch2", "mobile", "ps3", "gamecube", ...: CONSOLES in AIPlaysAll_Setup.cpp).
     bool console_chosen = false;
     QString console_code;
 

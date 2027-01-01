@@ -491,7 +491,7 @@ int known_games_tests(std::string& report){
     }
     //  A game at 20 frames a second: a direction held at least three of
     //  them; at 60, the console's own timing.
-    const InputTiming base = console_traits("retro").timing;
+    const InputTiming base = console_traits("n64").timing;
     const InputTiming slow = timing_for_game(base, 20);
     if (slow.direction_ms < 150 || slow.press_ms < slow.direction_ms || slow.gap_ms < slow.press_ms){
         fail("the timing of a game at 20 frames a second");

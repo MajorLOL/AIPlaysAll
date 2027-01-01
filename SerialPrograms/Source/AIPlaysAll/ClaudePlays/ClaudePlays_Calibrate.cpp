@@ -375,7 +375,7 @@ int calibration_tests(std::string& report){
         MadeUp console;
         console.menu = false;
         const Calibration measured = calibrate(console);
-        const InputTiming base = console_traits("retro").timing;
+        const InputTiming base = console_traits("n64").timing;
         const InputTiming timing = calibrated_timing(base, measured);
         if (measured.measured || measured.report.find("open a menu") == std::string::npos ||
             timing.press_ms != base.press_ms || timing.video_delay_ms != base.video_delay_ms

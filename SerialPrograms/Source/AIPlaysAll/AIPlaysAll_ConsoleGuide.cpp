@@ -112,6 +112,54 @@ const char* const GAMES_CLAUDE_PLAYS = "AI Plays plays any game on the screen: i
 const char* const GAMES_MACRO = "Macro: record what you press on the keyboard or a controller, and play it back as often and as fast as you want.";
 
 
+//  The five consoles of a BlueRetro adapter: the same page, with the name of
+//  the console. The GameCube has a few words more.
+Guide blueretro_guide(const char* code, const char* name){
+    Guide guide{
+        code, name, Status::EXPERIMENTAL, Speed::FAST,
+        "Pico W, Pico 2 W or ESP32, and BlueRetro", "Capture card (through an upscaler)",
+        "A wireless board plays a Pro Controller over Bluetooth to a BlueRetro adapter in the controller port. BlueRetro plays the pad of the console itself.",
+        {
+            NEED_COMPUTER,
+            "A wireless board: a Raspberry Pi Pico W or Pico 2 W, or an ESP32. The ESP32-S3 has no Bluetooth for a pad.",
+            "A BlueRetro adapter for your console: ready-made, or a second ESP32 (not an S3) with the BlueRetro firmware.",
+            "An upscaler or converter to HDMI (these consoles have analog video, the Dreamcast VGA), and a capture card.",
+        },
+        {
+            {"Computer", "USB", "Pico W or ESP32", "Bluetooth", "BlueRetro", "Controller port", "Console"},
+            {"Console", "Analog video", "Upscaler", "HDMI", "Capture card", "USB", "Computer"},
+        },
+        {
+            "Flash BlueRetro with its web installer, the build for your console, and plug it into the first controller port.",
+            STEP_FLASH,
+            STEP_PORTS,
+            "Turn on the console: BlueRetro looks for the pad by itself. Wait until its light stays on.",
+            STEP_TEST,
+        },
+        "Bluetooth to the adapter, then wired to the console: quick, but a little slower than wired all the way. A cheap converter can add delay to the picture; a good upscaler adds almost none.",
+        {
+            GAMES_CLAUDE_PLAYS,
+            GAMES_MACRO,
+        },
+        {
+            LIMIT_UNTESTED,
+            "BlueRetro maps the buttons by position.",
+            "BlueRetro is no longer updated (archived in December 2025). Whether it pairs with this board is not known yet: try one console first.",
+        },
+        {
+            "BlueRetro does not pair: start the board first, then turn on the console; keep them within 1 m (3 ft) of each other.",
+            TROUBLE_PORT,
+            TROUBLE_BLACK,
+        },
+    };
+    if (QLatin1String(code) == QLatin1String("gamecube")){
+        guide.games.insert(guide.games.begin(), "Pokémon XD and Pokémon Colosseum, with programs of their own, and the shiny Jirachi under Pokémon Ruby, Sapphire, and Emerald.");
+        guide.limits.push_back("On the GameCube, the digital click of L and R needs the web settings of BlueRetro.");
+        guide.limits.push_back("Shiny Jirachi and Celebi (GameCube) also need a bonus disc, a link cable and a Game Boy Advance: the page of each program lists what exactly.");
+    }
+    return guide;
+}
+
 const std::vector<Guide>& guides(){
     static const std::vector<Guide> GUIDES{
         {
@@ -313,45 +361,11 @@ const std::vector<Guide>& guides(){
                 TROUBLE_BLACK,
             },
         },
-        {
-            "retro", "Retro consoles", Status::EXPERIMENTAL, Speed::FAST,
-            "Pico W, Pico 2 W or ESP32, and BlueRetro", "Capture card (through an upscaler)",
-            "A wireless board plays a Pro Controller over Bluetooth to a BlueRetro adapter in the controller port. BlueRetro plays the pad of the console: PlayStation, PlayStation 2, GameCube, Nintendo 64 or Dreamcast.",
-            {
-                NEED_COMPUTER,
-                "A wireless board: a Raspberry Pi Pico W or Pico 2 W, or an ESP32. The ESP32-S3 has no Bluetooth for a pad.",
-                "A BlueRetro adapter for your console: ready-made, or a second ESP32 (not an S3) with the BlueRetro firmware.",
-                "An upscaler or converter to HDMI (these consoles have analog video, the Dreamcast VGA), and a capture card.",
-            },
-            {
-                {"Computer", "USB", "Pico W or ESP32", "Bluetooth", "BlueRetro", "Controller port", "Console"},
-                {"Console", "Analog video", "Upscaler", "HDMI", "Capture card", "USB", "Computer"},
-            },
-            {
-                "Flash BlueRetro with its web installer, the build for your console, and plug it into the first controller port.",
-                STEP_FLASH,
-                STEP_PORTS,
-                "Turn on the console: BlueRetro looks for the pad by itself. Wait until its light stays on.",
-                STEP_TEST,
-            },
-            "Bluetooth to the adapter, then wired to the console: quick, but a little slower than wired all the way. A cheap converter can add delay to the picture; a good upscaler adds almost none.",
-            {
-                "Five lists of AI Plays: PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast.",
-                GAMES_CLAUDE_PLAYS,
-                GAMES_MACRO,
-            },
-            {
-                LIMIT_UNTESTED,
-                "BlueRetro maps the buttons by position. On the GameCube, the digital click of L and R needs the web settings of BlueRetro.",
-                "BlueRetro is no longer updated (archived in December 2025). Whether it pairs with this board is not known yet: try one console first.",
-                "Shiny Jirachi and Celebi (GameCube) also need a bonus disc, a link cable and a Game Boy Advance: the page of each program lists what exactly.",
-            },
-            {
-                "BlueRetro does not pair: start the board first, then turn on the console; keep them within 1 m (3 ft) of each other.",
-                TROUBLE_PORT,
-                TROUBLE_BLACK,
-            },
-        },
+        blueretro_guide("ps1", "PlayStation"),
+        blueretro_guide("ps2", "PlayStation 2"),
+        blueretro_guide("gamecube", "Nintendo GameCube"),
+        blueretro_guide("n64", "Nintendo 64"),
+        blueretro_guide("dreamcast", "Dreamcast"),
         {
             "xbox360", "Xbox 360", Status::EXPERIMENTAL, Speed::FAST,
             "ESP32-S3 and a Pico with OGX-Mini-2026", "Capture card (HDMI)",
@@ -730,7 +744,7 @@ const std::vector<Guide>& guides(){
             },
         },
         {
-            "3ds", "Nintendo 3DS", Status::EXPERIMENTAL, Speed::SLOWER,
+            "3ds", "Nintendo 2DS/3DS", Status::EXPERIMENTAL, Speed::SLOWER,
             "None: Luma3DS and NTR-HR on the 3DS", "Both screens from NTR-HR, over Wi-Fi",
             "A 3DS with Luma3DS takes its buttons over the network (InputRedirection in the Rosalina menu), and NTR-HR (GPL-2.0, a separate project) sends both screens as pictures. AIPlaysAll speaks both itself: there is no board and no capture card, and no other viewer is needed.",
             {
@@ -752,7 +766,7 @@ const std::vector<Guide>& guides(){
             },
             "A press is one small message over Wi-Fi, a few milliseconds. The picture comes as a stream: on a New 3DS often 40 to 60 pictures a second with a little delay, on an older 3DS only a few.",
             {
-                "The list Nintendo 3DS: Connect the 3DS, and AI Plays with the touch screen.",
+                "The list Nintendo 2DS/3DS: Connect the 3DS, and AI Plays with the touch screen.",
                 "The list Pokémon DS games: the date and time for a shiny or strong gift, and beeps to press on the right moment. For every DS and 3DS, with nothing connected.",
             },
             {
@@ -807,9 +821,21 @@ const Quickest QUICKEST[] = {
     {"xbox",
         "The ESP32-S3 into a Pico with OGX-Mini: the only way in the setup today, with two USB steps.",
         "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
-    {"retro",
+    {"ps1",
         "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
-        "Quicker, being looked at: wired, with Joypad OS (GameCube, Dreamcast) or a TAStm32 (Nintendo 64, also NES and SNES)."},
+        nullptr},
+    {"ps2",
+        "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
+        nullptr},
+    {"gamecube",
+        "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
+        "Quicker, being looked at: wired, with Joypad OS."},
+    {"n64",
+        "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
+        "Quicker, being looked at: wired, with a TAStm32."},
+    {"dreamcast",
+        "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
+        "Quicker, being looked at: wired, with Joypad OS."},
     {"xbox360",
         "The ESP32-S3 into a Pico with OGX-Mini-2026: the only way in the setup today, with two USB steps.",
         "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
@@ -1528,7 +1554,7 @@ int console_guide_self_test(){
         }
     };
     //  Every console of the setup has a page.
-    for (const char* code : {"switch", "switch2", "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds"}){
+    for (const char* code : {"switch", "switch2", "mobile", "ps3", "xbox", "ps1", "ps2", "gamecube", "n64", "dreamcast", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds"}){
         const Guide* guide = find_guide(code);
         check(guide != nullptr, QString("no page for ") + code);
         check(find_quickest(code) != nullptr, QString("no quickest way for ") + code);
@@ -1553,8 +1579,10 @@ int console_guide_self_test(){
     check(console_guide_html("switch2").contains(t("The quickest way")) && console_guide_html("switch2").contains("NS2: Wired Pro Controller"),
         "the page of the Switch 2 recommends its quickest type");
     //  The timing and the games come from the tables of AI Plays.
-    check(console_guide_html("retro").contains("Final Fantasy VII") && console_guide_html("retro").contains(t("Timing on this console")),
-        "the page of the retro consoles has their timing and their known games");
+    check(console_guide_html("ps1").contains("Final Fantasy VII") && console_guide_html("ps1").contains(t("Timing on this console")),
+        "the page of the PlayStation has its timing and its known games");
+    check(!console_guide_html("gamecube").contains("Final Fantasy VII") && console_guide_html("gamecube").contains("Colosseum"),
+        "and the GameCube has its own games, not those of the PlayStation");
     check(console_guide_html("switch2").contains(t("Games on this console")), "the Switch 2 has the games of the Switch");
     check(console_guide_html("steam").contains("Celeste") && console_guide_html("ps3").contains("Persona 5"),
         "the pages of the other consoles have their known games");

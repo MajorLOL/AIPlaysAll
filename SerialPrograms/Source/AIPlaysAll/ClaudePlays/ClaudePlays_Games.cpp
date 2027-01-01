@@ -513,31 +513,32 @@ std::map<GameId, GameProfile> make_profiles(){
         xbox.console = "xbox";
         add(std::move(xbox));
     }
-    //  The retro consoles: a wireless board through a BlueRetro adapter.
+    //  The PlayStation, the PlayStation 2, the GameCube, the Nintendo 64 and the
+    //  Dreamcast: a wireless board through a BlueRetro adapter.
     const char* const BLUERETRO =
         " The pad is played through an adapter (BlueRetro, which takes a Bluetooth pad and passes it on as "
         "this console's own): there is no rumble.";
-    auto retro = [&](GameId id, const char* identifier, const char* category, const char* title, std::string notes, PadKind pad){
+    auto retro = [&](GameId id, const char* console, const char* identifier, const char* category, const char* title, std::string notes, PadKind pad){
         GameProfile profile{id, identifier, category, "", title, std::move(notes), pad, false};
-        profile.console = "retro";
+        profile.console = console;
         add(std::move(profile));
     };
     retro(
-        GameId::PLAYSTATION_1, "PlayStation:ClaudePlays", "PlayStation", "PlayStation games",
+        GameId::PLAYSTATION_1, "ps1", "PlayStation:ClaudePlays", "PlayStation", "PlayStation games",
         std::string("The console is the first PlayStation. In most games CROSS confirms and CIRCLE goes back (in "
         "many Japanese games the other way round), and START opens the game's menu. Its pad has no button for "
         "the console's menu. Games save only to a memory card, from a save point or the game's menu.") + BLUERETRO,
         PadKind::PS1_CONTROLLER
     );
     retro(
-        GameId::PLAYSTATION_2, "PlayStation2:ClaudePlays", "PlayStation 2", "PlayStation 2 games",
+        GameId::PLAYSTATION_2, "ps2", "PlayStation2:ClaudePlays", "PlayStation 2", "PlayStation 2 games",
         std::string("The console is a PlayStation 2. In most games CROSS confirms and CIRCLE goes back (in many "
         "Japanese games the other way round), and START opens the game's menu. Its pad has no button for the "
         "console's menu. The buttons are only pressed fully, never half (some games use the pressure).") + BLUERETRO,
         PadKind::PS2_CONTROLLER
     );
     retro(
-        GameId::GAMECUBE, "GameCube:ClaudePlays", "GameCube", "GameCube games",
+        GameId::GAMECUBE, "gamecube", "GameCube:ClaudePlays", "GameCube", "GameCube games",
         std::string("The console is a Nintendo GameCube. In most games A confirms and B goes back, START opens the "
         "game's menu. The C stick is the second stick. L and R are only pressed fully. Its pad has no button "
         "for the console's menu.") + BLUERETRO,
@@ -555,11 +556,11 @@ std::map<GameId, GameProfile> make_profiles(){
             PadKind::GAMECUBE_CONTROLLER,
             false,
         };
-        colosseum.console = "retro";
+        colosseum.console = "gamecube";
         add(std::move(colosseum));
     }
     retro(
-        GameId::NINTENDO_64, "Nintendo64:ClaudePlays", "Nintendo 64", "Nintendo 64 games",
+        GameId::NINTENDO_64, "n64", "Nintendo64:ClaudePlays", "Nintendo 64", "Nintendo 64 games",
         std::string("The console is a Nintendo 64. In most games A confirms and B goes back, START opens the game's "
         "menu or pauses. C_UP, C_DOWN, C_LEFT and C_RIGHT are the yellow buttons, often the camera. Z is the "
         "trigger under the pad. The stick is the one in the middle of the pad. Its pad has no button for the "
@@ -567,7 +568,7 @@ std::map<GameId, GameProfile> make_profiles(){
         PadKind::N64_CONTROLLER
     );
     retro(
-        GameId::DREAMCAST, "Dreamcast:ClaudePlays", "Dreamcast", "Dreamcast games",
+        GameId::DREAMCAST, "dreamcast", "Dreamcast:ClaudePlays", "Dreamcast", "Dreamcast games",
         std::string("The console is a Sega Dreamcast. In most games A confirms and B goes back, START opens the "
         "game's menu or pauses. L and R are triggers and only pressed fully. Its pad has no button for the "
         "console's menu.") + BLUERETRO,
@@ -758,11 +759,12 @@ std::vector<std::string> consoles_of_list(const std::string& list_name){
     //  The app with the GameCube's games is for the Switch 2 only. The programs
     //  of Pokemon XD play it on a GameCube too.
     if (list_name == game_profile(GameId::POKEMON_XD).title){
-        return {"switch2", "retro"};
+        return {"switch2", "gamecube"};
     }
-    //  Shiny Jirachi plays Ruby and Sapphire on a GameCube.
+    //  Shiny Jirachi plays Ruby and Sapphire on a GameCube. (Which of their
+    //  programs is for which console: consoles_of_program(), AIPlaysAll_Home.h.)
     if (list_name == game_profile(GameId::RUBY_SAPPHIRE_EMERALD).title){
-        return {"switch", "switch2", "retro"};
+        return {"switch", "switch2", "gamecube"};
     }
     //  A DS or 3DS with the boards built in, and an emulator on this computer (a
     //  virtual controller plays that, as for a game of the PC).
@@ -774,11 +776,6 @@ std::vector<std::string> consoles_of_list(const std::string& list_name){
         //  (A game of another console with programs of its own, Forza Horizon,
         //  has a list of its name too.)
         if (profile.console != "switch" && id != GameId::OTHER_GAMES && profile.title == list_name){
-            //  (No console is needed for them: whoever has a Switch finds them
-            //  as well.)
-            if (profile.built_in_mgba){
-                return {"switch", "switch2", profile.console};
-            }
             return {profile.console};
         }
     }

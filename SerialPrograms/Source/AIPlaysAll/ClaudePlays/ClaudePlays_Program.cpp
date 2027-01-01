@@ -1230,7 +1230,7 @@ std::string setup_text(const GameProfile& profile){
     const bool other = profile.id == GameId::OTHER_GAMES;
     const bool ps3 = profile.pad == PadKind::PS3_CONTROLLER;
     const bool xbox = profile.pad == PadKind::XBOX_CONTROLLER;
-    const bool retro = profile.console == "retro";
+    const bool retro = is_blueretro_console(profile.console);
     const std::string retro_console = profile.id == GameId::POKEMON_COLOSSEUM ? "GameCube" : profile.category;
     const std::string& console = profile.console;
     if (profile.pad == PadKind::NINTENDO_DS){
@@ -2056,7 +2056,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             pad_layout(profile.pad), xbox ? &xbox_button_of : &ps3_button_of
         );
         session(console, context);
-    }else if (profile.console == "retro"){
+    }else if (is_blueretro_console(profile.console)){
         ProController& controller = env.console.controller<ProController>();
         //  The wireless Pro Controller of a Pico W, a Pico 2 W or an ESP32:
         //  BlueRetro takes a Bluetooth pad. (The wired types are another

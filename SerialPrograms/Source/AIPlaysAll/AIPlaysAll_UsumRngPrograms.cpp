@@ -208,7 +208,7 @@ const char* const RNG_NEEDS =
     "and Debugger options, \"Enable debugger\". Do that after you open the game: both are off after a restart of the 3DS, and an older 3DS "
     "or 2DS restarts when this game opens or closes. Then the address of the 3DS in "
     "the setup (Settings, \"Open the setup\"). No capture card, no board and no NTR-HR: the program gets no picture, so watch the "
-    "3DS itself. \"Connect the 3DS\" (in the list Nintendo 3DS) tests it.<br>"
+    "3DS itself. \"Connect the 3DS\" (in the list Nintendo 2DS/3DS) tests it.<br>"
     "<b>When you are done:</b> turn both off again. The 3DS can freeze when its Wi-Fi stops while they are on.";
 
 

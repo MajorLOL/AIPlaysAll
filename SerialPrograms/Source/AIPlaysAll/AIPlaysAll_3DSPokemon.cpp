@@ -308,7 +308,7 @@ public:
         : m_game(game)
         , SETUP_TEXT(
             "<b>Experimental:</b> new, and not tried on a 3DS yet: tell us how it goes. <b>What it needs:</b> a 3DS that works "
-            "with the program \"Connect the 3DS\" (in the list Nintendo 3DS), over Wi-Fi or with a control board: run that one first, "
+            "with the program \"Connect the 3DS\" (in the list Nintendo 2DS/3DS), over Wi-Fi or with a control board: run that one first, "
             "it says what each of the two needs.<br>"
             "<b>Before you start:</b> have one Pokémon in the party, so that the gift comes in the second place, and save in front of "
             "the person who gives it. The program resets the game, takes the gift, opens its summary and compares it with the "
@@ -511,7 +511,7 @@ public:
     EggProgram()
         : SETUP_TEXT(
             "<b>Experimental:</b> new, and not tried on a 3DS yet: tell us how it goes. <b>What it needs:</b> a 3DS that works "
-            "with the program \"Connect the 3DS\" (in the list Nintendo 3DS), over Wi-Fi or with a control board: run that one first, "
+            "with the program \"Connect the 3DS\" (in the list Nintendo 2DS/3DS), over Wi-Fi or with a control board: run that one first, "
             "it says what each of the two needs.<br>"
             "<b>Before you start:</b> leave two Pokémon that fit together in the Day Care on Route 7 (two from games in different "
             "languages give more shinies). Have one Pokémon in the party, best one with Flame Body or Magma Armor (eggs hatch in half the "

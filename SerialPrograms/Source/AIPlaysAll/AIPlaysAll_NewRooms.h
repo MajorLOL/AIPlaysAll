@@ -226,6 +226,10 @@ const std::vector<IconPart>& icon_parts(const QString& name){
         {"m-tower", "p0M22 6c4 12 4 32 0 46M42 6c-4 12-4 32 0 46M25 8h14M25 50h14M29 14v30M35 14v30"},
         {"m-box", "r06 18 52 22 3|p0M12 29h18M46 29h4"},
         {"m-cube", "r018 8 28 42 3|c032 17 4|p0M24 44h6"},
+        {"m-n64", "p0M6 24c10-8 42-8 52 0l-2 16H8zM14 40v6h8v-6M42 40v6h8v-6M24 18v-6h16v6M16 32h.1M24 32h.1M40 32h.1M48 32h.1"},
+        {"m-ps1", "r08 10 48 38 4|c032 27 12|c032 27 3|p0M13 42h8M43 42h8"},
+        {"m-ps2", "r022 4 22 50 1|p0M30 4v50M34 12h6M34 17h6"},
+        {"m-dream", "r08 12 48 36 5|c032 28 11|p0M15 42h.1M21 42h.1M43 42h.1M49 42h.1M29.5 31l2.5-5 2.5 5z"},
         {"m-vita", "r03 15 58 26 13|r017 18 30 20 1|p0M8 28h5M51 28h5"},
         {"m-clam", "r014 5 36 22 3|r014 30 36 22 3|p0M22 10h20v12H22zM25 35h14v12H25M18 41h3M43 41h3"},
         {"m-deck", "r02 15 60 27 9|r016 19 32 19 1|p0M8 24h3M53 24h3"},
@@ -856,6 +860,8 @@ QString machine_icon(const QString& code){
         {"switch", "m-handheld"}, {"switch2", "m-dock"}, {"mobile", "m-phone"}, {"iphone", "m-phone"},
         {"ps3", "m-tower"}, {"psremote", "m-tower"}, {"psdirect", "m-tower"},
         {"xbox", "m-box"}, {"xbox360", "m-tower"}, {"xboxremote", "m-box"}, {"xboxdirect", "m-box"},
+        {"gamecube", "m-cube"}, {"n64", "m-n64"}, {"ps1", "m-ps1"}, {"ps2", "m-ps2"}, {"dreamcast", "m-dream"},
+        //  (Of an older version: an installation that was not opened since.)
         {"retro", "m-cube"}, {"psclassic", "m-retro"}, {"wiiu", "m-wiiu"}, {"steam", "m-deck"},
         {"vita", "m-vita"}, {"3ds", "m-clam"}, {"mgba", "m-gb"},
     };
@@ -1291,7 +1297,7 @@ public:
         : m_canvas(&canvas)
     {
         const SetupRequest& request = canvas.request();
-        const QString console = canvas.console_code().isEmpty() ? QString("switch") : canvas.console_code();
+        const QString console = console_shown(canvas);
         for (int c = 0; c < (int)request.games.size(); c++){
             if (request.games[(size_t)c].enabled && game_is_for_console(request.games[(size_t)c], console)){
                 m_order.push_back(c);
@@ -1320,7 +1326,7 @@ public:
         (void)t;
         Kit kit(canvas, painter);
         const Skin& s = kit.s;
-        const QString console = canvas.console_code().isEmpty() ? QString("switch") : canvas.console_code();
+        const QString console = console_shown(canvas);
         const double title_w = kit.title(T("Games"), 500);
         {
             const QString words = T("For %1").arg(console_display_name(console));
@@ -1417,6 +1423,10 @@ public:
     }
 
 private:
+    //  The console whose games are shown: none chosen yet counts as the Switch.
+    static QString console_shown(const Canvas& canvas){
+        return canvas.console_code().isEmpty() ? QString("switch") : canvas.console_code();
+    }
     void set_query(const QString& query){
         m_query = query;
         m_scroll.jump(0);
@@ -1480,7 +1490,8 @@ private:
             kit.picture(game_picture(info.name), art, 15);
             kit.focus(id, art, 15);
             kit.text(short_game_name(info.name), r.left() + 2, art.bottom() + 20, 16, 600, s.tx, Qt::AlignLeft, 192);
-            kit.text(info.programs == 1 ? T("1 program") : T("%1 programs").arg(info.programs), r.left() + 2, art.bottom() + 41, 14, 500, s.mut);
+            const int programs = programs_on_console(canvas.request().games, canvas.request().programs, game, console_shown(canvas));
+            kit.text(programs == 1 ? T("1 program") : T("%1 programs").arg(programs), r.left() + 2, art.bottom() + 41, 14, 500, s.mut);
         }
         const double rows = std::ceil((double)m_order.size() / COLUMNS);
         m_most = std::max(0.0, (y - start) + rows * STEP_Y + 20 - area.height());
@@ -1530,6 +1541,9 @@ private:
         for (size_t c = 0; c < programs.size(); c++){
             const HomeProgram& program = programs[c];
             if (program.game < 0 || std::find(m_order.begin(), m_order.end(), program.game) == m_order.end()){
+                continue;
+            }
+            if (!program_is_for_console(program, canvas.request().games[(size_t)program.game], console_shown(canvas))){
                 continue;
             }
             const QString& game = canvas.request().games[(size_t)program.game].name;
@@ -4908,9 +4922,12 @@ public:
             const bool on = c == m_selected;
             const bool over = kit.hit(id, r, CONSOLES[c].supported);
             kit.box(r, 18, over && !on ? s.ctl : s.panel, on ? NEW_BLUE : QColor(), 2.8);
-            kit.icon(machine_icon(CONSOLES[c].code), r.center().x(), r.top() + 64, 76, on ? NEW_BLUE : s.tx, 2.2);
-            kit.text(CONSOLES[c].name, r.center().x(), r.top() + 114, 17, 600, s.tx, Qt::AlignHCenter, r.width() - 20);
-            double y = r.top() + 136;
+            //  (Four rows of tiles are lower than three: the icon stays under the word "experimental".)
+            const bool low = r.height() < 180;
+            kit.icon(machine_icon(CONSOLES[c].code), r.center().x(), r.top() + (low ? 53 : 64), low ? 50 : 76, on ? NEW_BLUE : s.tx, 2.2);
+            const bool fits = text_width(ui_font(17, 600), CONSOLES[c].name) <= r.width() - 20;
+            kit.text(CONSOLES[c].name, r.center().x(), r.top() + (low ? 92 : 114), fits ? 17 : 13.5, 600, s.tx, Qt::AlignHCenter, r.width() - (fits ? 20 : 10));
+            double y = r.top() + (low ? 110 : 136);
             const QFont font = ui_font(13.5, 500);
             QStringList lines = wrap_text(font, T(CONSOLES[c].note), r.width() - 24);
             if (lines.size() > 2){
@@ -5666,7 +5683,7 @@ std::vector<InstanceInfo> sample_consoles(){
     out.back().board_open = true;
     out.push_back(make("4", "Phone", "mobile", "running", "Android phone: AI Plays - Any Game", 1.2));
     out.back().play["doing"] = "Opens the daily missions";
-    out.push_back(make("5", "GameCube", "retro", "off", "", 0));
+    out.push_back(make("5", "GameCube", "gamecube", "off", "", 0));
     out.back().board_port = "COM9";
     return out;
 }
@@ -5775,7 +5792,7 @@ QJsonObject Canvas::play_report(const PlayNow& now) const{
     if (live > 0){
         out["live_since"] = (double)live;
     }
-    if (!m_resume_game.isEmpty()){
+    if (!resume_game().isEmpty()){
         out["resume_game"] = m_resume_game;
         out["resume_program"] = m_resume_program;
     }
@@ -5883,9 +5900,28 @@ int Canvas::game_index(const QString& name) const{
     }
     return -1;
 }
+bool Canvas::resume_fits() const{
+    const QString console = console_code();
+    if (console.isEmpty() || m_resume_game.isEmpty()){
+        return true;
+    }
+    const int game = game_index(m_resume_game);
+    if (game < 0){
+        //  The list of the games is not read yet.
+        const QStringList consoles = consoles_of_game(m_resume_game);
+        return consoles.isEmpty() || consoles.contains(console);
+    }
+    const HomeGame& info = m_request.games[(size_t)game];
+    for (const HomeProgram& program : m_request.programs){
+        if (program.game == game && program.name == m_resume_program){
+            return program_is_for_console(program, info, console);
+        }
+    }
+    return game_is_for_console(info, console);
+}
 void Canvas::go_on(){
     fill_games();
-    const int game = game_index(m_resume_game);
+    const int game = game_index(resume_game());
     if (game >= 0 && !m_resume_program.isEmpty()){
         run_program(game, m_resume_program);
     }else{
@@ -5894,7 +5930,7 @@ void Canvas::go_on(){
 }
 void Canvas::go_resume_page(){
     fill_games();
-    const int game = game_index(m_resume_game);
+    const int game = game_index(resume_game());
     if (game >= 0 && !m_resume_program.isEmpty()){
         pick_program(game, m_resume_program);
     }else{

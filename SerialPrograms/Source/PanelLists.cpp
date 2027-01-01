@@ -114,8 +114,8 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
     //  AIPlaysAll: the two GameCube games in Orre, the same (Colosseum Rounds,
     //  and Shiny Eevee of Pokemon XD, AIPlaysAll_PokemonOrre.h). Pokemon XD is
-    //  shown for the Switch 2 (its GameCube app) and for the retro consoles,
-    //  Pokemon Colosseum for the retro consoles.
+    //  shown for the Switch 2 (its GameCube app) and for the GameCube, Pokemon
+    //  Colosseum for the GameCube.
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::POKEMON_XD));
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::POKEMON_COLOSSEUM));
     //  AIPlaysAll: Breath of the Wild, the same (Snowball bowling,
@@ -154,8 +154,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: the original Xbox (that board through a Pico with OGX-Mini),
     //  the same way.
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ORIGINAL_XBOX));
-    //  AIPlaysAll: the retro consoles (a wireless board through a BlueRetro
-    //  adapter), each with a list of its own, shown for the console "retro".
+    //  AIPlaysAll: the PlayStation, the PlayStation 2, the GameCube, the Nintendo 64
+    //  and the Dreamcast (a wireless board through a BlueRetro adapter), each with a
+    //  list of its own, shown for that console.
     for (AIPlaysAll::ClaudePlays::GameId id : {
         AIPlaysAll::ClaudePlays::GameId::PLAYSTATION_1,
         AIPlaysAll::ClaudePlays::GameId::PLAYSTATION_2,
@@ -200,7 +201,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  a test of the connection and AI Plays. Shown for that console only.
     lists.emplace_back(std::make_unique<AIPlaysAll::Vita::VitaList>());
 
-    //  AIPlaysAll: the Nintendo 3DS, over the network with Luma3DS's
+    //  AIPlaysAll: the Nintendo 2DS and 3DS, over the network with Luma3DS's
     //  InputRedirection and NTR-HR's picture. Shown for that console only.
     lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::ThreeDSList>());
     lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::UsumList>());
@@ -512,6 +513,7 @@ void describe_all_games(
                     program.tag_meaning = QString::fromStdString(summary.tag_meaning);
                     program.runs = summary.runs;
                     program.id = QString::fromStdString(summary.identifier);
+                    program.consoles = AIPlaysAll::consoles_of_program(program.id);
                     programs->emplace_back(std::move(program));
                 }
             }
@@ -662,7 +664,7 @@ void ProgramSelect::load_persistent_panel(){
     if (str == nullptr){
         return;
     }
-    auto iter = m_tab_map.find(*str);
+    auto iter = m_tab_map.find(AIPlaysAll::list_name_now(*str));
     if (iter == m_tab_map.end()){
         return;
     }
@@ -708,10 +710,10 @@ void ProgramSelect::persistent_panel(std::string& game, std::string& program) co
     game.clear();
     program.clear();
     const std::string* str = PERSISTENT_SETTINGS().panels.get_string("ProgramCategory");
-    if (str == nullptr || m_tab_map.find(*str) == m_tab_map.end()){
+    if (str == nullptr || m_tab_map.find(AIPlaysAll::list_name_now(*str)) == m_tab_map.end()){
         return;
     }
-    game = *str;
+    game = AIPlaysAll::list_name_now(*str);
     str = PERSISTENT_SETTINGS().panels.get_string(PanelListWidget::JSON_PROGRAM_PANEL);
     if (str != nullptr){
         program = AIPlaysAll::program_name_now(*str);
@@ -737,6 +739,7 @@ void ProgramSelect::describe(
             program.tag_meaning = QString::fromStdString(summary.tag_meaning);
             program.runs = summary.runs;
             program.id = QString::fromStdString(summary.identifier);
+            program.consoles = AIPlaysAll::consoles_of_program(program.id);
             programs.emplace_back(std::move(program));
             game.programs++;
         }
