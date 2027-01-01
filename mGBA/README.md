@@ -27,6 +27,9 @@ install, no script to load:
 Pokémon Red, Blue and Yellow, and Gold, Silver and Crystal, each have a tile on the page with the
 games, with AI Plays and Macro. Any other game: the tile *Game Boy games*. On these tiles the button
 *Choose your game file...* at the top of AI Plays does steps 1 and 2 for you.
+Both Pokémon tiles have an *Auto Story* (experimental, played only on a model of these games so far):
+from a new game to the Hall of Fame, and in Gold, Silver and Crystal on to Red on Mt. Silver. The
+guides: [Red, Blue and Yellow](../docs/RBY-AUTOSTORY.md), [Gold, Silver and Crystal](../docs/GSC-AUTOSTORY.md).
 The tile of Gold, Silver and Crystal also has three shiny hunts (experimental): starters and gifts,
 wild Pokémon, and the egg of the Day Care. They run the game as fast as the computer can and read
 from its memory whether a Pokémon is shiny. Only the English games are known; another language is

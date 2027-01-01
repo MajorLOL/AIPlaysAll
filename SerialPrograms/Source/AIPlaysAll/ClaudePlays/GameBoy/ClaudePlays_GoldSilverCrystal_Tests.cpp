@@ -2605,6 +2605,26 @@ public:
                 holds(sees, "FIGHT (cursor), PKMN, PACK, RUN"), who + sees
             );
             checks.check(!holds(sees, "Text:"), who + "a text in the battle menu: " + sees);
+
+            //  Two hits of Fury Cutter in a row: the next one is four times as strong.
+            //  Rollout only while it still rolls.
+            game.set(game.at.wEnemyMon + 2, 210);
+            game.set(game.at.wEnemyMon + 3, 205);
+            game.set(game.at.wEnemyFuryCutterCount, 2);
+            game.set(game.at.wEnemyRolloutCount, 3);
+            game.set(game.at.wEnemySubStatus1, 0);
+            Memory memory(game.memory, edition);
+            const auto powers = [&]{
+                memory.fresh();
+                std::string ret;
+                for (const BattleBrain::Move& move : memory.situation(false).foe.moves){
+                    ret += move.name + " " + std::to_string(move.power) + " ";
+                }
+                return ret;
+            };
+            checks.check(powers() == "Fury Cutter 40 Rollout 30 ", who + powers());
+            game.set(game.at.wEnemySubStatus1, 0x40);
+            checks.check(powers() == "Fury Cutter 40 Rollout 240 ", who + powers());
         }
         return checks.result();
     }

@@ -716,9 +716,8 @@ bool has_only_claude_plays(GameId id){
     //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
     //  bulk, Dragon Quest Monsters 4 with Reload Until Found, Pokemon XD and
-    //  Pokemon Colosseum with Colosseum Rounds, and Gold, Silver and Crystal
-    //  with their shiny hunts.)
-    case GameId::RED_BLUE_YELLOW:
+    //  Pokemon Colosseum with Colosseum Rounds, Red, Blue and Yellow with their
+    //  AutoStory, and Gold, Silver and Crystal with theirs and shiny hunts.)
     case GameId::GAME_BOY:
     //  (What these two have besides is a tool of the AI's.)
     case GameId::SUIKA_GAME:

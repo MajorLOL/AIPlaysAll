@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <deque>
+#include <map>
 #include <set>
 #include <utility>
 #include "ClaudePlays_GoldSilverCrystal.h"
@@ -162,7 +163,7 @@ Routines::Now Routines::read_on(int frames){
         const Menu menu = m_memory.menu();
         const bool same = now.tiles == before.tiles;
         //  Who calls is written in a box at the top, beside a telephone.
-        m_phone = m_phone || (now.has_frame(0, 0, 19, 3) && now.at(1, 2) == 0x62);
+        m_phone = m_phone || (now.has_frame(0, 0, 19, 3) && (now.at(1, 1) == 0x62 || now.at(1, 2) == 0x62));
         before = now;
         note_page(now);
         if (menu.kind != Menu::Kind::NONE){
@@ -180,9 +181,16 @@ Routines::Now Routines::read_on(int frames){
             still = 0;
             continue;
         }
+        if (still >= 28 && now.has_dial()){
+            //  The day of the week or the time: only A leaves it as it is.
+            press("A");
+            still = 0;
+            continue;
+        }
         if (now.has_text_box()){
-            //  B would stop an evolution.
-            const bool evolves = holds(short_form(m_page[0] + m_page[1]), "evolving");
+            //  B would stop an evolution ("What? X is evolving!"; a trainer in
+            //  Azalea's Gym says "Just evolving isn't enough!").
+            const bool evolves = holds(short_form(m_page[0] + m_page[1]), "isevolving");
             if (!evolves && still >= (m_memory.battle() != 0 ? 90 : 28)){
                 press("B");
                 still = 0;
@@ -249,6 +257,11 @@ bool Routines::close_menus(){
             return false;
         }
         if (now == Now::MENU){
+            //  B says NO to "Stop learning X?", and the question which move goes
+            //  begins anew.
+            if (holds(short_form(m_page[0] + m_page[1]), "stoplearning") && pick("YES")){
+                continue;
+            }
             press("B", 4, 14);
         }
     }
@@ -376,7 +389,12 @@ bool Routines::battle_on_the_way(){
 
 Routines::Arrival Routines::go(const Goal& goal){
     std::vector<Tile> blocked;
+    std::vector<uint16_t> closed;       //  Maps left on a way that is closed somewhere
     int without_progress = 0;
+    //  Where he came onto a map, and how many times: doors that are open in the
+    //  game's own map and closed now can send him to and fro.
+    std::map<std::pair<uint16_t, std::pair<int, int>>, int> arrivals;
+    int last_map = -1;
     m_phone = false;
     while (!out_of_time()){
         m_memory.fresh();
@@ -409,6 +427,11 @@ Routines::Arrival Routines::go(const Goal& goal){
         const Tile from = m_memory.player();
         const uint16_t map = m_memory.map();
         const bool surfing = m_memory.surfing();
+        if (last_map >= 0 && last_map != map && ++arrivals[{map, {from.x, from.y}}] >= 4){
+            m_why = " The way there goes round in circles: something on it is closed.";
+            return Arrival::NO_WAY;
+        }
+        last_map = map;
         const Abilities able = abilities();
         Route route = m_world.find(from, surfing, able, blocked, false, false, goal);
         if (!route.found && !blocked.empty()){
@@ -425,6 +448,13 @@ Routines::Arrival Routines::go(const Goal& goal){
                 std::string(here.needs_cut ? " A tree that needs CUT is in the way." : "") + (here.needs_surf ? " Water that needs SURF is in the way." : "") +
                 (here.needs_whirlpool ? " A whirlpool that needs WHIRLPOOL is in the way." : "") + (here.needs_waterfall ? " A waterfall that needs WATERFALL is in the way." : "");
             if (!route.found || route.hops.empty() || (route.hops[0].map == map && route.hops.size() == 1 && !route.clear)){
+                return Arrival::NO_WAY;
+            }
+            //  Two closed ways, each the shorter one seen from the other's map: no walking to and fro.
+            if (closed.empty() || closed.back() != map){
+                closed.push_back(map);
+            }
+            if (std::count(closed.begin(), closed.end(), map) >= 2){
                 return Arrival::NO_WAY;
             }
         }
@@ -446,6 +476,17 @@ Routines::Arrival Routines::go(const Goal& goal){
     return Arrival::LATE;
 }
 
+//  The Cycling Road: who lets the button go rolls down. So it is held until the
+//  step has begun, and the next one follows at once.
+bool Routines::ride(const Hop& hop){
+    const Tile from = m_memory.player();
+    for (int c = 0; c < 12 && m_memory.battle() == 0 && m_memory.player() == from; c++){
+        m_pad.hold({step_button(hop.step)}, 4);
+        m_memory.fresh();
+    }
+    return m_memory.player() == hop.to;
+}
+
 bool Routines::take_hops(const Route& route, std::vector<Tile>& blocked){
     const uint16_t map = m_memory.map();
     for (size_t c = 0; c < route.hops.size() && !out_of_time();){
@@ -456,6 +497,13 @@ bool Routines::take_hops(const Route& route, std::vector<Tile>& blocked){
             size_t count = 1;
             while (count < 8 && c + count < route.hops.size() && route.hops[c + count].way == Way::WALK && route.hops[c + count].step == hop.step){
                 count++;
+            }
+            if (m_memory.biking() && (m_memory.read8(m_memory.at().wBikeFlags) & 0x04) != 0){
+                if (!ride(hop)){
+                    return false;
+                }
+                c++;
+                break;
             }
             const Tile to = route.hops[c + count - 1].to;
             hold_steps(hop.step, (int)count);
@@ -580,11 +628,12 @@ bool Routines::take_hops(const Route& route, std::vector<Tile>& blocked){
 }
 
 Routines::Arrival Routines::go_to_face(const std::function<Tile()>& place, bool from_below){
+    const uint16_t number = m_memory.map();
     for (int c = 0; c < 4; c++){
         const Arrival arrival = go([&](const MapData& map, Tile here){
             Step step = Step::UP;
             const Tile thing = place();
-            return map.live && here != thing && World::can_face(map, here, thing, step) && (!from_below || step == Step::UP);
+            return map.live && map.number == number && here != thing && World::can_face(map, here, thing, step) && (!from_below || step == Step::UP);
         });
         if (from_below && arrival == Arrival::NO_WAY){
             return go_to_face(place, false);
@@ -613,10 +662,33 @@ std::string Routines::place_now(){
     return map_name(m_memory.edition(), m_memory.map()) + " " + place_words(m_memory.player());
 }
 
+Routines::Target Routines::target_by_number(const ToolInput& input){
+    using Kind = Target::Kind;
+    Target ret;
+    const int number = input.integer("map_number", 0, 0, 0xffff);
+    ret.maps = {(uint16_t)number};
+    ret.name = map_name(m_memory.edition(), (uint16_t)number);
+    ret.person = input.integer("person_number", 0, 0, 15);
+    if (ret.person > 0){
+        ret.kind = Kind::PERSON;
+        ret.name = "person " + to_string(ret.person) + " of " + ret.name;
+    }else if (input.has("x") && input.has("y")){
+        ret.kind = Kind::TILE;
+        ret.tile = Tile{input.integer("x", 0, 0, 255), input.integer("y", 0, 0, 255)};
+        ret.name = place_words(ret.tile) + " of " + ret.name;
+    }else{
+        ret.kind = Kind::MAP;
+    }
+    return ret;
+}
+
 Routines::Target Routines::find_target(const ToolInput& input, const std::string& key){
     using Kind = Target::Kind;
     Target ret;
     look();
+    if (input.has("map_number")){
+        return target_by_number(input);
+    }
     const MapData& map = m_world.live();
     if (input.has("x") && input.has("y")){
         ret.kind = Kind::TILE;
@@ -826,16 +898,43 @@ Routines::Target Routines::find_target(const ToolInput& input, const std::string
 
 Routines::Arrival Routines::go_to(const Target& target){
     using Kind = Target::Kind;
-    switch (target.kind){
-    case Kind::TILE:{
-        const uint16_t number = m_memory.map();
-        return go([&](const MapData& map, Tile here){ return map.number == number && here == target.tile; });
+    const uint16_t number = target.maps.empty() ? m_memory.map() : target.maps[0];
+    while ((target.kind == Kind::FACE || target.kind == Kind::PERSON) && m_memory.map() != number){
+        //  On another map: first to where it stands as the cartridge has it.
+        const Arrival arrival = go([&](const MapData& map, Tile here){
+            if (map.number != number){
+                return false;
+            }
+            Tile thing = target.tile;
+            for (const Person& person : map.people){
+                if (target.kind == Kind::PERSON && person.number == target.person){
+                    thing = person.at;
+                }
+            }
+            Step step = Step::UP;
+            return here != thing && World::can_face(map, here, thing, step);
+        });
+        if (arrival != Arrival::THERE){
+            return arrival;
+        }
+        m_memory.fresh();
     }
-    case Kind::FACE:
-        return go_to_face([&]{ return target.tile; }, target.from_below);
-    case Kind::PERSON:{
-        const uint16_t number = m_memory.map();
-        return go_to_face([&]{
+    const auto face = [&](const std::function<Tile()>& place, bool from_below){
+        const Arrival arrival = go_to_face(place, from_below);
+        //  The way led out of this map and back into it: from the other map it is looked for anew.
+        return arrival == Arrival::NO_WAY && m_memory.map() != number && !out_of_time() ? go_to(target) : arrival;
+    };
+    switch (target.kind){
+    case Kind::TILE:
+        return go([&](const MapData& map, Tile here){ return map.number == number && here == target.tile; });
+    case Kind::FACE:{
+        //  Some signs and slots answer only who looks up at them, however they were named.
+        const std::vector<Sign>& signs = m_world.live().signs;
+        const bool looks_up = std::any_of(signs.begin(), signs.end(), [&](const Sign& sign){ return sign.at == target.tile && sign.kind == 1; });
+        return face([&]{ return target.tile; }, target.from_below || looks_up);
+    }
+    case Kind::PERSON:
+        return face([&]{
             for (const Person& person : m_world.live().people){
                 if (person.number == target.person && !person.gone && m_world.live().number == number){
                     return person.at;
@@ -843,7 +942,6 @@ Routines::Arrival Routines::go_to(const Target& target){
             }
             return Tile{-100, -100};
         }, false);
-    }
     case Kind::MAP:
         return go([&](const MapData& map, Tile){
             return std::find(target.maps.begin(), target.maps.end(), map.number) != target.maps.end();
@@ -913,7 +1011,7 @@ PlayResult Routines::talk(const ToolInput& input){
         return finish(now == Now::BATTLE ? "A battle has begun." : now == Now::BUSY ? "Something still runs: call talk again to read on." : "");
     }
     Tile thing = next_tile(m_memory.player(), m_memory.facing());
-    if (input.has("to") || (input.has("x") && input.has("y"))){
+    if (input.has("to") || input.has("map_number") || (input.has("x") && input.has("y"))){
         Target target = find_target(input, "to");
         if (target.kind == Target::Kind::TILE){
             target.kind = Target::Kind::FACE;
@@ -1128,6 +1226,12 @@ PlayResult Routines::push_boulder(const ToolInput& input){
         return false;
     };
 
+    //  (Turning on the spot can bring a wild Pokemon too.)
+    const auto met = [&]{
+        m_why = "a wild Pokemon has come";
+        return arrival_result(Arrival::STOPPED, "the boulder");
+    };
+
     const std::string direction = input.word("direction");
     if (!direction.empty()){
         for (const Step step : STEPS){
@@ -1146,9 +1250,10 @@ PlayResult Routines::push_boulder(const ToolInput& input){
             if (number == 0){
                 return finish("There is no boulder on that side.", true);
             }
-            return push(number, step) ?
-                finish("Pushed. The player is at " + place_now() + ".") :
-                finish("The boulder does not move: something is behind it.", true);
+            if (push(number, step)){
+                return finish("Pushed. The player is at " + place_now() + ".");
+            }
+            return m_memory.battle() != 0 ? met() : finish("The boulder does not move: something is behind it.", true);
         }
         return finish("\"direction\" is up, down, left or right.", true);
     }
@@ -1175,6 +1280,13 @@ PlayResult Routines::push_boulder(const ToolInput& input){
         return finish("STRENGTH could not be used" + (m_why.empty() ? std::string(".") : ": " + m_why), true);
     }
     take_said();
+    struct Stay{
+        World& world;
+        explicit Stay(World& here) : world(here){ world.stay_here(true); }
+        ~Stay(){ world.stay_here(false); }
+        Stay(const Stay&) = delete;
+        Stay& operator=(const Stay&) = delete;
+    } stay(m_world);
     size_t done = 0;
     for (const Push& one : pushes){
         look();
@@ -1191,6 +1303,9 @@ PlayResult Routines::push_boulder(const ToolInput& input){
                 arrival_result(arrival, "the boulder");
         }
         if (!push(number, one.step)){
+            if (m_memory.battle() != 0){
+                return met();
+            }
             return finish("The boulder at " + place_words(boulder) + " does not move " + step_word(one.step) + ".", true);
         }
         done++;
@@ -1238,6 +1353,10 @@ Routines::Fight Routines::fight(const Orders& orders){
         if (now == Now::FREE){
             return Fight::OVER;
         }
+        if (now == Now::BATTLE && m_memory.menu().kind == Menu::Kind::NONE){
+            //  This battle is over, and the next trainer has begun already.
+            continue;
+        }
         if (now == Now::BUSY){
             if (out_of_time()){
                 return Fight::LATE;
@@ -1276,6 +1395,11 @@ Routines::Fight Routines::fight(const Orders& orders){
         }
         switch (menu.kind){
         case Menu::Kind::PARTY:{
+            //  "X can't be recalled!" (MEAN LOOK, WRAP): the game shows the team again, and only B goes on.
+            if (m_switched && m_memory.own_fighter().hp > 0 && holds(short_form(m_said.substr(m_said.size() > 60 ? m_said.size() - 60 : 0)), "berecalled")){
+                press("B", 4, 14);
+                break;
+            }
             //  The one in front has fainted.
             const std::vector<Member> team = m_memory.team();
             BattleBrain::Situation situation = m_memory.situation(false);
@@ -1496,7 +1620,15 @@ bool Routines::fight_turn(const Orders& orders){
         return false;
     }
     const BattleBrain::Situation situation = m_memory.situation(to_catch);
-    const std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    std::vector<BattleBrain::Choice> choices = BattleBrain::choices(situation);
+    if (to_catch){
+        //  Who throws the balls stays: with a switch as the best choice a ball is
+        //  better than the attack that comes after it.
+        choices.erase(
+            std::remove_if(choices.begin(), choices.end(), [](const BattleBrain::Choice& choice){ return choice.kind == Kind::SWITCH; }),
+            choices.end()
+        );
+    }
     if (to_catch && (ball == Items::MASTER_BALL || BattleBrain::time_for_a_ball(choices))){
         return take_item(ball, "");
     }

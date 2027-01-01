@@ -1,0 +1,87 @@
+name: Game Boy story generator
+
+# The generator of the Auto Story in Pokemon Red, Blue, Yellow, Gold, Silver and
+# Crystal (SerialPrograms/Tools/GBStoryGen/, C++) on Windows, Linux and macOS: it
+# builds, checks every step of the stories against the public disassemblies
+# (names, places, conditions), and writes the tables and guides again. Each has to
+# be the one in the repository, byte for byte: a change to a story that is not
+# written out (or a table edited by hand) fails here.
+#
+# Runs only when the generator, what it writes or this file changes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Tools/GBStoryGen/**'
+      - 'SerialPrograms/Source/AIPlaysAll/GameBoyStory/GameBoyStory_Script.h'
+      - 'SerialPrograms/Source/AIPlaysAll/GameBoyStory/GameBoyStory_RedBlueYellowData.h'
+      - 'SerialPrograms/Source/AIPlaysAll/GameBoyStory/GameBoyStory_GoldSilverCrystalData.h'
+      - 'docs/RBY-AUTOSTORY.md'
+      - 'docs/GSC-AUTOSTORY.md'
+      - '.github/workflows/gb-storygen.yml'
+  pull_request:
+    paths:
+      - 'SerialPrograms/Tools/GBStoryGen/**'
+      - 'SerialPrograms/Source/AIPlaysAll/GameBoyStory/GameBoyStory_Script.h'
+      - 'SerialPrograms/Source/AIPlaysAll/GameBoyStory/GameBoyStory_RedBlueYellowData.h'
+      - 'SerialPrograms/Source/AIPlaysAll/GameBoyStory/GameBoyStory_GoldSilverCrystalData.h'
+      - 'docs/RBY-AUTOSTORY.md'
+      - 'docs/GSC-AUTOSTORY.md'
+      - '.github/workflows/gb-storygen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  #  The revisions that the stories are written after.
+  POKERED_SHA: fb444ff0ae97dd6f020243b053e8ac42eb5878a5
+  POKEYELLOW_SHA: 30b5c7d30456ec4af493b3a4b5d1bb870472b1fa
+  POKEGOLD_SHA: d82abcc4064b6b6718eb6f6cd9b837217815adc3
+  POKECRYSTAL_SHA: cd787f948bdf0d9b3ecf63912e98511fe5c96d66
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: The four disassemblies
+        shell: bash
+        run: |
+          get(){
+            git init -q "pret/$1"
+            git -C "pret/$1" -c core.autocrlf=false fetch -q --depth 1 "https://github.com/pret/$1" "$2"
+            git -C "pret/$1" -c core.autocrlf=false checkout -q FETCH_HEAD
+          }
+          get pokered "$POKERED_SHA"
+          get pokeyellow "$POKEYELLOW_SHA"
+          get pokegold "$POKEGOLD_SHA"
+          get pokecrystal "$POKECRYSTAL_SHA"
+
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S SerialPrograms/Tools/GBStoryGen -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: The stories against the games
+        shell: bash
+        run: |
+          exe=build/gb_storygen
+          if [ -f build/Release/gb_storygen.exe ]; then exe=build/Release/gb_storygen.exe; fi
+          "$exe" --pret pret check
+
+      - name: The tables and the guides
+        shell: bash
+        run: |
+          exe=build/gb_storygen
+          if [ -f build/Release/gb_storygen.exe ]; then exe=build/Release/gb_storygen.exe; fi
+          "$exe" --pret pret compare .
