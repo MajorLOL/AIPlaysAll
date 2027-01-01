@@ -36,6 +36,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Discord.h"
+#include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TwitchChannel.h"
@@ -520,7 +521,7 @@ TwitchStreamOption::TwitchStreamOption()
         "The AI only gets the game's buttons, and may not save."
     )
     , CHAT_DETOURS(
-        "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory "
+        "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the Auto Story "
         "of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.",
         LockMode::LOCK_WHILE_RUNNING,
         false
@@ -632,7 +633,7 @@ TwitchStreamOption::TwitchStreamOption()
         false,
         "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> "
         "and one of them is played at once, without a vote. Empty: the box of FireRed and LeafGreen, with "
-        "detours for each part of the story. An idea that starts with a chapter of the AutoStory (<b>C2:</b> "
+        "detours for each part of the story. An idea that starts with a chapter of the Auto Story (<b>C2:</b> "
         "catch a Zubat) is only drawn in that chapter.",
         LockMode::LOCK_WHILE_RUNNING,
         "",
@@ -692,7 +693,7 @@ TwitchStreamOption::TwitchStreamOption()
         "lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is "
         "beaten. Written by the AI of the panel \"AI Assistant\" (with a Claude API key: Claude Haiku) within the budget "
         "below; without an AI or over the budget, a line of the program's own. Shown on the stream without "
-        "OBS and in the chat (when the program may answer there).",
+        "OBS; the two options below also speak it and write it in the chat.",
         LockMode::UNLOCK_WHILE_RUNNING,
         //  On by default (MajorLOL, 15 December 2026: no commentary was seen
         //  on the stream, as it was off). It costs at most the day budget.
@@ -701,6 +702,13 @@ TwitchStreamOption::TwitchStreamOption()
     , COMMENTARY_VOICE(
         "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without "
         "OBS (the game is quieter while it speaks). Windows only.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , COMMENTARY_CHAT(
+        "<b>Write the commentary in the chat:</b><br>Each line is a message in the Twitch chat too (when the "
+        "program may answer there). Off: only a viewer who asks something (the avatar by its name, or !fight) "
+        "gets an answer in the chat.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
@@ -768,6 +776,22 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         60, 0, 600
     )
+    , COMMENTARY_FIGHTS(
+        "<b>Fight Recaps (experimental):</b><br>An overview of the last fight, from what the program saw: who "
+        "fought, how it went and how it ended. After a gym leader, the rival, the Elite Four, a legendary "
+        "Pokemon and every lost battle, and after another trainer at most every 10 minutes. A viewer who types "
+        "!fight gets the last one (with \"Answer the chat\" on). For the Auto Story of FireRed/LeafGreen and Emerald.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , COMMENTARY_FIGHT_TALK(
+        "<b>Talk Through the Fights (experimental):</b><br>With \"Speak the commentary\" on: the commentator says "
+        "that a battle comes, which move is next, how much HP it cost, and with \"Fight Recaps\" how it went, "
+        "also after every wild one. Only spoken: not on the picture and not in the chat. For the Auto Story of "
+        "FireRed/LeafGreen and Emerald, and the Level Trainer of Ruby/Sapphire/Emerald.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -797,6 +821,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(STREAM_BUDGET);
     PA_ADD_OPTION(COMMENTARY);
     PA_ADD_OPTION(COMMENTARY_VOICE);
+    PA_ADD_OPTION(COMMENTARY_CHAT);
     PA_ADD_OPTION(COMMENTARY_DAY_BUDGET);
     PA_ADD_OPTION(COMMENTARY_PER_HOUR);
     PA_ADD_OPTION(COMMENTARY_AVATAR);
@@ -806,6 +831,8 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_CHARACTER);
     PA_ADD_OPTION(COMMENTARY_PREDICTIONS);
     PA_ADD_OPTION(COMMENTARY_SUMMARY_MINUTES);
+    PA_ADD_OPTION(COMMENTARY_FIGHTS);
+    PA_ADD_OPTION(COMMENTARY_FIGHT_TALK);
 }
 
 namespace{
@@ -1019,7 +1046,7 @@ Stream::~Stream(){
     //  The stream's start on the story's clock (ms since 1970).
     const int64_t wall_now = wall_ms();
     const int64_t stream_started = wall_now - (now_ms() - m_created_ms);
-    const std::string last_words = m_run_news ? run_end_line(last_story_progress(), m_game, stream_started, wall_now) : std::string();
+    const std::string last_words = m_run_news && DirectStream::on_air() ? run_end_line(last_story_progress(), m_game, stream_started, wall_now) : std::string();
     {
         std::lock_guard<std::mutex> lg(m_lock);
         if (can_answer() && !last_words.empty()){
@@ -1393,7 +1420,10 @@ void Stream::run(){
             if (story.game == m_game){
                 const size_t had = badges_had_count(story);
                 for (size_t i : m_badges.new_badges(story)){
-                    badge_lines.push_back(badge_line(story, i, had, wall_ms()));
+                    //  (Not in the chat of a channel that is offline.)
+                    if (DirectStream::on_air()){
+                        badge_lines.push_back(badge_line(story, i, had, wall_ms()));
+                    }
                 }
             }
         }
@@ -1619,7 +1649,7 @@ bool Stream::shiny_alarm(const std::string& what, CancellableScope& scope){
     //  A marker and a clip of the shiny (AIPlaysAll_TwitchChannel.h), also
     //  when the chat is not there.
     channel_clip("Shiny: " + what);
-    if (!connected()){
+    if (!connected() || !DirectStream::on_air()){
         return true;
     }
     {
@@ -1693,7 +1723,8 @@ StreamStatus Stream::status() const{
 }
 
 Choice Stream::rescue_vote(const std::string& what, CancellableScope& scope){
-    const bool online = connected();
+    //  (Without a stream there are no viewers to ask.)
+    const bool online = connected() && DirectStream::on_air();
     int64_t give_up = 0;
     {
         std::lock_guard<std::mutex> lg(m_lock);

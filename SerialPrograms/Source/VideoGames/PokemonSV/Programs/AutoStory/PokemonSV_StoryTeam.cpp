@@ -14,12 +14,16 @@
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/FatalProgramException.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/UnexpectedBattleException.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
 #include "PokemonSV_StoryLead.h"
 #include "PokemonSV_StoryTeam.h"
 #include "PokemonSV_StoryTraining.h"
@@ -56,7 +60,7 @@ const std::vector<TrainingGoal>& training_goals(){
     return goals;
 }
 
-//  At these levels each of the starters evolves.
+//  At these levels each of the starters evolves. (StoryMove::learned_at() has them too.)
 const std::vector<int> EVOLUTIONS{16, 36};
 
 }
@@ -83,10 +87,10 @@ int story_training_goal(StoryLead lead, size_t checkpoint, int extra_levels){
 
 int moves_level(StoryLead lead, const std::array<std::string, 4>& moves, int level){
     for (const StoryMove& move : story_move_set(lead)[0]){
-        if (move.level <= level){
+        if (move.can_be_known(level)){
             //  The best one belongs to the last evolution, which can come after its level.
             const bool has_it = std::find(moves.begin(), moves.end(), move.slug) != moves.end();
-            return has_it ? level : move.level - 1;
+            return has_it ? level : move.learned_at(level) - 1;
         }
     }
     return level;
@@ -95,7 +99,7 @@ int moves_level(StoryLead lead, const std::array<std::string, 4>& moves, int lev
 bool has_new_story_move(StoryLead lead, int before, int now){
     for (const std::vector<StoryMove>& slot : story_move_set(lead)){
         for (const StoryMove& move : slot){
-            if (before < move.level && move.level <= now){
+            if (!move.can_be_known(before) && move.can_be_known(now)){
                 return true;
             }
         }
@@ -107,13 +111,15 @@ bool has_new_story_move(StoryLead lead, int before, int now){
 StoryTeamKeeper::StoryTeamKeeper(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AutoStoryStats& stats, EventNotificationOption& notif_status_update,
-    int extra_levels
+    int extra_levels, bool catch_as_speedrunners
 )
     : m_env(env)
     , m_context(context)
     , m_stats(stats)
     , m_notif_status_update(notif_status_update)
     , m_extra_levels(extra_levels)
+    , m_catch_as_speedrunners(catch_as_speedrunners)
+    , m_catcher(env, context, stats, notif_status_update, stats.m_team.language)
 {}
 
 void StoryTeamKeeper::prepare(size_t checkpoint){
@@ -121,13 +127,28 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
         return;
     }
     const size_t MAX_TRIES = 4;
+    //  A better move is worth two tries. After that it goes on with the moves that it has.
+    const size_t MAX_MOVES_FAILED = 2;
+    size_t moves_failed = 0;
     for (size_t tries = 1;; tries++){
+        AIPlaysAll::PartCounts::Go go("Get the starter ready");
+        m_setting_moves = false;
         try{
-            prepare_once(checkpoint);
+            prepare_once(checkpoint, moves_failed < MAX_MOVES_FAILED);
+            go.worked();
             AIPlaysAll::story_progress_note("");
             return;
         }catch (OperationFailedException& e){
+            go.failed(e.message());
             m_env.log("Getting the starter ready failed. " + e.message(), COLOR_RED);
+            if (m_catcher.is_on_trip()){
+                //  The story does not need it, so this is no reason to stop. It gives up after two trips.
+                m_catcher.failed();
+                tries--;
+            }
+            if (m_setting_moves){
+                moves_failed++;
+            }
             if (tries >= MAX_TRIES){
                 throw;
             }
@@ -142,16 +163,37 @@ void StoryTeamKeeper::prepare(size_t checkpoint){
     }
 }
 
-void StoryTeamKeeper::prepare_once(size_t checkpoint){
+void StoryTeamKeeper::prepare_once(size_t checkpoint, bool remember_moves){
+    go_to_story_pokecenter(checkpoint);
+
     std::optional<int> level = lead_level(m_env.program_info(), m_env.console, m_context);
     m_env.log("The first Pokemon is level " + (level ? std::to_string(*level) : std::string("?")) + ".", COLOR_BLUE);
 
     const bool trained = train(checkpoint, level);
-    set_moves(level);
-    if (!trained){
-        heal();
+    m_setting_moves = true;
+    set_moves(level, remember_moves);
+    m_setting_moves = false;
+    const bool made_trip = m_catch_as_speedrunners && m_catcher.go(checkpoint, level);
+    const bool caught = fill_party(checkpoint);
+    if (!trained && !made_trip && !caught){
+        heal(checkpoint);
     }
     save_game_from_overworld(m_env.program_info(), m_env.console, m_context);
+}
+
+//  Builds before 0.3.26.9 saved at the Pokemon Center where they healed, and the story knows no way from there.
+void StoryTeamKeeper::go_to_story_pokecenter(size_t checkpoint){
+    const StoryTrainingPlace* place = story_training_place(checkpoint);
+    if (place == nullptr || !place->story_pokecenter){
+        return;
+    }
+    const MapPlace story = *place->story_pokecenter;
+    const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+    if (!here || paldea_distance(closest_pokecenter(*here), story) < 1){
+        return;
+    }
+    m_env.log("The save is at another Pokemon Center than the one where the story goes on. Flying to that one.", COLOR_BLUE);
+    fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, story, {here, 80});
 }
 
 bool StoryTeamKeeper::train(size_t checkpoint, std::optional<int>& level){
@@ -197,14 +239,17 @@ bool StoryTeamKeeper::train(size_t checkpoint, std::optional<int>& level){
     return level_was_read;
 }
 
-void StoryTeamKeeper::set_moves(std::optional<int> level){
+void StoryTeamKeeper::set_moves(std::optional<int> level, bool remember_moves){
     //  Without a level, once per run.
     if (m_moves_level != 0 && (!level || !has_new_story_move(m_stats.m_team.lead, m_moves_level, *level))){
         return;
     }
+    if (!remember_moves){
+        m_env.log("Remembering a move failed twice. Going on with the moves that it has.", COLOR_ORANGE);
+    }
     const LeadMoves moves = prepare_lead_moves(
         m_env.program_info(), m_env.console, m_context,
-        m_stats.m_team, (uint8_t)level.value_or(0)
+        m_stats.m_team, (uint8_t)level.value_or(0), remember_moves
     );
     if (!moves.problem.empty()){
         throw_and_log<FatalProgramException>(
@@ -218,13 +263,85 @@ void StoryTeamKeeper::set_moves(std::optional<int> level){
     m_moves_level = moves_level(m_stats.m_team.lead, moves.moves, level.value_or(1));
 }
 
-void StoryTeamKeeper::heal(){
+bool StoryTeamKeeper::fill_party(size_t checkpoint){
+    const StoryTrainingPlace* place = story_catching_place(checkpoint);
+    if (place == nullptr){
+        return false;
+    }
+    auto read_party_size = [&]{ return party_size(m_env.program_info(), m_env.console, m_context); };
+    const std::optional<size_t> party = read_party_size();
+    if (!party || *party >= TEAM_STAR_PARTY){
+        return false;
+    }
+    m_env.log(
+        "Nobody gets into the base of Team Star with fewer than " + std::to_string(TEAM_STAR_PARTY) + " Pokemon, and the party has " +
+        std::to_string(*party) + ". Catching wild ones at " + place->name + ".",
+        COLOR_BLUE
+    );
+    StoryTrainingSettings settings;
+    settings.language = m_stats.m_team.language;
+    settings.notif_status_update = &m_notif_status_update;
+    catch_for_party(m_env, m_context, m_stats, *party, TEAM_STAR_PARTY, read_party_size, *place, settings);
+    return true;
+}
+
+void StoryTeamKeeper::heal(size_t checkpoint){
     //  Also for the PP: the best moves have 10, and items do not give them back.
     m_env.log("Healing at the Pokemon Center.");
-    heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+    const StoryTrainingPlace* place = story_training_place(checkpoint);
+    if (place != nullptr && place->pokecenter && place->story_pokecenter){
+        heal_at_other_pokecenter(*place->story_pokecenter, {*place->pokecenter});
+        return;
+    }
+    try{
+        heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+    }catch (OperationFailedException& e){
+        m_env.log("That failed. " + e.message(), COLOR_ORANGE);
+        press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
+        const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+        if (!here){
+            throw;
+        }
+        const MapPlace pokecenter = closest_pokecenter(*here);
+        heal_at_other_pokecenter(pokecenter, {next_pokecenter(pokecenter), next_pokecenter(pokecenter, 1)});
+        return;
+    }
     //  Back from the desk. The checkpoints start where a flight ends.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
+    //  To this one, and not to the closest icon on the map: the player covers the icon of this one,
+    //  and then that is another Pokemon Center. In Mesagoza it flew to the other side of the city.
+    if (attempt_fly_to_overlapping_flypoint(m_env.program_info(), m_env.console, m_context)){
+        return;
+    }
+    press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
+    const std::optional<MapPlace> here = locate_player(m_env.program_info(), m_env.console, m_context, {});
+    if (here){
+        m_env.log("The map did not let the player fly to where it is. Trying it another way.", COLOR_ORANGE);
+        fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, closest_pokecenter(*here), {here, 80});
+        return;
+    }
+    m_env.log("There is no Pokemon Center on the map where the player is. Flying to the closest one.", COLOR_ORANGE);
     reset_to_pokecenter(m_env.program_info(), m_env.console, m_context);
+}
+
+void StoryTeamKeeper::heal_at_other_pokecenter(const MapPlace& story, const std::vector<MapPlace>& others){
+    m_env.log("Healing at another Pokemon Center: here the player lands behind the building, where nobody answers.", COLOR_BLUE);
+    for (size_t c = 0;; c++){
+        try{
+            fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, others[c], {story, 700});
+            heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+            break;
+        }catch (UnexpectedBattleException&){
+            throw;
+        }catch (OperationFailedException& e){
+            if (c + 1 >= others.size()){
+                throw;
+            }
+            m_env.log("That failed too. " + e.message(), COLOR_ORANGE);
+            press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
+        }
+    }
+    fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, story, {story, 700});
 }
 
 
@@ -271,6 +388,10 @@ public:
             if (!has_new_story_move(lead, 0, 5) || !has_new_story_move(lead, 35, 38) || has_new_story_move(lead, 60, 100) || has_new_story_move(lead, 36, 36)){
                 return std::string("When there is a new move.");
             }
+        }
+        //  Fuecoco learns Bite at 12 and no Lick; Crocalor learns Incinerate at 17.
+        if (has_new_story_move(StoryLead::SKELEDIRGE, 7, 11) || !has_new_story_move(StoryLead::SKELEDIRGE, 11, 12) || !has_new_story_move(StoryLead::SKELEDIRGE, 16, 17)){
+            return std::string("The moves of the forms before the last one.");
         }
         return !has_new_story_move(StoryLead::GARDEVOIR, 0, 100);
     }

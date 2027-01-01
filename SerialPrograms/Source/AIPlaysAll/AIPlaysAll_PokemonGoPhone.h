@@ -195,6 +195,7 @@ public:
     QString ocr_line(const cv::Mat& img, int lines = 1) override;
     //  gamebot._tess_line(): one line with only these characters (Text::Reader::chars_line()).
     QString tess_line(const cv::Mat& img, const QString& chars);
+    QString digits_line(const cv::Mat& img) override;
     bool give_up_enabled() override{ return m_options.give_up; }
     bool aim_enabled() override{ return m_aim; }
     void aim_disabled() override{ m_aim = false; }

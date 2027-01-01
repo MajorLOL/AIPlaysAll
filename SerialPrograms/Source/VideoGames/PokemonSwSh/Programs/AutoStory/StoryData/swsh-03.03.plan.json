@@ -35,7 +35,8 @@
         "action": "mash_until_overworld",
         "why": "A on Growl until Slowpoke faints, then A through the blackout and the healer's offer accepts her escort to the foot of Motostoke's stairs.",
         "args": {
-          "b_after_a": false
+          "b_after_a": false,
+          "may_lose": true
         }
       },
       {

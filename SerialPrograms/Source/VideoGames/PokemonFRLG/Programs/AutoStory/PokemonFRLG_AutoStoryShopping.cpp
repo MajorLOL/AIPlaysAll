@@ -111,8 +111,9 @@ int mart_count(size_t money, int price, int wanted, int in_bag){
     return std::max(0, count);
 }
 
-size_t mart_money_above(size_t money, int keep){
-    return keep <= 0 ? money : money <= (size_t)keep ? 0 : money - (size_t)keep;
+size_t mart_money_above(size_t money, int keep, int at_least){
+    const size_t above = keep <= 0 ? money : money <= (size_t)keep ? 0 : money - (size_t)keep;
+    return at_least <= 0 ? above : std::max(above, std::min(money, (size_t)at_least));
 }
 
 std::string mart_quantity_presses(int target, int most, bool all_the_money){
@@ -278,6 +279,19 @@ public:
             const int got = mart_count(mart_money_above(c.money, c.keep), 1200, 5);
             if (got != c.expected){
                 return std::format("money {}, {} kept: expected {}, got {}.", c.money, c.keep, c.expected, got);
+            }
+        }
+        //  POKe BALLs with 16000 kept for the League, but thirty of them first.
+        for (const Kept& c : {
+            Kept{28074, 16000, 60},
+            Kept{22000, 16000, 30},
+            Kept{14074, 16000, 30},
+            Kept{3000, 16000, 15},
+            Kept{150, 16000, 0},
+        }){
+            const int got = mart_count(mart_money_above(c.money, c.keep, MART_BALLS_BEFORE_KEPT * 200), 200, 0);
+            if (got != c.expected){
+                return std::format("balls, money {}, {} kept: expected {}, got {}.", c.money, c.keep, c.expected, got);
             }
         }
         return true;

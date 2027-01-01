@@ -159,7 +159,7 @@ const qsizetype LINES_KEPT = 1000;
 }
 
 void PhoneBot::on_line(const QString& text){
-    if (Parts::round_goes_on(text)){            //  (23 December: "Stuck? No progress for 30:00" on Discord in the middle of the weekly round)
+    if (Parts::round_goes_on(text)){            //  (23 December: "Stuck? No progress for 30:00" on Discord in the middle of the weekly round; 29 December: of the gifts)
         note_run_progress();
     }
     std::optional<Parts::LineWatch::Note> note;
@@ -377,6 +377,22 @@ void PhoneBot::leave_out(const QString& name, int cp){
         out.since = wall();
     }
     out.mons.insert({name, cp});
+}
+void PhoneBot::party_fights(const std::array<int, 3>& cps){
+    for (size_t i = 0; i < 3; i++){                         //  (a second tap can fall on a page that fades already: what was read stays)
+        m_in_fight[i] = cps[i] > 0 ? cps[i] : m_in_fight[i];
+    }
+}
+void PhoneBot::party_lost(){
+    if (!revives_party() || m_lost_told){
+        return;
+    }
+    m_lost_told = true;
+    if (!m_fainted.lost(package(), m_in_fight)){
+        log("revive: the CP of the party that lost are not known - nobody gets a Revive");
+    }else if (std::find(m_in_fight.begin(), m_in_fight.end(), 0) != m_in_fight.end()){
+        log("revive: not all of the CP of the party that lost are known - the others get a Revive");
+    }
 }
 void PhoneBot::check_menu_full(){
     Bag::check_menu_full(*this, m_map);
@@ -1630,7 +1646,36 @@ cv::Mat PhoneBot::quick_screenshot_grab(const std::function<void()>& on_grab){
     return img;
 }
 
+bool PhoneBot::revive_fainted(){
+    if (!revives_party()){
+        m_fainted.forget(package());
+        return false;
+    }
+    const std::vector<int> cps = m_fainted.next(package());
+    if (cps.empty()){
+        return false;
+    }
+    const Phone::AgentHost::AsItSays names(m_phone);        //  (what is used up goes by what the game says, not by a repair)
+    const Revive::Result res = counted(Parts::REVIVES, PartCounts::Kind::NORMAL, [&]{ return Revive::give(*this, m_bag, cps); },
+        [&](const Revive::Result& now, const QStringList& lines){
+            return Parts::revive_result((int)now.given.size(), now.missed(), lines);
+        });
+    revived(res);
+    return true;
+}
+void PhoneBot::revived(const Revive::Result& res){
+    //  Who has all its HP again can be chosen against Team GO Rocket again.  (One with the ordinary Revive has too little HP for that.)
+    for (int cp : res.whole()){
+        std::erase_if(m_left_out[package()].mons, [cp](const std::pair<QString, int>& mon){ return mon.second == cp; });
+    }
+    m_fainted.done(package(), res);
+}
 double PhoneBot::do_map(const cv::Mat& img){
+    m_in_fight = {0, 0, 0};                                 //  (the next fight is another one, and its party can be too)
+    m_lost_told = false;
+    if (revive_fainted()){
+        return 1;
+    }
     if (m_usual_th.has_value()){
         m_eyes.th = m_phone.repaired_thresholds(*m_usual_th);
     }

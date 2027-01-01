@@ -1,0 +1,48 @@
+# Let's Go, Pikachu! and Let's Go, Eevee! Auto Story
+
+*Experimental.* Plays the story of Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! from a new game through **Brock, the first badge**, in the game's own tile under **Story**. It stops there: the rest of the story has no route yet. It was tested on recordings of the game and in a made-up game, and has not run on a console yet: [items 2.230a to 2.230d of the test list](HARDWARE-TESTS.md).
+
+It is made like [FireRed's Auto Story](FRLG-AUTOSTORY.md), with one big difference: see [how it plays](#how-it-plays).
+
+- [Before you start](#before-you-start)
+- [When something goes wrong](#when-something-goes-wrong)
+- [What it cannot do yet](#what-it-cannot-do-yet)
+- [How it plays](#how-it-plays)
+- [The checkpoints](#the-checkpoints)
+
+## Before you start
+
+1. You need a board that plays as a **wireless right Joy-Con**. These games take no Pro Controller, and a Pokémon is caught by swinging the Joy-Con.
+2. A new game needs a user of the console **without a save of this game**. The program never plays a new game over a save: when the game does not ask for a language, it stops. A second user on the Switch is the safe way to try it.
+3. Put the game on the **first tile** of the HOME screen and stay on HOME. A game that is running gets closed without saving. The program takes the user that the console offers first, which is the one who played last: start the game once with the empty user and close it again before the first run.
+4. Set *Game Language*, *Player Name* and *Rival Name*. A name has at most 12 letters without accents, or digits. The program cannot type names in Japanese, Korean and Chinese: play those yourself up to Pallet Town, save there, and start at `00.02`. English is the only language of the recordings.
+5. *Checkpoints* is the part of the story to play. Start with `00.01` for a new game.
+
+The program saves after every checkpoint and sets the start checkpoint to the next one. To go on after a stop, press Start again.
+
+`00.01` changes the options of the game: fast text, no battle effects, and battle style Set. The player gets the first look that the game offers.
+
+## When something goes wrong
+
+A checkpoint that fails loads the save before it and is played again, as often as *Attempts per Checkpoint* says. A new game that fails before its first save starts over from HOME. When it stops for good, the program takes a picture of the screen, goes to HOME and says at which checkpoint and step it was.
+
+With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
+
+The program cannot see from a save which checkpoint it is. When you choose the start yourself, choose the one where your save really is: the table below says where each one starts.
+
+## What it cannot do yet
+
+- **After Brock** there is no route.
+- **Healing.** It does not go to a Pokémon Center. When the whole team faints, the game puts the player in front of one, and the checkpoint is played again from the save.
+- **The AI rescue** of FireRed's Auto Story is not there: AI Plays holds a Pro Controller in its rescue, and this game takes none.
+- **Throwing a ball** was never tried on a console. The program has eight ways to swing the Joy-Con, goes through them until a ball flies, and then keeps to that one.
+
+## How it plays
+
+- **Walks.** The routes of FireRed come from its decompilation: the program has every map. There is none of Let's Go. So each walk was measured on a public recording of a speedrun: how far the player went from picture to picture, and how bright the ground around the player is at each place. The program has only that brightness, and no picture of the game. The camera of this game looks down at a fixed angle, so the same place always gives the same picture. The program finds the player along the walk several times a second and holds the stick toward the place that comes next. A step too many, or a push aside, is seen and set right.
+- **Lost.** When it does not know the place for a moment, it stands still and looks, on the whole walk if need be. Then it takes a few steps aside, where there is more to see.
+- **Texts and questions** are seen by their shape on the screen and not by what they say, so the language of the game does not matter. It takes the first answer.
+- **Battles** go by the HP bar of the opponent: when a move takes less than a fifth of it, the next one is tried, and after that the one that took the most is used. Double Kick comes first once the partner knows it (in place of its third move), because nothing works better against Brock.
+- **Wild Pokémon** walk around in this game. When one comes in the way, the program runs from it, except where it needs one: Pewter's gym only lets in who has a Pokémon of the type Grass or Water. It catches an Oddish (Let's Go, Pikachu!) or a Bellsprout (Let's Go, Eevee!) on Route 2, by the name on the screen, and two more for the experience.
+
+The walks and the checkpoints are made by [LGPEStoryGen](../SerialPrograms/Tools/LGPEStoryGen/README.md), and so is this page.

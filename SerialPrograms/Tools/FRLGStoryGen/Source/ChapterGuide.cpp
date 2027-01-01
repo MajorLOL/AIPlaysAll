@@ -730,12 +730,12 @@ std::string chapter_guide(const std::string& repo){
     }
 
     std::vector<std::string> L;
-    L.push_back("# FireRed/LeafGreen AutoStory: the chapters");
+    L.push_back("# FireRed/LeafGreen Auto Story: the chapters");
     L.push_back("");
     L.push_back("<!-- Made by frlg_storygen chapter-guide (SerialPrograms/Tools/FRLGStoryGen) from the story in its Source/Spec*.cpp. "
                 "Do not edit by hand: change the story or the tool and run it again. -->");
     L.push_back("");
-    L.push_back("What the AutoStory program does in each part of the story, and where the player is when that part "
+    L.push_back("What the Auto Story program does in each part of the story, and where the player is when that part "
                 "starts. Use it to find where to go on after a stop or an error.");
     L.push_back("");
     L.push_back("Each part is a **segment**. Its name here is the name in the program's option **Start at segment** "

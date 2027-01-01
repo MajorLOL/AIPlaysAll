@@ -284,7 +284,7 @@ void zoom_map(VideoStream& stream, ProControllerContext& context){
         if (level < 0){
             context.wait_for(std::chrono::milliseconds(500));
         }else{
-            pbf_press_button(context, level > ZOOM_LEVEL ? BUTTON_ZL : BUTTON_ZR, 160ms, 840ms);
+            pbf_press_button(context, level > ZOOM_LEVEL ? BUTTON_ZL : BUTTON_ZR, 320ms, 800ms);
         }
     }
     OperationFailedExceptionWithScreenshot::fire(

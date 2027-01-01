@@ -133,7 +133,8 @@ static int WATERFALL_RANK(const std::string&){
 //  Who learns Waterfall. Of the Eevee line only VAPOREON (Charmander's
 //  team) can: Bulbasaur's JOLTEON and Squirtle's FLAREON cannot ("JOLTEON and
 //  WATERFALL are not compatible", testlog of 15 December 2026). Squirtle's
-//  BLASTOISE, the lead, learns it in place of its weakest move. In
+//  BLASTOISE, the lead, learns it in place of WATER PULSE (its weakest move
+//  is BITE, its only one that Lorelei's LAPRAS does not absorb). In
 //  Bulbasaur's team only LAPRAS can: it knows Surf, Strength and Rock Smash
 //  (all still needed: the Sun Stone's boulders, the rocks of chapter 20), so
 //  Waterfall takes the place of its one other move (ICE BEAM).
@@ -181,7 +182,7 @@ Json CHAPTER17(){
             ) + each(STARTERS, [](const std::string& v){
                 return only(L(v), L(obj({
                     {"teach", obj({{"hm_rank", WATERFALL_RANK(v)}, {"party_slot", WATERFALL_SLOT(v)},
-                                   {"move", "WATERFALL"}, {"forget", -1}})},
+                                   {"move", v == "SQUIRTLE" ? "WATERFALL|WATER PULSE" : "WATERFALL"}, {"forget", -1}})},
                     {"label", "Teach WATERFALL"},
                 })));
             }) + L(
@@ -222,8 +223,11 @@ Json CHAPTER17(){
                 save(),
                 //  CutMoveRuinValleyCheck: CUT from the party menu at (24, 25),
                 //  facing north; the door opens (CutMoveOpenDottedHoleDoor).
-                go("MAP_SIX_ISLAND_RUIN_VALLEY", {{24, 25}}, "ToDottedHoleDoor"),
-                obj({{"field_move", "CUT"}, {"slot", 1}, {"face", "up"}, {"label", "Cut the braille"}}),
+                //  Squirtle's CUT is with its helper in slot 2.
+                go("MAP_SIX_ISLAND_RUIN_VALLEY", {{24, 25}}, "ToDottedHoleDoor")
+            ) + each(STARTERS, [](const std::string& v){
+                return only({v}, L(obj({{"field_move", "CUT"}, {"slot", CUT_SLOT(v)}, {"face", "up"}, {"label", "Cut the braille"}})));
+            }) + L(
                 cutscene(2000, 20000, "The door opens"),
                 setst({{"flags", {"FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE"}},
                        {"script_tiles", {{"MAP_SIX_ISLAND_RUIN_VALLEY", "SixIsland_RuinValley_EventScript_OpenDottedHoleDoor"}}}}),

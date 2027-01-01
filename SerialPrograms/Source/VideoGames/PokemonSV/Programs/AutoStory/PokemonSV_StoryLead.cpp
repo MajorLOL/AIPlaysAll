@@ -19,6 +19,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Images/BinaryImage_FilterRgb32.h"
 #include "CommonTools/Images/ImageManip.h"
@@ -28,6 +29,7 @@
 #include "Kernels/Waterfill/Kernels_Waterfill.h"
 #include "Kernels/Waterfill/Kernels_Waterfill_Types.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "Tests/ImageUnitTest.h"
 #include "Tests/TestUtils.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_BagDetector.h"
@@ -61,6 +63,9 @@ const double AMOUNT_HEIGHT = 0.0230;
 
 ImageFloatBox level_box(size_t slot){
     return ImageFloatBox(0.2270, 0.1540 + PARTY_ROW_DISTANCE * (double)slot, 0.0620, 0.0360);
+}
+ImageFloatBox party_name_box(size_t slot){
+    return ImageFloatBox(0.0490, 0.1560 + PARTY_ROW_DISTANCE * (double)slot, 0.1300, 0.0430);
 }
 ImageFloatBox name_box(size_t line, double shift){
     return ImageFloatBox(0.1730, 0.1760 + shift + BAG_LINE_DISTANCE * (double)line, 0.2600, 0.0560);
@@ -235,6 +240,24 @@ std::vector<int> read_party_levels(Logger& logger, const ImageViewRGB32& screen)
     return ret;
 }
 
+std::vector<std::set<std::string>> read_party_names(Logger& logger, Language language, const ImageViewRGB32& screen){
+    std::vector<std::set<std::string>> ret;
+    for (size_t c = 0; c < PARTY_SIZE; c++){
+        //  White, or dark on the yellow of the cursor.
+        const OCR::StringMatchResult result = Pokemon::PokemonNameReader::instance().read_substring(
+            logger, language,
+            extract_box_reference(screen, party_name_box(c)),
+            OCR::BLACK_OR_WHITE_TEXT_FILTERS()
+        );
+        std::set<std::string> slugs;
+        for (const auto& item : result.results){
+            slugs.insert(item.second.token);
+        }
+        ret.emplace_back(std::move(slugs));
+    }
+    return ret;
+}
+
 
 namespace{
 
@@ -272,6 +295,70 @@ std::optional<int> lead_level(const ProgramInfo& info, VideoStream& stream, ProC
     const std::optional<int> level = read_lead_level(stream, context);
     close_menu(info, stream, context);
     return level;
+}
+
+namespace{
+
+//  In the main menu. Nothing if three pictures in a row do not say the same.
+std::optional<size_t> count_party(VideoStream& stream, ProControllerContext& context){
+    context.wait_for_all_requests();
+    std::optional<size_t> ret;
+    size_t last = 0;
+    size_t same = 0;
+    const WallClock deadline = current_time() + std::chrono::seconds(10);
+    while (!ret && current_time() < deadline){
+        const VideoSnapshot screen = stream.video().snapshot();
+        size_t size = 0;
+        if (screen){
+            const std::vector<int> levels = read_party_levels(stream.logger(), screen);
+            size = levels[0] > 0 ? (size_t)std::count_if(levels.begin(), levels.end(), [](int level){ return level > 0; }) : 0;
+        }
+        same = size == last ? same + 1 : 1;
+        last = size;
+        if (size > 0 && same >= 3){
+            ret = size;
+        }else{
+            context.wait_for(std::chrono::milliseconds(250));
+        }
+    }
+    if (ret){
+        stream.log("The party has " + std::to_string(*ret) + " Pokemon.");
+    }else{
+        stream.log("Unable to read how many Pokemon are in the party.", COLOR_RED);
+    }
+    return ret;
+}
+
+}
+
+std::optional<size_t> party_size(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
+    enter_menu_from_overworld(info, stream, context, -1);
+    const std::optional<size_t> ret = count_party(stream, context);
+    close_menu(info, stream, context);
+    return ret;
+}
+
+std::optional<StoryParty> read_party(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context, Language language
+){
+    enter_menu_from_overworld(info, stream, context, -1);
+    std::optional<StoryParty> ret;
+    const std::optional<size_t> size = count_party(stream, context);
+    if (size){
+        ret = StoryParty{*size, {}};
+        const VideoSnapshot screen = stream.video().snapshot();
+        if (screen && language != Language::None){
+            const std::vector<std::set<std::string>> names = read_party_names(stream.logger(), language, screen);
+            for (size_t c = 0; c < *size; c++){
+                //  A nickname looks a bit like many of them.
+                if (names[c].size() <= 3){
+                    ret->names.insert(names[c].begin(), names[c].end());
+                }
+            }
+        }
+    }
+    close_menu(info, stream, context);
+    return ret;
 }
 
 
@@ -497,6 +584,12 @@ public:
             if (!open_pocket(pocket)){
                 return {};
             }
+            VideoSnapshot screen;
+            const std::optional<BagList> list = look(screen, true);
+            if (list && list->cursor < 0){
+                m_stream.log("This pocket of the bag is empty.");
+                continue;
+            }
             std::map<std::string, int> amounts = count_candies();
             if (!amounts.empty()){
                 m_pocket = pocket;
@@ -520,9 +613,12 @@ private:
     };
 
     //  The list once it stands still. Nothing if the bag is not open or has no cursor.
-    std::optional<BagList> look(VideoSnapshot& screen){
+    //  `can_be_empty`: a pocket without items has no cursor either, and that is fine.
+    std::optional<BagList> look(VideoSnapshot& screen, bool can_be_empty = false){
         m_context.wait_for_all_requests();
         const WallClock deadline = current_time() + std::chrono::seconds(4);
+        //  For a moment the cursor is gone in any pocket that opens.
+        const WallClock is_empty = current_time() + std::chrono::milliseconds(1500);
         BagList last;
         do{
             screen = m_stream.video().snapshot();
@@ -532,6 +628,11 @@ private:
             }
             if (now.cursor >= 0 && now.pocket >= 0 && now.cursor == last.cursor && now.pocket == last.pocket &&
                 std::abs(now.scrolled - last.scrolled) < 0.005 && std::abs(now.shift - last.shift) < 0.003
+            ){
+                return now;
+            }
+            if (can_be_empty && now.cursor < 0 && now.pocket >= 0 &&
+                last.cursor < 0 && now.pocket == last.pocket && current_time() >= is_empty
             ){
                 return now;
             }
@@ -559,7 +660,7 @@ private:
     bool open_pocket(int pocket){
         for (size_t c = 0; c < 20; c++){
             VideoSnapshot screen;
-            const std::optional<BagList> list = look(screen);
+            const std::optional<BagList> list = look(screen, true);
             if (!list || pocket >= list->pockets){
                 return false;
             }
@@ -773,6 +874,8 @@ size_t feed_candies_to_lead(
         feed_from_menu(info, stream, context, language, until_level, rare_candies, given);
     }catch (OperationFailedException& e){
         stream.log("Giving candies stopped. " + e.message(), COLOR_RED);
+        //  Giving a candy was not seen on a Switch yet: a picture shows what went wrong.
+        dump_image(stream.logger(), info, stream.video(), "GivingCandiesStopped");
     }catch (UserSetupError& e){
         stream.log("Giving candies stopped. " + e.message(), COLOR_RED);
     }
@@ -894,6 +997,46 @@ public:
 };
 
 
+//  The bars of the bag in the colors they had on a Switch, with a dark tower behind the right end of
+//  the top one. The game shines through.
+class Test_BagBars : public UnitTest{
+public:
+    Test_BagBars()
+        : UnitTest("PokemonSV::StoryLead - the bag with a tower behind it")
+    {
+        m_memory += MAX_TEST_IMAGE_RGB32_BYTES;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint32_t TOWER = 0xff092445;
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff0d2b52, 0xff0d2b52), true, "plain");
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff0e2d51, TOWER), true, "tower");
+        //  As light as it gets: something white behind it.
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff1c3a5f, TOWER), true, "tower and a white wall");
+        //  The gray of the jobs of the Item Printer.
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff2e3c51, 0xff263448), false, "gray");
+        TEST_RESULT_COMPONENT_EQUAL_STR(is_bag(0xff0d2b52, 0xff906030), false, "half a bar");
+        return true;
+    }
+
+private:
+    static bool is_bag(uint32_t bar, uint32_t behind){
+        ImageRGB32 bag(1920, 1080);
+        bag.fill(0xff101820);
+        auto fill = [&](size_t x0, size_t x1, size_t y0, size_t y1, uint32_t color){
+            for (size_t y = y0; y < y1; y++){
+                for (size_t x = x0; x < x1; x++){
+                    bag.pixel(x, y) = color;
+                }
+            }
+        };
+        fill(0, 1920, 90, 156, bar);
+        fill(1386, 1450, 90, 156, behind);
+        fill(0, 1920, 1010, 1080, 0xff9317ec);
+        return BagDetector().detect(bag);
+    }
+};
+
+
 class Test_ChooseCandy : public UnitTest{
 public:
     Test_ChooseCandy()
@@ -942,6 +1085,7 @@ public:
 
 void add_tests_StoryLead(UnitTestDatabase& database){
     database.add<Test_ChooseCandy>();
+    database.add<Test_BagBars>();
 
     const std::string BOXES = "PokemonSV/BoxPokemonInfoDetector/";
     const std::string EGGS = "PokemonSV/BoxPartyEggDetector/";

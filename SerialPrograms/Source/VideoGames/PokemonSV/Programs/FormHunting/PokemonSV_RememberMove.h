@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 #include <string>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/Tools/VideoStream.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
@@ -36,10 +37,15 @@ int find_move_to_remember(
 );
 
 
+//  The list "Remember Moves" of a Pokemon that knows everything it can: "No moves available."
+//  It has no cursor. Only for the screen after "Remember moves" in the menu.
+bool is_empty_move_list(const ImageViewRGB32& screen);
+
+
 enum class RememberMoveResult{
     ALREADY_KNOWN,
     REMEMBERED,
-    NOT_IN_LIST,
+    NOT_IN_LIST,        //  Or the list is empty.
 };
 
 //  From the main menu and back to it. If the Pokemon has four moves, the first
@@ -50,6 +56,9 @@ RememberMoveResult remember_move(
     Language language,
     uint8_t party_slot, const std::string& move_slug
 );
+
+
+void add_tests_RememberMove(UnitTestDatabase& database);
 
 
 }

@@ -50,6 +50,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll_FastJpeg.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
@@ -2025,6 +2026,10 @@ int local_port(QString* error, bool now){
         }
         return 0;
     };
+    if (keep_off_devices()){
+        log_kept_off("the phone on the USB cable");
+        return give("a test does not use the phone");
+    }
     const qint64 asked = QDateTime::currentMSecsSinceEpoch();
     const bool busy = g_preparing.load();
     if (!now){

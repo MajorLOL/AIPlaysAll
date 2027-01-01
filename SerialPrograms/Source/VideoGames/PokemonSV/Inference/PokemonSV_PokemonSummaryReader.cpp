@@ -25,6 +25,12 @@ bool is_summary_color(const ImageStats& stats){
         || is_solid(stats, {0.169492, 0.330508 , 0.5      }, 0.18, 25)  //  DLC2 Dark Blue
         || (stats.average.g / stats.average.sum()) > 0.5;
 }
+//  AIPlaysAll: the game shines through this bar a little. The edge of a dark tower behind the bag gave
+//  a stddev of 10.95 on a Switch, where a plain bar gives less than 1. The color was still right.
+bool is_summary_top_blue(const ImageStats& stats){
+    const FloatPixel BLUE{0.0745162, 0.311321, 0.614163};
+    return is_solid(stats, BLUE, 0.30, 10) || is_solid(stats, BLUE, 0.15, 40);
+}
 
 
 
@@ -48,14 +54,14 @@ void PokemonSummaryDetector::make_overlays(VideoOverlaySet& items) const{
 bool PokemonSummaryDetector::detect(const ImageViewRGB32& screen){
     ImageStats top_blue_left = image_stats(extract_box_reference(screen, m_top_blue_left));
 //    cout << top_blue_left.average << top_blue_left.stddev << endl;
-    if (!is_solid(top_blue_left, {0.0745162, 0.311321, 0.614163}, 0.30, 10)){
+    if (!is_summary_top_blue(top_blue_left)){
 //        cout << "bad: blue left" << endl;
         return false;
     }
 
     ImageStats top_blue_right = image_stats(extract_box_reference(screen, m_top_blue_right));
 //    cout << top_blue_right.average << top_blue_right.stddev << endl;
-    if (!is_solid(top_blue_right, {0.0745162, 0.311321, 0.614163}, 0.30, 10)){
+    if (!is_summary_top_blue(top_blue_right)){
 //        cout << "bad: blue right" << endl;
         return false;
     }

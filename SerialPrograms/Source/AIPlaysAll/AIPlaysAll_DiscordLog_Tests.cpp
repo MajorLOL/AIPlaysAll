@@ -53,10 +53,10 @@ public:
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         //  A few lines.
         {
-            const std::vector<LogMessage> messages = make_messages("Switch: AutoStory", {
+            const std::vector<LogMessage> messages = make_messages("Switch: Auto Story", {
                 stamped("<b>Starting</b>"), "", stamped("One\nTwo"), "without a time",
             }, 0);
-            if (text_of(messages) != "**Switch: AutoStory**\n```\n15:50:57 [Program]: Starting\n15:50:57 [Program]: One\nTwo\nwithout a time\n```" || messages[0].lines != 3){
+            if (text_of(messages) != "**Switch: Auto Story**\n```\n15:50:57 [Program]: Starting\n15:50:57 [Program]: One\nTwo\nwithout a time\n```" || messages[0].lines != 3){
                 return "a few lines:\n" + text_of(messages);
             }
             if (text_of(make_messages("X", {"a"}, 1)) != "**X** (1 earlier line left out)\n```\na\n```" ||

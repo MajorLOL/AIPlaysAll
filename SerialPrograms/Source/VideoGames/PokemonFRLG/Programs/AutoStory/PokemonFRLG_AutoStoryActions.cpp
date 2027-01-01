@@ -189,7 +189,7 @@ int move_in_text(const std::string& text){
 
 //  On the summary's move list: the weakest of the 4 moves that is not an
 //  HM, by the names on the screen ("prefer": the first of those moves that is
-//  there). -1: not all read. "lead": the moves are the lead's (remembered).
+//  there, unless an option keeps it: SWEET SCENT). -1: not all read. "lead": the moves are the lead's (remembered).
 int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bool lead){
     int worst = -1;
     double worst_value = 1e9;
@@ -206,7 +206,7 @@ int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bo
             continue;
         }
         const size_t rank = (size_t)(std::find(prefer.begin(), prefer.end(), move) - prefer.begin());
-        if (rank < preferred_rank){
+        if (rank < preferred_rank && !story_keeps_move(move, rt.battle)){
             preferred_rank = rank;
             preferred = i;
         }
@@ -1126,6 +1126,8 @@ void story_buy(
     rt.no_revives = false;
     rt.no_full_restores = false;
     const bool balls = what.find("Ball") != std::string::npos;
+    //  Balls for all the money but what is kept: some come before that.
+    const int before_kept = balls && quantity <= 0 && keep > 0 ? MART_BALLS_BEFORE_KEPT : 0;
     if (balls){
         rt.balls_bought = 0;
     }
@@ -1143,8 +1145,9 @@ void story_buy(
             pbf_mash_button(context, BUTTON_B, 3000ms);
             context.wait_for_all_requests();
             story_back_to_overworld(rt, "bag");
-            //  One or more: taken for half of what is wanted.
-            *have = found ? (quantity + 1) / 2 : 0;
+            //  One or more: taken for half of what is wanted, two at most (too
+            //  many bought costs money, too few costs a League).
+            *have = found ? std::min(2, (quantity + 1) / 2) : 0;
         }
         const int missing = quantity - *have;
         if (missing <= 0){
@@ -1224,7 +1227,7 @@ void story_buy(
     const std::optional<size_t> money = price > 0 ? read_money() : std::nullopt;
     if (money.has_value()){
         const int in_bag = have != nullptr ? *have : -1;
-        const size_t to_spend = mart_money_above(*money, keep);
+        const size_t to_spend = mart_money_above(*money, keep, before_kept * price);
         const int count = mart_count(to_spend, price, quantity, in_bag);
         int bought = 0;
         rt.money_seen = (long long)*money;
@@ -1243,7 +1246,7 @@ void story_buy(
                 "Money: " + std::to_string(*money) + ". " + what + " (item " + std::to_string(index + 1) + ") costs " +
                 std::to_string(price) + " each: buying " + std::to_string(count) +
                 (quantity > 0 ? " of " + std::to_string(quantity) + " wanted" : std::string(", as many as the money allows")) +
-                (keep > 0 ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
+                (keep > 0 && *money - (size_t)count * (size_t)price >= (size_t)keep ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
                 ", in one purchase (" + (presses.empty() ? std::string("1 as it is") : std::to_string(presses.size()) + " presses: " + presses) +
                 "), for " + std::to_string((size_t)count * (size_t)price) + ".",
                 COLOR_BLUE
@@ -1254,7 +1257,7 @@ void story_buy(
             //  Fewer than that (a press the game did not take): the rest in a
             //  second purchase. Once: with a full bag it buys nothing either.
             const int missing = after.has_value()
-                ? mart_missing(mart_money_above(*after, keep), price, count, bought)
+                ? mart_missing(mart_money_above(*after, keep, before_kept * price), price, count, bought)
                 : 0;
             if (missing > 0){
                 console.log(
@@ -1301,7 +1304,9 @@ void story_buy(
         return;
     }
 
-    if (keep > 0){
+    if (before_kept > 0){
+        quantity = before_kept;
+    }else if (keep > 0){
         console.log(
             "The money was not read, and " + std::to_string(keep) + " of it is to be kept: no " + what + ".",
             COLOR_ORANGE
@@ -1875,7 +1880,9 @@ void story_restore_lead_pp(StoryRuntime& rt){
     if (select_bag_item(rt, BagPocket::ITEMS, {"all moves", "pp of all"}, {}, "MAX ELIXIR", false, false, true) &&
         use_item_on(rt, 1, "MAX ELIXIR")
     ){
-        rt.memory.pp_restored();
+        //  (The lead's only: another member without PP still has none.)
+        rt.memory.forget_pp();
+        rt.memory.team_no_moves.erase(0);
     }
     pbf_mash_button(context, BUTTON_B, 3000ms);
     context.wait_for_all_requests();
@@ -2205,10 +2212,41 @@ void story_push_boulder(StoryRuntime& rt, DpadPosition direction){
     const bool check = story_take_picture(rt, before);
     const int dx = direction == DPAD_LEFT ? -1 : (direction == DPAD_RIGHT ? 1 : 0);
     const int dy = direction == DPAD_UP ? -1 : (direction == DPAD_DOWN ? 1 : 0);
+    //   - A wild battle from the last tile of the walk to the boulder comes up
+    //     now. The push is lost in it, and its screen, so different from the
+    //     one before, looked like a boulder that moved. The press after that
+    //     battle can be only a turn, and start the next one: it goes black
+    //     1.5 seconds after the press.
+    const bool wild = rt.wild_before_talk && check;
+    rt.wild_before_talk = false;
+    int battles = 0;
     for (int attempt = 0; attempt < 3; attempt++){
-        pbf_press_dpad(rt.context, direction, 80ms, 1400ms);
+        BlackScreenWatcher battle_starting(COLOR_RED);
+        std::vector<PeriodicInferenceCallback> callbacks;
+        if (wild && battles < STORY_MAX_BATTLES_AFTER_WALK){
+            callbacks.emplace_back(battle_starting);
+        }
         rt.context.wait_for_all_requests();
+        const bool battle = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [&](ProControllerContext& context){
+                pbf_press_dpad(context, direction, 80ms, wild ? 2000ms : 1400ms);
+            },
+            callbacks
+        ) >= 0;
         rt.facing = direction;
+        if (battle){
+            battles++;
+            story_battle(
+                rt, StoryBattleKind::WILD, std::string("the boulder, before the push ") + push_word(direction)
+            );
+            if (!story_take_picture(rt, before)){
+                return;
+            }
+            //  (Not one of the tries.)
+            attempt--;
+            continue;
+        }
         AutoStoryScroll::Screen after;
         if (!check || !story_take_picture(rt, after)){
             return;
@@ -2773,6 +2811,10 @@ public:
     //  line, walk back onto it. Returns whether the video told where the
     //  player stands.
     bool check(){
+        return check(m_kind);
+    }
+    //  "kind": what to do in a wild battle on a step back onto the line.
+    bool check(StoryBattleKind kind){
         if (!m_has_picture){
             return false;
         }
@@ -2822,7 +2864,7 @@ public:
                 COLOR_ORANGE
             );
             bool moved = true;
-            story_checked_step(m_rt, toward, false, false, m_kind, m_where, true, &moved);
+            story_checked_step(m_rt, toward, false, false, kind, m_where, true, &moved);
             if (!moved){
                 //  In the way: the video took the player for somewhere
                 //  else (Pokemon Tower 7F, a floor that looks the same
@@ -2845,10 +2887,15 @@ public:
         return m_steps;
     }
 
-    //  Onto the first tile, where the routes there and back meet.
-    void to_first_tile(){
+    //  Onto the first tile, where the routes there and back meet. "tired": on
+    //  the way to be healed, so a battle on these few tiles is run from. (It was
+    //  fought like the others: a SQUIRTLE with 3 of its 23 HP lost there, and
+    //  with it all since the last save.)
+    void to_first_tile(bool tired = false){
+        const StoryBattleKind kind =
+            tired && m_kind == StoryBattleKind::WILD_FIGHT ? StoryBattleKind::WILD_RUN : m_kind;
         for (int attempt = 0; attempt < 4; attempt++){
-            check();
+            check(kind);
             if (m_pos <= 0){
                 m_pos = 0;
                 m_forward = true;
@@ -2857,7 +2904,7 @@ public:
             const int moves = m_pos;
             if (moves == 1){
                 bool moved = true;
-                story_checked_step(m_rt, opposite(m_forth), false, false, m_kind, m_where, true, &moved);
+                story_checked_step(m_rt, opposite(m_forth), false, false, kind, m_where, true, &moved);
                 if (!moved){
                     //  In the way: the player is there already (see step()).
                     m_rt.console.log(
@@ -2870,7 +2917,7 @@ public:
             }else{
                 int made = 0;
                 bool sure = false;
-                story_grass_run(m_rt, opposite(m_forth), moves, m_kind, m_where, true, made, sure, m_run);
+                story_grass_run(m_rt, opposite(m_forth), moves, kind, m_where, true, made, sure, m_run);
                 m_pos = std::max(0, m_pos - std::max(0, made));
             }
             m_forward = true;
@@ -3235,11 +3282,9 @@ void grind_front(
             where + ": HP " + (hp_known ? std::to_string((int)(hp * 100 + 0.5)) + "%" : std::string("not seen")) +
             ", " + std::to_string(since_heal) + " battles since healing."
         );
-        if (rt.lead_fainted ||
-            (hp_known && hp < 0.5) ||
-            since_heal >= (hp_known ? heal_every * 4 : heal_every)
-        ){
-            spot.to_first_tile();
+        const bool tired = rt.lead_fainted || (hp_known && hp < 0.5);
+        if (tired || since_heal >= (hp_known ? heal_every * 4 : heal_every)){
+            spot.to_first_tile(tired);
             walk(to_nurse);
             //  The training goes on: after a reset, it starts again from
             //  this save in front of the nurse.
@@ -3267,8 +3312,9 @@ void grind_front(
     }
 
     console.log(where + ": level " + std::to_string(level) + " reached.", COLOR_BLUE);
-    //  (A battle on the way out of the grass is still shared.)
-    spot.to_first_tile();
+    //  (A battle on the way out of the grass is still shared, or run from when
+    //  the HP is low.)
+    spot.to_first_tile(rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.5));
     rt.battle.share_position = 0;
     rt.battle.slow_share_position = 0;
     walk(to_nurse);
@@ -5021,7 +5067,32 @@ void story_seagallop(StoryRuntime& rt, int row, const std::string& what){
             //  (The list's box also takes in the right half of the tickets'
             //  menu: "ISLANDS", "ROCK", "ISLAND".)
             const std::string islands = read_story_text(console, ISLAND_MENU, false);
-            if (!ticket_mode && has(islands, "island") && (has(islands, "other") || has(islands, "exit")) && !has(islands, "rock")){
+            const bool island_list =
+                has(islands, "island") && (has(islands, "other") || has(islands, "exit")) && !has(islands, "rock");
+            //  (OTHER ISLANDS is on this list only, not on the tickets' menu.)
+            if (ticket_mode && island_list && has(islands, "other")){
+                //  The sailor only asks where to when there is a ticket in the
+                //  bag. The Switch version gives both after the Hall of Fame,
+                //  the cartridge has them from an event only. (FireRed 1.0 in
+                //  the built-in mGBA, 30 December 2026: 90 seconds in front of
+                //  this list, twice for each of the three Pokemon, after the
+                //  trip for the money each time.)
+                for (const char* slug : {"ho-oh", "lugia", "deoxys"}){
+                    const std::string place = story_once_place(slug);
+                    if (place == rt.trip_place){
+                        rt.places.cannot_work(place);
+                    }else{
+                        rt.places.leave_out(place);
+                    }
+                }
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "This game has no MYSTIC TICKET or AURORA TICKET: the sailor goes to the Sevii Islands only (" +
+                    what + "). HO-OH, LUGIA and DEOXYS are left out for this run.",
+                    console
+                );
+            }
+            if (!ticket_mode && island_list){
                 console.log("The Sevii Islands list: row " + std::to_string(row) + ".", COLOR_BLUE);
                 for (int i = 0; i < row; i++){
                     pbf_press_dpad(context, DPAD_DOWN, 160ms, 340ms);

@@ -232,6 +232,7 @@ double best_hit(const Data& data, const Mon& att, const Mon& def){
         const Move& m = data.move(name);
         if (m.power <= 0) continue;
         double e = data.effectiveness(m.type, def.types);
+        if (m.type == "GROUND" && def.ability == "LEVITATE") e = 0;
         if (att.has_type(m.type.c_str())) e *= 1.5;
         best = std::max(best, e);
     }

@@ -170,6 +170,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
     GlobalSettings::instance().WINDOW_SIZE->Y_POS.add_listener(*this);    
     GlobalSettings::instance().THEME->add_listener(*this);
     GlobalSettings::instance().WALLPAPER.add_listener(*this);
+    GlobalSettings::instance().KEEP_SCREEN_ON.add_listener(*this);
     SystemSleepController::instance().add_listener(*this);
     update_wallpaper();
 
@@ -238,7 +239,8 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 return "no screen";
             }
             const QString page = m_app->page();
-            if (page != "games" && page != "programs" && page != "host" && page != "instances"){
+            if (page != "games" && page != "programs" && page != "host" && page != "instances"
+                && page != "now" && page != "devices" && page != "together" && page != "runs" && page != "preferences"){
                 return "it shows '" + page + "'";
             }
             if (!m_ran_since_open && !m_opened_options.empty()
@@ -321,6 +323,7 @@ MainWindow::~MainWindow(){
     GlobalSettings::instance().WINDOW_SIZE->X_POS.remove_listener(*this);
     GlobalSettings::instance().WINDOW_SIZE->Y_POS.remove_listener(*this);
     GlobalSettings::instance().THEME->remove_listener(*this);
+    GlobalSettings::instance().KEEP_SCREEN_ON.remove_listener(*this);
     GlobalSettings::instance().WALLPAPER.remove_listener(*this);
     if (m_output_window){
         global_multi_logger().remove_listener(*m_output_window);
@@ -1005,6 +1008,10 @@ void MainWindow::start_open_program(int tries){
 void MainWindow::on_idle(){
     AIPlaysAll::RemotePlay::set_busy(false);
     m_busy = false;
+    //  Why it stopped goes first: the page looks at it as soon as it ends.
+    if (const ProgramSession* program = dynamic_cast<const ProgramSession*>(m_current_panel.get())){
+        m_app->set_error(QString::fromStdString(program->last_error()).simplified());
+    }
     //  (Empty: the header says "Ready" in the language in use.)
     m_app->set_state(false, QString());
     if (m_assistant_panel != nullptr){
@@ -1038,6 +1045,21 @@ void MainWindow::update_busy_text(){
 
 
 void MainWindow::on_config_value_changed(void* object){
+    //  AIPlaysAll: switched on the page with the settings, or in another
+    //  installation (AIPlaysAll_SharedSettings.h).
+    if (object == &GlobalSettings::instance().KEEP_SCREEN_ON){
+        QMetaObject::invokeMethod(this, [this]{
+            const bool on = GlobalSettings::instance().KEEP_SCREEN_ON;
+            if (on == (m_sleep_scope != nullptr)){
+                return;
+            }
+            m_sleep_scope.reset(on ? new SleepSuppressScope(SleepSuppress::SCREEN_ON) : nullptr);
+            if (m_app){
+                m_app->set_keep_on(on);
+            }
+        }, Qt::QueuedConnection);
+        return;
+    }
     if (object == &GlobalSettings::instance().WINDOW_SIZE->WIDTH || object == &GlobalSettings::instance().WINDOW_SIZE->HEIGHT){
         QMetaObject::invokeMethod(this, [this]{
             if (!m_pending_resize){
@@ -1413,6 +1435,10 @@ void MainWindow::make_app_view(bool test){
                 out.text = AIPlaysAll::tr_ui("Start stream");
                 break;
             }
+            //  (Also while it connects again.)
+            if (direct.state == Direct::LIVE || direct.state == Direct::RECONNECTING){
+                out.live_since = QDateTime::currentMSecsSinceEpoch() - direct.live_ms;
+            }
             return out;
         };
         //  A newer build that the checks found (at the start and every
@@ -1426,6 +1452,15 @@ void MainWindow::make_app_view(bool test){
         };
         actions.update_tip = []{
             return AIPlaysAll::newer_build_tip();
+        };
+        actions.look_for_update = [this, test](bool pressed){
+            if (!test){
+                const AIPlaysAll::AboutInfo info = about_info();
+                AIPlaysAll::look_for_update(this, info.project_url, info.build, pressed);
+            }
+        };
+        actions.update_look = []{
+            return AIPlaysAll::update_look();
         };
         actions.stream_pressed = [this]{
             //  AIPlaysAll streams to Twitch itself (panel Twitch).
@@ -1502,6 +1537,13 @@ void MainWindow::make_app_view(bool test){
     actions.claude = [this](bool show){
         show_assistant(show);
     };
+    //  "Say what you want": the words are in the panel's field, the user sends them.
+    actions.ask_assistant = [this](const QString& words){
+        show_assistant(true);
+        if (m_assistant_panel != nullptr && m_assistant_panel->page() == AIPlaysAll::Assistant::Panel::Page::CHAT){
+            m_assistant_panel->set_input(words);
+        }
+    };
     actions.claude_width_changed = [this](int width){
         if (m_assistant != nullptr && m_assistant->settings().panel_width != width){
             m_assistant->settings().panel_width = width;
@@ -1565,6 +1607,31 @@ void MainWindow::make_app_view(bool test){
                 return view.scaledToWidth(wide, Qt::FastTransformation);
             }
             return AIPlaysAll::shrink_to_width(view, wide);
+        };
+    }
+    //  The new look, link trade: the picture of the second console.
+    {
+        std::shared_ptr<WallClock> last = std::make_shared<WallClock>(WallClock::min());
+        actions.second_picture = [this, last](double& fps, int wanted_width, QSize& full) -> QImage{
+            fps = 0;
+            full = QSize();
+            VideoSession* session = m_current_panel == nullptr ? nullptr : m_current_panel->console_video_session(1);
+            if (session == nullptr){
+                return QImage();
+            }
+            fps = session->fps_source();
+            const VideoSnapshot snapshot = session->snapshot_recent_nonblocking(current_time() - std::chrono::seconds(2));
+            if (!snapshot.frame || snapshot.frame->width() == 0 || snapshot.frame->height() == 0 || snapshot.timestamp == *last){
+                return QImage();
+            }
+            *last = snapshot.timestamp;
+            const ImageViewRGB32& frame = *snapshot.frame;
+            full = QSize((int)frame.width(), (int)frame.height());
+            const QImage view(
+                (const uchar*)frame.data(), (int)frame.width(), (int)frame.height(),
+                (int)frame.bytes_per_row(), QImage::Format_ARGB32
+            );
+            return view.scaledToWidth(std::clamp(wanted_width, 1, (int)frame.width()), Qt::FastTransformation);
         };
     }
     //  AIPlaysAll: the keys typed on that page play the console (walking in

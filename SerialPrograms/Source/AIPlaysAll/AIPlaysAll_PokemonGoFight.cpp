@@ -44,6 +44,13 @@ static const double FOE_BACK_SOON = 6.0;
 static const long long LONG_AGO = 1000000;
 static const double LEAD_LOSES = 0.0;       //  a switch at the start: our lead's duel with the foe's lead ends below this (it loses) ...
 static const double LEAD_GAIN = 0.3;        //  ... and another one of ours does at least this much better in the same duel
+//  A switch in the middle of a fight, with the same two numbers.  Found by playing 8,000 fights of three against three out (species, attacks and stats of
+//  the Great League, 45 seconds between two switches): with it 53.7% are won against a side that switches too, 47.1% with only the switch at the start
+//  and 40.7% without any.  Waiting for a duel that is lost by more, or for one that does much better, wins less; so does waiting longer.
+static const double DUEL_SWITCH_HP = 0.15;  //  one with less HP than this fights on: when it faints the next one comes in for nothing
+static const double DUEL_SWITCH_AFTER = 2.0;    //  seconds of the plain fight after one came in before it is looked at
+static const double PAID_LIT = 3.0;        //  seconds after a throw in which a lit button says nothing: the attack starts 1 to 2 s after the tap
+static const double TAPS_COUNT = 0.9;       //  the part of the fast attacks that the taps make (a phone is a little late now and then)
 
 
 namespace{
@@ -217,6 +224,7 @@ void Fight::see(const Features& feat){
     }
     me_mon().hp = round_half_even(my_hp * me_mon().max_hp);
     me_mon().hp_float = false;
+    count_energy(feat);
 
     old = foe_hp;
     double fresh = believe("foe", foe_hp, foe_read);
@@ -239,6 +247,9 @@ void Fight::see(const Features& feat){
         if (feat.one && !one){
             one = true;
             log("fight: " + me_mon().label() + " has one charged attack - its button is in the middle");
+            if (labels_ok && button_slots[1].has_value() && moves_before.count(me) != 0){
+                read_names("me");                   //  (it had two in earlier fights: is it the one we think?)
+            }
             if (!labels_ok){                        //  (its name was read as two halves, left and right: again)
                 need_labels = true;
                 label_tries = 0;
@@ -277,7 +288,8 @@ void Fight::see_balls(int red){
         return;
     }
     Mon& other = team[(size_t)others[0]];
-    if (named_at >= balls_at){
+    //  (when a tile was tapped and the last one but one fainted before it, it is the one that left that is grey, not the one that has just come in)
+    if (named_at >= balls_at || (m_by_switch && other.pos == m_before && seen - m_entered_at < JUST_CAME_IN)){
         log("fight: another Poké Ball of ours is grey - " + other.label() + " has fainted too");
         dead.insert(other.pos);
         other.hp = 0;
@@ -357,6 +369,37 @@ void Fight::read_names(const QString& side){
 //  `seconds` more of the plain fight have passed: both sides were tapping fast attacks.
 void Fight::fought(double seconds){
     clock += std::max(seconds, 0.0);
+    const Move& fast = me_mon().fast;
+    if (fast.turns > 0){
+        double& have = m_energy[me];
+        have = std::min(100.0, have + TAPS_COUNT * std::max(seconds, 0.0) * fast.gain / (0.5 * fast.turns));
+    }
+}
+
+//  About how much energy ours has: a button that is lit has its price, one that is dark has not.
+void Fight::count_energy(const Features& feat){
+    if (!feat.hud || feat.white || !feat.hp_me.has_value() || !feat.hp_foe.has_value() || !labels_ok){
+        return;
+    }
+    double& have = m_energy[me];
+    for (int i = 0; i < 2; i++){
+        const Move* m = move_of(i);
+        if (m == nullptr || (i == 1 && feat.one)){
+            continue;
+        }
+        if (feat.lit[i] && clock - m_paid_at < PAID_LIT){
+            continue;                               //  (the attack that was thrown has not started yet)
+        }
+        have = feat.lit[i] ? std::max(have, (double)m->energy) : std::min(have, m->energy - 1.0);
+    }
+}
+
+//  One of ours as it is now, with that energy.
+Mon Fight::with_energy(int mon) const{
+    Mon out = team[(size_t)mon];
+    const auto it = m_energy.find(mon);
+    out.energy = it == m_energy.end() ? 0 : (int)it->second;
+    return out;
 }
 
 //  What the foe on the field has at most at time `at` of the clock (now), without any margin.
@@ -702,69 +745,147 @@ void Fight::name_mine(const QString& name, std::optional<int> cp){
     }
 }
 
-//  The CP in my name box: correct who is on the field when it is somebody else than expected.
-void Fight::set_active(std::optional<int> cp_in){
-    if (!cp_in.has_value() || *cp_in == 0){
-        return;
-    }
-    const int cp = *cp_in;
-    if (std::abs(cp - me_mon().cp) <= 1){
-        switch_seen.reset();                        //  (the one that was chosen is on the field: the tap counted)
-        return;
-    }
-    for (size_t c = 0; c < team.size(); c++){
-        Mon& m = team[c];
-        if (dead.count(m.pos) == 0 && std::abs(m.cp - cp) <= 1 && m.pos != me){
-            if (switch_seen.has_value() && seen - *switch_seen <= SWITCH_MISSED){
-                //  Right after the switch question: our choice did not come in, the game chose the other one
-                //  (the tap on its tile did not count) - nobody fainted.
-                log("fight: " + m.label() + " is on the field, not " + me_mon().label() + " - the tap on the tile of "
-                    + me_mon().label() + " did not count, the game chose");
-                switch_seen.reset();
-                enter(m.pos);
-                named_at = seen;
-                return;
-            }
-            const bool fainted = my_hp < FAINTED_BELOW || fainted_more();
-            log("fight: " + m.label() + " is on the field (not " + me_mon().label() + (fainted ? ", which fainted)" : ")"));
-            if (fainted){
-                faint();
-            }else if (m_came_mon == me){            //  (it never was on the field: the HP that was read meanwhile
-                me_mon().hp = m_came_hp;            //  was not its own - it still has what it had before)
-                me_mon().hp_float = m_came_hp_float;
-            }
-            const int reads = my_reads;
-            enter(m.pos, !fainted);
-            named_at = seen;                        //  (the name box says so, now)
-            if (!fainted){
-                my_reads = reads;                   //  (the bar that was read is the bar of this one)
-            }
-            return;
+//  Which of ours is it, by what its name box says?  Nothing when that is not plain.
+std::optional<int> Fight::named_one(std::optional<int> cp, const QString& name){
+    const bool has_cp = cp.has_value() && *cp != 0;
+    std::vector<int> near_cp;
+    for (const Mon& m : team){
+        if (has_cp && std::abs(m.cp - *cp) <= 1){
+            near_cp.push_back(m.pos);
         }
     }
-    for (size_t c = 0; c < team.size(); c++){
-        Mon& m = team[c];
-        if (dead.count(m.pos) != 0 && std::abs(m.cp - cp) <= 1 && balls_rows >= 2
-            && 3 - balls_red == (int)dead.size() && seen - balls_at >= foe_every){
-            //  The name box shows one that was taken for fainted, the Poké Balls agree with the count and have
-            //  done so for a while: two were mixed up - the game had chosen the other one when the switch
-            //  question ran out.
-            log("fight: " + m.label() + " is on the field - it was " + me_mon().label() + " that fainted");
-            dead.erase(m.pos);
-            m.hp = m.max_hp;
-            m.hp_float = m.max_hp_float;
-            faint();
+    if (!tell_apart){
+        std::stable_sort(near_cp.begin(), near_cp.end(), [&](int a, int b){
+            const auto rank = [&](int pos){ return pos == me ? 0 : dead.count(pos) == 0 ? 1 : 2; };
+            return rank(a) < rank(b);
+        });
+        return near_cp.empty() ? std::nullopt : std::optional<int>(near_cp[0]);
+    }
+    //  The name first: one digit of a CP is misread now and then, and next to 1498 and 1497 the 1496 of a third one is not far (then the CP names the wrong
+    //  one to the point).  The screen shows one name for all the forms of a species.
+    const QString species = name.isEmpty() ? QString() : Battle::find_species(name);
+    if (!species.isEmpty()){
+        const auto base = [](const QString& id){ return id.section('_', 0, 0); };
+        std::vector<int> same;
+        for (const bool whole : {true, false}){
+            for (const Mon& m : team){
+                if (m.sure && !m.species.isEmpty() && (whole ? m.species == species : base(m.species) == base(species))){
+                    same.push_back(m.pos);
+                }
+            }
+            if (!same.empty()){
+                break;
+            }
+        }
+        if (same.size() == 1){
+            m_other_cp.reset();
+            return same[0];
+        }
+    }
+    //  No name, or that of nobody (or of two): the CP.  One that has fainted comes last, and not at all when one that can fight has the same.
+    std::erase_if(near_cp, [&](int pos){
+        return dead.count(pos) != 0 && std::any_of(team.begin(), team.end(), [&](const Mon& m){ return dead.count(m.pos) == 0 && m.cp == team[(size_t)pos].cp; });
+    });
+    std::stable_partition(near_cp.begin(), near_cp.end(), [&](int pos){ return dead.count(pos) == 0; });
+    if (near_cp.empty()){
+        return {};
+    }
+    if (near_cp.size() == 1){
+        m_other_cp.reset();
+        return near_cp[0];
+    }
+    int exact = -1;
+    int exact_n = 0;
+    for (const int pos : near_cp){
+        if (team[(size_t)pos].cp == *cp){
+            exact = pos;
+            exact_n++;
+        }
+    }
+    if (exact_n > 1 && switching.has_value() && team[(size_t)*switching].cp == *cp){
+        return team[(size_t)me].cp == *cp ? std::nullopt : switching;       //  (the same CP twice: it does not tell whether the tap counted)
+    }
+    //  The CP to the point.  That it is another one than the one we think is believed when it is read twice.
+    const bool with_me = std::find(near_cp.begin(), near_cp.end(), me) != near_cp.end();
+    if (exact_n == 1 && exact != me && with_me){
+        const bool again = m_other_cp.has_value() && *m_other_cp == *cp;
+        m_other_cp = cp;
+        return again ? std::optional<int>(exact) : std::nullopt;
+    }
+    m_other_cp.reset();
+    return with_me ? me : exact_n == 1 ? exact : near_cp[0];
+}
+
+//  Our name box: correct who is on the field when it is somebody else than expected.
+void Fight::set_active(std::optional<int> cp_in, const QString& name){
+    const std::optional<int> who = named_one(cp_in, name);
+    if (!who.has_value()){
+        return;
+    }
+    named++;
+    if (*who == me){
+        switch_seen.reset();                        //  (the one that was chosen is on the field: the tap counted)
+        m_box_agrees = true;
+        return;
+    }
+    if (switching.has_value() && *switching == *who){
+        switched_to(*who);                          //  (the one whose tile was tapped: nobody fainted, whatever the HP bar said)
+        named_at = seen;
+        m_box_agrees = true;
+        return;
+    }
+    Mon& m = team[(size_t)*who];
+    if (dead.count(m.pos) == 0){
+        if (switch_seen.has_value() && seen - *switch_seen <= SWITCH_MISSED){
+            //  Right after the switch question: our choice did not come in, the game chose the other one
+            //  (the tap on its tile did not count) - nobody fainted.
+            log("fight: " + m.label() + " is on the field, not " + me_mon().label() + " - the tap on the tile of "
+                + me_mon().label() + " did not count, the game chose");
+            switch_seen.reset();
             enter(m.pos);
             named_at = seen;
+            m_box_agrees = true;
             return;
         }
+        //  (a tile was tapped and it is the other one that came in: nobody fainted either, unless the balls say so)
+        const bool fainted = (my_hp < FAINTED_BELOW && !switching.has_value()) || fainted_more();
+        log("fight: " + m.label() + " is on the field (not " + me_mon().label() + (fainted ? ", which fainted)" : ")"));
+        if (fainted){
+            faint();
+        }else if (m_left == me){
+            give_back();
+        }else if (m_came_mon == me && !(tell_apart && m_box_agrees)){               //  (it never was on the field: the HP that was read meanwhile
+            me_mon().hp = m_came_hp;                //  was not its own - it still has what it had before)
+            me_mon().hp_float = m_came_hp_float;
+        }
+        const int reads = my_reads;
+        enter(m.pos, !fainted);
+        named_at = seen;                            //  (the name box says so, now)
+        m_box_agrees = true;
+        if (!fainted){
+            my_reads = reads;                       //  (the bar that was read is the bar of this one)
+        }
+        return;
     }
-    if (ask_balls && dead.count(m_before) != 0 && std::abs(team[(size_t)m_before].cp - cp) <= 1 && balls_rows >= 2
+    if (balls_rows >= 2 && 3 - balls_red == (int)dead.size() && seen - balls_at >= foe_every){
+        //  The name box shows one that was taken for fainted, the Poké Balls agree with the count and have
+        //  done so for a while: two were mixed up - the game had chosen the other one when the switch
+        //  question ran out.
+        log("fight: " + m.label() + " is on the field - it was " + me_mon().label() + " that fainted");
+        dead.erase(m.pos);
+        m.hp = m.max_hp;
+        m.hp_float = m.max_hp_float;
+        faint();
+        enter(m.pos);
+        named_at = seen;
+        m_box_agrees = true;
+        return;
+    }
+    if (ask_balls && m.pos == m_before && balls_rows >= 2
         && 3 - balls_red < (int)dead.size() && seen - balls_seen <= foe_every
         && !(switch_seen.has_value() && seen - *switch_seen <= SWITCH_MISSED)){        //  (the game only asks who comes in when one of ours did faint)
         //  The name box shows the one that was taken for fainted last, and fewer balls are grey than we count: it did not faint, and the
         //  one that we took to have come in for it never did (see came_in()).
-        Mon& m = team[(size_t)m_before];
         log("fight: " + m.label() + " is on the field - it had not fainted, " + me_mon().label() + " did not come in");
         if (m_came_mon == me){
             me_mon().hp = m_came_hp;
@@ -777,12 +898,17 @@ void Fight::set_active(std::optional<int> cp_in){
         m.hp = round_half_even(my_hp * m.max_hp);
         m.hp_float = false;
         named_at = seen;
+        m_box_agrees = true;
         return;
     }
 }
 
 //  Our HP bar was nearly empty and is full now: our Pokémon fainted and the next one came in.
 void Fight::came_in(){
+    if (switching.has_value() && !fainted_more()){  //  (the one whose tile was tapped came in: nobody fainted)
+        switched_to(*switching);
+        return;
+    }
     std::vector<int> others;
     for (const Mon& m : team){
         if (dead.count(m.pos) == 0 && m.pos != me){
@@ -1093,8 +1219,14 @@ int Fight::energy() const{
 //  What to do
 //  ---------------------------------------------------------------------
 
+void Fight::paid(const Move& move){
+    m_energy[me] = std::max(m_energy[me] - move.energy, 0.0);
+    m_paid_at = clock;
+}
+
 Thrown Fight::thrown(int button, const Move& move, const QString& why){
     throws++;
+    paid(move);
     lit[0] = false;                                 //  (spent: the next picture shows what is lit now)
     lit[1] = false;
     return {button, move, why};
@@ -1389,39 +1521,21 @@ bool Fight::low_hp() const{
     return me_mon().hp <= low;
 }
 
-//  At the start of a fight, as soon as the foe's lead is known: does our lead lose to it while another one of ours does clearly
-//  better?  Then that one comes in now (a quick swap costs one turn; the energy of the lead is still nothing).  Looked at once a
-//  fight: later the switch timer and the energy that was built up count too, and the duel is played out (13 December, build
-//  0.3.8.6: Toxtricity stayed in against Ninetales and fainted, Oricorio came in 54 s later and fared best).
-std::optional<LeadSwitch> Fight::lead_switch(){
-    if (lead_checked || !foe.has_value() || foe_due()){
-        return {};
-    }
-    lead_checked = true;
-    if (!dead.empty() || team.size() < 2 || me_mon().species.isEmpty()){       //  (no duel is played out with one that is not known)
-        return {};
-    }
-    std::vector<int> others;                        //  the tiles on the right: the others in party order
+//  The one of ours that does clearly better than `mine` in the duel with the foe, when ours loses it.
+std::optional<LeadSwitch> Fight::better_one(double mine, const std::function<double(const Mon&)>& score, bool say_stays) const{
+    std::vector<int> others;                        //  the tiles on the right: the others that can still fight, in party order
     for (const Mon& m : team){
-        if (m.pos != me){
+        if (m.pos != me && dead.count(m.pos) == 0){
             others.push_back(m.pos);
         }
     }
-    //  (the duel with 0, 1 and 2 shields on each side, on average: one way to use the shields decides less)
-    auto score = [&](const Mon& m){
-        double sum = 0.0;
-        for (int sh = 0; sh <= 2; sh++){
-            sum += Battle::matchup(m, *foe, sh, sh);
-        }
-        return sum / 3.0;
-    };
-    const double mine = score(me_mon());
     std::pair<int, double> picked = {-1, 0.0};
     for (size_t c = 0; c < others.size(); c++){
-        if (team[(size_t)others[c]].species.isEmpty()){
+        const Mon& m = team[(size_t)others[c]];
+        if (m.species.isEmpty() || m.hp <= 0){
             continue;
         }
-        const double s = score(team[(size_t)others[c]]);
+        const double s = score(m);
         if (picked.first < 0 || s > picked.second){
             picked = {(int)c, s};
         }
@@ -1431,8 +1545,10 @@ std::optional<LeadSwitch> Fight::lead_switch(){
     }
     const int pos = others[(size_t)picked.first];
     if (mine >= LEAD_LOSES || picked.second - mine < LEAD_GAIN){
-        log("fight: " + me_mon().label() + " stays in against " + foe->label() + " (score " + signed_two(mine) + "; "
-            + team[(size_t)pos].label() + " would score " + signed_two(picked.second) + ")");
+        if (say_stays){
+            log("fight: " + me_mon().label() + " stays in against " + foe->label() + " (score " + signed_two(mine) + "; "
+                + team[(size_t)pos].label() + " would score " + signed_two(picked.second) + ")");
+        }
         return {};
     }
     LeadSwitch out;
@@ -1443,13 +1559,93 @@ std::optional<LeadSwitch> Fight::lead_switch(){
     return out;
 }
 
-//  Our tap on the tile of `mon` (a switch of our own, not after a faint): it is on the field now.  When the tap did not count,
-//  the name box says so and set_active() takes the other one back.
-void Fight::switched_to(int mon){
+//  At the start of a fight, as soon as the foe's lead is known: does our lead lose to it while another one of ours does clearly
+//  better?  Then that one comes in now (a quick swap costs one turn; the energy of the lead is still nothing).  Looked at once a
+//  fight, from then on duel_switch() does (13 December, build 0.3.8.6: Toxtricity stayed in against Ninetales and fainted, Oricorio
+//  came in 54 s later and fared best).
+std::optional<LeadSwitch> Fight::lead_switch(){
+    if (lead_checked || !foe.has_value() || foe_due()){
+        return {};
+    }
+    lead_checked = true;
+    if (!dead.empty() || team.size() < 2 || me_mon().species.isEmpty()){       //  (no duel is played out with one that is not known)
+        return {};
+    }
+    //  (the duel with 0, 1 and 2 shields on each side, on average: one way to use the shields decides less)
+    const auto score = [&](const Mon& m){
+        double sum = 0.0;
+        for (int sh = 0; sh <= 2; sh++){
+            sum += Battle::matchup(m, *foe, sh, sh);
+        }
+        return sum / 3.0;
+    };
+    return better_one(score(me_mon()), score, true);
+}
+
+//  In the middle of the fight (29 December 2026: the bot only ever switched at the start and after a faint, and Doublade fought Jellicent to the end while
+//  Aerodactyl stood there with all its HP).  Asked again and again, so only with what is certain: the name of the foe, who of ours is on the field (its own
+//  name box says so since it came in) and its HP from its own bar.
+std::optional<LeadSwitch> Fight::duel_switch(){
+    if (!foe.has_value() || foe_due() || change.has_value() || switching.has_value() || !m_box_agrees || !hp_sure()
+        || me_mon().species.isEmpty() || my_hp < DUEL_SWITCH_HP || clock - m_entered_clock < DUEL_SWITCH_AFTER){
+        return {};
+    }
+    //  The energy of the foe is counted as the most that it can have; it throws what it can pay for, so not more than its dearest attack costs.
+    Mon theirs = *foe;
+    double dearest = 0.0;
+    for (const Move& m : theirs.charged){
+        dearest = std::max(dearest, (double)m.energy);
+    }
+    theirs.energy = (int)std::min(energy_at(), dearest);
+    const auto score = [&](const Mon& m){
+        return Battle::matchup(with_energy(m.pos), theirs, my_shields, foe_shields);
+    };
+    return better_one(score(me_mon()), score, false);
+}
+
+void Fight::switch_tapped(int mon){
     if (mon == me || mon < 0 || mon >= (int)team.size()){
         return;
     }
+    switching = mon;
+    if (m_left != me){
+        m_left = me;
+        m_left_hp = me_mon().hp;
+        m_left_hp_float = me_mon().hp_float;
+        m_left_energy = m_energy[me];
+        return;
+    }
+    //  (another tap: it was hit meanwhile and its fast attacks went on.  HP that is higher now is that of the new one: the first tap did count)
+    if (me_mon().hp < m_left_hp){
+        m_left_hp = me_mon().hp;
+        m_left_hp_float = me_mon().hp_float;
+    }
+    m_left_energy = std::max(m_left_energy, m_energy[me]);
+}
+//  The one that leaves by a switch gets back what it had.
+void Fight::give_back(){
+    if (m_left == me){
+        me_mon().hp = m_left_hp;
+        me_mon().hp_float = m_left_hp_float;
+        m_energy[me] = m_left_energy;
+    }
+    m_left = -1;
+}
+void Fight::switch_missed(){
+    switching.reset();
+    m_left = -1;
+}
+
+//  `mon` came in by a switch of our own (not after a faint).  When it did not after all, the name box says so and set_active() takes the
+//  other one back.
+void Fight::switched_to(int mon){
+    switching.reset();
+    if (mon == me || mon < 0 || mon >= (int)team.size()){
+        return;
+    }
+    give_back();
     enter(mon);
+    m_by_switch = true;
 }
 
 //  Are we about to faint while the foe is not?
@@ -1570,6 +1766,7 @@ void Fight::revive(const std::vector<int>& mons){
 //  left is a choice all the same (the tiles stand in party order), so the best one is taken, read or not.
 Switched Fight::switch_in(const std::vector<std::pair<int, int>>& tiles, std::optional<int> shown_n){
     const int fainted = me;
+    switching.reset();
     faint();
     std::vector<int> left = alive();
     if (shown_n.has_value() && *shown_n != 0 && *shown_n > (int)left.size()){
@@ -1615,17 +1812,16 @@ Switched Fight::switch_in(const std::vector<std::pair<int, int>>& tiles, std::op
         return {std::nullopt, std::nullopt, "nobody left"};
     }
     std::vector<std::pair<int, int>> shown;         //  (tile index, party place) for tiles whose CP is a Pokémon of ours
-    for (size_t i = 0; i < tiles.size(); i++){
-        for (const int pos : left){
-            bool taken = false;
-            for (const std::pair<int, int>& s : shown){
-                if (s.second == pos){
-                    taken = true;
+    for (const int off : {tell_apart ? 0 : 1, 1}){  //  (the CP to the point first: two of ours can be one CP apart)
+        for (size_t i = 0; i < tiles.size(); i++){
+            const auto has = [&](int tile_index, int pos){
+                return std::any_of(shown.begin(), shown.end(), [&](const std::pair<int, int>& s){ return s.first == tile_index || s.second == pos; });
+            };
+            for (const int pos : left){
+                if (std::abs(team[(size_t)pos].cp - tiles[i].first) <= off && !has((int)i, pos)){
+                    shown.emplace_back((int)i, pos);
+                    break;
                 }
-            }
-            if (std::abs(team[(size_t)pos].cp - tiles[i].first) <= 1 && !taken){
-                shown.emplace_back((int)i, pos);
-                break;
             }
         }
     }
@@ -1694,6 +1890,12 @@ void Fight::enter(int mon, bool keep_hp){
     me = mon;
     m_entered_at = seen;
     m_entered_clock = clock;
+    m_box_agrees = false;
+    m_other_cp.reset();
+    m_left = -1;
+    switching.reset();                              //  (somebody came in: no tap is waited for any more, whoever it was for)
+    m_by_switch = false;
+    m_paid_at = -1000.0;
     my_reads = 0;
     m_aim_has_key = false;
     m_aim_result.reset();
@@ -1767,7 +1969,7 @@ void Fight::know_moves(const std::map<int, QStringList>& moves){
         if (item.first >= 0 && item.first < (int)team.size()){
             own_moves[item.first] = item.second;
             moves_before[item.first] = item.second;
-            if (item.first != me){              //  (the others: their moves count in the duels of lead_switch() and switch_in())
+            if (item.first != me){              //  (the others: their moves count in the duels of the switches)
                 std::vector<Move> list;
                 for (const QString& id : item.second){
                     Move m;
@@ -2298,6 +2500,266 @@ static int check_unknown(QStringList& report){
     return wrong;
 }
 
+//  29 December 2026: Toxtricity (CP 1498), Doublade (1497) and Aerodactyl (1496) are one CP apart.  The tap on the tile of Doublade did not count, and the name
+//  box of Toxtricity was taken for that of Doublade.
+static int check_switches(QStringList& report){
+    int wrong = 0;
+    const auto check = [&](bool fine, const QString& what){
+        if (!fine){
+            wrong++;
+            report << "FAILED: three of ours are one CP apart: " + what;
+        }
+    };
+    const std::optional<std::vector<Mon>> party = Battle::team_from_party({{"Toxtricity", 1498}, {"Doublade", 1497}, {"Aerodactyl", 1496}}, {});
+    check(party.has_value() && party->size() == 3, "the party is not made from the data");
+    if (wrong != 0){
+        return wrong;
+    }
+    //  (`red`: the red Poké Balls of ours, -1: they are not on the picture; `lit`: both buttons)
+    const auto pictures = [](Fight& f, int n, double hp, int red = -1, bool lit = false){
+        for (int i = 0; i < n; i++){
+            Features feat;
+            feat.hud = true;
+            feat.hp_me = hp;
+            feat.hp_foe = 0.9;
+            feat.has_balls = red >= 0;
+            feat.balls[0] = std::max(red, 0);
+            feat.balls[1] = 3 - feat.balls[0];
+            feat.lit[0] = feat.lit[1] = lit;
+            f.see(feat);
+        }
+    };
+    {                                               //  who is on the field: the name, else the CP to the point read twice
+        Fight f(*party);
+        pictures(f, 3, 0.9);
+        f.set_active(1497, "Toxtricity");
+        check(f.me == 0 && f.named == 1, "a digit of the CP is misread, the name says Toxtricity");
+        f.set_active(1496, "Toxtricity");
+        f.set_active(1495, "Toxtricity");
+        check(f.me == 0 && f.named == 3, "a digit of the CP is misread as that of Aerodactyl, the name says Toxtricity");
+        f.named = 1;
+        f.set_active(1497);
+        check(f.me == 0 && f.named == 1, "the CP of Doublade without a name is believed at once");
+        f.set_active(1498);
+        f.set_active(1497);
+        check(f.me == 0, "the CP of Doublade was not read twice in a row");
+        f.set_active(1497);
+        check(f.me == 1 && f.dead.empty(), "the CP of Doublade was read twice");
+        f.set_active(1496, "Aerodactyl");
+        check(f.me == 2 && f.dead.empty(), "the name box says Aerodactyl");
+        f.set_active(1498, "Aerodactyl");
+        check(f.me == 2, "the CP is misread as that of Toxtricity, the name says Aerodactyl");
+        f.set_active(1493, "Doublade");
+        check(f.me == 1, "the CP is nobody's and the name says Doublade");
+        f.set_active(1493, "Azumarill");
+        f.set_active(std::nullopt, "Azumarill");
+        f.set_active(std::nullopt);
+        check(f.me == 1 && f.dead.empty(), "a name box that is nobody's changes who is on the field");
+    }
+    {                                               //  the same CP twice, and one of the two has fainted
+        std::vector<Mon> two = *party;
+        two[2].cp = 1498;
+        Fight f(two);
+        pictures(f, 3, 0.9);
+        f.set_active(1497, "Doublade");
+        f.dead = {0};
+        f.set_active(1498);
+        f.set_active(1498);
+        check(f.me == 2 && f.dead == std::set<int>{0}, "the CP is that of one that fainted and of one that did not");
+        Fight same(two);                            //  the one that leaves and the one that comes in have the same CP: without a name it says nothing
+        pictures(same, 3, 0.9);
+        same.switch_tapped(2);
+        same.set_active(1498);
+        same.set_active(1498);
+        check(same.me == 0 && same.named == 0 && same.switching == std::optional<int>(2), "the CP is that of the one that leaves and of the one that comes in");
+        Fight next(two);                            //  ... and here it does: the third one is on the field, one CP lower
+        pictures(next, 3, 0.9);
+        next.set_active(1497, "Doublade");
+        next.switch_tapped(2);
+        next.set_active(1498);
+        check(next.me == 2 && !next.switching.has_value(), "the CP is that of the one whose tile was tapped (and of another one, that was not on the field)");
+        two[0].cp = 1400;                           //  a misread CP, next to that of one that fainted and next to that of one that did not
+        two[1].cp = 1498;
+        two[2].cp = 1496;
+        Fight other(two);
+        pictures(other, 3, 0.9);
+        other.dead = {1};
+        other.set_active(1497);
+        check(other.me == 2 && other.dead == std::set<int>{1}, "the CP is next to that of one that fainted and next to that of one that did not");
+    }
+    {                                               //  a tap that counted late, or one of the player: the one that leaves keeps the HP that it had
+        Fight f(*party);
+        pictures(f, 3, 0.9);
+        f.set_active(1497, "Doublade");
+        f.set_active(1497, "Doublade");
+        pictures(f, 5, 0.5);
+        const int had = (int)f.team[1].hp;
+        f.set_active(1496, "Aerodactyl");
+        check(f.me == 2 && f.dead.empty() && had < f.team[1].max_hp && (int)f.team[1].hp == had,
+              QString("Doublade left with %1 HP without a tap of ours, and has %2").arg(had).arg(f.team[1].hp));
+    }
+    {                                               //  a tap on a tile: nobody is on the field before the name box says so
+        Fight f(*party);
+        pictures(f, 3, 0.9);
+        f.switch_tapped(1);
+        f.set_active(1498, "Toxtricity");
+        check(f.me == 0 && f.switching == std::optional<int>(1), "the tap did not count, and Doublade is taken to be there");
+        f.set_active(1497, "Doublade");
+        check(f.me == 1 && !f.switching.has_value() && f.dead.empty() && f.need_labels, "Doublade came in");
+        f.switch_tapped(0);
+        f.switch_missed();
+        check(f.me == 1 && !f.switching.has_value(), "a switch that did not come through is still waited for");
+    }
+    for (const bool box : {true, false}){           //  one with hardly any HP leaves: it did not faint
+        Fight f(*party);
+        pictures(f, 3, 0.9);
+        pictures(f, 6, 0.06);
+        const int had = (int)f.team[0].hp;
+        f.switch_tapped(2);
+        if (box){
+            f.set_active(1496, "Aerodactyl");
+        }
+        pictures(f, 6, 1.0);
+        check(f.me == 2 && f.dead.empty() && (int)f.team[0].hp == had && had > 0 && f.my_hp > 0.9 && !f.switching.has_value(),
+              QString("Toxtricity left with %1 HP and has %2, and it is %3 that is on the field").arg(had).arg(f.team[0].hp).arg(f.me_mon().label()));
+    }
+    {                                               //  ... and it is the third one that came in (the tap was on the edge of its tile)
+        Fight f(*party);
+        pictures(f, 3, 0.9);
+        pictures(f, 6, 0.06);
+        const int had = (int)f.team[0].hp;
+        f.switch_tapped(2);
+        f.set_active(1497, "Doublade");
+        check(f.me == 1 && f.dead.empty() && (int)f.team[0].hp == had && had > 0 && !f.switching.has_value(),
+              QString("Toxtricity left with %1 HP, Doublade came in, and Toxtricity has %2 (%3 fainted)").arg(had).arg(f.team[0].hp).arg(f.dead.size()));
+    }
+    //  On the video the bar of the new one is seen a second before its name is read: the one that left keeps its own HP.  Also when the other one came in.
+    for (const double left : {0.9, 0.55, 0.3}){
+        for (const double came : {1.0, 0.35}){
+            for (const int n : {2, 20}){
+                for (const int who : {2, 1}){
+                    Fight f(*party);
+                    f.set_active(1498, "Toxtricity");
+                    pictures(f, 3, left);
+                    const int had = (int)f.team[0].hp;
+                    f.switch_tapped(2);
+                    pictures(f, n, came);
+                    f.set_active((*party)[(size_t)who].cp, (*party)[(size_t)who].name);
+                    check(f.me == who && f.dead.empty() && (int)f.team[0].hp == had,
+                          QString("Toxtricity left with %1 HP, one with %2% came in for %3 pictures, and Toxtricity has %4").arg(had).arg(100 * came).arg(n).arg(f.team[0].hp));
+                }
+            }
+        }
+    }
+    {                                               //  ... and what it lost until the second tap
+        Fight f(*party);
+        f.set_active(1498, "Toxtricity");
+        pictures(f, 3, 0.7);
+        f.switch_tapped(2);
+        pictures(f, 3, 0.5);
+        const int had = (int)f.team[0].hp;
+        f.switch_tapped(2);
+        pictures(f, 20, 1.0);
+        f.switch_tapped(2);                         //  (a third tap that was not needed: this is the bar of Aerodactyl)
+        f.set_active(1496, "Aerodactyl");
+        check(f.me == 2 && had > 0 && (int)f.team[0].hp == had, QString("Toxtricity left with %1 HP at the second tap and has %2").arg(had).arg(f.team[0].hp));
+        Fight g(*party);                            //  ... and what its fast attacks earned until then
+        g.set_active(1498, "Toxtricity");
+        pictures(g, 3, 0.7);
+        g.fought(2);
+        g.switch_tapped(2);
+        const int first = g.with_energy(0).energy;
+        g.fought(3);
+        g.switch_tapped(2);
+        const int second = g.with_energy(0).energy;
+        g.fought(2);
+        g.set_active(1496, "Aerodactyl");
+        check(g.me == 2 && first > 0 && second > first && g.with_energy(0).energy == second,
+              QString("Toxtricity had %1 energy at the first tap and %2 at the second, and has %3").arg(first).arg(second).arg(g.with_energy(0).energy));
+    }
+    for (const int late : {-5, 0, 5}){              //  two are left, and ours faints after the tap: the last one comes in by itself
+        Fight f(*party);
+        f.foe_every = 50;
+        f.dead = {1};
+        f.team[1].hp = 0;
+        f.set_active(1498, "Toxtricity");
+        pictures(f, 3, 0.9, 2);
+        pictures(f, 6, 0.2, 2);
+        f.switch_tapped(2);
+        pictures(f, 3, 0.03, 2);
+        pictures(f, std::max(-late, 0), 0.03, 1);
+        pictures(f, std::max(late, 0), 1.0, 2);
+        pictures(f, 4, 1.0, 1);
+        check(f.me == 2 && f.dead == std::set<int>{0, 1}, QString("Toxtricity fainted after the tap (its ball is grey %1 pictures after the new bar), and before a name is read %2 is on the field")
+              .arg(late).arg(f.me_mon().label()));
+        f.set_active(1496, "Aerodactyl");
+        check(f.me == 2 && f.dead == std::set<int>{0, 1}, QString("Toxtricity fainted after the tap (its ball is grey %1 pictures after the new bar), and %2 is on the field")
+              .arg(late).arg(f.me_mon().label()));
+    }
+    {                                               //  the tiles of the switch question: each one is its own
+        for (const bool turned : {false, true}){
+            for (const char* foe : {"Seismitoad", "Froslass", "Azumarill", "Talonflame"}){
+                Fight f(*party);
+                f.set_foe(foe);
+                pictures(f, 3, 0.9);
+                const std::vector<std::pair<int, int>> tiles = turned ? std::vector<std::pair<int, int>>{{1496, 600}, {1497, 1100}}
+                                                                      : std::vector<std::pair<int, int>>{{1497, 600}, {1496, 1100}};
+                const Switched in = f.switch_in(tiles, 2);
+                check(in.mon.has_value() && in.tile.has_value() && f.me == *in.mon && tiles[(size_t)*in.tile].first == f.me_mon().cp,
+                      QString("the tile that is tapped against %1 is not that of the one that is chosen").arg(foe));
+            }
+        }
+    }
+    //  In the middle of the fight.  Against Seismitoad Toxtricity loses and Aerodactyl does best.
+    const auto fighting = [&](const char* foe, double hp){
+        Fight f(*party);
+        f.foe_every = 50;
+        f.set_foe(foe);
+        (void)f.lead_switch();
+        f.set_active(1498, "Toxtricity");
+        pictures(f, 8, hp);
+        f.fought(3);
+        return f;
+    };
+    {
+        Fight f = fighting("Seismitoad", 0.8);
+        const std::optional<LeadSwitch> to = f.duel_switch();
+        check(to.has_value() && to->mon == 2 && to->tile == 1, "Toxtricity does not make place for Aerodactyl");
+        Fight hurt = fighting("Seismitoad", 0.8);
+        hurt.dead = {1};
+        hurt.team[1].hp = 0;
+        const std::optional<LeadSwitch> last = hurt.duel_switch();
+        check(last.has_value() && last->mon == 2 && last->tile == 0, "Doublade fainted: the tile of Aerodactyl is the upper one");
+        hurt.dead = {1, 2};
+        hurt.team[2].hp = 0;
+        check(!hurt.duel_switch().has_value(), "one that fainted is asked for");
+        f.switch_tapped(2);
+        check(!f.duel_switch().has_value(), "another switch is asked for while one is under way");
+        check(!fighting("Lanturn", 0.8).duel_switch().has_value(), "Toxtricity wins against Lanturn and leaves");
+        check(!fighting("Seismitoad", 0.1).duel_switch().has_value(), "one that is nearly down leaves");
+        for (const int after : {0, 5}){             //  (a charged attack was thrown: the energy is gone, however long its button is still seen lit)
+            Fight thrown = fighting("Seismitoad", 0.8);
+            thrown.set_buttons((*party)[0].charged[0].name, (*party)[0].charged[1].name);
+            pictures(thrown, 3, 0.8, -1, true);
+            check(!thrown.duel_switch().has_value(), "Toxtricity has its attacks ready and leaves");
+            const std::optional<Thrown> out = thrown.throw_now();
+            check(out.has_value(), "Toxtricity has its attacks ready and does not throw one");
+            pictures(thrown, after, 0.8, -1, true);
+            pictures(thrown, 3, 0.8);
+            const std::optional<LeadSwitch> then = thrown.duel_switch();
+            check(then.has_value() && then->mon == 2, QString("Toxtricity has thrown, its button was lit on %1 more pictures, and it is taken to be nearly ready again").arg(after));
+        }
+        Fight early(*party);                        //  (the name box was not read since the start)
+        early.foe_every = 50;
+        early.set_foe("Seismitoad");
+        (void)early.lead_switch();
+        pictures(early, 8, 0.8);
+        early.fought(3);
+        check(!early.duel_switch().has_value(), "a switch without knowing who is on the field");
+    }
+    return wrong;
+}
+
 int run_fight_checks(const QString& golden, const QString& data, QStringList& report){
     QString error;
     if (!Battle::load_data(data, error)){
@@ -2341,6 +2803,7 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
         QStringList logs;
         Fight fight(team, [&logs](const QString& line){ logs << line; }, known_of(start.value("known").toArray()));
         fight.ask_balls = false;
+        fight.tell_apart = false;
         fight.foe_every = start.value("foe_every").toInt();
         fight.shields_back = start.value("shields_back").toInt();
         const QJsonArray steps = fight_json.value("steps").toArray();
@@ -2496,6 +2959,7 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
             "the name box shows Weezing and one ball is grey: it is still taken for fainted");
     }
     wrong += check_unknown(report);
+    wrong += check_switches(report);
     report << QString("%1 fights of battle_fight.py (%2 calls): %3 differ").arg(fights.size()).arg(steps_done).arg(wrong);
     return wrong;
 }

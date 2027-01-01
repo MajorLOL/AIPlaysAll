@@ -442,6 +442,22 @@ struct StreamButtonState{
     };
     Look look = Look::IDLE;
     QString text;   //  in the language of the program ("Start stream", "Live 1:02:33")
+    qint64 live_since = 0;  //  live: since when (ms since 1970), for the other installations
+};
+
+//  What the page with the settings says about a newer build (AIPlaysAll_UpdateDialog.h).
+struct UpdateLook{
+    enum class State{
+        NOT_YET,    //  nothing was asked yet
+        LOOKING,
+        NEWEST,
+        NEWER,      //  "build" is out
+        OWN_BUILD,  //  a build without a number: nothing to compare
+        FAILED,     //  no answer
+    };
+    State state = State::NOT_YET;
+    QString build;          //  "0.3.0.89"
+    bool skipped = false;   //  "Skip this build" was chosen for it
 };
 
 //  What the main window does for the screens when they are its own screen.
@@ -517,8 +533,18 @@ struct AppActions{
     std::function<void()> update_pressed;
     //  Its tool tip: what is new in it (newer_build_tip()).
     std::function<QString()> update_tip;
+    //  Asks for a newer build now, for the page with the settings: when it
+    //  opens, or with its button ("pressed"). And what is known about it.
+    std::function<void(bool pressed)> look_for_update;
+    std::function<UpdateLook()> update_look;
     //  Claude's panel: shown or hidden (the window calls AppView::show_claude()).
     std::function<void(bool show)> claude;
+    //  The new look: the same panel, with these words in its field ("Say what
+    //  you want", a line that no program fits).
+    std::function<void(const QString& words)> ask_assistant;
+    //  The new look, link trade: the picture of the second console, as
+    //  program_picture gives that of the first.
+    std::function<QImage(double& fps, int width, QSize& full)> second_picture;
     //  Its panel was made wider or narrower with the grip at its left edge:
     //  the width in pixels, to keep (AppView::set_claude_width()).
     std::function<void(int width)> claude_width_changed;
@@ -632,9 +658,14 @@ public:
     virtual void wait(double seconds) = 0;
     virtual bool click(const QString& id) = 0;
     virtual bool has_button(const QString& id) const = 0;
+    virtual bool scroll(const QString& id, int notches) = 0;
     virtual QString page() const = 0;
     virtual QImage picture() = 0;
 };
+
+//  The new look: this room of the main window's screen ("stage", "together"),
+//  as another window of AIPlaysAll asks for it ("room stage", Main.cpp).
+void show_room(const QString& name);
 
 //  Makes the screens as the main window's own screen. Starts on the games.
 //  "test": no clock of its own (time only passes in wait()), and nothing
@@ -668,6 +699,11 @@ void release_setup_curtain();
 //  pictures go in the folder (when it is not empty). Returns the program's
 //  exit code: 0 when all is well.
 int run_setup_test(QApplication& application, const QString& screenshots_folder);
+
+//  The new look: pictures of every room with sample consoles (night, day and
+//  Dutch) in this folder. Nothing is opened: no board, no capture card, no
+//  phone. Returns the program's exit code: 0 when all is well.
+int run_new_design_pictures(QApplication& application, const QString& folder, const SetupRequest& request);
 
 //  The test of the tutorial films: each is decoded without a window, has its
 //  picture size, its sound and its length, and plays to the end. What was found

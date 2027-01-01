@@ -73,6 +73,7 @@
 #include <string>
 #include <vector>
 #include <QImage>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -123,6 +124,19 @@ bool is_overview_process();
 //  itself, and a second start of it is not turned into the overview.
 void set_test_run(bool test_run);
 bool is_test_run();
+
+//  A run of the tests, and a start with --no-devices, opens no board, no
+//  capture card, no phone and no controller on the network: on the PC of a
+//  user those are connected to consoles and games of their own. A program that
+//  such a run starts (a child process) keeps off them too.
+extern const char* const NO_DEVICES_OPTION;         //  --no-devices
+void set_keep_off_devices();
+bool keep_off_devices();
+//  The same for an address: one of this computer itself (a server that the
+//  test made) is allowed.
+bool keep_off_address(const QString& host);
+//  Says once per device in the log that it is left alone.
+void log_kept_off(const std::string& device);
 
 
 //  ---------------------------------------------------------------------
@@ -190,6 +204,9 @@ struct InstanceInfo{
     //  Setup; 0: never).
     bool phone_open = false;
     qint64 phone_used = 0;
+    //  AIPlaysAll, the new look: what it plays, in more detail than "title"
+    //  ("play" in its status.json, see Canvas::play_report()).
+    QJsonObject play;
 };
 
 //  How old the numbers of usage.json may be (written every 10 s).
@@ -280,6 +297,8 @@ QStringList others_to_open(
 //  null, the miniature (it is kept as it was otherwise). Does nothing in a run
 //  of the tests. "now": 0 is the time of the clock.
 void write_instance_report(const QString& state, const QString& title, const QImage& picture, qint64 now = 0);
+//  What the next write_instance_report() tells next to that (InstanceInfo::play).
+void set_instance_play(const QJsonObject& play);
 //  The same into any folder (with "/" at the end), for a process that is "pid" (0: this one).
 bool write_instance_report_to(
     const QString& folder, qint64 pid, qint64 now,

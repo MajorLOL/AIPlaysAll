@@ -58,6 +58,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PiTls.h"
@@ -96,6 +97,7 @@
 #include "AIPlaysAll_PokemonGoRepairs.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
+#include "AIPlaysAll_PokemonGoRevive.h"
 #include "AIPlaysAll_PokemonGoRocketParty.h"
 #include "AIPlaysAll_PokemonGoDaily.h"
 #include "AIPlaysAll_PokemonGoEvents.h"
@@ -248,6 +250,13 @@ bool connect_to_agent(QSslSocket& socket, const QString& host, int port, const Q
             return false;
         }
         return true;
+    }
+    if (keep_off_address(host)){
+        log_kept_off("the phone on the network");
+        if (why != nullptr){
+            *why = "a test does not use the phone";
+        }
+        return false;
     }
     QString error;
     const bool ok = PiTls::connect(socket, host, port, token, timeout_msec,
@@ -2786,6 +2795,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(lineups_wrong == 0, lineup_report.isEmpty() ? QString("the party against Team GO Rocket is chosen by its line-ups") : lineup_report.join("; "));
     }
+    //  The Revives after a lost fight with Team GO Rocket, on a pretend game: a tap on a Pokémon of the list uses one at once, so only the ones that fought
+    //  are tapped, and never REVIVE ALL.
+    {
+        QStringList revive_report;
+        const int wrong_revives = PokemonGo::Revive::run_revive_checks(revive_report);
+        for (const QString& line : revive_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(wrong_revives == 0, revive_report.isEmpty() ? QString("the Revives after a lost fight") : revive_report.last());
+    }
     //  The fight against Team GO Rocket itself, ported to C++ (issue #31): the fast taps, the shield, the charged attacks, the little game of the type
     //  of the attack, until the fight is over, played on the real pictures of fights and little games (tests/fixtures/rocketfight_golden.json.qz).
     {
@@ -4583,6 +4604,77 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     check(bot.quests_due(gold) && !bot.quests_due(white), "the quests are due when the quest button is gold");
                     PokemonGo::Bot::PhoneBot without(host, PokemonGo::Bot::Switches{{"quests", false}}, {});
                     check(!without.quests_due(gold), "and not when the person switched them off");
+                }
+                {
+                    //  The Revives after a lost fight with Team GO Rocket: the bot goes into the bag from the map, twice at most.  (Here the
+                    //  person has stopped it, so every way ends at its first wait: what it does in the bag is in run_revive_checks().)
+                    std::mutex revive_lock;
+                    QStringList revive_told;
+                    AgentHost reviving("127.0.0.1", port, token, options, [&](const QString& line){
+                        std::lock_guard<std::mutex> lock(revive_lock);
+                        revive_told << line;
+                    }, []{ return true; });
+                    const auto walks = [&](PokemonGo::Bot::PhoneBot& one){
+                        for (int i = 0; i < 3; i++){
+                            try{
+                                (void)one.do_map(cv::Mat(2208, 1768, CV_8UC3, cv::Scalar(10, 20, 30)));
+                            }catch (const PokemonGo::Flow::Interrupted&){
+                            }
+                        }
+                        std::lock_guard<std::mutex> lock(revive_lock);
+                        const QStringList lines = revive_told.filter("revive: ");
+                        revive_told.clear();
+                        return lines;
+                    };
+                    PokemonGo::Bot::PhoneBot off(reviving, PokemonGo::Bot::Switches{}, {});
+                    off.party_fights({3536, 3289, 3554});
+                    off.party_lost();
+                    const QStringList none = walks(off);
+                    check(!off.revives_party() && none.isEmpty(), "without its switch nobody gets a Revive (" + none.join(" | ") + ")");
+                    PokemonGo::Bot::PhoneBot on(reviving, PokemonGo::Bot::Switches{{"rocket_revive", true}}, {});
+                    on.party_lost();
+                    const QStringList unread = walks(on);
+                    check(on.revives_party() && unread.size() == 1 && unread[0].contains("are not known"), "a party that was not read gets none (" + unread.join(" | ") + ")");
+                    on.party_fights({3536, 3289, 3554});
+                    on.party_lost();
+                    const QStringList twice = walks(on);
+                    check(twice == QStringList(2, "revive: looking in the bag for a Max Revive for CP 3536, 3289, 3554"),
+                          "after a lost fight the bot goes into the bag from the map, twice at most (" + twice.join(" | ") + ")");
+                    //  The page after the fight can be seen by the battle and by the step: it is one lost fight.
+                    const QString all_three = "revive: looking in the bag for a Max Revive for CP 3536, 3289, 3554";
+                    on.party_fights({3536, 3289, 0});
+                    on.party_fights({0, 0, 3554});                          //  (a second look at the page of the party, which fades)
+                    on.party_lost();
+                    on.party_lost();
+                    const QStringList merged = walks(on);
+                    check(merged == QStringList(2, all_three), "what was read of the party stays (" + merged.join(" | ") + ")");
+                    on.party_lost();
+                    const QStringList forgotten = walks(on);
+                    check(forgotten.size() == 1 && forgotten[0].contains("are not known"), "the map forgets the party of the last fight (" + forgotten.join(" | ") + ")");
+                    on.party_fights({3536, 0, 3554});
+                    on.party_lost();
+                    on.party_lost();
+                    const QStringList two = walks(on);
+                    check(two.size() == 3 && two[0].contains("not all of the CP") && two[1].endsWith("for CP 3536, 3554") && two[2] == two[1],
+                          "one that was not read does not keep the others from their Revives, and it is told once (" + two.join(" | ") + ")");
+                    //  Another app is another account.
+                    const QString first_app = reviving.package();
+                    on.party_fights({3536, 3289, 3554});
+                    on.party_lost();
+                    reviving.set_package("com.example.another");
+                    const QStringList another = walks(on);
+                    reviving.set_package(first_app);
+                    const QStringList first = walks(on);
+                    check(another.isEmpty() && first == QStringList(2, all_three), "they wait in their own app (" + another.join(" | ") + "; " + first.join(" | ") + ")");
+                    //  Who got one does not wait any more.
+                    on.party_fights({3536, 3289, 3554});
+                    on.party_lost();
+                    PokemonGo::Revive::Result came;
+                    came.given = {3536, 3554};
+                    came.left = {3289};
+                    on.revived(came);
+                    const QStringList rest = walks(on);
+                    check(rest == QStringList(2, "revive: looking in the bag for a Max Revive for CP 3289"), "only who has none goes on waiting (" + rest.join(" | ") + ")");
                 }
                 check(!bot.map_state().catching && bot.map_state().spin && !host.has_models(), "it does not catch when that is off, and there are no models here");
                 check(bot.setting_text("throw_target", "realistic") == "great" && bot.setting_text("fast_look", "") == "True"

@@ -543,7 +543,7 @@ std::vector<Own> own_from(const QJsonObject& collection){
         const double level = o.value("level").toDouble();
         Own own;
         own.cp = o.value("cp").toInt();
-        if (ivs.size() != 3 || level < 1 || level > 51 || own.cp <= 0 || !Collection::well_read(o) || Collection::is_gone(o)){
+        if (ivs.size() != 3 || level < 1 || level > 51 || own.cp <= 0 || !Collection::well_read(o) || Collection::is_gone(o) || Collection::is_away(o)){
             continue;
         }
         Battle::MonSpec spec;

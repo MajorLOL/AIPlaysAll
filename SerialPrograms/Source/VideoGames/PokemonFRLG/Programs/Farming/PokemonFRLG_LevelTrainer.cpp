@@ -73,7 +73,7 @@ LevelTrainer_Descriptor::LevelTrainer_Descriptor()
         Pokemon::STRING_POKEMON + " FRLG", "Level Trainer",
         "",
         "Train the first Pokemon of the party to a level, in the grass where the player stands or at one "
-        "of the AutoStory's training places (from its nurse and back, healing on the way).",
+        "of the Auto Story's training places (from its nurse and back, healing on the way).",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -799,7 +799,7 @@ LevelTrainer::LevelTrainer()
     : SETUP_TEXT(
         "<b>Experimental:</b> this program is new and has not been tested on a console yet. Watch its first "
         "runs, and save the game by hand before you start it.<br>"
-        "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. "
+        "<b>Setup:</b> as for the Auto Story. In the game options: Text Speed: Fast. Battle Scene: Off. "
         "Battle Style: Set. Button Mode: not L=A. The game in English (battle text and move names are read "
         "with English OCR). The Pokemon to train is the first of the party; it picks the move that does the "
         "most damage each turn and decides itself which new moves to learn.<br>"
@@ -810,7 +810,7 @@ LevelTrainer::LevelTrainer()
     )
     , TEAM(trainer_team_page(TrainerTeam()))
     , PLACE(
-        "<b>Where to train:</b><br>The training places are those of the AutoStory, with its routes from "
+        "<b>Where to train:</b><br>The training places are those of the Auto Story, with its routes from "
         "the nurse to the grass. They are made for a save that is past them in the story: the trainers "
         "on the way must be beaten already.",
         {
@@ -923,20 +923,20 @@ LevelTrainer::LevelTrainer()
     , FAST_BATTLES(
         "<b>Faster battles (experimental):</b><br>Notice the end of a battle by the screen fading to black, "
         "instead of waiting 6 seconds for nothing of a battle to show any more: about 5 seconds less per "
-        "battle. See the same option of the AutoStory. Off: the battles end as in the AutoStory's test runs.",
+        "battle. See the same option of the Auto Story. Off: the battles end as in the Auto Story's test runs.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , SHORT_GRASS_LOOKS(
         "<b>Shorter looks in the grass (experimental):</b><br>End the look for a wild battle after a walk along "
         "the line as soon as the screen has not changed for 0.3 seconds, instead of after the whole \"Grass step "
-        "check\": about one second less for each walk without a battle. See the same option of the AutoStory.",
+        "check\": about one second less for each walk without a battle. See the same option of the Auto Story.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , RUNNING(
         "<b>Running (experimental):</b><br>Hold B along the line, twice as fast. Needs the Running Shoes, "
-        "and a map that allows running. See the same option of the AutoStory.",
+        "and a map that allows running. See the same option of the Auto Story.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )

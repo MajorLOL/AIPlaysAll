@@ -287,7 +287,7 @@ void realign_player(const ProgramInfo& info, VideoStream& stream, ProControllerC
             open_map_from_overworld(info, stream, context);
         });
 
-        pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+        press_map_zoom(stream, context, BUTTON_ZR);
         pbf_move_left_joystick(context, {move_x, move_y}, move_duration, 1000ms);
         pbf_press_button(context, BUTTON_A, 160ms, 840ms);
         pbf_press_button(context, BUTTON_A, 160ms, 840ms);
@@ -1248,18 +1248,18 @@ void realign_player_from_landmark(
             // move cursor near landmark (pokecenter)
             switch(move_cursor_near_landmark.zoom_change){
             case ZoomChange::ZOOM_IN:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;
             case ZoomChange::ZOOM_IN_TWICE:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;                
             case ZoomChange::ZOOM_OUT:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;    
             case ZoomChange::ZOOM_OUT_TWICE:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;                  
             case ZoomChange::KEEP_ZOOM:
                 break;
@@ -1284,18 +1284,18 @@ void realign_player_from_landmark(
             // move cursor from landmark to target
             switch(move_cursor_to_target.zoom_change){
             case ZoomChange::ZOOM_IN:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;
             case ZoomChange::ZOOM_IN_TWICE:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;                
             case ZoomChange::ZOOM_OUT:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;    
             case ZoomChange::ZOOM_OUT_TWICE:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;                  
             case ZoomChange::KEEP_ZOOM:
                 break;
@@ -1378,18 +1378,18 @@ void move_cursor_towards_flypoint_and_go_there(
             // move cursor near landmark (pokecenter)
             switch(move_cursor_near_flypoint.zoom_change){
             case ZoomChange::ZOOM_IN:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;
             case ZoomChange::ZOOM_IN_TWICE:
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZR, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZR);
+                press_map_zoom(stream, context, BUTTON_ZR);
                 break;                
             case ZoomChange::ZOOM_OUT:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;    
             case ZoomChange::ZOOM_OUT_TWICE:
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
-                pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
+                press_map_zoom(stream, context, BUTTON_ZL);
+                press_map_zoom(stream, context, BUTTON_ZL);
                 break;                  
             case ZoomChange::KEEP_ZOOM:
                 break;
@@ -1523,7 +1523,7 @@ void checkpoint_reattempt_loop(
         if (i > max_attempts){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
-                "Autostory checkpoint failed " + std::to_string(max_attempts) + " times.\n" +
+                "Auto Story checkpoint failed " + std::to_string(max_attempts) + " times.\n" +
                 checkpoint_text + "\n"
                 "Make sure you selected the correct Start Point, and your character is in the exactly correct starting position. "
                 "Also, make sure you have set the correct Language.\n" + e.message(),
@@ -1596,7 +1596,7 @@ void checkpoint_reattempt_loop_tutorial(
         if (i > max_attempts){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
-                "Autostory checkpoint failed " + std::to_string(max_attempts) + " times.\n"
+                "Auto Story checkpoint failed " + std::to_string(max_attempts) + " times.\n"
                 "Make sure you selected the correct Start Point, and your character is in the exactly correct starting position. "
                 "Also, make sure you have set the correct Language.\n" + e.message(),
                 env.console

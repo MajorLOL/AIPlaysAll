@@ -99,15 +99,15 @@ std::optional<IntroKey> grid_step(size_t from_column, size_t from_row, size_t to
 std::optional<std::string> choices_problem(const NewGameChoices& choices){
     const NewGameLanguageInfo& info = new_game_language_info(choices.language);
     if (choices.look < 1 || choices.look > LOOK_COUNT){
-        return std::format("AutoStory: the player look must be 1 to {}, not {}.", LOOK_COUNT, choices.look);
+        return std::format("Auto Story: the player look must be 1 to {}, not {}.", LOOK_COUNT, choices.look);
     }
     if (choices.name.empty()){
-        return std::string("AutoStory: the player name is empty.");
+        return std::string("Auto Story: the player name is empty.");
     }
     const size_t characters = utf8_to_utf32(choices.name).size();
     if (characters > info.name_limit){
         return std::format(
-            "AutoStory: the player name \"{}\" has {} characters; the game takes at most {} in this language ({}).",
+            "Auto Story: the player name \"{}\" has {} characters; the game takes at most {} in this language ({}).",
             choices.name, characters, info.name_limit, info.tag
         );
     }
@@ -128,7 +128,7 @@ bool on_keyboard(std::string_view name){
 std::optional<std::string> name_typing_problem(const NewGameChoices& choices){
     if (!on_keyboard(choices.name)){
         return std::format(
-            "AutoStory: the player name \"{}\" has a character that is not on the name keyboard's first page "
+            "Auto Story: the player name \"{}\" has a character that is not on the name keyboard's first page "
             "(letters, digits and - / : ' , . ? !).",
             choices.name
         );
@@ -177,7 +177,7 @@ bool wait_for_frame(ConsoleHandle& console, ProControllerContext& context, Frame
 }
 
 [[noreturn]] void fail(ConsoleHandle& console, const std::string& message){
-    OperationFailedExceptionWithScreenshot::fire(ErrorReportMode::SEND_ERROR_REPORT, std::format("AutoStory intro: {}", message), console);
+    OperationFailedExceptionWithScreenshot::fire(ErrorReportMode::SEND_ERROR_REPORT, std::format("Auto Story intro: {}", message), console);
 }
 
 void press(ProControllerContext& context, IntroKey key, Milliseconds release){
@@ -231,7 +231,7 @@ void wait_for_language_list(ConsoleHandle& console, ProControllerContext& contex
             LAUNCH_LIMIT.count() / 1000
         ));
     }
-    console.log("AutoStory intro: the language list shows.");
+    console.log("Auto Story intro: the language list shows.");
 }
 
 void pick_language(ConsoleHandle& console, ProControllerContext& context, NewGameLanguage language){
@@ -244,7 +244,7 @@ void pick_language(ConsoleHandle& console, ProControllerContext& context, NewGam
             continue;
         }
         if (*cursor == info.list_entry){
-            console.log(std::format("AutoStory intro: language {} (entry {}): A.", info.tag, info.list_entry));
+            console.log(std::format("Auto Story intro: language {} (entry {}): A.", info.tag, info.list_entry));
             press(context, IntroKey::A, 500ms);
             return;
         }
@@ -294,7 +294,7 @@ void pick_look(ConsoleHandle& console, ProControllerContext& context, size_t loo
             continue;
         }
         if (*cursor == look){
-            console.log(std::format("AutoStory intro: look {}: A.", look));
+            console.log(std::format("Auto Story intro: look {}: A.", look));
             press(context, IntroKey::A, 500ms);
             return;
         }
@@ -333,7 +333,7 @@ void switch_to_letters(ConsoleHandle& console, ProControllerContext& context){
             continue;
         }
         if (*cursor == LETTERS_KEY){
-            console.log("AutoStory intro: keyboard: English (letters) key: A.");
+            console.log("Auto Story intro: keyboard: English (letters) key: A.");
             press(context, IntroKey::A, 400ms);
             return;
         }
@@ -375,7 +375,7 @@ void switch_korean_to_letters(ConsoleHandle& console, ProControllerContext& cont
         for (size_t col = cursor->col; col < V_KEY.col; col++){
             press(context, IntroKey::RIGHT, 300ms);
         }
-        console.log("AutoStory intro: keyboard: English (letters) key: A.");
+        console.log("Auto Story intro: keyboard: English (letters) key: A.");
         press(context, IntroKey::A, 400ms);
         press(context, IntroKey::UP, 300ms);
         const VideoSnapshot after = snapshot(console, context);
@@ -392,17 +392,17 @@ void submit_name(ConsoleHandle& console, ProControllerContext& context){
         return read_confirm_choices_cursor(frame).has_value();
     };
     for (size_t pressed = 1; pressed <= SUBMIT_PRESSES; pressed++){
-        console.log(std::format("AutoStory intro: keyboard: + ({} of at most {}).", pressed, SUBMIT_PRESSES));
+        console.log(std::format("Auto Story intro: keyboard: + ({} of at most {}).", pressed, SUBMIT_PRESSES));
         pbf_press_button(context, BUTTON_PLUS, /*hold=*/80ms, /*release=*/500ms);
         if (wait_for_frame(console, context, confirm_choices, SUBMIT_WAIT)){
-            console.log("AutoStory intro: Confirm Choices shows.");
+            console.log("Auto Story intro: Confirm Choices shows.");
             return;
         }
         const VideoSnapshot frame = snapshot(console, context);
         if (!frame || !is_name_keyboard(frame)){
             break;
         }
-        console.log("AutoStory intro: keyboard: still open after +.");
+        console.log("Auto Story intro: keyboard: still open after +.");
     }
     if (!wait_for_frame(console, context, confirm_choices, 15000ms)){
         fail(console, "Confirm Choices did not show after the name's +.");
@@ -412,7 +412,7 @@ void submit_name(ConsoleHandle& console, ProControllerContext& context){
 void type_name(ConsoleHandle& console, ProControllerContext& context, const NewGameChoices& choices){
     wait_for_keyboard(console, context);
     switch_name_keyboard_to_letters(console, context, new_game_ocr_language(choices.language));
-    console.log(std::format("AutoStory intro: typing \"{}\".", choices.name));
+    console.log(std::format("Auto Story intro: typing \"{}\".", choices.name));
     FastCodeEntry::type_on_system_keyboard(console, context, choices.name);
     submit_name(console, context);
 }
@@ -450,7 +450,7 @@ void go_to_new_game_home(ConsoleHandle& console, ProControllerContext& context){
     bool found = wait_for_frame(console, context, on_home, 2000ms);
     const VideoSnapshot before = snapshot(console, context);
     for (size_t pressed = 1; !found && pressed <= HOME_PRESSES; pressed++){
-        console.log(std::format("AutoStory intro: HOME not detected; pressing HOME ({} of at most {}).", pressed, HOME_PRESSES));
+        console.log(std::format("Auto Story intro: HOME not detected; pressing HOME ({} of at most {}).", pressed, HOME_PRESSES));
         pbf_press_button(context, BUTTON_HOME, /*hold=*/160ms, /*release=*/160ms);
         found = wait_for_frame(console, context, on_home, HOME_LIMIT);
     }
@@ -465,7 +465,7 @@ void go_to_new_game_home(ConsoleHandle& console, ProControllerContext& context){
             NEW_GAME_BY_HAND_HINT
         ));
     }
-    console.log("AutoStory intro: starting on the Switch HOME.");
+    console.log("Auto Story intro: starting on the Switch HOME.");
 }
 
 Language new_game_ocr_language(NewGameLanguage language){
@@ -529,24 +529,24 @@ void check_profile(ConsoleHandle& console, ProControllerContext& context, const 
     if (name != choices.name){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("AutoStory intro: Confirm Choices shows the name \"{}\", not \"{}\". Nothing was confirmed.", name, choices.name),
+            std::format("Auto Story intro: Confirm Choices shows the name \"{}\", not \"{}\". Nothing was confirmed.", name, choices.name),
             console
         );
     }
     const NewGameLanguageInfo& info = new_game_language_info(choices.language);
     if (!OCR::ocr_language_available(info.ocr_language)){
-        console.log(std::format("AutoStory intro: Confirm Choices: no OCR for {}; its language is not checked.", info.tag));
+        console.log(std::format("Auto Story intro: Confirm Choices: no OCR for {}; its language is not checked.", info.tag));
         return;
     }
     const std::string language = read_confirm_choices_language(frame, info.ocr_language);
     if (language.find(info.confirm_text) == std::string::npos){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("AutoStory intro: Confirm Choices shows the language \"{}\", not {}. Nothing was confirmed.", language, info.tag),
+            std::format("Auto Story intro: Confirm Choices shows the language \"{}\", not {}. Nothing was confirmed.", language, info.tag),
             console
         );
     }
-    console.log(std::format("AutoStory intro: Confirm Choices shows \"{}\" in {}.", name, info.tag));
+    console.log(std::format("Auto Story intro: Confirm Choices shows \"{}\" in {}.", name, info.tag));
 }
 
 } // namespace
@@ -557,11 +557,11 @@ size_t require_confirm_choices(ConsoleHandle& console, ProControllerContext& con
     if (!cursor){
         throw UserSetupError(
             console,
-            "AutoStory: 01.00b starts on the new game's \"Confirm Choices\" screen, after the language, look "
+            "Auto Story: 01.00b starts on the new game's \"Confirm Choices\" screen, after the language, look "
             "and name (01.00a, or made by hand). It is not on screen; nothing was pressed."
         );
     }
-    console.log(std::format("AutoStory intro: Confirm Choices on screen, row {} highlighted.", *cursor));
+    console.log(std::format("Auto Story intro: Confirm Choices on screen, row {} highlighted.", *cursor));
     return *cursor;
 }
 
@@ -570,21 +570,21 @@ void confirm_new_game_choices(ConsoleHandle& console, ProControllerContext& cont
     check_profile(console, context, choices);
     for (size_t press = 0; press < 6 && cursor; press++){
         if (*cursor == CONFIRM_CHOICES_READY_ROW){
-            console.log("AutoStory intro: Confirm Choices: A on \"Ready!\".");
+            console.log("Auto Story intro: Confirm Choices: A on \"Ready!\".");
             pbf_press_button(context, BUTTON_A, /*hold=*/160ms, /*release=*/2000ms);
             context.wait_for_all_requests();
             return;
         }
-        console.log("AutoStory intro: Confirm Choices: DOWN.");
+        console.log("Auto Story intro: Confirm Choices: DOWN.");
         pbf_press_dpad(context, DPAD_DOWN, /*hold=*/160ms, /*release=*/500ms);
         cursor = read_confirm_choices_now(console, context, /*window=*/1000ms);
         if (cursor){
-            console.log(std::format("AutoStory intro: Confirm Choices: the highlight is on row {}.", *cursor));
+            console.log(std::format("Auto Story intro: Confirm Choices: the highlight is on row {}.", *cursor));
         }
     }
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
-        "AutoStory intro: the Confirm Choices highlight was not read on \"Ready!\".",
+        "Auto Story intro: the Confirm Choices highlight was not read on \"Ready!\".",
         console
     );
 }
@@ -605,7 +605,7 @@ void launch_plza_from_home(ConsoleHandle& console, ProControllerContext& context
     go_home(console, context);
     const bool first_is_plza = highlighted_tile_is_plza(console, context);
     console.log(std::format(
-        "AutoStory launch: HOME's first tile (the running game, if any) is {}; closing it.",
+        "Auto Story launch: HOME's first tile (the running game, if any) is {}; closing it.",
         first_is_plza ? "PLZA" : "another game"
     ));
     close_game_from_home(console, context);
@@ -630,12 +630,12 @@ void launch_plza_from_home(ConsoleHandle& console, ProControllerContext& context
         throw UserSetupError(
             console,
             std::format(
-                "AutoStory: Pokemon Legends: Z-A is not on HOME's first {} tiles. Play it once so its tile moves to the front.",
+                "Auto Story: Pokemon Legends: Z-A is not on HOME's first {} tiles. Play it once so its tile moves to the front.",
                 HOME_TILES_SEARCHED
             )
         );
     }
-    console.log(std::format("AutoStory launch: launching PLZA, HOME's tile {}.", *tile));
+    console.log(std::format("Auto Story launch: launching PLZA, HOME's tile {}.", *tile));
     //  Slot 0: the cursor stays on PLZA's tile.
     start_game_from_home(console, context, /*tolerate_update_menu=*/true, /*game_slot=*/0, /*user_slot=*/0);
 }

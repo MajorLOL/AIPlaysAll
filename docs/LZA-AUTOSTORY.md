@@ -1,4 +1,4 @@
-# Legends: Z-A AutoStory
+# Legends: Z-A Auto Story
 
 *Experimental.* Plays Pokémon Legends: Z-A from a new game through Main Mission 3, in the game's own tile under **Story**. The story comes from [dayfine](https://github.com/dayfine/Arduino-Source) (MIT), who played it on their own Switch. With AIPlaysAll it has not run on a console yet: [item 2.22 of the test list](HARDWARE-TESTS.md) says what to try.
 

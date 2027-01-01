@@ -14,12 +14,15 @@
 #include <stddef.h>
 #include <functional>
 #include <optional>
+#include <string>
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_StoryBackend.h"
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
+#include "VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleScreens.h"
 #include "PokemonSwSh_AutoStoryAreaBanner.h"
+#include "PokemonSwSh_AutoStoryGoal.h"
 #include "PokemonSwSh_AutoStoryMotion.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
 
@@ -54,6 +57,15 @@ struct StoryBattlePlan{
     bool change_move = false;
 };
 
+//  How the last battle ended, from what showed after its last menu.
+enum class StoryBattleEnd{
+    NO_BATTLE,
+    WON,
+    LOST,
+    //  It is over, and nothing said who won.
+    UNCLEAR,
+};
+
 
 class SwShStoryBackend : public Pokemon::StoryBackend{
 public:
@@ -86,10 +98,23 @@ public:
     virtual std::optional<StoryAreaBanner> read_area_banner(){
         return look(read_story_area_banner);
     }
-    //  Whether area_on_banner() can tell the names of this game: only in
-    //  English.
-    virtual bool knows_area_names() const{
+    //  The language of the game. Only in English the program knows the names of
+    //  the areas (area_on_banner()) and what the game says to a loser.
+    virtual bool is_english() const{
         return true;
+    }
+
+    //  What a battle shows: its lists, its texts and the HP bars.
+    virtual BattleView read_battle(){
+        return {};
+    }
+    //  What the text box says, when it can be read. Slow (OCR).
+    virtual std::string read_text_box(){
+        return "";
+    }
+    //  The goal of the story, while the X menu is open.
+    virtual StoryGoal read_goal(){
+        return look(read_story_goal);
     }
 
     virtual WallClock now() = 0;
@@ -123,6 +148,10 @@ public:
 
     //  For the battles from here on. Each checkpoint starts with its own.
     StoryBattlePlan battle_plan = {};
+    //  How the last battle of the last mash_story() ended.
+    StoryBattleEnd battle_end = StoryBattleEnd::NO_BATTLE;
+    //  The goal of the story that the last note_goal step saw.
+    StoryGoal noted_goal = {};
 };
 
 

@@ -1,4 +1,4 @@
 {
  "@what": "AIPlaysAll: Auto Story de Escarlata y Púrpura se detiene cuando siempre falla lo mismo.",
- "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error. 0: never. With other errors in between, it stops after 100 tries.": "<b>Detener tras el mismo error:</b><br>Detener cuando un checkpoint falla estas veces seguidas con el mismo error. 0: nunca. Con otros errores de por medio, se detiene tras 100 intentos."
+ "<b>Stop after the Same Error:</b><br>Stop when a checkpoint fails this many times in a row with the same error, or twice as many times with different errors. 0: only after 100 tries.": "<b>Detener tras el mismo error:</b><br>Detener cuando un checkpoint falla estas veces seguidas con el mismo error, o el doble de veces con errores distintos. 0: solo tras 100 intentos."
 }

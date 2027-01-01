@@ -1701,6 +1701,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceusHands.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsArceus_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LegendsZA.h
@@ -1709,6 +1710,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_LetsGo.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Now.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_OrdersWidget.cpp
@@ -1929,6 +1931,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DirectStream.h
     Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.cpp
     Source/AIPlaysAll/AIPlaysAll_DirectStreamScene.h
+    Source/AIPlaysAll/AIPlaysAll_StreamFrames.h
     Source/AIPlaysAll/AIPlaysAll_DiskCleanup.cpp
     Source/AIPlaysAll/AIPlaysAll_DiskCleanup.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
@@ -2021,6 +2024,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
+    Source/AIPlaysAll/AIPlaysAll_FightRecap.cpp
+    Source/AIPlaysAll/AIPlaysAll_FightRecap.h
+    Source/AIPlaysAll/AIPlaysAll_FightTalk.cpp
+    Source/AIPlaysAll/AIPlaysAll_FightTalk.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
     Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp
@@ -2039,10 +2046,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ModelMemory.h
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.cpp
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
+    Source/AIPlaysAll/AIPlaysAll_NewRooms.h
+    Source/AIPlaysAll/AIPlaysAll_ScreenErrors.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PcAlert.cpp
     Source/AIPlaysAll/AIPlaysAll_PcAlert.h
+    Source/AIPlaysAll/AIPlaysAll_SharedSettings.cpp
+    Source/AIPlaysAll/AIPlaysAll_SharedSettings.h
     Source/AIPlaysAll/AIPlaysAll_ShortSounds.cpp
     Source/AIPlaysAll/AIPlaysAll_ShortSounds.h
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.cpp
@@ -2115,6 +2126,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRevive.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRevive.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoReviveCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
@@ -3406,12 +3420,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MapWeatherAndTimeReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MapZoomLevelReader.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MapZoomLevelReader.h
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.cpp
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MissionReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MMOSpriteStarSymbolDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_MMOSpriteStarSymbolDetector.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_OutbreakReader.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_OutbreakReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_PokemonMapSpriteReader.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_PokemonMapSpriteReader.h
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_RegionMapReader.cpp
+    Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_RegionMapReader.h
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_SelectedRegionDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Map/PokemonLA_SelectedRegionDetector.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_ArcDetector.cpp
@@ -3432,6 +3450,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_FlagTracker.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MMOQuestionMarkDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MMOQuestionMarkDetector.h
+    Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.cpp
+    Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_MissionMarkerDetector.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_QuestMarkDetector.cpp
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_QuestMarkDetector.h
     Source/VideoGames/PokemonLA/Inference/Objects/PokemonLA_ShinySymbolDetector.cpp
@@ -3495,6 +3515,20 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/PokemonLA_TravelLocations.h
     Source/VideoGames/PokemonLA/PokemonLA_WeatherAndTime.cpp
     Source/VideoGames/PokemonLA/PokemonLA_WeatherAndTime.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryAnswers.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryAnswers.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryBattle.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryBattle.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryConsole.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryConsole.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryData.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryData.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryRun.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStoryRun.h
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory_Tests.cpp
+    Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory_Tests.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.cpp
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.h
     Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_IngoBattleGrinder.cpp
@@ -3614,6 +3648,26 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLGPE/PokemonLGPE_Panels.h
     Source/VideoGames/PokemonLGPE/PokemonLGPE_Settings.cpp
     Source/VideoGames/PokemonLGPE/PokemonLGPE_Settings.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryBackend.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryConsoleBackend.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryData.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryGround.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlan.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlan.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlay.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryPlay.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryRoute.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryRoute.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryScreens.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryScreens.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryScript.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_MadeUpGame.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_MadeUpGame.h
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_Tests.cpp
+    Source/VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStory_Tests.h
     Source/VideoGames/PokemonLGPE/Programs/Farming/PokemonLGPE_DailyItemFarmer.cpp
     Source/VideoGames/PokemonLGPE/Programs/Farming/PokemonLGPE_DailyItemFarmer.h
     Source/VideoGames/PokemonLGPE/Programs/PokemonLGPE_GameEntry.cpp
@@ -4361,6 +4415,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryRun.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryCatch.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryCatch.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryLead.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryLead.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryMoves.cpp
@@ -4837,6 +4895,9 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBoxes_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGoal_Tests.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGyms.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGyms.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryGyms_Tests.cpp

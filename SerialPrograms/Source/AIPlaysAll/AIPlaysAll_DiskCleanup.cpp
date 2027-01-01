@@ -138,7 +138,7 @@ const Place PLACES[] = {
     {"ErrorDumps/",                     "error pictures"},
     {"DebugDumps/",                     "debug pictures"},
     {"ErrorReportsLocal/",              "error reports (with a video each)"},
-    {"Screenshots/",                    "screenshots, AutoStory pictures, shiny clips"},
+    {"Screenshots/",                    "screenshots, Auto Story pictures, shiny clips"},
     {"Debug/",                          "crash reports and test log zips"},
     {"Updates/",                        "downloaded updates"},
 };
@@ -241,7 +241,7 @@ DiskCleanupResult clean_old_files(const QString& base_folder, int64_t now_msec, 
     //  Pokemon Automation's error reports that were not sent: a folder each.
     clean_folders(base, kind("error reports", "ErrorReportsLocal/"), any, cutoff, result);
     //  Only the failures: saves/ holds the picture of each save of the story.
-    clean_files(base, kind("pictures of failed AutoStory steps", "Screenshots/AutoStory/failures/"), picture, cutoff, result);
+    clean_files(base, kind("pictures of failed Auto Story steps", "Screenshots/AutoStory/failures/"), picture, cutoff, result);
     //  The pictures of every reset of a shiny hunt: a folder a run, with a page
     //  that shows them (AIPlaysAll_ResetPictures.h).
     clean_folders(base, kind("reset pictures", "Screenshots/ResetPictures/"), any, cutoff, result);

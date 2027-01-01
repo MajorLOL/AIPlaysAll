@@ -35,6 +35,7 @@
 #include <QVideoFrameFormat>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Json/JsonValue.h"
+#include "CommonFramework/Environment/Environment.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -46,6 +47,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_DirectStreamScene.h"
+#include "AIPlaysAll_StreamFrames.h"
 #include "AIPlaysAll_StreamPixels.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_Usage.h"
@@ -88,6 +90,10 @@ const char* const NETWORK_TIMEOUT_US = "10000000";
 
 int64_t now_ms(){
     return QDateTime::currentMSecsSinceEpoch();
+}
+//  The clock of the pictures (AIPlaysAll_StreamFrames.h).
+int64_t steady_us(std::chrono::steady_clock::time_point time){
+    return std::chrono::duration_cast<std::chrono::microseconds>(time.time_since_epoch()).count();
 }
 
 QString settings_file(){
@@ -189,7 +195,7 @@ DirectStreamOption::DirectStreamOption()
     , STOP_AFTER_ERROR(
         "<b>Stop the stream when a program stops by an error:</b><br>The stream shows the error for 30 seconds "
         "(the card \"PAUSED\"), then stops. Not when the program starts again by itself after the error "
-        "(\"Start again by itself after an error\" of the AutoStory): only when it does not, or when that "
+        "(\"Start again by itself after an error\" of the Auto Story): only when it does not, or when that "
         "restart stops too. Never after Stop or a finished program, and not when another program starts within "
         "those 30 seconds.",
         LockMode::UNLOCK_WHILE_RUNNING,
@@ -334,6 +340,9 @@ QString state_text(State state){
     case State::STOPPING:       return tr_ui("Stopping...");
     }
     return QString();
+}
+bool is_on_air(State state){
+    return state == State::LIVE || state == State::RECONNECTING;
 }
 
 
@@ -502,7 +511,7 @@ private:
 namespace{
 
 std::mutex g_frame_lock;
-QVideoFrame g_frame;
+StreamFrames<QVideoFrame> g_frames;
 std::atomic<int64_t> g_frame_ms{0};
 //  A stream runs: offer() keeps the frames.
 std::atomic<bool> g_wanted{false};
@@ -1997,6 +2006,11 @@ public:
             ff.version.toStdString() + ").");
         m_thread = std::thread([this, plan]{
             usage_name_thread(STREAM_THREAD_NAME);
+#ifdef _WIN32
+            //  As the threads that press the buttons: on a computer that is
+            //  full, its pictures were made too late for a steady stream.
+            set_thread_priority(global_logger_tagged(), DEFAULT_PRIORITY_REALTIME);
+#endif
             run(plan);
         });
         return true;
@@ -2016,6 +2030,10 @@ public:
     bool running() const{
         return m_running.load();
     }
+    bool on_air(){
+        std::lock_guard<std::mutex> lg(m_lock);
+        return is_on_air(m_status.state);
+    }
 
     //  The program closes: stops and waits.
     void shutdown(){
@@ -2030,7 +2048,7 @@ public:
     Status status(){
         std::lock_guard<std::mutex> lg(m_lock);
         Status out = m_status;
-        if (out.state == State::LIVE || out.state == State::RECONNECTING){
+        if (is_on_air(out.state)){
             out.live_ms = m_live_since > 0 ? now_ms() - m_live_since : 0;
         }
         const int64_t last = out.phone ? m_phone_ms.load() : g_frame_ms.load();
@@ -2176,7 +2194,7 @@ private:
         g_wanted.store(false);
         {
             std::lock_guard<std::mutex> lg(g_frame_lock);
-            g_frame = QVideoFrame();
+            g_frames.clear();
         }
         {
             std::lock_guard<std::mutex> lg(m_lock);
@@ -2359,8 +2377,16 @@ private:
             const int fps = m_plan.spec.fps;
             const auto start = std::chrono::steady_clock::now();
             int64_t index = 0;
-            int64_t last_frame_ms = -1;
+            uint64_t last_frame = 0;
             bool live_said = false;
+            //  For the log, once a minute when the stream was not steady:
+            //  the pictures that were left out, and the longest time without a
+            //  new picture of the card.
+            int64_t minute_start = now_ms();
+            int64_t minute_index = 0;
+            int64_t minute_left_out = 0;
+            int64_t minute_longest = 0;
+            int64_t last_frame_time = 0;
             //  For the rates.
             int64_t window_start = now_ms();
             int64_t window_frames = 0;
@@ -2370,18 +2396,23 @@ private:
                 if (m_plan.test_frames > 0 && index >= m_plan.test_frames){
                     break;
                 }
-                //  The time of this picture; late: leave some out.
+                //  The time of this picture. A bit late: it is made at once,
+                //  with the card's picture of its own time; too late: some are
+                //  left out.
+                auto due = start + std::chrono::microseconds(index * 1000000 / fps);
                 if (!m_plan.test_pattern){
-                    const auto due = start + std::chrono::microseconds(index * 1000000 / fps);
                     const auto now = std::chrono::steady_clock::now();
                     if (now < due){
                         std::this_thread::sleep_until(due);
                     }else{
-                        const int64_t behind = std::chrono::duration_cast<std::chrono::microseconds>(now - due).count() * fps / 1000000;
-                        if (behind >= 2){
-                            index += behind;
+                        const int64_t late = std::chrono::duration_cast<std::chrono::microseconds>(now - due).count();
+                        const int64_t left_out = pictures_to_leave_out(late, fps);
+                        if (left_out > 0){
+                            index += left_out;
+                            due = start + std::chrono::microseconds(index * 1000000 / fps);
+                            minute_left_out += left_out;
                             if (m_owner != nullptr){
-                                m_owner->add_late((uint64_t)behind);
+                                m_owner->add_late((uint64_t)left_out);
                             }
                         }
                     }
@@ -2431,7 +2462,8 @@ private:
                 }
                 if (use_phone != showing_phone){
                     showing_phone = use_phone;
-                    last_frame_ms = -1;
+                    last_frame = 0;
+                    last_frame_time = 0;
                     phone_serial = 0;
                     phone_picture_ms = 0;
                     fill_nv12(parts.game, Qt::black, base->data[0], base->linesize[0], base->data[1], base->linesize[1], base->width, base->height);
@@ -2471,20 +2503,22 @@ private:
                         }
                     }
                 }else{
-                    QVideoFrame frame;
-                    int64_t frame_ms = 0;
+                    StreamFrames<QVideoFrame>::Item card;
                     {
                         std::lock_guard<std::mutex> lg(g_frame_lock);
-                        frame = g_frame;
-                        frame_ms = g_frame_ms.load();
+                        card = g_frames.at(steady_us(due) - FRAME_DELAY_US);
                     }
-                    if (frame.isValid() && frame_ms != last_frame_ms){
-                        last_frame_ms = frame_ms;
+                    if (card.serial != 0 && card.serial != last_frame){
+                        last_frame = card.serial;
+                        if (last_frame_time != 0){
+                            minute_longest = std::max(minute_longest, card.time - last_frame_time);
+                        }
+                        last_frame_time = card.time;
                         QString problem;
                         bool scaled = false;
                         {
                             UsageScope usage(UsagePart::STREAM_PICTURE);
-                            scaled = scaler.scale(frame, base.get(), parts.game, problem);
+                            scaled = scaler.scale(card.frame, base.get(), parts.game, problem);
                         }
                         if (!scaled && problem != said_problem){
                             said_problem = problem;
@@ -2788,6 +2822,20 @@ private:
                     window_bytes = bytes;
                 }
                 index++;
+                if (now - minute_start >= 60000){
+                    const int64_t pictures = index - minute_index;
+                    if (!m_plan.test_pattern && (minute_left_out * 100 >= pictures || minute_longest >= 200000)){
+                        log_line(
+                            "not steady in the last minute: " + std::to_string(minute_left_out) + " of " + std::to_string(pictures) +
+                            " pictures left out (the computer or the network was too slow), and at most " +
+                            std::to_string(minute_longest / 1000) + " ms without a new picture of the card."
+                        );
+                    }
+                    minute_start = now;
+                    minute_index = index;
+                    minute_left_out = 0;
+                    minute_longest = 0;
+                }
             }
 
             //  The end: what the encoders still have.
@@ -2934,8 +2982,9 @@ void offer(const QVideoFrame& frame){
     if (!g_wanted.load(std::memory_order_relaxed) || !frame.isValid()){
         return;
     }
+    const int64_t arrived = steady_us(std::chrono::steady_clock::now());
     std::lock_guard<std::mutex> lg(g_frame_lock);
-    g_frame = frame;
+    g_frames.add(frame, arrived, frame.startTime());
     g_frame_ms.store(now_ms());
 }
 
@@ -2950,6 +2999,9 @@ Status status(){
 }
 bool running(){
     return Streamer::instance().running();
+}
+bool on_air(){
+    return Streamer::instance().on_air();
 }
 
 
@@ -3067,6 +3119,12 @@ int run_direct_stream_self_check(QString& log){
     check(!stop_after_error(true, true, false, false), "not after Stop or a finished program");
     check(!stop_after_error(true, false, true, false), "nothing when the stream is off");
 
+    //  When viewers can see it (what the program says in the chat by itself
+    //  waits for that).
+    check(is_on_air(State::LIVE) && is_on_air(State::RECONNECTING), "on the air: live, or connecting again");
+    check(!is_on_air(State::OFF) && !is_on_air(State::STARTING) && !is_on_air(State::STOPPING),
+        "not on the air: off, starting or stopping");
+
     //  The qualities: even sizes, within what Twitch takes.
     bool qualities = true;
     for (Quality quality : {Quality::HD720_30, Quality::HD720_60, Quality::HD1080_30, Quality::HD1080_60}){
@@ -3133,6 +3191,57 @@ int run_direct_stream_self_check(QString& log){
         fit(720, 480, 1280, 720, x, y, w, h);
         ok &= h == 720 && w % 2 == 0 && x % 2 == 0;
         check(ok, "a 4:3 picture gets black bars at the sides");
+    }
+
+    //  Which picture of the card goes in the stream: a card of 60 a second,
+    //  whose pictures come up to 20 ms late, for a stream of 30.
+    {
+        const auto steps = [](bool card_time, const std::function<int64_t(int64_t index)>& wakes){
+            StreamFrames<int64_t> frames;
+            std::vector<int64_t> out;
+            int64_t next = 0;
+            int64_t last = -1;
+            for (int64_t index = 6; index < 300; index++){
+                const int64_t due = 7000000 + index * 1000000 / 30;
+                const int64_t now = wakes(index) + due;
+                for (;; next++){
+                    const int64_t made = next * 1000000 / 60;
+                    const int64_t arrived = 7000000 + made + (next * 7919) % 20000;
+                    if (arrived > now){
+                        break;
+                    }
+                    frames.add(next, arrived, card_time ? 900000 + made : 0);
+                }
+                const StreamFrames<int64_t>::Item item = frames.at(due - FRAME_DELAY_US);
+                if (last >= 0){
+                    out.push_back(item.serial == 0 ? -1 : item.frame - last);
+                }
+                last = item.frame;
+            }
+            return out;
+        };
+        const auto even = [](const std::vector<int64_t>& list){
+            //  (The first second: the clock of the card is not known well yet.)
+            return std::all_of(list.begin() + 30, list.end(), [](int64_t step){ return step == 2; });
+        };
+        check(even(steps(true, [](int64_t){ return (int64_t)0; })), "each picture of the stream is two pictures of the card further");
+        check(even(steps(true, [](int64_t index){ return index % 50 < 6 ? 200000 - index % 50 * 33333 : (int64_t)0; })),
+            "also when the stream is up to 200 ms late now and then");
+        const std::vector<int64_t> without = steps(false, [](int64_t){ return (int64_t)0; });
+        check(std::all_of(without.begin(), without.end(), [](int64_t step){ return step >= 0 && step <= 4; }),
+            "a card that does not say when it made its pictures: by when they came");
+
+        StreamFrames<int> kept;
+        check(kept.at(1000000).serial == 0, "no picture before the first one");
+        for (int c = 0; c < 600; c++){
+            kept.add(c, 1000000 + c * 16667, 0);
+        }
+        const size_t most = kept.size();
+        const StreamFrames<int>::Item newest = kept.at(1000000 + 600 * 16667);
+        check(most >= 15 && most <= 24 && newest.frame == 599 && kept.size() == 1, "only the pictures of the last moments are kept");
+        check(kept.at(0).serial == newest.serial, "without a new picture the last one stays");
+        check(pictures_to_leave_out(200000, 30) == 0 && pictures_to_leave_out(-5000, 30) == 0 && pictures_to_leave_out(350000, 30) == 3,
+            "a stream that is a bit late catches up, a later one leaves pictures out");
     }
 
     //  The scene: overlay, chat column, laying them on NV12.

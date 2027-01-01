@@ -251,7 +251,7 @@ UnitTestResult check_unknown_names(CancellableScope& scope){
     class OtherLanguage : public MadeUpGame{
     public:
         using MadeUpGame::MadeUpGame;
-        virtual bool knows_area_names() const override{
+        virtual bool is_english() const override{
             return false;
         }
     };
@@ -1264,6 +1264,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     add_tests_AutoStoryTravel(database);
     add_tests_AutoStoryBoxes(database);
     add_tests_AutoStoryWild(database);
+    add_tests_AutoStoryGoal(database);
     add_tests_AutoStoryGyms(database);
     add_tests_AutoStoryWoolooScreens(database);
     add_tests_AutoStoryWoolooBoard(database);

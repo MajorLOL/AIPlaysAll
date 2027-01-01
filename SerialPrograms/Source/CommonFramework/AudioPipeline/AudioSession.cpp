@@ -12,6 +12,7 @@
 #include "Sources/AudioSource_Device.h"
 #include "AudioPipelineOptions.h"
 #include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
+#include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AudioSession.h"
 
 //#include <iostream>
@@ -67,6 +68,10 @@ static std::shared_ptr<const AudioSourceDescriptor> setup_card_audio(Logger& log
         return nullptr;
     }else if (option.m_none_chosen){
         //  "None" was picked by hand: keep that.
+        return nullptr;
+    }
+    if (AIPlaysAll::keep_off_devices()){
+        AIPlaysAll::log_kept_off("the sound of the capture card");
         return nullptr;
     }
     const std::string id = AIPlaysAll::setup_card_audio_id();

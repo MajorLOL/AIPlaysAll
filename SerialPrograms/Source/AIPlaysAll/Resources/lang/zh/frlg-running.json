@@ -1,4 +1,4 @@
 {
- "@what": "AIPlaysAll：FireRed 和 LeafGreen 的 AutoStory 中的跑步（此语言的翻译）。",
+ "@what": "AIPlaysAll：FireRed 和 LeafGreen 的 Auto Story 中的跑步（此语言的翻译）。",
  "<b>Running:</b><br>Hold B while walking, twice as fast, once the Running Shoes are in the bag (Pewter City). Only with \"Check walking on the video\" on, on maps that allow running and are not dark, and not on rock stairs. A battle on the way still stops the player on a whole tile; after it the program compares the screen with the one before the run to know where it is. Turn it off if the player gets lost on the way.": "<b>跑步：</b><br>获得跑步鞋后（深灰市），行走时按住 B，速度快一倍。仅在打开“通过画面核对行走”时有效，并且只用于允许跑步且不黑暗的地图，不用于岩石台阶。途中发生对战时，主角仍会停在完整的一格上；对战结束后，程序会把画面与跑步前的画面进行比较，以判断所在位置。如果主角在途中迷路，请关闭此选项。"
 }

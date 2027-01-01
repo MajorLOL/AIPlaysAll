@@ -110,7 +110,7 @@ int8_t MenuOption::get_selected_index(const ImageViewRGB32& screen) const {
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "MenuOption::get_selected_index(): Unable to find cursor.\n"
-            "We expect to be in the Options screen. Ensure you selected the correct Autostory start segment.",
+            "We expect to be in the Options screen. Ensure you selected the correct Auto Story start segment.",
             m_stream
         );
     }

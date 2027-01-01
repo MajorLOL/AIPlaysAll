@@ -449,6 +449,7 @@ Mood mood_of(Commentary::Event event){
     case Event::LEVEL_UP:
     case Event::NEXT_GOAL:
     case Event::EVOLUTION:
+    case Event::FIGHT_WON:
         return Mood::HAPPY;
     case Event::PREDICTION_RESULT:
     case Event::SUMMARY:
@@ -462,6 +463,7 @@ Mood mood_of(Commentary::Event event){
         return Mood::LOVE;
     case Event::BATTLE_LOST:
     case Event::DETOUR_MISSED:
+    case Event::FIGHT_LOST:
         return Mood::SAD;
     case Event::SHINY:
     case Event::RESCUE:

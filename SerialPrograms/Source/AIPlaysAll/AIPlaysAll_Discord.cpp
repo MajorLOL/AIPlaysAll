@@ -2463,7 +2463,7 @@ QWidget* channels_page(QWidget* parent){
     ));
     layout->addWidget(label(page, "ppCardText",
         "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\n"
-        "Story: a badge that a story program (AutoStory) wins."
+        "Story: a badge that a story program (Auto Story) wins."
     ));
     layout->addWidget(label(page, "ppCardText",
         "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when "
@@ -2827,7 +2827,7 @@ int run_discord_self_check(QString& log){
             "the status in the menu, with Pokemon Automation's pictures and one button");
 
         PresenceInput running;
-        running.program = "Pokemon FRLG: AutoStory";
+        running.program = "Pokemon FRLG: Auto Story";
         running.running = true;
         running.stats = "Encounters: 120\nShinies: 1";
         running.since = 1790000000;
@@ -2835,7 +2835,7 @@ int run_discord_self_check(QString& log){
         running.channel = "AIPlaysAll";
         running.pa_application = false;
         const QJsonObject b = presence_activity(running);
-        check(b.value("details").toString() == "Pokemon FRLG: AutoStory" &&
+        check(b.value("details").toString() == "Pokemon FRLG: Auto Story" &&
             b.value("state").toString() == QString("Running \u00b7 live on Twitch \u00b7 Encounters: 120 \u00b7 Shinies: 1"),
             "a program that runs, live, with its counters in a line");
         check(b.value("timestamps").toObject().value("start").toInteger() == 1790000000, "the time it started");
@@ -2857,7 +2857,7 @@ int run_discord_self_check(QString& log){
         //  Steps: 0 · ... · Resets: 1" twelve minutes into a grind).
         StoryProgress story;
         story.running = true;
-        story.game = "Pokemon FireRed: AutoStory";
+        story.game = "Pokemon FireRed: Auto Story";
         story.chapter = 8;
         story.part = "Grind for Blaine";
         story.step = 3;
@@ -2874,11 +2874,11 @@ int run_discord_self_check(QString& log){
             "where a story program is, in a line");
         story.running = false;
         check(story_status(story, resets).isEmpty(), "no story line while no story program runs");
-        running.story_name = "Pokemon FireRed: AutoStory";
+        running.story_name = "Pokemon FireRed: Auto Story";
         running.story = line;
         running.stats = "Segments: 0\nSteps: 0\nResets: 1";
         const QJsonObject e = presence_activity(running);
-        check(e.value("details").toString() == "Pokemon FireRed: AutoStory" &&
+        check(e.value("details").toString() == "Pokemon FireRed: Auto Story" &&
             e.value("state").toString() == "Running \u00b7 live on Twitch \u00b7 " + line,
             "a story program shows where it is, not its counters");
 
@@ -2888,18 +2888,18 @@ int run_discord_self_check(QString& log){
 
         //  Stopped: no clock (it ran from the start of AIPlaysAll before).
         PresenceInput stopped;
-        stopped.program = "Pokemon FRLG: AutoStory";
+        stopped.program = "Pokemon FRLG: Auto Story";
         stopped.since = 1790000000;
-        stopped.story_name = "Pokemon FireRed: AutoStory";
+        stopped.story_name = "Pokemon FireRed: Auto Story";
         stopped.story = "Chapter 8: Grind for Blaine";
         const QJsonObject f = presence_activity(stopped);
-        check(f.value("details").toString() == "Pokemon FireRed: AutoStory" &&
+        check(f.value("details").toString() == "Pokemon FireRed: Auto Story" &&
             f.value("state").toString() == "Stopped \u00b7 Chapter 8: Grind for Blaine" && !f.contains("timestamps"),
             "a stopped story program says where it stopped, without a clock");
 
         //  Two installations: one status, the one that runs first.
         PresenceInput own;
-        own.program = "Pokemon FRLG: AutoStory";
+        own.program = "Pokemon FRLG: Auto Story";
         own.stats = "Resets: 0";
         PresenceInput other;
         other.program = "Pokemon GO: Auto play";
@@ -2908,7 +2908,7 @@ int run_discord_self_check(QString& log){
         other.live = true;
         other.channel = "aiplaysall";
         const QJsonObject g = presence_activity(std::vector<PresenceInput>{own, other});
-        check(g.value("details").toString() == "Pokemon GO: Auto play + Pokemon FRLG: AutoStory" &&
+        check(g.value("details").toString() == "Pokemon GO: Auto play + Pokemon FRLG: Auto Story" &&
             g.value("state").toString() == "Live on Twitch | Running | Stopped \u00b7 Resets: 0",
             "two installations in one status, the one that runs first");
         check(g.value("timestamps").toObject().value("start").toInteger() == 1790000100 &&
@@ -2953,7 +2953,7 @@ int run_discord_self_check(QString& log){
             stopped[6].second == "Caught: 12\nSpins: 30",
             "a stopped program: its name, how long it ran and its counters, no reason");
         const std::vector<std::pair<std::string, std::string>> error_end = program_end_fields(
-            "Pokemon FRLG: AutoStory", ProgramEnd::FAILED, "Player does not move.", "", 0,
+            "Pokemon FRLG: Auto Story", ProgramEnd::FAILED, "Player does not move.", "", 0,
             "Chapter 2: Mt. Moon", "Installation 2"
         );
         check(error_end[2].first == "Error:" && error_end[2].second == "Player does not move." &&
@@ -2962,7 +2962,7 @@ int run_discord_self_check(QString& log){
 
         StoryProgress story;
         story.running = true;
-        story.game = "Pokemon FireRed: AutoStory";
+        story.game = "Pokemon FireRed: Auto Story";
         story.chapter = 3;
         story.part = "Lt. Surge";
         story.badges = {"Boulder", "Cascade", "Thunder"};
@@ -2974,7 +2974,7 @@ int run_discord_self_check(QString& log){
 
         //  The summary of a run: from where to where, the badges it won and when.
         StoryProgress run;
-        run.game = "Pokemon FireRed: AutoStory";
+        run.game = "Pokemon FireRed: Auto Story";
         run.badges = {"Boulder", "Cascade", "Thunder", "Rainbow"};
         run.badges_had = {true, true, true, false};
         run.badges_won_when = {0, 1000 + 3600000, 1000 + 3 * 3600000 + 40 * 60000, 0};
@@ -2992,7 +2992,7 @@ int run_discord_self_check(QString& log){
         check(since_last_badge(run, 2, 0) == duration_text(2 * 3600000 + 40 * 60000) && since_last_badge(run, 1, 0).empty(),
             "the time since the badge before, only when that one was won in the run");
         const std::vector<std::pair<std::string, std::string>> with_run = program_end_fields(
-            "Pokemon FRLG: AutoStory", ProgramEnd::STOPPED, "", "", 1000, "Chapter 4", "", summary
+            "Pokemon FRLG: Auto Story", ProgramEnd::STOPPED, "", "", 1000, "Chapter 4", "", summary
         );
         check(with_run[5].first == "This run:" && with_run[5].second == summary, "the end of a story program has the summary");
         run.part_number = 10;
@@ -3039,7 +3039,7 @@ int run_discord_self_check(QString& log){
         StuckRules rules;
         StuckInput input;
         input.running = true;
-        input.program = "Pokemon FRLG: AutoStory";
+        input.program = "Pokemon FRLG: Auto Story";
         input.progress = "C8_03|3";
         check(rules.step(0, input, 30 * MIN, 3, 30 * MIN).empty(), "the start of a run: nothing");
         check(rules.step(29 * MIN, input, 30 * MIN, 3, 30 * MIN).empty(), "29 minutes without progress: nothing yet");
@@ -3079,9 +3079,9 @@ int run_discord_self_check(QString& log){
         alert.quiet_ms = 30 * MIN;
         check(stuck_title(alert).find("No progress") != std::string::npos, "the title says what");
         const std::vector<std::pair<std::string, std::string>> fields = stuck_fields(
-            alert, "Pokemon FRLG: AutoStory", "Installation 2", "Chapter 8: Grind for Blaine", "Grind", "Resets: 1\n", 3600000
+            alert, "Pokemon FRLG: Auto Story", "Installation 2", "Chapter 8: Grind for Blaine", "Grind", "Resets: 1\n", 3600000
         );
-        check(fields.size() == 7 && fields[0].second == "Pokemon FRLG: AutoStory" && fields[1].second == "Installation 2" &&
+        check(fields.size() == 7 && fields[0].second == "Pokemon FRLG: Auto Story" && fields[1].second == "Installation 2" &&
             !fields[2].second.empty() && fields[3].second == "Chapter 8: Grind for Blaine" && fields[6].second.empty(),
             "stuck: the program, the installation, what, where; no counters for a story program");
     }
@@ -3195,7 +3195,7 @@ int run_discord_self_check(QString& log){
         //  The message: what it did, the last save, what comes next, the test log;
         //  nothing private.
         StoryProgress story;
-        story.game = "Pokemon FireRed: AutoStory";
+        story.game = "Pokemon FireRed: Auto Story";
         story.started_when = 1000;
         story.saved_when = 1000 + 30 * MIN;
         story.saved_at = "C11_02_POWER_PLANT step 95";
@@ -3204,7 +3204,7 @@ int run_discord_self_check(QString& log){
         story.doing = "Walk: Route 10";
         story.first_part = "Chapter 11: Zapdos";
         const std::vector<std::pair<std::string, std::string>> end_fields = program_end_fields(
-            "Pokemon FRLG: AutoStory", ProgramEnd::FAILED,
+            "Pokemon FRLG: Auto Story", ProgramEnd::FAILED,
             "Player does not move. Log: C:\\Users\\Someone\\AIPlaysAll\\x.log", "", 3600000,
             "Chapter 11: Route 10", ""
         );

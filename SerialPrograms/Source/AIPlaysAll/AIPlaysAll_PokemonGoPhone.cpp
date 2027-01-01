@@ -900,6 +900,11 @@ QString AgentHost::tess_line(const cv::Mat& img, const QString& chars){
     return m_reader.chars_line(img, chars);
 }
 
+QString AgentHost::digits_line(const cv::Mat& img){
+    SpentClock clock(m_spent_text);
+    return m_reader.number(img);
+}
+
 Fight::Known AgentHost::load_seen(){
     return read_seen(m_options.folder + "/battle_seen.json");
 }

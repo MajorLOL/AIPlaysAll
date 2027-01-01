@@ -519,7 +519,10 @@ public:
     int rematches = 0;
     int dones = 0;
     int others = 0;                                     //  taps on the page beside its two buttons
+    int told_lost = 0;                                  //  how often the bot was told that the party has fainted (they get Revives)
     double fought_at = 0;                               //  when the fight was over
+
+    void party_lost() override{ told_lost++; }
 
     cv::Mat picture() override{
         if (page == Page::EFFORT && t > fought_at + 5){
@@ -543,6 +546,8 @@ public:
             return {line_of(0.503, {{"EFFORT!", 0.650}})};
         case Page::LOST:
             return read && late < 0 ? Nav::Lines{line_of(0.836, {{word, 0.500}})} : Nav::Lines();
+        case Page::TEAM:
+            return {line_of(0.526, {{"CHOOSE", 0.413}, {"YOUR", 0.514}, {"PARTY", 0.601}})};
         case Page::SPEECH:                              //  (its words are of this check: with the one that the button has)
             return {line_of(0.727, {{"WE", 0.160}, {"ARE", 0.230}, {"DONE", 0.310}, {"HERE.", 0.400}})};
         default:
@@ -566,6 +571,8 @@ public:
         }else if (page == Page::SPEECH){
             map = after_fight != Page::SPEECH;
             page = Page::POKEMON;
+        }else if (page == Page::TEAM){
+            map = DOOR.contains(at);
         }else if (page == Page::OTHER){
             others++;
             page = others >= 3 ? Page::POKEMON : page;
@@ -595,11 +602,11 @@ int run_lost_checks(QStringList& report){
         const Parts::Result part = Parts::rocket_result(got, game.fights > 0, game.told);
         const double took = game.t - game.fought_at;
         played++;
-        //  (Whatever is on the way: one fight, no rematch, and it does not take the two and a half minutes of 28 December 2026.)
-        if (got != result || part.why != why.toStdString() || game.fights != 1 || game.rematches > 0 || took > 40 || !good(game)){
+        //  (Whatever is on the way: one fight, no rematch, and it does not take the two and a half minutes of 28 December 2026.  A party that lost is told once.)
+        if (got != result || part.why != why.toStdString() || game.fights != 1 || game.rematches > 0 || took > 40 || game.told_lost != (why.isEmpty() ? 0 : 1) || !good(game)){
             report << QString("FAILED: Team GO Rocket, %1: the walk ends with '%2' (%3) %4 s after the fight, %5 on the map, %6 fights, %7 taps on REMATCH, %8 on DONE and "
-                              "%9 beside them: ").arg(what, got, QString::fromStdString(part.why)).arg(took, 0, 'f', 0).arg(game.map ? "" : "not").arg(game.fights)
-                .arg(game.rematches).arg(game.dones).arg(game.others) + game.told.mid(0, 12).join(" | ");
+                              "%9 beside them, told %10 times: ").arg(what, got, QString::fromStdString(part.why)).arg(took, 0, 'f', 0).arg(game.map ? "" : "not").arg(game.fights)
+                .arg(game.rematches).arg(game.dones).arg(game.others).arg(game.told_lost) + game.told.mid(0, 12).join(" | ");
             failed++;
         }
     };
@@ -611,6 +618,8 @@ int run_lost_checks(QStringList& report){
     walk("a lost fight, and DONE is misread", [](LostGame& g){ g.word = "OONE"; }, "failed", lost, left);
     walk("a lost fight, and DONE comes later than REMATCH", [](LostGame& g){ g.late = 2; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
     walk("a lost fight, and DONE comes later and is not read", [](LostGame& g){ g.late = 2; g.read = false; }, "failed", lost, [](const LostGame& g){ return g.map && g.dones == 1; });
+    walk("the page of the party is there again after the fight", [](LostGame& g){ g.after_fight = Page::TEAM; }, "failed", "a party is asked for again after the fight - no second fight, leaving",
+        [](const LostGame& g){ return g.map && g.dones == 0; });
     walk("a lost fight, and something is said before the map", [](LostGame& g){ g.after_done = Page::SPEECH; }, "failed", lost, left);
     //  Its DONE does nothing.
     const auto stays = [](const LostGame& g){ return !g.map && g.page == Page::LOST && g.dones == DONE_TRIES; };
@@ -684,6 +693,13 @@ public:
     std::vector<std::pair<QString, int>> out;           //  left out
     Lineups::Party seen;                                //  the party as it was read last
     QString asked_for;
+    bool revives = true;                                //  a party that loses gets Revives: ...
+    std::vector<int> fought;                            //  ... the CP of the one that went into the fight, as the bot was told
+    int unread = -1;                                    //  the CP of this one of the three is not read on the team page
+    bool green = true;                                  //  USE THIS PARTY is green, else only its words are read
+
+    bool revives_party() override{ return revives; }
+    void party_fights(const std::array<int, 3>& cps) override{ fought.assign(cps.begin(), cps.end()); }
 
     bool picks_party() override{ return picks; }
     std::optional<Lineups::Choice> best_party(const QString& who, const Lineups::Party& now) override{
@@ -733,7 +749,9 @@ public:
             green_pill(img, DONE, "DONE");
         }else if (page == Page::TEAM){
             cv::rectangle(img, box(0.565, 0.944, 0.066, 0.933), cv::Scalar(243, 254, 248), cv::FILLED);
-            green_pill(img, USE, "USE THIS PARTY");
+            if (green){
+                green_pill(img, USE, "USE THIS PARTY");
+            }
             for (size_t i = 0; bars && i < 3; i++){
                 const double left = TILES[i] - 0.0448;
                 cv::rectangle(img, box(0.7868, 0.7915, left, left + 0.0896), cv::Scalar(214, 222, 214), cv::FILLED);
@@ -790,6 +808,12 @@ public:
         if (!numbers){
             cp.words.pop_back();
         }
+        if (unread >= 0){
+            cp.words.erase(cp.words.begin() + unread);
+        }
+        if (!green){
+            out_lines.push_back(line_of(0.864, {{"USE", 0.430}, {"THIS", 0.500}, {"PARTY", 0.570}}));
+        }
         name.text = now_in().join(' ');
         out_lines.push_back(cp);
         if (names){
@@ -809,7 +833,7 @@ public:
             if (page == Page::LIST && i < tiles.size() && std::abs(x - TILE_AT[i]) < 0.03 && std::abs(y - ROW_Y) < 0.01){
                 return QString("cP %1").arg(tiles[i].cp);
             }
-            if (page == Page::TEAM && late <= 0 && std::abs(x - TILES[i]) < 0.03 && std::abs(y - 0.674) < 0.01){
+            if (page == Page::TEAM && late <= 0 && std::abs(x - TILES[i]) < 0.03 && std::abs(y - 0.674) < 0.01 && (int)i != unread){
                 return QString("cpe%1").arg(party[i].cp);
             }
         }
@@ -1133,10 +1157,14 @@ int run_rocket_party_checks(QStringList& report){
         const QString got = rocket_battle(game);
         played++;
         //  (Whatever happens on the way: the battle is fought, once, and the choice does not take longer than it may.)
-        if (got != "map" || game.fights != 1 || game.now_in() != party || game.t - start > SECONDS + 60 || !good(game)){
-            report << QString("FAILED: the party against Team GO Rocket, %1: '%2' after %3 s, %4 fights with %5, %6 lists, searched for %7, %8 left out: %9")
+        std::vector<int> cps = game.revives ? std::vector<int>{game.party[0].cp, game.party[1].cp, game.party[2].cp} : std::vector<int>();
+        if (game.unread >= 0){
+            cps[(size_t)game.unread] = 0;               //  (the others get their Revives)
+        }
+        if (got != "map" || game.fights != 1 || game.now_in() != party || game.t - start > SECONDS + 60 || game.fought != cps || !good(game)){
+            report << QString("FAILED: the party against Team GO Rocket, %1: '%2' after %3 s, %4 fights with %5%10, %6 lists, searched for %7, %8 left out: %9")
                 .arg(what, got).arg(game.t - start).arg(game.fights).arg(game.now_in().join(", ")).arg(game.lists).arg(game.searched.join(" ")).arg(game.out.size())
-                .arg(game.told.join(" | "));
+                .arg(game.told.join(" | "), game.fought == cps ? "" : " (the bot was told of others)");
             failed++;
         }
     };
@@ -1149,6 +1177,11 @@ int run_rocket_party_checks(QStringList& report){
     });
     walk("the party is good as it is", [](PickGame& g){ g.best = {}; }, recommended, [](const PickGame& g){ return g.lists == 0 && g.asked == 1; });
     walk("the choice is off", [](PickGame& g){ g.picks = false; }, recommended, [](const PickGame& g){ return g.lists == 0 && g.asked == 0; });
+    walk("the Revives are off: the party is not read for them", [](PickGame& g){ g.picks = false; g.revives = false; }, recommended, [](const PickGame& g){ return g.fought.empty(); });
+    walk("only the words of USE THIS PARTY are seen", [](PickGame& g){ g.green = false; }, recommended, [](const PickGame& g){ return g.lists == 0; });
+    for (const int slot : {0, 1, 2}){
+        walk(QString("the CP in slot %1 is not read").arg(slot + 1), [&](PickGame& g){ g.unread = slot; }, recommended, [](const PickGame& g){ return g.lists == 0; });
+    }
     walk("it was not read who it is", [](PickGame& g){ g.said.clear(); }, recommended, [&](const PickGame& g){
         return g.lists == 0 && g.asked == 0 && told(g, "it was not read who this is");
     });

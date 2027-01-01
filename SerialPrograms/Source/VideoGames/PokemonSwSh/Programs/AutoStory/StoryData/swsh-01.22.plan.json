@@ -24,7 +24,8 @@
         "action": "mash_until_overworld",
         "why": "Clear Peony's intro dialog, battle (losing advances the story), and post-battle cutscene until overworld control returns.",
         "args": {
-          "b_after_a": false
+          "b_after_a": false,
+          "may_lose": true
         }
       }
     ]

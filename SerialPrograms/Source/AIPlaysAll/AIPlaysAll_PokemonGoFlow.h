@@ -102,6 +102,12 @@ cv::Mat label_picture(const cv::Mat& img, const Vision::Button& button);
 //  What the text reader reads on it, in capitals ('' when it is not read).
 QString button_label(Loop::Host& host, const cv::Mat& img, const Vision::Button& button);
 
+//  The CP in what was read of one ("CP 2774"); 0: none, or something else stands in the number.  (The 7 of the game is read as a "/": "cp2//4" is that 2774.)
+int cp_in(const QString& text);
+//  The CP on a part of the picture that has nothing else, dark on light; 0: it is not read.  It is read twice, once with digits only.  What was read of the
+//  whole screen at that place (`whole`; 0: nothing) counts when neither gives one, and decides when the two do not agree.
+int cut_out_cp(Loop::Host& host, const cv::Mat& cut, int whole = 0);
+
 
 //  ---- the walk
 

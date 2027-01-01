@@ -17,6 +17,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QTimer>
 #include <QVBoxLayout>
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Language.h"
@@ -130,6 +131,7 @@ void PanelOverlay::put_away(){
     }
     QWidget* content = m_content;
     m_content.clear();
+    content->removeEventFilter(this);
     content->hide();
     if (m_options.own){
         content->setParent(nullptr);
@@ -164,6 +166,7 @@ void PanelOverlay::show_panel(const QString& title, QWidget* content, const Opti
     m_title_text = title;
     m_title->setText(title);
     m_content = content;
+    content->installEventFilter(this);
     if (options.wide){
         m_scroll->hide();
         content->setParent(m_plain, Qt::Widget);
@@ -238,9 +241,25 @@ void PanelOverlay::place(){
     m_card->setGeometry((width() - w) / 2, (height() - h) / 2, w, h);
 }
 
+void PanelOverlay::grow(){
+    if (!m_open || m_options.wide || m_content == nullptr){
+        return;
+    }
+    const QRect before = m_card->geometry();
+    place();
+    //  (Never smaller while it is open: a text that goes would make it jump.)
+    if (m_card->height() < before.height()){
+        m_card->setGeometry(before);
+    }
+}
+
 bool PanelOverlay::eventFilter(QObject* watched, QEvent* event){
     if (watched == parentWidget() && event->type() == QEvent::Resize && m_open){
         place();
+    }
+    //  Later: the content takes note of what changed in it after this.
+    if (watched == m_content.data() && event->type() == QEvent::LayoutRequest && m_open){
+        QTimer::singleShot(0, this, [this]{ grow(); });
     }
     return QWidget::eventFilter(watched, event);
 }

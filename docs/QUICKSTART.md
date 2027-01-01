@@ -9,7 +9,7 @@ One page to get AIPlaysAll running and to tell us what went wrong. It is written
 3. Run `AIPlaysAll.exe`. The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. Before that, check that the zip is the one we built: open a Command Prompt in the folder with the zip and run `certutil -hashfile AIPlaysAll-Windows.zip SHA256`. The long number it prints must be the same as the SHA-256 at the bottom of the release's text. If you have the [GitHub CLI](https://cli.github.com/), `gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll` also checks that this repository's own workflow built it (see [SECURITY.md](../SECURITY.md#checking-a-download)).
 4. At the first start the program downloads Pokémon Automation's resources (the pictures it reads games with, and the board firmware). Leave it online for that.
 
-Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** in the top bar while it is open, or in **About**), and your settings are kept. In **About** you also choose which builds you are offered: the stable ones, the betas, or every build.
+Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** at the bottom of the side bar while it is open, or in **About**), and your settings are kept. In **About** you also choose which builds you are offered: the stable ones, the betas, or every build.
 
 ## 2. The setup
 
@@ -21,7 +21,7 @@ The first start leads you through it. Have the console, the board and the captur
 4. **Capture card.** Pick the card that shows this console; its live picture is next to the list. Each installation keeps its own card. (Not asked for a phone, a console over the network or Remote Play.)
 5. **Game.** Its programs open right away.
 
-After the setup a short tour points at the buttons of the screen, and the first time you open a game, at the page with its programs. Skip it with Esc; **Consoles**, then **Show the tour**, shows it again.
+After the setup the window opens on **Games**. The cross on the left is the menu: **Games** up, **Devices** left (your consoles, boards and capture cards), **Together** right (the stream, players and the link trade), **Runs** down, and in the middle **Now**, with what plays. **Say what you want** (Ctrl+K) finds everything by name.
 
 You can change the capture card later on the page with the programs, in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Advanced, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
 
@@ -31,12 +31,12 @@ To check everything at once: **About**, then **Run the self-test**. It checks th
 
 Shiny hunts that record a video on the Switch (the option *Take Video*) press Capture on the console. Without a microSD card a Switch 1 keeps only 100 videos and 1,000 screenshots; once that is full, Capture does nothing and the shiny has no video on the Switch. Delete old ones in the Album, or put a microSD card in the Switch. The picture and the clip that AIPlaysAll sends to Discord come from the capture card and are saved on the computer (`Screenshots/ShinyClips`), so they do not depend on this.
 
-## 3. Your first program: FireRed / LeafGreen AutoStory
+## 3. Your first program: FireRed / LeafGreen Auto Story
 
-AutoStory plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
+Auto Story plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
 
 1. The game must be in **English** or **Spanish** (Spanish is new and experimental). Leave the option *Game language* on *Automatic*: the program reads the language from the game's menu.
-2. Pick **FireRed and LeafGreen**, then **AutoStory**, and open its options.
+2. Pick **FireRed and LeafGreen**, then **Auto Story**, and open its options.
 3. Choose the **Starter** and the **Game** (FireRed or LeafGreen).
 4. To play from the very beginning, turn on **Start a new game**. This **deletes the save on the cartridge**, and it cannot be brought back. The program then plays the intro, sets the game options itself (Text Speed Fast, Battle Scene Off, Battle Style Set) and saves in the bedroom.
 5. Press **Start**.
@@ -48,7 +48,7 @@ The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each 
 When something goes wrong, please send us:
 
 1. **The test log zip.** After a program stops with an error, Explorer shows a zip in the folder `Debug`: it holds the debug report, the pictures of the error, the video of the last seconds before it, the end of the log and the last save. Send that zip, and items 2 and 3 are already in it.
-2. **The debug report.** On the page with the programs, under the log: **Copy for AI** (a long report is copied as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`). On its right: how many resets back to the save AutoStory did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
+2. **The debug report.** On the page with the programs, under the log: **Copy for AI** (a long report is copied as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`). On its right: how many resets back to the save Auto Story did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
 3. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
 4. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
 5. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.

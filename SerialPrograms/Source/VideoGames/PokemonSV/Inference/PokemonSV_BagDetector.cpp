@@ -33,13 +33,13 @@ void BagDetector::make_overlays(VideoOverlaySet& items) const{
 bool BagDetector::detect(const ImageViewRGB32& screen){
     ImageStats top_blue_left = image_stats(extract_box_reference(screen, m_top_blue_left));
 //    cout << top_blue_left.average << top_blue_left.stddev << endl;
-    if (!is_solid(top_blue_left, {0.0745162, 0.311321, 0.614163}, 0.30, 10)){
+    if (!is_summary_top_blue(top_blue_left)){
         return false;
     }
 
     ImageStats top_blue_right = image_stats(extract_box_reference(screen, m_top_blue_right));
 //    cout << top_blue_right.average << top_blue_right.stddev << endl;
-    if (!is_solid(top_blue_right, {0.0745162, 0.311321, 0.614163}, 0.30, 10)){
+    if (!is_summary_top_blue(top_blue_right)){
         return false;
     }
 

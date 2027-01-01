@@ -58,6 +58,7 @@
 #include "PokemonFRLG_AutoStoryRescue.h"
 #include "PokemonFRLG_AutoStoryTools.h"
 #include "PokemonFRLG_AutoStoryWalkTracker.h"
+#include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryReaders_Tests.h"
 
 namespace PokemonAutomation{
@@ -573,9 +574,83 @@ public:
         //  Not at a level of the game's own: not done.
         check(fixed_damage_share("pikachu", 20) < 0, "PIKACHU: no level known");
         check(!fixed_damage_hit_safe(0.9, fixed_damage_share("pikachu", 20)), "unknown share: no hit");
+        //  Damage that varies: the most a hit took so far, and a quarter more.
+        check(story_weaken_more(0.27) && story_weaken_more(0.25), "25% on the bar can be more than a quarter: one step to go");
+        check(!story_weaken_more(0.23) && !story_weaken_more(0.05), "under a quarter: the balls");
+        check(!story_weaken_more(-1), "HP not read: the balls");
+        check(story_weaken_worth("mewtwo", 0.21) && story_weaken_worth("mewtwo", -1), "MEWTWO: a hit of 21%, or not known yet");
+        check(!story_weaken_worth("mewtwo", 0.05), "MEWTWO: RECOVER is faster than hits of 5%");
+        check(story_weaken_worth("zapdos", 0.05), "ZAPDOS does not heal itself: small hits add up");
+        check(story_weaken_hit_safe(1.0, -1, true), "the first hit at full HP");
+        check(story_weaken_hit_safe(0.52, 0.21, true), "52%, a hit took 21% at most: once more");
+        check(!story_weaken_hit_safe(0.31, 0.21, true), "31%, a hit took 21% at most: no more");
+        check(!story_weaken_hit_safe(0.45, -1, false), "45%, and another one came in: no hit");
+        check(story_weaken_hit_safe(0.94, -1, false), "94%, and another one came in: a hit");
         check(fixed_damage_line({"voltorb", "electrode"}), "the VOLTORB line can have SONICBOOM");
         check(fixed_damage_line({"magikarp", "gyarados"}), "GYARADOS can have DRAGON RAGE");
         check(!fixed_damage_line({"bulbasaur", "ivysaur", "venusaur"}), "the BULBASAUR line has neither");
+        //  The move to weaken with, by what one hit of it does.
+        auto numbers = [](const std::vector<std::string>& names, int (&moves)[4]){
+            for (size_t slot = 0; slot < 4; slot++){
+                moves[slot] = -1;
+                for (size_t i = 0; slot < names.size() && i < AutoStoryDex::moves().size(); i++){
+                    if (names[slot] == AutoStoryDex::moves()[i].name){
+                        moves[slot] = (int)i;
+                    }
+                }
+            }
+        };
+        {
+            StoryBattleSettings charizard;
+            charizard.lead_type1 = AutoStoryDex::Type::FIRE;
+            charizard.lead_type2 = AutoStoryDex::Type::FLYING;
+            int moves[4];
+            numbers({"CUT", "FLAMETHROWER", "SLASH", "FLY"}, moves);
+            check(story_weaken_move(moves, charizard, "mewtwo", 0, -1) == 0, "CHARIZARD: CUT is the weakest");
+            const double cut = story_hit_score(moves[0], charizard, "mewtwo");
+            const double fly = story_hit_score(moves[3], charizard, "mewtwo");
+            check(fly > 2.0 * cut && fly < 2.2 * cut, "a hit of FLY is 70 x 1.5 against CUT's 50");
+            //  CUT took 23% at most and is out of PP: at 42% nothing else, at
+            //  100% SLASH (70), not FLY.
+            check(
+                story_weaken_move(moves, charizard, "mewtwo", 1, story_weaken_strongest(0.42, 0.23 / cut)) == STORY_WEAKEN_TOO_STRONG,
+                "MEWTWO at 42% without CUT: the balls"
+            );
+            check(
+                story_weaken_move(moves, charizard, "mewtwo", 1, story_weaken_strongest(1.00, 0.23 / cut)) == 2,
+                "MEWTWO at 100% without CUT: SLASH"
+            );
+            check(
+                story_weaken_move(moves, charizard, "articuno", 1 | 4, story_weaken_strongest(0.67, 0.33 / cut)) == STORY_WEAKEN_TOO_STRONG,
+                "ARTICUNO at 67% after a CUT of 33%: no FLY"
+            );
+        }
+        {
+            StoryBattleSettings zapdos_flying;
+            zapdos_flying.lead_type1 = AutoStoryDex::Type::ELECTRIC;
+            zapdos_flying.lead_type2 = AutoStoryDex::Type::FLYING;
+            int moves[4];
+            numbers({"THUNDER WAVE", "AGILITY", "FLY", "DRILL PECK"}, moves);
+            check(story_weaken_move(moves, zapdos_flying, "mewtwo", 0, -1) == 2, "ZAPDOS: a hit of FLY (70), not of DRILL PECK (80)");
+            const double fly = story_hit_score(moves[2], zapdos_flying, "mewtwo");
+            check(
+                story_weaken_move(moves, zapdos_flying, "mewtwo", 4, story_weaken_strongest(1.00, 0.35 / fly)) == 3,
+                "MEWTWO at 100% without FLY: DRILL PECK"
+            );
+        }
+        {
+            StoryBattleSettings articuno;
+            articuno.lead_type1 = AutoStoryDex::Type::ICE;
+            articuno.lead_type2 = AutoStoryDex::Type::FLYING;
+            int moves[4];
+            numbers({"MIST", "AGILITY", "MIND READER", "ICE BEAM"}, moves);
+            check(story_weaken_move(moves, articuno, "mewtwo", 0, -1) == 3, "ARTICUNO: ICE BEAM");
+            check(story_weaken_move(moves, articuno, "mewtwo", 8, -1) == STORY_WEAKEN_NONE, "ICE BEAM out of PP: the balls, not MIST");
+            numbers({}, moves);
+            check(story_weaken_move(moves, articuno, "mewtwo", 0, -1) == STORY_WEAKEN_NOT_READ, "no move read");
+        }
+        check(story_weaken_strongest(0.5, -1) < 0, "no hit judged yet: any move");
+        check(story_weaken_strongest(0.05, 0.01) == 0, "at 5%: no move");
         if (failures.empty()){
             return true;
         }
@@ -803,6 +878,21 @@ public:
             check(!refused.refuse(0, true, 40, 35), "DISABLE read, whatever the PP");
             check(!refused.refuse(-1, false, 0, 0) && !refused.refuse(4, false, 0, 0), "no such slot");
         }
+        //  Who has no PP left for any move is known until the party is healed,
+        //  also while another one is out.
+        {
+            check(story_says("blastoise has no moves left!", "moves left"), "no moves left");
+            check(!story_says("lapras has no energy left to battle!", "moves left"), "no energy left is not that");
+            StoryBattleMemory memory;
+            memory.no_moves_left = true;
+            memory.no_list_in_row = 2;
+            memory.team_no_moves.insert(0);
+            memory.reset_active();
+            check(!memory.no_moves_left && memory.no_list_in_row == 0, "the one that comes in has its moves");
+            check(memory.team_no_moves.count(0) == 1, "the one before it still has none");
+            memory.pp_restored();
+            check(memory.team_no_moves.empty(), "healed: all PP back");
+        }
 
         //  LEECH SEED: in a trainer battle, where it saves a turn.
         auto seeds = [&](const std::string& foe, double foe_hp, bool expected, const std::string& what){
@@ -841,6 +931,50 @@ public:
         }
         check(leech_seed_saves_a_turn(1, 0.2) && !leech_seed_saves_a_turn(1, 0.3), "a turn sooner: 5 hits or 4, 4 or 4");
         check(!leech_seed_saves_a_turn(0, 0.2) && !leech_seed_saves_a_turn(1, 0), "nothing to compare");
+
+        //  A hit without damage: a miss, unless an ability can take it. (How
+        //  many species of the POKeDEX: a name written another way there would
+        //  go unnoticed.)
+        auto swallowers = [&](const std::string& type){
+            int count = 0;
+            for (const AutoStoryDex::SpeciesInfo& species : AutoStoryDex::species()){
+                count += story_foe_may_swallow(species.slug, type) ? 1 : 0;
+            }
+            return count;
+        };
+        const int any = swallowers("grass");
+        check(any == 8, "species that may change their type: " + std::to_string(any));
+        const std::vector<std::pair<std::string, int>> abilities{
+            {"fire", 9}, {"water", 9}, {"electric", 3}, {"ground", 17}, {"normal", 6},
+        };
+        for (const auto& [type, count] : abilities){
+            const int found = swallowers(type) - any;
+            check(found == count, "species that may swallow " + type + ": " + std::to_string(found));
+        }
+        check(!story_foe_may_swallow("dragonite", "electric"), "THUNDER on DRAGONITE missed");
+        check(story_foe_may_swallow("jolteon", "electric"), "THUNDER on JOLTEON (VOLT ABSORB)");
+        check(story_foe_may_swallow("gengar", "ground") && !story_foe_may_swallow("arbok", "ground"), "EARTHQUAKE at Agatha");
+        check(story_foe_may_swallow("", "electric"), "a foe that was not read");
+
+        //  LEVITATE is known: Venusaur's EARTHQUAKE is not for Agatha's
+        //  GENGARs and HAUNTER, though POISON is weak to it.
+        StoryBattleSettings venusaur;
+        venusaur.lead_type1 = AutoStoryDex::Type::GRASS;
+        venusaur.lead_type2 = AutoStoryDex::Type::POISON;
+        const std::vector<std::string> known{"CUT", "RAZOR LEAF", "SWEET SCENT", "EARTHQUAKE"};
+        int known_moves[4] = {-1, -1, -1, -1};
+        for (size_t slot = 0; slot < known.size(); slot++){
+            for (size_t i = 0; i < AutoStoryDex::moves().size(); i++){
+                if (known[slot] == AutoStoryDex::moves()[i].name){
+                    known_moves[slot] = (int)i;
+                }
+            }
+        }
+        for (const std::string foe : {"gengar", "haunter", "gastly", "weezing"}){
+            const int slot = story_best_move(known_moves, venusaur, foe);
+            check(slot >= 0 && slot < 3, "EARTHQUAKE on " + foe + ", which has LEVITATE");
+        }
+        check(story_best_move(known_moves, venusaur, "arbok") == 3, "EARTHQUAKE on ARBOK");
 
         if (failures.empty()){
             return true;

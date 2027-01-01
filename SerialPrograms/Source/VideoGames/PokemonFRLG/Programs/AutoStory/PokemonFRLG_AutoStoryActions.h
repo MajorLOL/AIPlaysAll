@@ -68,7 +68,8 @@ StoryTeachMenu story_open_teach_menu(StoryRuntime& rt, const std::string& hm, in
 //  up to "quantity" of that kind (not known how many the bag has: a look in
 //  it; none bought if nothing is missing).
 //  "keep": only with the money above this amount (0: with all of it). Nothing
-//  is bought then if the money cannot be read.
+//  is bought then if the money cannot be read. Balls for all the money: the
+//  first MART_BALLS_BEFORE_KEPT of them come before what is kept.
 void story_buy(
     StoryRuntime& rt, int index, int quantity, const std::string& what,
     int kind = 0, bool up_to = false, int keep = 0
@@ -84,9 +85,9 @@ void story_buy(
 //  if it fainted) and on the second one.
 void story_heal_with_items(StoryRuntime& rt, int mode = 0);
 
-//  The option "Short story", in the League: a MAX ELIXIR (or ELIXIR) from the
-//  bag for the lead, which fights nearly all of it with the PP of one visit
-//  to the nurse. None in the bag: the story goes on without it.
+//  In the League, Venusaur and with the option "Short story" every starter: a
+//  MAX ELIXIR (or ELIXIR) from the bag for the lead, which fights most of it
+//  with the PP of one visit to the nurse. None in the bag: the story goes on without it.
 void story_restore_lead_pp(StoryRuntime& rt);
 
 //  After a legendary Pokemon (the save right after it): REVIVE on party

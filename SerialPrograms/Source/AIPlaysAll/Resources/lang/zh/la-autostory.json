@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll：Pokemon Legends: Arceus 的 Auto Story，本语言。",
+ "Play the story of Legends: Arceus from the beach to the credits, all 18 missions. Experimental.": "游玩宝可梦传说 阿尔宙斯的剧情，从海滩到片尾字幕，共 18 个任务。实验性。",
+ "<b>Before you start:</b> the game in English, and in its options: Text Speed Fast, cutscenes skipped, Autosave Off and the head-up display On. Begin a new game yourself: choose how you look and your name, and press Start when you can walk on the beach. When you are further in the story, save, and choose the segment below: from there on the program finds its place by the mission that the map shows.<br><br>Experimental: not tried on a console yet. The program makes its own routes from the map, so stay near for the first hours. The three doors in Snowpoint Temple are for you: it says so when it is there.": "<b>开始之前：</b>游戏使用英语，并在游戏的选项中设置：Text Speed 设为 Fast，跳过过场动画，Autosave 设为 Off，平视显示（head-up display）设为 On。请自己开始新游戏：选择外貌和名字，能在海滩上走动时按“开始”。如果剧情已经更靠后，请先存档，再在下方选择段落：从那里起，程序会根据地图上显示的任务找到自己的位置。<br><br>实验性：尚未在主机上试过。程序根据地图自己规划路线，所以最初几个小时请待在旁边。Snowpoint Temple（切锋神殿）的三扇门需要你自己打开：到达时程序会提示。",
+ "<b>Who comes along:</b><br>In mission 13 you choose Adaman or Irida. With Adaman you catch Dialga first, with Irida Palkia.": "<b>同行的人：</b><br>在任务 13 中，你要选择 Adaman（刚石）或 Irida（珠贝）。选 Adaman 会先捕捉帝牙卢卡，选 Irida 会先捕捉帕路奇亚。",
+ "<b>Start at segment:</b><br>After each save the program sets this and the step to that save: to go on from the last save, leave both as they are.": "<b>从此段落开始：</b><br>每次存档后，程序会将此项和步骤设置为该存档的位置：要从最近一次存档继续，请保持两项不变。",
+ "<b>Start at step:</b><br>1 for the start of the segment. Set by the program after each save.": "<b>从此步骤开始：</b><br>1 表示段落的起点。程序会在每次存档后设置此项。",
+ "<b>Load the last save first:</b><br>Closes the game and goes on from its last save. Off: goes on from where the player stands now. A new game always goes on from where the player stands.": "<b>先读取最近一次存档：</b><br>关闭游戏，并从最近一次存档继续。关闭此项：从玩家现在的位置继续。新游戏总是从玩家现在的位置继续。",
+ "<b>Lost battles before a reset:</b><br>After a lost battle the program trains two levels more and tries again. After this many of them it goes back to the last save.": "<b>重置前可输掉的对战数：</b><br>输掉对战后，程序会再多训练两级，然后重试。输掉这么多场后，会回到最近一次存档。",
+ "<b>Tries per save:</b><br>When something goes wrong, reset and go on from the last save this many times before stopping.": "<b>每个存档的尝试次数：</b><br>出现问题时，重置并从最近一次存档继续；达到这个次数后停止。"
+}

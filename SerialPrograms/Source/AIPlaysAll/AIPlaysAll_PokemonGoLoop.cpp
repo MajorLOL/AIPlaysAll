@@ -16,6 +16,7 @@
 #include <opencv2/imgproc.hpp>
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoLoop.h"
+#include "AIPlaysAll_PokemonGoThrow.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -32,6 +33,16 @@ static const double CHARGE_HOLD = 2.8;
 static const double GAME_BLOCK = 8.5;
 static const double THROW_CHECK = 1.1;
 static const int THROW_RETRIES = 2;
+//  A switch of our own (SwapState):
+static const double SWAP_LOOK = 0.6;            //  seconds after the tap before our name box is read for it
+static const double SWAP_BLIND = 3.0;           //  ... and when the box then gives nothing for this long, its picture decides
+static const double SWAP_OPEN = 1.5;            //  the tiles are still open this long after the tap: it did not count (after a switch they are shut)
+static const int SWAP_OPEN_PICTURES = 3;        //  ... on this many pictures in a row
+static const int SWAP_RETRIES = 2;              //  taps on the tile after the first one
+static const int SWAPS_MISSED = 3;              //  this many switches that did not come through: none is tried any more in this fight
+static const double SWAP_AGAIN = 10.0;          //  seconds before the next one is thought of (the tiles say when the game allows it)
+static const double SWAP_EVERY = 0.4;           //  seconds between two looks at the duel
+static const double SWAP_UNSEEN = 5.0;          //  seconds after the start: the countdown is over, also when the tiles are not recognised
 static const double THROW_LATEST = 3.0;
 static const int PLAIN_PICTURES[2] = {5, 2};
 static const int ZOOM_PICTURES[2] = {3, 1};
@@ -540,8 +551,10 @@ Nav::NameBox fight_box(Host& host, const cv::Mat& shot, bool me){
 std::optional<bool> fight_look(Host& host, const cv::Mat& shot, Fight::Fight& fight, std::recursive_mutex& lock){
     bool due;
     bool labels;
+    int me;
     {
         std::lock_guard<std::recursive_mutex> guard(lock);
+        me = fight.me;
         due = fight.foe_due();
         labels = fight.need_labels;
     }
@@ -553,7 +566,11 @@ std::optional<bool> fight_look(Host& host, const cv::Mat& shot, Fight::Fight& fi
         std::lock_guard<std::recursive_mutex> guard(lock);
         fight.set_foe(foe.name, foe.has_cp ? std::optional<int>(foe.cp) : std::nullopt);
         fight.name_mine(mine.name, mine.has_cp ? std::optional<int>(mine.cp) : std::nullopt);
-        fight.set_active(mine.has_cp ? std::optional<int>(mine.cp) : std::nullopt);
+        if (fight.me == me){
+            fight.set_active(mine.has_cp ? std::optional<int>(mine.cp) : std::nullopt, mine.name);
+        }else{
+            fight.read_names("me");                 //  (another one came in while this was read: the picture can be from before it)
+        }
     }
     if (labels){
         const int h = shot.rows;
@@ -1053,6 +1070,31 @@ struct GiveState{
     double t = 0.0;
     double yes = 0.0;
 };
+//  A switch of our own, not after a faint.  The game does not take the tap while it counts down 3, 2, 1 at the start of a fight (the name boxes and the HP
+//  bars are on the picture already) nor within 45 seconds of the last switch: the tiles are shut then.  And a tap can get lost: until our name box shows
+//  the one that was asked for it has not come in (29 December 2026: the tap fell in the countdown, and the bot fought on as if Doublade was there).
+struct SwapState{
+    bool on = false;
+    int open = 0;                       //  pictures in a row on which the tiles are open
+    bool known = false;                 //  a tile was recognised in this fight
+    int vote = -1;                      //  the one that duel_switch() asks for, and on how many looks in a row
+    int votes = 0;
+    double looked = 0.0;
+    bool mixed = false;                 //  there was a switch in this fight: the order of the tiles is not taken for granted
+    std::optional<int> mon;             //  its tile was tapped, and it was not seen on the field yet
+    int from = 0;
+    QString foe;                        //  the foe that it was chosen against
+    Point xy;
+    double tapped = 0.0;
+    double t = 0.0;                     //  what is waited for counts from here: that tap, or the question that came after it
+    int tries = 0;
+    cv::Mat key;                        //  the text of our name box before the tap
+    int named = 0;                      //  how often our name box had been read when it was asked to be read
+    bool asked = false;
+    double asked_at = 0.0;
+    int missed = 0;                     //  switches that did not come through at all
+    double not_before = 0.0;
+};
 struct Key{
     cv::Mat cur;                        //  the text in a name box now, a new one, how often the new one was seen
     cv::Mat cand;
@@ -1077,6 +1119,9 @@ private:
 
     void end_minigame(const QString& why = QString());
     void start_unseen(double now);
+    bool swap_goes_on(double now, const cv::Mat& small);
+    void swap_to(const Fight::LeadSwitch& to, const char* when, const cv::Mat& shot, const cv::Mat& small);
+    std::optional<int> tile_of(int mon, const cv::Mat& shot);
     void finish();
 
     Host& m_host;
@@ -1108,7 +1153,7 @@ private:
     struct{ int n = 0; std::optional<double> t; } on_map;
     struct{ std::optional<double> t; bool bars = false; double mini = -100.0; } clock;
     struct{ int n = 0; bool on = false; } bars;
-    struct{ bool on = false; } lead;            //  a switch at the start when our lead loses (Host::lead_switch_enabled)
+    SwapState swap;                             //  a switch of our own when ours loses and another one does better (Host::lead_switch_enabled)
     std::map<QString, Minigame::Learned> learned;
     Key keys[2];
     double versus_seen = 0.0;
@@ -1163,6 +1208,7 @@ void Battle_Loop::start_unseen(double now){
             other = *both[1 - b];
         }
         m_fight.throws++;
+        m_fight.paid(move);
         me = m_fight.me;
     }
     const double t = now - Minigame::GET_READY;
@@ -1184,6 +1230,138 @@ void Battle_Loop::start_unseen(double now){
         m_tapper->sweep([game, &host]{ return game->strokes(host.monotonic()); });
     }
     log(QString("battle: 'Get Ready!' - %1 was thrown by a tap on its button, its little game starts").arg(move.name));
+}
+
+//  On which tile does this one stand: read from the CP on the two tiles (nothing: that could not be read).
+std::optional<int> Battle_Loop::tile_of(int mon, const cv::Mat& shot){
+    const cv::Mat real = m_eyes.real(shot);         //  (the digits are too small on the video)
+    int cps[2] = {0, 0};
+    for (int i = 0; i < 2; i++){
+        const cv::Mat digits = Vision::side_tile_cp(real, i);
+        if (!digits.empty()){
+            static const QRegularExpression number("[0-9]{2,4}");
+            cps[i] = number.match(m_host.ocr_line(digits)).captured().toInt();
+        }
+    }
+    std::lock_guard<std::recursive_mutex> g(m_flock);
+    int other = -1;
+    for (const int pos : m_fight.alive()){
+        if (pos != mon && pos != m_fight.me){
+            other = pos;
+        }
+    }
+    const int want = m_fight.team[(size_t)mon].cp;
+    const int its = other < 0 ? 0 : m_fight.team[(size_t)other].cp;
+    for (int i = 0; i < 2; i++){
+        if ((want > 0 && want != its && cps[i] == want) || (its > 0 && want != its && cps[1 - i] == its)){
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+//  Taps the tile of the one that is to come in.
+void Battle_Loop::swap_to(const Fight::LeadSwitch& to, const char* when, const cv::Mat& shot, const cv::Mat& small){
+    int tile = to.tile;
+    if (swap.mixed){                                //  (without a switch before it the tiles stand in party order: seen in many fights)
+        const std::optional<int> read = tile_of(to.mon, shot);
+        if (read.has_value()){
+            tile = *read;
+        }
+    }
+    swap.xy = frac_xy(Vision::SIDE_TILE_X, Vision::SIDE_TILE_Y[tile == 0 ? 0 : 1]);
+    log(QString("battle: switching %1 - %2 (its tile on the right, the %3 one, at %4, %5)")
+        .arg(QString::fromLatin1(when), to.why, tile == 0 ? "upper" : "lower").arg(swap.xy.x).arg(swap.xy.y));
+    m_tapper->aim(std::nullopt);
+    m_tapper->tap(swap.xy.x, swap.xy.y, 90);
+    swap.mon = to.mon;
+    swap.tapped = swap.t = now_();
+    swap.open = 0;
+    swap.tries = 0;
+    swap.asked = false;
+    swap.key = Vision::name_key(small, true);
+    swap.votes = 0;
+    {
+        std::lock_guard<std::recursive_mutex> g(m_flock);
+        swap.from = m_fight.me;
+        swap.foe = m_fight.foe.has_value() ? m_fight.foe->species : QString();
+        m_fight.switch_tapped(to.mon);
+    }
+    lit_t[0].reset();
+    lit_t[1].reset();
+    lit_prev = {false, false};
+}
+
+//  A tile was tapped: did the one that was asked for come in?  Our name box says so.  True as long as it is waited for.
+bool Battle_Loop::swap_goes_on(double now, const cv::Mat& small){
+    std::lock_guard<std::recursive_mutex> g(m_flock);
+    const auto done = [&]{
+        swap.mon.reset();
+        swap.open = 0;
+        swap.not_before = now + SWAP_AGAIN;
+        m_fight.switch_missed();                    //  (nothing is waited for any more)
+    };
+    if (m_fight.me != swap.from){                   //  (the one that was asked for, or the other one)
+        log(QString("battle: %1 is on the field %2 s after the tap").arg(m_fight.me_mon().label(), fixed(now - swap.tapped, 1)));
+        swap.mixed = true;
+        swap.missed = 0;
+        done();
+        return false;
+    }
+    if (mini){                                      //  (an attack of ours is on after all)
+        done();
+        return false;
+    }
+    if (now - swap.t < SWAP_LOOK){
+        return true;
+    }
+    if (!swap.asked){
+        swap.asked = true;
+        swap.asked_at = now;                        //  (a question can lie between the tap and this: the box is given its time all the same)
+        swap.named = m_fight.named;
+        m_fight.read_names("me");
+        return true;
+    }
+    //  Read twice since then (the first may have been under way) and still the one before, or the tiles are still open: the tap did not count.  Not read at
+    //  all for a while: the box tells whether its text is another one.
+    const bool lost = m_fight.named >= swap.named + 2 || (swap.open >= SWAP_OPEN_PICTURES && now - swap.tapped >= SWAP_OPEN && now - swap.t >= SWAP_OPEN);
+    if (!lost && now - swap.asked_at < SWAP_BLIND){
+        if (m_fight.named != swap.named){
+            m_fight.read_names("me");
+        }
+        return true;
+    }
+    if (!lost && Vision::key_differs(Vision::name_key(small, true), swap.key)){
+        m_fight.switched_to(*swap.mon);
+        log(QString("battle: %1 is on the field %2 s after the tap (its name was not read, but there is another one than before)")
+            .arg(m_fight.me_mon().label(), fixed(now - swap.tapped, 1)));
+        m_fight.read_names("me");
+        swap.mixed = true;
+        done();
+        return false;
+    }
+    const QString label = m_fight.team[(size_t)*swap.mon].label();
+    if (m_fight.change.has_value() || !m_fight.foe.has_value() || m_fight.foe->species != swap.foe){
+        log(QString("battle: %1 did not come in, and the name of the foe changed - no other tap before it is known who does best now").arg(label));
+        done();
+        swap.not_before = now;
+        return false;
+    }
+    if (swap.tries >= SWAP_RETRIES){
+        log(QString("battle: %1 did not come in after %2 taps on its tile - going on with the one that is there").arg(label).arg(swap.tries + 1));
+        swap.missed++;
+        swap.on = swap.missed < SWAPS_MISSED;
+        done();
+        return false;
+    }
+    swap.tries++;
+    log(QString("battle: %1 is not on the field - the tap on its tile did not count, tapping again").arg(label));
+    m_tapper->tap(swap.xy.x, swap.xy.y, 90);
+    m_fight.switch_tapped(*swap.mon);
+    swap.tapped = swap.t = now_();
+    swap.open = 0;
+    swap.asked = false;
+    return true;
 }
 
 void Battle_Loop::finish(){
@@ -1224,7 +1402,7 @@ Result Battle_Loop::run(){
     m_looker.start();
     t0 = m_host.monotonic();
     arm.on = m_host.aim_enabled();
-    lead.on = m_host.lead_switch_enabled();
+    swap.on = m_host.lead_switch_enabled();
     {                                           //  the charged attacks of ours that earlier fights read: known from the start
         const std::map<QString, QStringList> kept = m_host.load_mine();
         std::map<int, QStringList> moves;
@@ -1588,27 +1766,42 @@ Result Battle_Loop::run(){
                         ready_n = 0;                    //  fast attacks on its button did it
                         start_unseen(now);
                     }
-                    if (lead.on && !mini && !thr.b.has_value() && now >= thr.until && feat.hp.me.has_value() && feat.hp.foe.has_value()){
-                        //  the start of the fight, the foe's lead is known: a switch now when ours loses to it
-                        std::optional<Fight::LeadSwitch> sw;
+                    swap.open = feat.tiles.open() ? swap.open + 1 : 0;
+                    swap.known = swap.known || feat.tiles.shown[0] || feat.tiles.shown[1];
+                    if (swap.mon.has_value() && swap_goes_on(now, small)){
+                        continue;                   //  (the fast attacks go on meanwhile)
+                    }
+                    if (swap.on && !mini && !thr.b.has_value() && now >= thr.until && now >= swap.not_before && feat.hp.me.has_value() && feat.hp.foe.has_value()){
+                        //  A switch when ours loses to the one it stands against: at the start as soon as the foe's lead is known, later when the duel
+                        //  goes wrong.  Only when the tiles are open (should they never be recognised: at the start after a few seconds all the same).
+                        const bool open = swap.open >= (eyes.video ? 2 : 1);
+                        std::optional<Fight::LeadSwitch> to;
+                        const char* when = "at the start";
                         {
                             std::lock_guard<std::recursive_mutex> g(flock);
-                            sw = fight.lead_switch();
-                        }
-                        if (sw.has_value()){
-                            lead.on = false;
-                            const Point xy = frac_xy(Vision::SIDE_TILE_X, Vision::SIDE_TILE_Y[sw->tile == 0 ? 0 : 1]);
-                            log(QString("battle: switching at the start - %1 (its tile on the right, the %2 one, at %3, %4)")
-                                .arg(sw->why, sw->tile == 0 ? "upper" : "lower").arg(xy.x).arg(xy.y));
-                            tapper.tap(xy.x, xy.y, 90);
-                            {
-                                std::lock_guard<std::recursive_mutex> g(flock);
-                                fight.switched_to(sw->mon);
+                            if (fight.fainted_more()){
+                                swap.votes = 0;         //  (one of ours has fainted and it is not known who: its tile is not there)
+                            }else if (!fight.lead_checked){
+                                if (open || (!swap.known && now - *started >= SWAP_UNSEEN)){
+                                    to = fight.lead_switch();
+                                }
+                            }else if (open && now - swap.looked >= SWAP_EVERY){
+                                swap.looked = now;
+                                to = fight.duel_switch();
+                                when = "in the middle of the fight";
+                                if (!to.has_value()){
+                                    swap.votes = 0;
+                                    to.reset();
+                                }else if (swap.votes == 0 || swap.vote != to->mon){
+                                    swap.vote = to->mon;
+                                    swap.votes = 1;
+                                    to.reset();     //  (one look can be a misread HP bar: it is asked again)
+                                }
                             }
-                            lit_t[0].reset();
-                            lit_t[1].reset();
-                            lit_prev = {false, false};
-                            continue;                   //  (the next picture shows the one that came in)
+                        }
+                        if (to.has_value()){
+                            swap_to(*to, when, shot, small);
+                            continue;                   //  (the next pictures show the one that came in)
                         }
                     }
                     if (thr.b.has_value()){             //  a charged attack was tapped: did it count?
@@ -1800,6 +1993,16 @@ Result Battle_Loop::run(){
                     ask.seen = now;
                     ask.n++;
                     thr.b.reset();
+                    if (swap.mon.has_value()){          //  a question between the tap on a tile and the one that comes in
+                        if (seen_kind == "switch"){     //  (ours fainted before it: the question decides who comes in)
+                            std::lock_guard<std::recursive_mutex> g(flock);
+                            swap.mon.reset();
+                            fight.switch_missed();
+                        }else{
+                            swap.t = now;
+                            swap.asked = false;
+                        }
+                    }
                     if (!ask.done){
                         tapper.pause();
                         if (seen_kind == "switch"){     //  ours fainted: no swipes of a little game over the tiles
@@ -2072,7 +2275,18 @@ bool fight_on_screen(Host& host){
 }
 
 QString fight_state(Host& host, const cv::Mat& small){
-    return Fight::state(fight_features(host.features(small)));
+    const Vision::Seen seen = host.features(small);
+    const QString state = Fight::state(fight_features(seen));
+    //  A Pokémon to catch: its camera button is where the countdown of a question ends, and on a dark sky it is as white.  The reward of a set was fought
+    //  for 27 minutes and not caught (28 and 29 December 2026).
+    if (state == "prompt" && !seen.hud){
+        cv::Mat canvas;
+        cv::resize(small, canvas, cv::Size(REF_W, REF_H), 0, 0, cv::INTER_LINEAR);
+        if (Throw::enc_buttons(canvas)){
+            return "other";
+        }
+    }
+    return state;
 }
 
 Nav::NameBox fight_name_box(Host& host, const cv::Mat& canvas, bool me){

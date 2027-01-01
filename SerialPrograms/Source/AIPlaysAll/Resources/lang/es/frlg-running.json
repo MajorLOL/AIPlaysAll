@@ -1,4 +1,4 @@
 {
- "@what": "AIPlaysAll: correr en la AutoStory de FireRed y LeafGreen, en este idioma.",
+ "@what": "AIPlaysAll: correr en la Auto Story de FireRed y LeafGreen, en este idioma.",
  "<b>Running:</b><br>Hold B while walking, twice as fast, once the Running Shoes are in the bag (Pewter City). Only with \"Check walking on the video\" on, on maps that allow running and are not dark, and not on rock stairs. A battle on the way still stops the player on a whole tile; after it the program compares the screen with the one before the run to know where it is. Turn it off if the player gets lost on the way.": "<b>Correr:</b><br>Mantener B al caminar, el doble de rápido, en cuanto las Running Shoes estén en la mochila (Pewter City). Solo con \"Comprobar la marcha en el vídeo\" activado, en mapas donde se pueda correr y que no estén oscuros, y no en escaleras de roca. Un combate por el camino sigue parando al jugador en una casilla entera; después el programa compara la pantalla con la de antes de correr para saber dónde está. Desactívalo si el jugador se pierde."
 }

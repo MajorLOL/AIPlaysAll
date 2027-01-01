@@ -438,6 +438,7 @@ public:
         , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
         , ROCKET_COUNTERS("Team GO Rocket: choose the best three of my own Pokémon against each Grunt or leader, from their line-ups on LeekDuck "
             "(needs a scan of my Pokémon; without one the recommended party fights)", LockMode::LOCK_WHILE_RUNNING, true)
+        , ROCKET_REVIVE("Team GO Rocket: after a lost battle, give the Pokémon of my party a Max Revive from the bag, or a Revive when there is none", LockMode::LOCK_WHILE_RUNNING, true)
         , QUESTS_ON("GO Pass: claim the rewards when the quest button on the map turns gold", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ONLY_WHEN_FULL("Spin PokéStops when the Pokémon storage is full (catching pauses until there is room)", LockMode::LOCK_WHILE_RUNNING, false)
         , GIFTS_OPEN("Open gifts from friends", LockMode::LOCK_WHILE_RUNNING, true)
@@ -550,6 +551,7 @@ public:
                 PA_ADD_OPTION(BATTLE_GIVE_UP);
                 PA_ADD_OPTION(ROCKET_ON);
                 PA_ADD_OPTION(ROCKET_COUNTERS);
+                PA_ADD_OPTION(ROCKET_REVIVE);
                 PA_ADD_OPTION(SPIN_ON);
                 PA_ADD_OPTION(CATCH_ON);
                 PA_ADD_OPTION(QUESTS_ON);
@@ -1107,6 +1109,7 @@ private:
         //  The events of the game and the party against Team GO Rocket (only here: the Python bot did not know them).  Not of start.options.
         switches["events"] = daily_on() && (bool)EVENTS_ON;
         switches["rocket_counters"] = !m_preset.choose || (bool)ROCKET_COUNTERS;
+        switches["rocket_revive"] = m_preset.choose && (bool)ROCKET_REVIVE;     //  (not in a test of one part: it takes something out of the bag)
         PokemonGo::Events::Calendar calendar(
             [&](const QString& url){
                 try{
@@ -1543,7 +1546,11 @@ private:
                     PokemonGo::Teams::read_leagues(bot);
                     c = bot.load_collection();
                 }
+                const bool back = !PokemonGo::Teams::away_again(c, bot.now_text()).isEmpty();
                 bot.make_teams(c);
+                if (back){
+                    bot.save_collection(c);             //  (after the teams: when these cannot be made it is tried again)
+                }
                 const QJsonObject t = bot.load_teams();
                 bot.write_battle_team(t);
                 const QJsonObject all = t.value("teams").toObject();
@@ -1749,6 +1756,7 @@ private:
     BooleanCheckBoxOption CATCH_ON;
     BooleanCheckBoxOption ROCKET_ON;
     BooleanCheckBoxOption ROCKET_COUNTERS;
+    BooleanCheckBoxOption ROCKET_REVIVE;
     BooleanCheckBoxOption QUESTS_ON;
     BooleanCheckBoxOption SPIN_ONLY_WHEN_FULL;
     BooleanCheckBoxOption GIFTS_OPEN;

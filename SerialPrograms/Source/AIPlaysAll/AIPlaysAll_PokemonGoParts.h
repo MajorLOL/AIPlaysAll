@@ -30,6 +30,7 @@ namespace Parts{
 
 //  The names of the parts.
 inline constexpr const char* ROCKET = "Team GO Rocket battle";
+inline constexpr const char* REVIVES = "Revives after a lost battle";
 inline constexpr const char* BATTLES = "GO Battle League";
 inline constexpr const char* GIFTS = "Gifts of friends";
 inline constexpr const char* QUESTS = "GO Pass and research rewards";
@@ -52,6 +53,8 @@ struct Result{
 
 //  `lines`: what the bot wrote in the log during the go.  `fought`: a fight was on the screen.
 Result rocket_result(const QString& result, bool fought, const QStringList& lines);
+//  The Revives after a lost fight: so many Pokémon got one, and so many still need one.  (No CP in the reason.)
+Result revive_result(int given, int left, const QStringList& lines);
 std::optional<Result> battles_result(const Flow::Run& run, const QStringList& lines);
 std::optional<Result> gifts_result(const QStringList& lines);           //  (no name of a friend in the reason)
 Result menu_result(const QString& result, const QStringList& lines);    //  the GO Pass and the eggs: "claimed", "nothing", "failed" ...
@@ -65,8 +68,9 @@ std::optional<Result> spin_result(bool spun, const QStringList& lines);
 std::string last_reason(const QStringList& lines, const QString& start = QString());
 
 
-//  A line of the weekly round of the teams that says that it went on to the next Pokémon.  The round takes more than half an hour and counts nothing (no
-//  PokéStop, no catch), so these lines are its progress for the stuck watch.
+//  A line that says that a long part of the run went on: the weekly round of the teams to the next Pokémon, the gifts to the next one that was opened or
+//  sent, the clean-up of the bag to the next kind that was thrown away.  These take half an hour and more and count nothing (no PokéStop, no catch), so
+//  such lines are their progress for the stuck watch.  (29 December 2026: "Stuck? No progress for 30:00" on Discord in the middle of the gifts.)
 bool round_goes_on(const QString& line);
 
 

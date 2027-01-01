@@ -897,6 +897,58 @@ bool lost_unnoticed(StoryRuntime& rt, StoryBattleKind kind, StoryBattleResult re
     return true;
 }
 
+//  The battle, for the overview of it on the stream (AIPlaysAll_FightRecap.h).
+//  Not one that was run from, and not one whose end was not read: only what
+//  was seen is told.
+void tell_fight(
+    StoryRuntime& rt, StoryBattleKind kind, StoryBattleResult result,
+    const std::string& where, size_t faints
+){
+    using AIPlaysAll::FightRecap::End;
+    const StoryBattleMemory& memory = rt.memory;
+    End end = End::NONE;
+    if (result == StoryBattleResult::LOST){
+        end = End::LOST;
+    }else if (result == StoryBattleResult::CAUGHT || memory.shiny_caught){
+        end = End::CAUGHT;
+    }else if ((result == StoryBattleResult::WON || result == StoryBattleResult::LEAD_FAINTED) &&
+        memory.win_read && !rt.battle.catch_legendary && !memory.shiny
+    ){
+        //  (A legendary or shiny one that fainted was meant to be caught: that
+        //  is no win.)
+        end = End::WON;
+    }
+    if (end == End::NONE){
+        if (result == StoryBattleResult::RAN && memory.menu_seen && kind != StoryBattleKind::TRAINER){
+            AIPlaysAll::FightTalk::Moment left;
+            left.kind = AIPlaysAll::FightTalk::Kind::LEFT;
+            left.wild = true;
+            left.foe = memory.fight.foe_out();
+            AIPlaysAll::Commentary::fight_talk(std::move(left));
+        }
+        return;
+    }
+    AIPlaysAll::FightRecap::Fight fight = memory.fight.finish(end, kind != StoryBattleKind::TRAINER, where);
+    fight.own_down = memory.team_fainted.empty() ? std::min<size_t>(faints, 6) : memory.team_fainted.size();
+    fight.hp = memory.player_hp;
+    if (end == End::CAUGHT){
+        const std::string& slug = memory.caught.empty() ? memory.shiny_species : memory.caught;
+        for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+            if (slug == info.slug){
+                fight.caught = AIPlaysAll::FightRecap::plain_name(info.name);
+            }
+        }
+        if (fight.lost < 0){
+            //  (auto_catch() does not read it on the way.)
+            fight.hp = -1;
+        }
+        fight.shiny = memory.shiny;
+        fight.big = fight.big || rt.battle.catch_legendary;
+        fight.balls = memory.legendary_balls > 0 ? (size_t)memory.legendary_balls : 0;
+    }
+    AIPlaysAll::Commentary::fight_over(fight);
+}
+
 }   //  namespace
 
 StoryBattleResult story_battle(
@@ -907,6 +959,14 @@ StoryBattleResult story_battle(
     if (kind != StoryBattleKind::TRAINER){
         //  The avatar on the stream jumps (AIPlaysAll_Commentary.h).
         AIPlaysAll::Commentary::startle();
+    }
+    {
+        //  And the commentator says that it comes.
+        AIPlaysAll::FightTalk::Moment begins;
+        begins.kind = AIPlaysAll::FightTalk::Kind::BEGINS;
+        begins.wild = kind != StoryBattleKind::TRAINER;
+        begins.label = where;
+        AIPlaysAll::Commentary::fight_talk(std::move(begins));
     }
     rt.whited_out = false;
     rt.battle.shiny_watch = rt.shiny_watch.get();
@@ -945,6 +1005,7 @@ StoryBattleResult story_battle(
     if (lost_unnoticed(rt, kind, result)){
         result = StoryBattleResult::LOST;
     }
+    tell_fight(rt, kind, result, where, (size_t)(rt.memory.lead_faints - lead_faints_before));
     //  The program's count of the bag: the FULL RESTOREs and MAX POTIONs
     //  the battle used.
     if (rt.bag_restores > 0){
@@ -1590,8 +1651,9 @@ namespace{
 //  Walk around it: a step aside, past it, and back into line. With one move
 //  left (the trainer stands on the tile where the route turns), only a step
 //  aside the way the route turns next gets past: then that next run is one
-//  shorter ("next_reduce"). Returns the moves of this run made that way (0:
-//  no way around).
+//  shorter ("next_reduce"). Is that side shut too, then around the outside of
+//  the corner, to that same tile. Returns the moves of this run made that way
+//  (0: no way around).
 int walk_around(
     StoryRuntime& rt, DpadPosition direction, int remaining,
     DpadPosition next_direction, uint16_t& next_reduce
@@ -1660,7 +1722,47 @@ int walk_around(
         }
         attempt_moves(rt, opposite(side), 1, WALK_FRAMES, 1, false, false, true);
     }
-    return 0;
+
+    //  The trainer stands on the corner, and a fence is on its inside: past
+    //  the trainer on the outside, up beside them, and onto the first tile
+    //  of the next run. (The pier of Route 13, 30 December 2026: SEBASTIAN on
+    //  the corner, the railing above the player. 10 tries, three recoveries,
+    //  and back to the save.)
+    if (remaining != 1 || (next_direction != sides[0] && next_direction != sides[1])){
+        return 0;
+    }
+    const std::pair<DpadPosition, int> outside[] = {
+        {opposite(next_direction), 1},
+        {direction, 2},
+        {next_direction, 2},
+        {opposite(direction), 1},
+    };
+    rt.console.log("Trying to walk around: past the outside of the corner.", COLOR_ORANGE);
+    std::vector<std::pair<DpadPosition, int>> made;
+    for (const auto& [way, tiles] : outside){
+        RunAttempt part = attempt_moves(rt, way, tiles, WALK_FRAMES, 1, false, false, true);
+        if (moved(part, tiles)){
+            made.emplace_back(way, tiles);
+            continue;
+        }
+        if (part.event != RunEvent::NONE || part.lost){
+            return 0;
+        }
+        //  Shut there too: back the way the player came.
+        if (part.moves > 0){
+            made.emplace_back(way, part.moves);
+        }
+        for (auto iter = made.rbegin(); iter != made.rend(); ++iter){
+            attempt_moves(rt, opposite(iter->first), iter->second, WALK_FRAMES, 1, false, false, true);
+        }
+        return 0;
+    }
+    rt.console.log(
+        "Walked around someone in the way: past the outside of the corner. The next run is one shorter.",
+        COLOR_ORANGE
+    );
+    next_reduce = 1;
+    return 1;
 }
 
 //  The run before stopped by a battle where the video could not tell how far
@@ -1821,7 +1923,9 @@ bool walk_run(
     bool disturbed = false;
     auto correct_by = [&](DpadPosition direction, int tiles){
         for (int i = 0; i < tiles; i++){
-            RunAttempt step = attempt_moves(rt, direction, 1, WALK_FRAMES, 1, false, false, true, encounters);
+            RunAttempt step = attempt_moves(
+                rt, direction, 1, surf ? SURF_FRAMES : WALK_FRAMES, 1, surf, false, true, encounters
+            );
             if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
                 story_battle(rt, battle_kind, label);
             }else if (step.event == RunEvent::DIALOG && !story_close_repel_text(rt)){
@@ -1839,7 +1943,11 @@ bool walk_run(
         return tiles;
     };
     auto look_at_place = [&](){
-        if (!track || leg.dark || surf || approach || run.kind == RunKind::JUMP ||
+        //  (On the water too since 30 December 2026: with a shore or a rock in
+        //  view the map tells there as well. Surfing around Route 21 in the
+        //  real game: 815 of 825 looks clear, none of them wrong. Open water
+        //  all around does not tell.)
+        if (!track || leg.dark || approach || run.kind == RunKind::JUMP ||
             rt.run_end_map.empty() || corrections >= 3
         ){
             return Looked::UNCLEAR;
@@ -2005,6 +2113,12 @@ bool walk_run(
         const bool too_far =
             made > moves && a.measured && !scene_at_end &&
             a.pixels >= (moves * tiles_per_move) * AutoStoryScroll::TILE_PIXELS + AutoStoryScroll::TILE_PIXELS * 3 / 4;
+        //  The video counted more than the run has, and that is not believed
+        //  as it is: the map is asked at the end of the run. (Five Island, 30
+        //  December 2026: "Walked right: 2 of 1 - 27 px", one short of the 28
+        //  for a step back. It was a second step, the way down from there ended
+        //  at a roof 25 tiles too early, and it took a load of the save.)
+        bool maybe_too_far = made > moves && a.measured && !scene_at_end;
         if (too_far && a.unsure * 10 > a.frames){
             //  A whole tile more, seen on a picture that often did not
             //  tell: a repeating ground fooling the video, not a step too
@@ -2040,6 +2154,7 @@ bool walk_run(
             //  and the run after it hit a wall), that left the player one
             //  short.
             off = 1;
+            maybe_too_far = false;
         }
         if (made > 0){
             moved_unsure = a.unsure;
@@ -2217,7 +2332,14 @@ bool walk_run(
         //  Something stopped the run. The video saw up to that moment, but
         //  the step under way then was still finished. Now that the player
         //  stands still again, compare with the screen before the run.
-        bool unsure_stop = a.event != RunEvent::NONE && !a.measured;
+        //  (Also when the video was sure of its count: a battle's first
+        //  frames can pass for a step. Pokemon Tower 5F, 29 December 2026: two
+        //  trainers on one run, "1 of 7" counted at the second one and no
+        //  step made, both looks after the battle unclear. The run ended a
+        //  tile short, the way down was shut there, and the next trainer had
+        //  come to stand on the tile of the route itself: no way back to it,
+        //  and it took a load of the save.)
+        bool unsure_stop = a.event != RunEvent::NONE;
         //  Or the picture changed on the way and nothing came of it (a
         //  place's name sliding in after a door, a fade): the run was taken
         //  as timed, and a timed run often comes up a tile short. Look the
@@ -2312,8 +2434,10 @@ bool walk_run(
             );
         }else if (unsure_stop){
             //  The rest of the run went on from where the player really
-            //  was: likely one too far.
-            off = -1;
+            //  was. A stop the video was not sure of was finished by one more
+            //  step: likely one too far. One it was sure of and yet wrong
+            //  about counted a step that was not made (above): one short.
+            off = a.measured ? 1 : -1;
         }
 
         if (approach){
@@ -2322,7 +2446,62 @@ bool walk_run(
         if (trainer_came(battle)){
             return false;
         }
-        if (off != 0 && (remaining == 0 || a.gap)){
+        //  The look after a stop did not tell, and there is more to go: the map
+        //  now, before the rest of the run starts from a tile that is a guess.
+        //  Where the map does not tell either (the fog of the Tower over an even
+        //  floor), "off" stays, and it is asked again at the end of the run.
+        const bool stop_not_known = unsure_stop && !timed_after_change && remaining > 0;
+        //  Over water the waves mostly keep the video from counting, and the run
+        //  went by the clock: whether the player is at its end is asked every
+        //  time. A trainer that saw the player on the way stops them there, and
+        //  nothing of it shows before the "!" and the few tiles up to the player
+        //  are over. (Route 21, 29 December 2026: the swimmer JACK saw the player
+        //  after 6 of 18 tiles down, and his words came in the next run. That one
+        //  ended against him, and there was no water to SURF on where the route
+        //  had it: a load of the save.)
+        bool timed_on_water = surf && track && !leg.dark && remaining == 0 && made > 0 &&
+            a.event == RunEvent::NONE && !a.measured;
+        if (timed_on_water){
+            //  (A wild battle from the last tile shows late: two fades to gray,
+            //  and the black screen up to two seconds after the step. That is
+            //  its only sign for the step onto the shore below, so it must not
+            //  go by unseen in the wait for a still picture.)
+            StableScreenWatcher stable(100ms);
+            BlackScreenWatcher battle_starting(COLOR_RED);
+            rt.context.wait_for_all_requests();
+            const int ret = wait_until(rt.console, rt.context, 1000ms, { stable, battle_starting });
+            bool words = false;
+            if (ret != 1 && !scene_at_end){
+                //  A text box is a still picture as well, and with one on it the
+                //  map does not tell. The words of someone who stopped the player
+                //  on the way can come up just as the run ends, too late for the
+                //  look during the run.
+                WhiteDialogDetector text_box(COLOR_RED);
+                VideoSnapshot screen = rt.console.video().snapshot();
+                if (screen && text_box.detect(screen)){
+                    WhiteDialogWatcher dialog(COLOR_RED);
+                    words = wait_until(rt.console, rt.context, 600ms, { dialog }) == 0;
+                }
+            }
+            StoryBattleResult at_end = StoryBattleResult::NO_BATTLE;
+            if (ret == 1){
+                rt.console.log("A battle at the end of the run on the water.", COLOR_ORANGE);
+                at_end = story_battle(rt, battle_kind, label);
+            }else if (words){
+                rt.console.log("Someone talks at the end of the run on the water.", COLOR_ORANGE);
+                if (!story_close_repel_text(rt)){
+                    at_end = story_battle(rt, StoryBattleKind::TRAINER, label);
+                }
+            }else if (ret == 0){
+                story_still_seen(rt);
+            }else{
+                timed_on_water = false;
+            }
+            if (trainer_came(at_end)){
+                return false;
+            }
+        }
+        if (timed_on_water || maybe_too_far || (off != 0 && (remaining == 0 || a.gap || stop_not_known))){
             //  The end of the run by a count that may be off: the map tells,
             //  before the next run starts from the wrong tile. (Route 10
             //  after Zapdos: 2 tiles too far left, and the run down missed
@@ -2772,6 +2951,75 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
 }
 
 
+//  A run of "count" steps ended on a spinner, which carries the player off
+//  without input. The video does not follow that: a trainer who saw the player
+//  before the last of those steps was noticed only on the run after it, which
+//  then started from the wrong place. (Rocket Warehouse, 30 December 2026: the
+//  grunt beside the spinner turned to the player just before the step onto it.
+//  After the battle the route went on from where the spinner would have ended,
+//  over other spinners into a corner, and it took a load of the save.)
+//  "before": the screen at the start of the run. Returns how many of its steps
+//  are still to be made: 0 when the player was carried off (or the screen does
+//  not tell).
+int steps_left_before_spinner(
+    StoryRuntime& rt, const StoryRun& run, int count,
+    const AutoStoryScroll::Screen& before, const std::string& where
+){
+    const int dx = run.direction == DPAD_LEFT ? -1 : (run.direction == DPAD_RIGHT ? 1 : 0);
+    const int dy = run.direction == DPAD_UP ? -1 : (run.direction == DPAD_DOWN ? 1 : 0);
+    auto steps_left = [&](int looks){
+        for (int look = 0; look < looks; look++){
+            if (look > 0){
+                rt.context.wait_for(700ms);
+            }
+            AutoStoryScroll::Screen now;
+            if (!story_take_picture(rt, now)){
+                break;
+            }
+            const AutoStoryScroll::TileOffset offset =
+                AutoStoryScroll::tile_offset_along(before, now, dx, dy, std::min(count, dx != 0 ? 10 : 6));
+            const int made = offset.x * dx + offset.y * dy;
+            if (offset.likely && made >= 0 && made < count){
+                rt.console.log(
+                    "Not on the spinner: " + std::to_string(made) + " of " + std::to_string(count) +
+                    " steps to it were made, " + offset.summary() + ": " + where,
+                    COLOR_ORANGE
+                );
+                return count - made;
+            }
+        }
+        return 0;
+    };
+    auto talks = [&](){
+        VideoSnapshot screen = rt.console.video().snapshot();
+        AdvanceWhiteDialogDetector arrow(COLOR_RED);
+        WhiteDialogDetector text_box(COLOR_RED);
+        return screen && (arrow.detect(screen) || text_box.detect(screen));
+    };
+    int left = 0;
+    if (!talks()){
+        left = steps_left(1);
+        if (left == 0){
+            return 0;
+        }
+        //  The trainer is still on the way to the player.
+        AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+        BattleMenuWatcher battle_menu(COLOR_RED);
+        WhiteDialogWatcher dialog(COLOR_RED);
+        rt.context.wait_for_all_requests();
+        if (wait_until(rt.console, rt.context, 4000ms, { battle_text, battle_menu, dialog }) < 0){
+            return left;
+        }
+    }
+    if (!story_close_repel_text(rt)){
+        rt.console.log("Someone is talking.", COLOR_ORANGE);
+        story_battle(rt, StoryBattleKind::TRAINER, where);
+        rt.facing = DPAD_NONE;
+    }
+    return steps_left(2);
+}
+
+
 //  With the video check, runs one after the other in the same direction
 //  are walked as one (walking onto grass and on through it), without a stop
 //  in between. Each kind keeps its own handling otherwise.
@@ -2856,6 +3104,8 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     rt.arrived_by_warp = false;
     rt.last_leg_dark = leg.dark;
     rt.trainer_battles_before_leg = rt.trainer_battles;
+    rt.wild_before_talk = false;
+    rt.trainer_before_talk = false;
 
     rt.trainer_came = false;
     rt.last_run_direction = DPAD_NONE;
@@ -2873,6 +3123,9 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     bool warped = false;
     bool warped_early = false;
     uint16_t reduce_next = 0;   //  a walk around someone made part of the next run
+    //  The screen before a run that ends on a spinner, and the steps of it.
+    AutoStoryScroll::Screen before_spinner;
+    uint16_t steps_to_spinner = 0;
     //  Where the player is along the leg, for Claude if the chat's detour
     //  stops it in the middle (from the route's map data).
     int at_x = leg.start_x;
@@ -2957,6 +3210,12 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
                 rt.run_end_x -= run.direction == DPAD_RIGHT ? 1 : (run.direction == DPAD_LEFT ? -1 : 0);
                 rt.run_end_y -= run.direction == DPAD_DOWN ? 1 : (run.direction == DPAD_UP ? -1 : 0);
             }
+            steps_to_spinner = 0;
+            if (next == RunKind::SPIN && count > 0 && !leg.dark && run.kind != RunKind::JUMP &&
+                story_take_picture(rt, before_spinner)
+            ){
+                steps_to_spinner = count;
+            }
             if (count > 0){
                 warped_early = walk_run(
                     rt, leg, run, count, track, scene_at_end, warp_at_end, leg.name,
@@ -3020,11 +3279,31 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             bump_run(rt, leg, run, leg.name);
             break;
         case RunKind::SPIN:
-            //  The step onto the spinner was the end of the last run. The
-            //  player is carried without input, then stops.
-            pbf_wait(rt.context, frames_to_ms(SPIN_FRAMES * run.count + 20) + 300ms);
-            rt.context.wait_for_all_requests();
-            rt.facing = run.direction;
+            for (int again = 0;; again++){
+                //  The step onto the spinner was the end of the last run. The
+                //  player is carried without input, then stops.
+                pbf_wait(rt.context, frames_to_ms(SPIN_FRAMES * run.count + 20) + 300ms);
+                rt.context.wait_for_all_requests();
+                rt.facing = run.direction;
+                if (steps_to_spinner == 0 || again == 3){
+                    break;
+                }
+                //  Unless a trainer stopped them before it.
+                const StoryRun& to_spinner = runs[r - 1];
+                const uint16_t left = (uint16_t)steps_left_before_spinner(
+                    rt, to_spinner, steps_to_spinner, before_spinner, leg.name
+                );
+                if (left == 0){
+                    break;
+                }
+                steps_to_spinner = story_take_picture(rt, before_spinner) ? left : (uint16_t)0;
+                uint16_t no_reduce = 0;
+                walk_run(
+                    rt, leg, to_spinner, left, false, false, false, leg.name,
+                    run.direction, no_reduce, (uint16_t)(to_spinner.count - left)
+                );
+            }
+            steps_to_spinner = 0;
             break;
         case RunKind::DISMOUNT:{
             //  A wild battle set off by the last tile on the water shows
@@ -3107,6 +3386,21 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             break;
         }
         story_face(rt, leg.face);
+        if (leg.dark){
+            break;
+        }
+        if (runs.empty()){
+            //  Only a turn, and a turn in place can start a battle too (ZAPDOS
+            //  and ARTICUNO, after the save in front of them). Where no wild
+            //  Pokemon are this does no harm: nothing goes black there
+            //  before the text.
+            rt.wild_before_talk = leg.face != leg.start_facing;
+            break;
+        }
+        rt.trainer_before_talk =
+            runs.back().kind == RunKind::CHECKED_TRAINER || runs.back().kind == RunKind::APPROACH;
+        rt.wild_before_talk = rt.trainer_before_talk ||
+            runs.back().kind == RunKind::CHECKED || runs.back().kind == RunKind::SURF_CHECKED;
         break;
     }
 }
@@ -3421,6 +3715,46 @@ void face_again(StoryRuntime& rt, const std::string& what){
     pbf_press_dpad(rt.context, rt.facing, frames_to_ms(4), frames_to_ms(14));
     rt.context.wait_for_all_requests();
 }
+
+//  A wild battle that began on the last tile of the walk (or on the turn at
+//  its end) came up instead of the text. It is fought like any other on the
+//  way. The turn may be lost in it: once more. (Pokemon Mansion, 29 December
+//  2026: a RATICATE on the last tile in front of a statue. A was pressed
+//  three times for the switch's question, then B for the overworld in front
+//  of the battle menu, and it took a load of the save.)
+//  "may_be_gone": no turn toward an item that may not be there. Facing that
+//  way already, it is a step onto its tile, and the next walk starts from
+//  there. (Where the walk ended another way, the player does not face it yet:
+//  the Moon Stone in a wall of Pokemon Mansion 1F.)
+//  False: it was no battle, only a place that looks like one's text.
+bool wild_battle_before_talk(StoryRuntime& rt, const std::string& what, bool may_be_gone = false){
+    rt.console.log("A wild battle from the end of the walk, before the text at " + what + ".", COLOR_ORANGE);
+    const DpadPosition toward = rt.facing;
+    if (story_battle(rt, StoryBattleKind::WILD, what + " (before the text)") == StoryBattleResult::NO_BATTLE){
+        return false;
+    }
+    rt.facing = DPAD_NONE;
+    if (toward != DPAD_NONE && (!may_be_gone || toward != rt.last_run_direction)){
+        wait_for_still_screen(rt);
+        story_face(rt, toward);
+    }
+    return true;
+}
+
+//  The battle of wild_battle_before_talk(), should its black screen have been
+//  missed: its menu, with B through its texts.
+bool wild_battle_menu(StoryRuntime& rt){
+    BattleMenuWatcher battle_menu(COLOR_RED);
+    rt.context.wait_for_all_requests();
+    return run_until<ProControllerContext>(
+        rt.console, rt.context,
+        [](ProControllerContext& context){
+            pbf_mash_button(context, BUTTON_B, 5000ms);
+            pbf_wait(context, 1000ms);
+        },
+        { battle_menu }
+    ) >= 0;
+}
 }
 
 namespace{
@@ -3450,6 +3784,7 @@ bool story_talk_start(
 ){
     rt.console.log("Talking: " + what);
     int ret = -1;
+    int battles = 0;    //  wild ones, before the text
     if (patience > 0){
         //  The one to talk to walks around (the doctor of the Cinnabar Lab:
         //  one tile each way from where he starts, a step every second or
@@ -3499,6 +3834,12 @@ bool story_talk_start(
             }
             WhiteDialogWatcher dialog(COLOR_RED);
             AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+            BlackScreenWatcher battle_starting(COLOR_RED);
+            std::vector<PeriodicInferenceCallback> callbacks{dialog, battle_text};
+            const bool wild = rt.wild_before_talk && battles < STORY_MAX_BATTLES_AFTER_WALK;
+            if (wild){
+                callbacks.emplace_back(battle_starting);
+            }
             rt.context.wait_for_all_requests();
             ret = run_until<ProControllerContext>(
                 rt.console, rt.context,
@@ -3507,10 +3848,22 @@ bool story_talk_start(
                         pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
                     }
                 },
-                { dialog, battle_text }
+                callbacks
             );
+            //  (The text of a battle, and no black screen before it: the video
+            //  missed that. What is talked to says something first. Where a
+            //  trainer may have come, the step after this one sees to it.)
+            if (ret == 2 || (ret == 1 && wild && !rt.trainer_before_talk)){
+                battles++;
+                if (wild_battle_before_talk(rt, what, may_be_gone) || ret == 2){
+                    //  (Not one of the tries.)
+                    ret = -1;
+                    attempt = -1;
+                }
+            }
         }
     }
+    rt.wild_before_talk = false;
     if (ret < 0 && may_be_gone){
         rt.console.log("No text: the item is not there (picked up before). Walking on.", COLOR_ORANGE);
         return false;
@@ -3543,6 +3896,10 @@ int talk_unstick(StoryRuntime& rt, const std::string& what){
         COLOR_ORANGE
     );
     story_save_picture(rt, "NoText-" + what);
+    if (rt.wild_before_talk && wild_battle_menu(rt)){
+        wild_battle_before_talk(rt, what);
+        return 0;
+    }
     story_back_to_overworld(rt, "no text at " + what);
     if (what == "Rock Smash" && rt.facing != DPAD_NONE){
         const DpadPosition toward = rt.facing;
@@ -3580,6 +3937,7 @@ bool story_talk_answer(
     //  spaced out so the YES/NO box is seen before an A answers it. If no
     //  text comes up at all, the player is turned again.
     int ret = -1;
+    int battles = 0;    //  wild ones, before the text
     //  The one talked to walks around (see story_talk_start()): A until it
     //  comes by, without turning again.
     const WallClock patient_until = current_time() + std::chrono::seconds(std::max(0, patience));
@@ -3610,20 +3968,34 @@ bool story_talk_answer(
                 }
                 SelectionDialogWatcher yes_no(COLOR_RED);
                 WhiteDialogWatcher text(COLOR_RED);
+                BlackScreenWatcher battle_starting(COLOR_RED);
+                std::vector<PeriodicInferenceCallback> callbacks{yes_no, text};
+                if (rt.wild_before_talk && battles < STORY_MAX_BATTLES_AFTER_WALK){
+                    callbacks.emplace_back(battle_starting);
+                }
                 rt.context.wait_for_all_requests();
                 ret = run_until<ProControllerContext>(
                     rt.console, rt.context,
                     [](ProControllerContext& context){
                         pbf_press_button(context, BUTTON_A, 160ms, 2840ms);
                     },
-                    { yes_no, text }
+                    callbacks
                 );
+                if (ret == 2){
+                    battles++;
+                    wild_battle_before_talk(rt, what);
+                    //  (Not one of the tries.)
+                    ret = -1;
+                    attempt = -1;
+                    continue;
+                }
                 if (ret >= 0){
                     break;
                 }
             }
         }
     }
+    rt.wild_before_talk = false;
     const bool text_seen = ret == 1;
     if (ret == 1){
         //  The text is up: on to the question, the A presses still spaced

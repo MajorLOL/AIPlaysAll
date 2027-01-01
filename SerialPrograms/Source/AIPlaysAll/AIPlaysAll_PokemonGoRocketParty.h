@@ -6,8 +6,8 @@
  *  The walk to a battle with Team GO Rocket (AIPlaysAll_PokemonGoRocket.h) knows who is in front of it when the page with the party comes.  choose_party()
  *  asks the host for the best three against that one (Lineups::choose()) and puts them in the party of the page: a slot is tapped, its list is searched for
  *  "Machamp&cp3088", the tile with that CP is tapped, and DONE.  Then the page is looked at again: is it there, and how much of its HP is left?  The game
- *  does not heal after such a battle, so a Pokémon that has lost half of its HP or more is left out for the rest of the run, and so is one that the list
- *  does not have any more.  What is best is worked out again after every change.
+ *  does not heal after such a battle, so a Pokémon that has lost half of its HP or more is left out for the rest of the run (or until the bot gives it a
+ *  Max Revive: AIPlaysAll_PokemonGoRevive.h), and so is one that the list does not have any more.  What is best is worked out again after every change.
  *
  *  It never makes the walk fail: with anything that is not as expected it stops, and the battle is fought with the party that is on the page then.  At most
  *  LISTS lists are opened and no new one after SECONDS.
@@ -41,6 +41,12 @@ inline constexpr double HURT = 0.5;                     //  a Pokémon with less
 
 //  The part of its HP that each of the three on the team page has left, from the green bar on its tile; nothing where no bar is seen.
 std::array<std::optional<double>, 3> party_health(const cv::Mat& shot, const std::array<Nav::PartyCp, 3>& cps);
+
+//  The three CP numbers on the team page, one for each slot (cp 0: it is not read).  Each is cut out and read on its own (Flow::cut_out_cp()); `lines` are
+//  the whole page.
+std::array<Nav::PartyCp, 3> party_read(Host& host, const Nav::Lines& lines, const cv::Mat& shot);
+//  The same.  Nothing: one of them is not read.
+std::optional<std::array<Nav::PartyCp, 3>> party_numbers(Host& host, const Nav::Lines& lines, const cv::Mat& shot);
 
 //  The team page is on the screen: puts the best three against `who` (Lineups::who()) in the party.
 void choose_party(Host& host, const QString& who);

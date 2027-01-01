@@ -86,7 +86,7 @@ using namespace std::chrono_literals;
 AutoStory_Descriptor::AutoStory_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonFRLG:AutoStory",
-        Pokemon::STRING_POKEMON + " FRLG", "AutoStory",
+        Pokemon::STRING_POKEMON + " FRLG", "Auto Story",
         "Programs/PokemonFRLG/AutoStory.html",
         "Play the FireRed/LeafGreen story from the bedroom to the Hall of Fame and on after it "
         "(the legendary Pokemon, the Sevii Islands, 60 species for the National POKeDEX, the Ruby and the "
@@ -388,7 +388,7 @@ AutoStory::AutoStory()
     , WILD_BATTLES(
         "<b>Wild battles on the way:</b><br>What to do when a wild Pokemon appears while walking "
         "(training spots always fight). With \"Fight\" the program still runs where the team needs its HP: "
-        "when it is worn out, in Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
+        "when it is worn out, in Viridian Forest and Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
         {
             {WildBattles::FIGHT, "fight", "Fight (gains experience)"},
             {WildBattles::FLEE,  "flee",  "Run away"},
@@ -432,15 +432,14 @@ AutoStory::AutoStory()
         "<b>Short story (experimental):</b><br>Train far less. The starter does nearly all the fighting, with Lapras "
         "for the Elite Four. The rest of the team comes along as always, but trains only where the starter "
         "cannot do without it. For that the starter goes a little higher (level 78 for the Elite Four with "
-        "Charmander and Bulbasaur, 70 with Squirtle) and gets better moves (Surf and Water Pulse for Blastoise, "
-        "Return and Earthquake for Venusaur, which does not keep Sweet Scent then), and a Max Elixir is picked up "
-        "on Route 23. A room of the Elite Four "
+        "Charmander and Bulbasaur, 70 with Squirtle), Venusaur gets better moves (Return and Earthquake; it does "
+        "not keep Sweet Scent then), and a Max Elixir is picked up on Route 23. A room of the Elite Four "
         "gets up to three tries from the save in front of it before the team trains more. Later, when the Elite "
         "Four are played again for money, more healing items are bought, and they are also used in the battles.<br>"
         "It should save 13 to 20 hours with Charmander, 14 to 20 with Squirtle and 8 to 11 with Bulbasaur. That is "
         "calculated, not measured, and not tested on a console yet. The story stays the same otherwise, so you can "
-        "turn it on with a save you already have, with Squirtle best before the Safari Zone and with Bulbasaur best "
-        "before the Pokemon Tower: the moves are learned right after them. Leave it on once the Elite Four are "
+        "turn it on with a save you already have, with Bulbasaur best before the Pokemon Tower: the moves are "
+        "learned right after it. Leave it on once the Elite Four are "
         "beaten with it: without it the untrained ones would fight in the next visits.",
         LockMode::LOCK_WHILE_RUNNING,
         false
@@ -511,10 +510,10 @@ AutoStory::AutoStory()
     , CLAUDE_RESCUE(
         "<b>The AI rescues when stuck (experimental):</b><br>When a step of the story fails and its own "
         "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
-        "same save), the AutoStory plays from the save up to that step again, and AI Plays gets a small budget for "
+        "same save), the Auto Story plays from the save up to that step again, and AI Plays gets a small budget for "
         "that one step: the AI (with a Claude API key: Claude Haiku, "
-        "the cheapest model) looks at the screen and plays with the AutoStory's own walking, battles and text. "
-        "The program checks on the video whether the player stands where the step ends. If so, the AutoStory goes "
+        "the cheapest model) looks at the screen and plays with the Auto Story's own walking, battles and text. "
+        "The program checks on the video whether the player stands where the step ends. If so, the Auto Story goes "
         "on from there by itself; if not, the retries go on as without this. Once a step, and not for buying, "
         "training, catching and the PC boxes. Needs an AI, connected in the panel \"AI Assistant\": "
         "the pictures of the game go to it, and with an API key its service bills you for each request. With the "
@@ -749,7 +748,7 @@ std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
         };
     case AutoStory::Starter::BULBASAUR:
         return {
-            {{"bulbasaur", "ivysaur", "venusaur"}, Type::GRASS, Type::POISON, {Type::GRASS, Type::NORMAL}, 2.0, true},
+            {{"bulbasaur", "ivysaur", "venusaur"}, Type::GRASS, Type::POISON, {Type::GRASS, Type::GROUND, Type::NORMAL}, 2.0, true},
             voltorb,
             {{"eevee", "jolteon"}, Type::ELECTRIC, Type::ELECTRIC, {Type::ELECTRIC, Type::FIGHTING, Type::NORMAL}, 1.0, true},
             lapras,
@@ -878,14 +877,18 @@ void set_wanted(StoryRuntime& rt, const StoryScript& script, const StorySegment&
     }
 }
 
-//  A segment with a trip to the Four Island Day Care.
-bool daycare_segment(const StoryScript& script, const StorySegment& segment){
+bool segment_has(const StoryScript& script, const StorySegment& segment, StepType type){
     for (size_t k = 0; k < segment.step_count; k++){
-        if (script.step(segment, k).type == StepType::DAYCARE_OUT){
+        if (script.step(segment, k).type == type){
             return true;
         }
     }
     return false;
+}
+
+//  A segment with a trip to the Four Island Day Care.
+bool daycare_segment(const StoryScript& script, const StorySegment& segment){
+    return segment_has(script, segment, StepType::DAYCARE_OUT);
 }
 
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
@@ -968,6 +971,13 @@ bool story_bird_is_here(StoryRuntime& rt, const std::string& slug){
     }
     rt.birds_caught_early.insert(slug);
     return true;
+}
+
+//  From here on the whole team fights the battles against trainers that count
+//  (the first League and what comes after it): Battle Style Shift.
+bool team_battles_from(const StorySegment& segment){
+    return segment.chapter > 10 ||
+        (segment.chapter == 10 && std::string(segment.id).rfind("C10_01", 0) != 0 && std::string(segment.id).rfind("C10_02", 0) != 0);
 }
 
 //  Who fights the battles of the whole team (the player is free).
@@ -1550,6 +1560,7 @@ void AutoStory::run_segment(
             story_fix_party_order(rt, false);
             check_short_team(env, rt);
             rt.battle.team = fighting_team(env, rt, segment.id);
+            story_battle_style_shift(rt);
         }else if (team_play == 0 && !rt.battle.team.empty()){
             rt.battle.team.clear();
         }
@@ -1744,6 +1755,16 @@ void AutoStory::run_segment(
                 rt, label, talk_alt(step), story_item_may_be_gone(label), std::max(0, (int)step.p1)
             )){
                 break;
+            }
+            if (next_battle && rt.last_leg_dark){
+                //  A trainer that looks around may have seen the player just
+                //  before the turn toward them: the game ignored that turn,
+                //  and the player still faces the way they came. Which of the
+                //  two is not known, so the next walk does not turn on its own
+                //  first: facing that way already, that press is a step nobody
+                //  counts. (Rock Tunnel, PokeManiac Cooper: one tile too high,
+                //  past the ladder, and back to the save 24 minutes before.)
+                rt.facing = DPAD_NONE;
             }
             if (!next_scene){
                 finish_scene(0ms, 60s, false);
@@ -1957,14 +1978,17 @@ void AutoStory::run_segment(
                 SceneAfter(StoryRuntime& p_rt, bool on) : rt(p_rt){ rt.battle.scene_after = on; }
                 ~SceneAfter(){ rt.battle.scene_after = false; }
             } scene_after(rt, next != nullptr && next->type == StepType::RESET);
-            //  The League again: no healing item in the battle. Its few FULL
-            //  RESTOREs are for between the rooms, where they cost no turn.
-            //  (In the battle a turn spent on one is another hit taken, and
-            //  whoever faints is back with a REVIVE for less: with them
-            //  used in battle the first round was won 64 times in 100, not
-            //  96, league-again-sim.) The two fighters of the "Short story"
-            //  need them in the battles, and start with more of them; so does
-            //  the team with ZAPDOS and ARTICUNO, whose others are not trained.
+            //  The League again: no healing item in the battles before the
+            //  last one. They are for between the rooms, where they cost no
+            //  turn. (In the battle a turn spent on one is another hit taken,
+            //  and whoever faints is back with a REVIVE for less: with them
+            //  used in every battle the first round was won 88 times in 100,
+            //  not 100, league-again-sim.) The Champion is the last one:
+            //  what is left in the bag after him is of no use. (The third
+            //  League was lost there 9 times in 10, with three or four MAX
+            //  POTIONs in the bag.) The two fighters of the "Short story"
+            //  need them in all the battles; so does the team with ZAPDOS and
+            //  ARTICUNO, whose others are not trained.
             struct NoItems{
                 StoryRuntime& rt;
                 bool before;
@@ -1974,7 +1998,10 @@ void AutoStory::run_segment(
                     }
                 }
                 ~NoItems(){ rt.battle.heal_in_battle = before; }
-            } no_items(rt, trainer && league_again_segment(segment.id) && !rt.short_team && !rt.birds_ready);
+            } no_items(
+                rt, trainer && league_again_segment(segment.id) && !rt.battle.scene_after &&
+                    !rt.short_team && !rt.birds_ready
+            );
             StoryBattleResult result = story_battle(rt, trainer ? StoryBattleKind::TRAINER : StoryBattleKind::WILD_RUN, label);
             if (result == StoryBattleResult::WON && trainer && rt.battle.scene_after){
                 //  The Champion is beaten: a highlight on Twitch, the last
@@ -2400,6 +2427,16 @@ void AutoStory::run_segment(
                     std::to_string(story_daycare_room(rt).stays) + " is of the team, and the trip to the Day Care "
                     "needs it: the two parents have no room in the party. The next " + std::to_string(step.p0) +
                     " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else if (i == 0 && segment_has(script, segment, StepType::EGG_ROOM) && rt.team.size() >= 6){
+                //  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the
+                //  one that flies there and back): story_egg_room() does not
+                //  put it into a box. Not known at the PC first either.
+                env.log(
+                    label + ": the POKeDEX table has no " + slug + " yet, but all six of the party are of the team: "
+                    "the egg has no room in it. The next " + std::to_string(step.p0) + " steps are skipped.",
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
@@ -3072,12 +3109,6 @@ void AutoStory::run_segment(
                 //  rather than count on some that may not be there.
                 up_to = false;
             }
-            if (up_to && league_again_segment(segment.id)){
-                //  The healing items of the League again: how many depends
-                //  on the team.
-                check_short_team(env, rt);
-                quantity = story_league_kit(quantity, step.p2, rt.short_team || check_birds(env, rt, exp_segment(segment.id)));
-            }
             story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, up_to, keep);
             if (step.p4 > 0){
                 rt.short_of_balls = false;
@@ -3104,7 +3135,9 @@ void AutoStory::run_segment(
                 story_heal_after_legendary(rt);
             }else{
                 story_heal_with_items(rt, step.p0);
-                if (step.p1 == 1 && rt.short_team){
+                //  (The one of Route 23: "Short story", and Venusaur always,
+                //  whose RAZOR LEAF is used up in the rooms after it.)
+                if (step.p1 == 1 && (rt.short_team || rt.starter == "BULBASAUR")){
                     story_restore_lead_pp(rt);
                 }
             }
@@ -3126,7 +3159,7 @@ void AutoStory::run_segment(
                 party_slot = rt.dc_parents[0] == "ditto" ? 6 : 5;
                 env.log(label + ": the parent that is not the DITTO is in party slot " + std::to_string(party_slot) + ".", COLOR_BLUE);
             }
-            story_use_item(rt, party_slot, step.text, label, step.p1 == 1);
+            story_use_item(rt, party_slot, step.text, label, step.p1 == 1, step.p1 == 2);
             break;
         }
         case StepType::FLY:
@@ -3182,6 +3215,9 @@ void AutoStory::run_segment(
                 check_short_team(env, rt);
             }
             rt.battle.team = step.p0 == 1 ? fighting_team(env, rt, segment.id) : std::vector<StoryTeamMember>();
+            if (step.p0 == 1){
+                story_battle_style_shift(rt);
+            }
             env.log(
                 step.p0 != 1 ? "The lead fights alone from now on." :
                 rt.birds_ready ? "The team fights from now on, with the birds." :
@@ -3226,14 +3262,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     DeferredStopButtonOption::ResetOnExit reset_on_exit(STOP_AFTER_CURRENT);
 
     //  Which build runs (the number of the Windows build, see Globals.cpp).
-    env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG AutoStory)", COLOR_BLUE);
+    env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG Auto Story)", COLOR_BLUE);
     if (MEMORY_TEST_MINUTES > 0){
         story_memory_test(env.console, context, MEMORY_TEST_MINUTES);
         return;
     }
     //  The resets back to the save and the option "Retries", next to "Copy
     //  for Claude" on the programs page (AIPlaysAll_StoryProgress.h).
-    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)(uint16_t)RETRIES);
+    AIPlaysAll::RunResetsScope resets_scope("Auto Story", (int)(uint16_t)RETRIES);
 
     //  Where the time of the run goes: said at the end of the run, and when
     //  the run ends any other way (a stop, an error).
@@ -3693,7 +3729,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }catch (...){}
     });
     //  AIPlaysAll: a shiny goes to Discord with its picture (tag Showcase).
-    story_shiny_messages(rt, env, NOTIFICATION_SHINY, "AutoStory");
+    story_shiny_messages(rt, env, NOTIFICATION_SHINY, "Auto Story");
     rt.x_items = X_ITEMS;
     //  The short story does not keep it: Venusaur needs all four moves for the
     //  League. Simulated, it is won without a loss 12 times in 100 with SWEET
@@ -4299,6 +4335,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         //  another program): a slow text held up the first save (a report
         //  of 3 December 2026, Switch: "stuck on the save"). A new game
         //  has set them already.
+        rt.want_battle_shift = team_battles_from(script.segments[first]);
         if (!rt.options_checked){
             rt.has_dex = script.segments[first].has_dex;
             story_check_options(rt, id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0);
@@ -4324,6 +4361,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             //  brought the save's own back.
             const std::string id = script.segments[resume_segment].id;
             rt.has_dex = script.segments[resume_segment].has_dex;
+            rt.want_battle_shift = team_battles_from(script.segments[resume_segment]);
             story_check_options(rt, id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0);
         }
         rt.facing = DPAD_NONE;
@@ -4403,7 +4441,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     auto start_twitch = [&]{
         twitch = std::make_unique<AIPlaysAll::Twitch::Stream>(
             env.logger(), AIPlaysAll::Twitch::global_twitch_settings(),
-            std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
+            std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": Auto Story"
         );
         //  The shiny alarm: the chat decides whether a shiny is caught.
         AIPlaysAll::Twitch::Stream* stream = twitch.get();
@@ -4434,7 +4472,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  the badges. Without the chat the overlay is served for that alone.
     const StoryBadges badges = story_badges(script);
     AIPlaysAll::StoryProgressScope progress_scope(
-        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory",
+        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": Auto Story",
         badges.names
     );
     //  The Twitch channel itself (AIPlaysAll_TwitchChannel.h): the category
@@ -4443,7 +4481,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  with a token of the channel's own account; never waits for Twitch.
     AIPlaysAll::Twitch::ChannelActions twitch_channel(
         env.logger(),
-        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": AutoStory"
+        std::string(GAME_VERSION == GameVersion::LEAFGREEN ? "Pokemon LeafGreen" : "Pokemon FireRed") + ": Auto Story"
     );
     //  On mGBA the game's own memory is a second source next to the picture
     //  (AIPlaysAll_FrlgMemory.h, the reader of AI Plays): at the start of
@@ -4543,7 +4581,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 label = " (" + std::string(step.label) + ")";
             }
         }
-        std::string text = "AutoStory stopped: " + why + "\n";
+        std::string text = "Auto Story stopped: " + why + "\n";
         text += "    Failure: " + failure + "\n";
         text += "    Tries from the last save: " + std::to_string(failures) +
             (same_failures > 1 ? ", the same failure the last " + std::to_string(same_failures) + " times" : std::string()) + "\n";
@@ -4714,7 +4752,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             ? given_place
             : story_where_for_claude(script, script.segments[current_segment], rt.step_index);
         env.log(
-            "Twitch: the chat's detour starts right here (" + where + "): the AutoStory pauses, and the player is "
+            "Twitch: the chat's detour starts right here (" + where + "): the Auto Story pauses, and the player is "
             "brought back to this tile afterwards.",
             COLOR_PURPLE
         );
@@ -4729,7 +4767,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         twitch->returning(deviation.note);
         if (!deviation.played || deviation.untouched){
-            env.log("Twitch: back to the path. Nothing was pressed in the detour: the AutoStory goes on from here.", COLOR_BLUE);
+            env.log("Twitch: back to the path. Nothing was pressed in the detour: the Auto Story goes on from here.", COLOR_BLUE);
             twitch->deviation_ended();
             return true;
         }
@@ -4765,7 +4803,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             twitch->deviation_ended();
             throw StoryDetourBackToSave{};
         }
-        env.log("Twitch: back where the detour started (" + where + "): the AutoStory goes on from here.", COLOR_BLUE);
+        env.log("Twitch: back where the detour started (" + where + "): the Auto Story goes on from here.", COLOR_BLUE);
         twitch->deviation_ended();
         return true;
     };

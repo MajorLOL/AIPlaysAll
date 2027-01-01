@@ -7,6 +7,9 @@
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/Notifications/ProgramInfo.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/Async/InferenceRoutines.h"
@@ -37,6 +40,10 @@ namespace{
 //  A board that let go of the console at the last Stop, and is its controller again,
 //  needed about 25 seconds before the console took its buttons.
 constexpr Milliseconds OPEN_GAME_LIMIT = 90000ms;
+
+//  So many times A on a message with only "OK" that stays. After that B too: it closes
+//  such a message as well, and a screen of the game that looks like one.
+constexpr size_t OK_PRESSES_BEFORE_B = 5;
 
 //  The screens between the Home menu and the save.
 enum class StartScreen{
@@ -137,8 +144,14 @@ ConsoleView look_at_console(
     case 0:
         return ConsoleView::HOME;
     case 1:
-    case 2:
         return ConsoleView::OK_WINDOW;
+    case 2:{
+        //  A dark Home menu of a Switch 2 looks like this window too.
+        const VideoSnapshot screen = console.video().snapshot();
+        return screen && HomeMenuDetector(console, COLOR_RED).detect(screen)
+            ? ConsoleView::HOME
+            : ConsoleView::OK_WINDOW;
+    }
     case 3:
     case 4:
     case 5:
@@ -196,6 +209,8 @@ GameState go_to_game(ConsoleHandle& console, ProControllerContext& context){
     //  Such a window only shows when a game starts, so none is open.
     bool closed = false;
     bool pressed_a = false;
+    size_t ok_presses = 0;      //  In a row, on a message that stays.
+    bool only_ok_windows = true;
     const WallClock deadline = current_time() + OPEN_GAME_LIMIT;
     while (true){
         if (view == ConsoleView::GAME_STARTS){
@@ -203,6 +218,11 @@ GameState go_to_game(ConsoleHandle& console, ProControllerContext& context){
             return GameState::STARTED;
         }
         if (view == ConsoleView::NONE){
+            if (only_ok_windows && ok_presses > OK_PRESSES_BEFORE_B){
+                //  Behind a real one is the Home menu, or a game that starts.
+                console.log("That was not a message of the console but a screen of the game, which is open.", COLOR_BLUE);
+                return GameState::OPEN;
+            }
             if (closed){
                 console.log("The game starts.", COLOR_BLUE);
                 return GameState::STARTED;
@@ -211,6 +231,8 @@ GameState go_to_game(ConsoleHandle& console, ProControllerContext& context){
             return pressed_a ? GameState::STARTS : GameState::OPEN;
         }
         if (current_time() >= deadline){
+            //  For the test log: which screen it is.
+            dump_image(console.logger(), ProgramInfo(), console.video(), "CannotOpenGame");
             throw UserSetupError(
                 console.logger(),
                 "The console stays on its Home menu, or on a window in front of it, so the program cannot open the game.\n\n"
@@ -219,11 +241,21 @@ GameState go_to_game(ConsoleHandle& console, ProControllerContext& context){
             );
         }
 
+        if (view != ConsoleView::OK_WINDOW){
+            only_ok_windows = false;
+            ok_presses = 0;
+        }
         switch (view){
         case ConsoleView::OK_WINDOW:
             closed = true;
-            console.log("The console shows a message with only the button OK. Pressing A.");
-            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            if (ok_presses >= OK_PRESSES_BEFORE_B && (ok_presses - OK_PRESSES_BEFORE_B) % 2 == 0){
+                console.log("The message with only the button OK stays. Pressing B.");
+                pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+            }else{
+                console.log("The console shows a message with only the button OK. Pressing A.");
+                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            }
+            ok_presses++;
             break;
         case ConsoleView::OTHER_WINDOW:
             closed = true;

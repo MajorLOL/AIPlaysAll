@@ -157,7 +157,7 @@ int ROPE_INDEX(const std::string& mart);
 int MAX_REPEL_INDEX(const std::string& mart);
 Json ropes(const std::string& mart, int count, const std::string& label = "BuyEscapeRopes");
 Json max_repels(const std::string& mart, int count, const std::string& label = "BuyMaxRepels");
-Json use_item(const std::string& words, int party_slot, const std::string& label);
+Json use_item(const std::string& words, int party_slot, const std::string& label, bool if_there = false);
 Json give_item(const std::string& words, int party_slot, const std::string& label);
 Json team(bool on = true);
 Json wait(int ms, const std::string& label = "Wait");
@@ -238,7 +238,7 @@ Json dex(const std::string& map_id, const Json& tiles, const Json& species, cons
          int idle = 25, int minutes = 30, bool safari = false);
 Json safari_game(const std::string& area_map, const Json& tiles, const Json& species, const std::string& label,
                  const Json& catching = nullptr);
-Json poke_balls(const std::string& mart, const std::string& label);
+Json poke_balls(const std::string& mart, const std::string& label, int keep = 0);
 Json WHOLE();
 Json CHAPTER16();
 Json CHAPTER17();
@@ -246,6 +246,10 @@ Json CHAPTER18();
 Json CHAPTER19();
 Json rainbow_ferry(const std::string& harbor_map, int page0, int page1, const std::string& dest_harbor, const std::string& label);
 Json league_kit();
+//  The money for it that the Poke Balls leave (before chapters 13 and 15),
+//  when there is enough for some of them too (MART_BALLS_BEFORE_KEPT): four
+//  REVIVEs (1500) and four MAX POTIONs (2500).
+inline constexpr int LEAGUE_MONEY = 4 * (1500 + 2500);
 Json oak_rating(const std::string& label);
 Json VICTORY_ROAD_RESET();
 

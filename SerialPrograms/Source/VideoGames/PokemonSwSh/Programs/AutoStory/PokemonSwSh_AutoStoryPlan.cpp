@@ -120,9 +120,10 @@ StoryWalkLeg read_leg(const JsonValue& value){
 }
 
 StoryMash read_mash(const JsonObject& args){
-    Pokemon::reject_unknown_keys(args, {"b_after_a", "timeout_ms"});
+    Pokemon::reject_unknown_keys(args, {"b_after_a", "may_lose", "timeout_ms"});
     StoryMash ret;
     ret.with_b = read_flag(args, "b_after_a", ret.with_b);
+    ret.may_lose = read_flag(args, "may_lose", ret.may_lose);
     ret.timeout = read_ms(args, "timeout_ms", ret.timeout);
     return ret;
 }
@@ -294,6 +295,16 @@ void add_talks(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
     });
     actions["mash_until_overworld"] = with_args(hooks, [](const JsonObject& args) -> Play{
         return [mash = read_mash(args)](SwShStoryBackend& backend){ return mash_story(backend, mash); };
+    });
+    actions["note_goal"] = plain(hooks, [](SwShStoryBackend& backend) -> StoryResult{
+        backend.noted_goal = look_at_story_goal(backend);
+        return std::nullopt;
+    });
+    actions["expect_new_goal"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"what"});
+        return [what = args.get_string_throw("what")](SwShStoryBackend& backend){
+            return expect_new_story_goal(backend, backend.noted_goal, what);
+        };
     });
     actions["choose_move"] = with_args(hooks, [](const JsonObject& args) -> Play{
         Pokemon::reject_unknown_keys(args, {"move"});

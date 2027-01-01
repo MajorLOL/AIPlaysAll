@@ -392,9 +392,14 @@ Json max_repels(const std::string& mart, int count, const std::string& label){
 }
 
 //  Use an item from the bag's ITEMS pocket (found by words of its
-//  description) on a party slot: an evolution stone.
-Json use_item(const std::string& words, int party_slot, const std::string& label){
-    return obj({{"use_item", obj({{"words", words}, {"slot", party_slot}})}, {"label", label}});
+//  description) on a party slot: an evolution stone. if_there: the story goes
+//  on without it when the bag does not have it.
+Json use_item(const std::string& words, int party_slot, const std::string& label, bool if_there){
+    Json u = obj({{"words", words}, {"slot", party_slot}});
+    if (if_there){
+        u["if_there"] = true;
+    }
+    return obj({{"use_item", u}, {"label", label}});
 }
 //  Give an item from the bag's ITEMS pocket (found by words of its
 //  description) to a party slot to hold. If it holds one already, YES: the
@@ -652,8 +657,8 @@ const std::vector<std::pair<std::string, int>>& TEAM_TRAINING(const std::string&
 //  League without a loss (its rooms in a row, 15 FULL RESTOREs, the MAX ELIXIR
 //  after Bruno): Charmander 81, Squirtle 76, Bulbasaur 77; with up to three
 //  tries at a room, each from the save in front of it: 90, 97, 96. Squirtle
-//  and Bulbasaur with the moves of short_story() in the chapters 5, 6 and 9;
-//  with the story's own moves far less often. (battle-sim and team-sim
+//  with the moves of chapter 6, Bulbasaur with those of short_story() in the
+//  chapters 5 and 9; without them far less often. (battle-sim and team-sim
 //  --gauntlet, the reserves and the rooms' saves added; not on a console.)
 struct ShortLevel{
     const char* key;

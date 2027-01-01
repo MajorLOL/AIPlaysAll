@@ -71,8 +71,9 @@ static Json route13_money(){
 //  - Zapdos has no ELECTRIC attack at level 50. SHOCK WAVE (TM34, Lt. Surge) in
 //    place of THUNDER WAVE; Bulbasaur's went to JOLTEON: THUNDER (TM25), which
 //    lies in the Power Plant. (DETECT makes place for FLY later.)
-//  - Blastoise learns SURF and WATER PULSE as in the short story (chapter 6): the
-//    team stays at the level it has.
+//  - Blastoise learns SURF and WATER PULSE, when it does not know them yet (a
+//    save from before the whole story taught them too, chapter 6): the team
+//    stays at the level it has.
 static constexpr int EARLY_BIRDS_KEEP = 40000;
 static Json early_birds(){
     const std::string mart = "MAP_SAFFRON_CITY_MART";
@@ -179,11 +180,15 @@ Json CHAPTER6(){
                 heal(PC("FUCHSIA"), "WardenToFuchsiaPC"),
                 save(),
                 //  Blastoise learns no good WATER move by itself before HYDRO PUMP
-                //  at 68: HM03, and TM03 from Misty.
-                short_story({"SQUIRTLE"}, Json{
+                //  at 68: HM03, and TM03 from Misty. (Until 30 December 2026 only
+                //  with the short story. With WATER GUN alone it lost more often to
+                //  Koga than it won, in the real game: MUK's MINIMIZE, ACID ARMOR
+                //  and TOXIC last longer.)
+                only({"SQUIRTLE"}, {
                     teach(2, 1, "SURF"),
                     teach_tm(1, "WATER PULSE|WATER GUN"),
-                }, "SURF and WATER PULSE for Blastoise?"),
+                    save(),
+                }),
             }},
         }),
         obj({
@@ -194,7 +199,22 @@ Json CHAPTER6(){
         obj({
             {"id", "C6_03_GRIND_KOGA"}, {"chapter", 6},
             {"title", "Train on Route 15 for Koga"},
-            {"steps", grind_all("KOGA", "MAP_ROUTE15", rect(0, 0, 70, 20), PC("FUCHSIA"), "GrindRoute15") + L(save())},
+            //  And eight SUPER POTIONs for the ones that need them (after the
+            //  last save, as in short_story()): his MUK and WEEZING last long
+            //  with MINIMIZE, SMOKESCREEN and TOXIC. In the real game (29
+            //  December 2026) VENUSAUR lost to him 6 times in 11, mostly after
+            //  the six it had left, and BLASTOISE came with none at all;
+            //  CHARIZARD needs none. They cost 5600 of some 70000.
+            //  (SURF once more, for a save that was past the Safari Zone before
+            //  the whole story taught it there. A BLASTOISE that knows it says
+            //  so, and that is all.)
+            {"steps", grind_all("KOGA", "MAP_ROUTE15", rect(0, 0, 70, 20), PC("FUCHSIA"), "GrindRoute15") + L(
+                save(),
+                only({"SQUIRTLE"}, L(teach(2, 1, "SURF"))),
+                only({"BULBASAUR", "SQUIRTLE"},
+                    buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 2, 8, "BuySuperPotionsForKoga")
+                    + L(heal(PC("FUCHSIA"), "MartToFuchsiaPC"), save()))
+            )},
         }),
         obj({
             {"id", "C6_04_KOGA"}, {"chapter", 6},
@@ -245,6 +265,12 @@ Json CHAPTER7(){
                 setst({{"flags", {"FLAG_HIDE_SILPH_CO_5F_CARD_KEY"}}}),
                 heal(PC("SAFFRON"), "CardKeyToSaffronPC"),
                 save(),
+                //  Five HYPER POTIONs against the rival's VENUSAUR: BLASTOISE
+                //  loses some 50 HP a turn to it, which is all that a SUPER
+                //  POTION gives back (30 December 2026, the real game). After
+                //  the last save, as before Koga.
+                only({"SQUIRTLE"}, buy("MAP_SAFFRON_CITY_MART", {2, 3}, 1, 5, "BuyHyperPotionsForSilph")
+                    + L(heal(PC("SAFFRON"), "HyperPotionsToSaffronPC"), save())),
             }},
         }),
         obj({

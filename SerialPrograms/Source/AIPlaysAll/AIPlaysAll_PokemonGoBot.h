@@ -13,6 +13,7 @@
  *  - Team GO Rocket (Rocket::rocket_battle: the speech bubbles, BATTLE, the radar question, the party, the summary; RocketFight::rocket_fight: the
  *    fast taps, the shield, the little game of the charged attack, over the live video when there is one): the ported code when the
  *    switch "rocket_fight" is on; when it is off the step goes back out of it and leaves that stop alone for 30 minutes;
+ *  - only here: the Revives for the three that lost such a fight (Revive::give, at the next look at the map, twice at most; the switch "rocket_revive");
  *  - the gifts of the friends (Gifts::gifts_round: open the ones that wait, send one to every friend; the memory of the day is a file in the
  *    folder of the bot) and the clean-up of a full bag (Bag::clean_bag, the red FULL marks of the main menu): the ported code, with the keys
  *    and the closing of the game that the bag needs sent to the agent (see shell()); when the storage and the bag are both full and the game
@@ -65,6 +66,7 @@
 #include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
+#include "AIPlaysAll_PokemonGoRevive.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoSight.h"
 #include "AIPlaysAll_PokemonGoStep.h"
@@ -270,6 +272,13 @@ public:
     std::optional<Lineups::Choice> best_party(const QString& who, const Lineups::Party& now) override;
     void leave_out(const QString& name, int cp) override;
     void set_lineups(Lineups::Book* lineups){ m_lineups = lineups; }
+    //  The Pokémon of a lost fight get a Revive (AIPlaysAll_PokemonGoRevive.h) at the next look at the map: the switch "rocket_revive", off when it is not
+    //  there, because it takes something out of the bag.
+    bool revives_party() override{ return setting("rocket_revive", false); }
+    void party_fights(const std::array<int, 3>& cps) override;
+    void party_lost() override;                         //  (Rocket::Host and Step::Host: whoever sees it)
+    //  What came of a way through the bag for them.
+    void revived(const Revive::Result& res);
 
     //  ---- Step::Host
     std::pair<std::optional<double>, std::optional<double>> read_heat() override;
@@ -383,6 +392,7 @@ public:
     //  ---- Teams::Host  (your Pokémon: the collection and the teams of each game are files in the folder of the bot, see
     //  AIPlaysAll_PokemonGoTeamsFiles.h; PvPoke's data comes from set_pvpoke())
     QString tess_line(const cv::Mat& img, const QString& chars) override{ return m_phone.tess_line(img, chars); }
+    QString digits_line(const cv::Mat& img) override{ return m_phone.digits_line(img); }
     QJsonObject load_collection() override;
     void save_collection(const QJsonObject& collection) override;
     QJsonObject load_teams() override;
@@ -533,6 +543,10 @@ private:
         double since = 0;                               //  (after LEFT_OUT_FOR they are tried again: the person can have healed them)
     };
     std::map<QString, LeftOut> m_left_out;              //  by game: the Pokémon that are not chosen against Team GO Rocket
+    std::array<int, 3> m_in_fight = {0, 0, 0};          //  the CP of the party that went into the fight against them since the map was seen (0: not read)
+    bool m_lost_told = false;                           //  ... and that this fight was lost is known
+    Revive::Waiting m_fainted;                          //  the Pokémon that a lost fight left without HP
+    bool revive_fainted();                              //  gives them their Revives, from the map and back; false: there is nobody
     int m_rocket_fights = 0;                            //  the fights that were on the screen in this go at Team GO Rocket
     double m_encounter_s = 0;                           //  the time on the catch screen of this Pokémon, without the look at it that goes on:
     std::optional<double> m_encounter_from;             //  since when that goes on

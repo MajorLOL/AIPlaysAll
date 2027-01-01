@@ -29,7 +29,7 @@ QString without_start(QString line){
     static const QRegularExpression picture(" ?\\((see )?debug/[^()]*\\)");
     line.remove(picture);
     for (const char* start : {
-        "battle: ", "rocket: ", "quests: ", "eggs: ", "bag clean-up: ", "bag: ", "gifts: ", "teams: ", "party: ",
+        "battle: ", "rocket: ", "quests: ", "eggs: ", "bag clean-up: ", "bag: ", "gifts: ", "teams: ", "party: ", "revive: ",
         "leagues: ", "storage: ", "scan: ", "tags: ", "shinies: "
     }){
         if (line.startsWith(QLatin1String(start))){
@@ -94,6 +94,18 @@ Result rocket_result(const QString& result, bool fought, const QStringList& line
             : "the fight was lost"};
     }
     return {Outcome::FAILED, last_reason(lines, "rocket: ")};
+}
+
+Result revive_result(int given, int left, const QStringList& lines){
+    if (left <= 0){
+        return {given > 0 ? Outcome::WORKED : Outcome::NOTHING, ""};
+    }
+    //  (Nothing in the bag to give is no failure of the bot.)
+    if (last_with(lines, {"revive: no Revive and no Max Revive in the bag"}).has_value()){
+        return {Outcome::NOTHING, ""};
+    }
+    static const QRegularExpression who("CP [0-9]+(, [0-9]+)*");
+    return {Outcome::FAILED, QString::fromStdString(last_reason(lines, "revive: ")).replace(who, "a Pokemon").toStdString()};
 }
 
 std::optional<Result> battles_result(const Flow::Run& run, const QStringList& lines){
@@ -191,7 +203,8 @@ Result party_result(int made, int wanted, bool stopped, const QStringList& lines
     }
     for (qsizetype c = lines.size(); c-- > 0;){
         const QString& line = lines[c];
-        bool step = !line.startsWith("party: ") || line.startsWith("party: slot ") || line.startsWith("party: the list has no ");
+        bool step = !line.startsWith("party: ") || line.startsWith("party: slot ") || line.startsWith("party: the list has no ")
+            || line.contains(" is pale in the list, so it cannot fight now ");      //  (what came of it always follows)
         for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party (",
                                  ": the + asks for the name", ": the new party has its name", " - searching once more", " are made again without it",
                                  " is replaced by "}){
@@ -248,7 +261,8 @@ std::optional<Result> spin_result(bool spun, const QStringList& lines){
 
 
 bool round_goes_on(const QString& line){
-    static const QRegularExpression next("^(scan: \\d+: |teams: \\S+ CP \\d+: moves |tags: .* has the tag |party: slot \\d)");
+    static const QRegularExpression next(u("^(scan: \\d+: |teams: \\S+ CP \\d+: moves |tags: .* has the tag |party: slot \\d|gift from .* opened ✔$|gift sent to .* ✔$"
+        "|bag clean-up: discarded [1-9])"));
     return next.match(line).hasMatch();
 }
 
@@ -313,6 +327,15 @@ int run_self_check(QString& log){
         check(rocket_result("catch", true, {}).outcome == Outcome::WORKED, "Team GO Rocket: the Shadow Pokemon to catch is a success");
     }
     {
+        check(revive_result(3, 0, {"revive: CP 3554 got a Max Revive (28 before, 27 now)"}).outcome == Outcome::WORKED, "Revives: all of them");
+        check(revive_result(0, 0, {"revive: CP 3536, 3289 is not in the list of the Pokemon without HP"}).outcome == Outcome::NOTHING, "Revives: nobody needs one, no failure");
+        check(revive_result(1, 2, {"revive: no Revive and no Max Revive in the bag for CP 3536, 3289"}).outcome == Outcome::NOTHING, "Revives: none left in the bag, no failure");
+        const Result two = revive_result(1, 2, {"revive: CP 3554 got a Max Revive (30 before, 29 now)",
+            "revive: CP 3536, 3289 is not found in the list, and not all of it was read (see debug/g_revive_unread.png)"});
+        check(two.outcome == Outcome::FAILED && two.why == "a Pokemon is not found in the list, and not all of it was read", "Revives: why not, without the CP");
+        check(revive_result(0, 3, {"revive: the bag did not open", "bag: step 1"}).why == "the bag did not open", "Revives: the bag did not open");
+    }
+    {
         Flow::Run run;
         std::optional<Result> r = battles_result(run, {
             "battle: 5 battle(s) in 'Great League' with AZUMARILL",
@@ -368,6 +391,11 @@ int run_self_check(QString& log){
             "party: MASTER LEAGUE: Palkia CP 4654 is not there any more - the teams are made again without it",
             "party: MASTER LEAGUE: Palkia CP 4654 is replaced by Snorlax CP 3230, the team is now Snorlax CP 3230", held});
         check(left.why == "DONE was not found", "the parties: what became of a Pokémon that is gone is told as the reason");
+        const Result pale = party_result(1, 2, false, {"party: DONE was not found",
+            "party: Lapras CP 1489 is pale in the list, so it cannot fight now (it has no HP left and needs a Revive, or it is away) - see debug/g_party_search.png",
+            "party: GREAT LEAGUE: Lapras CP 1489 cannot fight now - the teams are made again without it",
+            "party: GREAT LEAGUE: Lapras CP 1489 is replaced by Azumarill CP 1498, the team is now Azumarill CP 1498", held});
+        check(pale.why == "DONE was not found", "the parties: a Pokémon that is pale and was replaced is told as the reason");
         const Result named = party_result(1, 2, false, {"party: OK does not close it - CANCEL", "party: GREAT LEAGUE: a new party (the + of the section) for Lapras CP 1489",
             "party: GREAT LEAGUE: the + asks for the name of the new party - AIPlaysAll", "party: GREAT LEAGUE: the new party has its name (OK at (936, 1270))", held});
         check(named.why == "OK does not close it - CANCEL", "the parties: a step of the second league is told as the reason");
@@ -384,6 +412,10 @@ int run_self_check(QString& log){
             "the weekly round goes on: no reason to say that the bot is stuck");
         check(!round_goes_on("scan: the appraisal bars did not come (debug/g_scan_appraise.png)") && !round_goes_on("teams: weekly round for ares - the leagues changed")
             && !round_goes_on("party: tapping the tab PARTY at (1, 2)") && !round_goes_on(""), "a line of the weekly round that is no next Pokemon");
+        check(round_goes_on(u("gift from somebody opened ✔")) && round_goes_on(u("gift sent to somebody else ✔")) && round_goes_on("bag clean-up: discarded 12 Super Potion")
+            && round_goes_on("bag clean-up: discarded 3 Potion (2 fewer than wanted)"), "gifts and the bag go on: no reason to say that the bot is stuck");
+        check(!round_goes_on("gifts: checking friend list") && !round_goes_on(u("gifts: the friend list is there already - no gift sent to somebody"))
+            && !round_goes_on("bag clean-up: done - 0 items discarded") && !round_goes_on("bag clean-up: Razz Berry: 12 - kept"), "a line of the gifts or the bag that did nothing");
     }
     {
         check(bag_result(120, {}).outcome == Outcome::WORKED, "the bag: items discarded is a success");
