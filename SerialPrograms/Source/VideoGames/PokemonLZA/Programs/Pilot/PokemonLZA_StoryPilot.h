@@ -84,6 +84,12 @@ struct PilotStory{
     int mission = 0;
     //  Nothing of that mission is done.
     bool just_begun = false;
+    //  The caller loads the latest save after a failure. That takes two minutes:
+    //  the pilot gives up sooner the first time, before the flights and nights of
+    //  the Z-A Royale that take an hour.
+    bool loads_save = false;
+    //  The caller did, and no mission has completed since.
+    bool loaded = false;
 };
 
 //  What it has done so far.
@@ -221,6 +227,9 @@ private:
     //  Flights to heal without a nurse, in a row.
     size_t m_heals_in_vain = 0;
     size_t m_recoveries = 0;
+    //  Of PilotStory: a load comes before all that takes long.
+    bool m_loads_save;
+    bool m_load_first;
     //  Since the last mission that completed.
     size_t m_losses_here = 0;
     bool m_loss_counted = false;
@@ -276,6 +285,10 @@ private:
     //  Without a marker, to the next place of the plan.
     bool m_without_marker = false;
     size_t m_walks_without_marker = 0;
+    //  Since the last mission that completed.
+    bool m_saw_marker = false;
+    //  The guide went past a part that nothing was found of, and no marker since.
+    bool m_passed_over = false;
 
     struct RoofSearch{
         CityPoint goal;
