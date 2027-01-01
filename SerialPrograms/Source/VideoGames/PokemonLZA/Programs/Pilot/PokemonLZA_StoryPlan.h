@@ -53,6 +53,21 @@ struct PlanRow{
     int of = 0;
 };
 
+//  What the donuts for a portal to Hyperspace have to be.
+struct PlanDonuts{
+    int count = 1;
+    //  At least.
+    int stars = 0;
+    //  The most that the story allows in one donut by then.
+    int berries = 8;
+    //  The recipe of one that the story asks for: "bad-dreams", "omega", "alpha"
+    //  or "delta". Empty: any donut.
+    std::string special;
+    //  Those that the story asks for later: their berries stay in the bag. Not
+    //  from the plan but from StoryGuide::donuts_to_come().
+    std::vector<std::string> keep = {};
+};
+
 //  A place where the story goes on.
 struct PlanPart{
     enum class Kind{
@@ -60,11 +75,14 @@ struct PlanPart{
         POINTS,     //  Battles in the Z-A Royale, until the game shows the mission again.
         CATCH,      //  The Pokemon there is to be caught.
         BEAT,       //  The wild Pokemon there is to be beaten. It does not talk first.
+        DONUTS,     //  Ansha makes some in the hotel there.
+        SURVEY,     //  Tasks in Hyperspace, until the survey has its points.
+        ARENA,      //  A portal is there, and the Pokemon behind it is to be caught.
     };
     int mission = 0;
     std::string name;
     Kind kind = Kind::TALK;
-    //  Only POINTS has none.
+    //  Only POINTS and SURVEY have none.
     std::optional<CityPoint> place;
     //  The game's marker leads there.
     bool marker = true;
@@ -81,12 +99,18 @@ struct PlanPart{
     //  The rows to take in the menus there, one after the other. Fewer than there
     //  are menus: not known.
     std::vector<PlanRow> rows;
+    //  DONUTS: these. SURVEY, ARENA: to get in with.
+    std::optional<PlanDonuts> donuts;
+    //  SURVEY: so many.
+    int points = 0;
     //  What the player has to do when the program does not get past it.
     std::string by_hand;
 };
 
 struct PlanMission{
     int number = 0;
+    //  What the game calls it, such as "Main Mission 12".
+    std::string name;
     std::string title;
     //  The highest level among the opponents; 0 = not known.
     int level = 0;
@@ -101,8 +125,9 @@ public:
     //  Throws ParseException for a file that is not whole.
     explicit StoryPlan(const std::string& json);
 
-    //  The main story, built into the program.
+    //  Built into the program: the main story, and that of the expansion.
     static const StoryPlan& instance();
+    static const StoryPlan& mega_dimension();
 
     //  Mission by mission.
     const std::vector<PlanPart>& parts() const{
@@ -122,6 +147,9 @@ public:
     }
     //  None for a number that the plan does not have.
     const PlanMission* mission(int number) const;
+    //  The missions that `number` waits for halfway, or those that come before
+    //  or after it in any order.
+    std::vector<int> others_of(int number) const;
 
 private:
     void find_order();

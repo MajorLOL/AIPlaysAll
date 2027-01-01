@@ -29,6 +29,8 @@ namespace PokemonLZA{
 struct PilotConsoleOptions{
     //  Battles of the Z-A Royale when the story waits for ticket points.
     bool royale = true;
+    //  For the story of Mega Dimension; see make_portal_hooks().
+    PortalHooks portals = {};
 };
 
 

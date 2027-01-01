@@ -19,6 +19,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/**'
       - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/StoryPlan/**'
       - 'docs/LZA-AUTOSTORY.md'
+      - 'docs/LZA-MEGA-DIMENSION.md'
       - '.github/workflows/lza-storygen.yml'
   pull_request:
     paths:
@@ -28,6 +29,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/**'
       - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/StoryPlan/**'
       - 'docs/LZA-AUTOSTORY.md'
+      - 'docs/LZA-MEGA-DIMENSION.md'
       - '.github/workflows/lza-storygen.yml'
   workflow_dispatch:
 
@@ -79,6 +81,14 @@ jobs:
           if [ -f build/Release/lza_storygen.exe ]; then exe=build/Release/lza_storygen.exe; fi
           "$exe" story --city "$PILOT/CityData/lumiose-city.json" --story "$TOOL/Story" \
               --out "$PILOT/StoryPlan/main-story.json" --guide docs/LZA-AUTOSTORY.md
+
+      - name: The plan of Mega Dimension, and its guide
+        shell: bash
+        run: |
+          exe=build/lza_storygen
+          if [ -f build/Release/lza_storygen.exe ]; then exe=build/Release/lza_storygen.exe; fi
+          "$exe" story --city "$PILOT/CityData/lumiose-city.json" --story "$TOOL/Story" --prefix mega \
+              --out "$PILOT/StoryPlan/mega-dimension.json" --guide docs/LZA-MEGA-DIMENSION.md
 
       - name: All of it is as in the repository
         shell: bash

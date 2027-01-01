@@ -1117,6 +1117,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Tests.cpp`, `Programs/AutoStory/PokemonLZA_AutoStory.cpp`, `Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_Programs_Tests.cpp`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Programs/Pilot/PokemonLZA_CityMap.*`, `PokemonLZA_FollowStory.*`, `PokemonLZA_MenuMemory.*`, `PokemonLZA_MissionWalk.*`, `PokemonLZA_PilotConsole.*`, `PokemonLZA_StoryPilot.*`
 - M `SerialPrograms/CMakeLists.txt` (the two data files), `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Auto Story: Mega Dimension of Legends: Z-A (experimental, 1 January 2027)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MegaDimension.*`, `PokemonLZA_PortalConsole.*`, `PokemonLZA_SurveyTrip.*`, `PokemonLZA_StoryPilotPortals.cpp`, `PokemonLZA_PilotLumiosePortals.cpp`, `PokemonLZA_HyperspaceSurvey.*`, `PokemonLZA_HyperspaceSurvey_Tests.*`, `PokemonLZA_HyperspaceConsole.*`, `StoryPlan/mega-dimension.json`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_DonutMaking.*`, `PokemonLZA_DonutMaking_Tests.*`, `Inference/PokemonLZA_SurveyReader.*`, `PokemonLZA_SurveyReader_Tests.*`, `Inference/Map/PokemonLZA_DistortionReader.*`, `PokemonLZA_DistortionReader_Tests.*`, `docs/LZA-MEGA-DIMENSION.md`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_DonutMaker.*` (upstream's: its steps in the hotel are in `PokemonLZA_DonutMaking` now), `PokemonLZA_DonutBerrySession.cpp` (upstream's: it stops looking for a berry after 60 pages; a list shorter than a page kept it going for ever), `PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, the files of *Follow the Story* in `Programs/Pilot/`
+- M `SerialPrograms/Tools/LZAStoryGen/`, `.github/workflows/lza-storygen.yml`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`

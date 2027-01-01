@@ -62,6 +62,7 @@
 #include "InferenceTraining/PokemonLZA_GenerateLocationNameOCR.h"
 #include "Programs/AutoStory/PokemonLZA_AutoStory.h"
 #include "Programs/Pilot/PokemonLZA_FollowStory.h"
+#include "Programs/Pilot/PokemonLZA_MegaDimension.h"
 #include "Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h"
 #include "Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.h"
 
@@ -92,6 +93,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Story ----");
     ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
     ret.emplace_back(make_SingleSwitchProgram<FollowStory>());
+    ret.emplace_back(make_SingleSwitchProgram<MegaDimension>());
     ret.emplace_back(make_SingleSwitchProgram<ClaimMysteryGift>());
     ret.emplace_back(make_SingleSwitchProgram<ClaimVivillonProfiles>());
 

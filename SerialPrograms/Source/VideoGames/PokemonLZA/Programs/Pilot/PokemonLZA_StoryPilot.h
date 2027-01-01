@@ -25,6 +25,7 @@
 #include "PokemonLZA_MissionWalk.h"
 #include "PokemonLZA_RoomWalk.h"
 #include "PokemonLZA_StoryGuide.h"
+#include "PokemonLZA_SurveyTrip.h"
 #include "PokemonLZA_WayWalk.h"
 
 namespace PokemonAutomation{
@@ -73,6 +74,8 @@ struct PilotHooks{
     std::function<CatchEnd(bool wild)> catch_pokemon = nullptr;
     //  Of the ways that are no streets.
     WayHooks ways = {};
+    //  Of the donuts and the portals of Mega Dimension.
+    PortalHooks portals = {};
 };
 
 //  What it knows of the game before it starts. Without, it only has the marker.
@@ -90,6 +93,8 @@ struct PilotStory{
     bool loads_save = false;
     //  The caller did, and no mission has completed since.
     bool loaded = false;
+    //  StoryPlan::others_of() the mission are done.
+    bool others_done = false;
 };
 
 //  What it has done so far.
@@ -103,7 +108,10 @@ struct PilotProgress{
     size_t heals = 0;
     size_t recoveries = 0;
     size_t royale_battles = 0;
+    size_t visits = 0;      //  To Hyperspace.
     int main_mission = 0;   //  The one the story is at; 0 = not known.
+    //  As in PilotStory.
+    bool others_done = false;
 };
 
 
@@ -123,6 +131,9 @@ public:
         return m_progress;
     }
     //  0 when it is not known.
+    bool others_done() const{
+        return m_guide && m_guide->others_done();
+    }
     int main_mission() const{
         return m_guide ? m_guide->mission_number() : 0;
     }
@@ -135,6 +146,7 @@ private:
         MENU,
         CARD,
         TEXT,
+        HYPERSPACE,
         FREE,
         OTHER,
     };
@@ -159,6 +171,28 @@ private:
     //  To a part of the plan, the way that the plan has for it.
     std::optional<Pokemon::StoryFailure> go_to_part(PlzaBackend& backend, const PlanPart& part);
     std::optional<Pokemon::StoryFailure> part_failed(PlzaBackend& backend, const PlanPart& part, Pokemon::StoryFailure failure);
+    //  Of Mega Dimension: the donuts of a part, the way to an arena, a survey,
+    //  and what there is to do behind a portal.
+    AnshaEnd make_donuts(PlzaBackend& backend, const PlanPart& part);
+    //  Those of `part`, and what the story needs after it.
+    PlanDonuts donuts_of(const PlanPart& part) const;
+    std::optional<Pokemon::StoryFailure> bring_donuts(PlzaBackend& backend, const PlanPart& part);
+    //  Before the way to the portal. True when that took its time.
+    bool prepare_for_arena(PlzaBackend& backend, const PlanPart& part);
+    std::optional<Pokemon::StoryFailure> survey(PlzaBackend& backend, const ScreenObservation& look, const PlanPart& part);
+    std::optional<Pokemon::StoryFailure> in_hyperspace(PlzaBackend& backend);
+    std::optional<Pokemon::StoryFailure> in_arena(PlzaBackend& backend, const PlanPart& part);
+    struct ArenaTries;
+    ArenaTries& tries_at(const PlanPart& part);
+    //  The marker shows that the story is past the survey `part` already.
+    bool past_survey(const std::optional<MinimapView>& view, const PlanPart& part);
+    //  On to the next part, when nothing shows that the story still wants this one.
+    std::optional<Pokemon::StoryFailure> story_is_past(PlzaBackend& backend, const PlanPart& part);
+    //  A part with a portal that leads to Hyperspace.
+    static bool has_portal(const PlanPart& part){
+        return part.kind == PlanPart::Kind::SURVEY || part.kind == PlanPart::Kind::ARENA;
+    }
+
     //  Through a room that the minimap does not show.
     std::optional<Pokemon::StoryFailure> walk_inside(PlzaBackend& backend);
     //  The mission is on a building, and the plan has no way to it: up a ladder
@@ -173,6 +207,8 @@ private:
     bool to_catch() const;
     //  Something happened at m_part. One to catch is only done when it is caught.
     void part_happened();
+    //  Where the plan has it, or for a portal where the marker stands.
+    CityPoint place_of(const PlanPart& part) const;
     //  With what the player has to know to do it themselves.
     Pokemon::StoryFailure explained(Pokemon::StoryFailure failure) const;
     //  The player is at m_part, or was there last.
@@ -203,6 +239,7 @@ private:
     MissionWalk m_walk;
     WayWalk m_ways;
     RoomWalk m_room;
+    SurveyTrip m_trip;
     MenuMemory m_menus;
 
     Pokemon::FlickerFilter m_battle;
@@ -280,10 +317,61 @@ private:
     //  with it ended that way: the story goes on once it is really caught.
     const PlanPart* m_ball_at = nullptr;
     size_t m_balls_at_it = 0;
+    //  A was taken at what may be a portal: what follows may be Hoopa's list of
+    //  donuts, and that screen does not read. It gets so many A's more.
+    size_t m_portal_presses = 0;
+    //  Three donuts a talk, when the list stays open after one that is not good
+    //  enough. Each takes an A, a yes, and one more.
+    static constexpr size_t PRESSES_PER_DONUT = 3;
+    static constexpr size_t PRESSES_AT_PORTAL = 3 * PRESSES_PER_DONUT;
+    //  Talks that showed the list since a portal last opened: the next one
+    //  begins so far down. New donuts may stand at the top again.
+    size_t m_lists_in_vain = 0;
+    //  A special donut that was made and is not used yet.
+    std::string m_special_in_bag;
+    //  Where the marker showed that the portal of m_part is.
+    std::optional<CityPoint> m_portal_place;
+    //  The game wanted so many points in the last visits, and not those of the
+    //  survey that the plan is at.
+    std::optional<int> m_other_survey;
+    //  The part that the last donuts were made for.
+    const PlanPart* m_donuts_for = nullptr;
+    //  The donuts of this part are made, or Ansha does not offer them: when the
+    //  marker still is at the hotel, it wants a talk.
+    const PlanPart* m_talk_at_hotel = nullptr;
+    size_t m_donut_failures = 0;
+    //  Points of the survey, as last read, and visits since that brought none.
+    std::optional<int> m_survey_points;
+    size_t m_visits_here = 0;
+    size_t m_visits_in_vain = 0;
+    //  The bar of the survey was not full at the end of the last visit.
+    bool m_survey_goes_on = false;
+    //  Before any visit the marker stood at this later part, and the story came
+    //  back from there.
+    const PlanPart* m_past_survey_at = nullptr;
+    struct ArenaTries{
+        const PlanPart* part = nullptr;
+        size_t lost = 0;
+        size_t nobody = 0;      //  Of those: so often nobody was there.
+        //  Battles that ended with a ball. The game can lead there again.
+        size_t caught = 0;
+        //  The last try to get a donut for it failed for want of berries.
+        bool donut_missing = false;
+    };
+    //  At the arena that the player was at last.
+    ArenaTries m_arena;
+    //  The portal of the arena stayed closed, so often since the player was in.
+    size_t m_arena_closed = 0;
+
     //  What it could not do and went on without, in this mission.
     std::string m_left_out;
+    //  The game said that the last mission of the story is complete.
+    bool m_all_complete = false;
     //  Without a marker, to the next place of the plan.
     bool m_without_marker = false;
+    //  Nothing was at the place of the part before, without a marker: the story
+    //  may be over. Until something shows that it is not.
+    bool m_maybe_past = false;
     size_t m_walks_without_marker = 0;
     //  Since the last mission that completed.
     bool m_saw_marker = false;

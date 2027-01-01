@@ -194,8 +194,10 @@ bool BerrySession::run_move_iteration(
 
 
 std::string BerrySession::move_to_ingredient(const std::string& berry, bool move_topdown) const{
+    //  The cursor never gets to the last row of a list that is shorter than a page.
+    constexpr size_t MOST_PAGES = 60;
     size_t not_found_count = 0;
-    while (true){
+    for (size_t pages = 0; pages < MOST_PAGES; pages++){
         m_context.wait_for_all_requests();
         PageIngredients page = read_current_page();
         std::string found_ingredient;
@@ -225,6 +227,7 @@ std::string BerrySession::move_to_ingredient(const std::string& berry, bool move
         m_context.wait_for_all_requests();
         m_context.wait_for(std::chrono::milliseconds(100));
     }
+    m_stream.log_error("Berry not found in so many pages.");
     return "";
 }
 

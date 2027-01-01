@@ -119,7 +119,7 @@ int read_and_write_story(const Options& options, bool write){
     if (write && mistakes.lines().empty()){
         plan = plan_text(missions, prefix);
         try{
-            chapters = with_chapters(FRLGStoryGen::read_file(guide), missions, prefix);
+            chapters = with_chapters(FRLGStoryGen::read_file(guide), missions);
         }catch (const std::exception& e){
             mistakes.add(guide, 0, "", e.what());
         }

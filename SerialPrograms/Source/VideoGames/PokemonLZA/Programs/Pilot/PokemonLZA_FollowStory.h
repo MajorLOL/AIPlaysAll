@@ -31,12 +31,17 @@ namespace PokemonLZA{
 
 //  How to follow the story, and who is told what happens.
 struct FollowStoryRun{
+    //  The story of the expansion instead of the main story. Its missions have
+    //  the numbers of StoryPlan::mega_dimension().
+    bool mega_dimension = false;
     //  Battles in the Z-A Royale when the minimap shows no mission.
     bool royale = true;
     //  Loads of the save without a mission completed in between.
     size_t reloads = 1;
-    //  The main mission that the story is at; 0 = the mission's marker tells.
+    //  The mission that the story is at; 0 = the mission's marker tells.
     int mission = 0;
+    //  As in PilotStory.
+    bool others_done = false;
     EventNotificationOption& recoverable;
     //  What was done since the last call.
     std::function<void(const PilotProgress& more)> on_progress;
@@ -45,8 +50,18 @@ struct FollowStoryRun{
     std::function<void()> on_stop;
 };
 
-//  Plays the story on from the overworld, after Main Mission 3. Returns what to
-//  tell when the mission list has no main mission left; throws when it has to stop.
+//  The names of the programs, as they stand in the list.
+constexpr const char* FOLLOW_THE_STORY = "Follow the Story";
+constexpr const char* MEGA_DIMENSION_STORY = "Auto Story: Mega Dimension";
+
+//  From the HOME menu into the game, as the last run left it. `program`: its name.
+void enter_game_from_home(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, StoryEnv& story, PlzaBackend& backend,
+    const std::string& program
+);
+
+//  Plays the story on from the overworld, the main one after Main Mission 3.
+//  Returns what to tell when no mission of it is left; throws when it has to stop.
 std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, PlzaBackend& backend, const FollowStoryRun& run);
 
 

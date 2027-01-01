@@ -47,10 +47,7 @@ private:
         const std::vector<uint16_t>& kept_counts,
         uint16_t total_kept
     );
-    void animation_to_donut(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     void add_berries_and_make_donut(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
-    void open_berry_menu_from_ansha(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
-    void move_to_ansha(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     void save_donut(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     bool donut_iteration(
         SingleSwitchProgramEnvironment& env,

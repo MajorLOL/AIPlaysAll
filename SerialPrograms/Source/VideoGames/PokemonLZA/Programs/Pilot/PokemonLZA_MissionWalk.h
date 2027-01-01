@@ -62,6 +62,10 @@ public:
     bool known() const{
         return m_expected && m_sightings.size() >= 4;
     }
+    //  The guess is where looks from some places cross: some 20 metres off.
+    bool crossed() const{
+        return m_crossed;
+    }
 
 private:
     struct Sighting{
@@ -69,11 +73,12 @@ private:
         double degrees;
     };
 
-    CityPoint guess(const CityPoint& player, double degrees) const;
+    void guess(const CityPoint& player, double degrees);
 
     std::optional<CityPoint> m_place;
     bool m_exact = false;
     bool m_expected = false;
+    bool m_crossed = false;
     std::vector<Sighting> m_sightings;
     size_t m_strange_looks = 0;
 };
@@ -119,8 +124,19 @@ public:
 
     //  Through the streets to `place` in the city, whatever the minimap shows as
     //  the mission. With `talk` it goes on until an A prompt there was taken.
-    //  Fails as walk(), or as "place_unknown".
-    WalkOutcome walk_to(PlzaBackend& backend, const CityPoint& place, bool talk);
+    //  Fails as walk(), or as "place_unknown". Where it goes no further, an A
+    //  prompt within `reach` metres is taken for the one there as well.
+    WalkOutcome walk_to(PlzaBackend& backend, const CityPoint& place, bool talk, double reach = 0);
+
+    //  What the minimap showed as the mission on the way to other places.
+    const MissionGoal& seen() const{
+        return m_seen;
+    }
+    void see_mission(const CityPoint& player, const std::optional<MinimapMission>& mission);
+    void forget_seen(){
+        m_seen.clear();
+        m_looks_without = 0;
+    }
 
     //  Without a step: the minimap still shows the mission at `place`. True as
     //  well when something came in between, so that it could not look.
@@ -176,7 +192,7 @@ private:
         std::optional<MinimapView> view;
     };
 
-    WalkOutcome go(PlzaBackend& backend, const CityPoint* errand, bool talk);
+    WalkOutcome go(PlzaBackend& backend, const CityPoint* errand, bool talk, double reach);
     WalkOutcome roam(PlzaBackend& backend, MinimapGround ground, Milliseconds limit, bool until_in_city);
 
     void start_walk();
@@ -220,6 +236,8 @@ private:
     const LumioseMap* m_city;
     CityMap m_map;
     MissionGoal m_goal;
+    MissionGoal m_seen;
+    size_t m_looks_without = 0;
     std::vector<CityPoint> m_expected;
     std::function<bool(const CityPoint& place, bool sure)> m_known_way;
     //  Of walk_to().

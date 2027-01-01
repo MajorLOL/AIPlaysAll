@@ -26,6 +26,7 @@
 #include "PokemonLZA_FollowStory.h"
 #include "PokemonLZA_LumioseMap.h"
 #include "PokemonLZA_PilotConsole.h"
+#include "PokemonLZA_PortalConsole.h"
 #include "PokemonLZA_StoryPilot.h"
 #include "PokemonLZA_StoryPlan.h"
 
@@ -131,9 +132,14 @@ FollowStory::FollowStory()
 
 namespace{
 
-const std::string NO_MISSION_LEFT =
-    "Follow the Story: the mission list has no main mission left to guide to. "
-    "Either the story is done, or it waits for something else, such as side missions.";
+std::string no_mission_left(const StoryFailure& end, const std::string& program){
+    if (end.code == "story_done"){
+        return program + ": the last mission of the story is done.";
+    }
+    return std::format(
+        "{}: {}. Either the story is done, or it waits for something else, such as side missions.", program, end.detail
+    );
+}
 
 PilotProgress done_since(const PilotProgress& before, const PilotProgress& now){
     return {
@@ -146,45 +152,65 @@ PilotProgress done_since(const PilotProgress& before, const PilotProgress& now){
         .heals = now.heals - before.heals,
         .recoveries = now.recoveries - before.recoveries,
         .royale_battles = now.royale_battles - before.royale_battles,
+        .visits = now.visits - before.visits,
         .main_mission = now.main_mission,
+        .others_done = now.others_done,
     };
 }
 
 //  What the player can do about it.
-std::string advice(const StoryFailure& failure){
+std::string advice(const StoryFailure& failure, const std::string& program){
     const std::string_view code = failure.code;
+    const std::string after_it = std::format("start {} after it.", program);
+    const std::string or_yourself = std::format("Then start {} again, or catch this Pokemon yourself first.", program);
     if (code == "nothing_at_mission" || code == "no_way_to_mission" || code == "walk_too_long"){
-        return "Go to the mission yourself, which may be up on a roof or down some stairs, and start Follow the Story after it.";
+        return "Go to the mission yourself, which may be up on a roof or down some stairs, and " + after_it;
     }
     if (code == "way_blocked" || code == "fell_off" || code == "ladder_not_found"){
-        return "Go up and over the roofs yourself and start Follow the Story after it.";
+        return "Go up and over the roofs yourself and " + after_it;
     }
     if (code == "lift_not_working"){
-        return "Have the Holovator repaired or go up another way, and start Follow the Story after it.";
+        return "Have the Holovator repaired or go up another way, and " + after_it;
     }
     if (code == "not_caught"){
-        return "See whether there are Poke Balls in the bag. Then start Follow the Story again, or catch this Pokemon yourself first.";
+        return "See whether there are Poke Balls in the bag. " + or_yourself;
     }
     if (code == "battle_not_begun"){
-        return "See whether there is a free place in the Boxes. Then start Follow the Story again, or catch this Pokemon yourself first.";
+        return "See whether there is a free place in the Boxes. " + or_yourself;
     }
     if (code == "lost_inside"){
-        return "Do this part inside the building yourself and start Follow the Story after it.";
+        return "Do this part inside the building yourself and " + after_it;
     }
     if (code == "no_mission_marker"){
-        return "Look in the mission list what the story waits for, do that and start Follow the Story after it.";
+        return "Look in the mission list what the story waits for, do that and " + after_it;
+    }
+    if (code == "no_donut"){
+        return "Get more berries. Those from the stalls make donuts of two stars at most. Stronger ones and those of the last "
+            "missions take Hyper Berries from Hyperspace: most come from the blue Couriers in the red battle zones. Then start " +
+            program + " again.";
+    }
+    if (code == "no_distortion"){
+        return "Go into a distortion yourself, which may be up on a roof, and " + after_it;
+    }
+    if (code == "survey_in_vain"){
+        return "See whether the party can beat the Pokemon of Hyperspace and the bag has Poke Balls, and start " + program + " again.";
     }
     if (code == GAME_NOT_RUNNING){
-        return "Go back into the game and start Follow the Story.";
+        return std::format("Go back into the game and start {}.", program);
     }
     if (code == "battle_too_long" || code == "battle_lost"){
-        return "Win this battle yourself and start Follow the Story after it.";
+        return "Win this battle yourself and " + after_it;
     }
-    return "Do this part yourself and start Follow the Story after it.";
+    return "Do this part yourself and " + after_it;
 }
 
-//  From the HOME menu into the game, as the last run left it.
-void enter_game_from_home(SingleSwitchProgramEnvironment& env, ProControllerContext& context, StoryEnv& story, PlzaBackend& backend){
+} // namespace
+
+
+void enter_game_from_home(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, StoryEnv& story, PlzaBackend& backend,
+    const std::string& program
+){
     const auto cursor_is_on_plza = [&]{
         context.wait_for_all_requests();
         const VideoSnapshot frame = env.console.video().snapshot();
@@ -225,28 +251,32 @@ void enter_game_from_home(SingleSwitchProgramEnvironment& env, ProControllerCont
             "Open Pokemon Legends: Z-A first, or put the cursor of the HOME menu on it, and start the program again."
         );
     }
-    env.console.log("Follow the Story: the game is not running. Starting it from its latest save.");
+    env.console.log(program + ": the game is not running. Starting it from its latest save.");
     if (const std::optional<StoryFailure> failure = reload_latest_save(story)){
         throw UserSetupError(env.console, std::format("Start Pokemon Legends: Z-A yourself and then the program again: {}.", *failure));
     }
 }
 
-} // namespace
-
 
 std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, PlzaBackend& backend, const FollowStoryRun& run){
+    const std::string program = run.mega_dimension ? MEGA_DIMENSION_STORY : FOLLOW_THE_STORY;
     size_t reloads_in_vain = 0;
     //  A save from before the end of a mission brings that mission again after
     //  each load: so often in a row with one mission at most in between.
     constexpr size_t MORE_CLOSE_RELOADS = 3;
     size_t close_reloads = 0;
     PilotStory plan{
-        .city = &LumioseMap::instance(), .plan = &StoryPlan::instance(),
+        .city = &LumioseMap::instance(),
+        .plan = run.mega_dimension ? &StoryPlan::mega_dimension() : &StoryPlan::instance(),
         .mission = run.mission,
         .loads_save = run.reloads > 0,
+        .others_done = run.others_done,
     };
     while (true){
-        PilotConsole console(story, backend, PilotConsoleOptions{.royale = run.royale});
+        PilotConsole console(story, backend, PilotConsoleOptions{
+            .royale = run.royale,
+            .portals = run.mega_dimension ? make_portal_hooks(story, backend) : PortalHooks{},
+        });
         StoryPilot pilot(console.hooks(), plan);
         PilotProgress told;
         pilot.on_progress([&](const PilotProgress& now){
@@ -259,11 +289,12 @@ std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, P
         });
 
         const StoryFailure failure = pilot.play(backend);
-        if (failure.code == "no_mission_left"){
-            env.console.log(NO_MISSION_LEFT, COLOR_BLUE);
-            return NO_MISSION_LEFT;
+        if (failure.code == "story_done" || failure.code == "no_mission_left"){
+            const std::string done = no_mission_left(failure, program);
+            env.console.log(done, COLOR_BLUE);
+            return done;
         }
-        env.console.log(std::format("Follow the Story: {}", failure), COLOR_RED);
+        env.console.log(std::format("{}: {}", program, failure), COLOR_RED);
 
         close_reloads = told.missions <= 1 ? close_reloads : 0;
         if (!failure.repeats && reloads_in_vain < run.reloads && close_reloads < run.reloads + MORE_CLOSE_RELOADS){
@@ -282,9 +313,10 @@ std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, P
             if (!not_loaded){
                 plan.mission = pilot.main_mission();
                 plan.loaded = true;
+                plan.others_done = pilot.others_done();
                 continue;
             }
-            env.console.log(std::format("Follow the Story: {}", *not_loaded), COLOR_RED);
+            env.console.log(std::format("{}: {}", program, *not_loaded), COLOR_RED);
         }
 
         run.on_stop();
@@ -295,7 +327,7 @@ std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, P
         }
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("Follow the Story stopped: {}. {}", failure, advice(failure)),
+            std::format("{} stopped: {}. {}", program, failure, advice(failure, program)),
             env.console, frame.frame
         );
     }
@@ -315,7 +347,7 @@ void FollowStory::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     PlzaConsoleBackend backend(story);
     require_player(env.console, context, BUTTON_L);
     if (backend.observe().events.has(ScreenEvent::SWITCH_HOME_MENU)){
-        enter_game_from_home(env, context, story, backend);
+        enter_game_from_home(env, context, story, backend, FOLLOW_THE_STORY);
     }
 
     const std::string done = follow_story(env, story, backend, FollowStoryRun{

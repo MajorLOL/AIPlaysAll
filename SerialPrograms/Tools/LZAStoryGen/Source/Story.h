@@ -44,8 +44,19 @@ struct Row{
     int of = 0;
 };
 
+//  What the donuts for a portal have to be.
+struct Donuts{
+    int count = 0;
+    //  At least.
+    int stars = 0;
+    //  The most that the story allows in one donut by then.
+    int berries = 0;
+    //  The recipe of one that the story asks for.
+    std::string special;
+};
+
 struct Part{
-    enum class Kind{ TALK, POINTS, CATCH, BEAT };
+    enum class Kind{ TALK, POINTS, CATCH, BEAT, DONUTS, SURVEY, ARENA };
 
     std::string name;
     std::optional<Place> at;
@@ -57,6 +68,10 @@ struct Part{
     std::vector<int> after;
     std::vector<Way> ways;
     std::vector<Row> rows;
+    //  DONUTS, SURVEY, ARENA.
+    std::optional<Donuts> donuts;
+    //  SURVEY.
+    int points = 0;
     std::string by_hand;
     std::string guide;
     bool not_sure = false;
@@ -66,6 +81,9 @@ struct Mission{
     //  The file that it was read from.
     std::string file;
     int number = 0;
+    //  What the game calls it; "Main Mission" and its number when the file does
+    //  not tell.
+    std::string name;
     std::string title;
     int level = 0;
     std::vector<std::string> before;
@@ -99,12 +117,12 @@ void check_order(const std::vector<Mission>& missions, Mistakes& mistakes);
 //  the streets.
 std::vector<std::string> check_ways(std::vector<Mission>& missions, const City& city, Mistakes& mistakes);
 
-//  What the program reads.
+//  What the program reads. `prefix`: of the files that it comes from.
 std::string plan_text(const std::vector<Mission>& missions, const std::string& prefix);
 
 //  `guide` with the chapters between its two marks written again. Throws when
 //  the marks are not there.
-std::string with_chapters(const std::string& guide, const std::vector<Mission>& missions, const std::string& prefix);
+std::string with_chapters(const std::string& guide, const std::vector<Mission>& missions);
 
 
 

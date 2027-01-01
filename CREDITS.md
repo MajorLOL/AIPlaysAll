@@ -170,6 +170,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [Pocket Monsters.net](https://pocketmonsters.net) and the [Vivillon guide of Pokémon GO Hub](https://pokemongohub.net/post/guide/vivillon-guide/) | Which countries and regions gave which pattern of Vivillon on the Nintendo 3DS, which Pokémon GO follows, and how many postcards a Scatterbug takes |
 | [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events and the [line-ups of Team GO Rocket](https://leekduck.com/rocket-lineups), read while the program runs |
 | [Pokémon GO Hub](https://pokemongohub.net/post/guide/team-go-rocket-battle-guide), the [Pokémon GO Wiki](https://pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts) and [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Team_GO_Rocket) | What each Grunt, leader and Giovanni of Team GO Rocket says, and how their battles work |
+| [Serebii.net](https://www.serebii.net/legendsz-a/anshasdonuts.shtml), [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Hyperspace_Mission), [Poképédia](https://www.pokepedia.fr/Dimension_sauvage) and [Pokémon Trash](https://www.pokemontrash.com/legendes-pokemon-z-a/) | Legends: Z-A Mega Dimension: what the berries do in a donut and how many stars that gives, the order of the missions, where they lead, and what the tasks of Hyperspace are worth (no text taken) |
 
 Projects that were read for ideas, without taking code, are in [OTHERS.md](SerialPrograms/Source/AIPlaysAll/OTHERS.md).
 
