@@ -423,6 +423,7 @@ public:
                     ClaudePlays::thumb_difference(top, thumb_of(now.top)) > 0.30 ||
                     ClaudePlays::thumb_difference(bottom, thumb_of(now.bottom)) > 0.30;
             };
+            m_3ds.before_reset();
             m_3ds.keep(combo, 600);
             m_3ds.release();
             const int64_t released = m_3ds.now_ms();

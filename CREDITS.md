@@ -155,6 +155,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [switch-bcon](https://github.com/Moi-poke/Switch-bcon) by Moi-poke and [switch2-wake-up](https://github.com/tv/switch2-wake-up) by tv | That a second board can wake a sleeping Switch 2, and which message does it (no code taken) |
 | [InputRedirectionClient-Qt](https://github.com/TuxSH/InputRedirectionClient-Qt), Snickerstream and Chokistream | How a program on the computer talks to Luma3DS and NTR-HR on a Nintendo 3DS (no code taken) |
+| The wikis of [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod/wiki) by ChainSwordCS and [Chokistream](https://github.com/Eiim/Chokistream/wiki) by Eiim and ChainSwordCS, with their source | How HzMod and ChirunoMod send the screens of a Nintendo 3DS over the network (no code taken) |
 | [Billo's guides](https://billo-guides.github.io/retail/swsh/overworld) | The steps of the overworld RNG of Sword and Shield on a Switch without changes |
 | [owoow](https://github.com/LegoFigure11/owoow) by LegoFigure11 and contributors (GPL-3.0) | In which order Sword and Shield draw their random numbers for a Pokémon in the overworld, and numbers to compare the calculation with; its code was not copied |
 | [pla-reverse-gui](https://github.com/Lincoln-LM/pla-reverse-gui) by Lincoln-LM (GPL-3.0), its wiki "Usage Guide" | Legends: Arceus: how the seed of a spawn spot follows from two Pokémon that came from it, and which of their details are needed; its code was not copied |
@@ -229,6 +230,7 @@ And projects that you install yourself, each only for the console or the way of 
 | [chiaki-ng](https://github.com/streetpea/chiaki-ng) by streetpea | Remote Play of the PS4 and PS5 | AGPL 3.0 |
 | [vita-agent-bridge](https://github.com/hotdog-face/vita-agent-bridge) by Mitchell Vizensky | The PlayStation Vita | MIT |
 | [Luma3DS](https://github.com/LumaTeam/Luma3DS) and [NTR-HR](https://github.com/xzn/ntr-hr) by xzn | The Nintendo 3DS: the buttons and the picture | GPL 3.0; GPL 2.0 |
+| [ChirunoMod](https://github.com/ChainSwordCS/ChirunoMod) by ChainSwordCS, after HzMod by Sono | The picture of a 3DS or 2DS that is not a New one | GPL 3.0 |
 | [cc3dsfs](https://github.com/Lorenzooone/cc3dsfs) by Lorenzooone | The picture of a 3DS or DS with a capture board built in: AIPlaysAll takes it from its window | MIT |
 | [sys-botbase 3](https://github.com/PokemonAutomation/sys-botbase-cpp) by Pokémon Automation, after [sys-botbase](https://github.com/olliz0r/sys-botbase) by olliz0r | A modded Nintendo Switch | GPL 3.0 |
 

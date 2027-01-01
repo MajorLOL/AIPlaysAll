@@ -2362,6 +2362,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
     Source/AIPlaysAll/AIPlaysAll_3DS.h
+    Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSHzMod.h
     Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
     Source/AIPlaysAll/AIPlaysAll_3DSMemory.cpp

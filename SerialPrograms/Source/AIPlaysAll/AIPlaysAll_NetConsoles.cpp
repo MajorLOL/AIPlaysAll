@@ -5,6 +5,7 @@
  *
  */
 
+#include <chrono>
 #include <string>
 #include <thread>
 #include <QByteArray>
@@ -16,10 +17,13 @@
 #include <QTcpSocket>
 #include <algorithm>
 #include <initializer_list>
+#include <memory>
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "AIPlaysAll_3DS.h"
+#include "AIPlaysAll_3DSHzMod.h"
+#include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Setup.h"
@@ -138,37 +142,70 @@ bool check_vita(const QString& host, const QString& token, QString& message){
     return true;
 }
 
+//  HzMod or ChirunoMod, on the same port: which one it is shows in its pictures.
+bool check_hzmod(const QString& host, QString& message){
+    const std::unique_ptr<ThreeDS::Stream> stream = ThreeDS::make_wifi_stream(host, 50, true);
+    stream->start();
+    QElapsedTimer timer;
+    timer.start();
+    bool came = false;
+    while (!came && timer.elapsed() < 15000){
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        //  (Until it is known whether the lower screen comes too.)
+        came = stream->top_only() || !stream->latest().bottom.isNull();
+    }
+    const bool top_only = stream->top_only();
+    stream->stop();
+    if (!came){
+        message = tr_ui("A program for the picture answers on the 3DS at %1, but no picture came.").arg(host) + lines({
+            "Close other 3DS viewers: the 3DS sends its picture to one program only.",
+            "Start the program for the picture again (step 3), and keep the 3DS awake.",
+        });
+        return false;
+    }
+    message = top_only
+        ? tr_ui("HzMod answers on the 3DS, but it sends only the top screen. The shiny hunts need both: start ChirunoMod instead (step 3).")
+        : tr_ui("ChirunoMod answers on the 3DS, and its pictures come in. The program Connect the 3DS checks the buttons.");
+    return true;
+}
+
 bool check_3ds(const QString& host, QString& message){
     QHostAddress address;
     if (!address.setAddress(host)){
         message = tr_ui("Type the address as numbers, like 192.168.1.70: the 3DS has no name on the network.");
         return false;
     }
+    const auto answers = [&](int port){
+        QTcpSocket socket;
+        socket.connectToHost(address, (quint16)port);
+        if (!socket.waitForConnected(WAIT_MS)){
+            return false;
+        }
+        socket.disconnectFromHost();
+        return true;
+    };
     //  NTR-HR takes its commands on this port; only connecting starts no
     //  stream. InputRedirection is UDP and answers nothing, so it cannot be
     //  asked here.
-    QTcpSocket socket;
-    socket.connectToHost(address, (quint16)ThreeDS::NTR_PORT);
-    if (!socket.waitForConnected(WAIT_MS)){
-        //  The RNG programs of Ultra Sun and Ultra Moon need only Luma3DS itself.
-        QTcpSocket debugger;
-        debugger.connectToHost(address, (quint16)ThreeDS::DEBUGGER_PORT);
-        if (debugger.waitForConnected(WAIT_MS)){
-            debugger.disconnectFromHost();
-            message = tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need NTR-HR too, and that does not answer.");
-            return true;
-        }
-        message = tr_ui("No answer from NTR-HR on the 3DS at %1.").arg(host) + lines({
-            "Start NTR-HR with BootNTR Selector (step 3): after a restart of the 3DS it is off.",
-            "Check the address: it is at the top right of the Rosalina menu while InputRedirection is on.",
-            "Only for Shiny RNG and Trainer ID RNG? Those need no NTR-HR: go on, the address is kept.",
-            "Keep the 3DS awake, with its Wi-Fi on, near the router.",
-        });
-        return false;
+    if (answers(ThreeDS::NTR_PORT)){
+        message = tr_ui("NTR-HR answers on the 3DS. The program Connect the 3DS checks the buttons and the pictures.");
+        return true;
     }
-    socket.disconnectFromHost();
-    message = tr_ui("NTR-HR answers on the 3DS. The program Connect the 3DS checks the buttons and the pictures.");
-    return true;
+    if (answers(ThreeDS::HZMOD_PORT)){
+        return check_hzmod(host, message);
+    }
+    //  The RNG programs of Ultra Sun and Ultra Moon need only Luma3DS itself.
+    if (answers(ThreeDS::DEBUGGER_PORT)){
+        message = tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need the picture too, and no program for it answers (step 3).");
+        return true;
+    }
+    message = tr_ui("No answer from the 3DS at %1.").arg(host) + lines({
+        "Start the program for the picture (step 3): after a restart of the 3DS it is off.",
+        "Check the address: it is at the top right of the Rosalina menu while InputRedirection is on.",
+        "Only for Shiny RNG and Trainer ID RNG? Those need no picture: go on, the address is kept.",
+        "Keep the 3DS awake, with its Wi-Fi on, near the router.",
+    });
+    return false;
 }
 
 bool check_sysbot(const QString& text, QString& message){
@@ -397,8 +434,20 @@ int net_consoles_self_test(QStringList& report){
         QTcpServer debugger;
         if (debugger.listen(QHostAddress::LocalHost, (quint16)ThreeDS::DEBUGGER_PORT)){
             check(
-                check_net_console("3ds", "127.0.0.1", "", message) && message.startsWith(tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need NTR-HR too, and that does not answer.")),
-                "a 3DS without NTR-HR, with the debugger of Luma3DS on (" + message + ")"
+                check_net_console("3ds", "127.0.0.1", "", message) && message == tr_ui("Luma3DS answers: enough for Shiny RNG and Trainer ID RNG. The other programs need the picture too, and no program for it answers (step 3)."),
+                "a 3DS without a program for the picture, with the debugger of Luma3DS on (" + message + ")"
+            );
+        }
+    }
+    for (ThreeDS::HzKind kind : {ThreeDS::HzKind::HZMOD, ThreeDS::HzKind::CHIRUNOMOD}){
+        const ThreeDS::MadeUpHzMod console(kind);
+        if (console.listening()){
+            const bool hzmod = kind == ThreeDS::HzKind::HZMOD;
+            //  (Asked first: the line below has its message. Only the one of HzMod names it, in every language.)
+            const bool answers = check_net_console("3ds", "127.0.0.1", "", message);
+            check(
+                answers && message.contains("ChirunoMod") && message.contains("HzMod") == hzmod,
+                "an older 3DS with " + QString(hzmod ? "HzMod" : "ChirunoMod") + " (" + message + ")"
             );
         }
     }
