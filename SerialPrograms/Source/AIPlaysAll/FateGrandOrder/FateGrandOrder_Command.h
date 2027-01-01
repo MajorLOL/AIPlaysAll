@@ -85,6 +85,8 @@ public:
 
     //  What to do in a turn of a wave, both from 0. Nothing beyond the end of the text.
     const std::vector<Action>& at(size_t wave, size_t turn) const;
+    //  Nothing is written for this turn of this wave, and there is something for a later wave.
+    bool waits_for_wave(size_t wave, size_t turn) const;
     bool empty() const;
     size_t waves() const{ return m_waves.size(); }
 
