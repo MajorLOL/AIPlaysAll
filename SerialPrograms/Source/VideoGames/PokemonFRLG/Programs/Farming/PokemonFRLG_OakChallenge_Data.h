@@ -33,6 +33,8 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_LEFT, 3, RunKind::WALK},
     {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::WALK},
     {DPAD_LEFT, 1, RunKind::WALK},
     {DPAD_DOWN, 1, RunKind::WALK, 0x0ull, true},
@@ -198,48 +200,51 @@ inline constexpr StoryLeg LEGS[] = {
     {"BALLS_ToNurse", 5, 1, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 9, 4, 3},  //  3
     {"BALLS_ToNurse_1", 6, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 8, 36, 20},  //  4
     {"BALLS_ToNurse_2", 10, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  5
-    {"CatchRoute1_ToGrass", 11, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  6
-    {"CatchRoute1_ToGrass_1", 12, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  7
-    {"ROUTE1_ToNurse", 18, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 3, 13, 6},  //  8
-    {"ROUTE1_ToNurse_1", 23, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  9
-    {"CatchRoute22_ToGrass", 24, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  10
-    {"CatchRoute22_ToGrass_1", 25, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  11
-    {"ROUTE22_ToNurse", 31, 6, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 5, 39, 13},  //  12
-    {"ROUTE22_ToNurse_1", 37, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  13
-    {"CatchForest_ToGrass", 38, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  14
-    {"CatchForest_ToGrass_1", 39, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  15
-    {"CatchForest_ToGrass_2", 47, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::FOREST, false, 7, 7, 10},  //  16
-    {"CatchForest_ToGrass_3", 48, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 11, 29, 62},  //  17
-    {"FOREST_ToNurse", 51, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 11, 33, 58},  //  18
-    {"FOREST_ToNurse_1", 53, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 7, 7, 2},  //  19
-    {"FOREST_ToNurse_2", 54, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 5, 52},  //  20
-    {"FOREST_ToNurse_3", 60, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  21
-    {"TrainRoute22_ToGrass", 61, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  22
-    {"TrainRoute22_ToGrass_1", 62, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  23
-    {"TrainRoute22_ToNurse", 68, 6, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 5, 39, 13},  //  24
-    {"TrainRoute22_ToNurse_1", 74, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  25
-    {"TrainRoute22_BackToGrass", 75, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  26
-    {"TrainRoute22_BackToGrass_1", 76, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  27
-    {"ToThePC", 82, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 10, 7, 4},  //  28
-    {"PC_ToNurse", 84, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 11, 2},  //  29
-    {"ToPewterNurse_ToTrainer", 86, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  30
-    {"ToPewterNurse_ToTrainer_1", 87, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  31
-    {"ToPewterNurse_ToTrainer_2", 95, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::FOREST, false, 7, 7, 10},  //  32
-    {"ToPewterNurse_ToTrainer_3", 96, 24, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 11, 29, 62},  //  33
-    {"ToPewterNurse", 120, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 11, 5, 22},  //  34
-    {"ToPewterNurse_1", 122, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 6, 7, 10},  //  35
-    {"ToPewterNurse_2", 123, 5, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 5, 13},  //  36
-    {"ToPewterNurse_3", 128, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  37
-    {"Brock", 129, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  38
-    {"Brock_1", 130, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 0, 17, 26},  //  39
-    {"Brock_2", 135, 6, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 1, 6, 14},  //  40
-    {"BrockToPewterNurse", 141, 6, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 6, 6},  //  41
-    {"BrockToPewterNurse_1", 147, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 0, 15, 17},  //  42
-    {"BrockToPewterNurse_2", 152, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  43
+    {"OutOfTheDoor", 11, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  6
+    {"DOOR_ToNurse", 12, 0, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 8, 26, 27},  //  7
+    {"DOOR_ToNurse_1", 12, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  8
+    {"CatchRoute1_ToGrass", 13, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  9
+    {"CatchRoute1_ToGrass_1", 14, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  10
+    {"ROUTE1_ToNurse", 20, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 3, 13, 6},  //  11
+    {"ROUTE1_ToNurse_1", 25, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  12
+    {"CatchRoute22_ToGrass", 26, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  13
+    {"CatchRoute22_ToGrass_1", 27, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  14
+    {"ROUTE22_ToNurse", 33, 6, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 5, 39, 13},  //  15
+    {"ROUTE22_ToNurse_1", 39, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  16
+    {"CatchForest_ToGrass", 40, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  17
+    {"CatchForest_ToGrass_1", 41, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  18
+    {"CatchForest_ToGrass_2", 49, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::FOREST, false, 7, 7, 10},  //  19
+    {"CatchForest_ToGrass_3", 50, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 11, 29, 62},  //  20
+    {"FOREST_ToNurse", 53, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 11, 33, 58},  //  21
+    {"FOREST_ToNurse_1", 55, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 7, 7, 2},  //  22
+    {"FOREST_ToNurse_2", 56, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 5, 52},  //  23
+    {"FOREST_ToNurse_3", 62, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  24
+    {"TrainRoute22_ToGrass", 63, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  25
+    {"TrainRoute22_ToGrass_1", 64, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  26
+    {"TrainRoute22_ToNurse", 70, 6, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 5, 39, 13},  //  27
+    {"TrainRoute22_ToNurse_1", 76, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 7, 8},  //  28
+    {"TrainRoute22_BackToGrass", 77, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  29
+    {"TrainRoute22_BackToGrass_1", 78, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  30
+    {"ToThePC", 84, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 10, 7, 4},  //  31
+    {"PC_ToNurse", 86, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 11, 2},  //  32
+    {"ToPewterNurse_ToTrainer", 88, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 10, 7, 4},  //  33
+    {"ToPewterNurse_ToTrainer_1", 89, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 8, 26, 27},  //  34
+    {"ToPewterNurse_ToTrainer_2", 97, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::FOREST, false, 7, 7, 10},  //  35
+    {"ToPewterNurse_ToTrainer_3", 98, 24, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 11, 29, 62},  //  36
+    {"ToPewterNurse", 122, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 11, 5, 22},  //  37
+    {"ToPewterNurse_1", 124, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 6, 7, 10},  //  38
+    {"ToPewterNurse_2", 125, 5, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 5, 13},  //  39
+    {"ToPewterNurse_3", 130, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  40
+    {"Brock", 131, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  41
+    {"Brock_1", 132, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 0, 17, 26},  //  42
+    {"Brock_2", 137, 6, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 1, 6, 14},  //  43
+    {"BrockToPewterNurse", 143, 6, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 6, 6},  //  44
+    {"BrockToPewterNurse_1", 149, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 0, 15, 17},  //  45
+    {"BrockToPewterNurse_2", 154, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  46
 };
 
 inline constexpr int32_t LEG_LISTS[] = {
-    0, 2, 22, 23, 2, 24, 25, 2, 26, 27,
+    0, 2, 25, 26, 2, 27, 28, 2, 29, 30,
 };
 
 inline constexpr StoryStep STEPS[] = {
@@ -251,64 +256,69 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BALLS_ToNurse_1", 4, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BALLS_ToNurse_2", 5, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchRoute1_ToGrass", 6, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchRoute1_ToGrass_1", 7, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "OutOfTheDoor", 6, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "DOOR_ToNurse", 7, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "DOOR_ToNurse_1", 8, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute1_ToGrass", 9, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute1_ToGrass_1", 10, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::DEX, "CatchRoute1", -1, 25, 10, 0, 60, 5, DPAD_RIGHT, "pidgey:50:50,rattata:50:50", 0, 0, 0},
-    {StepType::WALK, "ROUTE1_ToNurse", 8, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ROUTE1_ToNurse_1", 9, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE1_ToNurse", 11, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE1_ToNurse_1", 12, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchRoute22_ToGrass", 10, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchRoute22_ToGrass_1", 11, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute22_ToGrass", 13, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute22_ToGrass_1", 14, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::DEX, "CatchRoute22", -1, 25, 10, 0, 60, 5, DPAD_LEFT, "mankey:45:45,spearow:10:10,rattata:45:45", 0, 0, 0},
-    {StepType::WALK, "ROUTE22_ToNurse", 12, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ROUTE22_ToNurse_1", 13, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE22_ToNurse", 15, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE22_ToNurse_1", 16, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchForest_ToGrass", 14, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchForest_ToGrass_1", 15, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchForest_ToGrass_2", 16, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "CatchForest_ToGrass_3", 17, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchForest_ToGrass", 17, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchForest_ToGrass_1", 18, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchForest_ToGrass_2", 19, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchForest_ToGrass_3", 20, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::DEX, "CatchForest", -1, 40, 15, 0, 60, 5, DPAD_RIGHT, "caterpie:40:40,weedle:40:40,pikachu:5:5", 0, 0, 0},
-    {StepType::WALK, "FOREST_ToNurse", 18, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "FOREST_ToNurse_1", 19, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "FOREST_ToNurse_2", 20, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "FOREST_ToNurse_3", 21, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "FOREST_ToNurse", 21, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "FOREST_ToNurse_1", 22, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "FOREST_ToNurse_2", 23, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "FOREST_ToNurse_3", 24, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::GRIND, "TrainRoute22", -1, 100, 7, -1, 0, 5, DPAD_LEFT, "", 1, 4, 7},
     {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToThePC", 28, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "PC_ToNurse", 29, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToThePC", 31, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "PC_ToNurse", 32, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at ViridianCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_ToTrainer", 30, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_ToTrainer_1", 31, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_ToTrainer_2", 32, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_ToTrainer_3", 33, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_ToTrainer", 33, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_ToTrainer_1", 34, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_ToTrainer_2", 35, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_ToTrainer_3", 36, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BATTLE, "Trainer 4 on ViridianForest", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse", 34, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_1", 35, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_2", 36, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "ToPewterNurse_3", 37, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse", 37, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_1", 38, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_2", 39, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToPewterNurse_3", 40, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at PewterCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "Brock", 38, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "Brock_1", 39, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "Brock_2", 40, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Brock", 41, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Brock_1", 42, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Brock_2", 43, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::TALK, "Brock", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BATTLE, "Brock", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "Boulder Badge + TM39", -1, 3000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "BrockToPewterNurse", 41, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "BrockToPewterNurse_1", 42, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::WALK, "BrockToPewterNurse_2", 43, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BrockToPewterNurse", 44, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BrockToPewterNurse_1", 45, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BrockToPewterNurse_2", 46, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at PewterCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
 };
 
 inline constexpr StorySegment SEGMENTS[] = {
     {"BALLS", "POKe BALLS from the Mart", 1, true, 0, 8},
-    {"ROUTE1", "Catch on Route 1", 1, true, 8, 6},
-    {"ROUTE22", "Catch on Route 22", 1, true, 14, 6},
-    {"FOREST", "Catch in Viridian Forest", 1, true, 20, 10},
-    {"TRAIN", "Train on Route 22", 1, true, 30, 2},
-    {"PC", "To the PC", 1, true, 32, 3},
-    {"GYM", "Through Viridian Forest to Brock", 1, true, 35, 21},
+    {"DOOR", "Out of the door, to see where this is", 1, true, 8, 4},
+    {"ROUTE1", "Catch on Route 1", 1, true, 12, 6},
+    {"ROUTE22", "Catch on Route 22", 1, true, 18, 6},
+    {"FOREST", "Catch in Viridian Forest", 1, true, 24, 10},
+    {"TRAIN", "Train on Route 22", 1, true, 34, 2},
+    {"PC", "To the PC", 1, true, 36, 3},
+    {"GYM", "Through Viridian Forest to Brock", 1, true, 39, 21},
 };
 
 }
@@ -325,8 +335,1241 @@ inline const StoryScript& story_PART1(){
     return script;
 }
 
+namespace Data_PART2{
+
+inline constexpr StoryRun RUNS[] = {
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 8, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 5, RunKind::WALK},
+    {DPAD_RIGHT, 21, RunKind::WALK},
+    {DPAD_RIGHT, 10, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 9, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 11, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_UP, 4, RunKind::CHECKED},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 13, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK},
+    {DPAD_RIGHT, 9, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 23, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 24, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 6, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_LEFT, 14, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK},
+    {DPAD_LEFT, 5, RunKind::WALK},
+    {DPAD_DOWN, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 2, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 5, RunKind::CHECKED},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 4, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_LEFT, 17, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_LEFT, 11, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 27, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_RIGHT, 33, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 9, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 5, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_UP, 4, RunKind::CHECKED},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 13, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK},
+    {DPAD_RIGHT, 9, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 23, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 4, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 4, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 5, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 12, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_RIGHT, 3, RunKind::CHECKED},
+    {DPAD_UP, 9, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::CHECKED},
+    {DPAD_DOWN, 14, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_DOWN, 4, RunKind::CHECKED},
+    {DPAD_DOWN, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 5, RunKind::CHECKED},
+    {DPAD_UP, 4, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_UP, 15, RunKind::CHECKED},
+    {DPAD_LEFT, 5, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::CHECKED},
+    {DPAD_DOWN, 15, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 15, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_UP, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::CHECKED},
+    {DPAD_RIGHT, 10, RunKind::CHECKED},
+    {DPAD_UP, 3, RunKind::CHECKED, 0x2ull, true},
+    {DPAD_DOWN, 5, RunKind::CHECKED, 0x2ull},
+    {DPAD_LEFT, 11, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 17, RunKind::CHECKED},
+    {DPAD_UP, 14, RunKind::CHECKED},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_LEFT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 12, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 5, RunKind::CHECKED},
+    {DPAD_DOWN, 9, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 7, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 24, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_UP, 24, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 10, RunKind::CHECKED},
+    {DPAD_RIGHT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 11, RunKind::CHECKED},
+    {DPAD_RIGHT, 4, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 15, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 16, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 17, RunKind::CHECKED},
+    {DPAD_UP, 14, RunKind::CHECKED},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_LEFT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 12, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 5, RunKind::CHECKED},
+    {DPAD_DOWN, 9, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 7, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 10, RunKind::CHECKED},
+    {DPAD_RIGHT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 13, RunKind::CHECKED},
+    {DPAD_RIGHT, 9, RunKind::CHECKED},
+    {DPAD_UP, 5, RunKind::CHECKED},
+    {DPAD_LEFT, 17, RunKind::CHECKED},
+    {DPAD_DOWN, 9, RunKind::CHECKED},
+    {DPAD_LEFT, 15, RunKind::CHECKED},
+    {DPAD_UP, 15, RunKind::CHECKED},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_DOWN, 2, RunKind::CHECKED},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_DOWN, 15, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 18, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::CHECKED},
+    {DPAD_RIGHT, 6, RunKind::CHECKED},
+    {DPAD_DOWN, 2, RunKind::CHECKED, 0x1ull},
+    {DPAD_RIGHT, 4, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_UP, 2, RunKind::CHECKED, 0x2ull},
+    {DPAD_RIGHT, 4, RunKind::CHECKED},
+    {DPAD_DOWN, 11, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 6, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 9, RunKind::CHECKED},
+    {DPAD_LEFT, 25, RunKind::CHECKED},
+    {DPAD_UP, 14, RunKind::CHECKED},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 2, RunKind::CHECKED},
+    {DPAD_UP, 6, RunKind::CHECKED},
+    {DPAD_RIGHT, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 5, RunKind::CHECKED},
+    {DPAD_UP, 5, RunKind::CHECKED, 0x10ull},
+    {DPAD_UP, 3, RunKind::CHECKED},
+    {DPAD_LEFT, 1, RunKind::CHECKED},
+    {DPAD_UP, 2, RunKind::CHECKED},
+    {DPAD_LEFT, 9, RunKind::CHECKED},
+    {DPAD_DOWN, 4, RunKind::CHECKED, 0x1ull},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 5, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 11, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 27, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 26, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_RIGHT, 19, RunKind::WALK},
+    {DPAD_DOWN, 7, RunKind::WALK},
+    {DPAD_RIGHT, 10, RunKind::WALK},
+    {DPAD_UP, 9, RunKind::WALK},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::CHECKED},
+    {DPAD_UP, 2, RunKind::CHECKED},
+    {DPAD_LEFT, 10, RunKind::CHECKED},
+    {DPAD_DOWN, 4, RunKind::CHECKED, 0x1ull},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 5, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 11, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 27, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 26, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_RIGHT, 19, RunKind::WALK},
+    {DPAD_DOWN, 8, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_UP, 9, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_DOWN, 9, RunKind::WALK},
+    {DPAD_LEFT, 12, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 9, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 8, RunKind::WALK},
+    {DPAD_RIGHT, 13, RunKind::WALK},
+    {DPAD_UP, 6, RunKind::WALK},
+    {DPAD_UP, 14, RunKind::WALK, 0x4ull},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 4, RunKind::WALK, 0x4ull},
+    {DPAD_DOWN, 40, RunKind::WALK, 0x10000002ull, true},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_DOWN, 9, RunKind::WALK},
+    {DPAD_RIGHT, 10, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 10, RunKind::WALK},
+    {DPAD_UP, 6, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 4, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 4, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_DOWN, 9, RunKind::WALK},
+    {DPAD_LEFT, 12, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 7, RunKind::WALK},
+    {DPAD_LEFT, 23, RunKind::WALK},
+    {DPAD_DOWN, 5, RunKind::WALK},
+    {DPAD_LEFT, 6, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_RIGHT, 8, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK},
+    {DPAD_RIGHT, 21, RunKind::WALK},
+    {DPAD_DOWN, 7, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_UP, 9, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_DOWN, 9, RunKind::WALK},
+    {DPAD_LEFT, 12, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 9, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 8, RunKind::WALK},
+    {DPAD_RIGHT, 13, RunKind::WALK},
+    {DPAD_UP, 37, RunKind::WALK, 0x800000100ull},
+    {DPAD_LEFT, 7, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::CHECKED},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_DOWN, 40, RunKind::WALK, 0x10000002ull, true},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_DOWN, 9, RunKind::WALK},
+    {DPAD_LEFT, 12, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 9, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 8, RunKind::WALK},
+    {DPAD_RIGHT, 13, RunKind::WALK},
+    {DPAD_UP, 45, RunKind::WALK, 0x800000100ull, true},
+    {DPAD_RIGHT, 28, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_RIGHT, 9, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_LEFT, 5, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 7, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 10, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 1, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 51, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 29, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_DOWN, 15, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 4, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_DOWN, 9, RunKind::WALK},
+    {DPAD_LEFT, 12, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 9, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 8, RunKind::WALK},
+    {DPAD_RIGHT, 20, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_DOWN, 11, RunKind::WALK},
+    {DPAD_RIGHT, 4, RunKind::WALK},
+    {DPAD_DOWN, 16, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 10, RunKind::WALK},
+    {DPAD_DOWN, 38, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 57, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::CHECKED},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::CHECKED},
+    {DPAD_DOWN, 2, RunKind::CHECKED},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 7, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::CHECKED_TRAINER},
+    {DPAD_DOWN, 14, RunKind::WALK},
+    {DPAD_LEFT, 7, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 5, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_UP, 6, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 12, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 4, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 4, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 14, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_LEFT, 4, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 14, RunKind::WALK},
+    {DPAD_LEFT, 7, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_RIGHT, 36, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_LEFT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 34, RunKind::WALK},
+    {DPAD_UP, 7, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 12, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_RIGHT, 28, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_LEFT, 2, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 28, RunKind::WALK},
+    {DPAD_UP, 7, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 12, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_LEFT, 6, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    {DPAD_UP, 6, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 12, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_RIGHT, 28, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_LEFT, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::CHECKED},
+    {DPAD_LEFT, 6, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 15, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 10, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 7, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 12, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 9, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 11, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 7, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 7, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 4, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_UP, 3, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_LEFT, 4, RunKind::CHECKED},
+    {DPAD_UP, 4, RunKind::CHECKED},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_DOWN, 8, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_UP, 11, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 2, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::CHECKED},
+    {DPAD_RIGHT, 4, RunKind::CHECKED},
+    {DPAD_DOWN, 4, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 4, RunKind::CHECKED},
+    {DPAD_DOWN, 5, RunKind::CHECKED},
+    {DPAD_RIGHT, 9, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 10, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 8, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 13, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 10, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 6, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 6, RunKind::CHECKED},
+    {DPAD_RIGHT, 12, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 5, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 14, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_RIGHT, 6, RunKind::CHECKED, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::CHECKED},
+    {DPAD_RIGHT, 3, RunKind::CHECKED},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 28, RunKind::WALK},
+    {DPAD_UP, 7, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 12, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_RIGHT, 36, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_LEFT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_LEFT, 34, RunKind::WALK},
+    {DPAD_UP, 7, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 12, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 12, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_DOWN, 6, RunKind::WALK},
+    {DPAD_RIGHT, 36, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::CHECKED},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 14, RunKind::WALK},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_UP, 6, RunKind::WALK},
+    {DPAD_RIGHT, 7, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::CHECKED},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_UP, 5, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::CHECKED},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK},
+    {DPAD_UP, 57, RunKind::WALK},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_LEFT, 2, RunKind::WALK},
+    {DPAD_UP, 39, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 10, RunKind::WALK},
+    {DPAD_UP, 14, RunKind::WALK},
+    {DPAD_LEFT, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::JUMP},
+    {DPAD_LEFT, 2, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_LEFT, 11, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 2, RunKind::WALK},
+    {DPAD_RIGHT, 9, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_RIGHT, 1, RunKind::WALK, 0x0ull, true},
+    {DPAD_UP, 4, RunKind::WALK},
+    {DPAD_LEFT, 5, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_RIGHT, 8, RunKind::WALK},
+    {DPAD_UP, 3, RunKind::WALK},
+    {DPAD_LEFT, 3, RunKind::WALK},
+    {DPAD_UP, 1, RunKind::WALK},
+    {DPAD_DOWN, 1, RunKind::WALK},
+    {DPAD_RIGHT, 3, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_LEFT, 8, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK},
+    {DPAD_RIGHT, 5, RunKind::WALK},
+    {DPAD_DOWN, 5, RunKind::WALK, 0x0ull, true},
+    {DPAD_LEFT, 1, RunKind::WALK},
+    {DPAD_LEFT, 9, RunKind::WALK},
+    {DPAD_UP, 2, RunKind::WALK},
+    {DPAD_UP, 4, RunKind::WALK, 0x0ull, true},
+};
+
+inline constexpr const char* MAP_NAMES[] = {
+    "Cerulean City",
+    "Cerulean City Gym",
+    "Cerulean City House 2",
+    "Cerulean City Mart",
+    "Cerulean City Pokemon Center 1F",
+    "Digletts Cave B1F",
+    "Digletts Cave North Entrance",
+    "Digletts Cave South Entrance",
+    "Mt Moon 1F",
+    "Mt Moon B1F",
+    "Mt Moon B2F",
+    "Pewter City",
+    "Pewter City Mart",
+    "Pewter City Pokemon Center 1F",
+    "Route 11",
+    "Route 2",
+    "Route 24",
+    "Route 25",
+    "Route 25 Sea Cottage",
+    "Route 2 House",
+    "Route 3",
+    "Route 4",
+    "Route 4 Pokemon Center 1F",
+    "Route 5",
+    "Route 6",
+    "Underground Path North Entrance",
+    "Underground Path North South Tunnel",
+    "Underground Path South Entrance",
+    "Vermilion City",
+    "Vermilion City House 2",
+    "Vermilion City Mart",
+    "Vermilion City Pokemon Center 1F",
+};
+
+inline constexpr StoryLeg LEGS[] = {
+    {"OutOfTheDoor", 0, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 13, 7, 4},  //  0
+    {"PEWTER_DOOR_ToNurse", 1, 0, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 11, 17, 26},  //  1
+    {"PEWTER_DOOR_ToNurse_1", 1, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 13, 7, 8},  //  2
+    {"ToRunningShoesAide", 2, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 13, 7, 4},  //  3
+    {"ToRunningShoesAide_1", 3, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 11, 17, 26},  //  4
+    {"ToRoute4Nurse_ToTrainer", 6, 5, DPAD_NONE, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 11, 46, 21},  //  5
+    {"ToRoute4Nurse_ToTrainer", 11, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 20, 15, 6},  //  6
+    {"ToRoute4Nurse_ToTrainer", 15, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 20, 25, 5},  //  7
+    {"ToRoute4Nurse", 17, 15, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 20, 36, 6},  //  8
+    {"ToRoute4Nurse_1", 32, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 7, 8},  //  9
+    {"BuyPokeBalls", 33, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 7, 4},  //  10
+    {"BuyPokeBalls_1", 34, 21, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 12, 6},  //  11
+    {"BuyPokeBalls_2", 55, 1, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 4, 7},  //  12
+    {"ROUTE4_BALLS_ToNurse", 56, 1, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 4, 3},  //  13
+    {"ROUTE4_BALLS_ToNurse_1", 57, 22, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 28, 19},  //  14
+    {"ROUTE4_BALLS_ToNurse_2", 79, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 7, 8},  //  15
+    {"OutOfTheDoor", 80, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 7, 4},  //  16
+    {"ROUTE4_DOOR_ToNurse", 81, 0, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 12, 6},  //  17
+    {"ROUTE4_DOOR_ToNurse_1", 81, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 7, 8},  //  18
+    {"ToThePC", 82, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 7, 4},  //  19
+    {"ROUTE4_PC_ToNurse", 84, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 11, 2},  //  20
+    {"MagikarpSalesman", 86, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 7, 4},  //  21
+    {"MAGIKARP_ToNurse", 89, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 2, 3},  //  22
+    {"Lass (Mt. Moon)", 92, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 7, 4},  //  23
+    {"Lass (Mt. Moon)_1", 93, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::CAVE, true, 21, 12, 6},  //  24
+    {"Lass (Mt. Moon)_2", 95, 2, DPAD_UP, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 8, 18, 37},  //  25
+    {"Super Nerd (Mt. Moon)", 97, 7, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 8, 20, 25},  //  26
+    {"Bug Catcher (Mt. Moon)", 104, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 8, 31, 35},  //  27
+    {"Rocket (Mt. Moon 2)", 106, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 8, 36, 31},  //  28
+    {"Rocket (Mt. Moon 2)_1", 110, 4, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 43, 21},  //  29
+    {"Rocket (Mt. Moon 2)_2", 114, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 10, 17, 31},  //  30
+    {"Pick up item: STAR PIECE", 117, 3, DPAD_LEFT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 10, 19, 27},  //  31
+    {"MONEY_ToNurse", 120, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 10, 29, 26},  //  32
+    {"MONEY_ToNurse_1", 123, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 26, 36},  //  33
+    {"MONEY_ToNurse_2", 126, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 8, 31, 16},  //  34
+    {"MONEY_ToNurse_3", 130, 1, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 19, 6},  //  35
+    {"MONEY_ToNurse_4", 131, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 7, 8},  //  36
+    {"CatchRoute3_ToGrass", 132, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 7, 4},  //  37
+    {"CatchRoute3_ToGrass_1", 133, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 21, 12, 6},  //  38
+    {"ROUTE3_ToNurse", 135, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 20, 73, 10},  //  39
+    {"ROUTE3_ToNurse_1", 137, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 7, 8},  //  40
+    {"CatchMtMoon_ToGrass", 138, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 7, 4},  //  41
+    {"CatchMtMoon_ToGrass_1", 139, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::CAVE, true, 21, 12, 6},  //  42
+    {"CatchMtMoon_ToGrass_2", 141, 5, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 8, 18, 37},  //  43
+    {"CatchMtMoon_ToGrass_3", 146, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 43, 21},  //  44
+    {"CatchMtMoon_ToGrass_4", 149, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 10, 17, 31},  //  45
+    {"MT_MOON_ToNurse", 150, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 10, 19, 31},  //  46
+    {"MT_MOON_ToNurse_1", 152, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 26, 36},  //  47
+    {"MT_MOON_ToNurse_2", 155, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 8, 31, 16},  //  48
+    {"MT_MOON_ToNurse_3", 159, 1, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 19, 6},  //  49
+    {"MT_MOON_ToNurse_4", 160, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 7, 8},  //  50
+    {"Pick up stone: Moon Stone (Mt. Moon 1F)", 161, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 7, 4},  //  51
+    {"Pick up stone: Moon Stone (Mt. Moon 1F)_1", 162, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::CAVE, true, 21, 12, 6},  //  52
+    {"Pick up stone: Moon Stone (Mt. Moon 1F)_2", 164, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 8, 18, 37},  //  53
+    {"Pick up stone: Moon Stone (Mt. Moon B2F)_ToTrainer", 173, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 8, 3, 3},  //  54
+    {"Pick up stone: Moon Stone (Mt. Moon B2F)_ToTrainer_1", 176, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 3, 3},  //  55
+    {"Pick up stone: Moon Stone (Mt. Moon B2F)_ToTrainer_2", 179, 15, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 10, 25, 21},  //  56
+    {"Pick up stone: Moon Stone (Mt. Moon B2F)", 194, 3, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 10, 12, 22},  //  57
+    {"ToMiguel", 197, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 10, 19, 16},  //  58
+    {"DomeFossil", 199, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 10, 14, 11},  //  59
+    {"ToCeruleanNurse", 201, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 10, 13, 8},  //  60
+    {"ToCeruleanNurse_1", 205, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 39, 4},  //  61
+    {"ToCeruleanNurse_2", 207, 13, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 32, 6},  //  62
+    {"ToCeruleanNurse_3", 220, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  63
+    {"HelixFossil", 221, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 10, 14, 11},  //  64
+    {"ToCeruleanNurse_Helix", 222, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 10, 14, 8},  //  65
+    {"ToCeruleanNurse_Helix_1", 226, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 39, 4},  //  66
+    {"ToCeruleanNurse_Helix_2", 228, 13, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 32, 6},  //  67
+    {"ToCeruleanNurse_Helix_3", 241, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  68
+    {"OutOfTheDoor", 242, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  69
+    {"CERULEAN_DOOR_ToNurse", 243, 0, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 22, 20},  //  70
+    {"CERULEAN_DOOR_ToNurse_1", 243, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  71
+    {"ToCeruleanRival", 244, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  72
+    {"ToCeruleanRival_1", 245, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 0, 22, 20},  //  73
+    {"NuggetBridge_ToTrainer", 253, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 0, 23, 6},  //  74
+    {"NuggetBridge_ToTrainer", 255, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 16, 11, 31},  //  75
+    {"NuggetBridge_ToTrainer", 257, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 16, 11, 28},  //  76
+    {"NuggetBridge_ToTrainer", 259, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 16, 11, 25},  //  77
+    {"NuggetBridge_ToTrainer", 261, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 16, 11, 22},  //  78
+    {"NuggetBridge", 263, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 16, 11, 19},  //  79
+    {"NUGGET_BRIDGE_ToNurse", 264, 6, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 16, 11, 15},  //  80
+    {"NUGGET_BRIDGE_ToNurse_1", 270, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  81
+    {"BuyPokeBalls", 271, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  82
+    {"BuyPokeBalls_1", 272, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 22, 20},  //  83
+    {"BuyPokeBalls_2", 275, 1, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 3, 4, 7},  //  84
+    {"CERULEAN_BALLS_ToNurse", 276, 1, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 3, 4, 3},  //  85
+    {"CERULEAN_BALLS_ToNurse_1", 277, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 29, 29},  //  86
+    {"CERULEAN_BALLS_ToNurse_2", 281, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  87
+    {"ToThePC", 282, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 4, 7, 4},  //  88
+    {"CERULEAN_PC_ToNurse", 284, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 11, 2},  //  89
+    {"CatchRoute4_ToGrass", 286, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  90
+    {"CatchRoute4_ToGrass_1", 287, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 0, 22, 20},  //  91
+    {"ROUTE4_ToNurse", 295, 8, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 86, 16},  //  92
+    {"ROUTE4_ToNurse_1", 303, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  93
+    {"CatchRoute24_ToGrass", 304, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  94
+    {"CatchRoute24_ToGrass_1", 305, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 0, 22, 20},  //  95
+    {"ROUTE24_ToNurse", 316, 8, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 16, 4, 19},  //  96
+    {"ROUTE24_ToNurse_1", 324, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  97
+    {"BillClefairy_ToTrainer", 325, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  98
+    {"BillClefairy_ToTrainer_1", 326, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 0, 22, 20},  //  99
+    {"BillClefairy_ToTrainer", 339, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 17, 19, 7},  //  100
+    {"BillClefairy_ToTrainer", 348, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 17, 24, 8},  //  101
+    {"BillClefairy_ToTrainer", 350, 8, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 17, 27, 8},  //  102
+    {"BillClefairy", 358, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 17, 42, 8},  //  103
+    {"BillClefairy_1", 360, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 18, 7, 9},  //  104
+    {"BillsPC", 362, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 18, 9, 6},  //  105
+    {"BillTicket", 363, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 18, 4, 6},  //  106
+    {"BILL_ToNurse", 364, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 18, 6, 6},  //  107
+    {"BILL_ToNurse_1", 366, 10, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 17, 51, 5},  //  108
+    {"BILL_ToNurse_2", 376, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  109
+    {"ToCeruleanRocket", 377, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  110
+    {"ToCeruleanRocket_1", 378, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 22, 20},  //  111
+    {"ToCeruleanRocket_2", 385, 5, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 2, 3, 7},  //  112
+    {"ToCeruleanRocket_3", 390, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 0, 31, 8},  //  113
+    {"ToVermilionNurse_ToTrainer", 392, 7, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 33, 7},  //  114
+    {"ToVermilionNurse_ToTrainer_1", 399, 3, DPAD_UP, DPAD_LEFT, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 6, 8},  //  115
+    {"ToVermilionNurse_ToTrainer_2", 402, 2, DPAD_LEFT, DPAD_LEFT, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 4, 3},  //  116
+    {"ToVermilionNurse_ToTrainer_3", 404, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 27, 7, 4},  //  117
+    {"ToVermilionNurse_ToTrainer_4", 406, 10, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 24, 19, 14},  //  118
+    {"ToVermilionNurse", 416, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 24, 10, 33},  //  119
+    {"ToVermilionNurse_1", 418, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  120
+    {"BuyPokeBalls", 419, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  121
+    {"BuyPokeBalls_1", 420, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 28, 15, 7},  //  122
+    {"BuyPokeBalls_2", 426, 1, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 30, 4, 7},  //  123
+    {"VERMILION_BALLS_ToNurse", 427, 1, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 30, 4, 3},  //  124
+    {"VERMILION_BALLS_ToNurse_1", 428, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 28, 29, 18},  //  125
+    {"VERMILION_BALLS_ToNurse_2", 433, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  126
+    {"OutOfTheDoor", 434, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  127
+    {"VERMILION_DOOR_ToNurse", 435, 0, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 28, 15, 7},  //  128
+    {"VERMILION_DOOR_ToNurse_1", 435, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  129
+    {"ToThePC", 436, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 4},  //  130
+    {"VERMILION_PC_ToNurse", 438, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 11, 2},  //  131
+    {"CatchRoute6_ToGrass", 440, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  132
+    {"CatchRoute6_ToGrass_1", 441, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 15, 7},  //  133
+    {"ROUTE6_ToNurse", 447, 5, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 24, 13, 31},  //  134
+    {"ROUTE6_ToNurse_1", 452, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  135
+    {"CatchRoute11_ToGrass", 453, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  136
+    {"CatchRoute11_ToGrass_1", 454, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 15, 7},  //  137
+    {"ROUTE11_ToNurse", 463, 7, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 14, 18, 7},  //  138
+    {"ROUTE11_ToNurse_1", 470, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  139
+    {"CatchDiglettsCave_ToGrass", 471, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  140
+    {"CatchDiglettsCave_ToGrass_1", 472, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::CAVE, true, 28, 15, 7},  //  141
+    {"CatchDiglettsCave_ToGrass_2", 479, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 7, 4, 6},  //  142
+    {"CatchDiglettsCave_ToGrass_3", 482, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 82, 71},  //  143
+    {"DIGLETTS_CAVE_ToNurse", 483, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 5, 80, 71},  //  144
+    {"DIGLETTS_CAVE_ToNurse_1", 485, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 7, 6, 4},  //  145
+    {"DIGLETTS_CAVE_ToNurse_2", 487, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 14, 6, 8},  //  146
+    {"DIGLETTS_CAVE_ToNurse_3", 493, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  147
+    {"ToTheFarfetchdTrader", 494, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  148
+    {"ToTheFarfetchdTrader_1", 495, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 28, 15, 7},  //  149
+    {"ToTheFarfetchdTrader_2", 501, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 29, 4, 7},  //  150
+    {"FARFETCHD_ToNurse", 502, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 4, 5},  //  151
+    {"FARFETCHD_ToNurse_1", 503, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 28, 19, 18},  //  152
+    {"FARFETCHD_ToNurse_2", 508, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  153
+    {"ToTheMrMimeTrader", 509, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  154
+    {"ToTheMrMimeTrader_1", 510, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::CAVE, true, 28, 15, 7},  //  155
+    {"ToTheMrMimeTrader_2", 517, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 7, 4, 6},  //  156
+    {"ToTheMrMimeTrader_3", 520, 23, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 5, 82, 71},  //  157
+    {"ToTheMrMimeTrader_4", 543, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 6, 4},  //  158
+    {"ToTheMrMimeTrader_5", 545, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 17, 12},  //  159
+    {"ToTheMrMimeTrader_6", 549, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 19, 4, 7},  //  160
+    {"MR_MIME_ToNurse", 552, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 19, 7, 3},  //  161
+    {"MR_MIME_ToNurse_1", 554, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::CAVE, true, 15, 17, 23},  //  162
+    {"MR_MIME_ToNurse_2", 558, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 6, 4, 6},  //  163
+    {"MR_MIME_ToNurse_3", 561, 23, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 5, 3, 3},  //  164
+    {"MR_MIME_ToNurse_4", 584, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 7, 6, 4},  //  165
+    {"MR_MIME_ToNurse_5", 586, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 14, 6, 8},  //  166
+    {"MR_MIME_ToNurse_6", 592, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  167
+    {"TrainRoute11_ToGrass", 593, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  168
+    {"TrainRoute11_ToGrass_1", 594, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 15, 7},  //  169
+    {"TrainRoute11_ToNurse", 603, 7, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 14, 18, 7},  //  170
+    {"TrainRoute11_ToNurse_1", 610, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 8},  //  171
+    {"TrainRoute11_BackToGrass", 611, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  172
+    {"TrainRoute11_BackToGrass_1", 612, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 15, 7},  //  173
+    {"BackToCeruleanNurse", 621, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 4},  //  174
+    {"BackToCeruleanNurse_1", 622, 10, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 28, 15, 7},  //  175
+    {"BackToCeruleanNurse_2", 632, 3, DPAD_UP, DPAD_LEFT, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 27, 6, 8},  //  176
+    {"BackToCeruleanNurse_3", 635, 2, DPAD_RIGHT, DPAD_RIGHT, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 3, 60},  //  177
+    {"BackToCeruleanNurse_4", 637, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 7, 4},  //  178
+    {"BackToCeruleanNurse_5", 639, 10, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 23, 31, 32},  //  179
+    {"BackToCeruleanNurse_6", 649, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  180
+    {"Misty", 650, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  181
+    {"Misty_1", 651, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 22, 20},  //  182
+    {"Misty_2", 653, 9, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 1, 8, 18},  //  183
+    {"MISTY_ToNurse", 662, 8, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 9, 6},  //  184
+    {"MISTY_ToNurse_1", 670, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 31, 22},  //  185
+    {"MISTY_ToNurse_2", 672, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  186
+};
+
+inline constexpr int32_t LEG_LISTS[] = {
+    0, 2, 168, 169, 2, 170, 171, 2, 172, 173,
+};
+
+inline constexpr StoryStep STEPS[] = {
+    {StepType::WALK, "OutOfTheDoor", 0, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "PEWTER_DOOR_ToNurse", 1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "PEWTER_DOOR_ToNurse_1", 2, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at PewterCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRunningShoesAide", 3, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRunningShoesAide_1", 4, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Running Shoes", -1, 8000, 90000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRoute4Nurse_ToTrainer", 5, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 7 on Route3", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRoute4Nurse_ToTrainer", 6, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 4 on Route3", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRoute4Nurse_ToTrainer", 7, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 2 on Route3", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRoute4Nurse", 8, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToRoute4Nurse_1", 9, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls", 10, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls_1", 11, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls_2", 12, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyPokeBalls", -1, 0, 15, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_BALLS_ToNurse", 13, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_BALLS_ToNurse_1", 14, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_BALLS_ToNurse_2", 15, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "OutOfTheDoor", 16, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_DOOR_ToNurse", 17, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_DOOR_ToNurse_1", 18, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToThePC", 19, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_PC_ToNurse", 20, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MagikarpSalesman", 21, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK_YES, "MagikarpSalesman", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Magikarp", -1, 2000, 30000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MAGIKARP_ToNurse", 22, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Lass (Mt. Moon)", 23, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Lass (Mt. Moon)_1", 24, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Lass (Mt. Moon)_2", 25, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Lass (Mt. Moon)", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Lass (Mt. Moon)", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Super Nerd (Mt. Moon)", 26, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Super Nerd (Mt. Moon)", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Super Nerd (Mt. Moon)", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Bug Catcher (Mt. Moon)", 27, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Bug Catcher (Mt. Moon)", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Bug Catcher (Mt. Moon)", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Rocket (Mt. Moon 2)", 28, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Rocket (Mt. Moon 2)_1", 29, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Rocket (Mt. Moon 2)_2", 30, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Rocket (Mt. Moon 2)", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Rocket (Mt. Moon 2)", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up item: STAR PIECE", 31, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Pick up item: STAR PIECE", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MONEY_ToNurse", 32, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MONEY_ToNurse_1", 33, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MONEY_ToNurse_2", 34, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MONEY_ToNurse_3", 35, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MONEY_ToNurse_4", 36, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute3_ToGrass", 37, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute3_ToGrass_1", 38, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchRoute3", -1, 90, 30, 0, 60, 4, DPAD_RIGHT, "nidoran-m:14:1,nidoran-f:1:14,jigglypuff:10:10", 0, 0, 0},
+    {StepType::WALK, "ROUTE3_ToNurse", 39, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE3_ToNurse_1", 40, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchMtMoon_ToGrass", 41, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchMtMoon_ToGrass_1", 42, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchMtMoon_ToGrass_2", 43, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchMtMoon_ToGrass_3", 44, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchMtMoon_ToGrass_4", 45, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchMtMoon", -1, 60, 30, 0, 60, 5, DPAD_RIGHT, "zubat:49:49,geodude:30:30,paras:15:15,clefairy:6:6", 0, 0, 0},
+    {StepType::WALK, "MT_MOON_ToNurse", 46, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MT_MOON_ToNurse_1", 47, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MT_MOON_ToNurse_2", 48, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MT_MOON_ToNurse_3", 49, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MT_MOON_ToNurse_4", 50, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at Route4_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon 1F)", 51, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon 1F)_1", 52, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon 1F)_2", 53, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Pick up stone: Moon Stone (Mt. Moon 1F)", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon B2F)_ToTrainer", 54, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon B2F)_ToTrainer_1", 55, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon B2F)_ToTrainer_2", 56, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 4 on MtMoon_B2F", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Pick up stone: Moon Stone (Mt. Moon B2F)", 57, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Pick up stone: Moon Stone (Mt. Moon B2F)", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToMiguel", 58, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Super Nerd Miguel", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::SKIP_UNLESS_FOSSIL, "DOME FOSSIL?", -1, 8, 0, -1, 0, 0, DPAD_NONE, "DOME", 0, 0, 0},
+    {StepType::WALK, "DomeFossil", 59, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK_YES, "DomeFossil", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Miguel takes the Helix Fossil", -1, 4000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse", 60, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_1", 61, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_2", 62, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_3", 63, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::SKIP_UNLESS_FOSSIL, "HELIX FOSSIL?", -1, 8, 0, -1, 0, 0, DPAD_NONE, "HELIX", 0, 0, 0},
+    {StepType::WALK, "HelixFossil", 64, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK_YES, "HelixFossil", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Miguel takes the Dome Fossil", -1, 4000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_Helix", 65, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_Helix_1", 66, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_Helix_2", 67, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanNurse_Helix_3", 68, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "OutOfTheDoor", 69, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CERULEAN_DOOR_ToNurse", 70, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CERULEAN_DOOR_ToNurse_1", 71, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanRival", 72, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanRival_1", 73, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Rival (Cerulean)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Rival leaves, Fame Checker", -1, 6000, 90000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NuggetBridge_ToTrainer", 74, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 5 on Route24", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NuggetBridge_ToTrainer", 75, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 4 on Route24", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NuggetBridge_ToTrainer", 76, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 3 on Route24", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NuggetBridge_ToTrainer", 77, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 2 on Route24", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NuggetBridge_ToTrainer", 78, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 1 on Route24", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NuggetBridge", 79, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Nugget", -1, 3000, 30000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Rocket (Nugget Bridge)", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "After the Rocket", -1, 1000, 20000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NUGGET_BRIDGE_ToNurse", 80, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "NUGGET_BRIDGE_ToNurse_1", 81, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls", 82, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls_1", 83, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls_2", 84, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyPokeBalls", -1, 0, 15, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CERULEAN_BALLS_ToNurse", 85, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CERULEAN_BALLS_ToNurse_1", 86, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CERULEAN_BALLS_ToNurse_2", 87, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToThePC", 88, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CERULEAN_PC_ToNurse", 89, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute4_ToGrass", 90, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute4_ToGrass_1", 91, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchRoute4", -1, 30, 15, 0, 60, 5, DPAD_LEFT, "ekans:25:0,sandshrew:0:25", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_ToNurse", 92, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE4_ToNurse_1", 93, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute24_ToGrass", 94, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute24_ToGrass_1", 95, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchRoute24", -1, 60, 25, 0, 60, 4, DPAD_DOWN, "abra:15:15,oddish:25:0,bellsprout:0:25", 0, 0, 0},
+    {StepType::WALK, "ROUTE24_ToNurse", 96, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE24_ToNurse_1", 97, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy_ToTrainer", 98, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy_ToTrainer_1", 99, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 2 on Route25", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy_ToTrainer", 100, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 4 on Route25", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy_ToTrainer", 101, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 5 on Route25", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy_ToTrainer", 102, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 8 on Route25", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy", 103, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillClefairy_1", 104, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK_YES, "BillClefairy", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Bill enters the teleporter", -1, 4000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillsPC", 105, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "BillsPC", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Cell separation", -1, 8000, 90000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BillTicket", 106, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "BillTicket", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "S.S. Ticket", -1, 4000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BILL_ToNurse", 107, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BILL_ToNurse_1", 108, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BILL_ToNurse_2", 109, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanRocket", 110, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanRocket_1", 111, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanRocket_2", 112, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToCeruleanRocket_3", 113, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Rocket intro", -1, 2000, 30000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Rocket (Cerulean)", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "TM28, Rocket leaves", -1, 4000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse_ToTrainer", 114, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse_ToTrainer_1", 115, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse_ToTrainer_2", 116, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse_ToTrainer_3", 117, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse_ToTrainer_4", 118, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Trainer 5 on Route6", -1, 15000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse", 119, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToVermilionNurse_1", 120, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls", 121, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls_1", 122, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BuyPokeBalls_2", 123, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BUY, "BuyPokeBalls", -1, 0, 15, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "VERMILION_BALLS_ToNurse", 124, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "VERMILION_BALLS_ToNurse_1", 125, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "VERMILION_BALLS_ToNurse_2", 126, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "OutOfTheDoor", 127, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "VERMILION_DOOR_ToNurse", 128, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "VERMILION_DOOR_ToNurse_1", 129, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToThePC", 130, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "VERMILION_PC_ToNurse", 131, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute6_ToGrass", 132, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute6_ToGrass_1", 133, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchRoute6", -1, 30, 15, 0, 60, 4, DPAD_RIGHT, "meowth:35:35", 0, 0, 0},
+    {StepType::WALK, "ROUTE6_ToNurse", 134, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE6_ToNurse_1", 135, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute11_ToGrass", 136, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchRoute11_ToGrass_1", 137, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchRoute11", -1, 30, 15, 0, 60, 4, DPAD_RIGHT, "drowzee:25:25,spearow:35:35", 0, 0, 0},
+    {StepType::WALK, "ROUTE11_ToNurse", 138, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ROUTE11_ToNurse_1", 139, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchDiglettsCave_ToGrass", 140, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchDiglettsCave_ToGrass_1", 141, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchDiglettsCave_ToGrass_2", 142, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "CatchDiglettsCave_ToGrass_3", 143, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::DEX, "CatchDiglettsCave", -1, 30, 15, 0, 60, 4, DPAD_LEFT, "diglett:95:95", 0, 0, 0},
+    {StepType::WALK, "DIGLETTS_CAVE_ToNurse", 144, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "DIGLETTS_CAVE_ToNurse_1", 145, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "DIGLETTS_CAVE_ToNurse_2", 146, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "DIGLETTS_CAVE_ToNurse_3", 147, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheFarfetchdTrader", 148, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheFarfetchdTrader_1", 149, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheFarfetchdTrader_2", 150, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TRADE, "Trade for Farfetch'd", -1, 0, 0, -1, 0, 0, DPAD_NONE, "farfetch-d", 0, 0, 0},
+    {StepType::WALK, "FARFETCHD_ToNurse", 151, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "FARFETCHD_ToNurse_1", 152, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "FARFETCHD_ToNurse_2", 153, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader", 154, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader_1", 155, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader_2", 156, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader_3", 157, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader_4", 158, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader_5", 159, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "ToTheMrMimeTrader_6", 160, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TRADE, "Trade for Mr. Mime", -1, 0, 0, -1, 0, 0, DPAD_NONE, "mr-mime", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse", 161, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse_1", 162, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse_2", 163, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse_3", 164, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse_4", 165, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse_5", 166, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MR_MIME_ToNurse_6", 167, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::GRIND, "TrainRoute11", -1, 100, 7, -1, 0, 4, DPAD_RIGHT, "", 1, 4, 7},
+    {StepType::HEAL, "Heal at VermilionCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse", 174, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse_1", 175, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse_2", 176, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse_3", 177, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse_4", 178, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse_5", 179, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "BackToCeruleanNurse_6", 180, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Misty", 181, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Misty_1", 182, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "Misty_2", 183, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::TALK, "Misty", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::BATTLE, "Misty", -1, 30000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "Cascade Badge + TM03", -1, 3000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MISTY_ToNurse", 184, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MISTY_ToNurse_1", 185, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::WALK, "MISTY_ToNurse_2", 186, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::HEAL, "Heal at CeruleanCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+};
+
+inline constexpr StorySegment SEGMENTS[] = {
+    {"PEWTER_DOOR", "Out of the door, to see where this is", 2, true, 0, 4},
+    {"TO_ROUTE4", "Running Shoes, Route 3 to the Pokemon Center in front of Mt. Moon", 2, true, 4, 12},
+    {"ROUTE4_BALLS", "POKe BALLS from the Mart", 2, true, 16, 8},
+    {"ROUTE4_DOOR", "Out of the door, to see where this is", 2, true, 24, 4},
+    {"ROUTE4_PC", "To the PC", 2, true, 28, 3},
+    {"MAGIKARP", "The man who sells a MAGIKARP", 2, true, 31, 5},
+    {"MONEY", "A STAR PIECE and prize money in Mt. Moon", 2, true, 36, 24},
+    {"ROUTE3", "Catch on Route 3", 2, true, 60, 6},
+    {"MT_MOON", "Catch in Mt. Moon", 2, true, 66, 12},
+    {"TO_CERULEAN", "Through Mt. Moon, with its MOON STONEs, to Cerulean City", 2, true, 78, 30},
+    {"CERULEAN_DOOR", "Out of the door, to see where this is", 2, true, 108, 4},
+    {"NUGGET_BRIDGE", "The rival and the Nugget Bridge", 2, true, 112, 21},
+    {"CERULEAN_BALLS", "POKe BALLS from the Mart", 2, true, 133, 8},
+    {"CERULEAN_PC", "To the PC", 2, true, 141, 3},
+    {"ROUTE4", "Catch on Route 4", 2, true, 144, 6},
+    {"ROUTE24", "Catch on Route 24", 2, true, 150, 6},
+    {"BILL", "Help Bill (S.S. Ticket)", 2, true, 156, 23},
+    {"TO_VERMILION", "Past the Rocket behind the house, Route 5, Underground Path, Route 6 to Vermilion City", 2, true, 179, 16},
+    {"VERMILION_BALLS", "POKe BALLS from the Mart", 2, true, 195, 8},
+    {"VERMILION_DOOR", "Out of the door, to see where this is", 2, true, 203, 4},
+    {"VERMILION_PC", "To the PC", 2, true, 207, 3},
+    {"ROUTE6", "Catch on Route 6", 2, true, 210, 6},
+    {"ROUTE11", "Catch on Route 11", 2, true, 216, 6},
+    {"DIGLETTS_CAVE", "Catch in Diglett's Cave", 2, true, 222, 10},
+    {"FARFETCHD", "FARFETCH'D for a SPEAROW", 2, true, 232, 8},
+    {"MR_MIME", "MR. MIME for an ABRA", 2, true, 240, 16},
+    {"TRAIN_ROUTE11", "Train on Route 11", 2, true, 256, 2},
+    {"BACK_TO_CERULEAN", "Route 6, Underground Path, Route 5 back to Cerulean City", 2, true, 258, 8},
+    {"MISTY", "To Misty", 2, true, 266, 11},
+};
+
+}
+
+inline const StoryScript& story_PART2(){
+    static const StoryScript script{
+        Data_PART2::RUNS, std::size(Data_PART2::RUNS),
+        Data_PART2::LEGS, std::size(Data_PART2::LEGS),
+        Data_PART2::LEG_LISTS, std::size(Data_PART2::LEG_LISTS),
+        Data_PART2::STEPS, std::size(Data_PART2::STEPS),
+        Data_PART2::SEGMENTS, std::size(Data_PART2::SEGMENTS),
+        Data_PART2::MAP_NAMES, std::size(Data_PART2::MAP_NAMES),
+    };
+    return script;
+}
+
 //  A digest of all of the above.
-inline constexpr const char* DATA_ID = "53111239be";
+inline constexpr const char* DATA_ID = "23761c838b";
 
 }
 }

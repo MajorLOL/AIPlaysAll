@@ -193,6 +193,9 @@ struct StoryRuntime{
     bool safari_over = false;
     int safari_balls_used = 0;      //  of the 30 SAFARI BALLs
     bool no_balls = false;
+    //  Without a collection: of these another one is caught, although the game
+    //  shows them as caught (the ball mark). For a trade.
+    std::set<std::string> dex_more;
     //  The POKeDEX collection (chapter 20) is short of something: a Safari
     //  Game was not joined (500, and the attendant sent the player back),
     //  or no ball was left for a wanted species at a place outside the

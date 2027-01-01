@@ -52,7 +52,7 @@ OakChallenge_Descriptor::OakChallenge_Descriptor()
         "PokemonFRLG:OakChallenge",
         Pokemon::STRING_POKEMON + " FRLG", "Professor Oak Challenge",
         "",
-        "Before Brock, register every " + Pokemon::STRING_POKEMON + " that can be had by then: caught and evolved. Then beat him.",
+        "Before each gym, register every " + Pokemon::STRING_POKEMON + " that can be had by then. Then beat the gym leader. Up to Misty.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
@@ -111,29 +111,78 @@ const EnumDropdownDatabase<OakStatus>& oak_status_database(){
 
 const std::string STARTER_ROW = "starter-";
 
-//  The species of a row. "": a form that this starter does not have.
-std::string species_of_row(const OakPart& part, const std::string& row, int starter){
-    if (row.rfind(STARTER_ROW, 0) != 0){
-        return row;
+//  The line and the form of a row, in the first part that has it. nullptr: this
+//  starter has no such form.
+const OakLine* line_of_row(
+    const std::vector<OakPart>& parts, const std::string& row, int starter, size_t& form, const OakPart*& part
+){
+    if (row.rfind(STARTER_ROW, 0) == 0){
+        part = &parts.front();
+        form = (size_t)(row[STARTER_ROW.size()] - '1');
+        for (const OakLine& line : part->lines){
+            if (line.starter == starter && form < line.forms.size()){
+                return &line;
+            }
+        }
+        return nullptr;
     }
-    const size_t form = (size_t)(row[STARTER_ROW.size()] - '1');
-    for (const OakLine& line : part.lines){
-        if (line.starter == starter && form < line.forms.size()){
-            return line.forms[form].slug;
+    for (const OakPart& each : parts){
+        size_t line = 0;
+        if (oak_find(each, row, line, form)){
+            part = &each;
+            return &each.lines[line];
         }
     }
-    return "";
+    return nullptr;
+}
+std::string species_of_row(const std::vector<OakPart>& parts, const std::string& row, int starter){
+    size_t form = 0;
+    const OakPart* part = nullptr;
+    const OakLine* line = line_of_row(parts, row, starter, form, part);
+    return line == nullptr ? std::string() : std::string(line->forms[form].slug);
+}
+
+//  The stages of all parts, one after the other: the option "Where the
+//  challenge is" has their numbers.
+size_t number_of_stage(size_t part, size_t stage){
+    size_t ret = stage;
+    for (size_t p = 0; p < part; p++){
+        ret += oak_challenge_parts()[p].stages.size();
+    }
+    return ret;
+}
+void stage_of_number(size_t number, size_t& part, size_t& stage){
+    const std::vector<OakPart>& parts = oak_challenge_parts();
+    part = 0;
+    while (part + 1 < parts.size() && number >= parts[part].stages.size()){
+        number -= parts[part].stages.size();
+        part++;
+    }
+    stage = std::min(number, parts[part].stages.size() - 1);
+}
+const IntegerEnumDropdownDatabase& stage_database(){
+    static const IntegerEnumDropdownDatabase database = []{
+        IntegerEnumDropdownDatabase ret;
+        size_t number = 0;
+        for (const OakPart& part : oak_challenge_parts()){
+            for (const OakStage& stage : part.stages){
+                ret.add(number++, stage.slug, stage.where);
+            }
+        }
+        return ret;
+    }();
+    return database;
 }
 
 }
 
-OakChallengeRow::OakChallengeRow(std::string slug)
+OakChallengeRow::OakChallengeRow(std::string slug, OakStatus first_status)
     : StaticTableRow(std::move(slug))
     , species(LockMode::LOCK_WHILE_RUNNING, "")
     , source(LockMode::LOCK_WHILE_RUNNING, "")
     , battles(LockMode::LOCK_WHILE_RUNNING, "")
     , time(LockMode::LOCK_WHILE_RUNNING, "")
-    , status(oak_status_database(), LockMode::LOCK_WHILE_RUNNING, OakStatus::TODO)
+    , status(oak_status_database(), LockMode::LOCK_WHILE_RUNNING, first_status)
 {
     PA_ADD_STATIC(species);
     PA_ADD_STATIC(source);
@@ -142,27 +191,27 @@ OakChallengeRow::OakChallengeRow(std::string slug)
     add_option(status, "Status");
 }
 
-OakChallengeTable::OakChallengeTable(const OakPart& part)
+OakChallengeTable::OakChallengeTable(const std::vector<OakPart>& parts)
     : StaticTableOption(
         "<b>Progress:</b><br>What is registered in the Pokedex. The program keeps this up to date, also after a new "
         "game: at the start, what is neither in the party nor in the PC goes back to \"To do\". Set a row to "
-        "\"Skip\" to leave it out, for example one that you had and released.",
+        "\"Skip\" to leave it out, for example one that you had and released. Before Misty there are two Moon "
+        "Stones for four species: Wigglytuff and Clefable are on \"Skip\" for that.",
         LockMode::LOCK_WHILE_RUNNING
     )
-    , m_part(part)
+    , m_parts(parts)
 {
-    bool starter = false;
-    for (const OakLine& line : part.lines){
-        if (line.starter >= 0){
-            if (starter){
-                continue;
+    std::set<std::string> rows;
+    for (const OakPart& part : parts){
+        for (const OakLine& line : part.lines){
+            for (size_t f = 0; f < line.forms.size(); f++){
+                const std::string slug = line.starter >= 0
+                    ? STARTER_ROW + std::to_string(f + 1)
+                    : std::string(line.forms[f].slug);
+                if (rows.insert(slug).second){
+                    add_row(std::make_unique<OakChallengeRow>(slug, oak_first_status(slug)));
+                }
             }
-            starter = true;
-        }
-        for (size_t f = 0; f < line.forms.size(); f++){
-            add_row(std::make_unique<OakChallengeRow>(
-                line.starter >= 0 ? STARTER_ROW + std::to_string(f + 1) : std::string(line.forms[f].slug)
-            ));
         }
     }
     finish_construction();
@@ -176,25 +225,34 @@ std::vector<std::string> OakChallengeTable::make_header() const{
 void OakChallengeTable::show_starter(int starter){
     for (StaticTableRow* each : table()){
         OakChallengeRow& row = static_cast<OakChallengeRow&>(*each);
-        size_t l = 0;
         size_t form = 0;
-        if (!oak_find(m_part, species_of_row(m_part, row.slug(), starter), l, form)){
+        const OakPart* part = nullptr;
+        const OakLine* line = line_of_row(m_parts, row.slug(), starter, form, part);
+        if (line == nullptr){
             continue;
         }
-        const OakLine& line = m_part.lines[l];
-        row.species.set_text(line.forms[form].name);
+        row.species.set_text(line->forms[form].name);
         if (form > 0){
-            const int battles = oak_battles_for(m_part, line, form);
-            row.source.set_text("Level " + std::to_string(line.forms[form].level));
+            if (line->forms[form].stone){
+                row.source.set_text("Moon Stone");
+                continue;
+            }
+            const int battles = oak_battles_for(*part, *line, form);
+            row.source.set_text("Level " + std::to_string(line->forms[form].level));
             row.battles.set_text(std::to_string(battles));
             row.time.set_text(oak_duration(battles));
             continue;
         }
-        std::string from = line.starter >= 0 ? "Your starter" : "";
-        for (const OakPlace& place : m_part.places){
-            for (const std::string& slug : place.species){
-                if (slug == line.forms[0].slug && from.empty()){
-                    from = place.name;
+        std::string from = line->starter >= 0 ? "Your starter" : "";
+        for (const OakStage& stage : part->stages){
+            for (const OakPlace& place : stage.places){
+                for (const std::string& slug : place.species){
+                    if (slug == line->forms[0].slug && from.empty()){
+                        from = place.name;
+                        if (line->version != OakVersion::BOTH){
+                            from += std::string(" (") + oak_version_name(line->version) + ")";
+                        }
+                    }
                 }
             }
         }
@@ -206,7 +264,7 @@ OakTable OakChallengeTable::read(int starter) const{
     OakTable ret;
     for (const StaticTableRow* each : table()){
         const OakChallengeRow& row = static_cast<const OakChallengeRow&>(*each);
-        const std::string slug = species_of_row(m_part, row.slug(), starter);
+        const std::string slug = species_of_row(m_parts, row.slug(), starter);
         if (!slug.empty()){
             ret.set(slug, row.status);
         }
@@ -217,7 +275,7 @@ OakTable OakChallengeTable::read(int starter) const{
 void OakChallengeTable::write(const OakTable& progress, int starter){
     for (StaticTableRow* each : table()){
         OakChallengeRow& row = static_cast<OakChallengeRow&>(*each);
-        const std::string slug = species_of_row(m_part, row.slug(), starter);
+        const std::string slug = species_of_row(m_parts, row.slug(), starter);
         if (!slug.empty()){
             row.status.set(progress.get(slug));
         }
@@ -233,13 +291,13 @@ namespace{
 class OakGame : public OakChallengeIO{
 public:
     OakGame(
-        StoryRuntime& rt, const OakPart& part, bool hit_first,
+        StoryRuntime& rt, bool hit_first,
         std::function<void(const OakState&)> keep,
         std::function<void()> on_numbers, std::function<void()> on_progress, std::function<bool()> stop
     )
         : m_rt(rt)
-        , m_part(part)
-        , m_script(part.script())
+        , m_parts(oak_challenge_parts())
+        , m_script(&m_parts.front().script())
         , m_hit_first(hit_first)
         , m_keep(std::move(keep))
         , m_on_numbers(std::move(on_numbers))
@@ -257,17 +315,81 @@ public:
             if (look >= 2){
                 throw UserSetupError(
                     m_rt.console,
-                    "The player does not stand in front of a nurse. Start in the Pokemon Center of Viridian City, "
-                    "in front of the nurse, facing her."
+                    "The player does not stand in front of a nurse. Start in the Pokemon Center of Viridian City (or "
+                    "of a later town, see the page), in front of the nurse, facing her."
                 );
             }
             pbf_wait(m_rt.context, 1000ms);
             m_rt.context.wait_for_all_requests();
         }
-        //  A heal first: from here on a loss brings the player back to this
-        //  nurse.
         m_rt.facing = DPAD_UP;
-        guarded([&]{ story_heal(m_rt, "Viridian City", true); });
+    }
+
+    //  Inside, every Pokemon Center looks the same. Outside it shows which one it
+    //  is.
+    virtual std::string town() override{
+        struct Door{
+            const OakPart* part;
+            const OakStage* stage;
+            int32_t out;
+            int32_t in;
+        };
+        std::vector<Door> doors;
+        std::set<std::string> towns;
+        for (const OakPart& part : m_parts){
+            for (const OakStage& stage : part.stages){
+                if (!towns.insert(stage.town).second){
+                    continue;
+                }
+                const StorySegment& segment = find_segment(stage.door_segment);
+                std::vector<int32_t> legs;
+                for (size_t s = 0; s < segment.step_count; s++){
+                    const StoryStep& step = m_script->step(segment, s);
+                    if (step.type == StepType::WALK){
+                        legs.push_back(step.leg);
+                    }
+                }
+                doors.push_back({&part, &stage, legs.at(0), legs.at(1)});
+            }
+        }
+        const Door* here = nullptr;
+        guarded([&]{
+            //  The way to the door is the same in all of them.
+            walk(doors.front().part->script(), doors.front().out);
+            //  (The map's name shows for some seconds after a door.)
+            for (int look = 0; look < 4 && here == nullptr; look++){
+                if (look > 0){
+                    pbf_wait(m_rt.context, 1500ms);
+                    m_rt.context.wait_for_all_requests();
+                }
+                AutoStoryScroll::Screen screen;
+                if (!story_take_picture(m_rt, screen)){
+                    continue;
+                }
+                for (const Door& door : doors){
+                    const StoryScript& script = door.part->script();
+                    const StoryLeg& leg = script.leg(door.in);
+                    const AutoStoryPlace::Place place = AutoStoryPlace::find_place(
+                        screen, script.map_names[leg.start_map], leg.start_x, leg.start_y
+                    );
+                    m_rt.console.log("Is this " + script.leg_start(leg) + "? " + place.summary());
+                    if (place.clear && place.x == 0 && place.y == 0){
+                        here = &door;
+                        break;
+                    }
+                }
+            }
+            if (here == nullptr){
+                fail(
+                    "The place outside the Pokemon Center is not recognized. The program starts in the Pokemon Center "
+                    "of Viridian City, or in that of a later town of the challenge (see the page)."
+                );
+            }
+            walk(here->part->script(), here->in);
+            //  A heal: from here on a loss brings the player back to this nurse.
+            story_heal(m_rt, here->stage->town, true);
+        });
+        return here->stage->town;
     }
 
     virtual std::vector<OakMember> read_party() override{
@@ -278,11 +400,13 @@ public:
                 party.push_back(look_at_slot(slot));
             }
         });
-        const int starter = oak_starter_in(m_part, party);
+        const int starter = oak_starter_in(m_parts.front(), party);
         for (const OakMember& member : party){
             size_t line = 0;
             size_t form = 0;
-            if (starter >= 0 && oak_find(m_part, member.slug, line, form) && m_part.lines[line].starter == starter){
+            if (starter >= 0 && oak_find(m_parts.front(), member.slug, line, form) &&
+                m_parts.front().lines[line].starter == starter
+            ){
                 //  (The PC never takes this one.)
                 set_starter(member);
                 break;
@@ -300,22 +424,30 @@ public:
         another_lead();
     }
 
-    virtual OakPurchase buy_balls(int count) override{
+    virtual OakPurchase buy_balls(const OakStage& stage, int count, int keep) override{
         OakPurchase ret;
-        go(m_part.balls_segment, [&](const StoryStep& step){
+        go(stage.balls_segment, [&](const StoryStep& step){
+            for (const std::string& item : stage.sells){
+                //  ("sparkles in a red color", "A nugget of pure gold that
+                //  gives off a lustrous gleam")
+                story_sell(
+                    m_rt, item == "STAR PIECE" ? "red color|pretty gem" : "pure gold|lustrous", item, step.label
+                );
+            }
             m_rt.money_seen = -1;
-            story_buy(m_rt, (int)step.p0, count, "Poke Ball", 0, false);
+            story_buy(m_rt, (int)step.p0, count, "Poke Ball", 0, false, keep);
             ret.money = m_rt.money_seen;
             //  (Without a reading of the money it buys as far as that goes, and
             //  does not know how far that was.)
-            ret.bought = m_rt.money_seen >= 0 ? m_rt.balls_bought : -1;
+            ret.bought = m_rt.money_seen >= 0 ? m_rt.balls_bought : keep > 0 ? 0 : -1;
         });
         m_rt.no_balls = false;
         return ret;
     }
 
     virtual OakTrip catch_at(
-        const OakPlace& place, const std::vector<std::string>& species, const OakMember& starter
+        const OakPlace& place, const std::vector<std::string>& species, const std::vector<std::string>& more,
+        const OakMember& starter
     ) override{
         set_starter(starter);
         const bool hit = m_hit_first && hit_is_safe(place, starter);
@@ -334,31 +466,33 @@ public:
                 }
             }
             m_rt.no_balls = false;
+            struct Settings{
+                StoryRuntime& rt;
+                ~Settings(){
+                    rt.battle.dex_hit_first = false;
+                    rt.dex_more.clear();
+                }
+            } settings{m_rt};
             m_rt.battle.dex_hit_first = hit;
-            try{
-                story_dex(m_rt, m_script, visit);
-            }catch (...){
-                m_rt.battle.dex_hit_first = false;
-                throw;
-            }
-            m_rt.battle.dex_hit_first = false;
+            m_rt.dex_more = std::set<std::string>(more.begin(), more.end());
+            story_dex(m_rt, *m_script, visit);
             m_trip.no_balls = m_rt.no_balls;
         });
         return m_trip;
     }
 
-    virtual OakTrip train(const OakTraining& training) override{
+    virtual OakTrip train(const OakStage& stage, const OakTraining& training) override{
         set_starter(training.starter);
         std::string forms;
         for (const OakForm& form : training.line->forms){
             forms += (forms.empty() ? "" : ",") + std::string(form.slug);
         }
         m_trip = OakTrip();
-        const StorySegment& segment = find_segment(m_part.training_segment);
+        const StorySegment& segment = find_segment(stage.training_segment);
         const StoryStep* place = nullptr;
         for (size_t s = 0; s < segment.step_count; s++){
-            if (m_script.step(segment, s).type == StepType::GRIND){
-                place = &m_script.step(segment, s);
+            if (m_script->step(segment, s).type == StepType::GRIND){
+                place = &m_script->step(segment, s);
             }
         }
         if (place == nullptr){
@@ -371,22 +505,22 @@ public:
         step.p4 = place->p4 & 0xff;         //  The grass line only: no Rare Candies.
         guarded([&]{
             if (training.slot <= 1){
-                story_train_at(m_rt, m_script, step, training.level, (uint64_t)training.most_battles);
+                story_train_at(m_rt, *m_script, step, training.level, (uint64_t)training.most_battles);
                 return;
             }
             step.p0 = training.level;
             step.p2 = training.slot;
             step.p3 = training.line->alone_from;
             step.text = forms.c_str();
-            story_grind(m_rt, m_script, step, 0, (uint64_t)training.most_battles);
+            story_grind(m_rt, *m_script, step, 0, (uint64_t)training.most_battles);
         });
         another_lead();
         return m_trip;
     }
 
-    virtual std::vector<OakMember> look_in_pc() override{
+    virtual std::vector<OakMember> look_in_pc(const OakStage& stage) override{
         std::vector<OakMember> ret;
-        go(m_part.pc_segment, [&](const StoryStep&){
+        go(stage.pc_segment, [&](const StoryStep&){
             bool closed = false;
             in_the_boxes([&]{
                 closed = story_boxes(m_rt, "PC") || story_boxes(m_rt, "PC");
@@ -408,12 +542,12 @@ public:
             for (const AutoStoryBoxes::BoxPokemon& one : m_rt.boxes.pokemon){
                 ret.push_back({one.slug, one.level});
             }
-        });
+        }, true);
         return ret;
     }
 
-    virtual void take_out(const std::string& slug) override{
-        go(m_part.pc_segment, [&](const StoryStep&){
+    virtual void take_out(const OakStage& stage, const std::string& slug) override{
+        go(stage.pc_segment, [&](const StoryStep&){
             bool out = false;
             in_the_boxes([&]{ out = story_box_out(m_rt, "PC", slug, ""); });
             //  (The AutoStory brings such a one back later. This one stays.)
@@ -424,18 +558,58 @@ public:
             m_rt.out_now.clear();
             if (!out){
                 fail(
-                    std::string(oak_name(m_part, slug)) + " did not come out of the PC. Take it out by hand (put one "
-                    "that is done in its place), then start again."
+                    std::string(oak_name(m_parts.front(), slug)) + " did not come out of the PC. Take it out by hand "
+                    "(put one that is done in its place), then start again."
+                );
+            }
+        }, true);
+    }
+
+    virtual void trip(const std::string& segment, const OakMember& starter) override{
+        set_starter(starter);
+        go(segment);
+    }
+    virtual void way(const OakStage& stage, const OakMember& starter) override{
+        set_starter(starter);
+        m_rt.fossil = story_automatic_fossil(
+            oak_starter_name(oak_starter_in(m_parts.front(), {starter})), false, ""
+        );
+        go(stage.way_segment);
+    }
+    virtual void trade(
+        const OakPlace& place, const std::string& give, const std::string& get, const OakMember& starter
+    ) override{
+        set_starter(starter);
+        go(place.segment, [&](const StoryStep& step){
+            m_rt.out_now = give;
+            const bool traded = story_trade(m_rt, step.label, get, step.p0 != 0);
+            m_rt.out_now.clear();
+            if (!traded){
+                fail(
+                    std::string("The trade for ") + oak_name(m_parts.front(), get) + " was made before. Set its row in the "
+                    "table to \"Skip\", then start again."
                 );
             }
         });
     }
+    virtual bool use_stone(int slot) override{
+        bool used = false;
+        guarded([&]{
+            //  "A peculiar stone that makes certain species of POKeMON evolve. It
+            //  is as black as the night sky."
+            used = story_use_item(m_rt, slot, "night sky|black as", "MOON STONE", false, true, true);
+        });
+        m_rt.facing = DPAD_UP;
+        another_lead();
+        return used;
+    }
 
-    virtual bool beat_leader(const OakMember& starter, bool save) override{
+    virtual bool beat_leader(const OakPart& part, const OakMember& starter, bool save) override{
         set_starter(starter);
+        m_leader = part.gym_leader;
         m_leader_result = StoryBattleResult::NO_BATTLE;
         m_save_on_the_way = save;
-        go(m_part.gym_segment, [](const StoryStep&){});
+        go(part.stages.back().way_segment);
         return m_leader_result != StoryBattleResult::NO_BATTLE;
     }
 
@@ -511,71 +685,114 @@ private:
         }
     }
 
+    //  Its id is that of one part only. (And the script of that part from now on.)
     const StorySegment& find_segment(const std::string& id){
-        for (size_t s = 0; s < m_script.segment_count; s++){
-            if (id == m_script.segments[s].id){
-                return m_script.segments[s];
+        for (const OakPart& part : m_parts){
+            const StoryScript& script = part.script();
+            for (size_t s = 0; s < script.segment_count; s++){
+                if (id == script.segments[s].id){
+                    m_script = &script;
+                    return script.segments[s];
+                }
             }
         }
         throw InternalProgramError(&m_rt.console.logger(), PA_CURRENT_FUNCTION, "No walks to " + id + ".");
     }
 
-    //  The walks of a segment, from the nurse and back to her, a heal, and
-    //  "action" at its BUY or DEX step (the PC has none: after the first walk).
-    //  The way to the gym ends at the nurse of that town, and has battles.
-    void go(const std::string& id, const std::function<void(const StoryStep&)>& action){
+    void walk(const StoryScript& script, int32_t leg){
+        m_rt.walking_leg = leg;
+        walk_leg(m_rt, script, leg);
+        m_rt.walking_leg = -1;
+        m_rt.walks_done++;
+    }
+
+    //  The steps of a segment, as the AutoStory plays them, and "action" at its
+    //  BUY, DEX or TRADE step ("at_pc": after the first walk). A trainer on the way
+    //  who was beaten before has no battle.
+    void go(
+        const std::string& id, const std::function<void(const StoryStep&)>& action = nullptr, bool at_pc = false
+    ){
         m_trip = OakTrip();
         const StorySegment& segment = find_segment(id);
+        const StoryScript& script = *m_script;
         guarded([&]{
             bool done = false;
-            int32_t home = -1;
+            //  The trainer came to the player at the end of a walk, and the battle
+            //  is over: no talk with them, and no battle.
+            bool came = false;
+            bool came_battle = false;
             for (size_t s = 0; s < segment.step_count; s++){
-                const StoryStep& step = m_script.step(segment, s);
-                switch (step.type){
-                case StepType::WALK:{
-                    const StoryLeg& leg = m_script.leg(step.leg);
-                    if (home < 0){
-                        home = (int32_t)leg.start_map;
-                    }else if (!m_town_known && (int32_t)leg.start_map != home){
-                        //  Out of the door. Every Pokemon Center looks the same
-                        //  inside: only here it shows that this is Viridian City.
-                        check_place(leg);
-                        m_town_known = true;
+                const StoryStep& step = script.step(segment, s);
+                const StepType next = s + 1 < segment.step_count ? script.step(segment, s + 1).type : StepType::SAVE;
+                const std::string label = step.label;
+                const bool skip_talk = came;
+                const bool skip_battle = came_battle;
+                came = false;
+                came_battle = false;
+                if (step.type != StepType::WALK){
+                    //  Only right after the warp is the facing the game's.
+                    m_rt.arrived_by_warp = false;
+                }
+                //  A scene that turns into a battle. (When that is the next step,
+                //  it is left to it.)
+                auto scene = [&](Milliseconds shortest, Milliseconds longest){
+                    for (int round = 0; round < 10; round++){
+                        if (!story_cutscene(m_rt, shortest, longest, false, label) || next == StepType::BATTLE){
+                            break;
+                        }
+                        story_battle(m_rt, StoryBattleKind::TRAINER, label);
+                        shortest = 0ms;
                     }
-                    m_rt.walking_leg = step.leg;
-                    walk_leg(m_rt, m_script, step.leg);
-                    m_rt.walking_leg = -1;
-                    m_rt.walks_done++;
-                    if (id == m_part.pc_segment && !done){
+                };
+                switch (step.type){
+                case StepType::WALK:
+                    walk(script, step.leg);
+                    came = m_rt.trainer_came;
+                    if (at_pc && !done){
                         done = true;
                         action(step);
                     }
                     break;
-                }
                 case StepType::BUY:
                 case StepType::DEX:
-                    done = true;
+                case StepType::TRADE:
                     action(step);
                     break;
                 case StepType::HEAL:
-                    story_heal(m_rt, id == m_part.gym_segment ? m_part.gym_town : "Viridian City", true);
+                    story_heal(m_rt, label, true);
                     break;
                 case StepType::TALK:
-                    story_talk_start(m_rt, step.label);
+                    if (skip_talk){
+                        m_rt.console.log("Already battled on the way: " + label);
+                        came_battle = next == StepType::BATTLE;
+                        break;
+                    }
+                    if (story_talk_start(m_rt, label, StoryTalkAlt(), story_item_may_be_gone(label)) &&
+                        next != StepType::BATTLE && next != StepType::CUTSCENE
+                    ){
+                        scene(0ms, 60s);
+                    }
+                    break;
+                case StepType::TALK_YES:
+                    //  (Without its question: it was answered before.)
+                    story_talk_answer(m_rt, true, label, StoryTalkAlt(), true);
                     break;
                 case StepType::BATTLE:{
-                    //  (A trainer on the way who was beaten before: no battle.)
-                    const StoryBattleResult result = story_battle(m_rt, StoryBattleKind::TRAINER, step.label);
-                    if (std::string(step.label) == m_part.gym_leader){
+                    if (skip_battle){
+                        break;
+                    }
+                    const StoryBattleResult result = story_battle(m_rt, StoryBattleKind::TRAINER, label);
+                    if (label == m_leader){
                         m_leader_result = result;
                     }
                     break;
                 }
                 case StepType::CUTSCENE:
-                    //  (After a battle: the badge.)
-                    if (story_cutscene(m_rt, Milliseconds(step.p0), Milliseconds(step.p1), false, step.label)){
-                        story_battle(m_rt, StoryBattleKind::TRAINER, step.label);
-                        story_cutscene(m_rt, 0ms, Milliseconds(step.p1), false, step.label);
+                    scene(Milliseconds(step.p0), Milliseconds(step.p1));
+                    break;
+                case StepType::SKIP_UNLESS_FOSSIL:
+                    if (story_other_fossil(step, m_rt.fossil)){
+                        s += (size_t)std::max(0, (int)step.p0);
                     }
                     break;
                 case StepType::SAVE:
@@ -584,7 +801,7 @@ private:
                     }
                     break;
                 default:
-                    fail("A step that this program does not know: " + std::string(step.label));
+                    fail("A step that this program does not know: " + label);
                 }
             }
         });
@@ -599,35 +816,6 @@ private:
         const AutoStoryPlace::Nurse nurse = AutoStoryPlace::nurse_after_loss(screen, &place);
         m_rt.console.log("In front of a nurse? " + place.summary());
         return nurse == AutoStoryPlace::Nurse::POKEMON_CENTER;
-    }
-
-    //  Does the player stand where this walk starts?
-    void check_place(const StoryLeg& leg){
-        if (leg.start_map >= m_script.map_name_count){
-            return;
-        }
-        const std::string map = m_script.map_names[leg.start_map];
-        const std::string where = m_script.leg_start(leg);
-        //  (The map's name shows for some seconds after a door.)
-        for (int look = 0; look < 4; look++){
-            if (look > 0){
-                pbf_wait(m_rt.context, 1500ms);
-                m_rt.context.wait_for_all_requests();
-            }
-            AutoStoryScroll::Screen screen;
-            if (!story_take_picture(m_rt, screen)){
-                continue;
-            }
-            const AutoStoryPlace::Place place = AutoStoryPlace::find_place(screen, map, leg.start_x, leg.start_y);
-            m_rt.console.log("Is this " + where + "? " + place.summary());
-            if (place.clear && place.x == 0 && place.y == 0){
-                return;
-            }
-        }
-        fail(
-            "The place is not recognized: the player should stand at " + where + ". The program starts in the Pokemon "
-            "Center of Viridian City."
-        );
     }
 
     OakMember look_at_slot(int slot){
@@ -654,9 +842,9 @@ private:
         m_rt.party_order_final = true;
         size_t line = 0;
         size_t form = 0;
-        if (oak_find(m_part, starter.slug, line, form)){
+        if (oak_find(m_parts.front(), starter.slug, line, form)){
             StoryTeamMember member;
-            for (const OakForm& each : m_part.lines[line].forms){
+            for (const OakForm& each : m_parts.front().lines[line].forms){
                 member.line.insert(each.slug);
             }
             member.type1 = m_rt.lead_type1;
@@ -686,7 +874,7 @@ private:
             });
         }
         return m_attack_level == starter.level &&
-            oak_hit_is_safe(m_part, place, starter.slug, starter.level, m_attack);
+            oak_hit_is_safe(m_parts.front(), place, starter.slug, starter.level, m_attack);
     }
 
     //  After each battle, before the AutoStory looks at how it ended.
@@ -709,8 +897,8 @@ private:
 
 private:
     StoryRuntime& m_rt;
-    const OakPart& m_part;
-    const StoryScript& m_script;
+    const std::vector<OakPart>& m_parts;
+    const StoryScript* m_script;        //  of the part of the last segment
     const bool m_hit_first;
     const std::function<void(const OakState&)> m_keep;
     const std::function<void()> m_on_numbers;
@@ -718,7 +906,7 @@ private:
     const std::function<bool()> m_stop;
 
     OakTrip m_trip;
-    bool m_town_known = false;
+    std::string m_leader;
     StoryBattleResult m_leader_result = StoryBattleResult::NO_BATTLE;
     bool m_save_on_the_way = false;
     int m_attack = -1;
@@ -737,10 +925,12 @@ OakChallenge::~OakChallenge(){
 OakChallenge::OakChallenge()
     : SETUP_TEXT(
         "<b>Experimental: not tried on a Switch yet.</b> Watch the first trips.<br>"
-        "<b>The challenge:</b> before Brock, register every Pokemon that can be had by then: 19 species, up to the "
-        "last form of the starter. It is the same in FireRed and LeafGreen. Then Brock himself. Later gyms are not in "
-        "this program.<br>"
-        "<b>It takes very long:</b> roughly 4100 battles or 45 hours (with Bulbasaur 3700 battles, 40 hours). You can "
+        "<b>The challenge:</b> before each gym, register every Pokemon that can be had by then, and only then beat "
+        "its leader. Before Brock that is 19 species, up to the last form of the starter. Before Misty another 30: "
+        "also the Magikarp that is for sale, and the two trades in the game (Farfetch'd and Mr. Mime). Later gyms are "
+        "not in this program.<br>"
+        "<b>It takes very long:</b> to Brock roughly 4100 battles or 45 hours (with Bulbasaur 3700 battles, 40 hours), "
+        "and from there to Misty 1550 battles or 17 hours more. You can "
         "stop at any time: the button below stops it in front of the nurse, after the trip that it is on (up to 56 "
         "battles). Start again there, and it goes on with what is left.<br>"
         "<b>Setup:</b> the game in English. In its options: Text Speed Fast, Battle Scene Off, Battle Style Set, "
@@ -748,16 +938,20 @@ OakChallenge::OakChallenge()
         "<b>Start:</b> in the Pokemon Center of Viridian City, <b>in front of the nurse, facing her</b>, with the "
         "starter in the party and the Pokedex. The old man in the north of the city must have shown you how to "
         "catch a Pokemon: before that he blocks the way. The Auto Story brings a new game to this place: set its "
-        "\"End after segment\" to C1_02_GRIND_ROUTE2.<br>"
-        "<b>What it does:</b> it buys Poke Balls, catches one of each line on Route 22, Route 1 and in Viridian Forest, "
-        "and trains them on Route 22. A weak one learns along with the starter until it can win alone. The party is full "
-        "after five catches: the other two wait in the PC, and each is fetched when another one is done. Nothing is "
-        "ever released. When all 19 are registered it walks through Viridian Forest to Pewter City and beats Brock.<br>"
-        "<b>Poke Balls:</b> the seven catches take about 13. Without a ball and without money the program stops: get "
-        "some by hand, then start again. The trainers in Viridian Forest pay.<br>"
+        "\"End after segment\" to C1_02_GRIND_ROUTE2. It can also start in front of the nurse of Pewter City "
+        "(after Brock), Route 4, Cerulean City or Vermilion City: it looks outside which one it is.<br>"
+        "<b>What it does:</b> it buys Poke Balls, catches one of each line, and trains them on Route 22, and after "
+        "Brock on Route 11. A weak one learns along with the starter until it can win alone. What does not fit in the "
+        "party waits in the PC, and is fetched when another one is done. Nothing is ever released. When all are "
+        "registered it goes to the gym leader, and on to the next town.<br>"
+        "<b>Do not go through Mt. Moon yourself</b> before its Pokemon and those of Route 3 are caught: from Cerulean "
+        "City there is no way back to them before Misty.<br>"
+        "<b>Poke Balls:</b> the seven catches before Brock take about 13. Without a ball and without money the "
+        "program stops: get some by hand, then start again.<br>"
         "<b>After it:</b> the Auto Story can go on from there. Put every Pokemon but the starter into the PC first (its "
         "steps count on the places in the party), save in front of the nurse, and start it at segment "
-        "C2_01_RUNNING_SHOES_ROUTE3. If you left Brock to yourself: at C1_03_VIRIDIAN_FOREST, from Viridian City."
+        "C2_01_RUNNING_SHOES_ROUTE3 after Brock, or C3_01_TO_VERMILION after Misty. (With Squirtle after Misty: first "
+        "only C2_06_GRIND_MISTY, which catches a Pokemon for Cut.)"
     )
     , STOP_AFTER_CURRENT("Trip")
     , STARTER(
@@ -771,25 +965,51 @@ OakChallenge::OakChallenge()
         LockMode::LOCK_WHILE_RUNNING,
         Starter::BULBASAUR
     )
-    , PROGRESS(oak_challenge_parts().front())
+    , VERSION(
+        "<b>Your game:</b><br>Sandshrew and Bellsprout live in LeafGreen, Ekans and Oddish in FireRed. The program "
+        "corrects it when it catches one of the other game.",
+        {
+            {Version::FIRERED,   "firered",   "FireRed"},
+            {Version::LEAFGREEN, "leafgreen", "LeafGreen"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        Version::FIRERED
+    )
+    , UNTIL(
+        "<b>How far:</b><br>A gym leader is beaten when every species before that gym is registered, with the starter "
+        "in front. The program saves in the Gym and goes on, or ends in front of the nurse of that town. \"Everything "
+        "before\" ends without that last battle: the leader is yours.",
+        {
+            {Until::BEFORE_BROCK, "before-brock", "Everything before Brock"},
+            {Until::BROCK,        "brock",        "Up to and including Brock"},
+            {Until::BEFORE_MISTY, "before-misty", "Everything before Misty"},
+            {Until::MISTY,        "misty",        "Up to and including Misty"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        Until::MISTY
+    )
+    , PLACE(
+        "<b>Where the challenge is:</b><br>The program keeps this up to date. It looks at the town itself. Only in "
+        "Cerulean City, where the challenge comes more than once, does it go by this: set it when you played a part "
+        "yourself.",
+        stage_database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        0
+    )
+    , PROGRESS(oak_challenge_parts())
     , BUY_BALLS(
-        "<b>Buy Poke Balls:</b><br>At the Mart of Viridian City: 15 before the first catch, as far as the money goes "
-        "(200 each), and more when the bag has none left. Off: only the balls in the bag are used.",
+        "<b>Buy Poke Balls:</b><br>At the nearest Mart: 15 before the first catch, as far as the money goes "
+        "(200 each), and more when the bag has none left. After Brock it beats four trainers in Mt. Moon first, for "
+        "their money, and sells the Star Piece that lies there and the Nugget from the Nugget Bridge. Off: only the "
+        "balls in the bag are used, and nothing is sold.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
     , HIT_FIRST(
         "<b>One hit before the first ball:</b><br>With half of its HP a Pokemon is caught about twice as often. The "
         "program only does it while the starter is weak enough that a normal hit leaves every wild Pokemon there some "
-        "HP. A critical hit can still make one faint: then the next one is caught. Off: only balls, about 23 for all "
-        "seven.",
-        LockMode::LOCK_WHILE_RUNNING,
-        true
-    )
-    , BEAT_BROCK(
-        "<b>Then beat Brock:</b><br>When every species is registered: through Viridian Forest to Pewter City, a heal, "
-        "and the battle with Brock, with the starter in front. The program saves in the Gym and ends in front of the "
-        "nurse of Pewter City. Off: it ends in Viridian City, and Brock is yours.",
+        "HP. A critical hit can still make one faint: then the next one is caught. Off: only balls, nearly twice as "
+        "many.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -840,10 +1060,12 @@ OakChallenge::OakChallenge()
     PA_ADD_STATIC(SETUP_TEXT);
     PA_ADD_OPTION(STOP_AFTER_CURRENT);
     PA_ADD_OPTION(STARTER);
+    PA_ADD_OPTION(VERSION);
+    PA_ADD_OPTION(UNTIL);
+    PA_ADD_OPTION(PLACE);
     PA_ADD_OPTION(PROGRESS);
     PA_ADD_OPTION(BUY_BALLS);
     PA_ADD_OPTION(HIT_FIRST);
-    PA_ADD_OPTION(BEAT_BROCK);
     PA_ADD_OPTION(STOP_AT_SHINY);
     PA_ADD_OPTION(SAVE);
     PA_ADD_OPTION(SAVE_EVERY);
@@ -866,11 +1088,14 @@ void OakChallenge::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
     env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG Professor Oak Challenge, experimental)", COLOR_BLUE);
 
-    const OakPart& part = oak_challenge_parts().front();
+    const Until until = UNTIL;
     OakState state;
+    state.version = VERSION == Version::LEAFGREEN ? OakVersion::LEAFGREEN : OakVersion::FIRERED;
+    stage_of_number(PLACE.current_value(), state.part, state.stage);
+    state.until = until == Until::BEFORE_MISTY || until == Until::MISTY ? 1 : 0;
+    state.gym = until == Until::BROCK || until == Until::MISTY ? OakGym::TO_DO : OakGym::OFF;
     state.table = PROGRESS.read((int)(Starter)STARTER);
     state.can_buy = BUY_BALLS;
-    state.gym = BEAT_BROCK ? OakGym::TO_DO : OakGym::OFF;
 
     OakRules rules;
     rules.save = SAVE;
@@ -889,7 +1114,9 @@ void OakChallenge::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     //  The walks are checked on the video: that is how the program knows
     //  where on the line a battle stopped the player.
     rt.verify_walking = true;
-    rt.running = false;             //  (The Running Shoes come after Brock.)
+    //  (Only on walks that come after the Running Shoes: the generator marks
+    //  them.)
+    rt.running = true;
     rt.save_after_heal = false;     //  The session saves.
     //  A shiny that is not wanted: caught, or left to the player.
     rt.catch_shinies = !STOP_AT_SHINY;
@@ -920,6 +1147,8 @@ void OakChallenge::program(SingleSwitchProgramEnvironment& env, ProControllerCon
         if (now.starter >= 0){
             STARTER.set((Starter)now.starter);
         }
+        VERSION.set(now.version == OakVersion::LEAFGREEN ? Version::LEAFGREEN : Version::FIRERED);
+        PLACE.set_value(number_of_stage(now.part, now.stage));
         PROGRESS.write(now.table, (int)(Starter)STARTER);
         //  (Into the settings file, not only on the page.)
         request_panel_settings_save();
@@ -939,22 +1168,22 @@ void OakChallenge::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     auto progress = [&]{
         show();
         if (state.starter >= 0){
-            send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE, oak_left_text(part, state) + ".");
+            send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE, oak_left_text(oak_challenge_parts()[state.part], state) + ".");
         }
     };
 
     std::string summary;
     try{
         OakGame game(
-            rt, part, HIT_FIRST, keep,
+            rt, HIT_FIRST, keep,
             show, progress, [this]{ return STOP_AFTER_CURRENT.should_stop(); }
         );
-        OakSession session(game, part, state, rules);
+        OakSession session(game, state, rules);
         running = &session;
         const OakEnd end = session.run();
         show();
         running = nullptr;
-        summary = oak_summary(part, state, end, session.why());
+        summary = oak_summary(state, end, session.why());
         if (!SAVE){
             summary += " The game is not saved: save it by hand.";
         }
