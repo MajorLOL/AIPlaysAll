@@ -546,6 +546,22 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     size_t iteration = 0;
     uint16_t state_errors = 0;
     uint16_t apricorn_selection_errors = 0;
+
+    //  Called while the exception is handled: the third time in a row it goes on.
+    const auto on_state_lost = [&](OperationFailedExceptionWithScreenshot& e){
+        stats.errors++;
+        env.update_stats();
+
+        state_errors++;
+        if (state_errors >= 3){
+            throw;
+        }
+        env.log("The RNG state was not found again. It will be read from scratch.", COLOR_RED);
+        e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
+        recover_from_wrong_state(env, context);
+        is_state_valid = false;
+    };
+
     while (num_apricorn_one > 4 && (!sport_wanted || num_apricorn_two > 2)){
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
 
@@ -570,17 +586,7 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
             try{
                 rng = Xoroshiro128Plus(refind_rng_state(env.console, context, rng.get_state(), 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES));
             }catch (OperationFailedExceptionWithScreenshot& e){
-                stats.errors++;
-                env.update_stats();
-
-                state_errors++;
-                if (state_errors >= 3){
-                    throw;
-                }
-                env.log("The RNG state was not found again. It will be read from scratch.", COLOR_RED);
-                e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
-                recover_from_wrong_state(env, context);
-                is_state_valid = false;
+                on_state_lost(e);
                 continue;
             }
             // Only now it is certain that the state read before was right.
@@ -616,7 +622,8 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
                     const std::string message =
                         "The balls are not the ones that were predicted, and counting the NPCs again did not help: "
                         + (count ? "there are " + std::to_string(*count) + " again" : std::string("no number fits"))
-                        + ". Stop the program if the balls stay wrong. Each try costs apricorns.";
+                        + ". The game may miss clicks: make \"Advance Release Duration\" longer, at the bottom of the options. "
+                        "Stop the program if the balls stay wrong. Each try costs apricorns.";
                     env.log(message, COLOR_RED);
                     send_program_recoverable_error_notification(env, NOTIFICATION_ERROR_RECOVERABLE, message);
                 }
@@ -645,19 +652,28 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
 
         env.log("Number of NPCs: " + std::to_string(num_npcs));
-        CramomaticTarget target = calculate_target(env, rng.get_state(), num_npcs, BALL_TABLE.selected_balls());
+        CramomaticTarget target{CramomaticBallType::Poke, false, 0};
+        try{
+            do_rng_advances_to_target(
+                env.console, context,
+                rng,
+                [&](Xoroshiro128PlusState state){
+                    target = calculate_target(env, state, num_npcs, BALL_TABLE.selected_balls());
+                    env.console.log("Needed advances: " + std::to_string(target.needed_advances));
+                    return target.needed_advances;
+                },
+                ADVANCE_PRESS_DURATION,
+                ADVANCE_RELEASE_DURATION,
+                SAVE_SCREENSHOTS, LOG_VALUES
+            );
+        }catch (OperationFailedExceptionWithScreenshot& e){
+            on_state_lost(e);
+            continue;
+        }
         bool sport = target.ball_type == CramomaticBallType::Sport;
-        env.console.log("Needed advances: " + std::to_string(target.needed_advances));
         num_apricorn_one -= sport ? 2 : 4;
         num_apricorn_two -= sport ? 2 : 0;
 
-        do_rng_advances(
-            env.console, context,
-            rng,
-            target.needed_advances,
-            ADVANCE_PRESS_DURATION,
-            ADVANCE_RELEASE_DURATION
-        );
         leave_to_overworld_and_interact(env, context);
 
         try{
