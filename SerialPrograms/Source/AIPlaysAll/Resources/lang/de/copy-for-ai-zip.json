@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Für KI kopieren macht auch die Testprotokoll-Zip, in dieser Sprache.",
+ "Copy for AI makes a report with the build, the program, its options and the log, to paste into an AI chat. It also makes a zip for a bug report, with the log and the pictures, in the folder Debug.": "„Für KI kopieren“ erstellt einen Bericht mit dem Build, dem Programm, seinen Optionen und dem Log, zum Einfügen in einen KI-Chat. Dazu kommt eine Zip für eine Fehlermeldung, mit dem Log und den Bildern, im Ordner Debug.",
+ "Copied for AI. For a bug report, send the zip in the folder Debug.": "Für KI kopiert. Schick bei einer Fehlermeldung die Zip im Ordner Debug mit."
+}

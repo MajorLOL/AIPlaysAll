@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Kopieer voor AI maakt ook de testlog-zip, in deze taal.",
+ "Copy for AI makes a report with the build, the program, its options and the log, to paste into an AI chat. It also makes a zip for a bug report, with the log and the pictures, in the folder Debug.": "\"Kopieer voor AI\" maakt een rapport met de build, het programma, de opties en het log, om in een AI-chat te plakken. Het maakt ook een zip voor een foutmelding, met het log en de plaatjes, in de map Debug.",
+ "Copied for AI. For a bug report, send the zip in the folder Debug.": "Gekopieerd voor AI. Stuur bij een foutmelding de zip in de map Debug mee."
+}

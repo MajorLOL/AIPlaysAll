@@ -1,0 +1,4 @@
+{
+ "Copy for AI makes a report with the build, the program, its options and the log, to paste into an AI chat. It also makes a zip for a bug report, with the log and the pictures, in the folder Debug.": "“复制给 AI”会生成一份报告，包含版本、程序、程序的选项和日志，可粘贴到 AI 聊天中。它还会在 Debug 文件夹中生成一个用于错误报告的 zip，里面有日志和图片。",
+ "Copied for AI. For a bug report, send the zip in the folder Debug.": "已复制给 AI。提交错误报告时，请发送 Debug 文件夹中的 zip。"
+}
