@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "PokemonBDSP_AutoStoryWildBattlePolicy.h"

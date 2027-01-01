@@ -32,11 +32,14 @@ const LINES = {
     piplup: [['Piplup', 1], ['Prinplup', 16], ['Empoleon', 36]],
     dialga: [['Dialga', 1]],
     palkia: [['Palkia', 1]],
+    ponyta: [['Ponyta', 1], ['Rapidash', 40]],
 };
 //  What the early rows of the program may meet on a move menu besides.
 const MORE_MOVES = ['pound', 'tackle', 'scratch', 'quickattack', 'headbutt', 'watergun', 'bubble', 'bubblebeam', 'ember', 'flamewheel',
     'machpunch', 'absorb', 'leafage', 'razorleaf', 'bite', 'thundershock', 'spark', 'peck', 'pluck', 'wingattack', 'metalclaw', 'growl',
     'leer', 'tailwhip', 'withdraw', 'taunt', 'charm', 'charge', 'babydolleyes', 'curse'];
+
+const MOST_BOOSTS = Math.max(...Object.values(PREPARE).flatMap(setting => Object.values(setting.setup || {}).map(list => list.length)));
 
 const story = Object.fromEntries(STARTERS.map(s => [s, JSON.parse(fs.readFileSync(path.join(story_folder, `story.${s}.json`)))]));
 const plan = Object.fromEntries(STARTERS.map(s => [s, JSON.parse(fs.readFileSync(path.join(plan_folder, `plan.${s}.json`)))]));
@@ -241,10 +244,49 @@ for (const id of ids){
 }
 out.push(`};
 
-//  Where the lead gets battle items in the battles that count.
-inline constexpr std::string_view BOOSTED[] = {
-    ${ids.filter(id => (PREPARE[id] || {}).setup).map(text).join(', ')},
+//  The battle items that the lead gets in the battles that count, in that order; "": none.
+struct Boosts{
+    std::string_view checkpoint;
+    std::string_view turtwig[${MOST_BOOSTS}];
+    std::string_view chimchar[${MOST_BOOSTS}];
+    std::string_view piplup[${MOST_BOOSTS}];
 };
+inline constexpr Boosts BOOSTS[] = {`);
+for (const id of ids){
+    const setup = (PREPARE[id] || {}).setup;
+    if (setup) out.push(`    {${text(id)}, ${STARTERS.map(s => `{${setup[s.toUpperCase()].map(text).join(', ')}}`).join(', ')}},`);
+}
+out.push(`};
+
+//  Of what a shop is asked for, the items that only some starters want: how many to have, by
+//  starter; 0: none.
+struct ItemNeed{
+    std::string_view checkpoint;
+    std::string_view item;
+    int turtwig;
+    int chimchar;
+    int piplup;
+};
+inline constexpr ItemNeed ITEM_NEEDS[] = {`);
+for (const id of ids){
+    const need = STARTERS.map(s => ((PREPARE[id] || {}).x_shop || {})[s.toUpperCase()] || {});
+    for (const item of [...new Set(need.flatMap(Object.keys))].sort()) out.push(`    {${[text(id), text(item), ...need.map(n => n[item] || 0)].join(', ')}},`);
+}
+out.push(`};
+
+//  Who is caught before the training of a checkpoint and leads its battles, by starter; "": nobody.
+struct Recruit{
+    std::string_view checkpoint;
+    std::string_view turtwig;
+    std::string_view chimchar;
+    std::string_view piplup;
+};
+inline constexpr Recruit RECRUITS[] = {`);
+for (const id of ids){
+    const recruit = (PREPARE[id] || {}).recruit;
+    if (recruit) out.push(`    {${[id, ...STARTERS.map(s => (recruit[s.toUpperCase()] || [''])[0].toLowerCase())].map(text).join(', ')}},`);
+}
+out.push(`};
 
 
 }

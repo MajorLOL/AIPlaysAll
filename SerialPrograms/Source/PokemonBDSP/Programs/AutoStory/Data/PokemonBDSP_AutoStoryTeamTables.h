@@ -201,6 +201,7 @@ inline constexpr Move MOVES[] = {
     {"absorb", "grass", false, 20.0, 25, 0},
     {"acrobatics", "flying", true, 110.0, 15, 0},
     {"aerial-ace", "flying", true, 60.0, 20, 0},
+    {"agility", "psychic", false, 0.0, 30, 0},
     {"amnesia", "psychic", false, 0.0, 20, 0},
     {"ancient-power", "rock", false, 60.0, 5, 0},
     {"aqua-jet", "water", true, 40.0, 20, 0},
@@ -244,6 +245,7 @@ inline constexpr Move MOVES[] = {
     {"feint", "normal", true, 30.0, 10, 0},
     {"fire-blast", "fire", false, 93.5, 5, 0},
     {"fire-spin", "fire", false, 29.75, 15, 0},
+    {"flame-charge", "fire", true, 50.0, 20, 0},
     {"flame-wheel", "fire", true, 60.0, 25, 0},
     {"flamethrower", "fire", false, 90.0, 15, 0},
     {"flare-blitz", "fire", true, 102.0, 15, 0},
@@ -264,6 +266,7 @@ inline constexpr Move MOVES[] = {
     {"hydro-pump", "water", false, 88.0, 5, 0},
     {"hyper-beam", "normal", false, 0.0, 5, 0},
     {"ice-beam", "ice", false, 90.0, 10, 0},
+    {"inferno", "fire", false, 50.0, 5, 0},
     {"iron-tail", "steel", true, 75.0, 15, 0},
     {"leaf-storm", "grass", false, 81.9, 5, 0},
     {"leafage", "grass", true, 40.0, 40, 0},
@@ -273,6 +276,7 @@ inline constexpr Move MOVES[] = {
     {"low-sweep", "fighting", true, 65.0, 20, 0},
     {"mach-punch", "fighting", true, 40.0, 30, 0},
     {"mega-drain", "grass", false, 40.0, 15, 0},
+    {"megahorn", "bug", true, 102.0, 10, 0},
     {"metal-burst", "steel", true, 0.0, 10, 0},
     {"metal-claw", "steel", true, 47.5, 35, 0},
     {"mist", "ice", false, 0.0, 30, 0},
@@ -310,11 +314,13 @@ inline constexpr Move MOVES[] = {
     {"slack-off", "normal", false, 0.0, 10, 0},
     {"slash", "normal", true, 70.0, 20, 0},
     {"sleep-talk", "normal", false, 0.0, 10, 0},
+    {"smart-strike", "steel", true, 70.0, 10, 0},
     {"solar-beam", "grass", false, 0.0, 10, 0},
     {"spacial-rend", "dragon", false, 95.0, 5, 0},
     {"spark", "electric", true, 65.0, 20, 0},
     {"stealth-rock", "rock", false, 0.0, 20, 0},
     {"steel-wing", "steel", true, 63.0, 25, 0},
+    {"stomp", "normal", true, 65.0, 20, 0},
     {"stone-edge", "rock", true, 80.0, 5, 0},
     {"strength", "normal", true, 80.0, 15, 0},
     {"substitute", "normal", false, 0.0, 10, 0},
@@ -372,6 +378,8 @@ inline constexpr Own OWN[] = {
     {"piplup", 36, "empoleon", "water", "steel", 84, 86, 111},
     {"dialga", 1, "dialga", "steel", "dragon", 100, 120, 150},
     {"palkia", 1, "palkia", "water", "dragon", 90, 120, 150},
+    {"ponyta", 1, "ponyta", "fire", "", 50, 85, 65},
+    {"ponyta", 40, "rapidash", "fire", "", 65, 100, 80},
 };
 
 //  The moves that each line keeps, the best first.
@@ -435,6 +443,15 @@ inline constexpr Keep KEEP[] = {
     {"palkia", "power-gem"},
     {"palkia", "slash"},
     {"palkia", "ancient-power"},
+    {"ponyta", "flare-blitz"},
+    {"ponyta", "flame-wheel"},
+    {"ponyta", "flame-charge"},
+    {"ponyta", "ember"},
+    {"ponyta", "stomp"},
+    {"ponyta", "quick-attack"},
+    {"ponyta", "tackle"},
+    {"ponyta", "growl"},
+    {"ponyta", "tail-whip"},
 };
 
 //  A trainer of the story by the number in Pokemon Diamond; the team is
@@ -952,19 +969,73 @@ struct TrainLevel{
 };
 inline constexpr TrainLevel TRAIN_LEVELS[] = {
     {"02.03", 0, 0, 17},
-    {"02.04", 22, 0, 33},
-    {"03.01", 29, 23, 0},
+    {"02.04", 19, 0, 20},
+    {"03.01", 23, 23, 0},
     {"03.02", 0, 28, 0},
-    {"03.05", 31, 35, 0},
-    {"04.03", 40, 0, 0},
-    {"04.06", 47, 0, 0},
-    {"06.02", 50, 49, 42},
-    {"09.02", 86, 91, 79},
+    {"03.05", 32, 35, 0},
+    {"03.06", 0, 0, 32},
+    {"07.01", 0, 44, 0},
+    {"07.04", 55, 55, 0},
+    {"09.02", 70, 69, 68},
 };
 
-//  Where the lead gets battle items in the battles that count.
-inline constexpr std::string_view BOOSTED[] = {
-    "03.06", "04.03", "05.01", "06.02", "07.01", "07.04", "08.02", "08.04", "08.06", "09.03", "09.04",
+//  The battle items that the lead gets in the battles that count, in that order; "": none.
+struct Boosts{
+    std::string_view checkpoint;
+    std::string_view turtwig[5];
+    std::string_view chimchar[5];
+    std::string_view piplup[5];
+};
+inline constexpr Boosts BOOSTS[] = {
+    {"03.06", {}, {"x-defense", "x-defense"}, {"x-speed", "x-sp-atk", "x-sp-atk"}},
+    {"04.03", {"x-defense"}, {}, {"x-speed", "x-sp-atk"}},
+    {"05.01", {"x-sp-def", "x-attack"}, {"x-speed", "x-sp-atk"}, {"x-speed", "x-sp-atk"}},
+    {"06.01", {"x-attack"}, {}, {"x-speed", "x-sp-atk"}},
+    {"06.02", {}, {"x-defense", "x-defense"}, {"x-defense"}},
+    {"07.01", {}, {"x-sp-def", "x-sp-def"}, {"x-sp-atk", "x-sp-atk"}},
+    {"07.04", {"x-defense", "x-defense"}, {"x-defense", "x-sp-atk"}, {"x-speed", "x-sp-atk"}},
+    {"08.02", {"x-speed", "x-attack"}, {}, {"x-sp-atk"}},
+    {"08.04", {"x-defense", "x-attack"}, {"x-defense"}, {"x-defense", "x-sp-atk"}},
+    {"08.06", {"x-speed", "x-sp-atk"}, {"x-speed", "x-sp-atk"}, {"x-speed", "x-sp-atk"}},
+    {"09.03", {"x-defense"}, {"x-defense"}, {"x-defense"}},
+    {"09.04", {"x-speed", "x-defense", "x-sp-def", "x-sp-atk", "x-sp-atk"}, {"x-speed", "x-defense", "x-sp-def", "x-sp-atk", "x-sp-atk"}, {"x-speed", "x-defense", "x-sp-def", "x-sp-atk", "x-sp-atk"}},
+};
+
+//  Of what a shop is asked for, the items that only some starters want: how many to have, by
+//  starter; 0: none.
+struct ItemNeed{
+    std::string_view checkpoint;
+    std::string_view item;
+    int turtwig;
+    int chimchar;
+    int piplup;
+};
+inline constexpr ItemNeed ITEM_NEEDS[] = {
+    {"02.04", "poke-ball", 6, 0, 6},
+    {"03.06", "x-defense", 0, 2, 0},
+    {"03.06", "x-sp-atk", 0, 0, 2},
+    {"03.06", "x-speed", 0, 0, 1},
+    {"04.02", "x-attack", 2, 0, 0},
+    {"04.02", "x-defense", 3, 3, 1},
+    {"04.02", "x-sp-atk", 0, 2, 6},
+    {"04.02", "x-sp-def", 1, 2, 0},
+    {"04.02", "x-speed", 0, 1, 4},
+    {"08.02", "x-attack", 3, 0, 0},
+    {"08.02", "x-defense", 7, 7, 7},
+    {"08.02", "x-sp-atk", 11, 11, 14},
+    {"08.02", "x-sp-def", 5, 5, 5},
+    {"08.02", "x-speed", 8, 6, 6},
+};
+
+//  Who is caught before the training of a checkpoint and leads its battles, by starter; "": nobody.
+struct Recruit{
+    std::string_view checkpoint;
+    std::string_view turtwig;
+    std::string_view chimchar;
+    std::string_view piplup;
+};
+inline constexpr Recruit RECRUITS[] = {
+    {"02.04", "ponyta", "", "ponyta"},
 };
 
 

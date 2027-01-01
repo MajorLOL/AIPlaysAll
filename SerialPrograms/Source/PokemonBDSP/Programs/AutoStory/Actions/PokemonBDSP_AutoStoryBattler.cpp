@@ -52,16 +52,30 @@ bool StoryBattler::legendary_leads() const{
     return checkpoint >= "08.05";
 }
 std::string_view StoryBattler::line() const{
-    return legendary_leads() ? leader : starter_line(starter);
+    if (legendary_leads()){
+        return leader;
+    }
+    return recruit_leads ? recruit_at(checkpoint, starter) : starter_line(starter);
+}
+std::string_view StoryBattler::learner(const std::set<std::string>& who) const{
+    const auto is_one = [&](std::string_view of){
+        return std::any_of(std::begin(AutoStoryTables::OWN), std::end(AutoStoryTables::OWN), [&](const OwnForm& form){
+            return form.line == of && who.contains(std::string(form.slug));
+        });
+    };
+    if (is_one(line())){
+        return line();
+    }
+    return recruit_leads && is_one(starter_line(starter)) ? starter_line(starter) : "";
+}
+std::vector<std::string>& StoryBattler::moves_of(std::string_view of){
+    return recruit_leads && of == starter_line(starter) ? starter_moves : moves;
+}
+const std::vector<std::string>& StoryBattler::moves_of(std::string_view of) const{
+    return recruit_leads && of == starter_line(starter) ? starter_moves : moves;
 }
 std::vector<std::string_view> StoryBattler::boosts() const{
-    if (std::find(std::begin(AutoStoryTables::BOOSTED), std::end(AutoStoryTables::BOOSTED), checkpoint) == std::end(AutoStoryTables::BOOSTED)){
-        return {};
-    }
-    if (!legendary_leads() && starter == StarterChoice::TURTWIG){
-        return {"x-speed", "x-attack", "x-attack"};
-    }
-    return {"x-speed", "x-sp-atk", "x-sp-atk"};
+    return battle_boosts(checkpoint, starter);
 }
 
 void StoryBattler::saw_level(int read){
@@ -92,6 +106,16 @@ void StoryBattler::saw_moves(const std::array<std::string, 4>& names){
 StoryBattler& story_battler(){
     static StoryBattler battler;
     return battler;
+}
+StoryBattler battler_from_save(const StoryBattler& saved, StarterChoice starter, std::string checkpoint){
+    StoryBattler ret;
+    ret.starter = starter;
+    ret.checkpoint = std::move(checkpoint);
+    ret.leader = saved.leader;
+    ret.recruit_leads = saved.recruit_leads;
+    ret.moves = saved.moves;
+    ret.starter_moves = saved.starter_moves;
+    return ret;
 }
 
 

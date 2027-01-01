@@ -7,6 +7,7 @@
  *
  */
 
+#include <cctype>
 #include <chrono>
 #include <format>
 #include "Common/Cpp/Filesystem/Filesystem.h"
@@ -83,11 +84,11 @@ bool talk_or_fight(
 //  green. After a battle it tells a loss (a whiteout ends at the counter)
 //  from a win.
 bool center_floor_on_screen(const ImageViewRGB32& screen, size_t* percent){
-    const ImageRGB32 small = screen.scale_to(192, 108);
+    const ImageRGB32 scaled = screen.scale_to(192, 108);
     size_t warm = 0, total = 0;
     for (size_t y = 54; y < 108; y++){
         for (size_t x = 0; x < 192; x++){
-            const uint32_t pixel = small.pixel(x, y);
+            const uint32_t pixel = scaled.pixel(x, y);
             const int r = (pixel >> 16) & 0xff, g = (pixel >> 8) & 0xff, b = pixel & 0xff;
             total++;
             if (r > 200 && g > 150 && b < 150 && r - b > 70){
@@ -125,11 +126,11 @@ bool in_dim_cave(VideoStream& stream, uint64_t below){
     if (!frame){
         return false;
     }
-    const ImageRGB32 small = frame.frame->scale_to(192, 108);
+    const ImageRGB32 scaled = frame.frame->scale_to(192, 108);
     uint64_t sum = 0;
     for (size_t y = 0; y < 108; y++){
         for (size_t x = 0; x < 192; x++){
-            const uint32_t pixel = small.pixel(x, y);
+            const uint32_t pixel = scaled.pixel(x, y);
             sum += ((pixel >> 16) & 0xff) + ((pixel >> 8) & 0xff) + (pixel & 0xff);
         }
     }
@@ -140,11 +141,11 @@ bool in_dim_cave(VideoStream& stream, uint64_t below){
 
 //  Mean of the three channels over a small copy of the frame, 0 to 255.
 uint64_t mean_brightness(const ImageViewRGB32& screen){
-    const ImageRGB32 small = screen.scale_to(192, 108);
+    const ImageRGB32 scaled = screen.scale_to(192, 108);
     uint64_t sum = 0;
     for (size_t y = 0; y < 108; y++){
         for (size_t x = 0; x < 192; x++){
-            const uint32_t pixel = small.pixel(x, y);
+            const uint32_t pixel = scaled.pixel(x, y);
             sum += ((pixel >> 16) & 0xff) + ((pixel >> 8) & 0xff) + (pixel & 0xff);
         }
     }

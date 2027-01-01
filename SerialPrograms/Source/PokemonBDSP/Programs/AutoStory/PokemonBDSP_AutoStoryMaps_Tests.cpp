@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <format>
 #include <functional>
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
@@ -162,6 +164,29 @@ std::string check_ground(const MapData& map, const TilePos& pos){
 }
 
 
+//  What the generator of the maps after Floaroma names is not where the player
+//  stands, but what the map has there: a door (or the ground it opens in), a
+//  tree to cut, a waterfall.
+std::optional<std::vector<TileKind>> generated_point_on(const std::string& region){
+    static const std::map<std::string, std::vector<TileKind>> THINGS{
+        {"berry_soils", {TileKind::WALL}},
+        {"cut_trees", {TileKind::WALL}},
+        {"rock_climb", {TileKind::WALL}},
+        {"rock_smashs", {TileKind::WALL}},
+        {"strength_boulders", {TileKind::WALL}},
+        {"vents", {TileKind::WALL}},
+        {"waterfall", {TileKind::WATER}},
+    };
+    const auto found = THINGS.find(region);
+    if (found != THINGS.end()){
+        return found->second;
+    }
+    if (region.starts_with("warp_")){
+        return std::vector<TileKind>{TileKind::DOOR, TileKind::OPEN, TileKind::WALL};
+    }
+    return std::nullopt;
+}
+
 //  Every point is ground with nobody on it, unless point_cases() says
 //  otherwise; every numbered region runs from 1 with no gap; every case
 //  names a point the map has; every warp leads to a point that exists.
@@ -180,6 +205,13 @@ UnitTestResult test_story_map_points(Logger& logger){
                 //  map_region() counts from 1 and stops at a gap.
                 if (region != point && std::stoul(point.substr(region.size() + 1)) > map_region(name, region).size()){
                     return std::format("{}: {} is not reached counting {}.1, {}.2, ...", name, point, region, region);
+                }
+                if (const auto kinds = generated_point_on(region)){
+                    if (std::find(kinds->begin(), kinds->end(), map.tiles.at(pos)) == kinds->end()){
+                        return std::format("{}: {} {} is on '{}'.", name, point, Pokemon::to_string(pos), Pokemon::glyph_of(map.tiles.at(pos)));
+                    }
+                    checked++;
+                    continue;
                 }
                 const auto it = std::ranges::find_if(point_cases(), [&](const PointCase& item){
                     return item.map == name && item.point == region;
@@ -206,14 +238,20 @@ UnitTestResult test_story_map_points(Logger& logger){
 }
 
 
-//  Everyone stands on ground, and a wanderer's box holds their tile.
+//  Everyone stands on ground, and a wanderer's box holds their tile. Swimmers
+//  are in the water, and a cyclist of Route 206 rides over the way out of the
+//  cave below.
+bool stands_well(const std::string& object, TileKind tile){
+    return is_ground(tile) || (tile == TileKind::WATER && object.starts_with("swimmer_")) ||
+        (tile == TileKind::DOOR && object.starts_with("cyclist_"));
+}
 UnitTestResult test_story_map_objects(Logger& logger){
         size_t checked = 0;
         for (const auto& [name, json] : bdsp_map_json()){
             const MapData& map = story_map(name);
             for (const MapObject& object : map.objects){
                 const TilePos pos{object.x, object.y};
-                if (!is_ground(map.tiles.at(pos))){
+                if (!stands_well(object.name, map.tiles.at(pos))){
                     return std::format("{}: {} stands on '{}' at {}.", name, object.name, Pokemon::glyph_of(map.tiles.at(pos)), Pokemon::to_string(pos));
                 }
                 const auto& box = object.wander;

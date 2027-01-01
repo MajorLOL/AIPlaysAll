@@ -14,6 +14,23 @@ namespace NintendoSwitch{
 namespace PokemonBDSP{
 
 
+Pokemon::Direction other_way(Pokemon::Direction direction){
+    switch (direction){
+    case Pokemon::Direction::NORTH:
+        return Pokemon::Direction::SOUTH;
+    case Pokemon::Direction::SOUTH:
+        return Pokemon::Direction::NORTH;
+    case Pokemon::Direction::EAST:
+        return Pokemon::Direction::WEST;
+    case Pokemon::Direction::WEST:
+        return Pokemon::Direction::EAST;
+    }
+    return direction;
+}
+std::vector<Pokemon::Direction> steps_back(const StepMoveArgs& args){
+    return args.back ? *args.back : std::vector<Pokemon::Direction>{other_way(args.direction)};
+}
+
 std::string format_grid_pose(const Pokemon::GridPose& pose){
     if (pose.map.empty()){
         return "unknown";

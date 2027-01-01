@@ -5,6 +5,7 @@
  */
 
 #include <format>
+#include <iterator>
 #include <utility>
 #include "Common/Cpp/Exceptions.h"
 #include "Pokemon_KnownFailing.h"

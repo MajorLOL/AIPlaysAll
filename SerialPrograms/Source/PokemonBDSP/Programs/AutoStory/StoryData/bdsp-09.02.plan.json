@@ -1,0 +1,1148 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "09.02",
+    "title": "Victory Road",
+    "start": {
+      "facing": "south",
+      "map": "PokemonLeague",
+      "tiles": [
+        [
+          10,
+          55
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "turn_01",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_02",
+        "action": "heal",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_03",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                19,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_victory_road_1f_04",
+        "action": "step",
+        "why": "go to VICTORY_ROAD_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                15,
+                78
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_05",
+        "action": "route",
+        "why": "walk to (13, 78)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                13,
+                78
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_06",
+        "action": "train",
+        "why": "walk to (13, 78)",
+        "args": {
+          "level": 91
+        }
+      },
+      {
+        "id": "to_victory_road_1f_07",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                15,
+                77
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_08",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                19,
+                53
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_09",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_10",
+        "action": "heal",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_11",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                19,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_victory_road_1f_12",
+        "action": "step",
+        "why": "go to VICTORY_ROAD_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                15,
+                78
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_13",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                15,
+                62
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_14",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                31,
+                61
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_15",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                36,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_climb_16",
+        "action": "field_move",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "move": "rock_climb",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                36,
+                53
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_17",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                24,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_18",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                9,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_19",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                5,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_victory_road_2f_20",
+        "action": "step",
+        "why": "go to VICTORY_ROAD_2F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                20,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_21",
+        "action": "route",
+        "why": "walk to (15, 30)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                16,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_smash_22",
+        "action": "field_move",
+        "why": "walk to (15, 30)",
+        "args": {
+          "move": "rock_smash",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                16,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_23",
+        "action": "route",
+        "why": "walk to (15, 30)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                17,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "strength_24",
+        "action": "field_move",
+        "why": "walk to (15, 30)",
+        "args": {
+          "move": "strength",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                17,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_south_25",
+        "action": "push",
+        "why": "walk to (15, 30)",
+        "args": {
+          "direction": "south",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                17,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_26",
+        "action": "route",
+        "why": "walk to (15, 30)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                17,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_west_27",
+        "action": "push",
+        "why": "walk to (15, 30)",
+        "args": {
+          "direction": "west",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "west",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                16,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_28",
+        "action": "route",
+        "why": "walk to (15, 30)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                16,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_south_29",
+        "action": "push",
+        "why": "walk to (15, 30)",
+        "args": {
+          "direction": "south",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                16,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_30",
+        "action": "route",
+        "why": "walk to (9, 37)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                5,
+                31
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_south_31",
+        "action": "push",
+        "why": "walk to (9, 37)",
+        "args": {
+          "direction": "south",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                5,
+                32
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_32",
+        "action": "route",
+        "why": "walk to (9, 37)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                4,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_smash_33",
+        "action": "field_move",
+        "why": "walk to (9, 37)",
+        "args": {
+          "move": "rock_smash",
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                4,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_34",
+        "action": "route",
+        "why": "walk to (9, 37)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                5,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_north_35",
+        "action": "push",
+        "why": "walk to (9, 37)",
+        "args": {
+          "direction": "north",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                5,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_36",
+        "action": "route",
+        "why": "walk to (9, 37)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                9,
+                35
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_smash_37",
+        "action": "field_move",
+        "why": "walk to (9, 37)",
+        "args": {
+          "move": "rock_smash",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                9,
+                35
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_38",
+        "action": "route",
+        "why": "warp 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                22,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "push_east_39",
+        "action": "push",
+        "why": "warp 1",
+        "args": {
+          "direction": "east",
+          "tiles": 1,
+          "pose_after": {
+            "facing": "east",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                23,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_2f_40",
+        "action": "route",
+        "why": "warp 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad2F",
+            "tiles": [
+              [
+                22,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_victory_road_1f_41",
+        "action": "step",
+        "why": "warp 1",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                7,
+                47
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_42",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                22,
+                48
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_climb_43",
+        "action": "field_move",
+        "why": "go to VICTORY_ROAD_B1F",
+        "args": {
+          "move": "rock_climb",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                22,
+                53
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_44",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                31,
+                42
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_45",
+        "action": "route",
+        "why": "go to VICTORY_ROAD_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                41,
+                41
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_victory_road_b1f_46",
+        "action": "step",
+        "why": "go to VICTORY_ROAD_B1F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                4,
+                39
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_b1f_47",
+        "action": "route",
+        "why": "warp 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                15,
+                35
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_48",
+        "action": "field_move",
+        "why": "warp 2",
+        "args": {
+          "move": "surf",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                15,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_b1f_49",
+        "action": "route",
+        "why": "warp 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                18,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_50",
+        "action": "field_move",
+        "why": "warp 2",
+        "args": {
+          "move": "surf",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                18,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_b1f_51",
+        "action": "route",
+        "why": "warp 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                24,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "waterfall_52",
+        "action": "field_move",
+        "why": "warp 2",
+        "args": {
+          "move": "waterfall",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                24,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_b1f_53",
+        "action": "route",
+        "why": "warp 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                10,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_54",
+        "action": "field_move",
+        "why": "warp 2",
+        "args": {
+          "move": "surf",
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                9,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_b1f_55",
+        "action": "route",
+        "why": "warp 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VictoryRoadB1F",
+            "tiles": [
+              [
+                4,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_victory_road_1f_56",
+        "action": "step",
+        "why": "warp 2",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                41,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_57",
+        "action": "route",
+        "why": "warp 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                29,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_58",
+        "action": "route",
+        "why": "warp 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                38,
+                37
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "rock_climb_59",
+        "action": "field_move",
+        "why": "warp 8",
+        "args": {
+          "move": "rock_climb",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                38,
+                32
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_60",
+        "action": "route",
+        "why": "warp 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                35,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_victory_road_1f_61",
+        "action": "route",
+        "why": "warp 8",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VictoryRoad1F",
+            "tiles": [
+              [
+                35,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_62",
+        "action": "step",
+        "why": "warp 8",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                21,
+                38
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Pok\u00e9mon League"
+  }
+}

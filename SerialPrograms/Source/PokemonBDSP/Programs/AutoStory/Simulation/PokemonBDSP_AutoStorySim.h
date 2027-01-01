@@ -99,7 +99,7 @@ struct SimSlide{
     std::string step;
     Pokemon::Direction direction = Pokemon::Direction::WEST;
     size_t tiles = 1;
-    Pokemon::GridPose far = {};
+    Pokemon::GridPose other_side = {};
     SimFade fade = SimFade::DIM;
     bool banner_up = false;
 };
@@ -157,6 +157,17 @@ struct SimWorldKnobs{
 
 namespace detail{
 
+//  A door that the player went through without a fade to see.
+struct SimUnseenDoor{
+    //  The steps back through it, and how many of them are done.
+    std::vector<Pokemon::Direction> back = {};
+    size_t done = 0;
+    //  Somebody behind it talks to the player at once.
+    bool talks = false;
+    //  The side they came from, until they are back there.
+    std::optional<GridSim> near_side = std::nullopt;
+};
+
 class SimKnobRouteIO : public GridSimRouteIO{
 public:
     SimKnobRouteIO(
@@ -178,6 +189,13 @@ public:
         return std::exchange(m_uncovered_first_line, Milliseconds(0));
     }
     void check_fade_in(const std::string& label);
+    //  The door of the step, for the plans that say how to get back.
+    void expect_door(std::optional<SimUnseenDoor> door){
+        m_door = std::move(door);
+    }
+    std::optional<SimUnseenDoor>& door(){
+        return m_door;
+    }
 
 private:
     WalkResult slide_on(const SimSlide& slide, WalkResult result);
@@ -189,6 +207,7 @@ private:
     const std::string& m_step;
     std::function<void(const Pokemon::GridPose&)> m_cross;
     std::set<std::string> m_slid_steps;
+    std::optional<SimUnseenDoor> m_door;
     Milliseconds m_uncovered_first_line{0};
 };
 
@@ -240,6 +259,9 @@ public:
     virtual RouteIO& route() override{
         return m_route;
     }
+    void expect_door(std::optional<detail::SimUnseenDoor> door){
+        m_route.expect_door(std::move(door));
+    }
     virtual void fight(const std::string&) override{
         detail::sim_fight(m_sim);
     }
@@ -254,11 +276,20 @@ public:
             m_sim.hold(direction, detail::SIM_FALSE_DARK, pace);
             return {.fade = WarpFade::BLACK};
         }
+        std::optional<detail::SimUnseenDoor>& door = m_route.door();
+        std::optional<GridSim> near_side = door ? std::optional<GridSim>(m_sim) : std::nullopt;
         const SimMove move = m_sim.hold(direction, drive, pace);
         if (move.stop != SimStop::WARP){
             return {};
         }
+        m_misses.fade_unseen = false;
         const WarpSeen seen = door_fade(banner);
+        //  (Nobody walks in the room of the last battle: it has no ground.)
+        if (door && !seen.any() && (m_far_side() || door->talks)){
+            door->near_side = std::move(near_side);
+            door->done = 0;
+            return {};
+        }
         if (m_knobs.door_cancel_delay > Milliseconds(0)){
             const Milliseconds held_until = std::min(drive, move.time + m_knobs.door_cancel_delay);
             const Milliseconds far_loads = move.time + detail::SIM_DOOR_FADE_DURATION;
@@ -335,7 +366,7 @@ public:
         , m_misses(misses)
         , m_knobs(std::move(knobs))
         , m_sim({}, {0, 0}, Pokemon::Direction::NORTH, false)
-        , m_io(m_sim, m_notes, m_misses, m_knobs, m_step, [this]{ return cross(); }, [this](const Pokemon::GridPose& far){ cross_to(far); })
+        , m_io(m_sim, m_notes, m_misses, m_knobs, m_step, [this]{ return cross(); }, [this](const Pokemon::GridPose& other_side){ cross_to(other_side); })
         , m_walks(m_io)
         , m_backend([&logger](std::string_view line){ logger.log(std::string(line)); }, m_scope)
         , m_interrupts(story_interrupts([this](bool fresh){ return look(fresh); }, sim_interrupt_actions()))
@@ -388,6 +419,7 @@ private:
         BdspRunState& state,
         const std::function<std::optional<Pokemon::StoryFailure>()>& run_action
     );
+    void expect_door(const BdspStep& step);
     void record_step_result(const BdspStep& step, const std::optional<Pokemon::StoryFailure>& failure);
     BdspStoryHandlers sim_handlers();
     Pokemon::ScreenLook look(bool fresh);
@@ -400,7 +432,7 @@ private:
     void start_scene_at_end(const BdspStep& step);
     void land(const std::string& step);
     bool cross();
-    bool cross_to(const Pokemon::GridPose& far);
+    bool cross_to(const Pokemon::GridPose& other_side);
     std::vector<SimWanderer> wanderers(const StoryWorld& world) const;
     std::string off_pose(const Pokemon::GridPose& pose) const;
     std::string check(const BdspStep& step, const Pokemon::GridPose& after_pose, bool pose_expected);

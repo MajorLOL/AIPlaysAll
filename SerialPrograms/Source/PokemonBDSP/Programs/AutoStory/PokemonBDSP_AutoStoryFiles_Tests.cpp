@@ -12,6 +12,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP_AutoStoryFiles.h"
 #include "PokemonBDSP_AutoStoryTable.h"
 #include "PokemonBDSP_AutoStoryFiles_Tests.h"
@@ -39,7 +40,7 @@ struct StoryTableCase{
 
 UnitTestResult check_story_table_case(const StoryTableCase& test_case){
     const StoryTableCase::Expectation& expected = test_case.expectation;
-    const auto& table = story_checkpoints();
+    const auto& table = hand_written_checkpoints();
     if (table.size() != expected.ids.size()){
         return std::format("Expected {} authored checkpoints, got {}", expected.ids.size(), table.size());
     }
@@ -81,7 +82,7 @@ private:
 
 const StoryTableCase STORY_TABLE_CASES[] = {
     {
-        .name = "All 24 authored checkpoints load",
+        .name = "All 24 checkpoints written by hand load",
         .input = {.extra_file = "bdsp-mine-01.03.plan"},
         .expectation = {
             .ids = {
@@ -356,8 +357,11 @@ std::string story_summary(const BdspStoryData& story){
     for (const auto& [name, path] : story.dev_files){
         used += std::format(" {}", name);
     }
-    const size_t user_rows = bdsp_rows_for_mode(story, false).size();
-    return std::format("{} | dev_only{} | {} user rows | dev{}", title, dev_only, user_rows, used);
+    size_t user_rows = 0;
+    for (const StoryCheckpoint& row : bdsp_rows_for_mode(story, false)){
+        user_rows += sinnoh_row(row.id) ? 0 : 1;
+    }
+    return std::format("{} | dev_only{} | {} user rows by hand | dev{}", title, dev_only, user_rows, used);
 }
 
 UnitTestResult check_dev_file_case(const DevFileCase& test_case){
@@ -398,22 +402,22 @@ const DevFileCase DEV_FILE_CASES[] = {
     {
         .name = "Dev file: none, the built-in rows in id order",
         .input = {},
-        .expectation = {.summary = "Bedroom to the Verity Lakefront | dev_only | 24 user rows | dev"},
+        .expectation = {.summary = "Bedroom to the Verity Lakefront | dev_only | 24 user rows by hand | dev"},
     },
     {
         .name = "Dev file: replaces the built-in file of its name",
         .input = {.files = {{.file = "bdsp-00.01.plan.json", .builtin = "bdsp-00.01.plan", .mutate = retitle}}},
-        .expectation = {.summary = "Retimed | dev_only | 24 user rows | dev bdsp-00.01.plan.json"},
+        .expectation = {.summary = "Retimed | dev_only | 24 user rows by hand | dev bdsp-00.01.plan.json"},
     },
     {
         .name = "Dev file: an out-of-order file's row stays in id order",
         .input = {.files = {{.file = "bdsp-mine-01.03.plan.json", .builtin = "bdsp-mine-01.03.plan"}}},
-        .expectation = {.summary = "Bedroom to the Verity Lakefront | dev_only | 24 user rows | dev bdsp-mine-01.03.plan.json"},
+        .expectation = {.summary = "Bedroom to the Verity Lakefront | dev_only | 24 user rows by hand | dev bdsp-mine-01.03.plan.json"},
     },
     {
         .name = "Dev file: a dev_only row is not listed for a user",
         .input = {.files = {{.file = "bdsp-00.01.plan.json", .builtin = "bdsp-00.01.plan", .mutate = mark_dev_only}}},
-        .expectation = {.summary = "Bedroom to the Verity Lakefront | dev_only 00.01 | 23 user rows | dev bdsp-00.01.plan.json"},
+        .expectation = {.summary = "Bedroom to the Verity Lakefront | dev_only 00.01 | 23 user rows by hand | dev bdsp-00.01.plan.json"},
     },
     {
         .name = "Dev file: named like no built-in file, refused",

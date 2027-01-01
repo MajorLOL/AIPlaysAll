@@ -12,6 +12,9 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 #include "Common/Cpp/Filesystem/Filesystem.h"
@@ -112,9 +115,14 @@ std::string check_trainers(Logger&){
 }
 
 std::string check_rival(Logger&){
-    //  His last Pokemon is the starter that is strong against ours.
-    const auto line_of = [](std::string_view type1){
-        return type1 == "grass" ? StarterChoice::PIPLUP : type1 == "fire" ? StarterChoice::TURTWIG : StarterChoice::CHIMCHAR;
+    //  One of his Pokemon is the starter that is strong against ours.
+    constexpr std::string_view GRASS[] = {"turtwig", "grotle", "torterra"};
+    constexpr std::string_view FIRE[] = {"chimchar", "monferno", "infernape"};
+    constexpr std::string_view WATER[] = {"piplup", "prinplup", "empoleon"};
+    const auto has_one = [](const StoryTrainer& trainer, const std::string_view (&line)[3]){
+        return std::any_of(trainer.team.begin(), trainer.team.end(), [&](const FoeMember& foe){
+            return std::find(std::begin(line), std::end(line), foe.species) != std::end(line);
+        });
     };
     for (const Rival& rival : RIVALS){
         for (StarterChoice starter : STARTERS){
@@ -126,8 +134,10 @@ std::string check_rival(Logger&){
             if (by_ours->team.back().species != by_other->team.back().species){
                 return std::format("rival {}: his team depends on the number asked for", rival.chimchar);
             }
-            if (line_of(by_ours->team.back().type1) != starter){
-                return std::format("rival {}: {} against {}", rival.chimchar, by_ours->team.back().species, starter_line(starter));
+            if (has_one(*by_ours, GRASS) != (starter == StarterChoice::PIPLUP) ||
+                has_one(*by_ours, FIRE) != (starter == StarterChoice::TURTWIG) ||
+                has_one(*by_ours, WATER) != (starter == StarterChoice::CHIMCHAR)){
+                return std::format("rival {}: another starter against {}", rival.chimchar, starter_line(starter));
             }
         }
     }
@@ -305,7 +315,89 @@ std::string check_learning(Logger&){
     if (!learning_choice(battler, {"dialga"}, "flash-cannon")){
         return "Dialga's Flash Cannon";
     }
+    //  The starter goes on learning behind the one that was caught for Gardenia.
+    battler = battler_at("02.04", StarterChoice::TURTWIG, {"growl", "tackle", "tail-whip", "ember"});
+    battler.recruit_leads = true;
+    battler.starter_moves = {"tackle", "withdraw", "leafage", "razor-leaf"};
+    if (battler.line() != "ponyta" || learning_choice(battler, {"grotle"}, "bite") != std::optional<size_t>(1)){
+        return "Grotle's Bite behind Ponyta";
+    }
+    if (!learning_choice(battler, {"ponyta"}, "flame-wheel") || learning_choice(battler, {"bibarel"}, "bite")){
+        return "Ponyta's Flame Wheel";
+    }
+    battler.starter_moves.clear();
+    if (learning_choice(battler, {"grotle"}, "bite")){
+        return "without the starter's four moves read";
+    }
     return "";
+}
+
+//  Who is where after the changes, with our party as letters.
+std::string rearranged(std::string party, const std::vector<PartySwap>& swaps){
+    for (const PartySwap& swap : swaps){
+        std::swap(party.at(swap.place - 1), party.at(swap.with - 1));
+    }
+    return party;
+}
+std::string check_party(Logger&){
+    //  Starter, Bibarel, Ponyta; and with the legendary Pokemon.
+    if (rearranged("SBP", last_goes_first(3)) != "PSB" || rearranged("PSB", order_after("02.04", StarterChoice::PIPLUP)) != "SPB"){
+        return "Ponyta for Gardenia and back";
+    }
+    if (rearranged("SPBL", order_after("08.04", StarterChoice::TURTWIG)) != "LSPB"){
+        return "the legendary Pokemon before four";
+    }
+    if (rearranged("SBL", order_after("08.04", StarterChoice::CHIMCHAR)) != "LSB"){
+        return "the legendary Pokemon before three";
+    }
+    if (!order_after("02.04", StarterChoice::CHIMCHAR).empty() || !order_after("03.01", StarterChoice::TURTWIG).empty()){
+        return "a change that is not needed";
+    }
+    if (!recruit_at("02.04", StarterChoice::CHIMCHAR).empty() || recruit_at("02.04", StarterChoice::TURTWIG) != "ponyta"){
+        return "who needs Ponyta";
+    }
+    for (const Recruit& recruit : RECRUITS){
+        for (StarterChoice starter : STARTERS){
+            const std::string_view line = recruit_at(recruit.checkpoint, starter);
+            if (!line.empty() && (own_form(line, 1) == nullptr || !foe_species(line) || !train_level(recruit.checkpoint, starter))){
+                return std::string(recruit.checkpoint) + ": no form, or no training";
+            }
+        }
+    }
+
+    //  A new try has the team of the save, and nothing of what the lost one learned.
+    StoryBattler saved = battler_at("02.04", StarterChoice::TURTWIG, {"ember", "tackle", "growl", "tail-whip"});
+    saved.recruit_leads = true;
+    saved.starter_moves = {"tackle", "withdraw", "leafage", "razor-leaf"};
+    saved.level = 19;
+    saved.learned.insert("bite");
+    const StoryBattler again = battler_from_save(saved, StarterChoice::TURTWIG, "02.04");
+    if (!again.recruit_leads || again.moves != saved.moves || again.starter_moves != saved.starter_moves){
+        return "a new try without the team";
+    }
+    return again.level == 0 && again.learned.empty() ? "" : "a new try with the level of the lost one";
+}
+
+std::string check_boosts(Logger&){
+    for (const Boosts& boosts : BOOSTS){
+        for (StarterChoice starter : STARTERS){
+            //  Each of them was bought at the last visit to the store.
+            std::string_view store;
+            for (const ItemNeed& need : ITEM_NEEDS){
+                store = need.checkpoint <= boosts.checkpoint && need.item != "poke-ball" ? std::max(store, need.checkpoint) : store;
+            }
+            for (std::string_view item : battle_boosts(boosts.checkpoint, starter)){
+                if (item_need(store, item, starter).value_or(0) <= 0){
+                    return std::format("{}: nobody buys {} at {}", boosts.checkpoint, item, store);
+                }
+            }
+        }
+    }
+    const std::vector<std::string_view> league = battler_at("09.04", StarterChoice::TURTWIG).boosts();
+    if (league.empty() || std::find(league.begin(), league.end(), "x-attack") != league.end()){
+        return "the legendary Pokemon attacks from its special side";
+    }
+    return battle_boosts("02.02", StarterChoice::PIPLUP).empty() ? "" : "battle items before there is a store";
 }
 
 std::string check_teaching(Logger&){
@@ -509,22 +601,25 @@ std::string check_plan_levels(Logger&){
 }
 
 std::string check_shopping(Logger&){
-    const std::vector<Pokemon::StoryItem> list{{"super-potion", 5}, {"x-attack", 2}, {"x-sp-atk", 2}, {"tm35", 1}};
+    const std::vector<Pokemon::StoryItem> list{{"poke-ball", 6}, {"super-potion", 5}, {"x-speed", 9}, {"x-defense", 9}, {"tm35", 1}};
     const auto bought = [&](std::string checkpoint, StarterChoice starter){
         std::string ret;
         for (const Pokemon::StoryItem& item : shopping_for(battler_at(std::move(checkpoint), starter), list)){
-            ret += item.item + " ";
+            ret += std::format("{} {}, ", item.quantity, item.item);
         }
         return ret;
     };
-    if (bought("03.06", StarterChoice::TURTWIG) != "super-potion x-attack "){
-        return "Turtwig buys " + bought("03.06", StarterChoice::TURTWIG);
-    }
-    if (bought("08.02", StarterChoice::TURTWIG) != "super-potion x-attack x-sp-atk "){
-        return "Turtwig buys for the legendary Pokemon " + bought("08.02", StarterChoice::TURTWIG);
-    }
-    if (bought("03.06", StarterChoice::CHIMCHAR) != "super-potion x-sp-atk tm35 "){
-        return "Chimchar buys " + bought("03.06", StarterChoice::CHIMCHAR);
+    //  The Balls are for who catches one, and what the table does not name is for everyone.
+    for (const auto& [checkpoint, starter, wanted] : std::vector<std::tuple<std::string, StarterChoice, std::string>>{
+        {"02.04", StarterChoice::PIPLUP, "6 poke-ball, 5 super-potion, 9 x-speed, 9 x-defense, "},
+        {"02.04", StarterChoice::CHIMCHAR, "5 super-potion, 9 x-speed, 9 x-defense, 1 tm35, "},
+        {"03.06", StarterChoice::TURTWIG, "6 poke-ball, 5 super-potion, "},
+        {"03.06", StarterChoice::CHIMCHAR, "6 poke-ball, 5 super-potion, 2 x-defense, 1 tm35, "},
+        {"03.06", StarterChoice::PIPLUP, "6 poke-ball, 5 super-potion, 1 x-speed, "},
+    }){
+        if (const std::string got = bought(checkpoint, starter); got != wanted){
+            return std::format("{} at {} buys {}", starter_line(starter), checkpoint, got);
+        }
     }
     for (const auto& [text, slug] : std::vector<std::pair<std::string, std::string>>{
         {"TM35 Flamethrower", "tm35"}, {"CT35", "tm35"}, {"TM035", "tm35"}, {"TM100", "tm100"}, {"\xE3\x82\x8F\xE3\x81\x96\xE3\x83\x9E\xE3\x82\xB7\xE3\x83\xB3""13", "tm13"},
@@ -590,6 +685,8 @@ void add_tests_AutoStory_Teams(UnitTestDatabase& database){
     database.add<Test_Teams>("moves that are no attack", check_bad_moves);
     database.add<Test_Teams>("the move to forget, as in the simulation", check_forget);
     database.add<Test_Teams>("whether to learn a move", check_learning);
+    database.add<Test_Teams>("the order of the party", check_party);
+    database.add<Test_Teams>("the battle items and where they are bought", check_boosts);
     database.add<Test_Teams>("which TM to teach", check_teaching);
     database.add<Test_Teams>("medicine and battle items, as in the simulation", check_care);
     database.add<Test_Teams>("the lead's level as it is read", check_levels);

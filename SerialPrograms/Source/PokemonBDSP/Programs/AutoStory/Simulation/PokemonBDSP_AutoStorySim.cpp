@@ -180,6 +180,18 @@ WalkResult SimKnobRouteIO::walk_to_wall(const RouteWallWalk& walk){
 
 WalkResult SimKnobRouteIO::walk_taps(Direction direction, size_t tiles, const std::string& label){
     check_fade_in(label);
+    if (m_door && m_door->near_side && m_door->done < m_door->back.size() && m_door->back[m_door->done] == direction){
+        WalkResult result{.stop = WalkStop::LIMIT, .walked = 800ms, .wild_battles = 0, .moved_chunks = 1};
+        if (++m_door->done == m_door->back.size()){
+            m_grid = std::move(*m_door->near_side);
+            m_door->near_side.reset();
+            m_misses.fading_in = true;
+            result.stop = WalkStop::TRANSITION;
+            result.warp.fade = WarpFade::BLACK;
+        }
+        note(std::format("[Sim] {}: a step {} behind the door, {}.", label, direction_name(direction), walk_stop_name(result.stop)), RouteNote::LOG);
+        return result;
+    }
     const auto misread = std::find_if(m_knobs.still_taps.begin(), m_knobs.still_taps.end(), [&](const SimStillTaps& item){
         return item.step == m_step && item.direction == direction;
     });
@@ -228,9 +240,9 @@ WalkResult SimKnobRouteIO::slide_on(const SimSlide& slide, WalkResult result){
             note(std::format("[Sim] slid a tile on to {}.", to_string(m_grid.player().pos)), RouteNote::LOG);
             continue;
         }
-        note("[Sim] slid onto a warp to " + format_grid_pose(slide.far) + ".", RouteNote::LOG);
-        m_cross(slide.far);
-        m_misses.banner_up = slide.banner_up ? slide.far.map : "";
+        note("[Sim] slid onto a warp to " + format_grid_pose(slide.other_side) + ".", RouteNote::LOG);
+        m_cross(slide.other_side);
+        m_misses.banner_up = slide.banner_up ? slide.other_side.map : "";
         const double brightness = slide.fade == SimFade::BLACK ? SIM_DOOR_FADE : slide.fade == SimFade::DIM ? SIM_DIM_FADE : SIM_WHITE_FADE;
         result.warp.fade = fade_of(sim_screen(brightness, SIM_FADE_STDDEV));
         if (result.warp.fade != WarpFade::NONE){
@@ -243,6 +255,9 @@ WalkResult SimKnobRouteIO::slide_on(const SimSlide& slide, WalkResult result){
 
 bool SimKnobRouteIO::dialog_within(Milliseconds wait, Color color){
     m_uncovered_first_line = Milliseconds(0);
+    if (m_door && m_door->near_side && m_door->talks){
+        return true;
+    }
     Milliseconds& longest = m_misses.dialog_waits[m_step];
     longest = std::max(longest, wait);
     const auto late = m_knobs.first_line.find(m_step);
@@ -565,13 +580,13 @@ bool SimExecutor::cross(){
     return m_far && cross_to(*m_far);
 }
 
-bool SimExecutor::cross_to(const GridPose& far){
-    const SinnohGround* ground = sinnoh_row(m_row) ? ground_with(far.map, false) : nullptr;
-    const StoryWorld* world = ground != nullptr ? &ground->world() : sim_world(far.map);
-    if (world == nullptr || far.tiles.empty()){
+bool SimExecutor::cross_to(const GridPose& other_side){
+    const SinnohGround* ground = sinnoh_row(m_row) ? ground_with(other_side.map, false) : nullptr;
+    const StoryWorld* world = ground != nullptr ? &ground->world() : sim_world(other_side.map);
+    if (world == nullptr || other_side.tiles.empty()){
         return false;
     }
-    m_sim.place(setup(world), story_to_world(*world, far.map, far.tiles.front()), std::nullopt);
+    m_sim.place(setup(world), story_to_world(*world, other_side.map, other_side.tiles.front()), std::nullopt);
     return true;
 }
 
@@ -819,6 +834,16 @@ void SimExecutor::record_step_result(const BdspStep& step, const std::optional<S
     arm(step.name);
 }
 
+void SimExecutor::expect_door(const BdspStep& step){
+    std::optional<SimUnseenDoor> door;
+    if (!m_steps.empty() && step.action == "step" && step.pose_after){
+        door = SimUnseenDoor{.back = steps_back(std::get<StepMoveArgs>(step.args))};
+        const std::string next = m_number + 1 < m_steps.size() ? m_steps[m_number + 1].action : "";
+        door->talks = next == "scene" || next == "battle";
+    }
+    m_io.expect_door(std::move(door));
+}
+
 std::optional<StoryFailure> SimExecutor::wrap_step(
     const BdspStep& step,
     BdspRunState& state,
@@ -834,6 +859,7 @@ std::optional<StoryFailure> SimExecutor::wrap_step(
         }
     }
     sim_forget_warp(m_sim);
+    expect_door(step);
     show_before(step);
     const bool pose_expected = step_computes_pose(step, state.pose);
     try{

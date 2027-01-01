@@ -30,6 +30,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
 #include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
+#include "PokemonBDSP/Programs/AutoStory/Actions/PokemonBDSP_AutoStoryBattler.h"
 #include "PokemonBDSP_AutoStoryActions.h"
 #include "PokemonBDSP_AutoStoryCheckpoint.h"
 #include "PokemonBDSP_AutoStoryInterrupts.h"
@@ -130,8 +131,8 @@ private:
     std::string m_checkpoint;
     //  AIPlaysAll: the row that runs now, while it does.
     const StoryCheckpoint* m_row = nullptr;
-    //  AIPlaysAll: the lead's moves at the start of the row, for when it starts again.
-    std::vector<std::string> m_moves_at_start;
+    //  AIPlaysAll: the team at the save that the row starts from, for when it starts again.
+    StoryBattler m_at_save;
     //  AIPlaysAll: it has trained since the row started.
     bool m_trained = false;
     ConsoleStepGuard m_guard;

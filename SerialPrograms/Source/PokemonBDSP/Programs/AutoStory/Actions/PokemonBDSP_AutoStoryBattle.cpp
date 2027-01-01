@@ -189,7 +189,7 @@ double battle_player_hp(const ImageViewRGB32& frame){
         }
         filled += color > bar.height() / 2;
     }
-    return bar.width() && filled ? (double)filled / bar.width() : -1;
+    return bar.width() && filled ? (double)filled / (double)bar.width() : -1;
 }
 
 //  Our HP at the battle menu, from up to five looks; -1 if unread.
@@ -367,13 +367,14 @@ void take_journey_turn(
     const bool alone = battle.format == BattleFormat::SINGLES;
     FoeTeam foe = battle.foe;
     const OwnForm* own = nullptr;
+    bool lead = false;
     context.wait_for_all_requests();
     const VideoSnapshot screen = stream.video().snapshot();
     //  With two on each side the plates are elsewhere.
     if (alone && screen){
         const OwnPlate plate = read_own_plate(stream.logger(), *screen.frame);
         own = plate.species.empty() && progress.faint_switches > 0 ? nullptr : form_in_battle(battler, plate);
-        const bool lead = own != nullptr && (battler.line().empty() || own->line == battler.line());
+        lead = own != nullptr && (battler.line().empty() || own->line == battler.line());
         if (lead && battler.legendary_leads()){
             battler.leader = own->line;
         }
@@ -402,7 +403,7 @@ void take_journey_turn(
                 return;
             }
         }
-        while (own != nullptr && progress.boosts < boosts.size() && progress.care.wants_boost(hp)){
+        while (lead && progress.boosts < boosts.size() && progress.care.wants_boost(hp)){
             if (use_battle_item(stream, context, battle.battle_type, {boosts[progress.boosts++]}, 3, progress.gone, label)){
                 return;
             }

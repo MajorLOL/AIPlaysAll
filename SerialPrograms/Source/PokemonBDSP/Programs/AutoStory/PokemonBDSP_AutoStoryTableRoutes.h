@@ -37,7 +37,7 @@ struct TableRoute{
     const StoryWorld* world;
 };
 
-//  Every route step of the story table, in table order.
+//  Every route step of the hand-written checkpoints, in table order.
 std::vector<TableRoute> table_routes();
 
 //  The world tiles of `pose` on `world`.

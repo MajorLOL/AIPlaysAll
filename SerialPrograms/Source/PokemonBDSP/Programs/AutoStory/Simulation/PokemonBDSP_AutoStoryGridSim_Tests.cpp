@@ -309,7 +309,7 @@ std::optional<GridPose> pose_after_step(const std::optional<GridPose>& at, const
 
 std::vector<SimRoute> table_routes(){
     std::vector<SimRoute> routes;
-    for (const StoryCheckpoint& row : story_checkpoints()){
+    for (const StoryCheckpoint& row : hand_written_checkpoints()){
         std::optional<GridPose> at = row.start;
         bool shoes = row.id > std::string(RUNNING_SHOES_ROW);
         for (const BdspStep& step : row.steps){

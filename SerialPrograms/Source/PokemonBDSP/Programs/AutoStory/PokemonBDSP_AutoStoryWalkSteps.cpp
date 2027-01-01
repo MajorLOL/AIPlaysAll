@@ -173,6 +173,7 @@ void StoryWalkSteps::begin_attempt(const std::string& row, const std::vector<Bds
     m_warp = {};
     m_scene_next.clear();
     m_door_scene_steps.clear();
+    m_door_talk_steps.clear();
     m_scene_open = false;
     m_previous_settle_saw_dialogue = false;
     m_scene_start_already_played = false;
@@ -186,6 +187,9 @@ void StoryWalkSteps::begin_attempt(const std::string& row, const std::vector<Bds
         return step.action == "route";
     };
     for (size_t c = 1; c < steps.size(); c++){
+        if ((steps[c].action == "scene" || steps[c].action == "battle") && steps[c - 1].action == "step" && steps[c - 1].pose_after){
+            m_door_talk_steps.insert(steps[c - 1].name);
+        }
         if (steps[c].action != "scene"){
             continue;
         }
@@ -455,6 +459,76 @@ WarpSeen StoryWalkSteps::door_from_beside(const BdspStep& step, const WarpSeen& 
     log(std::format("[{}] {}: {} through the door again: {}.", m_row, step.name,
         direction_name(direction), again.any() ? describe(again) : "nothing yet"));
     return again;
+}
+
+//  From 02.01 on, a run into a door with no banner behind it that showed nothing: the
+//  fade went unseen, or we are not through. What we can do here tells which:
+//  - Who talks to us behind the door: they do.
+//  - The plan's way back (StepMoveArgs::back). Through the door it goes, when we are
+//    behind it, and we go in again and see the fade this time. It does not when we are
+//    before it, and then the door is tried once more too.
+//  - A door without a way back: one more step the same way. Before the door that step goes
+//    through it, or into the wall beside it.
+StoryWalkSteps::DoorLook StoryWalkSteps::look_at_door(const BdspStep& step){
+    const StepMoveArgs& args = std::get<StepMoveArgs>(step.args);
+    const Direction away = other_way(args.direction);
+    const auto found = [&](DoorLook look, std::string_view what){
+        log(std::format("[{}] {}: no fade; {}.", m_row, step.name, what));
+        m_actual_facing.reset();
+        return look;
+    };
+    if (m_door_talk_steps.contains(step.name) && m_route.dialog_within(SCENE_START_WAIT, COLOR_CYAN)){
+        return found(DoorLook::TALKS, "somebody talks to us, so we are through");
+    }
+    const std::vector<Direction> back = steps_back(args);
+    if (back.empty()){
+        const WalkResult on = m_route.walk_taps(args.direction, 1, step.name);
+        if (on.warp.any()){
+            return found(DoorLook::THROUGH, "through with one more step");
+        }
+        if (on.moved_chunks == 0){
+            return found(DoorLook::NOTHING, "and no step on either");
+        }
+        turn(away);
+        if (m_route.walk_taps(away, on.moved_chunks, step.name).moved_chunks != on.moved_chunks){
+            return found(DoorLook::NOTHING, "and we are not back where the step on began");
+        }
+        return found(DoorLook::THROUGH, "a step on goes past where the door is, so we are through");
+    }
+    //  Each step back is a tap. The last one may first turn us, and has to go through.
+    constexpr size_t LAST_TAPS = 3;
+    size_t moved = 0;
+    std::optional<Direction> facing = step.pose_after->facing;
+    for (size_t i = 0; i < back.size(); i++){
+        const bool last = i + 1 == back.size();
+        if (!last && facing != back[i]){
+            turn(back[i]);
+        }
+        facing = back[i];
+        const WalkResult walk = m_route.walk_taps(back[i], last ? LAST_TAPS : 1, step.name);
+        if (walk.warp.any() && !last && back[i] == args.direction){
+            return found(DoorLook::THROUGH, "through with one more step");
+        }
+        if (walk.warp.any() && last){
+            log(std::format("[{}] {}: no fade; the step back went through the door, so we were through. Again.", m_row, step.name));
+            m_io.settle(BUTTON_B, label_of(step), SettleKind::DOOR, "");
+            //  It may have left us on the way through itself.
+            m_route.walk_taps(away, 1, step.name);
+            moved = 1;
+            break;
+        }
+        if (walk.warp.any() || walk.stop == WalkStop::DIALOG){
+            return found(DoorLook::NOTHING, "and the step back led elsewhere");
+        }
+        moved = walk.moved_chunks;
+    }
+    std::vector<size_t> tiles;
+    for (size_t at = 1; at <= moved + 1; at++){
+        tiles.push_back(at);
+    }
+    const Pokemon::DoorApproachPlan door = bdsp_door_approach_plan(tiles, args.direction, {.can_run = m_can_run, .ignore_early_dark = false});
+    const WarpSeen again = m_io.run_into_door(args.direction, m_can_run, door, "");
+    return again.any() ? found(DoorLook::THROUGH, "through it now, " + describe(again)) : found(DoorLook::NOTHING, "nor the second time");
 }
 
 //  The route before ran on through this step's warp (walk_route_to_warp()):
@@ -902,7 +976,12 @@ std::optional<StoryFailure> StoryWalkSteps::step(BdspRunState& state, const Bdsp
             direction_name(direction), door.drive_hold.count(), door.fade_timeout.count(), door.dark_from.count(),
             seen.any() ? describe(seen) : "nothing yet"));
         seen = door_from_beside(step, seen, door, banner);
-        const SettleKind settle_kind = seen.any() ? door_settle_kind(step) : SettleKind::AFTER_WARP;
+        const DoorLook look = seen.any() || !banner.empty() || m_ground == nullptr ? DoorLook::NOTHING : look_at_door(step);
+        //  A battle's own step presses through what comes before it.
+        if (look == DoorLook::TALKS && !m_door_scene_steps.contains(step.name)){
+            return std::nullopt;
+        }
+        const SettleKind settle_kind = seen.any() || look != DoorLook::NOTHING ? door_settle_kind(step) : SettleKind::AFTER_WARP;
         m_previous_settle_saw_dialogue = m_io.settle(BUTTON_B, label_of(step), settle_kind, banner);
         return std::nullopt;
     }

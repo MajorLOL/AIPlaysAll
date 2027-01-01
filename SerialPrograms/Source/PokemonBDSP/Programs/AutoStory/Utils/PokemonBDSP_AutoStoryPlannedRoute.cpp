@@ -153,6 +153,9 @@ struct LegWalk{
     WalkResult result{WalkStop::LIMIT, 0ms, 0};
     //  Tiles the first tap of an open leg moved (see open_leg()).
     size_t turn_moved = 0;
+    //  Taps through a corner (unstick_wall_leg()): each may have moved a tile
+    //  that the count of the walk does not have.
+    size_t uncounted_taps = 0;
 };
 
 bool banner_ok(const LegWalk& walk){
@@ -194,7 +197,8 @@ public:
     RouteEnd run(std::vector<TilePos> from);
 
 private:
-    std::vector<PlannedLeg> plan_legs(bool first) const;
+    std::vector<PlannedLeg> plan_legs(bool first);
+    std::optional<std::vector<PlannedLeg>> find_legs(bool first) const;
     LegNext walk_leg(const PlannedLeg& planned, size_t number, size_t count);
     std::vector<TilePos> arrive() const;
 
@@ -227,6 +231,7 @@ private:
 
     Blocker talk_to_blocker(const std::string& leg_label);
     LegNext replan_from(const LegWalk& walk, std::vector<TilePos> stopped, const std::string& why);
+    bool forget_wanderers();
     void mark_blocker(const LegWalk& walk, const std::vector<TilePos>& stopped, Blocker blocker);
     void mark_tiles_past(const LegWalk& walk, const std::vector<TilePos>& stopped);
 
@@ -234,6 +239,16 @@ private:
     const StoryWorld& m_maps;
     //  Our own copy, so things found in the way can be added to it.
     StoryWorld m_grid;
+    //  Those things: a wall, or a tile to keep off.
+    struct Mark{
+        TilePos pos;
+        bool wall;
+        bool wanderer;      //  It may be someone who wanders, who will not stay there.
+    };
+    void mark(const Mark& seen);
+    void put(const Mark& seen);
+    bool wanders_ahead(const std::vector<TilePos>& stopped, Direction direction) const;
+    std::vector<Mark> m_marks;
     RouteTrainers& m_trainers;
     const RouteWalkPlan& m_plan;
     std::vector<TilePos> m_from;
@@ -274,7 +289,20 @@ RouteEnd RouteWalker::run(std::vector<TilePos> from){
     detail::fail(m_io, m_plan.label + ": too many plans.");
 }
 
-std::vector<PlannedLeg> RouteWalker::plan_legs(bool first) const{
+std::vector<PlannedLeg> RouteWalker::plan_legs(bool first){
+    std::optional<std::vector<PlannedLeg>> legs = find_legs(first);
+    if (!legs && forget_wanderers()){
+        m_io.note("[Route] " + m_plan.label + ": no way round those who wander where we met them; waiting for the way to clear.", RouteNote::WARNING);
+        m_io.press(detail::WAIT_FOR_THE_WAY);
+        legs = find_legs(false);
+    }
+    if (!legs){
+        detail::fail(m_io, m_plan.label + ": no plan from " + describe(m_maps, m_from) + ".");
+    }
+    return std::move(*legs);
+}
+
+std::optional<std::vector<PlannedLeg>> RouteWalker::find_legs(bool first) const{
     std::optional<std::vector<PlannedLeg>> legs = plan_walk({m_grid, m_from, m_plan.goal, m_plan.costs, m_plan.speed, {}, m_plan.goal_is_trigger}, first);
     if (!legs){
         //  From a few possible tiles the exact-open-leg costs found no
@@ -299,10 +327,7 @@ std::vector<PlannedLeg> RouteWalker::plan_legs(bool first) const{
             legs = plan_recovered_route(m_maps, m_from, m_plan.goal, RobustPlanCosts());
         }
     }
-    if (!legs){
-        detail::fail(m_io, m_plan.label + ": no plan from " + describe(m_maps, m_from) + ".");
-    }
-    return std::move(*legs);
+    return legs;
 }
 
 LegNext RouteWalker::walk_leg(const PlannedLeg& planned, size_t number, size_t count){
@@ -453,6 +478,7 @@ size_t RouteWalker::unstick_wall_leg(LegWalk& walk, size_t walked_tiles, size_t 
             " tiles, short of the wall; two D-pad taps, then on to the wall.", RouteNote::WARNING);
         m_io.press({.kind = RouteInputKind::DPAD, .direction = walk.planned.leg.direction, .hold = BDSP_MOVE_MECHANICS.walk.tap.hold, .release = BDSP_MOVE_MECHANICS.walk.tap.release,
             .count = 2, .end = RouteInputEnd::DONE});
+        walk.uncounted_taps = 2;
         walk.result = m_io.walk_to_wall({.direction = walk.planned.leg.direction, .limit = limit, .label = walk.label, .options = run_watching(walk)});
         walked_tiles += detail::tiles_moved(walk.result, per_tile);
     }
@@ -527,7 +553,7 @@ LegNext RouteWalker::stopped_short_of_wall(LegWalk& walk, size_t walked_tiles){
 }
 
 LegNext RouteWalker::stopped_near_count(size_t walked_tiles, Blocker blocker, LegWalk& walk){
-    const size_t last = never_moved(walk.result, walked_tiles) ? 0 : walked_tiles + 1;
+    const size_t last = never_moved(walk.result, walked_tiles) ? 0 : walked_tiles + 1 + walk.uncounted_taps;
     std::vector<TilePos> stopped;
     for (const TilePos& pos : m_from){
         const std::vector<TilePos> path = leg_path(m_grid, pos, walk.planned.leg.direction, SIZE_MAX);
@@ -553,7 +579,7 @@ LegNext RouteWalker::stopped_well_short(size_t walked_tiles, bool first_moved, L
         if (!first_moved){
             stopped.push_back(pos);
         }
-        const std::vector<TilePos> path = leg_path(m_grid, pos, walk.planned.leg.direction, walked_tiles + 1);
+        const std::vector<TilePos> path = leg_path(m_grid, pos, walk.planned.leg.direction, walked_tiles + 1 + walk.uncounted_taps);
         stopped.insert(stopped.end(), path.begin(), path.end());
     }
     stopped = sorted_unique(std::move(stopped));
@@ -930,6 +956,45 @@ Blocker RouteWalker::talk_to_blocker(const std::string& leg_label){
     return Blocker::THING;
 }
 
+//  Something in the way that the map lacks.
+void RouteWalker::put(const Mark& seen){
+    if (seen.wall){
+        m_grid.block(seen.pos);
+    }else{
+        m_grid.uncover(seen.pos);
+    }
+}
+void RouteWalker::mark(const Mark& seen){
+    m_marks.push_back(seen);
+    put(seen);
+}
+
+//  Whether someone wanders on a tile after one of `stopped`.
+bool RouteWalker::wanders_ahead(const std::vector<TilePos>& stopped, Direction direction) const{
+    return std::any_of(stopped.begin(), stopped.end(), [&](const TilePos& pos){
+        return wandering_hazard(m_maps, pos.next(direction));
+    });
+}
+
+//  Takes the marks of those who wander off the map again. Returns whether
+//  there were any.
+bool RouteWalker::forget_wanderers(){
+    const size_t forgotten = std::erase_if(m_marks, [](const Mark& one){ return one.wanderer; });
+    if (forgotten == 0){
+        return false;
+    }
+    m_grid = m_maps;
+    for (const TilePos& pos : m_plan.avoid){
+        if (std::find(m_from.begin(), m_from.end(), pos) == m_from.end()){
+            m_grid.uncover(pos);
+        }
+    }
+    for (const Mark& one : m_marks){
+        put(one);
+    }
+    return true;
+}
+
 //  What stopped us on one tile is on the next; uncover it rather than blocking
 //  it so the replanner routes around it without treating an unverified runtime
 //  blocker (person or overcounted stop) as a wall to localize against.
@@ -938,7 +1003,7 @@ void RouteWalker::mark_blocker(const LegWalk& walk, const std::vector<TilePos>& 
         return;
     }
     const TilePos pos = stopped[0].next(walk.planned.leg.direction);
-    m_grid.uncover(pos);
+    mark({.pos = pos, .wall = false, .wanderer = wanders_ahead(stopped, walk.planned.leg.direction)});
     m_io.note(std::format("[Route] {}: {} the map lacks is at {}; marked it (no wall to stop against).",
         walk.label, blocker == Blocker::PERSON ? "someone" : "something", describe(m_maps, pos)), RouteNote::WARNING);
 }
@@ -953,13 +1018,15 @@ void RouteWalker::mark_tiles_past(const LegWalk& walk, const std::vector<TilePos
     if (stopped.size() < 2){
         return;
     }
+    //  Someone who wanders may be before any of them: no wall to stop against.
+    const bool wanderer = wanders_ahead(stopped, walk.planned.leg.direction);
     std::vector<TilePos> marked;
     for (const TilePos& pos : stopped){
         const std::optional<TilePos> next = step(m_grid, pos, walk.planned.leg.direction);
         if (!next || m_plan.goal(*next) || std::find(stopped.begin(), stopped.end(), *next) != stopped.end()){
             continue;
         }
-        m_grid.block(*next);
+        mark({.pos = *next, .wall = !wanderer, .wanderer = wanderer});
         marked.push_back(*next);
     }
     if (!marked.empty()){

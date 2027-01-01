@@ -10,7 +10,10 @@
 #include <format>
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "PokemonBDSP/Inference/Battles/PokemonBDSP_WildNameReader.h"
+#include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeamTables.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryTeams.h"
+#include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryLanguage.h"
 #include "PokemonBDSP/Programs/AutoStory/Utils/PokemonBDSP_AutoStoryRouteWalk.h"
 #include "PokemonBDSP_AutoStoryBag.h"
 #include "PokemonBDSP_AutoStoryBattle.h"
@@ -65,12 +68,11 @@ constexpr TeachRule TEACHING[] = {
 //  The Bag's pocket with the TMs.
 constexpr int TM_POCKET = 6;
 
-//  From this shopping trip on the battle items are for the legendary Pokemon as well,
-//  which attacks from its special side.
-constexpr std::string_view FOR_LEGENDARY = "08.02";
+//  The starter and the one of the catching lesson are in the party when another one joins.
+constexpr size_t FIRST_TWO = 2;
 
-//  The place in the party of the Pokemon that was caught on the Spear Pillar.
-constexpr size_t LEGENDARY_PLACE = 3;
+//  One in ten of the wild Pokemon on Route 211 is a Ponyta.
+constexpr size_t MOST_ENCOUNTERS = 80;
 
 void presses(ProControllerContext& context, Button button, size_t count, Milliseconds wait){
     for (size_t i = 0; i < count; i++){
@@ -102,17 +104,26 @@ bool teach_lead(VideoStream& stream, ProControllerContext& context, const TeachP
     return true;
 }
 
-//  Pokemon in the menu: the one at LEGENDARY_PLACE changes places with the first.
-void put_legendary_first(VideoStream& stream, ProControllerContext& context){
+//  Pokemon in the menu, whose cursor starts on the first.
+void swap_in_party(VideoStream& stream, ProControllerContext& context, const std::vector<PartySwap>& swaps){
     open_menu_icon(stream, context, MenuCursorPosition::POKEMON);
     pbf_wait(context, 1500ms);
-    presses_down(context, LEGENDARY_PLACE - 1);
-    //  Y takes it along, Up, and Y puts it down.
-    presses(context, BUTTON_Y, 1, 600ms);
-    for (size_t i = 1; i < LEGENDARY_PLACE; i++){
-        pbf_press_dpad(context, DPAD_UP, 80ms, 300ms);
+    size_t at = 1;
+    const auto go_to = [&](size_t place){
+        for (; at < place; at++){
+            pbf_press_dpad(context, DPAD_DOWN, 80ms, 300ms);
+        }
+        for (; at > place; at--){
+            pbf_press_dpad(context, DPAD_UP, 80ms, 300ms);
+        }
+    };
+    for (const PartySwap& swap : swaps){
+        //  Y takes it along, and Y puts it down where the other one is.
+        go_to(swap.place);
+        presses(context, BUTTON_Y, 1, 600ms);
+        go_to(swap.with);
+        presses(context, BUTTON_Y, 1, 1000ms);
     }
-    presses(context, BUTTON_Y, 1, 1000ms);
     context.wait_for_all_requests();
 }
 
@@ -240,28 +251,99 @@ void prepare_team(VideoStream& stream, ProControllerContext& context){
         }
         back_to_overworld(stream, context, "Teaching a move");
     }
-    if (battler.checkpoint == "08.05"){
-        stream.log("[Team] The legendary Pokemon goes first.", COLOR_BLUE);
-        try{
-            put_legendary_first(stream, context);
-        }catch (OperationFailedException& error){
-            stream.log("[Team] Not moved: " + error.message(), COLOR_ORANGE);
-        }
-        back_to_overworld(stream, context, "Changing places");
-        battler.moves.clear();
+}
+
+
+std::vector<PartySwap> last_goes_first(size_t size){
+    std::vector<PartySwap> ret;
+    for (size_t place = 1; place < size; place++){
+        ret.push_back({place, size});
     }
+    return ret;
+}
+std::vector<PartySwap> order_after(std::string_view checkpoint, StarterChoice starter){
+    if (!recruit_at(checkpoint, starter).empty()){
+        return {{1, 2}};
+    }
+    if (checkpoint == "08.04"){
+        return last_goes_first(FIRST_TWO + (has_recruit(starter) ? 1 : 0) + 1);
+    }
+    return {};
+}
+void arrange_party_after(VideoStream& stream, ProControllerContext& context, std::string_view checkpoint){
+    StoryBattler& battler = story_battler();
+    const std::vector<PartySwap> swaps = order_after(checkpoint, battler.starter);
+    if (swaps.empty()){
+        return;
+    }
+    stream.log(battler.recruit_leads ? "[Team] The starter goes first again." : "[Team] The legendary Pokemon goes first.", COLOR_BLUE);
+    swap_in_party(stream, context, swaps);
+    back_to_overworld(stream, context, "Changing places");
+    battler.moves = battler.recruit_leads ? battler.starter_moves : std::vector<std::string>();
+    battler.recruit_leads = false;
+    battler.starter_moves.clear();
+    battler.level = 0;
+}
+
+std::optional<StoryFailure> catch_recruit(VideoStream& stream, ProControllerContext& context, std::string_view recruit){
+    StoryBattler& battler = story_battler();
+    const std::string name(recruit);
+    bool caught = false;
+    for (size_t encounter = 0; encounter < MOST_ENCOUNTERS; encounter++){
+        route_status(stream, std::format("Looking for {}: {} wild Pokemon", name, encounter));
+        find_wild_battle(stream, context);
+        context.wait_for_all_requests();
+        const VideoSnapshot screen = stream.video().snapshot();
+        const OwnPlate ours = screen ? read_own_plate(stream.logger(), *screen.frame) : OwnPlate();
+        const OwnForm* form = form_in_battle(battler, ours);
+        if (!ours.species.empty() && form != nullptr && form->line == recruit){
+            stream.log(std::format("[Team] {} leads, at level {}.", name, ours.level), COLOR_GREEN);
+            if (!battler.recruit_leads){
+                battler.starter_moves = std::move(battler.moves);
+                battler.moves.clear();
+                battler.recruit_leads = true;
+                battler.level = 0;
+            }
+            battler.saw_level(ours.level);
+            run_from_wild_battle(stream, context);
+            return std::nullopt;
+        }
+        if (caught){
+            if (!ours.species.empty()){
+                return StoryFailure{.code = "recruit_not_first", .detail = std::format("{} was caught, but {} is out", name, ours.species)};
+            }
+            //  Its name did not read: the next one tells.
+            run_from_wild_battle(stream, context);
+            continue;
+        }
+        const std::set<std::string> wild = screen ?
+            WildNameReader(stream.logger(), story_language()).read(*screen.frame) : std::set<std::string>();
+        if (wild.contains(name)){
+            stream.log(std::format("[Team] A wild {}.", name), COLOR_BLUE);
+            catch_on_battle_menu(stream, context);
+            swap_in_party(stream, context, last_goes_first(FIRST_TWO + 1));
+            back_to_overworld(stream, context, "Changing places");
+            caught = true;
+        }else if (battler.moves.size() != 4){
+            //  The starter learns moves from behind the other one, so we need to know its four.
+            fight_wild_battle(stream, context, "Looking for " + name);
+            fail_if_blacked_out(stream, context, "Looking for " + name);
+        }else{
+            run_from_wild_battle(stream, context);
+        }
+    }
+    return StoryFailure{.code = "recruit_not_found", .detail = std::format("no {} among {} wild Pokemon", name, MOST_ENCOUNTERS)};
 }
 
 
 std::vector<Pokemon::StoryItem> shopping_for(const StoryBattler& battler, const std::vector<Pokemon::StoryItem>& items){
-    const bool turtwig = battler.starter == StarterChoice::TURTWIG;
     std::vector<Pokemon::StoryItem> ret;
-    for (const Pokemon::StoryItem& item : items){
-        const bool wanted = item.item == "x-attack" ? turtwig :
-            item.item == "x-sp-atk" ? !turtwig || battler.checkpoint >= FOR_LEGENDARY :
-            item.item != "tm35" || battler.starter == StarterChoice::CHIMCHAR;
-        if (wanted){
-            ret.push_back(item);
+    for (Pokemon::StoryItem item : items){
+        if (const std::optional<int> need = item_need(battler.checkpoint, item.item, battler.starter)){
+            item.quantity = static_cast<size_t>(std::max(*need, 0));
+        }
+        if (item.quantity > 0 && (item.item != "tm35" || battler.starter == StarterChoice::CHIMCHAR)){
+            ret.push_back(std::move(item));
         }
     }
     return ret;

@@ -55,7 +55,7 @@ function attack_score(battle, actor, option){
     let damage;
     try{
         const active = battle.dex.getActiveMove(move);
-        if (move.id === 'beatup') active.allies = actor.side.pokemon.filter(mon => mon.hp && !mon.status);
+        if (move.id === 'beatup') active.allies = actor.side.pokemon.filter(mon => mon === actor || (mon.hp && !mon.status));
         damage = battle.actions.getDamage(actor, target, active, true);
     }finally{
         battle.prng = prng;

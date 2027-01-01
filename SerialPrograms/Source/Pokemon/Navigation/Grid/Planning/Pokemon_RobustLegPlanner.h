@@ -40,12 +40,15 @@
 #define PokemonAutomation_Pokemon_RobustLegPlanner_H
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>
 #include <queue>
 #include <type_traits>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include "Pokemon/Navigation/Grid/Maps/Pokemon_Grid.h"
@@ -354,124 +357,228 @@ std::vector<std::optional<Stepped<typename Model::State>>> step_prefixes(
     return out;
 }
 
-//  Whether a held leg's possible ends, `ends` in order from the shortest,
+//  The places a search meets, by number, and where each walk from one of them
+//  goes. The sets searched are made of the same few places over and over, so
+//  each walk is worked out once.
+template <typename Model>
+class PlaceWalks{
+public:
+    using State = typename Model::State;
+    //  Places by number, in ascending order, each once.
+    using Places = std::vector<int>;
+
+    //  To the wall, and the wild and wander tiles on the way.
+    struct Wall{
+        int stop = 0;
+        size_t tiles = 0;
+        bool held = false;
+        int wild = 0;
+        int wander = 0;
+        bool along_wander = false;
+    };
+    //  A number of tiles that way. `end` is -1 if a step is stopped where the
+    //  player is not held.
+    struct Reach{
+        int end = -1;
+        int wild = 0;
+        int wander = 0;
+        bool along_wander = false;
+    };
+
+    //  `longest`: the most tiles of an open leg to expect, its error added.
+    PlaceWalks(const Model& model, int longest) : m_model(model), m_longest(longest) {}
+
+    int number(const State& state){
+        const auto [iter, added] = m_numbers.try_emplace(state, (int)m_states.size());
+        if (added){
+            m_states.push_back(state);
+            m_walks.emplace_back();
+        }
+        return iter->second;
+    }
+    Places numbers(const std::vector<State>& states){
+        Places places;
+        for (const State& state : states){
+            places.push_back(number(state));
+        }
+        normalize(places);
+        return places;
+    }
+    //  In the order of StateLess.
+    std::vector<State> states(const Places& places) const{
+        std::vector<State> out;
+        for (int place : places){
+            out.push_back(m_states[(size_t)place]);
+        }
+        std::sort(out.begin(), out.end(), typename Model::StateLess());
+        return out;
+    }
+    const State& state(int place) const{
+        return m_states[(size_t)place];
+    }
+    static void normalize(Places& places){
+        std::sort(places.begin(), places.end());
+        places.erase(std::unique(places.begin(), places.end()), places.end());
+    }
+
+    Wall wall(int place, Direction direction){
+        if (const std::optional<Wall>& known = m_walks[(size_t)place][(size_t)direction].wall){
+            return *known;
+        }
+        const State from = state(place);
+        const WallHit<State> hit = slide_to_wall(m_model, from, direction);
+        Wall wall;
+        wall.stop = number(hit.stop);
+        wall.tiles = hit.tiles;
+        wall.held = hit.held;
+        if (hit.held){
+            if (const auto stepped = step_tiles(m_model, from, direction, (int)hit.tiles)){
+                wall.wild = stepped->wild;
+                wall.wander = stepped->wander;
+                wall.along_wander = stepped->along_wander;
+            }
+        }
+        m_walks[(size_t)place][(size_t)direction].wall = wall;
+        return wall;
+    }
+    //  step_prefixes() for each count from 1 to `most` or further. Good until
+    //  the next call.
+    const std::vector<Reach>& reaches(int place, Direction direction, int most, bool by_tiles){
+        const auto known = [&]() -> std::vector<Reach>&{
+            return m_walks[(size_t)place][(size_t)direction].reaches[by_tiles ? 1 : 0];
+        };
+        if ((int)known().size() < most){
+            std::vector<Reach> reaches;
+            const State from = state(place);
+            for (const auto& stepped : step_prefixes(m_model, from, direction, std::max(most, m_longest), by_tiles)){
+                reaches.push_back(stepped
+                    ? Reach{number(stepped->end), stepped->wild, stepped->wander, stepped->along_wander}
+                    : Reach{});
+            }
+            known() = std::move(reaches);
+        }
+        return known();
+    }
+
+private:
+    struct Walks{
+        std::optional<Wall> wall;
+        std::array<std::vector<Reach>, 2> reaches;      //  tapped, timed
+    };
+
+    const Model& m_model;
+    const int m_longest;
+    std::map<State, int, typename Model::StateLess> m_numbers;
+    std::vector<State> m_states;
+    std::vector<std::array<Walks, 4>> m_walks;          //  by Direction
+};
+
+//  Whether a held leg's possible ends, `count` of them from the shortest,
 //  meet nothing past the shortest that a tap would not: no wild or wander
 //  place, no ledge hop.
 template <typename Model>
-bool held_ends_safe(const Model& model, const std::vector<typename Model::State>& ends){
-    for (size_t i = 1; i < ends.size(); i++){
-        if (model.step_tiles(ends[i - 1], ends[i]) > 1 || model.wild(ends[i]) || model.wander(ends[i])){
+bool held_ends_safe(const Model& model, const PlaceWalks<Model>& walks, const int* ends, size_t count){
+    for (size_t i = 1; i < count; i++){
+        const auto& end = walks.state(ends[i]);
+        if (model.step_tiles(walks.state(ends[i - 1]), end) > 1 || model.wild(end) || model.wander(end)){
             return false;
         }
     }
     return true;
 }
 
-//  Sorts a spread and drops repeated places, so equal sets compare equal.
-template <typename Model>
-void normalize(std::vector<typename Model::State>& spread){
-    using State = typename Model::State;
-    std::sort(spread.begin(), spread.end(), typename Model::StateLess());
-    spread.erase(std::unique(spread.begin(), spread.end(), [](const State& a, const State& b){ return a == b; }), spread.end());
-}
-//  Orders spreads, for keeping them in a map.
-template <typename Model>
-struct SpreadLess{
-    bool operator()(const std::vector<typename Model::State>& a, const std::vector<typename Model::State>& b) const{
-        return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(), typename Model::StateLess());
-    }
-};
-
-//  A leg out of a spread: where every place of it ends, and its cost.
-template <typename State>
+//  A leg out of a set of places: where every one of them ends, and its cost.
 struct Expansion{
     long long cost = 0;
-    RobustLeg<State> leg;
+    Direction direction = Direction::NORTH;
+    size_t tiles = 0;
+    bool to_wall = false;
+    bool held = false;
     //  A held leg that may end somewhere unsafe (held_ends_safe()): not to
     //  be used, though a longer one may be.
     bool unsafe = false;
+    std::vector<int> after;     //  place by place, not normalized
 };
 
-//  To the wall: every place walks until stopped. Nothing unless each is
-//  held, and one moves.
+//  To the wall: every place walks until stopped. False unless each is held,
+//  and one moves.
 template <typename Model>
-std::optional<Expansion<typename Model::State>> to_wall_leg(
-    const Model& model, const std::vector<typename Model::State>& spread, Direction direction, const RobustLegCosts& costs
+bool to_wall_leg(
+    PlaceWalks<Model>& walks, const std::vector<int>& places, Direction direction, const RobustLegCosts& costs,
+    Expansion& expansion
 ){
-    Expansion<typename Model::State> expansion;
     size_t longest = 0;
     int wild = 0;
     int wander = 0;
-    for (const auto& place : spread){
-        const auto hit = slide_to_wall(model, place, direction);
-        if (!hit.held){
-            return std::nullopt;
+    expansion.after.clear();
+    for (int place : places){
+        const auto wall = walks.wall(place, direction);
+        if (!wall.held || (costs.forbid_along_wander && wall.along_wander)){
+            return false;
         }
-        if (const auto stepped = step_tiles(model, place, direction, (int)hit.tiles)){
-            if (costs.forbid_along_wander && stepped->along_wander){
-                return std::nullopt;
-            }
-            wild = std::max(wild, stepped->wild);
-            wander = std::max(wander, stepped->wander);
-        }
-        longest = std::max(longest, hit.tiles);
-        expansion.leg.after.push_back(hit.stop);
+        wild = std::max(wild, wall.wild);
+        wander = std::max(wander, wall.wander);
+        longest = std::max(longest, wall.tiles);
+        expansion.after.push_back(wall.stop);
     }
     if (longest == 0){
-        return std::nullopt;
+        return false;
     }
     expansion.cost = (long long)costs.per_leg + (long long)costs.per_tile * longest
         + (long long)costs.per_wild_tile * wild + (long long)costs.per_wander_tile * wander;
-    expansion.leg.direction = direction;
-    expansion.leg.tiles = longest;
-    expansion.leg.to_wall = true;
-    return expansion;
+    expansion.direction = direction;
+    expansion.tiles = longest;
+    expansion.to_wall = true;
+    expansion.held = false;
+    expansion.unsafe = false;
+    return true;
 }
 
-//  Open: about `tiles` tiles, give or take the error. Nothing if any
-//  possible end is stopped where the player is not held. A held leg whose
-//  ends may be unsafe is marked so (Expansion::unsafe).
+//  Open: about `tiles` tiles, give or take the error. False if any possible
+//  end is stopped where the player is not held. A held leg whose ends may be
+//  unsafe is marked so (Expansion::unsafe).
 template <typename Model>
-std::optional<Expansion<typename Model::State>> open_leg(
-    const Model& model, const std::vector<typename Model::State>& spread, Direction direction, int tiles, const RobustLegCosts& costs
+bool open_leg(
+    const Model& model, PlaceWalks<Model>& walks, const std::vector<int>& places, Direction direction, int tiles,
+    const RobustLegCosts& costs, Expansion& expansion
 ){
-    using State = typename Model::State;
-    Expansion<State> expansion;
     int wild = 0;
     int wander = 0;
     const int error = open_leg_error(tiles, costs);
     const bool held = costs.hold_open_legs && error > 0;
-    for (const auto& place : spread){
-        std::vector<State> ends;
-        const auto prefixes = step_prefixes(model, place, direction, tiles + error, held);
+    expansion.after.clear();
+    expansion.unsafe = false;
+    for (int place : places){
+        const size_t first = expansion.after.size();
+        const auto& reaches = walks.reaches(place, direction, tiles + error, held);
         for (int n = std::max(1, tiles - error); n <= tiles + error; n++){
-            const auto& stepped = prefixes[(size_t)n - 1];
-            if (!stepped || (costs.forbid_along_wander && stepped->along_wander)){
-                return std::nullopt;
+            const auto& reach = reaches[(size_t)n - 1];
+            if (reach.end < 0 || (costs.forbid_along_wander && reach.along_wander)){
+                return false;
             }
-            wild = std::max(wild, stepped->wild);
-            wander = std::max(wander, stepped->wander);
-            ends.push_back(stepped->end);
+            wild = std::max(wild, reach.wild);
+            wander = std::max(wander, reach.wander);
+            expansion.after.push_back(reach.end);
         }
-        if (held && !held_ends_safe(model, ends)){
+        if (held && !held_ends_safe(model, walks, expansion.after.data() + first, expansion.after.size() - first)){
             expansion.unsafe = true;
         }
-        expansion.leg.after.insert(expansion.leg.after.end(), ends.begin(), ends.end());
     }
     const int per_open_tile = held ? 0 : costs.per_open_tile;
     expansion.cost = (long long)costs.per_leg + costs.leg_not_at_wall
         + (long long)(costs.per_tile + per_open_tile) * tiles
         + (long long)(costs.per_wild_tile + costs.per_open_wild_tile) * wild + (long long)costs.per_wander_tile * wander;
-    expansion.leg.direction = direction;
-    expansion.leg.tiles = (size_t)tiles;
-    expansion.leg.held = held;
-    return expansion;
+    expansion.direction = direction;
+    expansion.tiles = (size_t)tiles;
+    expansion.to_wall = false;
+    expansion.held = held;
+    return true;
 }
 
 //  Whether `next` walks on as one hold with `prev`: both open and tapped,
 //  the same way.
-template <typename State>
-bool joins(const RobustLeg<State>& prev, const RobustLeg<State>& next){
+template <typename Leg, typename NextLeg>
+bool joins(const Leg& prev, const NextLeg& next){
     return prev.direction == next.direction && !prev.to_wall && !prev.held && !next.held;
 }
 
@@ -501,23 +608,24 @@ template <typename Model>
 class Search{
 public:
     using State = typename Model::State;
-    using Spread = std::vector<State>;
+    using Places = typename PlaceWalks<Model>::Places;
 
     Search(const Model& model, const RobustLegCosts& costs)
         : m_model(model)
         , m_costs(costs)
+        , m_walks(model, costs.max_open_tiles + open_leg_error(costs.max_open_tiles, costs))
+        , m_index(0, NodeHash{&m_nodes}, NodeEqual{&m_nodes})
     {}
 
-    std::optional<std::vector<RobustLeg<State>>> run(Spread start, const std::function<bool(const State&)>& goal){
-        normalize<Model>(start);
-        m_start = start;
-        m_nodes[start] = Node{};
-        m_queue.emplace(0, start);
+    std::optional<std::vector<RobustLeg<State>>> run(const std::vector<State>& start, const std::function<bool(const State&)>& goal){
+        m_nodes.push_back(Node{.places = m_walks.numbers(start)});
+        m_index.insert(START);
+        m_queue.emplace(0, START);
         size_t searched = 0;
         while (!m_queue.empty()){
-            const auto [cost, spread] = m_queue.top();
+            const auto [cost, at] = m_queue.top();
             m_queue.pop();
-            Node& node = m_nodes[spread];
+            Node& node = m_nodes[at];
             if (node.done || node.cost != cost){
                 continue;
             }
@@ -525,47 +633,75 @@ public:
             if (++searched > m_costs.max_searched){
                 return std::nullopt;
             }
-            if (std::all_of(spread.begin(), spread.end(), goal)){
-                return consolidate(legs_to(spread));
+            if (std::all_of(node.places.begin(), node.places.end(), [&](int place){ return goal(m_walks.state(place)); })){
+                return consolidate(legs_to(at));
             }
-            expand(spread, cost);
+            expand(at);
         }
         return std::nullopt;
     }
 
 private:
+    //  A set of places, the cheapest way to it found so far, and the leg that
+    //  ends it.
     struct Node{
+        Places places;
         long long cost = 0;
-        Spread parent;
-        RobustLeg<State> leg;
+        size_t parent = 0;
+        size_t tiles = 0;
+        Direction direction = Direction::NORTH;
+        bool to_wall = false;
+        bool held = false;
         bool done = false;
     };
-    using Entry = std::pair<long long, Spread>;
+    static constexpr size_t START = 0;      //  in m_nodes
+
+    //  Nodes are found by their places.
+    struct NodeHash{
+        const std::vector<Node>* nodes;
+        size_t operator()(size_t node) const{
+            uint64_t hash = 0;
+            for (int place : (*nodes)[node].places){
+                hash = (hash ^ (uint64_t)place) * 0x9e3779b97f4a7c15u;
+                hash ^= hash >> 32;
+            }
+            return (size_t)hash;
+        }
+    };
+    struct NodeEqual{
+        const std::vector<Node>* nodes;
+        bool operator()(size_t a, size_t b) const{
+            return (*nodes)[a].places == (*nodes)[b].places;
+        }
+    };
+    using Entry = std::pair<long long, size_t>;     //  cost, node
     struct EntryGreater{
         bool operator()(const Entry& a, const Entry& b) const{
             return a.first > b.first;
         }
     };
 
-    void expand(const Spread& spread, long long cost){
+    void expand(size_t from){
+        const Places places = m_nodes[from].places;
+        Expansion wall;
+        Expansion open;
         for (Direction direction : ALL_DIRECTIONS){
-            const auto wall = to_wall_leg(m_model, spread, direction, m_costs);
-            if (wall){
-                relax(spread, cost, Expansion<State>(*wall));
+            const bool walled = to_wall_leg(m_walks, places, direction, m_costs, wall);
+            if (walled){
+                relax(from, wall);
             }
             //  A held leg unsafe at one length may be safe at a longer one.
             for (int tiles = 1; tiles <= m_costs.max_open_tiles; tiles++){
-                auto open = open_leg(m_model, spread, direction, tiles, m_costs);
-                if (!open){
+                if (!open_leg(m_model, m_walks, places, direction, tiles, m_costs, open)){
                     break;
                 }
                 //  An open leg that ends where the leg to the wall does is
                 //  that leg: it is held until the wall stops the player.
-                if (wall && wall->leg.tiles == open->leg.tiles && wall->leg.after == open->leg.after){
+                if (walled && wall.tiles == open.tiles && wall.after == open.after){
                     continue;
                 }
-                if (!open->unsafe){
-                    relax(spread, cost, std::move(*open));
+                if (!open.unsafe){
+                    relax(from, open);
                 }
             }
         }
@@ -573,45 +709,62 @@ private:
 
     //  Only the start may be wider than costs.max_spread: every leg must
     //  bring the player within it.
-    void relax(const Spread& spread, long long cost, Expansion<State> expansion){
-        Spread& next = expansion.leg.after;
-        normalize<Model>(next);
-        if (next.size() > m_costs.max_spread || next == spread){
-            return;
-        }
-        if (spread != m_start){
-            const Node& arrived = m_nodes.at(spread);
-            const RobustLeg<State>& prev = arrived.leg;
+    void relax(size_t from, const Expansion& leg){
+        long long total = m_nodes[from].cost + leg.cost;
+        if (from != START){
+            const Node& arrived = m_nodes[from];
             //  A run to a wall and back after a tapped leg along the same axis:
             //  the taps left the player on a known tile, so running past it
             //  and back adds a turn for nothing. From the start, after a leg
             //  to a wall, or after a perpendicular tapped leg it is how a long
             //  leg is made fast and exact.
-            if (prev.to_wall && arrived.parent != m_start && expansion.leg.direction == opposite(prev.direction)){
-                const RobustLeg<State>& parent_leg = m_nodes.at(arrived.parent).leg;
-                if (!parent_leg.to_wall && (parent_leg.direction == prev.direction || parent_leg.direction == expansion.leg.direction)){
+            if (arrived.to_wall && arrived.parent != START && leg.direction == opposite(arrived.direction)){
+                const Node& before = m_nodes[arrived.parent];
+                if (!before.to_wall && (before.direction == arrived.direction || before.direction == leg.direction)){
                     return;
                 }
             }
-            if (joins(prev, expansion.leg)){
-                expansion.cost -= m_costs.per_leg;
+            if (joins(arrived, leg)){
+                total -= m_costs.per_leg;
             }
         }
-        const long long total = cost + expansion.cost;
-        auto iter = m_nodes.find(next);
-        if (iter != m_nodes.end() && iter->second.cost <= total){
+        Places next = leg.after;
+        PlaceWalks<Model>::normalize(next);
+        if (next.size() > m_costs.max_spread || next == m_nodes[from].places){
             return;
         }
-        m_nodes[next] = Node{total, spread, expansion.leg};
-        m_queue.emplace(total, std::move(next));
+        //  Found by its places, so it goes in first, and out again if they
+        //  have a node.
+        m_nodes.push_back(Node{.places = std::move(next)});
+        const auto [iter, added] = m_index.insert(m_nodes.size() - 1);
+        if (!added){
+            m_nodes.pop_back();
+            if (m_nodes[*iter].cost <= total){
+                return;
+            }
+        }
+        Node& node = m_nodes[*iter];
+        node.cost = total;
+        node.parent = from;
+        node.tiles = leg.tiles;
+        node.direction = leg.direction;
+        node.to_wall = leg.to_wall;
+        node.held = leg.held;
+        node.done = false;
+        m_queue.emplace(total, *iter);
     }
 
-    std::vector<RobustLeg<State>> legs_to(const Spread& end) const{
+    std::vector<RobustLeg<State>> legs_to(size_t end) const{
         std::vector<RobustLeg<State>> legs;
-        for (Spread at = end; at != m_start; ){
-            const Node& step = m_nodes.at(at);
-            legs.push_back(step.leg);
-            at = step.parent;
+        for (size_t at = end; at != START; at = m_nodes[at].parent){
+            const Node& node = m_nodes[at];
+            RobustLeg<State> leg;
+            leg.direction = node.direction;
+            leg.tiles = node.tiles;
+            leg.to_wall = node.to_wall;
+            leg.after = m_walks.states(node.places);
+            leg.held = node.held;
+            legs.push_back(std::move(leg));
         }
         std::reverse(legs.begin(), legs.end());
         return legs;
@@ -619,8 +772,9 @@ private:
 
     const Model& m_model;
     const RobustLegCosts& m_costs;
-    Spread m_start;
-    std::map<Spread, Node, SpreadLess<Model>> m_nodes;
+    PlaceWalks<Model> m_walks;
+    std::vector<Node> m_nodes;
+    std::unordered_set<size_t, NodeHash, NodeEqual> m_index;
     std::priority_queue<Entry, std::vector<Entry>, EntryGreater> m_queue;
 };
 
@@ -635,7 +789,7 @@ std::optional<std::vector<RobustLeg<typename Model::State>>> plan_robust_legs(
     const std::function<bool(const typename Model::State&)>& goal,
     const RobustLegCosts& costs
 ){
-    return RobustLegPlannerInternal::Search<Model>(model, costs).run(std::move(from), goal);
+    return RobustLegPlannerInternal::Search<Model>(model, costs).run(from, goal);
 }
 
 template <typename Model>
@@ -647,26 +801,26 @@ long long robust_legs_cost(
 ){
     using State = typename Model::State;
     long long total = 0;
-    std::vector<State> spread = std::move(from);
-    RobustLegPlannerInternal::normalize<Model>(spread);
+    RobustLegPlannerInternal::PlaceWalks<Model> walks(model, /*longest=*/0);
+    std::vector<int> places = walks.numbers(from);
+    RobustLegPlannerInternal::Expansion expansion;
     const RobustLeg<State>* previous = nullptr;
     for (const RobustLeg<State>& leg : legs){
-        const auto expansion = leg.to_wall
-            ? RobustLegPlannerInternal::to_wall_leg(model, spread, leg.direction, costs)
-            : RobustLegPlannerInternal::open_leg(model, spread, leg.direction, (int)leg.tiles, costs);
+        const bool planned = leg.to_wall
+            ? RobustLegPlannerInternal::to_wall_leg(walks, places, leg.direction, costs, expansion)
+            : RobustLegPlannerInternal::open_leg(model, walks, places, leg.direction, (int)leg.tiles, costs, expansion);
         long long cost = (long long)costs.per_leg + (long long)costs.per_tile * (long long)leg.tiles;
         if (!leg.to_wall){
             cost += costs.leg_not_at_wall + (long long)costs.per_open_tile * (long long)leg.tiles;
         }
-        if (expansion){
-            cost = expansion->cost;
+        if (planned){
+            cost = expansion.cost;
         }
         if (previous != nullptr && RobustLegPlannerInternal::joins(*previous, leg)){
             cost -= costs.per_leg;
         }
         total += cost;
-        spread = leg.after;
-        RobustLegPlannerInternal::normalize<Model>(spread);
+        places = walks.numbers(leg.after);
         previous = &leg;
     }
     return total;

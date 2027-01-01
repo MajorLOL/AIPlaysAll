@@ -3,7 +3,7 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  A run of the whole story table, new game to Floaroma, without the
- *  console: story_checkpoints() run through #648's shared story engine
+ *  console: hand_written_checkpoints() run through #648's shared story engine
  *  (Pokemon::run_checkpoints()) with BDSP's E9 save-at-end policy and retry
  *  policy, against a fake game.
  *
@@ -411,7 +411,7 @@ public:
     }
 
     FakeSimReport run(const SimRunRange& range, Language = Language::Japanese){
-        const std::vector<StoryCheckpoint>& all = story_checkpoints();
+        const std::vector<StoryCheckpoint>& all = hand_written_checkpoints();
         size_t first = 0;
         size_t last = all.size() - 1;
         if (range.from){
@@ -467,7 +467,7 @@ private:
 
 std::vector<std::string> all_ids(){
     std::vector<std::string> ids;
-    for (const StoryCheckpoint& row : story_checkpoints()){
+    for (const StoryCheckpoint& row : hand_written_checkpoints()){
         ids.push_back(row.id);
     }
     return ids;
@@ -489,7 +489,7 @@ UnitTestResult test_whole_table(Logger& logger){
         }
         //  Under E9, checkpoint N saves at its end for checkpoint N+1
         //  (every row except 00.00 receives an end-save from its predecessor).
-        for (const StoryCheckpoint& row : story_checkpoints()){
+        for (const StoryCheckpoint& row : hand_written_checkpoints()){
             const size_t expected_end_saves = row.id == "00.00" ? 0 : 1;
             if (sim.count("end save for " + row.id) != expected_end_saves){
                 return std::format("{} received {} end-saves, expected {}:{}", row.id, sim.count("end save for " + row.id), expected_end_saves, joined(sim.trace));
@@ -549,7 +549,7 @@ UnitTestResult test_start_and_end(Logger&){
     //  E9 handoff save at VerityLakefront (17, 14).
     Simulation handoff_sim;
     const StoryRunPlan plan = plan_story_run(
-        story_checkpoints(), 0, story_checkpoints().size() - 1, true
+        hand_written_checkpoints(), 0, hand_written_checkpoints().size() - 1, true
     );
     const FakeSimReport handoff_report = handoff_sim.run_plan(plan, Simulation::StartMode::NEW_GAME);
     if (!handoff_report.completed || plan.stop != StoryHandoff::STARTER_RNG ||
@@ -605,7 +605,7 @@ UnitTestResult test_poses_chain(Logger&){
     std::optional<GridPose> at;
     bool measured = false;
     std::string last;
-    for (const StoryCheckpoint& row : story_checkpoints()){
+    for (const StoryCheckpoint& row : hand_written_checkpoints()){
         if (row.start){
             const GridPose& start_pose = *row.start;
             if (at && (at->map != start_pose.map ||
@@ -652,7 +652,7 @@ UnitTestResult test_poses_chain(Logger&){
 }
 
 UnitTestResult test_no_hand_written_legs(Logger&){
-    for (const StoryCheckpoint& row : story_checkpoints()){
+    for (const StoryCheckpoint& row : hand_written_checkpoints()){
         for (const BdspStep& step : row.steps){
             if (step.action == "legs" && step.why.empty()){
                 return std::format("{}/{}: hand-written legs with no why; plan a route to where they end, or say why none can.",

@@ -73,9 +73,9 @@ std::vector<TilePos> wanderers_along_wall_leg(
     std::vector<TilePos> zone;
     for (const TilePos& pos : from){
         for (const TilePos& tile : leg_path(grid, pos, direction, SIZE_MAX)){
-            for (const TilePos& near : {tile, tile.next(left), tile.next(right)}){
-                if (wandering_hazard(grid, near)){
-                    zone.push_back(near);
+            for (const TilePos& beside : {tile, tile.next(left), tile.next(right)}){
+                if (wandering_hazard(grid, beside)){
+                    zone.push_back(beside);
                 }
             }
         }

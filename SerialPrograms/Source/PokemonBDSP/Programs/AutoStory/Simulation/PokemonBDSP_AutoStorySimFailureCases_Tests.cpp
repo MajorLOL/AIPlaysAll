@@ -91,9 +91,9 @@ BdspStep old_walk_beside_the_west_mouth(){
 }
 
 SimWorldKnobs gate_slide(SimFade fade, bool banner_up){
-    const GridPose far = *table_step("01.05", "out_of_oreburgh_gate").pose_after;
+    const GridPose other_side = *table_step("01.05", "out_of_oreburgh_gate").pose_after;
     return {.slides = {{.step = "through_the_gate", .direction = Direction::WEST, .tiles = 1,
-        .far = far, .fade = fade, .banner_up = banner_up}}};
+        .other_side = other_side, .fade = fade, .banner_up = banner_up}}};
 }
 UnitTestResult gate_old_walk_slides(Logger& logger, SimFade fade, bool banner_up){
     const std::vector<StoryCheckpoint> rows = table_with("01.05", old_walk_beside_the_west_mouth());

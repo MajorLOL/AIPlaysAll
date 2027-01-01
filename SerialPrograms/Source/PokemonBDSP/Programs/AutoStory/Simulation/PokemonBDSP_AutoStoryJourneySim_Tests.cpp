@@ -5,7 +5,8 @@
  *
  *  The checkpoints from 02.01 to 09.04 on the simulated game
  *  (PokemonBDSP_AutoStorySimJourney.cpp): each without a fault, and each with a
- *  few faults put in. Up to 01.11 the fault sweeps do this, far more
+ *  few faults put in; one fault at a time, and every fade, with PA_FULL_SWEEPS=1
+ *  in the environment. Up to 01.11 the fault sweeps do this, far more
  *  thoroughly.
  *
  */
@@ -19,6 +20,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Time.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "Pokemon/Navigation/Simulation/Pokemon_SimSweep.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryMaps.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP/Programs/AutoStory/Data/PokemonBDSP_AutoStoryWalkRules.h"
@@ -110,20 +112,32 @@ UnitTestResult test_edges(Logger&){
 
 struct JourneyFault{
     std::string name;
-    std::function<void(SimWorldKnobs& knobs)> put;
-    //  In the middle of the row, by how many fades it has without it.
+    std::function<void(SimWorldKnobs& knobs)> put = nullptr;
+    //  One fade is not seen: the middle one, all of them in turn in a full sweep.
     bool misses_fade = false;
+    //  Only in a full sweep (PA_FULL_SWEEPS=1).
+    bool full_sweep = false;
 };
 const std::vector<JourneyFault>& journey_faults(){
     static const std::vector<JourneyFault> FAULTS{
-        {"no fault", nullptr},
-        {"a wild battle every 9 tiles of grass", [](SimWorldKnobs& knobs){
+        {.name = "one fade missed", .misses_fade = true},
+        {.name = "wild battles, trainers who see a tile further and people walking about", .put = [](SimWorldKnobs& knobs){
             knobs.grass.every = 9;
-        }},
-        {"trainers see a tile further", [](SimWorldKnobs& knobs){
             knobs.trainers_see_further = 1;
+            knobs.wander_seed = 1;
         }},
-        {"one fade missed", nullptr, true},
+        {.name = "a wild battle every 9 tiles of grass", .put = [](SimWorldKnobs& knobs){
+            knobs.grass.every = 9;
+        }, .full_sweep = true},
+        {.name = "trainers see a tile further", .put = [](SimWorldKnobs& knobs){
+            knobs.trainers_see_further = 1;
+        }, .full_sweep = true},
+        {.name = "people walking about", .put = [](SimWorldKnobs& knobs){
+            knobs.wander_seed = 2;
+        }, .full_sweep = true},
+        {.name = "people walking about otherwise", .put = [](SimWorldKnobs& knobs){
+            knobs.wander_seed = 3;
+        }, .full_sweep = true},
     };
     return FAULTS;
 }
@@ -136,28 +150,43 @@ public:
         , m_fault(fault)
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
-        SimMisses misses;
+        if (!m_fault.misses_fade){
+            return run_with(logger, {});
+        }
+        SimExecutor clean(logger);
+        const SimRunReport report = run_rows_on(clean, logger, {.from = m_row, .to = m_row});
+        if (!report.completed){
+            return std::format("without a fault, stopped in {}: {}", report.failed_event, clean.result().error);
+        }
+        const size_t fades = clean.misses().fades;
+        const bool all = Pokemon::full_sweeps();
+        for (size_t fade = all ? 0 : fades / 2; fade < fades; fade += all ? 1 : fades){
+            const UnitTestResult result = run_with(logger, {.fade = fade});
+            if (result.result == UnitTestResult::FAILED){
+                return std::format("fade {}: {}", fade + 1, result.message);
+            }
+        }
+        return true;
+    }
+
+private:
+    UnitTestResult run_with(Logger& logger, const SimMisses& misses) const{
         SimWorldKnobs knobs;
         if (m_fault.put){
             m_fault.put(knobs);
         }
-        if (m_fault.misses_fade){
-            SimExecutor clean(logger);
-            if (!run_rows_on(clean, logger, {.from = m_row, .to = m_row}).completed){
-                return "fails without the fault as well.";
-            }
-            misses.fade = clean.misses().fades / 2;
-        }
         SimExecutor executor(logger, misses, knobs);
         const SimRunReport report = run_rows_on(executor, logger, {.from = m_row, .to = m_row});
         const SimRun& run = executor.result();
-        //  A door without a banner behind it may stop the row there and then, never later.
+        //  A scene whose way out was not seen may stop the row there and then, never later.
         const bool at_once = !run.missed_step.empty() && run.failed_step == run.missed_step;
+        if (!report.completed && at_once){
+            logger.log("Stops at once: " + run.error);
+        }
         return report.completed || at_once ? UnitTestResult(true)
-            : UnitTestResult(std::format("stopped in {}: {}", report.failed_event, executor.result().error));
+            : UnitTestResult(std::format("stopped in {}: {}", report.failed_event, run.error));
     }
 
-private:
     std::string m_row;
     const JourneyFault& m_fault;
 };
@@ -203,7 +232,7 @@ void add_tests_AutoStory_JourneySim(UnitTestDatabase& database){
     }
     for (const StoryCheckpoint& row : story_checkpoints()){
         for (const JourneyFault& fault : journey_faults()){
-            if (row.id >= FIRST_ROW){
+            if (row.id >= FIRST_ROW && (!fault.full_sweep || Pokemon::full_sweeps())){
                 database.add<Test_AutoStoryJourneySim>(row, fault);
             }
         }

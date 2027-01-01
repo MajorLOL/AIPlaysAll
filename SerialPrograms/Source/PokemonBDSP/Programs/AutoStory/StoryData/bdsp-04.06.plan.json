@@ -1,0 +1,325 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "04.06",
+    "title": "The ruins of Celestic Town: Surf",
+    "start": {
+      "facing": "south",
+      "map": "CelesticTown",
+      "tiles": [
+        [
+          24,
+          27
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "turn_01",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_02",
+        "action": "heal",
+        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_03",
+        "action": "route",
+        "why": "walk to (485, 535)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route210North",
+            "tiles": [
+              [
+                5,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "train_04",
+        "action": "train",
+        "why": "walk to (485, 535)",
+        "args": {
+          "level": 47
+        }
+      },
+      {
+        "id": "to_celestic_town_05",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_06",
+        "action": "heal",
+        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "onto_the_scene_07",
+        "action": "route",
+        "why": "talk to object 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          },
+          "variant": "trigger"
+        }
+      },
+      {
+        "id": "scene_08",
+        "action": "scene",
+        "why": "talk to object 2",
+        "args": {
+          "pose_after": {
+            "facing": "west",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                17,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_celestic_town_09",
+        "action": "route",
+        "why": "talk to object 2",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                15,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_2_10",
+        "action": "talk",
+        "why": "talk to object 2"
+      },
+      {
+        "id": "choose_11",
+        "action": "choose",
+        "why": "talk to object 2",
+        "args": {
+          "index": 0
+        }
+      },
+      {
+        "id": "fight_416_12",
+        "action": "battle",
+        "why": "talk to object 2",
+        "args": {
+          "foe": "trainer:416",
+          "pose_after": {
+            "facing": "east",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                15,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_celestic_town_13",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN_CAVE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                15,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_celestic_town_cave_14",
+        "action": "step",
+        "why": "go to CELESTIC_TOWN_CAVE",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "CelesticTownCave",
+            "tiles": [
+              [
+                10,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_celestic_town_cave_15",
+        "action": "route",
+        "why": "check (9, 2)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTownCave",
+            "tiles": [
+              [
+                9,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_the_thing_16",
+        "action": "talk",
+        "why": "check (9, 2)"
+      },
+      {
+        "id": "scene_17",
+        "action": "scene",
+        "why": "check (9, 2)",
+        "args": {
+          "pose_after": {
+            "facing": "east",
+            "map": "CelesticTownCave",
+            "tiles": [
+              [
+                9,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_celestic_town_cave_18",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "CelesticTownCave",
+            "tiles": [
+              [
+                10,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_celestic_town_19",
+        "action": "step",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                15,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_20",
+        "action": "scene",
+        "why": "go to CELESTIC_TOWN"
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Celestic Town"
+  }
+}

@@ -45,8 +45,12 @@ struct StoryBattler{
     int level = 0;
     //  Once the legendary Pokemon should lead: the line of the one that does.
     std::string_view leader = {};
+    //  The one that was caught for this checkpoint's battles leads them (recruit_at()).
+    bool recruit_leads = false;
     //  The four moves of the lead by slug; empty until all of them were read.
     std::vector<std::string> moves = {};
+    //  Those of the starter while it is behind the recruit.
+    std::vector<std::string> starter_moves = {};
     //  What it was asked to learn and we said yes to, since the start of the checkpoint.
     std::set<std::string> learned = {};
     //  At the last battle menu: our HP, 0 to 1, and how often we can still attack.
@@ -61,6 +65,12 @@ struct StoryBattler{
     bool legendary_leads() const;
     //  The line of the lead: "chimchar", "dialga"... "" when we do not know which of the two it is.
     std::string_view line() const;
+    //  The line of ours among the species `who` whose four moves we know, so that it can
+    //  learn: the lead's, or the starter's behind the recruit. "" for any other.
+    std::string_view learner(const std::set<std::string>& who) const;
+    //  The moves of the lead, or of the starter behind the recruit.
+    std::vector<std::string>& moves_of(std::string_view of);
+    const std::vector<std::string>& moves_of(std::string_view of) const;
     //  The battle items for this checkpoint's battles that count, in the order of use.
     std::vector<std::string_view> boosts() const;
 
@@ -76,6 +86,8 @@ private:
 };
 //  Set at the start of each attempt at a checkpoint.
 StoryBattler& story_battler();
+//  For an attempt at `checkpoint`: who leads, and the moves, as `saved` had them at its save.
+StoryBattler battler_from_save(const StoryBattler& saved, StarterChoice starter, std::string checkpoint);
 
 
 //  Medicine at the start of a turn: under a third of the HP, or when another hit

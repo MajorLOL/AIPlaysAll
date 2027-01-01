@@ -7,6 +7,8 @@
  *
  */
 
+#include <vector>
+#include "Data/PokemonBDSP_AutoStorySinnoh.h"
 #include "PokemonBDSP_AutoStoryFiles.h"
 #include "PokemonBDSP_AutoStoryTable.h"
 
@@ -18,6 +20,15 @@ namespace PokemonBDSP{
 const std::vector<StoryCheckpoint>& story_checkpoints(){
     static const std::vector<StoryCheckpoint> checkpoints = load_bdsp_story({}).checkpoints;
     return checkpoints;
+}
+
+const std::vector<StoryCheckpoint>& hand_written_checkpoints(){
+    static const std::vector<StoryCheckpoint> ROWS = []{
+        std::vector<StoryCheckpoint> rows = story_checkpoints();
+        std::erase_if(rows, [](const StoryCheckpoint& row){ return sinnoh_row(row.id); });
+        return rows;
+    }();
+    return ROWS;
 }
 
 StoryRunPlan plan_story_run(

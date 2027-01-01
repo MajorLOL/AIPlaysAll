@@ -39,7 +39,7 @@ namespace{
 const ImageFloatBox TEXT_BOX{0.080, 0.825, 0.850, 0.145};
 const ImageFloatBox ANSWERS_BOX{0.50, 0.62, 0.40, 0.18};
 
-//  The moves that the line of the lead would learn.
+//  The moves that `line` would learn.
 std::vector<std::string> wanted_moves(std::string_view line){
     std::vector<std::string> ret;
     for (const AutoStoryTables::Keep& keep : AutoStoryTables::KEEP){
@@ -65,30 +65,31 @@ std::set<std::string> read_who(VideoStream& stream, const ImageViewRGB32& text){
 
 
 std::optional<size_t> learning_choice(const StoryBattler& battler, const std::set<std::string>& who, const std::string& next){
-    const std::string_view line = battler.line();
-    const bool lead = std::any_of(std::begin(AutoStoryTables::OWN), std::end(AutoStoryTables::OWN), [&](const OwnForm& form){
-        return form.line == line && who.contains(std::string(form.slug));
-    });
-    if (!lead || next.empty() || battler.moves.size() != 4 || battler.learned.contains(next)){
+    const std::string_view line = battler.learner(who);
+    const std::vector<std::string>& moves = battler.moves_of(line);
+    if (line.empty() || next.empty() || moves.size() != 4 || battler.learned.contains(next)){
         return std::nullopt;
     }
-    if (std::find(battler.moves.begin(), battler.moves.end(), next) != battler.moves.end()){
+    if (std::find(moves.begin(), moves.end(), next) != moves.end()){
         return std::nullopt;
     }
-    return move_to_forget(line, battler.moves, next);
+    return move_to_forget(line, moves, next);
 }
 
 void answer_learning(VideoStream& stream, ProControllerContext& context, const std::string& label){
     context.wait_for_all_requests();
     StoryBattler& battler = story_battler();
     std::optional<size_t> forget;
+    std::string_view line;
     std::string next;
     const VideoSnapshot screen = stream.video().snapshot();
-    if (screen && battler.moves.size() == 4){
+    if (screen){
         const ImageViewRGB32 text = extract_box_reference(*screen.frame, TEXT_BOX);
-        next = read_move_in_text(stream.logger(), text, wanted_moves(battler.line()));
-        if (!next.empty()){
-            forget = learning_choice(battler, read_who(stream, text), next);
+        const std::set<std::string> who = read_who(stream, text);
+        line = battler.learner(who);
+        if (!line.empty()){
+            next = read_move_in_text(stream.logger(), text, wanted_moves(line));
+            forget = learning_choice(battler, who, next);
         }
     }
     if (!forget){
@@ -97,7 +98,8 @@ void answer_learning(VideoStream& stream, ProControllerContext& context, const s
         pbf_press_button(context, BUTTON_ZL, 160ms, 840ms);
         return;
     }
-    stream.log(std::format("[{}] Learning {} over {}.", label, next, battler.moves[*forget]), COLOR_BLUE);
+    std::string& old = battler.moves_of(line)[*forget];
+    stream.log(std::format("[{}] Learning {} over {}.", label, next, old), COLOR_BLUE);
     battler.learned.insert(next);
     //  "Forget a move" is the first answer; then the list of the four.
     pbf_press_button(context, BUTTON_A, 80ms, 2500ms);
@@ -107,7 +109,7 @@ void answer_learning(VideoStream& stream, ProControllerContext& context, const s
     pbf_press_button(context, BUTTON_A, 80ms, 1500ms);
     pbf_press_button(context, BUTTON_A, 80ms, 1000ms);
     context.wait_for_all_requests();
-    battler.moves[*forget] = next;
+    old = next;
     clear_remembered_moves();
 }
 

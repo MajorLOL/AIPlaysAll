@@ -1,0 +1,840 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "09.04",
+    "title": "The Elite Four and Cynthia",
+    "start": {
+      "facing": "north",
+      "map": "PokemonLeagueNorthPokecenter1F",
+      "tiles": [
+        [
+          4,
+          6
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_pokemon_league_north_pokecenter_1f_01",
+        "action": "route",
+        "why": "talk to object 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                15,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_02",
+        "action": "buy",
+        "why": "talk to object 1",
+        "args": {
+          "items": [
+            {
+              "item": "full-restore",
+              "quantity": 25
+            },
+            {
+              "item": "revive",
+              "quantity": 3
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_pokemon_league_north_pokecenter_1f_03",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                11,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_ace_trainer_m_0_04",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "scene_05",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_pokemon_league_north_pokecenter_1f_06",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_AARON_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueNorthPokecenter1F",
+            "tiles": [
+              [
+                11,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_elevator_to_aaron_room_07",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_AARON_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToAaronRoom",
+            "tiles": [
+              [
+                4,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_aaron_room_08",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_AARON_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToAaronRoom",
+            "tiles": [
+              [
+                4,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_09",
+        "action": "slide",
+        "why": "go to POKEMON_LEAGUE_AARON_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToAaronRoom",
+            "tiles": [
+              [
+                4,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_aaron_room_10",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_AARON_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToAaronRoom",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_aaron_room_11",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_AARON_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueAaronRoom",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_12",
+        "action": "scene",
+        "why": "go to POKEMON_LEAGUE_AARON_ROOM",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueAaronRoom",
+            "tiles": [
+              [
+                8,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_aaron_room_13",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueAaronRoom",
+            "tiles": [
+              [
+                8,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_aaron_0_14",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_261_15",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:261"
+        }
+      },
+      {
+        "id": "to_pokemon_league_aaron_room_16",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_BERTHA_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueAaronRoom",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_elevator_to_bertha_room_17",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_BERTHA_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToBerthaRoom",
+            "tiles": [
+              [
+                4,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_bertha_room_18",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_BERTHA_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToBerthaRoom",
+            "tiles": [
+              [
+                4,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_19",
+        "action": "slide",
+        "why": "go to POKEMON_LEAGUE_BERTHA_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToBerthaRoom",
+            "tiles": [
+              [
+                4,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_bertha_room_20",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_BERTHA_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToBerthaRoom",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_bertha_room_21",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_BERTHA_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueBerthaRoom",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_22",
+        "action": "scene",
+        "why": "go to POKEMON_LEAGUE_BERTHA_ROOM",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueBerthaRoom",
+            "tiles": [
+              [
+                8,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_bertha_room_23",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueBerthaRoom",
+            "tiles": [
+              [
+                8,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_bertha_0_24",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_262_25",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:262"
+        }
+      },
+      {
+        "id": "to_pokemon_league_bertha_room_26",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_FLINT_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueBerthaRoom",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_elevator_to_flint_room_27",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_FLINT_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToFlintRoom",
+            "tiles": [
+              [
+                4,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_flint_room_28",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_FLINT_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToFlintRoom",
+            "tiles": [
+              [
+                4,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_29",
+        "action": "slide",
+        "why": "go to POKEMON_LEAGUE_FLINT_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToFlintRoom",
+            "tiles": [
+              [
+                4,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_flint_room_30",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_FLINT_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToFlintRoom",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_flint_room_31",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_FLINT_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueFlintRoom",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_32",
+        "action": "scene",
+        "why": "go to POKEMON_LEAGUE_FLINT_ROOM",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueFlintRoom",
+            "tiles": [
+              [
+                8,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_flint_room_33",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueFlintRoom",
+            "tiles": [
+              [
+                8,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_flint_0_34",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_263_35",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:263"
+        }
+      },
+      {
+        "id": "to_pokemon_league_flint_room_36",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_LUCIAN_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueFlintRoom",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_elevator_to_lucian_room_37",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_LUCIAN_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToLucianRoom",
+            "tiles": [
+              [
+                4,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_lucian_room_38",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_LUCIAN_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToLucianRoom",
+            "tiles": [
+              [
+                4,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_39",
+        "action": "slide",
+        "why": "go to POKEMON_LEAGUE_LUCIAN_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToLucianRoom",
+            "tiles": [
+              [
+                4,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_lucian_room_40",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_LUCIAN_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToLucianRoom",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_lucian_room_41",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_LUCIAN_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueLucianRoom",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_42",
+        "action": "scene",
+        "why": "go to POKEMON_LEAGUE_LUCIAN_ROOM",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueLucianRoom",
+            "tiles": [
+              [
+                8,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_lucian_room_43",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueLucianRoom",
+            "tiles": [
+              [
+                8,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_lucian_0_44",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "fight_264_45",
+        "action": "battle",
+        "why": "talk to object 0",
+        "args": {
+          "foe": "trainer:264"
+        }
+      },
+      {
+        "id": "to_pokemon_league_lucian_room_46",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_CHAMPION_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueLucianRoom",
+            "tiles": [
+              [
+                8,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_elevator_to_champion_room_47",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_ELEVATOR_TO_CHAMPION_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToChampionRoom",
+            "tiles": [
+              [
+                4,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_champion_room_48",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_CHAMPION_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToChampionRoom",
+            "tiles": [
+              [
+                4,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "press_the_floor_49",
+        "action": "slide",
+        "why": "go to POKEMON_LEAGUE_CHAMPION_ROOM",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToChampionRoom",
+            "tiles": [
+              [
+                4,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_elevator_to_champion_room_50",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_CHAMPION_ROOM",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeagueElevatorToChampionRoom",
+            "tiles": [
+              [
+                4,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pokemon_league_champion_room_51",
+        "action": "step",
+        "why": "go to POKEMON_LEAGUE_CHAMPION_ROOM",
+        "args": {
+          "direction": "north",
+          "back": [],
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeagueChampionRoom",
+            "tiles": [
+              [
+                8,
+                18
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "fight_267_52",
+        "action": "battle",
+        "why": "go to POKEMON_LEAGUE_CHAMPION_ROOM",
+        "args": {
+          "foe": "trainer:267"
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Pok\u00e9mon League"
+  }
+}

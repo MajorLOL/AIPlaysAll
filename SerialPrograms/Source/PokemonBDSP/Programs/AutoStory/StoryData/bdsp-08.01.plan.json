@@ -1,0 +1,849 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "08.01",
+    "title": "The Storage Key and the Galactic Key",
+    "start": {
+      "facing": "south",
+      "map": "AcuityLakefront",
+      "tiles": [
+        [
+          23,
+          47
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "fly_to_veilstone_city_01",
+        "action": "fly",
+        "why": "fly to VEILSTONE_CITY",
+        "args": {
+          "to": "VeilstoneCity",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_02",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_03",
+        "action": "heal",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_04",
+        "action": "route",
+        "why": "talk to object 24",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                42,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_05",
+        "action": "route",
+        "why": "talk to object 24",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                49,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_grunt_m_24_06",
+        "action": "talk",
+        "why": "talk to object 24"
+      },
+      {
+        "id": "scene_07",
+        "action": "scene",
+        "why": "talk to object 24"
+      },
+      {
+        "id": "talk_to_pokeball_23_08",
+        "action": "talk",
+        "why": "item 23"
+      },
+      {
+        "id": "scene_09",
+        "action": "scene",
+        "why": "item 23"
+      },
+      {
+        "id": "to_veilstone_city_10",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                42,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_11",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                22,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_12",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_galactic_warehouse_13",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                8,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_galactic_warehouse_14",
+        "action": "route",
+        "why": "talk to object 3",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                8,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_galactic_hq_door_3_15",
+        "action": "talk",
+        "why": "talk to object 3"
+      },
+      {
+        "id": "scene_16",
+        "action": "scene",
+        "why": "talk to object 3",
+        "args": {
+          "variant": "a"
+        }
+      },
+      {
+        "id": "to_veilstone_city_galactic_warehouse_17",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_B2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                12,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_b2f_18",
+        "action": "step",
+        "why": "go to GALACTIC_HQ_B2F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                3,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_19",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                33,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_20",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                35,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_21",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                65,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_22",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_B1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                80,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_b1f_23",
+        "action": "step",
+        "why": "go to GALACTIC_HQ_B1F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "GalacticHqB1F",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b1f_24",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHqB1F",
+            "tiles": [
+              [
+                10,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_1f_25",
+        "action": "step",
+        "why": "go to GALACTIC_HQ_1F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                46,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_1f_26",
+        "action": "route",
+        "why": "warp 10",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                39,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_1f_27",
+        "action": "step",
+        "why": "warp 10",
+        "args": {
+          "direction": "north",
+          "back": [
+            "south",
+            "north"
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                32,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_1f_28",
+        "action": "route",
+        "why": "warp 12",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                35,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_1f_29",
+        "action": "step",
+        "why": "warp 12",
+        "args": {
+          "direction": "east",
+          "back": [
+            "east",
+            "west"
+          ],
+          "pose_after": {
+            "facing": "east",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                1,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_1f_30",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                3,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_2f_31",
+        "action": "step",
+        "why": "go to GALACTIC_HQ_2F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "GalacticHq2F",
+            "tiles": [
+              [
+                7,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_2f_32",
+        "action": "route",
+        "why": "warp 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "GalacticHq2F",
+            "tiles": [
+              [
+                1,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_2f_33",
+        "action": "step",
+        "why": "warp 5",
+        "args": {
+          "direction": "north",
+          "back": [
+            "north",
+            "south"
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "GalacticHq2F",
+            "tiles": [
+              [
+                17,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_2f_34",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "GalacticHq2F",
+            "tiles": [
+              [
+                23,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_1f_35",
+        "action": "step",
+        "why": "go to GALACTIC_HQ_1F",
+        "args": {
+          "direction": "east",
+          "pose_after": {
+            "facing": "east",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                27,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_1f_36",
+        "action": "route",
+        "why": "go to GALACTIC_HQ_B2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "GalacticHq1F",
+            "tiles": [
+              [
+                12,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_galactic_hq_b2f_37",
+        "action": "step",
+        "why": "go to GALACTIC_HQ_B2F",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                50,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_38",
+        "action": "route",
+        "why": "item 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                25,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_39",
+        "action": "route",
+        "why": "item 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                20,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_pokeball_5_40",
+        "action": "talk",
+        "why": "item 5"
+      },
+      {
+        "id": "scene_41",
+        "action": "scene",
+        "why": "item 5"
+      },
+      {
+        "id": "to_galactic_hq_b2f_42",
+        "action": "route",
+        "why": "talk to object 6",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                14,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_galactic_hq_door_6_43",
+        "action": "talk",
+        "why": "talk to object 6"
+      },
+      {
+        "id": "scene_44",
+        "action": "scene",
+        "why": "talk to object 6",
+        "args": {
+          "variant": "a"
+        }
+      },
+      {
+        "id": "to_galactic_hq_b2f_45",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "GalacticHqB2F",
+            "tiles": [
+              [
+                4,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_galactic_warehouse_46",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY_GALACTIC_WAREHOUSE",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                13,
+                3
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_galactic_warehouse_47",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCityGalacticWarehouse",
+            "tiles": [
+              [
+                8,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_48",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                15
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_49",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                22,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_50",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                38,
+                41
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_51",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_52",
+        "action": "heal",
+        "why": "go to VEILSTONE_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                45,
+                36
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Acuity Lakefront"
+  }
+}

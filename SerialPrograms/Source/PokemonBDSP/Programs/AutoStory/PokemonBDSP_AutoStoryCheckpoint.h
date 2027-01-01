@@ -75,7 +75,13 @@ struct StepMoveArgs{
     //  to count them on (an interior). 0: count them on the map, or hold
     //  the long fallback when there is none.
     size_t door_tiles = 0;
+    //  From 02.01 on: the steps that lead back through the door, when it is not one
+    //  step the other way; none for a door without a way back.
+    std::optional<std::vector<Pokemon::Direction>> back = std::nullopt;
 };
+Pokemon::Direction other_way(Pokemon::Direction direction);
+//  The steps back through the door of a step.
+std::vector<Pokemon::Direction> steps_back(const StepMoveArgs& args);
 
 struct SceneStepArgs{
     bool press_a = false;

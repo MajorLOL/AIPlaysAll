@@ -27,6 +27,12 @@ namespace PokemonBDSP{
 //  Pokemon League), which end with a Gym or a place of the story.
 const std::vector<StoryCheckpoint>& story_checkpoints();
 
+//  The checkpoints up to 01.11, which are written by hand: their walks are
+//  planned on the joined maps. Those after them come from a generator
+//  (Tools/SinnohStoryGen), each walk with its own ground, and have their own
+//  tests (Simulation/PokemonBDSP_AutoStoryJourneySim_Tests.cpp).
+const std::vector<StoryCheckpoint>& hand_written_checkpoints();
+
 //  Mom gives the Running Shoes in this row's step: from then on, B held
 //  with the D-pad runs (r24, r27).
 inline constexpr std::string_view RUNNING_SHOES_ROW = "00.03";

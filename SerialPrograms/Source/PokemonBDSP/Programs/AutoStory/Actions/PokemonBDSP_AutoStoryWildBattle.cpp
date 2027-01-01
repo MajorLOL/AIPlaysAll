@@ -433,7 +433,14 @@ void catch_1_pokemon(
     stream.log("[AutoStory] Starting catch_1_pokemon helper...", COLOR_BLUE);
 
     encounter_one_wild_pokemon(stream, context);
+    catch_on_battle_menu(stream, context);
+}
 
+void find_wild_battle(VideoStream& stream, ProControllerContext& context){
+    encounter_one_wild_pokemon(stream, context);
+}
+
+void catch_on_battle_menu(VideoStream& stream, ProControllerContext& context){
     // Catch the pokemon.
     stream.log("[AutoStory] Throwing Poke Ball (manual bag open)...", COLOR_BLUE);
     // Preserve exit-transition state from the ball outcome through

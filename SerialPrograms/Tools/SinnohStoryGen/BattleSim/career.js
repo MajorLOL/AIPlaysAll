@@ -2,8 +2,9 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  Our two Pokemon, the starter and the Bidoof of the catching lesson, from
- *  battle to battle: experience, levels, moves, evolution, HP, PP, money.
+ *  Our Pokemon, from battle to battle: experience, levels, moves, evolution, HP, PP,
+ *  money. They are the starter, the Bidoof of the catching lesson (the program takes what it
+ *  meets first), sometimes a Ponyta ("recruit") and at the end Dialga or Palkia ("legend").
  *
  */
 'use strict';
@@ -36,7 +37,7 @@ function random(seed){
 function make_mon(species, level, rand, lead){
     const natures = dex.natures.all();
     const mon = {
-        species, level, lead, exp: exp_at(species, level), status: '',
+        species, level, lead, learns: lead, exp: exp_at(species, level), status: '',
         ivs: [0, 0, 0, 0, 0, 0].map(() => rand(32)), evs: [0, 0, 0, 0, 0, 0],
         nature: natures[rand(natures.length)].name, ability: dex.species.get(species).abilities[0], moves: [],
     };
@@ -45,8 +46,8 @@ function make_mon(species, level, rand, lead){
     return mon;
 }
 
-//  The rule of the program when a move can be learned: policy.forget() for the
-//  starter, no for the other one.
+//  The rule of the program when a move can be learned: policy.forget() for the lead, and for
+//  the starter while the recruit leads; no for the others, whose moves it does not know.
 function add_move(mon, id, log){
     if (mon.moves.some(move => move.id === id)) return;
     const slot = {id, pp: dex.moves.get(id).pp};
@@ -55,7 +56,7 @@ function add_move(mon, id, log){
         if (log) log(mon, id, '');
         return;
     }
-    if (!mon.lead) return;
+    if (!mon.learns) return;
     const at = policy.forget(mon.moves.map(move => move.id), id, mon.species);
     if (log) log(mon, id, at < 0 ? null : mon.moves[at].id);
     if (at >= 0) mon.moves[at] = slot;
@@ -112,21 +113,31 @@ function heal(team){
     }
 }
 
-//  A TM: over the move that is worth the least with it, whatever the rule thinks of keeping them.
+//  A TM: over the move that the rule gives up for it. It is not taught when the four are better.
 function teach(state, id){
     const mon = state.team[0];
     if (mon.moves.some(move => move.id === id) || !(dex.data.Learnsets[toID(mon.species)].learnset[id] || []).some(source => /^8/.test(source))) return;
     const slot = {id, pp: dex.moves.get(id).pp};
-    if (mon.moves.length < 4) mon.moves.push(slot);
-    else mon.moves[Math.max(0, policy.forget(mon.moves.map(move => move.id), id, mon.species))] = slot;
+    if (mon.moves.length < 4){
+        mon.moves.push(slot);
+        return;
+    }
+    const at = policy.forget(mon.moves.map(move => move.id), id, mon.species);
+    if (at >= 0) mon.moves[at] = slot;
 }
 
-//  Slot `at` of the party and the first change places.
-function lead_with(state, at){
-    const team = state.team;
-    if (!team[at]) return;
-    [team[0], team[at]] = [team[at], team[0]];
-    team.forEach((mon, i) => mon.lead = i === 0);
+//  The party in this order of roles: "starter", "first" (of the catching lesson), "recruit"
+//  and "legend"; who has none of them comes last.
+function arrange(state, order){
+    const place = mon => order.includes(mon.role) ? order.indexOf(mon.role) : order.length;
+    state.team.sort((a, b) => place(a) - place(b));
+    state.team.forEach((mon, i) => {
+        mon.lead = i === 0;
+        mon.learns = mon.lead || (mon.role === 'starter' && state.team[0].role === 'recruit');
+    });
+}
+function join(state, role, species, level, seed){
+    state.team.push({...make_mon(species, level, random(seed), false), role});
 }
 
 const copy = state => JSON.parse(JSON.stringify(state));
@@ -134,7 +145,7 @@ const copy = state => JSON.parse(JSON.stringify(state));
 function new_career(starter, seed){
     const rand = random(seed);
     const name = dex.species.get(starter).name;
-    return {starter, seed, team: [make_mon(name, 5, rand, true)], bag: {potion: 5}, money: 3000, battles: 0, trained: 0};
+    return {starter, seed, team: [{...make_mon(name, 5, rand, true), role: 'starter'}], bag: {potion: 10}, money: 1000, battles: 0, trained: 0};
 }
 
 //  The Bag between two battles, as the program does after each: the lead only.
@@ -162,8 +173,7 @@ function play(state, battle, seed, log, trace){
     if (battle.legend){
         //  The Master Ball of the Galactic HQ.
         const [foe] = battle.foes[0].team;
-        const caught = make_mon(process.env.LEGEND || foe.species, foe.level, random(seed[0]), false);
-        team.push(caught);
+        join(state, 'legend', process.env.LEGEND || foe.species, foe.level, seed[0]);
         return {won: true, turns: 1, healed: 0};
     }
     //  Two trainers who see us fight one after the other when only one of ours can.
@@ -209,4 +219,4 @@ function train(state, level, wild, rand, log, count){
     return battles;
 }
 
-module.exports = {new_career, make_mon, play, train, teach, lead_with, heal, copy, random, gain_exp, evolve, add_move, exp_at};
+module.exports = {new_career, make_mon, play, train, teach, arrange, join, heal, copy, random, gain_exp, evolve, add_move, exp_at};

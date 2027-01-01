@@ -11,6 +11,7 @@
 #include "Tiles.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <utility>
 

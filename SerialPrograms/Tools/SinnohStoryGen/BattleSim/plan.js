@@ -11,6 +11,7 @@
  *
  *  LEGEND=Palkia plays Shining Pearl. KEPT=<file> keeps the players at the start of
  *  each checkpoint there, and FROM=<checkpoint> goes on with those of a run before.
+ *  TO=<checkpoint>: the last one. TUNE=<checkpoint>,..: see tune().
  *
  */
 'use strict';
@@ -27,13 +28,15 @@ const ENOUGH = 0.64;
 //  Above it the level that takes the least time: a lost try costs what so many
 //  wild battles do (one takes about half a minute).
 const RETRY = 25, RETRY_SAVED = 14;
+//  The way to the grass and back.
+const TRIP = 10;
 
 const [, , story_file, wild_file, count = '60'] = process.argv;
 const story = JSON.parse(fs.readFileSync(story_file));
 const wild_tables = JSON.parse(fs.readFileSync(wild_file));
 const COUNT = Number(count);
 
-const PRICE = {revive: 1500, 'x-attack': 500, 'x-sp-atk': 350, 'x-speed': 350, 'x-defense': 550, 'x-sp-def': 350};
+const PRICE = {'poke-ball': 200, revive: 1500, 'x-attack': 500, 'x-sp-atk': 350, 'x-speed': 350, 'x-defense': 550, 'x-sp-def': 350};
 for (const {item, price} of policy.MEDICINE) PRICE[item] = price;
 
 const median = list => list.slice().sort((a, b) => a - b)[list.length >> 1];
@@ -61,7 +64,6 @@ function prepare(state, setting, level, rand){
     if (setting.buys_tm && setting.buys_tm[story.starter]) state.money -= setting.buys_tm[story.starter];
     shop(state, setting.x_shop);
     shop(state, setting.shop);
-    if (setting.lead) career.lead_with(state, setting.lead);
     for (const {move, only} of setting.teach || []) if (!only || only === story.starter) career.teach(state, move);
     if (level) career.train(state, level, setting.wild, rand);
 }
@@ -88,7 +90,7 @@ function through(state, parts, setting, level, number, limit){
         for (let t = 0; t < limit && !done; t++){
             const copy = career.copy(from);
             const rand = career.random(seed_of(state, number * 16 + k, t));
-            if (k === 0) prepare(copy, setting, level, rand);
+            if (k === 0 && !(setting.keeps && t > 0)) prepare(copy, setting, level, rand);
             tries[k]++;
             const name = battles(copy, parts[k], rand);
             if (name === null){
@@ -96,6 +98,17 @@ function through(state, parts, setting, level, number, limit){
                 wins[k]++;
             }else{
                 lost.push(name);
+                if (setting.keeps && level === 0){
+                    //  No save is loaded here: on with what the lost battle taught, from the
+                    //  Pokemon Center.
+                    career.heal(copy.team);
+                    if (setting.keeps.may_lose){
+                        done = copy;
+                    }else{
+                        if (t >= 1) career.train(copy, 0, setting.wild, rand, null, setting.keeps.battles);
+                        from = copy;
+                    }
+                }
             }
         }
         if (!done) return {state: null, tries, wins, lost};
@@ -104,22 +117,43 @@ function through(state, parts, setting, level, number, limit){
     return {state: from, tries, wins, lost};
 }
 
+//  TUNE=<checkpoint>,..: which battle items win it most often, as a list on stderr, with nine of each
+//  in the Bag: at the level that we come with and at three more. It goes on with the best one.
+function tune(events, careers, setting, measure, measured){
+    const names = {A: 'x-attack', D: 'x-defense', S: 'x-sp-atk', P: 'x-sp-def', V: 'x-speed'};
+    const bosses = events.filter(event => event.fight && event.fight.boss);
+    const level = median(careers.map(state => state.team[0].level)) + 3;
+    const give = list => bosses.forEach(event => { event.fight.setup = list; });
+    careers.forEach(state => Object.values(names).forEach(item => { state.bag[item] = Math.max(state.bag[item] || 0, 9); }));
+    const out = (process.env.LISTS || ',A,S,D,P,V,VA,VS,DA,DS,PA,PS,AA,SS,DD,PP,VAA,VSS').split(',').map(letters => {
+        give([...letters].map(letter => names[letter]));
+        measured.clear();
+        const now = measure(0).chance;
+        return {letters, now, later: setting.wild && now < 0.85 ? measure(level).chance : now};
+    }).sort((a, b) => b.now + b.later - a.now - a.later);
+    process.stderr.write('TUNE ' + out.map(o => `[${o.letters}] ${o.now.toFixed(2)}/${o.later.toFixed(2)}`).join(' ') + '\n');
+    give([...out[0].letters].map(letter => names[letter]));
+    measured.clear();
+}
+
 function run(){
     let careers = Array.from({length: COUNT}, (_, i) => career.new_career(story.starter, i + 1));
     const rows = [];
     const kept = process.env.FROM ? JSON.parse(fs.readFileSync(process.env.KEPT)) : {};
     if (process.env.FROM) careers = kept[process.env.FROM];
-    let started = !process.env.FROM;
+    let started = !process.env.FROM, ended = false;
     story.checkpoints.forEach((checkpoint, number) => {
         const id = checkpoint.id;
         started = started || id === process.env.FROM;
-        if (!started || (process.env.TO && id > process.env.TO)) return;
-        if (process.env.KEPT && !process.env.FROM){
-            kept[id] = careers;
+        if (!started || ended) return;
+        if (process.env.KEPT){
+            kept[id] = careers.map(career.copy);
             fs.writeFileSync(process.env.KEPT, JSON.stringify(kept));
         }
+        ended = process.env.TO && id > process.env.TO;
+        if (ended) return;
         const setting = {...(PREPARE[id] || {})};
-        for (const key of ['setup', 'x_shop']) if (setting[key]) setting[key] = setting[key][story.starter];
+        for (const key of ['setup', 'x_shop', 'recruit', 'order']) if (setting[key]) setting[key] = setting[key][story.starter];
         const events = teams.events_of(checkpoint).map(event =>
             event.heal ? event : {fight: teams.fight_of(event.battle, id)}).filter(event => event.heal || event.fight);
         let boss_next = false;
@@ -138,12 +172,17 @@ function run(){
             parts[parts.length - 1].push(event);
         }
         if (setting.map) setting.wild = draw_list(setting.map);
-        if (setting.catches) careers.forEach(state => state.team.push(career.make_mon(...setting.catches, career.random(state.seed), false)));
+        if (setting.catches) careers.forEach(state => career.join(state, 'first', ...setting.catches, state.seed));
+        if (setting.recruit) careers.forEach(state => career.join(state, 'recruit', ...setting.recruit, state.seed + 7));
+        if (setting.order) careers.forEach(state => career.arrange(state, setting.order));
         if (setting.battles) careers.forEach(state => career.train(state, 0, setting.wild, career.random(state.seed), null, setting.battles));
         const until = (setting.until || {})[story.starter];
         if (until) careers.forEach(state => career.train(state, until, setting.wild, career.random(state.seed)));
         const fights = events.filter(event => event.fight);
-        if (!fights.length && !setting.lead && !setting.teach) return;
+        if (!fights.length && !setting.teach){
+            if (events.length) careers.forEach(state => career.heal(state.team));
+            return;
+        }
 
         //  The part of the tries that a level wins: the worst of the parts.
         const measured = new Map();
@@ -181,12 +220,13 @@ function run(){
             }
             return high;
         };
-        const led = setting.lead ? careers.map(state => state.team[setting.lead] || state.team[0]) : careers.map(state => state.team[0]);
+        if (setting.setup && (process.env.TUNE || '').split(',').includes(id)) tune(events, careers, setting, measure, measured);
+        const led = careers.map(state => state.team[0]);
         const entry = median(led.map(mon => mon.level));
         let level = 0;
-        if (fights.length && setting.wild && measure(0).chance < 0.99){
+        if (fights.length && setting.wild && !setting.keeps && measure(0).chance < 0.99){
             //  Wild battles, and what the lost tries take.
-            const time = at => cost(at) + (setting.saves ? RETRY_SAVED : RETRY) *
+            const time = at => (at ? TRIP : 0) + cost(at) + (setting.saves ? RETRY_SAVED : RETRY) *
                 measure(at).chances.reduce((sum, chance) => sum + 1 / chance - 1, 0);
             if (measure(0).chance < ENOUGH) level = lowest(ENOUGH, entry);
             for (let more = level || entry + 1; more <= Math.min(100, (level || entry) + 5); more++){
@@ -210,12 +250,13 @@ function run(){
             }
             return copy;
         });
+        if (setting.after) careers.forEach(state => career.arrange(state, setting.after));
         const lead = careers[0].team[0];
         const row = {
             id, entry, level, chance: Number(result.chance.toFixed(3)), chances: result.chances.map(x => Number(x.toFixed(2))),
             untrained: Number(measure(0).chance.toFixed(2)), battles: wild_battles, map: level ? setting.map : undefined, at: level ? setting.at || id : undefined,
             shop: {...setting.shop, ...setting.x_shop}, teach: (setting.teach || []).filter(t => !t.only || t.only === story.starter).map(t => t.move),
-            lead: setting.lead, saves: setting.saves,
+            recruit: setting.recruit, saves: setting.saves,
             money: Math.min(...careers.map(state => state.money)), lost: result.lost, failed,
             fights: fights.map(event => event.fight).filter(fight => fight.boss || fight.legend).map(fight => ({name: fight.name, source: fight.source,
                 team: fight.foes.map(foe => foe.team.map(mon => mon.species + ' ' + mon.level).join(', ')).join('; ')})),

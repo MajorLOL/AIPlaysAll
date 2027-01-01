@@ -89,6 +89,18 @@ std::string_view legendary_line(const std::vector<std::string>& moves);
 //  for this starter. Nothing where the levels were not worked out.
 std::optional<int> train_level(std::string_view checkpoint, StarterChoice starter);
 
+//  The battle items that the lead gets in the battles of `checkpoint` that count, in that order.
+std::vector<std::string_view> battle_boosts(std::string_view checkpoint, StarterChoice starter);
+//  How many of `item` this starter should have after the shopping of `checkpoint`; 0: none.
+//  Nothing for an item that is the same for every starter.
+std::optional<int> item_need(std::string_view checkpoint, std::string_view item, StarterChoice starter);
+
+//  The Pokemon that is caught in the grass where `checkpoint` trains and leads its battles:
+//  its slug, which is also its line. "" when this starter does them itself.
+std::string_view recruit_at(std::string_view checkpoint, StarterChoice starter);
+//  Whether one is caught anywhere in the story.
+bool has_recruit(StarterChoice starter);
+
 
 
 }

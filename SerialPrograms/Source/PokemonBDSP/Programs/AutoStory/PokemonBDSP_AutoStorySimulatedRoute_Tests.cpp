@@ -320,7 +320,7 @@ void add_story_route(const std::string& row, const BdspStep& step, std::optional
 }
 std::vector<StoryRoute> story_routes(){
     std::vector<StoryRoute> routes;
-    for (const StoryCheckpoint& row : story_checkpoints()){
+    for (const StoryCheckpoint& row : hand_written_checkpoints()){
         std::optional<GridPose> at = row.start;
         for (const BdspStep& step : row.steps){
             add_story_route(row.id, step, at, routes);

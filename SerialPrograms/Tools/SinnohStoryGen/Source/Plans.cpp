@@ -12,7 +12,9 @@
 #include "World.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cstdlib>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -69,6 +71,9 @@ bool same_place(const Place& a, const Place& b){
     return
         a.x == b.x && a.z == b.z && std::abs(a.y - b.y) < 16 * 4096 &&
         a.surf == b.surf && a.elevated == b.elevated && a.parts == b.parts;
+}
+const char* map_kind(const MapHeader& header){
+    return header.map_type == 1 ? "city" : header.map_type == 2 ? "route" : header.map_type == 3 ? "cave" : "building";
 }
 //  "Route205South" -> "route_205_south"
 std::string slug(const std::string& name){
@@ -188,12 +193,19 @@ private:
     size_t content(size_t i, size_t last, const Pose& before);
     size_t through_warp(size_t i, size_t last);
     Place place_behind(size_t end) const;
+    bool names_itself(int from, int to) const;
+    std::vector<Dir> way_back(const Pose& there, size_t end, const Pose& before, Dir dir) const;
     size_t visit(size_t i, size_t last);
     const StoryStep& step_of(size_t at) const;
     Event& add(const std::string& action, const std::string& id, size_t at, Json args);
     void set_pose_after(Event& event, const Pose& pose);
     std::string object_name(int map, int object) const;
     void trouble(const std::string& text);
+
+    //  Who strolls is in nobody's way: the program waits for him.
+    bool strolls(const Object& object) const;
+    //  Where he may come: left, top, right and bottom.
+    std::array<int, 4> stroll_box(int map, const Object& object);
 
     //  The ground.
     int ground(const Way& way, size_t first, size_t last, size_t at, const Tail& tail);
@@ -750,7 +762,23 @@ size_t PlanWriter::ride(size_t warp, size_t last){
 }
 
 
+bool PlanWriter::strolls(const Object& object) const{
+    const std::string movement = m_decomp.names().movement(object.movement);
+    return object.event.trainer_type == 0 && (movement.compare(0, 6, "WANDER") == 0 || movement.compare(0, 4, "WALK") == 0);
+}
+std::array<int, 4> PlanWriter::stroll_box(int map, const Object& object){
+    const MapBox& here = box(map);
+    const ObjectEvent& event = object.event;
+    return {
+        std::max(here.x, event.x - event.range_x), std::max(here.z, event.z - event.range_z),
+        std::min(here.x + here.width - 1, event.x + event.range_x), std::min(here.z + here.length - 1, event.z + event.range_z),
+    };
+}
+
+
 //  A walk as routes, each to a corner of the way at most LONGEST_WALK steps on.
+//  Not where somebody strolls, if it can be helped: he may stand right there,
+//  and has nowhere to go if the player waits before him.
 //  Several share a ground as long as it is flat and has two maps at most.
 void PlanWriter::walk(const Way& way, const Dir* facing, const Tail& tail, size_t after){
     const size_t steps = way.dirs.size();
@@ -770,6 +798,19 @@ void PlanWriter::walk(const Way& way, const Dir* facing, const Tail& tail, size_
         return maps.size() <= 2;
     };
     auto look_at = [&](size_t i){ return i < way.at.size() ? way.at[i] : after; };
+    auto strolled = [&](const World& world, size_t i){
+        for (const Object& object : world.objects()){
+            if (object.follows() || !strolls(object)){
+                continue;
+            }
+            const std::array<int, 4> box = stroll_box(way.maps[i], object);
+            const Place& place = way.places[i];
+            if (box[0] <= place.x && place.x <= box[2] && box[1] <= place.z && place.z <= box[3]){
+                return true;
+            }
+        }
+        return false;
+    };
 
     //  Where the routes end.
     std::vector<size_t> ends;
@@ -780,19 +821,26 @@ void PlanWriter::walk(const Way& way, const Dir* facing, const Tail& tail, size_
         }
         size_t end = most;
         if (end != steps){
-            size_t corner = 0;
-            size_t held = 0;
+            //  The last of each kind; [1]: where nobody strolls, if that is not right away.
+            size_t corner[2] = {0, 0};
+            size_t held[2] = {0, 0};
+            size_t any = 0;
             for (size_t i = start + 1; i <= most; i++){
+                const World& world = snapshot_at(look_at(i), way.maps[i]).world;
+                const bool clear = i >= start + 4 && !strolled(world, i);
+                if (clear){
+                    any = i;
+                }
                 if (way.dirs[i - 1] == way.dirs[i] || way.maps[i] != way.maps[i + 1]){
                     continue;
                 }
-                corner = i;
-                const World::Around around(snapshot_at(look_at(i), way.maps[i]).world);
+                corner[clear] = i;
+                const World::Around around(world, [this](const Object& object){ return strolls(object); });
                 if (around.press(way.places[i], way.dirs[i - 1]).kind == World::Around::Press::None){
-                    held = i;
+                    held[clear] = i;
                 }
             }
-            end = held != 0 ? held : corner != 0 ? corner : most;
+            end = held[1] != 0 ? held[1] : corner[1] != 0 ? corner[1] : any != 0 ? any : held[0] != 0 ? held[0] : corner[0] != 0 ? corner[0] : most;
         }
         ends.emplace_back(end);
         start = end;
@@ -1023,6 +1071,77 @@ Place PlanWriter::place_behind(size_t end) const{
 }
 
 
+//  Whether the console shows the name of the place on the way from one map to the other.
+bool PlanWriter::names_itself(int from, int to) const{
+    const auto inside = [&](int map){ return map_kind(m_decomp.map(map)) == std::string("building"); };
+    return !inside(to) && (inside(from) || place_text(from) != place_text(to));
+}
+
+//  The steps back through the door that the player came through toward `dir` from
+//  `before`, one of them mostly: the program takes them when it has not seen the door go
+//  by. From there, a step away from the door and back leads through it again. Empty: there
+//  is no such way.
+std::vector<Dir> PlanWriter::way_back(const Pose& there, size_t end, const Pose& before, Dir dir) const{
+    //  Did these steps lead through one door, to `goal`, and nowhere else?
+    const auto leads = [](World& world, const std::vector<Dir>& steps, const Pose& goal){
+        const size_t first = world.happenings().size();
+        for (size_t i = 0; i < steps.size(); i++){
+            world.press(steps[i]);
+            size_t warps = 0;
+            for (size_t c = first; c < world.happenings().size(); c++){
+                const Happening::Kind kind = world.happenings()[c].kind;
+                if (kind != Happening::Walk && kind != Happening::Warp && kind != Happening::MapChange && kind != Happening::Carried){
+                    return false;
+                }
+                warps += kind == Happening::Warp;
+            }
+            if (warps != 0){
+                const int away = std::abs(world.place().x - goal.place.x) + std::abs(world.place().z - goal.place.z);
+                return warps == 1 && i + 1 == steps.size() && world.map().id == goal.map && away <= 2;
+            }
+        }
+        return false;
+    };
+    static const std::vector<std::vector<Dir>> WAYS = []{
+        std::vector<std::vector<Dir>> ret;
+        const Dir all[] = {Dir::North, Dir::South, Dir::West, Dir::East};
+        for (Dir one : all){
+            ret.push_back({one});
+        }
+        for (Dir one : all){
+            ret.push_back({one, opposite(one)});
+        }
+        return ret;
+    }();
+    std::vector<std::vector<Dir>> ways{{opposite(dir)}, {dir, opposite(dir)}};
+    ways.insert(ways.end(), WAYS.begin(), WAYS.end());
+    for (const std::vector<Dir>& way : ways){
+        try{
+            World world = snapshot_after(end - 1, there.map).world;
+            world.watch(nullptr);
+            if (!same_place(world.place(), there.place)){
+                world.warp_to(there.map, there.place.x, there.place.z, there.facing);
+            }
+            if (!leads(world, way, before)){
+                continue;
+            }
+            //  And once more through the door.
+            for (size_t steps = 1; steps <= 3; steps++){
+                World again = world;
+                std::vector<Dir> on(steps, dir);
+                on.insert(on.begin(), opposite(dir));
+                if (leads(again, on, there)){
+                    return way;
+                }
+            }
+        }catch (const WorldError&){
+            //  Not on that map yet, or a scene that does not go on from there.
+        }
+    }
+    return {};
+}
+
+
 //  The plan before the first one that is written may leave the player a tile
 //  from where the World is. Returns whether it does.
 bool PlanWriter::after_the_last_plan(){
@@ -1169,6 +1288,7 @@ void PlanWriter::checkpoint(const Checkpoint& point){
                 break;
             }
             const size_t end = through_warp(next, last);
+            const Pose before = m_pose;
             Event& event = add("step", "into_" + slug(box(all[next + 1].map).name), next, obj({{"direction", facing_name(dir)}}));
             event.world = number;
             Pose there = pose_at(end);
@@ -1176,6 +1296,16 @@ void PlanWriter::checkpoint(const Checkpoint& point){
             there.place = place_behind(end);
             there.map = all[end - 1].map;
             there.facing = all[end - 1].dir;
+            if (!names_itself(before.map, there.map)){
+                const std::vector<Dir> back = way_back(there, end, before, dir);
+                if (back != std::vector<Dir>{opposite(dir)}){
+                    Json list = arr();
+                    for (Dir step : back){
+                        list.push_back(facing_name(step));
+                    }
+                    event.args["back"] = list;
+                }
+            }
             set_pose_after(event, there);
             i = end;
             break;
@@ -1361,11 +1491,7 @@ int PlanWriter::ground(const Way& way, size_t first, size_t last, size_t at, con
     }
     const Matrix& matrix = m_decomp.matrix(m_decomp.map(maps[0]).matrix);
 
-    //  Who strolls is in nobody's way: the program waits for him.
-    auto strolls = [this](const Object& object){
-        const std::string movement = m_decomp.names().movement(object.movement);
-        return object.event.trainer_type == 0 && (movement.compare(0, 6, "WANDER") == 0 || movement.compare(0, 4, "WALK") == 0);
-    };
+    auto stroller = [this](const Object& object){ return strolls(object); };
     std::map<int, const World*> worlds;
     std::map<int, std::unique_ptr<World::Around>> arounds;
     for (int map : maps){
@@ -1376,7 +1502,7 @@ int PlanWriter::ground(const Way& way, size_t first, size_t last, size_t at, con
         }
         const World& world = (enters == first ? snapshot_at(at, map) : snapshot_after(way.at[enters - 1], map)).world;
         worlds[map] = &world;
-        arounds[map] = std::make_unique<World::Around>(world, strolls);
+        arounds[map] = std::make_unique<World::Around>(world, stroller);
     }
     auto map_at = [&](const Tile& tile){
         const int header = worlds[maps[0]]->header_at(tile.first, tile.second);
@@ -1470,7 +1596,7 @@ int PlanWriter::ground(const Way& way, size_t first, size_t last, size_t at, con
         std::string name;
         Tile tile;
         bool strolls = false;
-        int box[4] = {0, 0, 0, 0};
+        std::array<int, 4> box = {};
         bool thing = false;
         std::string gfx;
     };
@@ -1489,11 +1615,7 @@ int PlanWriter::ground(const Way& way, size_t first, size_t last, size_t at, con
             add.name = object_name(map, object.event.id);
             add.strolls = strolls(object);
             if (add.strolls){
-                const MapBox& here = box(map);
-                add.box[0] = std::max(here.x, object.event.x - object.event.range_x);
-                add.box[1] = std::max(here.z, object.event.z - object.event.range_z);
-                add.box[2] = std::min(here.x + here.width - 1, object.event.x + object.event.range_x);
-                add.box[3] = std::min(here.z + here.length - 1, object.event.z + object.event.range_z);
+                add.box = stroll_box(map, object);
                 strollers.emplace_back(add);
                 continue;
             }
@@ -1813,7 +1935,7 @@ std::string PlanWriter::index_text(){
             {"diamond", header.name},
             {"place", place_text(map)},
             {"origin", Json{here.x, here.z}},
-            {"kind", header.map_type == 1 ? "city" : header.map_type == 2 ? "route" : header.map_type == 3 ? "cave" : "building"},
+            {"kind", map_kind(header)},
         });
         //  A map that is no rectangle: the cells in it that are another's.
         const Matrix& matrix = m_decomp.matrix(header.matrix);

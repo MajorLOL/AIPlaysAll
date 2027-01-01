@@ -39,6 +39,11 @@ void end_on_south_tile(VideoStream& stream, ProControllerContext& context);
 //  in the Bag, up to ten throws; ends on the overworld.
 void catch_1_pokemon(VideoStream& stream, ProControllerContext& context);
 
+//  AIPlaysAll: the two halves of it. Walks up and down the column until the menu of a wild
+//  battle is up; then the balls, until the overworld is back.
+void find_wild_battle(VideoStream& stream, ProControllerContext& context);
+void catch_on_battle_menu(VideoStream& stream, ProControllerContext& context);
+
 //  Leaves the wild battle on screen as `policy` says: Run on the battle menu
 //  until the exit's black screen shows, or, once the game has refused the
 //  escape `policy.run_refusals` times (a trapping move), fights it to its end

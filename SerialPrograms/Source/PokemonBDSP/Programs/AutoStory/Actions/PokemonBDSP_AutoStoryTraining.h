@@ -4,8 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Wild battles in the grass where we stand until the lead has a level, with the
- *  nurse in between. And what the team needs before a checkpoint: a move from a
- *  TM, and the legendary Pokemon in front.
+ *  nurse in between. And what the team needs for a checkpoint: a move from a TM,
+ *  one that is caught on the way, and the order of the party.
  *
  */
 
@@ -66,6 +66,26 @@ std::optional<Pokemon::StoryFailure> train_to_level(
 );
 
 
+//  Two places in the party change, as in the menu: 1 is the lead.
+struct PartySwap{
+    size_t place;
+    size_t with;
+};
+//  The last of `size` goes first, and the others keep their order.
+std::vector<PartySwap> last_goes_first(size_t size);
+
+//  Once the battles of `checkpoint` are won: the starter in front of the recruit, or the
+//  legendary Pokemon, which was caught last, in front of all. Nothing for the other checkpoints.
+std::vector<PartySwap> order_after(std::string_view checkpoint, StarterChoice starter);
+//  Does that, from the overworld and right before the save, so that a new try of the
+//  next checkpoint finds it done.
+void arrange_party_after(VideoStream& stream, ProControllerContext& context, std::string_view checkpoint);
+
+//  From the south tile of the grass: catches `recruit` and puts it first. It looks first
+//  whether that is done, since a new try may start from a save with it in the party.
+std::optional<Pokemon::StoryFailure> catch_recruit(VideoStream& stream, ProControllerContext& context, std::string_view recruit);
+
+
 //  A TM for the lead: which one, and which of its four moves goes.
 struct TeachPlan{
     std::string_view item;
@@ -81,8 +101,8 @@ std::optional<TeachPlan> plan_teaching(const StoryBattler& battler, const std::s
 void prepare_team(VideoStream& stream, ProControllerContext& context);
 
 
-//  What of a shopping list is for our starter: X Attack for Torterra, X Sp. Atk for the
-//  others (and for the legendary Pokemon), Flamethrower's TM for Infernape.
+//  What of a shopping list is for our starter, and how many: the battle items of its own
+//  battles, Flamethrower's TM for Infernape, and Poke Balls for who catches one.
 std::vector<Pokemon::StoryItem> shopping_for(const StoryBattler& battler, const std::vector<Pokemon::StoryItem>& items);
 
 //  At the counter: buy_items() with that. A TM that is not sold is no failure.

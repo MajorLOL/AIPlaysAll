@@ -1,0 +1,392 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "04.05",
+    "title": "The Psyduck of Route 210, to Celestic Town",
+    "start": {
+      "facing": "south",
+      "map": "SolaceonTown",
+      "tiles": [
+        [
+          22,
+          17
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_route_210_south_01",
+        "action": "route",
+        "why": "talk to object 19",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                13,
+                95
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_02",
+        "action": "route",
+        "why": "talk to object 19",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                10,
+                87
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_03",
+        "action": "route",
+        "why": "talk to object 19",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                17,
+                73
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_04",
+        "action": "route",
+        "why": "talk to object 19",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                17,
+                56
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_05",
+        "action": "route",
+        "why": "talk to object 19",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210South",
+            "tiles": [
+              [
+                17,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_psyduck_19_06",
+        "action": "talk",
+        "why": "talk to object 19"
+      },
+      {
+        "id": "scene_07",
+        "action": "scene",
+        "why": "talk to object 19",
+        "args": {
+          "variant": "a",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route210South",
+            "tiles": [
+              [
+                17,
+                44
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_08",
+        "action": "route",
+        "why": "go to ROUTE_210_NORTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route210South",
+            "tiles": [
+              [
+                16,
+                25
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_south_09",
+        "action": "route",
+        "why": "go to ROUTE_210_NORTH",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route210South",
+            "tiles": [
+              [
+                18,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_10",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                85,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_11",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                80,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "cut_12",
+        "action": "field_move",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "move": "cut",
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                80,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_13",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route210North",
+            "tiles": [
+              [
+                70,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_14",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                59,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_15",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route210North",
+            "tiles": [
+              [
+                41,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_16",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                41,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_17",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route210North",
+            "tiles": [
+              [
+                30,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_18",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                30,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_210_north_19",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route210North",
+            "tiles": [
+              [
+                0,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_celestic_town_20",
+        "action": "route",
+        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_21",
+        "action": "heal",
+        "why": "go to CELESTIC_TOWN_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "CelesticTown",
+            "tiles": [
+              [
+                24,
+                27
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Solaceon Town"
+  }
+}

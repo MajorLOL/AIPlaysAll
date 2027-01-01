@@ -137,7 +137,7 @@ const std::vector<std::string>& bdsp_action_names(){
 }
 
 StepMoveArgs parse_step_move_args(const JsonObject& args){
-    Pokemon::reject_unknown_keys(args, {"direction", "variant", "legs", "door_tiles", "pose_after"});
+    Pokemon::reject_unknown_keys(args, {"direction", "variant", "legs", "door_tiles", "back", "pose_after"});
     StepMoveArgs parsed;
     parsed.direction = Pokemon::read_direction(args.get_string_throw("direction"), "direction");
     parsed.variant = read_string_default(args, "variant");
@@ -150,6 +150,12 @@ StepMoveArgs parse_step_move_args(const JsonObject& args){
             throw ParseException("step \"door_tiles\" must be positive");
         }
         parsed.door_tiles = (size_t)door_tiles;
+    }
+    if (const JsonValue* back = args.get_value("back")){
+        parsed.back.emplace();
+        for (const JsonValue& way : back->to_array_throw("back")){
+            parsed.back->push_back(Pokemon::read_direction(way.to_string_throw("back"), "back"));
+        }
     }
     if (const JsonValue* legs_val = args.get_value("legs")){
         parsed.legs = read_positive_legs(*legs_val, "legs");

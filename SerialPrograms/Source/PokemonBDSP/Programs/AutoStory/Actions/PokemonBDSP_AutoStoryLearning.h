@@ -25,8 +25,8 @@ namespace NintendoSwitch{
 namespace PokemonBDSP{
 
 
-//  Which of the lead's four moves goes for `next`: its place, or nothing to keep them.
-//  `who`: the Pokemon that the text can be about, by slug.
+//  Which move goes for `next`, of the four of StoryBattler::learner(): its place, or nothing
+//  to keep them. `who`: the Pokemon that the text can be about, by slug.
 std::optional<size_t> learning_choice(const StoryBattler& battler, const std::set<std::string>& who, const std::string& next);
 
 //  With "Forget a move" and "Keep old moves" on the screen: answers.

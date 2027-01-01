@@ -111,7 +111,7 @@ function choose(moves, own, foes, when){
 //  of the last of the four, unless it comes after them itself. What is in no list
 //  is forgotten first and never learned over another.
 const KEEP = require('./keep.js');
-const LINE = {monferno: 'chimchar', infernape: 'chimchar', grotle: 'turtwig', torterra: 'turtwig', prinplup: 'piplup', empoleon: 'piplup'};
+const LINE = {monferno: 'chimchar', infernape: 'chimchar', grotle: 'turtwig', torterra: 'turtwig', prinplup: 'piplup', empoleon: 'piplup', rapidash: 'ponyta'};
 //  The index in `ids` (four) of the move to forget for `next`, or -1 to keep them all.
 function forget(ids, next, species){
     const keep = KEEP[LINE[toID(species)] || toID(species)] || [];

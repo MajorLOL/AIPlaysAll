@@ -255,13 +255,12 @@ BdspStoryHandlers ConsoleStory::console_handlers(){
         .on_attempt_start = [this](const StoryCheckpoint& row){
             //  AIPlaysAll: a row that starts again starts from its save.
             StoryBattler& battler = story_battler();
-            m_moves_at_start = m_checkpoint == row.id ? m_moves_at_start : battler.moves;
-            const std::string_view leader = battler.leader;
-            battler = StoryBattler();
-            battler.starter = m_env.starter;
-            battler.checkpoint = row.id;
-            battler.leader = leader;
-            battler.moves = m_moves_at_start;
+            if (m_checkpoint != row.id){
+                m_at_save = battler;
+            }else if (!battler.leader.empty()){
+                m_at_save.leader = battler.leader;
+            }
+            battler = battler_from_save(m_at_save, m_env.starter, row.id);
             m_row = &row;
             m_trained = false;
             m_checkpoint = row.id;
@@ -434,6 +433,13 @@ std::optional<StoryFailure> ConsoleStory::train(BdspRunState& state, const BdspS
     if (std::get<TrainStepArgs>(step.args).level > 0){
         const int planned = static_cast<int>(std::get<TrainStepArgs>(step.args).level);
         const int level = train_level(m_checkpoint, m_env.starter).value_or(planned);
+        const std::string_view recruit = recruit_at(m_checkpoint, m_env.starter);
+        if (!recruit.empty() && !story_battler().recruit_leads){
+            if (std::optional<StoryFailure> failure = catch_recruit(stream(), context(), recruit)){
+                return failure;
+            }
+            m_trained = true;
+        }
         if (level == 0){
             stream().log(std::format("[{}] No training for this starter here.", m_checkpoint));
             return std::nullopt;
@@ -462,7 +468,7 @@ std::optional<StoryFailure> ConsoleStory::heal(BdspRunState& state, const BdspSt
     if (!failure && m_trained && m_row != nullptr && step.pose_after && same_place(*step.pose_after, m_row->start)){
         stream().log("[Training] Saving the levels: a new try of this checkpoint starts here too.", COLOR_BLUE);
         m_trained = false;
-        m_moves_at_start = story_battler().moves;
+        m_at_save = story_battler();
         return save_checkpoint("");
     }
     return failure;
@@ -470,6 +476,7 @@ std::optional<StoryFailure> ConsoleStory::heal(BdspRunState& state, const BdspSt
 
 std::optional<StoryFailure> ConsoleStory::save(BdspRunState&, const BdspStep& step){
     const SaveStepArgs& args = std::get<SaveStepArgs>(step.args);
+    arrange_party_after(stream(), context(), m_checkpoint);
     return save_checkpoint(args.saves_in);
 }
 

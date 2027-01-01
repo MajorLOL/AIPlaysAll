@@ -30,6 +30,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "Pokemon/Navigation/Grid/Maps/Pokemon_Grid.h"
 

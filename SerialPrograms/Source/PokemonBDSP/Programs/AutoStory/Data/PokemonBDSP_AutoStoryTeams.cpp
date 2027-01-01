@@ -33,13 +33,14 @@ double one_type_factor(std::string_view attack, std::string_view type){
     return (TYPE_CHART[row][column] - '0') * 0.5;
 }
 
-int by_starter(StarterChoice starter, int turtwig, int chimchar, int piplup){
+template <typename Type>
+Type by_starter(StarterChoice starter, Type turtwig, Type chimchar, Type piplup){
     switch (starter){
     case StarterChoice::TURTWIG:  return turtwig;
     case StarterChoice::CHIMCHAR: return chimchar;
     case StarterChoice::PIPLUP:   return piplup;
     }
-    return 0;
+    return Type();
 }
 
 //  0 for the move that `line` holds dearest; past the end for one that it does not keep.
@@ -187,6 +188,43 @@ std::optional<int> train_level(std::string_view checkpoint, StarterChoice starte
         }
     }
     return std::nullopt;
+}
+
+std::vector<std::string_view> battle_boosts(std::string_view checkpoint, StarterChoice starter){
+    std::vector<std::string_view> ret;
+    for (const Boosts& boosts : BOOSTS){
+        if (boosts.checkpoint != checkpoint){
+            continue;
+        }
+        const std::string_view* items = by_starter(starter, &boosts.turtwig[0], &boosts.chimchar[0], &boosts.piplup[0]);
+        for (size_t i = 0; i < std::size(boosts.turtwig) && !items[i].empty(); i++){
+            ret.push_back(items[i]);
+        }
+    }
+    return ret;
+}
+
+std::optional<int> item_need(std::string_view checkpoint, std::string_view item, StarterChoice starter){
+    for (const ItemNeed& need : ITEM_NEEDS){
+        if (need.checkpoint == checkpoint && need.item == item){
+            return by_starter(starter, need.turtwig, need.chimchar, need.piplup);
+        }
+    }
+    return std::nullopt;
+}
+
+std::string_view recruit_at(std::string_view checkpoint, StarterChoice starter){
+    for (const Recruit& recruit : RECRUITS){
+        if (recruit.checkpoint == checkpoint){
+            return by_starter(starter, recruit.turtwig, recruit.chimchar, recruit.piplup);
+        }
+    }
+    return "";
+}
+bool has_recruit(StarterChoice starter){
+    return std::any_of(std::begin(RECRUITS), std::end(RECRUITS), [&](const Recruit& recruit){
+        return !by_starter(starter, recruit.turtwig, recruit.chimchar, recruit.piplup).empty();
+    });
 }
 
 

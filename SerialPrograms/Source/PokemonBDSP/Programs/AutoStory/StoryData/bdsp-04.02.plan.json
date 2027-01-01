@@ -1,0 +1,796 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "04.02",
+    "title": "Route 214, Valor Lakefront and Route 213 to Pastoria City",
+    "start": {
+      "facing": "south",
+      "map": "VeilstoneCity",
+      "tiles": [
+        [
+          45,
+          36
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_veilstone_city_01",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_1f_02",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                10,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_03",
+        "action": "route",
+        "why": "talk to object 5",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 5",
+        "args": {
+          "items": [
+            {
+              "item": "super-potion",
+              "quantity": 12
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_05",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_2F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                13,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_2f_06",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_2F",
+        "args": {
+          "direction": "west",
+          "back": [
+            "west",
+            "east"
+          ],
+          "pose_after": {
+            "facing": "west",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                7,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_2f_07",
+        "action": "route",
+        "why": "talk to object 4",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                4,
+                4
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_08",
+        "action": "buy",
+        "why": "talk to object 4",
+        "args": {
+          "items": [
+            {
+              "item": "x-speed",
+              "quantity": 6
+            },
+            {
+              "item": "x-attack",
+              "quantity": 12
+            },
+            {
+              "item": "x-sp-atk",
+              "quantity": 12
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_veilstone_store_2f_09",
+        "action": "route",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneStore2F",
+            "tiles": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_store_1f_10",
+        "action": "step",
+        "why": "go to VEILSTONE_STORE_1F",
+        "args": {
+          "direction": "east",
+          "back": [
+            "east",
+            "west"
+          ],
+          "pose_after": {
+            "facing": "east",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                12,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_store_1f_11",
+        "action": "route",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneStore1F",
+            "tiles": [
+              [
+                10,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_veilstone_city_12",
+        "action": "step",
+        "why": "go to VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                29,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_13",
+        "action": "route",
+        "why": "go to ROUTE_214_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                38,
+                43
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_14",
+        "action": "route",
+        "why": "go to ROUTE_214_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                47,
+                51
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_veilstone_city_15",
+        "action": "route",
+        "why": "go to ROUTE_214_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "VeilstoneCity",
+            "tiles": [
+              [
+                47,
+                61
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_214_gate_to_veilstone_city_16",
+        "action": "step",
+        "why": "go to ROUTE_214_GATE_TO_VEILSTONE_CITY",
+        "args": {
+          "direction": "south",
+          "back": [
+            "south",
+            "north"
+          ],
+          "pose_after": {
+            "facing": "south",
+            "map": "Route214GateToVeilstoneCity",
+            "tiles": [
+              [
+                5,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_214_gate_to_veilstone_city_17",
+        "action": "route",
+        "why": "go to ROUTE_214",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route214GateToVeilstoneCity",
+            "tiles": [
+              [
+                5,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_214_18",
+        "action": "step",
+        "why": "go to ROUTE_214",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route214",
+            "tiles": [
+              [
+                14,
+                5
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_214_19",
+        "action": "route",
+        "why": "go to VALOR_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route214",
+            "tiles": [
+              [
+                20,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_214_20",
+        "action": "route",
+        "why": "go to VALOR_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route214",
+            "tiles": [
+              [
+                21,
+                45
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_214_21",
+        "action": "route",
+        "why": "go to VALOR_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route214",
+            "tiles": [
+              [
+                21,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_214_22",
+        "action": "route",
+        "why": "go to VALOR_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route214",
+            "tiles": [
+              [
+                27,
+                68
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_214_23",
+        "action": "route",
+        "why": "go to VALOR_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route214",
+            "tiles": [
+              [
+                25,
+                73
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_24",
+        "action": "route",
+        "why": "go to ROUTE_213",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                56,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_25",
+        "action": "route",
+        "why": "go to ROUTE_213",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                50,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_valor_lakefront_26",
+        "action": "route",
+        "why": "go to ROUTE_213",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "ValorLakefront",
+            "tiles": [
+              [
+                46,
+                43
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_27",
+        "action": "route",
+        "why": "go to ROUTE_213",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route213",
+            "tiles": [
+              [
+                71,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_28",
+        "action": "route",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route213",
+            "tiles": [
+              [
+                66,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_grand_lake_route_213_lobby_29",
+        "action": "step",
+        "why": "go to GRAND_LAKE_ROUTE_213_LOBBY",
+        "args": {
+          "direction": "south",
+          "back": [
+            "south",
+            "north"
+          ],
+          "pose_after": {
+            "facing": "south",
+            "map": "GrandLakeRoute213Lobby",
+            "tiles": [
+              [
+                8,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_grand_lake_route_213_lobby_30",
+        "action": "route",
+        "why": "warp 1",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "GrandLakeRoute213Lobby",
+            "tiles": [
+              [
+                8,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_31",
+        "action": "step",
+        "why": "warp 1",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route213",
+            "tiles": [
+              [
+                66,
+                19
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_32",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route213",
+            "tiles": [
+              [
+                60,
+                32
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_33",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route213",
+            "tiles": [
+              [
+                38,
+                34
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_34",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route213",
+            "tiles": [
+              [
+                29,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_35",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route213",
+            "tiles": [
+              [
+                24,
+                14
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_36",
+        "action": "route",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route213",
+            "tiles": [
+              [
+                7,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_route_213_gate_to_pastoria_city_37",
+        "action": "step",
+        "why": "go to ROUTE_213_GATE_TO_PASTORIA_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "Route213GateToPastoriaCity",
+            "tiles": [
+              [
+                10,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_213_gate_to_pastoria_city_38",
+        "action": "route",
+        "why": "go to PASTORIA_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route213GateToPastoriaCity",
+            "tiles": [
+              [
+                2,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_pastoria_city_39",
+        "action": "step",
+        "why": "go to PASTORIA_CITY",
+        "args": {
+          "direction": "west",
+          "pose_after": {
+            "facing": "west",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                63,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_40",
+        "action": "route",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                33,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pastoria_city_41",
+        "action": "route",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_42",
+        "action": "heal",
+        "why": "go to PASTORIA_CITY_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PastoriaCity",
+            "tiles": [
+              [
+                24,
+                16
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Veilstone City"
+  }
+}

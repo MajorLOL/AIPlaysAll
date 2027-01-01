@@ -167,6 +167,14 @@ private:
     bool through_already(const BdspStep& step);
     SettleKind door_settle_kind(const BdspStep& step) const;
     WarpSeen door_from_beside(const BdspStep& step, const WarpSeen& seen, const Pokemon::DoorApproachPlan& door, const std::string& banner);
+    //  What the looks after a run into a door that showed nothing found out.
+    enum class DoorLook{
+        NOTHING,
+        THROUGH,
+        //  Through it, and somebody talks.
+        TALKS,
+    };
+    DoorLook look_at_door(const BdspStep& step);
     void turn(Pokemon::Direction direction);
     void log(const std::string& text);
 
@@ -194,6 +202,8 @@ private:
     std::set<std::string> m_scene_next;
     //  Map-changing door steps followed by a scene step (begin_attempt()).
     std::set<std::string> m_door_scene_steps;
+    //  From 02.01 on: those where somebody talks to us behind the door at once.
+    std::set<std::string> m_door_talk_steps;
     //  The last route ended in the scene of the step after it, or after the
     //  plain step onto its trigger (RouteEnd::scene); that step is not taken.
     bool m_scene_open = false;

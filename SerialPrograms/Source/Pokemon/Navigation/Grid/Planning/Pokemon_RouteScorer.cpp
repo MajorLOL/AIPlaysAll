@@ -9,6 +9,7 @@
 #include <format>
 #include <map>
 #include <set>
+#include <string_view>
 #include "Common/Cpp/EnumStringMap.h"
 #include "Pokemon_RobustLegPlanner.h"
 #include "Pokemon_RouteScorer.h"
