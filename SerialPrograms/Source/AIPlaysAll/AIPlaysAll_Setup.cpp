@@ -1009,6 +1009,7 @@ public:
     }
     //  Explorer, with this file selected in its folder (elsewhere: the folder).
     void show_in_folder(const QString& path){
+        m_last_shown = path;
         m_last_folder = QFileInfo(path).absolutePath();
         if (m_test_mode){
             return;
@@ -1037,10 +1038,9 @@ public:
     bool test_log_due(const QString& error) const{
         return !error.isEmpty() && error != m_test_log_error && !phone_waits_for_person(error);
     }
-    //  Makes it in the folder Debug and, when "show", Explorer shows it there.
-    //  "since": the start of the run (ms since the epoch); 0: the start of the
-    //  last run of the window, or the last two hours.
-    TestLogResult make_test_log(const QString& report, const QStringList& log_lines, const QString& error, qint64 since, bool show){
+    //  What to make it of. "since": the start of the run (ms since the epoch);
+    //  0: the start of the last run of the window, or the last two hours.
+    TestLogRequest test_log_request(const QString& report, const QStringList& log_lines, const QString& error, qint64 since) const{
         TestLogRequest request;
         request.report = report;
         request.log_lines = log_lines;
@@ -1052,10 +1052,14 @@ public:
             request.base_folder = m_app_folder.isEmpty() ? request.out_folder : m_app_folder;
             request.log_file = m_app_folder.isEmpty() ? QString("-") : QDir(m_app_folder).filePath("AIPlaysAll.log");
         }
+        return request;
+    }
+    //  Makes it in the folder Debug and, when "show", Explorer shows it there.
+    TestLogResult make_test_log(const QString& report, const QStringList& log_lines, const QString& error, qint64 since, bool show){
         if (!error.isEmpty()){
             m_test_log_error = error;
         }
-        TestLogResult result = AIPlaysAll::make_test_log(request);
+        TestLogResult result = AIPlaysAll::make_test_log(test_log_request(report, log_lines, error, since));
         m_last_test_log = result.path;
         //  The message about a story program that stopped waits for it
         //  (nothing when none waits).
@@ -1069,6 +1073,10 @@ public:
     }
     const QString& last_test_log() const{
         return m_last_test_log;
+    }
+    //  The zip that was made for this error, when it is still there.
+    QString test_log_of(const QString& error) const{
+        return !error.isEmpty() && error == m_test_log_error && QFile::exists(m_last_test_log) ? m_last_test_log : QString();
     }
     void open_device_manager(){
         m_device_manager_opened = true;
@@ -1511,6 +1519,10 @@ public:
     }
     const QString& last_folder() const{
         return m_last_folder;
+    }
+    //  The file that Explorer was asked to show.
+    const QString& last_shown() const{
+        return m_last_shown;
     }
     const QString& copied() const{
         return m_copied;
@@ -2050,6 +2062,7 @@ private:
     bool m_pretend = false;
     QString m_last_url;
     QString m_last_folder;
+    QString m_last_shown;
     QString m_copied;
     QString m_copied_file;
     bool m_device_manager_opened = false;
@@ -6456,7 +6469,18 @@ public:
     //  layout picked, full screen). The picture is made that wide: before,
     //  it was always 640, which was blurry when it was drawn bigger.
     void set_preview_width(int width){
-        m_preview_w = std::clamp(width, 320, 3840);
+        m_preview_w = std::clamp(m_whole_wanted ? std::max(width, WHOLE_W) : width, 320, 3840);
+    }
+    //  For a screenshot: as large as the card gives it, whatever the page draws.
+    static constexpr int WHOLE_W = 1920;
+    void want_whole(bool on){
+        m_whole_wanted = on;
+        if (on){
+            m_preview_w = std::max(m_preview_w, WHOLE_W);
+        }
+    }
+    bool is_whole() const{
+        return !m_picture.isNull() && m_picture.width() >= std::min(WHOLE_W, m_size.width());
     }
     //  A picture as wide as it is drawn, no wider than it came. Smoothed when
     //  it is large (the text of the game stays sharp), fast when it is small.
@@ -7392,6 +7416,7 @@ private:
     uint64_t m_let_go = 0;
     QImage m_picture;
     int m_preview_w = 640;
+    bool m_whole_wanted = false;    //  want_whole()
     QSize m_size;
     std::atomic<bool> m_has_picture{false};
     quint64 m_picture_serial = 0;
@@ -7686,7 +7711,7 @@ public:
         auto still = [](const Smooth& smooth){
             return smooth.value == smooth.target;
         };
-        return t > 2.0 && m_toast_left <= 0 &&
+        return t > 2.0 && m_toast_left <= 0 && !m_zip_wanted && m_zip == nullptr &&
             still(m_scroll) && still(m_open) && still(m_wide) && still(m_shift) && still(m_away) &&
             still(m_log_over) && still(m_lanes_over) && still(m_full) && still(m_chrome);
     }
@@ -7765,6 +7790,7 @@ public:
             m_toast_left -= dt;
         }
         m_probe.step(dt, m_test_probe);
+        step_zip(dt);
         step_run(dt);
         step_refused(dt);
         step_options(dt);
@@ -7879,7 +7905,7 @@ public:
             m_level = id.mid(4).toInt();
             m_log_offset = 0;
         }else if (id == "copy-claude" || id == "errcard:copy"){
-            copy_for_claude(canvas);
+            want_zip(canvas, copy_for_claude(canvas));
         }else if (id == "errcard:report"){
             report_on_github(canvas);
         }else if (id == "errcard:close"){
@@ -9005,7 +9031,7 @@ protected:
     //  The debug report, the error pictures of the last run and the end of
     //  the log in one zip in the folder Debug, after an error. (The buttons
     //  "Copy log", "Save .txt" and "Save .zip" are gone, 7 December 2026:
-    //  "Copy for Claude" is enough, and the zip still comes by itself.)
+    //  "Copy for AI" is enough. It makes this zip too: want_zip().)
     TestLogResult save_test_log(Canvas& canvas, const QString& error, bool show = true){
         poll_log();
         QStringList lines;
@@ -9632,25 +9658,118 @@ protected:
     //  message is too long" with ~60,000 characters) and Anthropic gives no
     //  exact number, so the line is drawn well below that. A longer report
     //  becomes a .md file that is on the clipboard as a file: Ctrl+V in the
-    //  chat attaches it, and the folder opens to drag it in from there.
+    //  chat attaches it, and the folder opens (with the zip, see want_zip())
+    //  to drag it in from there.
     static constexpr int CHAT_TEXT_LIMIT = 20000;
-    void copy_for_claude(Canvas& canvas){
+    //  (Returns the report.)
+    QString copy_for_claude(Canvas& canvas){
         const QString text = report();
         if (text.size() <= CHAT_TEXT_LIMIT){
             canvas.copy_text(text);
             toast(T("Copied. Paste it into your AI chat."));
-            return;
+            return text;
         }
         const QString path = write_report(canvas, text, ".md");
         if (path.isEmpty()){
             //  Better too long than nothing: the chat may still take it as a file.
             canvas.copy_text(text);
             toast(T("Could not save the file."));
-            return;
+            return text;
         }
         canvas.copy_file(path);
-        canvas.open_folder(QFileInfo(path).absolutePath());
         toast(T("Too long for a chat message: copied as a file. Paste it into your AI chat."));
+        return text;
+    }
+
+    //  ---- the zip of "Copy for AI"
+    //
+    //  The report goes to an AI chat. Somebody who looks into a fault wants the
+    //  end of the log file and a picture with it: the test log zip, which came
+    //  only when an error had stopped the program. So the button makes it too,
+    //  at any moment, next to the report in the folder Debug, and Explorer
+    //  shows it there. Not on this thread: the program plays on, and its
+    //  picture goes over this one.
+
+    //  (The report as it was copied.)
+    void want_zip(Canvas& canvas, const QString& text){
+        const QString made = canvas.test_log_of(m_error_card);
+        if (!made.isEmpty()){
+            //  This error has one already.
+            zip_is_there(canvas, made);
+            return;
+        }
+        if (m_zip != nullptr){
+            return;     //  (one is being made)
+        }
+        m_zip_wanted = true;
+        m_zip_report = text;
+        m_zip_wait = 0;
+        m_input.want_whole(!m_input.phone());
+    }
+    void zip_is_there(Canvas& canvas, const QString& path){
+        canvas.show_in_folder(path);
+        toast(T("Copied for AI. For a bug report, send the zip in the folder Debug."), 7.0);
+    }
+    void step_zip(double dt){
+        if (m_canvas == nullptr){
+            return;
+        }
+        if (m_zip != nullptr){
+            if (!m_zip->done.load(std::memory_order_acquire)){
+                return;
+            }
+            const TestLogResult result = m_zip->result;
+            m_zip.reset();
+            if (!result.path.isEmpty()){
+                zip_is_there(*m_canvas, result.path);
+                return;
+            }
+            global_logger_tagged().log("The test log zip could not be made: " + result.problem.toStdString(), COLOR_RED);
+            toast(T("Could not save the file."));
+            m_canvas->open_folder(m_canvas->debug_folder());
+            return;
+        }
+        if (!m_zip_wanted){
+            return;
+        }
+        m_zip_wait += dt;
+        const bool picture = !m_input.phone() && m_input.has_picture();
+        if (picture && !m_input.is_whole() && m_zip_wait < 1.5){
+            return;     //  (the next one is as large as the card gives it)
+        }
+        m_zip_wanted = false;
+        m_input.want_whole(false);
+        QStringList lines;
+        for (const LogEntry& entry : m_log){
+            lines << entry.text;
+        }
+        TestLogRequest request = m_canvas->test_log_request(m_zip_report, lines, m_error_card, m_run_started_msec);
+        m_zip_report.clear();
+        if (running_here() && m_run != RunState::PLAYING){
+            request.running = m_run_program;
+        }
+        if (picture){
+            request.screenshot = m_input.picture();
+        }
+        request.no_screenshot = m_input.phone()
+            ? "the screen of a phone can show names of players and messages; the pictures that the program kept are in here"
+            : "there was no picture";
+        m_zip = std::make_shared<ZipWork>();
+        const auto work = [zip = m_zip, request = std::move(request)]{
+            try{
+                zip->result = AIPlaysAll::make_test_log(request);
+            }catch (const std::exception& e){
+                zip->result.problem = e.what();
+            }catch (...){
+                zip->result.problem = "unknown error";
+            }
+            zip->done.store(true, std::memory_order_release);
+        };
+        if (m_canvas->test_mode()){
+            work();
+        }else{
+            std::thread(work).detach();
+        }
     }
     void toast(const QString& text, double seconds = 3.0){
         m_toast = text;
@@ -12104,6 +12223,17 @@ protected:
     QString m_toast;
     double m_toast_left = 0;
     QString m_saved_path;
+
+    //  The zip of "Copy for AI" (step_zip()): it waits for a picture, then a
+    //  thread makes it.
+    struct ZipWork{
+        std::atomic<bool> done{false};
+        TestLogResult result;
+    };
+    bool m_zip_wanted = false;
+    QString m_zip_report;
+    double m_zip_wait = 0;
+    std::shared_ptr<ZipWork> m_zip;
     bool m_source_open = false;
     bool m_advice_open = false;     //  What AIPlaysAll knows of the card (the button "i").
 
@@ -18483,7 +18613,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"start", "Start",
             "Starts the program. While it runs, the same button stops it."},
         {"copy-claude", "When something goes wrong",
-            "Copy for AI makes a report with the build, the program, its options and the log. Paste it into an AI chat, or add it to a bug report."},
+            "Copy for AI makes a report with the build, the program, its options and the log, to paste into an AI chat. It also makes a zip for a bug report, with the log and the pictures, in the folder Debug."},
     };
     if (m_tour_page == "programs"){
         return PROGRAMS;
@@ -20992,6 +21122,22 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.press_key(Qt::Key_Return);
         canvas.wait(0.6);
         shot(canvas, "-17-ai-told");
+        {
+            //  Copy for AI makes the test log zip too, while it plays.
+            canvas.click("copy-claude");
+            canvas.wait(1.2);
+            const QString zip = canvas.last_shown();
+            QStringList names;
+            QString text;
+            checker.check(read_zip(zip, names, "report.md", text) && names.contains("Screenshot.png") &&
+                text.contains("Why it stopped: it did not: " + ai_program + " was running"),
+                name + ": Copy for AI makes a zip with the report and a picture while a program plays: \"" + zip + "\" with " + names.join(", "));
+            checker.check(stopped == 0, "and the program goes on");
+            if (pictures){
+                //  (Not with shot(): the message lies over the page for a moment.)
+                save(canvas, folder, name + "-28-ai-copied");
+            }
+        }
         ClaudePlays::set_ai_now(ClaudePlays::AiNow());
         canvas.set_state(false, QString());
         canvas.wait(0.6);
@@ -24347,7 +24493,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.click("copy-claude");
         const QString long_file = programs_canvas.copied_file();
         checker.check(long_file.endsWith(".md") && QFile::exists(long_file) && QFileInfo(long_file).size() > 20000, "Copy for AI makes a .md file when the report is too long for a chat message");
+        programs_canvas.wait(0.3);
         checker.check(programs_canvas.copied().isEmpty() && programs_canvas.last_folder().endsWith("Debug"), "it copies the file, not the text, and shows where it is");
+        checker.check(!programs_canvas.last_test_log().isEmpty(), "the zip of the error before it is still known");
 
         //  The cards.
         checker.check(programs_canvas.has_hit("source"), "there is a list of cards to pick from");
@@ -25718,6 +25866,23 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(1.0);
         window_screen.set_state(true, "Running Push Joy Sticks 0:01");
         window_screen.wait(0.3);
+        //  Copy for AI makes the test log zip too, while the program runs: the
+        //  log and a picture of that moment.
+        QString zip_of_run;
+        {
+            const QString before = window_screen.last_shown();
+            window_screen.click("copy-claude");
+            window_screen.wait(2.0);
+            zip_of_run = window_screen.last_shown();
+            checker.check(zip_of_run != before && zip_of_run.endsWith(".zip"), "Copy for AI makes a test log zip while a program runs, and shows it");
+            QStringList names;
+            QString text;
+            const bool read = read_zip(zip_of_run, names, "report.md", text);
+            checker.check(read && names.contains("Screenshot.png") && text.contains("# AIPlaysAll debug report"), "with the report and a picture of the game");
+            checker.check(text.contains("Why it stopped: it did not: Push Joy Sticks was running"), "and it says that the program goes on");
+            checker.check(window_screen.page_state().contains(";run=running;"), "which it does");
+            save(window_screen, folder, "setup-64b-programs-copied-zip");
+        }
         window_screen.set_error("Unable to detect the overworld.");
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.6);
@@ -25742,6 +25907,11 @@ int run_setup_test(QApplication& application, const QString& folder){
                 AIPlaysAll::bug_report_clean("see https://github.com/MajorLOL/AIPlaysAll/issues") == "see https://github.com/MajorLOL/AIPlaysAll/issues" &&
                 AIPlaysAll::bug_report_clean("channel 1234567890123456789 and /home/someone/x.log") == "channel <id> and x.log",
                 "the report keeps no folder, account name or Discord id");
+        }
+        {
+            window_screen.click("errcard:copy");
+            window_screen.wait(2.0);
+            checker.check(window_screen.last_shown() == window_screen.last_test_log() && window_screen.last_shown() != zip_of_run, "Copy for AI on the card shows the zip of that error, it makes no second one");
         }
         window_screen.set_error(QString());
         window_screen.click("errcard:close");
