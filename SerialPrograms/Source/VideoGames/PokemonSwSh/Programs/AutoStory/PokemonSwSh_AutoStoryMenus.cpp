@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <utility>
+#include "PokemonSwSh_AutoStoryBattle.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
 
 namespace PokemonAutomation{
@@ -110,16 +112,36 @@ StoryGoal look_at_story_goal(SwShStoryBackend& backend){
     return ret;
 }
 
+StoryGoalChange look_for_new_story_goal(SwShStoryBackend& backend, const StoryGoal& before){
+    if (!before.shows()){
+        return StoryGoalChange::NOT_SEEN;
+    }
+    StoryGoal goal = look_at_story_goal(backend);
+    if (!goal.shows()){
+        //  The next scene can have started just then.
+        backend.wait(1s);
+        goal = look_at_story_goal(backend);
+    }
+    if (!goal.shows()){
+        return StoryGoalChange::NOT_SEEN;
+    }
+    return same_story_goal(goal, before) ? StoryGoalChange::SAME : StoryGoalChange::NEW;
+}
+
 StoryResult expect_new_story_goal(SwShStoryBackend& backend, const StoryGoal& before, const std::string& what){
-    const StoryGoal goal = look_at_story_goal(backend);
-    if (!goal.shows() || !before.shows()){
-        backend.log(std::format("{}: the goal in the menu is not seen, so this is not sure. Going on.", what));
+    switch (look_for_new_story_goal(backend, before)){
+    case StoryGoalChange::NEW:
+        backend.log_detail(std::format("{}: the game gives the next goal.", what));
         return std::nullopt;
-    }
-    if (same_story_goal(goal, before)){
+    case StoryGoalChange::SAME:
         return StoryFailure{.code = "same_goal", .detail = std::format("{}: the menu still gives the same goal", what)};
+    case StoryGoalChange::NOT_SEEN:
+        break;
     }
-    backend.log_detail(std::format("{}: the game gives the next goal.", what));
+    if (backend.battle_end == StoryBattleEnd::LOST){
+        return StoryFailure{.code = "battle_lost", .detail = std::format("{}: the battle was lost, and the goal in the menu is not seen", what)};
+    }
+    backend.log(std::format("{}: the goal in the menu is not seen, so this is not sure. Going on.", what));
     return std::nullopt;
 }
 
@@ -187,6 +209,10 @@ StoryResult save_story(SwShStoryBackend& backend, const std::function<void()>& n
 StoryResult enter_story_save(SwShStoryBackend& backend){
     const WallClock start = backend.now();
     const WallClock deadline = start + backend.fitted_timeout(45s);
+    //  The save can be in front of someone whom A talks to. So no A anymore once
+    //  the player is there, and B out of a text. Only so many times: the title
+    //  screen could look like it.
+    size_t without_a = 8;
     backend.wait(8s);
     while (backend.now() < deadline){
         if (backend.now() - start >= 14s){
@@ -196,6 +222,16 @@ StoryResult enter_story_save(SwShStoryBackend& backend){
             if (backend.wait_for_screen(1500ms, [](const StoryScreen& screen){ return screen.main_menu; })){
                 return close_story_menu(backend);
             }
+        }
+        const StoryScreen screen = backend.read_screen();
+        if (without_a > 0 && (screen.y_comm || screen.dialog == StoryDialog::WHITE)){
+            without_a--;
+            if (screen.y_comm){
+                backend.wait(1s);
+            }else{
+                backend.tap(BUTTON_B, 1s);
+            }
+            continue;
         }
         backend.tap(BUTTON_A, 2s);
     }
@@ -325,90 +361,21 @@ namespace{
 constexpr Milliseconds MASH_RELEASE = 250ms;
 //  Turns in a row with the same move before the next one is tried.
 constexpr size_t SAME_MOVE_TURNS = 4;
+//  Battles in a row that cannot be read before the next ones are not tried. Each look
+//  for what is not there takes most of a minute.
+constexpr size_t MOST_UNREAD_BATTLES = 2;
 
 //  X in the overworld opens the menu. Right after a scene that can take a
 //  moment longer, and an A then would open the Pokedex in it.
 StoryScreen press_x_to_look(SwShStoryBackend& backend, bool or_battle){
     backend.tap(BUTTON_X, 550ms);
     const StoryScreen screen = backend.read_screen();
-    if (screen.main_menu || (or_battle && screen.battle_slot)){
+    if (screen.main_menu || screen.fade != StoryFade::NONE || (or_battle && screen.battle_slot)){
         return screen;
     }
     backend.wait(400ms);
     return backend.read_screen();
 }
-
-//  Who won a battle, from what shows after its last menu: whose HP bar was empty,
-//  the prize, and what the game says to the loser. The last battle menu shows in
-//  every battle that goes on, so all of it starts over there.
-class BattleSigns{
-public:
-    bool in_battle() const{
-        return m_in_battle;
-    }
-    void on_menu(){
-        *this = BattleSigns();
-        m_in_battle = true;
-    }
-    void on_look(SwShStoryBackend& backend, const StoryScreen& screen){
-        const BattleView view = backend.read_battle();
-        m_dark |= screen.fade != StoryFade::NONE;
-        //  People speak in the white box once the battle is over. What looks like
-        //  a bar then is none.
-        m_talk |= screen.dialog == StoryDialog::WHITE;
-        if (!m_talk){
-            m_own_empty += view.own_hp == 0;
-            m_opponent_empty += view.opponent_hp == 0;
-        }
-        if (screen.dialog == StoryDialog::NONE){
-            return;
-        }
-        //  The words are only known in English, and a number alone can be the
-        //  money of the loser. Reading is slow: only when the battle can be over.
-        m_texts++;
-        constexpr size_t TEXTS_OF_A_TURN = 6;
-        if (m_lost || m_prize || !backend.is_english() ||
-            !(m_dark || m_own_empty || m_opponent_empty || m_texts > TEXTS_OF_A_TURN)
-        ){
-            return;
-        }
-        const std::string says = backend.read_text_box();
-        //  "Lv. 100" is no prize.
-        constexpr uint32_t LEAST_PRIZE = 200;
-        if (says_battle_lost(says)){
-            m_lost = true;
-        }else if (parse_battle_money(says).value_or(0) >= LEAST_PRIZE){
-            m_prize = true;
-        }
-    }
-    StoryBattleEnd end() const{
-        if (!m_in_battle){
-            return StoryBattleEnd::NO_BATTLE;
-        }
-        if (m_lost){
-            return StoryBattleEnd::LOST;
-        }
-        if (m_prize){
-            return StoryBattleEnd::WON;
-        }
-        //  Poison or a recoil can empty both. And a loss makes the program go
-        //  back to its save, so one picture is not enough for it.
-        if (m_opponent_empty > 0){
-            return m_own_empty == 0 ? StoryBattleEnd::WON : StoryBattleEnd::UNCLEAR;
-        }
-        return m_own_empty >= 2 ? StoryBattleEnd::LOST : StoryBattleEnd::UNCLEAR;
-    }
-
-private:
-    bool m_in_battle = false;
-    bool m_dark = false;
-    bool m_talk = false;
-    bool m_lost = false;
-    bool m_prize = false;
-    size_t m_own_empty = 0;
-    size_t m_opponent_empty = 0;
-    size_t m_texts = 0;
-};
 
 class StoryMasher{
 public:
@@ -416,6 +383,7 @@ public:
         : m_backend(backend)
         , m_mash(mash)
         , m_button(mash.with_b ? BUTTON_B : BUTTON_A)
+        , m_only_press(backend.unread_battles >= MOST_UNREAD_BATTLES)
     {}
 
     StoryResult run(){
@@ -427,22 +395,36 @@ public:
                 return in_control();
             }
             if (m_backend.now() >= deadline){
+                if (screen.battle_slot || m_signs.in_battle()){
+                    m_backend.battle_end = StoryBattleEnd::UNCLEAR;
+                }
                 return StoryFailure{
                     .code = "mash_timeout",
                     .detail = std::format("the player could not walk after {} s", m_mash.timeout.count() / 1000)
                 };
             }
+            BattleView view;
             if (m_signs.in_battle() && !screen.battle_slot){
-                m_signs.on_look(m_backend, screen);
+                view = m_backend.read_battle();
+                m_signs.on_look(m_backend, screen, view);
             }
             if (screen.battle_slot){
                 if (m_mash.until_battle){
                     return std::nullopt;
                 }
                 m_signs.on_menu();
-                on_battle_menu(*screen.battle_slot);
+                m_answers.on_menu();
+                on_battle_menu(*screen.battle_slot, deadline);
             }else if (screen.dialog_or_fade()){
-                m_backend.tap(m_button, MASH_RELEASE);
+                if (view.scene == BattleScene::QUESTION && screen.dialog == StoryDialog::BLACK){
+                    //  The one that shows has to be gone before the next one can count.
+                    const Button answer = m_answers.answer(m_backend, m_signs);
+                    for (size_t presses = 0; presses < 3 && !press_story_answer(m_backend, answer); presses++);
+                }else if (screen.dialog == StoryDialog::BLACK){
+                    m_answers.press_text(m_backend, m_signs, m_button, MASH_RELEASE);
+                }else{
+                    m_backend.tap(m_button, MASH_RELEASE);
+                }
                 m_quiet = 0;
                 m_nudges = 0;
                 m_text_reads++;
@@ -458,6 +440,9 @@ public:
                 if (m_mash.until_battle && after.battle_slot){
                     return std::nullopt;
                 }
+                if (after.fade != StoryFade::NONE){
+                    m_signs.on_fade();
+                }
                 nudge();
                 m_quiet = 0;
                 m_nudges++;
@@ -468,6 +453,12 @@ public:
 private:
     StoryResult in_control(){
         m_backend.battle_end = m_signs.end();
+        if (m_backend.battle_end == StoryBattleEnd::WON){
+            m_backend.maybe_lost = false;
+        }else if (m_picked_move || m_chose_moves){
+            //  Else the player ran from it.
+            m_backend.maybe_lost = true;
+        }
         StoryResult failure = close_story_menu(m_backend);
         if (!failure && m_backend.battle_end == StoryBattleEnd::LOST){
             m_backend.log("Battle: lost.");
@@ -481,7 +472,7 @@ private:
         return failure;
     }
 
-    void on_battle_menu(size_t slot){
+    void on_battle_menu(size_t slot, WallClock deadline){
         m_quiet = 0;
         m_nudges = 0;
         m_text_reads = 0;
@@ -495,6 +486,10 @@ private:
                 //  Up from Fight goes round to Run.
                 m_backend.tap(slot == BATTLE_SLOT_FIGHT ? DPAD_UP : DPAD_DOWN, MASH_RELEASE);
             }
+            return;
+        }
+        if (m_backend.battle_plan.style == StoryBattleStyle::CHOOSE && !m_only_press){
+            choose_moves(deadline);
             return;
         }
         if (slot != BATTLE_SLOT_FIGHT){
@@ -523,6 +518,38 @@ private:
         m_turns = 1;
     }
 
+    //  Up to the end of the battle, or to where the program that reads it cannot go
+    //  on. It gets another chance at the next battle menu.
+    void choose_moves(WallClock deadline){
+        constexpr size_t MOST_LOST_TRACKS = 2;
+        switch (play_story_battle(m_backend, m_signs, deadline)){
+        case StoryBattleStop::NO_BATTLE:
+            if (m_lost_tracks == 0){
+                m_backend.unread_battles = 0;
+            }
+            break;
+        case StoryBattleStop::NO_TIME:
+            break;
+        case StoryBattleStop::LOST_TRACK:
+            if (m_lost_tracks == 0 && ++m_backend.unread_battles == MOST_UNREAD_BATTLES){
+                m_backend.log("Battle: another one that cannot be read. The next ones of this checkpoint are not tried.");
+            }
+            m_lost_tracks++;
+            m_only_press = m_lost_tracks >= MOST_LOST_TRACKS;
+            break;
+        case StoryBattleStop::DOUBLE_BATTLE:
+            m_only_press = true;
+            break;
+        }
+        if (m_only_press){
+            m_backend.log("Battle: on with one move, turn after turn.");
+        }
+        //  The cursor can be on any move now.
+        m_chose_moves = true;
+        m_picked_move = false;
+        m_turns = 0;
+    }
+
     //  The list keeps its cursor for the next turns, and for the next battles.
     void pick_move(){
         constexpr size_t MOVES = 4;
@@ -536,11 +563,21 @@ private:
     //  X did not open the menu: the list of moves, the party after a faint, or
     //  a scene without a text box.
     void nudge(){
-        if (m_picked_move && m_nudges < 3){
+        constexpr size_t BEFORE_RECOVERY = 6;
+        const bool fights = m_picked_move || m_chose_moves;
+        if (fights && is_after_turn()){
+            return;
+        }
+        if (fights && m_nudges < 3){
             press_move();
             return;
         }
-        constexpr size_t BEFORE_RECOVERY = 6;
+        if (m_mash.flee && !fights && m_nudges < BEFORE_RECOVERY && !m_backend.read_move_slot()){
+            //  The menu of a battle can have come up right before the X. Then that opened
+            //  the list of balls, and an A would throw one.
+            m_backend.tap(BUTTON_B, MASH_RELEASE);
+            return;
+        }
         const size_t step = m_nudges < BEFORE_RECOVERY ? 1 : (m_nudges - BEFORE_RECOVERY) % 4;
         switch (step){
         case 0:
@@ -555,6 +592,29 @@ private:
         }
     }
 
+    //  After a faint of theirs no list of moves of a turn can show before the next battle
+    //  menu. What shows can be the list of the old moves, where an A gives up the first
+    //  one. After the dark it is rather an evolution, which B stops, but not for so long.
+    //  Returns whether it did something about it.
+    bool is_after_turn(){
+        constexpr size_t TRIES = 3;
+        constexpr size_t EVOLUTION = 12;
+        if (!m_signs.dark() && !(m_signs.foe_fainted() && !m_signs.own_fainted())){
+            return false;
+        }
+        const size_t from = m_signs.dark() ? EVOLUTION : 0;
+        if (m_nudges < from){
+            m_backend.wait(MASH_RELEASE);
+            return true;
+        }
+        if (m_nudges < from + TRIES){
+            m_backend.tap(BUTTON_B, MASH_RELEASE);
+            m_answers.on_left_list();
+            return true;
+        }
+        return false;
+    }
+
     //  A move without PP gives one short text and the list again. After two of
     //  those the next move is tried.
     void press_move(){
@@ -566,6 +626,7 @@ private:
         m_text_reads = 0;
         if (m_refusals >= 2){
             m_backend.log("Battle: the move did nothing (no PP left?): on to the next one.");
+            m_backend.move_refused = true;
             m_refusals = 0;
             m_turns = 0;
             m_backend.tap(DPAD_DOWN, MASH_RELEASE);
@@ -576,7 +637,8 @@ private:
     SwShStoryBackend& m_backend;
     const StoryMash& m_mash;
     const Button m_button;
-    BattleSigns m_signs;
+    StoryBattleSigns m_signs;
+    StoryBattleAnswers m_answers;
 
     //  Looks in a row with nothing known on the screen.
     size_t m_quiet = 0;
@@ -590,6 +652,11 @@ private:
     //  times in a row a move was refused.
     size_t m_text_reads = 0;
     size_t m_refusals = 0;
+    //  Whether the program that reads a battle had this one, how often it was lost
+    //  there, and whether that is enough.
+    bool m_chose_moves = false;
+    size_t m_lost_tracks = 0;
+    bool m_only_press;
 };
 
 }   //  namespace
@@ -628,14 +695,22 @@ StoryResult talk_story(SwShStoryBackend& backend, const StoryTalk& talk){
             return StoryFailure{.code = "scene_no_text", .detail = "no text or scene started"};
         }
     }
+    StoryFailure none{.code = "talk_no_text", .detail = "A did not start a text or a scene"};
     for (double degrees : talk.faces){
         backend.stick(degrees, 150ms, 300ms, Pokemon::StoryPace::WALK);
         if (talk_starts(backend, talk)){
-            return mash_story(backend, talk.mash);
+            StoryResult result = mash_story(backend, talk.mash);
+            if (!result || result->code != "battle_not_started"){
+                return result;
+            }
+            //  Someone who was beaten before can stand beside the one who fights.
+            none = std::move(*result);
+            backend.log_detail(std::format("Talk: no battle with who is at {:.0f} degrees.", degrees));
+            continue;
         }
         backend.log_detail(std::format("Talk: nobody at {:.0f} degrees.", degrees));
     }
-    return StoryFailure{.code = "talk_no_text", .detail = "A did not start a text or a scene"};
+    return none;
 }
 
 

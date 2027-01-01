@@ -64,10 +64,10 @@ private:
 }   //  namespace
 
 
-SwShConsoleBackend::SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context, bool english)
+SwShConsoleBackend::SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context, Language language)
     : m_console(console)
     , m_context(context)
-    , m_english(english)
+    , m_language(language)
     , m_home(console, COLOR_RED)
 {}
 
@@ -164,6 +164,26 @@ BattleView SwShConsoleBackend::read_battle(){
     const VideoSnapshot frame = read_frame();
     return frame ? read_battle_view(m_console.overlay(), frame) : BattleView{};
 }
+BattleMoves SwShConsoleBackend::read_moves(){
+    //  The list slides in.
+    wait(200ms);
+    const VideoSnapshot frame = read_frame();
+    return frame ? read_battle_moves(m_console.logger(), frame, is_english()) : BattleMoves{};
+}
+StoryFighters SwShConsoleBackend::read_fighters(){
+    const VideoSnapshot frame = read_frame();
+    return frame ? read_story_fighters(m_console.logger(), m_language, frame) : StoryFighters{};
+}
+std::array<std::string, BATTLE_PARTY> SwShConsoleBackend::read_party_names(const std::vector<size_t>& rows){
+    std::array<std::string, BATTLE_PARTY> ret;
+    const VideoSnapshot frame = read_frame();
+    for (size_t row : rows){
+        if (frame && row < BATTLE_PARTY){
+            ret[row] = read_story_party_name(m_console.logger(), m_language, frame, row);
+        }
+    }
+    return ret;
+}
 std::string SwShConsoleBackend::read_text_box(){
     const VideoSnapshot frame = read_frame();
     return frame ? read_battle_text(frame) : std::string();
@@ -174,7 +194,7 @@ StoryGoal SwShConsoleBackend::read_goal(){
         return StoryGoal{};
     }
     StoryGoal ret = read_story_goal(frame);
-    if (ret.shows() && m_english){
+    if (ret.shows() && is_english()){
         ret.text = read_story_goal_text(frame);
     }
     return ret;

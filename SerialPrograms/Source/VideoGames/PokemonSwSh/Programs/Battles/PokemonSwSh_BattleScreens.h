@@ -72,6 +72,11 @@ struct BattleView{
 
 BattleView read_battle_view(VideoOverlay& overlay, const ImageViewRGB32& frame);
 
+//  Whether a second HP bar shows beside the one of the opponent or the player: a
+//  double battle. That it is beside them is a guess: no real picture of one was
+//  there to look at.
+bool shows_double_battle(const ImageViewRGB32& frame);
+
 
 //  What the game says under the name of a move.
 enum class MoveEffect{
@@ -90,8 +95,9 @@ struct BattleMoveInfo{
 using BattleMoves = std::array<BattleMoveInfo, BATTLE_MOVES>;
 
 //  Reads the PP and the words on how effective each move is, from a frame with
-//  the list of moves. Slow (OCR).
-BattleMoves read_battle_moves(Logger& logger, const ImageViewRGB32& frame);
+//  the list of moves. Slow (OCR). Without "words" only the PP: the words are
+//  only known in English.
+BattleMoves read_battle_moves(Logger& logger, const ImageViewRGB32& frame, bool words = true);
 
 //  The text of the text box. Slow (OCR).
 std::string read_battle_text(const ImageViewRGB32& frame);
@@ -108,6 +114,10 @@ std::optional<uint32_t> parse_battle_money(const std::string& text);
 //  What the game says to the loser, such as "You gave 4,200 to the winner...". Only
 //  the English texts are known.
 bool says_battle_lost(const std::string& text);
+
+//  The points for a Pokemon that fainted, such as "gained 2,103 Exp. Points!". Their
+//  number is no money. Only the English words are known.
+bool says_experience(const std::string& text);
 
 //  A price in BP, such as "That will be 25 BP": the desk where they are spent. The
 //  unit is that of the game in English, Japanese, Chinese and Korean (BP), German

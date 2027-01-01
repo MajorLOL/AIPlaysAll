@@ -254,7 +254,7 @@ public:
     Game(RoutineTools& tools, ConsoleHandle& handle, PlayConsole& play)
         : m_tools(tools)
         , m_play(play)
-        , m_backend(handle, tools.context, tools.language == Language::English)
+        , m_backend(handle, tools.context, tools.language)
         , m_home(handle, COLOR_RED)
     {}
 

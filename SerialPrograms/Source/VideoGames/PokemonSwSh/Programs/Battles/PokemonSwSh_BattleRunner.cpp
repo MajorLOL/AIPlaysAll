@@ -142,10 +142,14 @@ std::optional<size_t> choose_battle_move(
 }
 
 
-BattleRunner::BattleRunner(BattleDriver& driver, BattleListener& listener, const BattlePlan& plan)
+BattleRunner::BattleRunner(
+    BattleDriver& driver, BattleListener& listener, const BattlePlan& plan,
+    BattleAdviser* adviser
+)
     : m_driver(driver)
     , m_listener(listener)
     , m_plan(plan)
+    , m_adviser(adviser)
 {}
 
 std::optional<std::string> BattleRunner::run(){
@@ -645,7 +649,9 @@ void BattleRunner::judge_last_move(const BattleView& view, Milliseconds refusal_
         if (active_plan().opening == m_last_move && m_dynamax_turns == 0){
             fighter.openings_used++;
         }
-        if (m_signs.opponent_empty || view.opponent_hp > m_opponent_hp_before + 0.05){
+        if (m_signs.opponent_empty || view.opponent_hp > m_opponent_hp_before + 0.05 ||
+            (m_adviser != nullptr && m_adviser->is_new_opponent())
+        ){
             //  Another opponent, most likely.
             fighter.without_damage.fill(0);
         }else if (opponent_as_before){
@@ -705,6 +711,9 @@ void BattleRunner::send_move(std::optional<size_t> move, const BattleView& view)
 bool BattleRunner::wants_dynamax() const{
     if (m_dynamax_used || m_dynamax_tries >= MOST_DYNAMAX_TRIES){
         return false;
+    }
+    if (m_adviser != nullptr){
+        return m_adviser->wants_dynamax();
     }
     const BattlePokemonPlan& plan = active_plan();
     switch (plan.dynamax){
@@ -766,7 +775,13 @@ void BattleRunner::on_moves(const BattleView& view){
     }
     moment.openings_used = active().openings_used;
     moment.dynamaxed = m_dynamax_turns > 0;
-    const std::optional<size_t> move = choose_battle_move(active_plan(), moment, m_plan.dynamax_first_attack);
+    std::optional<size_t> move;
+    if (m_adviser != nullptr){
+        move = m_adviser->choose_move(moment);
+    }
+    if (!move){
+        move = choose_battle_move(active_plan(), moment, m_plan.dynamax_first_attack);
+    }
     if (!move){
         if (++m_all_blocked >= 3){
             fail("The game takes none of the four moves.");
@@ -819,10 +834,24 @@ void BattleRunner::on_replacement(const BattleView& view){
         }
     }
 
+    std::optional<size_t> next;
+    if (m_adviser != nullptr){
+        std::vector<size_t> healthy;
+        for (size_t row = 1; row < m_rows.size() && row < BATTLE_PARTY; row++){
+            if (!m_row_tried[row] && !m_fighters[m_rows[row]].fainted){
+                healthy.emplace_back(row);
+            }
+        }
+        if (healthy.size() > 1){
+            next = m_adviser->choose_next(healthy);
+        }
+    }
     //  In the order of the team, without the ones who fainted. When nobody is
     //  left by that, whoever was not tried yet.
-    std::optional<size_t> next;
     for (bool all : {false, true}){
+        if (next){
+            break;
+        }
         for (size_t row = 1; row < m_rows.size() && row < BATTLE_PARTY; row++){
             if (m_row_tried[row] || (!all && m_fighters[m_rows[row]].fainted)){
                 continue;
@@ -830,9 +859,6 @@ void BattleRunner::on_replacement(const BattleView& view){
             if (!next || m_rows[row] < m_rows[*next]){
                 next = row;
             }
-        }
-        if (next){
-            break;
         }
     }
     if (!next){

@@ -274,17 +274,42 @@ BattleView read_battle_view(VideoOverlay& overlay, const ImageViewRGB32& frame){
 }
 
 
-BattleMoves read_battle_moves(Logger& logger, const ImageViewRGB32& frame){
+bool shows_double_battle(const ImageViewRGB32& frame){
+    //  Shorter than a bar, so that one of them fits in it wherever the bar starts.
+    constexpr int WIDTH = 240;
+    constexpr int STEP = 60;
+    for (int x = 700; x + WIDTH <= 1440; x += STEP){
+        if (white_strip(frame, {x, 113, WIDTH, 6}) && light_strip(frame, {x, 89, WIDTH, 2}) &&
+            read_bar(frame, {x, 98, WIDTH, 8}) >= 0
+        ){
+            return true;
+        }
+    }
+    for (int x = 480; x + WIDTH <= 1240; x += STEP){
+        if (white_strip(frame, {x, 975, WIDTH, 3}) && light_strip(frame, {x, 996, WIDTH, 2}) &&
+            read_bar(frame, {x, 985, WIDTH, 8}) >= 0
+        ){
+            return true;
+        }
+    }
+    return false;
+}
+
+
+BattleMoves read_battle_moves(Logger& logger, const ImageViewRGB32& frame, bool words){
     BattleMoves ret;
     for (size_t c = 0; c < BATTLE_MOVES; c++){
         ret[c].pp = MaxLairInternal::read_pp_text(
             logger,
             extract_box_reference(frame, ImageFloatBox(0.902, 0.613 + 0.097 * (double)c, 0.070, 0.063))
         );
-        const ImageViewRGB32 words = part(frame, {1350, 654 + 104 * (int)c, 375, 90});
+        if (!words){
+            continue;
+        }
+        const ImageViewRGB32 row = part(frame, {1350, 654 + 104 * (int)c, 375, 90});
         std::string log = "Move " + std::to_string(c + 1) + ":";
         for (bool white_text : {false, true}){
-            const std::string text = read_words(words, OCR::PageSegMode::SINGLE_BLOCK, white_text);
+            const std::string text = read_words(row, OCR::PageSegMode::SINGLE_BLOCK, white_text);
             for (char ch : text){
                 log += ch == '\r' || ch == '\n' ? ' ' : ch;
             }
@@ -337,6 +362,14 @@ bool says_battle_lost(const std::string& text){
         OCR::normalize_utf32("overwhelmed by your defeat"),
     };
     return std::any_of(WORDS.begin(), WORDS.end(), [&](const std::u32string& words){ return is_in(words, read); });
+}
+
+bool says_experience(const std::string& text){
+    static const std::u32string WORDS = OCR::normalize_utf32("Exp. Points");
+    //  While the text still comes in, only its first part shows: "Tauros gained 2,103".
+    static const std::u32string FIRST = OCR::normalize_utf32("gained");
+    const std::u32string read = OCR::normalize_utf32(text);
+    return is_in(WORDS, read) || (is_in(FIRST, read) && parse_battle_money(text));
 }
 
 std::optional<uint32_t> parse_battle_money(const std::string& text){

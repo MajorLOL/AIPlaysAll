@@ -16,6 +16,9 @@
 #include <functional>
 #include <map>
 #include <numbers>
+#include <string>
+#include <utility>
+#include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
@@ -323,6 +326,50 @@ UnitTestResult check_no_escape(CancellableScope& scope){
     return true;
 }
 
+//  A wild battle whose menu comes up after a while. An X in it opens the list of balls.
+class WildBattle : public MadeUpGame{
+public:
+    WildBattle(CancellableScope& scope, Milliseconds starts)
+        : MadeUpGame(scope)
+        , m_starts(starts)
+    {
+        showing = Showing::UNKNOWN;
+    }
+    size_t thrown = 0;
+
+    virtual void press(Button button, Milliseconds hold, Milliseconds release) override{
+        if (m_balls && button == BUTTON_A){
+            thrown++;
+        }
+        if (m_balls ? button == BUTTON_B : (button == BUTTON_X && showing == Showing::BATTLE)){
+            m_balls = !m_balls;
+            showing = m_balls ? Showing::UNKNOWN : Showing::BATTLE;
+        }
+        MadeUpGame::press(button, hold, release);
+    }
+protected:
+    virtual void pass(Milliseconds duration) override{
+        MadeUpGame::pass(duration);
+        if (time() >= m_starts && !std::exchange(m_started, true)){
+            start_battle(0);
+        }
+    }
+private:
+    const Milliseconds m_starts;
+    bool m_started = false;
+    bool m_balls = false;
+};
+UnitTestResult check_no_ball(CancellableScope& scope){
+    for (Milliseconds starts = 0ms; starts < 6000ms; starts += 20ms){
+        WildBattle game(scope, starts);
+        const StoryResult result = mash_story(game, StoryMash{.flee = true});
+        if (result || game.thrown > 0 || game.fled != 1){
+            return std::format("a battle after {} ms: {}, {} balls thrown", starts.count(), text_of(result), game.thrown);
+        }
+    }
+    return true;
+}
+
 UnitTestResult check_no_pp(CancellableScope& scope){
     MadeUpGame game(scope);
     game.start_battle(2);
@@ -356,9 +403,22 @@ UnitTestResult check_talk(CancellableScope& scope){
     return true;
 }
 
+//  A battle can follow a text.
+class TalkGame : public MadeUpGame{
+public:
+    using MadeUpGame::MadeUpGame;
+    bool fights = false;
+protected:
+    virtual void pass(Milliseconds duration) override{
+        MadeUpGame::pass(duration);
+        if (showing == Showing::WORLD && std::exchange(fights, false)){
+            start_battle(2);
+        }
+    }
+};
 UnitTestResult check_talk_around(CancellableScope& scope){
     //  Someone to the south.
-    MadeUpGame game(scope);
+    TalkGame game(scope);
     game.talk = [&]{
         if (game.facing == 180){
             game.start_text(2);
@@ -370,6 +430,22 @@ UnitTestResult check_talk_around(CancellableScope& scope){
     game.facing = 0;
     if (const StoryResult nobody = talk_story(game, StoryTalk{.faces = {0, 90}}); code_of(nobody) != "talk_no_text"){
         return "nobody there: " + text_of(nobody);
+    }
+    //  Someone who was beaten before stands beside the one who fights.
+    game.talk = [&]{
+        if (game.facing != 180){
+            game.start_text(2);
+            game.fights = game.facing == 90;
+        }
+    };
+    game.facing = 180;
+    const StoryMash to_battle{.until_battle = true};
+    if (const StoryResult battle = talk_story(game, StoryTalk{.faces = {0, 180, 90}, .mash = to_battle}); battle || game.showing != Showing::BATTLE){
+        return "a battle beside a text: " + text_of(battle);
+    }
+    game.showing = Showing::WORLD;
+    if (const StoryResult no_battle = talk_story(game, StoryTalk{.faces = {0, 180}, .mash = to_battle}); code_of(no_battle) != "battle_not_started"){
+        return "only a text: " + text_of(no_battle);
     }
     //  Nothing is pressed for one who starts it.
     size_t talked = 0;
@@ -412,6 +488,37 @@ UnitTestResult check_battle_plan(CancellableScope& scope){
             }
             return std::format("{}: {}, moves {}", test.name, text_of(result), used);
         }
+    }
+    return true;
+}
+
+//  The reader of battles knows nothing of this game. That is found out twice, and not
+//  in each battle again.
+UnitTestResult check_unread_battles(CancellableScope& scope){
+    class NoMoveList : public MadeUpGame{
+    public:
+        using MadeUpGame::MadeUpGame;
+        virtual BattleView read_battle() override{
+            return showing == Showing::MOVES ? BattleView() : MadeUpGame::read_battle();
+        }
+    };
+    NoMoveList game(scope);
+    game.battle_plan = {.style = StoryBattleStyle::CHOOSE, .move = 0};
+    game.reads_moves = false;
+    std::vector<int64_t> seconds;
+    std::string times;
+    for (size_t battle = 0; battle < 4; battle++){
+        const WallClock start = game.now();
+        game.start_battle(2);
+        const StoryResult result = mash_story(game, StoryMash{.timeout = 30min});
+        if (result){
+            return std::format("battle {}: {}", battle + 1, text_of(result));
+        }
+        seconds.emplace_back(std::chrono::duration_cast<std::chrono::seconds>(game.now() - start).count());
+        times += std::format("{} s, ", seconds.back());
+    }
+    if (seconds[1] < 40 || seconds[2] > 20 || seconds[3] > 20){
+        return "four battles took " + times;
     }
     return true;
 }
@@ -795,11 +902,11 @@ UnitTestResult check_own_parts(CancellableScope&){
         if (!own_part_after(checkpoint.id).empty()){
             own_parts += checkpoint.id + " ";
         }
-        const bool leader = checkpoint.steps.back().action == "gym_leader_battle";
-        if (leader != !badge_of(checkpoint.id).empty()){
+        const bool badge = checkpoint.steps.back().action == "gym_leader_battle";
+        if (badge != !badge_of(checkpoint.id).empty()){
             return checkpoint.id + ": its badge is wrong";
         }
-        if (leader){
+        if (badge){
             badges += std::format("{} {} {}, ", checkpoint.id, badges_before(checkpoint.id), badge_of(checkpoint.id));
         }
     }
@@ -1233,11 +1340,13 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("through a text", check_text);
     database.add<Test>("a battle", check_battle);
     database.add<Test>("a battle without escape", check_no_escape);
+    database.add<Test>("no ball in a battle to run from", check_no_ball);
     database.add<Test>("a move without PP", check_no_pp);
     database.add<Test>("a text without end", check_endless);
     database.add<Test>("talk", check_talk);
     database.add<Test>("talk to one of the sides", check_talk_around);
     database.add<Test>("the moves of a battle", check_battle_plan);
+    database.add<Test>("battles that cannot be read", check_unread_battles);
     database.add<Test>("camera and bike", check_camera);
     database.add<Test>("names of areas in another language", check_unknown_names);
     database.add<Test>("save", check_save);
@@ -1261,6 +1370,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("Y-Comm frames", check_y_comm_frames);
     database.add<Test>("frames with the name of an area", check_area_frames);
 
+    add_tests_AutoStoryBattle(database);
     add_tests_AutoStoryTravel(database);
     add_tests_AutoStoryBoxes(database);
     add_tests_AutoStoryWild(database);
