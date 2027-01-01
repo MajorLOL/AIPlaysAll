@@ -76,11 +76,23 @@ void ride_to(
 
 void heal_on_the_way(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
     try{
-        auto_heal_from_menu_or_overworld(info, stream, context, 0, true);
+        //  A wild Pokemon can come up as soon as the menu is closed.
+        NormalBattleMenuWatcher battle(COLOR_BLUE);
+        const int ret = run_until<ProControllerContext>(
+            stream, context,
+            [&](ProControllerContext& context){
+                auto_heal_from_menu_or_overworld(info, stream, context, 0, true);
+            },
+            {battle}
+        );
+        if (ret != 0){
+            return;
+        }
+        stream.log("A wild battle began while the lead was healed.");
     }catch (OperationFailedException& e){
         stream.log("The lead could not be healed on the way. " + e.message(), COLOR_RED);
-        back_to_overworld_to_save(info, stream, context);
     }
+    back_to_overworld_to_save(info, stream, context);
 }
 
 //  Wins the wild battles and clears the dialogs on the way. After one, `go_on` is called again.
