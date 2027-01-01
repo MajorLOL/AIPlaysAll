@@ -191,6 +191,10 @@ void wait_after_warp(StoryRuntime& rt, MapPreview preview, const char* leg_name)
     rt.context.wait_for_all_requests();
 }
 
+//  No warp came at the end of a leg: the map says whether the player stands
+//  beside the door, and the tiles back are walked. (Below, with the walks.)
+bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name);
+
 //  A fade was taken for a warp. A wild battle starts the same way (black,
 //  then a new picture), and the step onto the warp tile never brings one
 //  (the warp comes first): a battle means the player did not reach the
@@ -255,6 +259,7 @@ void take_warp_push(
     StoryRuntime& rt, DpadPosition direction, bool dark, MapPreview preview, const char* leg_name
 ){
     int ret = -1;
+    bool looked = false;
     for (int attempt = 0; attempt < 3; attempt++){
         BlackScreenOverWatcher warp_finished(COLOR_RED);
         BlackScreenWatcher warp_starting(COLOR_RED);
@@ -274,6 +279,13 @@ void take_warp_push(
         );
         if (ret != 0){
             ret = wait_until(rt.console, rt.context, 10000ms, { warp_finished });
+        }
+        if (ret < 0 && !dark && !looked){
+            //  (Once: a second push from the same tile does not go either.)
+            looked = true;
+            if (back_to_the_door(rt, direction, leg_name)){
+                continue;
+            }
         }
         if (ret < 0 || !battle_instead_of_warp(rt, dark, leg_name)){
             break;
@@ -374,6 +386,10 @@ void step_onto_warp(
             }
         }
         rt.console.log(std::string("No warp after the last step of ") + leg_name + ". Taking the step again.", COLOR_ORANGE);
+        if (attempt == 1 && !surf){
+            //  Twice: the step may have gone, and led nowhere.
+            back_to_the_door(rt, direction, leg_name);
+        }
     }
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
@@ -1769,6 +1785,60 @@ int walk_around(
     return 1;
 }
 
+//  The end of a leg's last run is in front of its door (or on its mat or
+//  stairs), and there was no warp. Where does the player stand, by the map?
+//  Beside that tile: back onto it. Returns whether that was so and it went.
+//  (A count that is a tile off is mostly put right on the next run, which
+//  does not go then. Not where that run goes as well, a column further.
+//  Fuchsia City, 29 December 2026: "Ran right: 16 of 16 (video unsure) - 240
+//  px (15 tiles)", one up, and the push up at the Pokemon Center was against
+//  its sign beside the door. Five Island, 1 January 2027: the same out of the
+//  water. Both took a load of the save.)
+bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name){
+    //  The sign's text is over the map.
+    {
+        VideoSnapshot screen = rt.console.video().snapshot();
+        WhiteDialogDetector text_box(COLOR_RED);
+        if (screen && text_box.detect(screen)){
+            rt.console.log(std::string("No warp, and a text box is up: closing it with B. ") + leg_name, COLOR_ORANGE);
+            pbf_mash_button(rt.context, BUTTON_B, 1500ms);
+            pbf_wait(rt.context, 500ms);
+            rt.context.wait_for_all_requests();
+        }
+    }
+    AutoStoryScroll::Screen now;
+    if (rt.run_end_map.empty() || !story_take_picture(rt, now)){
+        return false;
+    }
+    const AutoStoryPlace::Place place = AutoStoryPlace::find_place(now, rt.run_end_map, rt.run_end_x, rt.run_end_y);
+    rt.console.log(
+        "No warp. Place on the map: expected " + rt.run_end_map + " (" + std::to_string(rt.run_end_x) + ", " +
+        std::to_string(rt.run_end_y) + "), the player is " + place.summary(),
+        COLOR_ORANGE
+    );
+    if (!place.clear || (place.x == 0 && place.y == 0)){
+        return false;
+    }
+    //  Along the wall first, then toward it.
+    std::pair<DpadPosition, int> ways[2] = {
+        {place.x > 0 ? DPAD_LEFT : DPAD_RIGHT, std::abs(place.x)},
+        {place.y > 0 ? DPAD_UP : DPAD_DOWN, std::abs(place.y)},
+    };
+    if (push == DPAD_LEFT || push == DPAD_RIGHT){
+        std::swap(ways[0], ways[1]);
+    }
+    for (const auto& [way, tiles] : ways){
+        for (int tile = 0; tile < tiles; tile++){
+            RunAttempt step = attempt_moves(rt, way, 1, WALK_FRAMES, 1, false, false, true);
+            if (step.event != RunEvent::NONE || step.lost || step.moves != 1){
+                rt.console.log(std::string("The way back to the door does not go: ") + leg_name, COLOR_ORANGE);
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 //  The run before stopped by a battle where the video could not tell how far
 //  it got, and this one does not move from its first tile: the player is
 //  likely one tile off along the run before (Pokemon Tower 6F, in the fog:
@@ -2272,6 +2342,9 @@ bool walk_run(
         }
 
         StoryBattleResult battle = StoryBattleResult::NO_BATTLE;
+        //  The text of a sign: that is what the player walked against. (Or
+        //  the REPEL's: then the same move goes the next time.)
+        bool sign_closed = false;
         switch (a.event){
         case RunEvent::BATTLE_START:
         case RunEvent::BATTLE_TEXT:
@@ -2280,6 +2353,7 @@ bool walk_run(
         case RunEvent::DIALOG:
             //  The REPEL wore off, or a sign: the walk goes on.
             if (story_close_text_on_the_way(rt)){
+                sign_closed = true;
                 break;
             }
             //  A trainer saw the player (or a sign or person talks). In
@@ -2299,7 +2373,7 @@ bool walk_run(
             }
             int ret = wait_until(rt.console, rt.context, 3000ms, callbacks);
             if (ret == 2 && story_close_text_on_the_way(rt)){
-                //  (The REPEL wore off, or a sign.)
+                sign_closed = true;
             }else if (ret == 2){
                 battle = story_battle(rt, StoryBattleKind::TRAINER, label);
             }else if (ret >= 0){
@@ -2538,7 +2612,7 @@ bool walk_run(
             }
         }
 
-        if (made == 0 && a.event == RunEvent::NONE){
+        if (made == 0 && (a.event == RunEvent::NONE || sign_closed)){
             //  Someone talking stops the player too. A text box that was
             //  there from the start is not noticed while walking.
             VideoSnapshot screen = rt.console.video().snapshot();
@@ -2559,7 +2633,9 @@ bool walk_run(
             //  some places look like a text box, like the white bottom of
             //  the S.S. Anne corridors.)
             const bool box = !arrow && box_talks < 3 && screen && text_box.detect(screen);
-            if (arrow || box){
+            if ((arrow || box) && story_close_text_on_the_way(rt)){
+                rt.facing = DPAD_NONE;
+            }else if (arrow || box){
                 if (box){
                     box_talks++;
                 }
