@@ -634,6 +634,7 @@ jobs:
           cd Arduino-Source/SerialPrograms/bin
           #  The tests that read numbers and names need Tesseract's English
           #  data, which Packages has in a zip: without it they are skipped.
+          mkdir -p DownloadedResources/Tesseract
           unzip -q -o ../../Packages/DownloadedResources/Tesseract.zip eng.traineddata -d DownloadedResources/Tesseract
           "$EXE" --command-line-test-mode --disable-file-logger ${OTHER_CARDS:+"$OTHER_CARDS"}
 
