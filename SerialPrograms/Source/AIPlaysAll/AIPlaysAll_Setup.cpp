@@ -938,6 +938,8 @@ public:
     bool player_can_stop() const;
     void stop_player();
     void go_room(const QString& name);
+    bool lacks_games() const;
+    void go_main_window(const QString& room);
     void go_stage();
     void go_on();
     void go_resume_page();
@@ -17144,6 +17146,10 @@ void Canvas::go_done_phone(){
     });
 }
 void Canvas::go_games(int selected){
+    if (m_new && lacks_games()){
+        go_main_window("games");
+        return;
+    }
     fill_games();
     queue_page([this, selected]{
         return m_new ? std::unique_ptr<Page>(new GamesRoom(*this, selected)) : std::unique_ptr<Page>(new GamesPage(*this, selected));
@@ -20744,6 +20750,96 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.wait(2.5);
         checker.check(canvas.page_name() == "console", "then the console, not " + canvas.page_name());
         shot(canvas, "-20-first-console");
+    }
+    //  The setup has no games of its own (the main window lists them): the
+    //  cross next to its first step leads there, never to an empty list.
+    for (const char* room : {"games", "together", "settings"}){
+        SetupRequest request = given;
+        request.games.clear();
+        request.programs.clear();
+        request.list_games = nullptr;
+        request.ask_console = true;
+        request.ask_board = true;
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.set_scan([]{ return HardwareState(); });
+        QEventLoop loop;
+        canvas.start(&loop);
+        canvas.show();
+        canvas.wait(2.5);
+        for (int c = 0; c < CONSOLE_COUNT; c++){
+            if (QString(CONSOLES[c].code) == "3ds"){
+                canvas.click("console:" + QString::number(c));
+            }
+        }
+        canvas.wait(0.3);
+        canvas.click("continue");
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() != "console" && canvas.click("back"), "the steps of the 3DS follow: " + canvas.page_name());
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() == "console" && canvas.click(QString("arm:") + room),
+            "the setup is at the choice of a console, with the cross next to it: " + canvas.page_name());
+        canvas.wait(1.5);
+        checker.check(canvas.finished() && canvas.result().console_code == "3ds" && canvas.result().open_panel == QString("room ") + room,
+            QString(room) + " in the setup ends it, and the main window shows it: " + canvas.page_name() + ", " + canvas.page_state()
+            + ", " + canvas.result().console_code + ", " + canvas.result().open_panel);
+    }
+    //  The window around the consoles has no games either.
+    {
+        SetupRequest request = given;
+        request.games.clear();
+        request.programs.clear();
+        request.list_games = nullptr;
+        request.overview = true;
+        request.host = true;
+        request.instance_list = []{ return sample_consoles(); };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        canvas.go_on();
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "now" && canvas.last_url().startsWith("console:") && canvas.last_url().endsWith("/games"),
+            "the overview asks the window of a console for its games: " + canvas.page_name() + ", " + canvas.last_url());
+    }
+    //  Another console for this installation: the page says that this one
+    //  changes, and has the way to a second one. And a console is closed from
+    //  its own window too.
+    {
+        SetupRequest request = given;
+        request.ask_game = true;
+        request.console_code = "3ds";
+        request.instance_list = []{ return sample_consoles(); };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.set_scan([]{ return HardwareState(); });
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        canvas.click("console");
+        canvas.wait(1.5);
+        shot(canvas, "-26-another-console");
+        const QString own = instance_name_text(sample_consoles().front());
+        checker.check(canvas.page_name() == "console" && !own.isEmpty() && words.join(" ").contains(own) && canvas.has_hit("console-new"),
+            name + ": another console says which installation changes (" + own + ")");
+        canvas.click("console-new");
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() == "games" && canvas.console_code() == "3ds", name + ": a new console leaves this one as it was: " + canvas.console_code());
+        canvas.go_room("devices");
+        canvas.wait(1.5);
+        for (const InstanceInfo& info : sample_consoles()){
+            if (info.running && !info.main){
+                canvas.click("dev-close:" + info.id);
+                break;
+            }
+        }
+        canvas.wait(0.3);
+        shot(canvas, "-27-close-a-console");
+        checker.check(canvas.has_hit("dev-close:" + canvas.own_id()), name + ": a console can be closed in its own window");
     }
     if (full){
         SetupRequest request = given;

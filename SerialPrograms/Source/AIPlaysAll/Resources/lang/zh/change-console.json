@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll：更换主机，以及在自己的窗口中关闭主机。",
+ "%1 changes to the console you pick here. For a console next to it, press New console.": "%1 会换成你在这里选择的主机。要另外添加一台主机，请按“新主机”。",
+ "Once closed, you can remove it here.": "关闭后，可以在这里移除它。"
+}
