@@ -1390,6 +1390,12 @@ Not counted in the table above.
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Your own colors on the wireless Pro Controller 2 (1 January 2027)
+
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp`, `AIPlaysAll_Switch2Wireless.h`, `AIPlaysAll_Switch2Wireless_Tests.cpp`
+- M `Switch2Wireless/main/BoardCore.h`, `main.cpp`, `CMakeLists.txt`, `Switch2Wireless/CMakeLists.txt`, `README.md`, `Switch2Wireless/bin/switch2-wireless-esp32s3.bin`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/switch2-colors.json`, M `switch2-wireless.json` there
+
 ## A Raspberry Pi as the controller of a Switch 1 (27 December 2026)
 
 - A `.github/workflows/switch-pi.yml`
