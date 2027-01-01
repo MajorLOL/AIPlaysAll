@@ -2262,3 +2262,11 @@ Not counted in the table above.
 - M `SerialPrograms/Source/Pokemon/Inference/Pokemon_TypeReader.cpp`, `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`, `PokemonHome_SummaryReader.h`, `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxNavigation.cpp`, and three new test pictures in the other readers of `SerialPrograms/Source/VideoGames/PokemonHome/Inference/` (#2252)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/upstream-sync-jan1.json`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the test pictures at v2.1.0)
+
+## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp`, `AIPlaysAll_3DSHzMod.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_3DSPokemonAdapter.h`, `AIPlaysAll_3DSPokemonHunt.cpp`, `AIPlaysAll_3DSPokemonHunt.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_NetConsoles.cpp`, `AIPlaysAll_Setup.cpp`, `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`

@@ -13612,7 +13612,7 @@ constexpr ConsoleInfo CONSOLES[] = {
     //  A Nintendo 3DS or 2DS with Luma3DS (InputRedirection, for the buttons)
     //  and NTR-HR (GPL-2.0, a separate project, for the picture): no board and
     //  no capture card. Experimental: not tried on a 3DS yet.
-    {"3ds",         "Nintendo 2DS/3DS",     "Over Wi-Fi, with Luma3DS and NTR-HR",  true},
+    {"3ds",         "Nintendo 2DS/3DS",     "Over Wi-Fi, with Luma3DS",  true},
     //  The games of a Game Boy, a Game Boy Color and a Game Boy Advance in the
     //  emulator that is built into the program (AIPlaysAll_MgbaBuiltIn.h): no
     //  console, no board and no capture card, only the user's own game file
@@ -15267,16 +15267,16 @@ const NetSpec& net_spec(const QString& route, const QString& console){
     };
     static const NetSpec N3DS{
         "Connect the 3DS",
-        "Luma3DS takes the buttons over Wi-Fi (InputRedirection) and NTR-HR sends both screens. AIPlaysAll speaks both itself: no board, no capture card and no other viewer.",
+        "Luma3DS takes the buttons over Wi-Fi (InputRedirection), and NTR-HR or ChirunoMod sends the picture. AIPlaysAll speaks all of them itself: no board, no capture card and no other viewer.",
         "Address of the 3DS", "192.168.1.70",
         "On the 3DS",
         {
-            {"The 3DS needs Luma3DS. A New 3DS or New 2DS is best: NTR-HR gives an older one only a few pictures a second. Skip this page for the games of the DS, or if boards are built in.", nullptr},
+            {"The 3DS or 2DS needs Luma3DS. Skip this page for the games of the DS, or if boards are built in.", nullptr},
             {"Open the Rosalina menu (L, DOWN and SELECT together), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu.", nullptr},
-            {"Start NTR-HR with BootNTR Selector. After a restart of the 3DS, do this again.", nullptr},
+            {"For the picture: on a New 3DS or New 2DS start NTR-HR with BootNTR Selector. On an older 3DS or 2DS start ChirunoMod, open the game, and do step 2 again. Only Shiny RNG or Trainer ID RNG? Skip this step: they need no picture.", nullptr},
             {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow AIPlaysAll on the network: the pictures come in on UDP port 8001.", nullptr},
         },
-        "A New 3DS or New 2DS near the router. A press takes a few milliseconds; a New 3DS sends 40 to 60 pictures a second.",
+        "Keep the 3DS near the router. A press takes a few milliseconds. A New 3DS or New 2DS sends 40 to 60 pictures a second, an older one only a few.",
         false,
     };
     //  A Switch with custom firmware and sys-botbase 3: no board, the
