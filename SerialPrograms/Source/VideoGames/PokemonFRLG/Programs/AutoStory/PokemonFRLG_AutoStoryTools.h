@@ -976,8 +976,8 @@ StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed
 //  (Often the game itself closes such a box on the next press of the d-pad in
 //  another direction than the last talk's, WaitForAorBPress() in scrcmd.c,
 //  and the walk goes on. So where a REPEL ends is counted by the generator,
-//  Builder: repel_plan().)
-bool story_close_text_on_the_way(StoryRuntime& rt);
+//  Builder: repel_plan().) "sign": whether it was a sign's.
+bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign = nullptr);
 
 //  Close menus and text boxes until the player can move.
 void story_back_to_overworld(StoryRuntime& rt, const std::string& where);

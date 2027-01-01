@@ -1691,13 +1691,38 @@ enum class PartyScreen{
     OTHER,      //  the small menu of one Pokemon
 };
 
+//  The party menu's background, and the line below the top edge of the box at
+//  the bottom of the screen (see party_screen()).
+struct PartyLook{
+    bool background = false;
+    bool even = false;
+    double brightness = 0;
+    double spread = 0;
+
+    PartyLook(const ImageViewRGB32& screen)
+        : background(is_solid(
+            game_box(screen, ImageFloatBox(0.028, 0.500, 0.010, 0.180)),
+            { 0.020, 0.424, 0.412 }, 0.25, 20
+        ))
+    {
+        const ImageStats top = image_stats(
+            game_box(screen, ImageFloatBox(0.0372308, 0.750154, 0.925538, 0.00934615))
+        );
+        brightness = top.average.sum();
+        spread = top.stddev.sum();
+        even = spread <= 40;
+    }
+    //  A text in the party menu's large box.
+    bool message() const{
+        return background && even && brightness >= 550;
+    }
+};
+
 //  The party menu after a pick in it: gone (the Pokemon came in), on its
 //  list, or showing "X has no energy left to battle!" in its large text
 //  box. PartyMenuDetector sees only the list: it wants the teal background
 //  left of the list down to where the small text box begins, and the large
-//  box begins higher (with build 10 the loop's six seconds of looking ran
-//  out on that text each time; BattleDialogDetector then took the white
-//  box for the battle's, and a blind A closed it). What is looked at here:
+//  box begins higher. What is looked at here:
 //  - the list: PartyMenuDetector;
 //  - the party menu's background, the upper part of the detector's box
 //    (the large box's frame begins at 0.70 of the height). The color test
@@ -1720,19 +1745,14 @@ PartyScreen party_screen(ConsoleHandle& console, ProControllerContext& context){
                 console.log("After the pick: the party menu's list.");
                 return PartyScreen::LIST;
             }
-            const bool background = is_solid(
-                game_box(screen, ImageFloatBox(0.028, 0.500, 0.010, 0.180)),
-                { 0.020, 0.424, 0.412 }, 0.25, 20
-            );
-            const ImageStats top = image_stats(
-                game_box(screen, ImageFloatBox(0.0372308, 0.750154, 0.925538, 0.00934615))
-            );
-            const double brightness = top.average.sum();
-            const bool even = top.stddev.sum() <= 40;
+            const PartyLook look_now(screen);
+            const bool background = look_now.background;
+            const double brightness = look_now.brightness;
+            const bool even = look_now.even;
             //  (The numbers: for a log that shows a pick going wrong.)
             seen = std::string(background ? "" : "not ") + "the party menu's background; the box's top line " +
-                std::to_string((int)brightness) + " of 765, spread " + std::to_string((int)top.stddev.sum());
-            if (background && even && brightness >= 550){
+                std::to_string((int)brightness) + " of 765, spread " + std::to_string((int)look_now.spread);
+            if (look_now.message()){
                 console.log("After the pick: a text in the party menu's large box (" + seen + ").");
                 return PartyScreen::MESSAGE;
             }
@@ -1754,6 +1774,29 @@ PartyScreen party_screen(ConsoleHandle& console, ProControllerContext& context){
     }
     console.log("After the pick: neither the party menu nor the battle's box (" + seen + "). Taken for the battle.");
     return PartyScreen::GONE;
+}
+
+//  After an item on a Pokemon: B on the text in the party menu's large box,
+//  until the party menu is gone.
+void close_party_message(ConsoleHandle& console, ProControllerContext& context, Milliseconds longest){
+    const WallClock deadline = current_time() + longest;
+    while (current_time() < deadline){
+        VideoSnapshot screen = console.video().snapshot();
+        if (!screen){
+            return;
+        }
+        const PartyLook look(screen);
+        BattleDialogDetector battle_text(COLOR_RED);
+        if (!look.background || battle_text.detect(screen)){
+            return;
+        }
+        if (look.message()){
+            pbf_press_button(context, BUTTON_B, 160ms, 340ms);
+        }else{
+            pbf_wait(context, 200ms);
+        }
+        context.wait_for_all_requests();
+    }
 }
 
 //  The party menu during a battle: send in the one at battle position
@@ -2226,9 +2269,12 @@ BagUse heal_in_battle(ConsoleHandle& console, ProControllerContext& context, boo
         context.wait_for_all_requests();
         return BagUse::FAILED;
     }
-    //  "X's HP was restored by N points." Then the turn goes on.
+    //  "X's HP was restored by N points." Then the turn goes on. The bar fills
+    //  first, a point a frame: with 200 of them the text comes only after
+    //  this press. So until the party menu is gone.
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
+    close_party_message(console, context, 6000ms);
     restore = rank >= 999;
     last_rank = rank;
     return BagUse::USED;
@@ -2867,6 +2913,7 @@ StoryBattleResult run_story_battle(
     //  on the S.S. Anne, for a text box.)
     bool battle_confirmed = false;
     int text_only_in_row = 0;   //  turns with only a text box (no arrow) seen
+    int party_texts = 0;        //  texts in the party menu's box, closed by the loop
     //  A wild battle before its first battle menu was looked at: what is
     //  done with the foe (caught, run from, fought) is decided at that menu.
     //  Times a text box without the arrow was waited out there instead of
@@ -4742,6 +4789,28 @@ StoryBattleResult run_story_battle(
                     pressed_blind = false;
                     break;
                 }
+            }
+
+            if (PartyLook(screen).message()){
+                //  "X's HP was restored by 200 points.", still up: the party
+                //  menu's box is as white as that of someone talking, and is
+                //  not the scene after the battle.
+                //  (Again and again: a place that only looks like it.)
+                if (++party_texts % 4 == 0 && in_overworld(console, context)){
+                    if (lost){
+                        return StoryBattleResult::LOST;
+                    }
+                    if (!seen_battle){
+                        return StoryBattleResult::NO_BATTLE;
+                    }
+                    console.log("Battle over: only the look of the party menu's text was left.");
+                    return over();
+                }
+                console.log("A text in the party menu: closing it with B.");
+                last_activity = current_time();
+                pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                context.wait_for_all_requests();
+                break;
             }
 
             BattleDialogDetector battle_text(COLOR_RED);

@@ -22,9 +22,8 @@
  *  20th.
  *
  *  So the white YES/NO box is looked for with the edge of the text box
- *  above that strip as well (BattleDialogDetector). A white floor and a
- *  text box look the same to those two: the letters of the box tell them
- *  apart.
+ *  above that strip as well (BattleDialogDetector), and with the letters
+ *  of the box: a white floor has none.
  *
  *  2. The nurse's "Would you like me to heal your POKeMON back to perfect
  *  health?". Every other question on the maps has its box at the right edge

@@ -1472,7 +1472,18 @@ StoryBattleResult story_checked_step(
             rt.safari_over = true;
             return StoryBattleResult::NO_BATTLE;
         }
-        if (ret == 2 && story_close_text_on_the_way(rt)){
+        bool sign = false;
+        if (ret == 2 && story_close_text_on_the_way(rt, &sign)){
+            if (sign && moved != nullptr && rt.verify_walking && !t.lost() && t.reliable() && t.tiles() == 0){
+                //  Against the sign: no step. (AI Plays walks on for the
+                //  steps it asked for, and has to hear of it.)
+                *moved = false;
+                return StoryBattleResult::NO_BATTLE;
+            }
+            if (sign){
+                //  The caller looks where the player is.
+                rt.false_battles++;
+            }
             step_back();
             return StoryBattleResult::NO_BATTLE;
         }
@@ -1819,22 +1830,40 @@ bool back_to_the_door(StoryRuntime& rt, DpadPosition push, const char* leg_name)
     if (!place.clear || (place.x == 0 && place.y == 0)){
         return false;
     }
-    //  Along the wall first, then toward it.
-    std::pair<DpadPosition, int> ways[2] = {
-        {place.x > 0 ? DPAD_LEFT : DPAD_RIGHT, std::abs(place.x)},
-        {place.y > 0 ? DPAD_UP : DPAD_DOWN, std::abs(place.y)},
-    };
-    if (push == DPAD_LEFT || push == DPAD_RIGHT){
-        std::swap(ways[0], ways[1]);
+    if (place.x == (push == DPAD_LEFT ? -1 : (push == DPAD_RIGHT ? 1 : 0)) &&
+        place.y == (push == DPAD_UP ? -1 : (push == DPAD_DOWN ? 1 : 0))
+    ){
+        //  On the warp itself, and no one stays on that tile of this map: it
+        //  is the same tile of the next one, which looks alike, and the fade
+        //  was not seen. (Navel Rock's stairs.) Off it and onto it again is
+        //  the way back.
+        return false;
     }
-    for (const auto& [way, tiles] : ways){
-        for (int tile = 0; tile < tiles; tile++){
-            RunAttempt step = attempt_moves(rt, way, 1, WALK_FRAMES, 1, false, false, true);
-            if (step.event != RunEvent::NONE || step.lost || step.moves != 1){
-                rt.console.log(std::string("The way back to the door does not go: ") + leg_name, COLOR_ORANGE);
-                return false;
-            }
+    //  Along the wall first, then toward it. Where that is shut, the other
+    //  way around.
+    const DpadPosition ways[2] = {
+        place.x > 0 ? DPAD_LEFT : DPAD_RIGHT,
+        place.y > 0 ? DPAD_UP : DPAD_DOWN,
+    };
+    int left[2] = {std::abs(place.x), std::abs(place.y)};
+    int axis = push == DPAD_LEFT || push == DPAD_RIGHT ? 1 : 0;
+    bool shut = false;
+    while (left[0] + left[1] > 0){
+        if (left[axis] == 0){
+            axis = 1 - axis;
         }
+        const RunAttempt step = attempt_moves(rt, ways[axis], 1, WALK_FRAMES, 1, false, false, true);
+        if (step.event == RunEvent::NONE && !step.lost && step.moves == 1){
+            left[axis]--;
+            shut = false;
+            continue;
+        }
+        if (step.event != RunEvent::NONE || step.lost || shut || left[1 - axis] == 0){
+            rt.console.log(std::string("The way back to the door does not go: ") + leg_name, COLOR_ORANGE);
+            return false;
+        }
+        shut = true;
+        axis = 1 - axis;
     }
     return true;
 }
@@ -5170,8 +5199,12 @@ bool close_sign_text(StoryRuntime& rt){
 }
 }
 
-bool story_close_text_on_the_way(StoryRuntime& rt){
-    if (close_sign_text(rt)){
+bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign){
+    const bool closed = close_sign_text(rt);
+    if (sign != nullptr){
+        *sign = closed;
+    }
+    if (closed){
         return true;
     }
     auto wore_off = [](const std::string& text){
