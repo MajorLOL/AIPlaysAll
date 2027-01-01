@@ -249,6 +249,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.cpp`
