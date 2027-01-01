@@ -497,6 +497,11 @@ struct RunAttempt{
     AutoStoryScroll::Screen start;
 };
 
+//  How many letters a text has.
+size_t letters_in(const std::string& text){
+    return (size_t)std::count_if(text.begin(), text.end(), [](char c){ return std::isalpha((unsigned char)c) != 0; });
+}
+
 //  From a standstill, try to make "moves" moves (steps, jumps) in
 //  "direction" as one held input. Stops early if a battle or a text box
 //  shows up. With "track", the video tells how many moves were made.
@@ -721,6 +726,23 @@ RunAttempt attempt_moves(
         //  that stays is asked about.
         WhiteDialogWatcher words(COLOR_RED);
         if (wait_until(rt.console, rt.context, 600ms, { words }) == 0){
+            result.event = RunEvent::DIALOG;
+        }
+    }else if (result.event == RunEvent::NONE && !dark && !dialog.on_at_start() &&
+        (t.lost() || std::abs(t.tiles()) < moves * tiles_per_move)
+    ){
+        //  Or the picture blurred right before the box came, as it does at
+        //  every fifth step with a poisoned Pokemon: the map seemed to move
+        //  then, and "dialog" took the box for scenery. With words in it, on
+        //  a run that came short or that the video lost, it is a text box.
+        //  (Fuchsia City, 2 January 2027: FLAREON fainted three steps into
+        //  the 14 to the door of the Pokemon Center. The screen that had
+        //  changed was taken for the warp, the route went on as from inside,
+        //  which was up into the house beside the player, and there it
+        //  talked to someone for the nurse and saved the game: no way on
+        //  from that save.)
+        VideoSnapshot screen = rt.console.video().snapshot();
+        if (screen && dialog_detector.detect(screen) && letters_in(story_read_page(rt)) >= 4){
             result.event = RunEvent::DIALOG;
         }
     }
@@ -973,6 +995,32 @@ void tell_fight(
         fight.balls = memory.legendary_balls > 0 ? (size_t)memory.legendary_balls : 0;
     }
     AIPlaysAll::Commentary::fight_over(fight);
+}
+
+//  Worn out on the way (low on HP, the lead fainted, or no move that
+//  does damage has PP left): no more wild fights until the next Pokemon
+//  Center. Each one only costs what the trainers ahead need. (Mt. Moon,
+//  5 December 2026: the party fainted to a wild PARAS after a long walk
+//  of wild fights without PP for VINE WHIP.)
+void spare_until_heal(StoryRuntime& rt){
+    if ((rt.battle.wild_run && !rt.sparing_hp) ||
+        !(rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35) || low_on_damage_pp(rt.memory))
+    ){
+        return;
+    }
+    int left = 0;
+    int total = 0;
+    const bool few = low_on_damage_pp(rt.memory, &left, &total);
+    rt.flee_until_heal = true;
+    rt.sparing_hp = false;
+    rt.battle.wild_run = true;
+    rt.console.log(
+        (rt.lead_fainted ? std::string("The lead fainted")
+            : few ? "Few attacks left (" + std::to_string(left) + " of " + std::to_string(total) + " PP)"
+            : std::string("Low on HP")) +
+        ": until the next Pokemon Center, running from wild battles.",
+        COLOR_ORANGE
+    );
 }
 
 }   //  namespace
@@ -1262,28 +1310,10 @@ StoryBattleResult story_battle(
         }
         break;
     }
-    //  Worn out on the way (low on HP, the lead fainted, or no move that
-    //  does damage has PP left): no more wild fights until the next Pokemon
-    //  Center. Each one only costs what the trainers ahead need. (Mt. Moon,
-    //  5 December 2026: the party fainted to a wild PARAS after a long walk
-    //  of wild fights without PP for VINE WHIP.)
-    if (result != StoryBattleResult::LOST && (!rt.battle.wild_run || rt.sparing_hp) &&
-        (kind == StoryBattleKind::WILD || kind == StoryBattleKind::TRAINER) &&
-        (rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35) || low_on_damage_pp(rt.memory))
+    if (result != StoryBattleResult::LOST &&
+        (kind == StoryBattleKind::WILD || kind == StoryBattleKind::TRAINER)
     ){
-        int left = 0;
-        int total = 0;
-        const bool few = low_on_damage_pp(rt.memory, &left, &total);
-        rt.flee_until_heal = true;
-        rt.sparing_hp = false;
-        rt.battle.wild_run = true;
-        rt.console.log(
-            (rt.lead_fainted ? std::string("The lead fainted")
-                : few ? "Few attacks left (" + std::to_string(left) + " of " + std::to_string(total) + " PP)"
-                : std::string("Low on HP")) +
-            ": until the next Pokemon Center, running from wild battles.",
-            COLOR_ORANGE
-        );
+        spare_until_heal(rt);
     }
     return result;
 }
@@ -4330,6 +4360,46 @@ void story_flee_over(StoryRuntime& rt){
     rt.laps.saved.wild_run = rt.always_wild_run;
 }
 
+namespace{
+//  After a heal the player stands in front of a nurse. Anywhere else, someone
+//  else was talked to, in a house beside the Pokemon Center: nobody is
+//  healed, and a save here has no way on (Fuchsia City, 2 January 2027: the
+//  story stopped after four tries from such a save). The last save has.
+//  Only where this video showed it right at a heal before.
+void check_at_nurse(StoryRuntime& rt, const std::string& where){
+    double fit = -1;
+    for (int look = 0; look < 2; look++){
+        if (look > 0){
+            pbf_mash_button(rt.context, BUTTON_B, 1000ms);
+            rt.context.wait_for_all_requests();
+        }
+        AutoStoryScroll::Screen picture;
+        if (!story_take_picture(rt, picture)){
+            return;
+        }
+        fit = AutoStoryPlace::nurse_fit(picture);
+        if (fit >= AutoStoryPlace::MIN_NURSE_FIT){
+            rt.nurses_seen++;
+            return;
+        }
+    }
+    char text[16];
+    snprintf(text, sizeof(text), "%.3f", fit);
+    rt.console.log(
+        "Healing: the player does not stand in front of a nurse (fit " + std::string(text) + ").",
+        COLOR_ORANGE
+    );
+    if (rt.nurses_seen > 0){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "story_heal(): This is no Pokemon Center: " + where +
+            ". The route came out somewhere else.",
+            rt.console
+        );
+    }
+}
+}
+
 void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     StoryMemoryScope memory_scope("healing");
     rt.console.log("Healing: " + where);
@@ -4343,6 +4413,7 @@ void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     if (quick < 2){
         story_cutscene(rt, 0ms, 30s, false, "Nurse at " + where);
     }
+    check_at_nurse(rt, where);
     rt.lead_fainted = false;
     rt.memory.pp_restored();
     //  Everyone is up again, at full HP.
@@ -5254,6 +5325,50 @@ bool close_sign_text(StoryRuntime& rt){
     }
     return true;
 }
+
+//  "FLAREON fainted...": poison took the last HP of a Pokemon on the way, one
+//  text for each that it did. Closed. False when it is another text.
+bool close_faint_text(StoryRuntime& rt, std::string text){
+    std::string name;
+    if (!story_says_fainted_walking(text, &name)){
+        return false;
+    }
+    for (int texts = 0; texts < 6; texts++){
+        //  Which one: the species last seen in front, or a member of the
+        //  team by its place in the party. One that is neither counts as the
+        //  lead: that is who fights, and who is poisoned then.
+        int member = -1;
+        for (size_t i = 0; i < rt.team.size() && member < 0; i++){
+            for (const std::string& slug : rt.team[i].line){
+                if (story_same_name(name, slug)){
+                    member = (int)i;
+                    name = slug;
+                    break;
+                }
+            }
+        }
+        const bool lead = member <= 0 ||
+            (rt.lead_species != nullptr && story_same_name(name, rt.lead_species->slug));
+        if (member >= 0){
+            rt.memory.team_down.insert(member);
+        }
+        rt.lead_fainted |= lead;
+        rt.console.log("Poison: " + name + " fainted on the way" + (lead ? ", the lead." : "."), COLOR_ORANGE);
+        pbf_press_button(rt.context, BUTTON_B, 160ms, 1040ms);
+        rt.context.wait_for_all_requests();
+        WhiteDialogDetector dialog(COLOR_RED);
+        VideoSnapshot screen = rt.console.video().snapshot();
+        if (!screen || !dialog.detect(screen)){
+            break;
+        }
+        story_wait_for_page(rt, 2500ms, false);
+        if (!story_says_fainted_walking(story_read_dialog(rt), &name)){
+            break;
+        }
+    }
+    spare_until_heal(rt);
+    return true;
+}
 }
 
 bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign){
@@ -5274,6 +5389,18 @@ bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign){
         //  in each of three stories, 15 seconds each time.)
         story_wait_for_page(rt, 2500ms, false);
         text = story_read_dialog(rt);
+    }
+    //  The same for a Pokemon that poison wore out: "FLAREON fai". What
+    //  someone says is blue or red, and hardly a letter of it is read here.
+    for (int looks = 0; looks < 10 && !story_says_fainted_walking(text) &&
+        story_may_say_fainted_walking(text) && (looks == 0 || letters_in(text) >= 4); looks++
+    ){
+        pbf_wait(rt.context, 200ms);
+        rt.context.wait_for_all_requests();
+        text = story_read_dialog(rt);
+    }
+    if (close_faint_text(rt, text)){
+        return true;
     }
     if (!wore_off(text)){
         return false;

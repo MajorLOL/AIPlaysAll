@@ -884,6 +884,31 @@ public:
         {
             check(story_says("blastoise has no moves left!", "moves left"), "no moves left");
             check(!story_says("lapras has no energy left to battle!", "moves left"), "no energy left is not that");
+            //  Poison on the way ("FLAREON fainted..."), and the texts of the
+            //  game that come nearest to it.
+            const Language language = story_language();
+            std::string who;
+            story_set_language(Language::English);
+            check(story_says_fainted_walking("flareon fainted...", &who) && who == "flareon", "FLAREON fainted...");
+            check(story_says_fainted_walking("F1AREON fa1nted", &who), "a letter of each read wrong");
+            check(story_says_fainted_walking("mr. mime fainted..."), "MR. MIME fainted...");
+            check(story_says_fainted_walking("kangaskhan fainted..."), "the longest names");
+            check(!story_says_fainted_walking("fainted"), "no name");
+            check(story_may_say_fainted_walking("flareon") && story_may_say_fainted_walking("kangaskhan fai"), "still being printed");
+            check(!story_may_say_fainted_walking("repel's effect wo"), "the REPEL, still being printed");
+            check(!story_may_say_fainted_walking("hey! you're trai"), "a trainer, still being printed");
+            check(!story_says_fainted_walking("repel's effect wore off..."), "the REPEL");
+            check(!story_says_fainted_walking("my pokemon was poisoned! it fainted while we were walking!"), "someone who talks of it");
+            check(!story_says_fainted_walking("pokemon centers heal your tired, hurt, or fainted"), "heals the fainted");
+            check(!story_says_fainted_walking("revive is costly, but it revives fainted"), "REVIVE");
+            story_set_language(Language::Spanish);
+            check(story_says_fainted_walking("flareon se debilito...", &who) && who == "flareon", "FLAREON se debilito...");
+            check(story_may_say_fainted_walking("kangaskhan se deb"), "still being printed, in Spanish");
+            check(!story_says_fainted_walking("has debilitado a mi pokemon!"), "someone who lost");
+            story_set_language(language);
+            check(story_same_name("flareon", "flareon") && story_same_name("fareon", "flareon"), "a letter of the name missing");
+            check(story_same_name("nidoranf", "nidoran-f") && story_same_name("mrmime", "mr-mime"), "names with marks");
+            check(!story_same_name("vaporeon", "flareon") && !story_same_name("pidgey", "pidgeotto"), "another species");
             StoryBattleMemory memory;
             memory.no_moves_left = true;
             memory.no_list_in_row = 2;

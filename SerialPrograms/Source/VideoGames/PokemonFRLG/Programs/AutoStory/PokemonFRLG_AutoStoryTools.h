@@ -656,6 +656,8 @@ struct StoryRuntime{
     uint64_t quick_heals = 0;
     uint64_t quick_heal_ms = 0;
     uint64_t quick_heal_misses = 0;
+    //  Heals with the player seen in front of a nurse (check_at_nurse()).
+    uint64_t nurses_seen = 0;
     //  Saves whose end was found by the start menu (story_save()).
     uint64_t quick_saves = 0;
     uint64_t quick_save_ms = 0;

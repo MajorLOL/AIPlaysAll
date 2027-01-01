@@ -659,6 +659,50 @@ bool story_says_no_hit(const std::string& text){
         (!spanish && story_says(text, "attack missed"));
 }
 
+namespace{
+//  "FLAREON fainted...", by the letters. A name has 10 of them at most, and
+//  one of each part may be read wrong.
+constexpr size_t LONGEST_NAME = 11;
+std::string fainted_walking(){
+    return story_language() == Language::Spanish ? "sedebilito" : "fainted";
+}
+}
+
+bool story_may_say_fainted_walking(const std::string& text){
+    const std::string end = fainted_walking();
+    const std::string letters = only_letters(story_fold(text));
+    if (letters.size() <= LONGEST_NAME){
+        return true;
+    }
+    for (size_t name = 1; name <= LONGEST_NAME; name++){
+        const std::string rest = letters.substr(name);
+        if (rest.size() <= end.size() && letters_wrong(rest, end.substr(0, rest.size())) <= rest.size() / 4){
+            return true;
+        }
+    }
+    return false;
+}
+
+bool story_says_fainted_walking(const std::string& text, std::string* name){
+    const std::string end = fainted_walking();
+    const std::string letters = only_letters(story_fold(text));
+    if (letters.size() <= end.size() || letters.size() > end.size() + LONGEST_NAME ||
+        letters_wrong(letters.substr(letters.size() - end.size()), end) > 1
+    ){
+        return false;
+    }
+    if (name != nullptr){
+        *name = letters.substr(0, letters.size() - end.size());
+    }
+    return true;
+}
+
+bool story_same_name(const std::string& name, const std::string& slug){
+    const std::string a = only_letters(story_fold(name));
+    const std::string b = only_letters(slug);
+    return a.size() <= b.size() + 1 && letters_wrong(a, b) <= 1;
+}
+
 char story_x_item(const std::string& text){
     //  How the description begins, the letters only. With the ones that come
     //  nearest to them: DIRE HIT, and the vitamins (0).

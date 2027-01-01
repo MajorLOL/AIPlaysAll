@@ -105,6 +105,19 @@ bool story_says_cannot_leave(const std::string& text);
 //  By this a move is only left without a verdict for one turn.
 bool story_says_no_hit(const std::string& text);
 
+//  Whether "text", a text box that came up while walking, says that a poisoned
+//  Pokemon's HP ran out: "FLAREON fainted..." (nothing else of the game is so
+//  short and ends so, outside of battles). "name": the letters before it.
+bool story_says_fainted_walking(const std::string& text, std::string* name = nullptr);
+
+//  Whether "text" can be the beginning of that, with the rest still to be
+//  printed: "FLAREON fai". (Also the first letters of any other text.)
+bool story_may_say_fainted_walking(const std::string& text);
+
+//  Whether "name", the letters of a Pokemon's name as read, is the species
+//  "slug" ("nidoran-f"), one letter of it read wrong at most.
+bool story_same_name(const std::string& name, const std::string& slug);
+
 //  The X item that "text", a description in the bag, is of: 'A' X ATTACK, 'D'
 //  X DEFEND, 'P' X SPEED, 'Y' X ACCURACY, 'S' X SPECIAL; 0: of none of them.
 //  By the letters, a few of them read wrong as well: "Aumenta el ATAQUE en
