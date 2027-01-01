@@ -11,6 +11,6 @@ set(COMPONENTS main esptool_py)
 # Raise this when the firmware changes, together with FIRMWARE_VERSION in
 # main/BoardCore.h. Without it the number of the commit would be in the file,
 # and the same source would give another file each time.
-set(PROJECT_VER "1")
+set(PROJECT_VER "2")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(switch2_wireless)

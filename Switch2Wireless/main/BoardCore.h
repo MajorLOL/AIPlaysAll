@@ -22,6 +22,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <algorithm>
 #include <deque>
 #include <vector>
 #include "Common/Cpp/StreamConnections/PollingStreamConnections.h"
@@ -36,7 +37,7 @@ namespace Switch2Wireless{
 
 
 //  Raise this when the firmware changes. The program shows it next to the name.
-inline constexpr uint32_t FIRMWARE_VERSION = 2026122600;
+inline constexpr uint32_t FIRMWARE_VERSION = 2027010100;
 inline constexpr const char* DEVICE_NAME = "AIPlaysAll Switch 2 Wireless (ESP32-S3)";
 
 inline constexpr uint32_t CONTROLLER_ID = PABB_CID_NintendoSwitch2_WirelessProController;
@@ -48,6 +49,50 @@ inline constexpr size_t QUEUE_CAPACITY = 64;
 using State = NintendoSwitch2::OemController_State0x09;
 using Buttons = NintendoSwitch2::OemController_State0x09_Buttons;
 static_assert(sizeof(State) == 61, "Bytes 2 to 62 of the report of a Pro Controller 2.");
+
+
+//  The colors of the controller. The console reads them from the memory of the
+//  controller when it connects: a byte for the format, and then the colors.
+//  Where they are and what each one is, is the work of ndeadly:
+//  https://github.com/ndeadly/switch2_controller_research (design_info.md).
+inline constexpr uint32_t DESIGN_ADDRESS = 0x13018;
+struct Design{
+    uint8_t bytes[40];
+
+    bool operator==(const Design& x) const{
+        return memcmp(bytes, x.bytes, sizeof(bytes)) == 0;
+    }
+    //  Of the formats that are known, only these two are a Pro Controller 2.
+    bool is_pro_controller() const{
+        return bytes[0] == 0x01 || bytes[0] == 0x04;
+    }
+};
+
+//  Each color is 0xRRGGBB.
+inline Design make_design(uint32_t body, uint32_t buttons, uint32_t accent, uint32_t grips){
+    Design design;
+    memset(&design, 0, sizeof(design));
+    uint8_t* ptr = design.bytes;
+    *ptr++ = 0x01;
+    for (uint32_t color : {body, buttons, accent, grips}){
+        *ptr++ = (uint8_t)(color >> 16);
+        *ptr++ = (uint8_t)(color >> 8);
+        *ptr++ = (uint8_t)color;
+    }
+    return design;
+}
+
+//  "data" is what is in the memory of the controller from "address" on. Puts
+//  the design in it, as far as it is in that part. False: none of it is.
+inline bool put_design(const Design& design, uint32_t address, uint8_t* data, size_t bytes){
+    const uint64_t start = std::max<uint64_t>(address, DESIGN_ADDRESS);
+    const uint64_t end = std::min<uint64_t>((uint64_t)address + bytes, DESIGN_ADDRESS + sizeof(design.bytes));
+    if (start >= end){
+        return false;
+    }
+    memcpy(data + (start - address), design.bytes + (start - DESIGN_ADDRESS), (size_t)(end - start));
+    return true;
+}
 
 
 //  Why the console is gone. The program knows the first two by their number,
@@ -89,6 +134,11 @@ public:
 
     //  Forget the console and wait for a new one.
     virtual void forget_console() = 0;
+
+    //  The colors, also without power. A console that is connected is let go:
+    //  it reads them when it connects again.
+    virtual Design design() const = 0;
+    virtual void set_design(const Design& design) = 0;
 };
 
 
@@ -661,6 +711,32 @@ private:
             return;
         }
 
+        //  Only the colors. The rest of the memory of this controller is made
+        //  up by the library, and nothing else in it can be changed.
+        case PABB2_MESSAGE_REQ_NS2_OEM_CONTROLLER_READ_FLASH:{
+            if (!is_about_design(0)){
+                break;
+            }
+            const Design design = m_radio.design();
+            send(PABB2_MESSAGE_OPCODE_RET_DATA, header.id, design.bytes, sizeof(design.bytes));
+            return;
+        }
+        case PABB2_MESSAGE_REQ_NS2_OEM_CONTROLLER_WRITE_FLASH:{
+            Design design;
+            if (!is_about_design(sizeof(design.bytes))){
+                break;
+            }
+            memcpy(design.bytes, m_inbox.data() + sizeof(Message_NS2_OemController_Flash), sizeof(design.bytes));
+            if (!design.is_pro_controller()){
+                break;
+            }
+            if (!(design == m_radio.design())){
+                m_radio.set_design(design);
+            }
+            send(PABB2_MESSAGE_OPCODE_RET, header.id, nullptr, 0);
+            return;
+        }
+
         case PABB2_MESSAGE_OPCODE_CQ_CANCEL:
             m_controller.cancel();
             return;
@@ -695,6 +771,20 @@ private:
 
         //  Not known here. The computer waits for an answer to some of these.
         send(PABB2_MESSAGE_OPCODE_REQUEST_DROPPED, header.id, nullptr, 0);
+    }
+
+    //  The message in the inbox: all of the colors and nothing else, with
+    //  this many bytes behind it.
+    bool is_about_design(size_t data_bytes) const{
+        PABotBase2::Message_NS2_OemController_Flash request;
+        if (m_inbox.size() != sizeof(request) + data_bytes){
+            return false;
+        }
+        memcpy(&request, m_inbox.data(), sizeof(request));
+        return
+            request.controller_type == CONTROLLER_ID &&
+            request.address == DESIGN_ADDRESS &&
+            request.bytes == sizeof(Design::bytes);
     }
 
     void set_mode(uint32_t mode){

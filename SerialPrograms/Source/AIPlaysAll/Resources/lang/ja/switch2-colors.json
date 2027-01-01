@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll：無線Proコントローラー2の色（プログラムWireless Switch 2 Board）。",
+ "<b>Only change the colors</b><br>The board has the firmware of this page already, and stays paired.": "<b>色だけを変える</b><br>マイコンボードにはこのページのファームウェアがすでに入っています。ペアリングはそのまま残ります。",
+ "<b>Colors of the controller</b>, as the console shows them. Type each one as six characters, red, green and blue: <i>FF0000</i> is red, <i>FFFFFF</i> is white. The colors here at first are those of a real Pro Controller 2.": "<b>コントローラーの色</b>（本体に表示される色）。赤、緑、青の順に6文字で入力してください。<i>FF0000</i>は赤、<i>FFFFFF</i>は白です。最初に入っている色は、本物のProコントローラー2の色です。",
+ "<b>Body:</b>": "<b>本体部分：</b>",
+ "<b>Buttons:</b>": "<b>ボタン：</b>",
+ "<b>Accent:</b><br>Probably the rings around the sticks.": "<b>アクセント：</b><br>おそらくスティックの周りのリングです。",
+ "<b>Grips:</b>": "<b>グリップ：</b>"
+}
