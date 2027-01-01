@@ -346,23 +346,24 @@ void fly_to_pokecenter_with_retries(
 }
 
 
-PaldeaWalk::PaldeaWalk(std::vector<MapPlace> route, size_t careful_from)
+PaldeaWalk::PaldeaWalk(std::vector<MapPlace> route, size_t careful_from, double speed)
     : m_route(std::move(route))
     , m_careful_from(careful_from)
-    , m_planner(m_route)
+    , m_planner(m_route, speed)
 {}
 
 void PaldeaWalk::go_on(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const std::function<void(ProControllerContext& context, Milliseconds duration)>& careful
 ){
-    const size_t MAX_LOOKS = 45;
+    const size_t MAX_LOOKS = 60;
     const size_t MAX_NOT_SEEN = 4;
     //  A point of the route takes one or two. Around a rock it takes some more.
     const size_t MAX_AT_ONE_POINT = 12;
 
-    //  The last step was not walked to its end.
+    //  The last step was not walked to its end: that look does not count.
     m_planner.forget_place();
+    m_at_one_point -= std::min<size_t>(m_at_one_point, 1);
     while (!m_done){
         if (m_looks >= MAX_LOOKS || m_not_seen >= MAX_NOT_SEEN || m_at_one_point >= MAX_AT_ONE_POINT){
             OperationFailedExceptionWithScreenshot::fire(

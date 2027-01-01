@@ -53,6 +53,11 @@ std::optional<MapPlace> read_place_on_map(
 );
 
 
+//  How far the player gets in a second, in pixels of MapPlace: on foot with
+//  walk_forward_while_clear_front_path(), and on the ride.
+constexpr double MAP_WALK_SPEED = 8.4;
+constexpr double MAP_RIDE_SPEED = 14.6;
+
 struct WalkStep{
     //  To do first, with the camera as it still is: -1 is to the left, +1 to the right, 0 is not needed.
     int sidestep = 0;
@@ -66,7 +71,7 @@ struct WalkStep{
 class WalkByMapPlanner{
 public:
     //  Where to walk from one place to the next. The first is the start, the last the Pokecenter.
-    WalkByMapPlanner(std::vector<MapPlace> route);
+    WalkByMapPlanner(std::vector<MapPlace> route, double speed = MAP_WALK_SPEED);
 
     //  `place` is where the player is now, read from the map. Without one, the player is taken to
     //  be where the last step would have ended.
@@ -89,6 +94,7 @@ private:
 
 private:
     const std::vector<MapPlace> m_route;
+    const double m_speed;
     size_t m_next = 0;                          //  The point of the route to walk to, 0 is not known.
     MapPlace m_expected;
     MapPlace m_last;                            //  The place the last step started from,
