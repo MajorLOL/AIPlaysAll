@@ -15,6 +15,8 @@
 #include "CommonFramework/Exceptions/FatalProgramException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Exceptions/UnexpectedBattleException.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -36,6 +38,8 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "Tests/ImageUnitTest.h"
+#include "Tests/TestUtils.h"
 #include "PokemonSV_AutoStoryTools.h"
 #include "PokemonSV_PaldeaMap.h"
 #include "PokemonSV_StoryTraining.h"
@@ -99,9 +103,10 @@ const std::vector<StoryTrainingPlace>& story_training_places(){
             {{{0, 14}}, nullptr},
             {{{0, 4}, {0.29, 8}}, nullptr},
         }),
-        //  Seen on a Switch: along this road there is about one Pokemon per 10 seconds of walking.
+        //  Seen on a Switch: three to four knock-outs per round this way. Along the road (0.14) it was
+        //  not one.
         make_place("South Province (Area Two)", 23, 8, 24, {
-            {{{0.14, 12}}, nullptr},
+            {{{1.49, 12}}, nullptr},
         }, OPEN_COUNTRY),
         make_place("Cortondo (West)", 29, 10, 28, {
             {{{0.43, 14}}, nullptr},
@@ -296,6 +301,103 @@ std::string StoryTrainingWays::text(size_t way) const{
     }
     return text + ", " + std::to_string(x.wins) + (x.wins == 1 ? " win" : " wins") + " in " + std::to_string(x.rounds) +
         (x.rounds == 1 ? " round" : " rounds") + " so far";
+}
+
+
+//
+//  Something in the way
+//
+
+namespace{
+
+//  The part of the box that looks the same in both pictures. In blocks, so that the noise of a
+//  capture card does not count.
+double same_part(
+    const ImageViewRGB32& before, const ImageViewRGB32& after,
+    const ImageFloatBox& box, size_t columns, size_t rows
+){
+    size_t same = 0;
+    for (size_t row = 0; row < rows; row++){
+        for (size_t column = 0; column < columns; column++){
+            const ImageFloatBox block(
+                box.x + box.width * (double)column / (double)columns, box.y + box.height * (double)row / (double)rows,
+                box.width / (double)columns, box.height / (double)rows
+            );
+            const FloatPixel x = image_stats(extract_box_reference(before, block)).average;
+            const FloatPixel y = image_stats(extract_box_reference(after, block)).average;
+            const double difference = std::max({std::abs(x.r - y.r), std::abs(x.g - y.g), std::abs(x.b - y.b)});
+            same += difference < 12 ? 1 : 0;
+        }
+    }
+    return (double)same / (double)(columns * rows);
+}
+
+//  The square in the minimap, around the player.
+const ImageFloatBox MINIMAP(0.8624, 0.7550, 0.0875, 0.1556);
+//  Next to the player: the ground, and what is in front of it.
+const ImageFloatBox LEFT_OF_PLAYER(0.02, 0.35, 0.34, 0.40);
+const ImageFloatBox RIGHT_OF_PLAYER(0.64, 0.35, 0.34, 0.33);
+
+}
+
+bool story_player_stood_still(const ImageViewRGB32& before, const ImageViewRGB32& after){
+    if (!before || !after || before.width() != after.width() || before.height() != after.height()){
+        return false;
+    }
+    //  Measured in pictures of a Switch. The minimap: 0.96 and more against a wall, 0.62 and less
+    //  after a step, also in a desert without anything on its map. Wild Pokemon move on it too.
+    if (same_part(before, after, MINIMAP, 21, 21) < 0.85){
+        return false;
+    }
+    //  One side is enough: next to the player there can be a waterfall, or a Pokemon.
+    return
+        same_part(before, after, LEFT_OF_PLAYER, 20, 14) >= 0.7 ||
+        same_part(before, after, RIGHT_OF_PLAYER, 20, 12) >= 0.7;
+}
+
+void StoryTrainingDetour::go_aside(){
+    m_tries++;
+    m_aside = 2;
+}
+bool StoryTrainingDetour::stepped(bool stood_still){
+    if (m_gave_up){
+        return false;
+    }
+    if (!stood_still){
+        if (m_aside == 0){
+            return false;
+        }
+        m_aside--;
+        m_gone_aside++;
+        return m_aside == 0;
+    }
+    if (m_aside == 0 && m_tries < 3){
+        go_aside();
+        return true;
+    }
+    if (!m_left){
+        m_gave_up = true;
+        return true;
+    }
+    //  The other side. First back to where it began.
+    m_left = false;
+    m_tries = 0;
+    go_aside();
+    m_aside += m_gone_aside;
+    m_gone_aside = 0;
+    return true;
+}
+double StoryTrainingDetour::turn() const{
+    return m_aside == 0 ? 0 : m_left ? +1.2 : -1.2;
+}
+std::string StoryTrainingDetour::text() const{
+    if (m_gave_up){
+        return "no way past what is in the way here.";
+    }
+    if (m_aside == 0){
+        return "past it, and ahead again.";
+    }
+    return std::string("something is in the way. Around it to the ") + (m_left ? "left." : "right.");
 }
 
 
@@ -523,6 +625,8 @@ private:
     void look_around();
     //  Returns true if something was knocked out.
     bool lets_go_step(ProControllerContext& context, const LetsGoKillWatcher& kill_picture, Milliseconds stride);
+    //  After a step. `before`: the picture right before it walked.
+    bool stood_still(const VideoSnapshot& before);
     //  After a step. Returns true if the HP is a reason to go back.
     bool back_for_hp(bool was_low, bool won);
     void wait_for_knockouts(ProControllerContext& context, const LetsGoKillWatcher& kill_picture);
@@ -599,6 +703,7 @@ private:
     size_t m_rounds_since_heal = 0;
     size_t m_wins = 0;              //  Of battles of its own.
     std::optional<bool> m_has_sound;
+    bool m_stood_still = false;     //  In the last step.
     bool m_kept_list = false;       //  A picture of what can_still_battle() was asked about.
 
     bool m_catching = false;
@@ -967,13 +1072,13 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
             }
             for (; progress.leg < walk.legs.size(); progress.leg++, progress.steps = 0, progress.walked = false){
                 const StoryTrainingLeg& leg = walk.legs[progress.leg];
+                StoryTrainingDetour detour;
                 turn_to(context, leg.north);
                 if (leg.walk > 0ms && !progress.walked){
                     progress.walked = true;
                     pbf_move_left_joystick(context, {0, +1}, leg.walk, 160ms);
                 }
-                while (progress.steps < leg.steps){
-                    progress.steps++;
+                while (progress.steps < leg.steps && !detour.gave_up()){
                     const bool was_low = hp_is_low();
                     bool won = false;
                     if (own_battles()){
@@ -981,8 +1086,16 @@ void Training::walk_and_battle(ProControllerContext& context, const StoryTrainin
                     }else{
                         won = lets_go_step(context, kill_picture, leg.stride);
                     }
+                    //  A step against a wall is no step of the way.
+                    progress.steps += m_stood_still ? 0 : 1;
                     if (back_for_hp(was_low, won)){
                         return;
+                    }
+                    if (detour.stepped(m_stood_still)){
+                        tell(detour.text(), COLOR_ORANGE);
+                        if (!detour.gave_up()){
+                            turn_to(context, turned(leg.north, detour.turn()));
+                        }
                     }
                 }
             }
@@ -1044,8 +1157,10 @@ bool Training::lets_go_step(ProControllerContext& context, const LetsGoKillWatch
     }
 
     wait_for_knockouts(context, kill_picture);
+    const VideoSnapshot before = m_console.video().snapshot();
     pbf_move_left_joystick(context, {0, +1}, stride, 80ms);
     context.wait_for_all_requests();
+    m_stood_still = stood_still(before);
     wait_for_knockouts(context, kill_picture);
 
     const WallClock first = m_first_of_step.load();
@@ -1093,7 +1208,14 @@ void Training::wait_for_knockouts(ProControllerContext& context, const LetsGoKil
 
 //  round() sees the battle.
 void Training::throw_step(ProControllerContext& context, Milliseconds stride){
+    const VideoSnapshot before = m_console.video().snapshot();
     throw_ball_and_walk(context, stride);
+    m_stood_still = stood_still(before);
+}
+
+bool Training::stood_still(const VideoSnapshot& before){
+    const VideoSnapshot after = m_console.video().snapshot();
+    return before && after && story_player_stood_still(before, after);
 }
 
 
@@ -1871,6 +1993,113 @@ public:
     }
 };
 
+class Test_StoryTrainingDetour : public UnitTest{
+public:
+    Test_StoryTrainingDetour() : UnitTest("PokemonSV::AutoStory - a training walks around what is in the way") {}
+
+    //  L and R: a step to that side, A: ahead. In lower case the player stood still.
+    static std::string walk(const std::function<bool(char side, size_t step)>& is_free, size_t steps = 20){
+        StoryTrainingDetour detour;
+        std::string text;
+        for (size_t step = 0; step < steps && !detour.gave_up(); step++){
+            const char side = detour.turn() == 0 ? 'A' : detour.turn() > 0 ? 'L' : 'R';
+            const bool moved = is_free(side, step);
+            text += moved ? side : (char)(side + 'a' - 'A');
+            const double before = detour.turn();
+            //  On a line of its own: in one comparison, each compiler has its own order.
+            const bool told = detour.stepped(!moved);
+            if (told != (detour.gave_up() || detour.turn() != before)){
+                return text + " turned without a word";
+            }
+        }
+        return text + (detour.gave_up() ? " gave up" : "");
+    }
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        TEST_RESULT_COMPONENT_EQUAL_STR(walk([](char, size_t){ return true; }, 5), std::string("AAAAA"), "nothing");
+        TEST_RESULT_COMPONENT_EQUAL_STR(
+            walk([](char, size_t step){ return step != 2; }, 8), std::string("AAaLLAAA"), "a rock"
+        );
+        {
+            //  A wall, open after four steps to the left.
+            size_t left = 0;
+            auto is_free = [&](char side, size_t){
+                left += side == 'L';
+                return side != 'A' || left >= 4;
+            };
+            TEST_RESULT_COMPONENT_EQUAL_STR(walk(is_free, 9), std::string("aLLaLLAAA"), "a wall");
+        }
+        {
+            //  A corner to the left after three steps: back past where it began.
+            int at = 0;
+            auto is_free = [&](char side, size_t){
+                if (side == 'A'){
+                    return at < -1;
+                }
+                if (side == 'L' && at == 3){
+                    return false;
+                }
+                at += side == 'L' ? 1 : -1;
+                return true;
+            };
+            TEST_RESULT_COMPONENT_EQUAL_STR(walk(is_free, 14), std::string("aLLaLlRRRRRAAA"), "a corner");
+        }
+        TEST_RESULT_COMPONENT_EQUAL_STR(walk([](char, size_t){ return false; }), std::string("alr gave up"), "locked in");
+        TEST_RESULT_COMPONENT_EQUAL_STR(
+            walk([](char side, size_t){ return side != 'A'; }, 40), std::string("aLLaLLaLLaRRRRRRRRaRRaRRa gave up"), "a long wall"
+        );
+        return true;
+    }
+};
+
+class Test_StoryStoodStill : public ImageUnitTest{
+public:
+    Test_StoryStoodStill(const std::string& image)
+        : ImageUnitTest("PokemonSV::AutoStory - whether the player stood still - " + image, {image})
+    {
+        m_memory += MAX_TEST_IMAGE_RGB32_BYTES;
+    }
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope, const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& before = images[0];
+        const double scale = (double)before.width() / 1920;
+        TEST_RESULT_COMPONENT_EQUAL_STR(story_player_stood_still(before, before), true, "the same picture");
+        TEST_RESULT_COMPONENT_EQUAL_STR(story_player_stood_still(before, ImageRGB32()), false, "no picture");
+
+        //  A Pokemon walks by, also on the minimap.
+        ImageRGB32 after = before.copy();
+        fill(after, 100 * scale, 400 * scale, 500 * scale, 400 * scale);
+        fill(after, 1690 * scale, 850 * scale, 40 * scale, 40 * scale);
+        TEST_RESULT_COMPONENT_EQUAL_STR(story_player_stood_still(before, after), true, "a Pokemon");
+
+        //  A step on foot moves the minimap by a good 10 pixels, and with it the ground.
+        after = before.copy();
+        move_down(after, before, 1622 * scale, 781 * scale, 236 * scale, 236 * scale, 10 * scale);
+        TEST_RESULT_COMPONENT_EQUAL_STR(story_player_stood_still(before, after), false, "a step");
+        return true;
+    }
+
+private:
+    static void fill(ImageRGB32& image, double x0, double y0, double width, double height){
+        for (size_t y = (size_t)y0; y < (size_t)(y0 + height); y++){
+            for (size_t x = (size_t)x0; x < (size_t)(x0 + width); x++){
+                image.pixel(x, y) = 0xffe040c0;
+            }
+        }
+    }
+    static void move_down(
+        ImageRGB32& image, const ImageRGB32& from, double x0, double y0, double width, double height, double by
+    ){
+        for (size_t y = (size_t)(y0 + by); y < (size_t)(y0 + height); y++){
+            for (size_t x = (size_t)x0; x < (size_t)(x0 + width); x++){
+                image.pixel(x, y) = from.pixel(x, y - (size_t)by);
+            }
+        }
+    }
+};
+
 class Test_StoryTrainingPace : public UnitTest{
 public:
     Test_StoryTrainingPace() : UnitTest("PokemonSV::AutoStory - how long a step of the training waits") {}
@@ -2011,6 +2240,10 @@ void add_tests_StoryTraining(UnitTestDatabase& database){
     database.add<Test_StoryTrainingWatch>();
     database.add<Test_StoryEvolution>();
     database.add<Test_StoryTrainingWays>();
+    database.add<Test_StoryTrainingDetour>();
+    for (const char* image : {"ZeroGateDay_True.png", "ZeroGateNight_True.png", "ZeroGateNightBike_1_True.png"}){
+        database.add<Test_StoryStoodStill>(std::string("PokemonSV/OverworldDetector/") + image);
+    }
     database.add<Test_StoryTrainingPace>();
     database.add<Test_StoryTrainingLowHp>();
     database.add<Test_StoryTrainingPlaces>();
