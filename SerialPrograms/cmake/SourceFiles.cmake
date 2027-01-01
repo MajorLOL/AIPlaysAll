@@ -4255,6 +4255,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_CityMap.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_FollowStory.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_FollowStory.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_LumioseMap.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_LumioseMap.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Lumiose_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Lumiose_Tests.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MenuMemory.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MenuMemory.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_MissionWalk.cpp
@@ -4263,12 +4267,20 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotCity.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotConsole.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotConsole.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotLumiose.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_PilotLumiose.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Pilot_Tests.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_Pilot_Tests.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_RoomWalk.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_RoomWalk.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryGuide.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryGuide.h
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPilot.cpp
     Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPilot.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPlan.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPlan.h
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_WayWalk.cpp
+    Source/VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_WayWalk.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BoxSorter.cpp

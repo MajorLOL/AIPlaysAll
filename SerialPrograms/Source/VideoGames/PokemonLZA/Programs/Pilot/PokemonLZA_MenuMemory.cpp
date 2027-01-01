@@ -33,7 +33,7 @@ bool same_menu(const PilotMenu& a, const PilotMenu& b){
 }
 
 
-int MenuMemory::choose(const PilotMenu& menu, WallClock when, bool after_loss){
+int MenuMemory::choose(const PilotMenu& menu, WallClock when, bool after_loss, std::optional<int> known_row){
     //  "Restart battle / Continue with previous progress / Give up": the middle
     //  row shows only when there is progress to go on with.
     if (after_loss && menu.rows == 3){
@@ -44,6 +44,18 @@ int MenuMemory::choose(const PilotMenu& menu, WallClock when, bool after_loss){
     const auto known = std::find_if(m_answers.begin(), m_answers.end(), [&](const Answer& answer){
         return same_menu(answer.menu, menu);
     });
+    if (known_row && (menu.rows == 0 || *known_row < menu.rows)){
+        went_on();
+        const Answer answer{
+            .menu = menu, .when = when, .row = *known_row, .times = 1, .closed = false, .taken = false, .left = false, .uses = 1,
+        };
+        if (known == m_answers.end()){
+            m_answers.push_back(answer);
+        }else{
+            *known = answer;
+        }
+        return *known_row;
+    }
     if (known == m_answers.end()){
         constexpr size_t MOST = 40;
         if (m_answers.size() >= MOST){

@@ -1,0 +1,189 @@
+{
+ "missions": [
+  {
+   "mission": 28,
+   "title": "A Rogue Mega Altaria",
+   "level": 53,
+   "before": [
+    "Pokémon with moves that reach far: the Altaria stays up in the air."
+   ],
+   "parts": [
+    {
+     "name": "by the Holovator north-west of Wild Zone 7 to the roof with the Altaria",
+     "at": [303.9, 342.0],
+     "ways": [
+      [["walk", 262.0, 382.0], ["line", 260.8, 372.3], ["line", 250.0, 374.0], ["lift", 240.8, 376.2],
+       ["roof", 254.0, 364.5], ["roof", 270.0, 357.5], ["roof", 286.5, 353.0], ["glide", 291.5, 342.5],
+       ["roof", 303.9, 342.0]],
+      [["walk", 262.0, 382.0], ["line", 260.8, 372.3], ["line", 250.0, 374.0], ["lift", 240.8, 376.2],
+       ["roof", 254.0, 364.5], ["roof", 268.0, 360.0], ["roof", 286.5, 361.5], ["climb", 288.6, 361.5, "east"],
+       ["roof", 300.0, 367.0], ["roof", 313.0, 365.5], ["glide", 308.0, 351.0], ["roof", 303.9, 342.0]]
+     ],
+     "by_hand": "Go up the stairs of the curved house north-west of Wild Zone 7 and take the Holovator at its west end. Cross the roof to the north-east, run off the edge towards the Altaria and press A at once to glide over the narrow street. Farther round to the east a scaffold leads over as well.",
+     "guide": "The Holovator stands on a raised terrace; the stairs are in the middle of it. Your party is healed when you say that you are ready.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 29,
+   "title": "A Rogue Mega Venusaur",
+   "level": 53,
+   "parts": [
+    {
+     "name": "to the pavilion in the park west of Jaune Pokémon Center",
+     "at": [838.5, 315.3],
+     "ways": [
+      [["walk", 843.9, 326.8], ["line", 840.3, 318.5], ["line", 838.5, 315.3]]
+     ],
+     "guide": "The steps are on the south side of the round pavilion. In the battle, hit the brambles as soon as they grow: the Venusaur heals itself with them. Your party is not healed after this battle.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 30,
+   "title": "Reaching Rank B",
+   "level": 59,
+   "before": [
+    "Potions and Revives for six battles: nobody heals your party between the rounds of the tournament."
+   ],
+   "parts": [
+    {
+     "name": "41,000 points for the Challenger's Ticket",
+     "kind": "points",
+     "sure": "high"
+    },
+    {
+     "name": "to the tournament in Hotel Richissime",
+     "at": [750.9, 86.3],
+     "by_hand": "Heal your party with items after every round, then talk to Lebanne at the side of the court for the next one. In the final, walk up to Zygarde on the court and take the first row. After it, heal and talk to Jacinthe herself.",
+     "guide": "Lebanne takes a photo first, then you meet Canari, Ivor and Corbeau. Zygarde breaks into the final and cannot be caught yet; the last battle is the promotion match against Jacinthe.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 31,
+   "title": "A Summons from Vinnie",
+   "parts": [
+    {
+     "name": "to Vinnie in front of Quasartico Inc.",
+     "at": [259.7, 234.1],
+     "guide": "The day begins in your room: take the elevator down, and the talk in the lobby starts the mission. After Vinnie the story goes on in the president's office; if you still stand outside, go in at the door behind him.",
+     "sure": "high"
+    },
+    {
+     "name": "to Hotel Z, the plan with Lida",
+     "at": [660.0, 872.0],
+     "guide": "Talk to Lida in the room behind the lobby. Missions 32, 33 and 34 start together after it, in any order: choose one in the mission list, and the marker shows the way to that one.",
+     "sure": "high"
+    },
+    {
+     "name": "back to Hotel Z with the news",
+     "after": [32, 33, 34],
+     "at": [660.0, 872.0],
+     "guide": "A phone call sends you back to the hotel; the answer to the last question does not matter.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 32,
+   "title": "A Rogue Mega Dragonite",
+   "level": 58,
+   "before": [
+    "A Pokémon that is out has a Water move, Confusion or Psychic, for the purple sludge in front of the Holovator."
+   ],
+   "parts": [
+    {
+     "name": "through the sludge beside Café Cyclone and over the roofs to the Dragonite",
+     "at": [736.5, 598.2],
+     "ways": [
+      [["walk", 696.5, 711.0], ["hit", 700.5, 715.0], ["line", 706.0, 720.5], ["lift", 708.7, 721.9],
+       ["roof", 702.5, 721.0], ["roof", 704.0, 712.5], ["roof", 710.0, 695.0], ["roof", 713.5, 683.5],
+       ["climb", 714.0, 681.3, "north"], ["roof", 716.2, 674.5], ["roof", 717.8, 670.0], ["glide", 720.5, 653.5],
+       ["roof", 714.0, 647.0], ["roof", 709.5, 639.0], ["roof", 718.5, 610.0], ["roof", 722.0, 601.0],
+       ["roof", 731.0, 597.5], ["roof", 736.5, 598.2]],
+      [["walk", 703.0, 690.0], ["hit", 706.0, 691.5], ["line", 717.5, 694.5], ["line", 710.0, 718.0],
+       ["lift", 708.7, 721.9], ["roof", 702.5, 721.0], ["roof", 704.0, 712.5], ["roof", 710.0, 695.0],
+       ["roof", 713.5, 683.5], ["climb", 714.0, 681.3, "north"], ["roof", 716.2, 674.5], ["roof", 717.8, 670.0],
+       ["glide", 720.5, 653.5], ["roof", 714.0, 647.0], ["roof", 709.5, 639.0], ["roof", 718.5, 610.0],
+       ["roof", 722.0, 601.0], ["roof", 731.0, 597.5], ["roof", 736.5, 598.2]]
+     ],
+     "by_hand": "Stand in front of Café Cyclone, facing it, and go left along the street: a tunnel under the houses there is closed by purple sludge. Clear it with a Water move and take the Holovator in the yard behind it. On the roof turn round, climb the scaffold, and go north to a ladder. From the plank at the north edge, glide to the lower roof across the street and follow it north to the Dragonite.",
+     "guide": "A big Dedenne may stand on the scaffold: walk past it. When the Dragonite charges up, use your strongest moves at once.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 33,
+   "title": "A Rogue Mega Tyranitar",
+   "level": 58,
+   "parts": [
+    {
+     "name": "through the passage south of Hibernal Pokémon Center into the yard",
+     "at": [686.0, 316.0],
+     "ways": [
+      [["walk", 716.0, 304.8], ["line", 698.0, 312.7], ["walk", 686.0, 316.0]]
+     ],
+     "guide": "The yard is closed all round; the only way in is the passage under the house on its east side. In the battle keep off the sand, and run when the ground shakes.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 34,
+   "title": "A Rogue Mega Starmie",
+   "level": 59,
+   "parts": [
+    {
+     "name": "side mission 92: to the worker at the broken Holovator",
+     "at": [162.4, 826.1],
+     "marker": false,
+     "side": true,
+     "guide": "The Holovator north-west of Bleu Pokémon Center only works after this side mission, The Beldum Blockade.",
+     "sure": "high"
+    },
+    {
+     "name": "side mission 92: the four Beldum in front of the Holovator",
+     "at": [167.0, 826.7],
+     "marker": false,
+     "side": true,
+     "by_hand": "Press A at the Beldum in front of the Holovator, take the first row and beat all four. Then read the worker's talk to the end.",
+     "guide": "Say that you chase them away, and beat them.",
+     "sure": "high"
+    },
+    {
+     "name": "by the Holovator and over the roofs to the Rust Syndicate",
+     "at": [188.1, 757.1],
+     "ways": [
+      [["lift", 168.1, 822.8], ["roof", 170.5, 812.0], ["roof", 159.0, 795.0], ["roof", 161.0, 787.0],
+       ["roof", 168.0, 786.0], ["roof", 174.0, 784.0], ["roof", 187.0, 768.0], ["roof", 188.1, 757.1]]
+     ],
+     "by_hand": "Take the Holovator, follow the roof north-west, then turn north-east with it and go down to the lower part. The man of the Rust Syndicate stands at the scaffold bridge at the north end.",
+     "guide": "He leads you over the bridge to Philippe, and the battle begins. Nobody heals your party between Philippe and the Starmie until Lida asks.",
+     "sure": "medium"
+    },
+    {
+     "name": "from Philippe's roof down to the Starmie",
+     "at": [148.4, 743.2],
+     "ways": [
+      [["lift", 168.1, 822.8], ["roof", 170.5, 812.0], ["roof", 159.0, 795.0], ["roof", 161.0, 787.0],
+       ["roof", 168.0, 786.0], ["roof", 174.0, 784.0], ["roof", 187.0, 768.0], ["roof", 188.1, 757.1],
+       ["roof", 185.6, 754.2], ["line", 171.0, 748.7], ["roof", 162.4, 760.1], ["roof", 158.5, 755.5],
+       ["glide", 148.4, 743.2]],
+      [["lift", 168.1, 822.8], ["roof", 170.5, 812.0], ["roof", 159.0, 795.0], ["roof", 161.0, 787.0],
+       ["roof", 168.0, 786.0], ["roof", 174.0, 784.0], ["roof", 187.0, 768.0], ["roof", 188.1, 757.1],
+       ["roof", 185.6, 754.2], ["line", 171.0, 748.7], ["roof", 162.4, 760.1], ["roof", 169.5, 743.5],
+       ["drop", 165.5, 738.5], ["line", 157.8, 732.2], ["line", 148.4, 743.2]]
+     ],
+     "by_hand": "Run off the roof on the side of the pool and press A to glide to the island in the middle, where the Starmie is. If you land beside the pool, walk through the water: it is shallow.",
+     "guide": "The yard with the pool has no way in from the street. Fly to another place when the battle is over.",
+     "sure": "medium"
+    }
+   ]
+  }
+ ]
+}

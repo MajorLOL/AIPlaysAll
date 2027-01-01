@@ -15,6 +15,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string>
 #include "Common/Cpp/Time.h"
 #include "CommonTools/ScreenMachine/ScreenObservation.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_ScreenTimers.h"
@@ -23,6 +24,8 @@
 #include "PokemonLZA_MenuMemory.h"
 #include "PokemonLZA_MissionWalk.h"
 #include "PokemonLZA_RoomWalk.h"
+#include "PokemonLZA_StoryGuide.h"
+#include "PokemonLZA_WayWalk.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -35,6 +38,15 @@ enum class Guidance{
     TURNED_ON,
     NO_MISSION, //  There is nothing to turn on: the story is over, or waits.
     UNKNOWN,    //  The map did not open.
+};
+
+//  What came of a Pokemon to catch.
+enum class CatchEnd{
+    CAUGHT,     //  One of the story: the battle ended after a ball, which may have missed.
+    MISSED,     //  Or it was knocked out.
+    LOST,       //  The battle.
+    NEVER_BEGAN,
+    TOO_LONG,
 };
 
 //  What the pilot needs of the console, so that it also runs in a made-up game.
@@ -56,6 +68,22 @@ struct PilotHooks{
     std::function<bool()> fly_to_battle_zone = nullptr;
     //  The filled part of the first Pokemon's HP bar, if it reads; optional.
     std::function<std::optional<double>(const ScreenObservation& look)> lead_hp = nullptr;
+    //  Beats and catches the Pokemon that the player stands in front of or is in
+    //  a battle with, or a `wild` one that walks around there. Optional.
+    std::function<CatchEnd(bool wild)> catch_pokemon = nullptr;
+    //  Of the ways that are no streets.
+    WayHooks ways = {};
+};
+
+//  What it knows of the game before it starts. Without, it only has the marker.
+struct PilotStory{
+    //  Both have to outlive the pilot.
+    const LumioseMap* city = nullptr;
+    const StoryPlan* plan = nullptr;
+    //  The main mission that the player is at; 0 = the marker has to tell.
+    int mission = 0;
+    //  Nothing of that mission is done.
+    bool just_begun = false;
 };
 
 //  What it has done so far.
@@ -69,12 +97,13 @@ struct PilotProgress{
     size_t heals = 0;
     size_t recoveries = 0;
     size_t royale_battles = 0;
+    int main_mission = 0;   //  The one the story is at; 0 = not known.
 };
 
 
 class StoryPilot{
 public:
-    explicit StoryPilot(PilotHooks hooks);
+    explicit StoryPilot(PilotHooks hooks, const PilotStory& story = {});
 
     //  Called after everything that changes the progress.
     void on_progress(std::function<void(const PilotProgress& progress)> callback){
@@ -86,6 +115,10 @@ public:
 
     const PilotProgress& progress() const{
         return m_progress;
+    }
+    //  0 when it is not known.
+    int main_mission() const{
+        return m_guide ? m_guide->mission_number() : 0;
     }
 
 private:
@@ -108,10 +141,39 @@ private:
     std::optional<Pokemon::StoryFailure> answer(PlzaBackend& backend, const ScreenObservation& look);
     void close_card(PlzaBackend& backend, const ScreenObservation& look);
     std::optional<Pokemon::StoryFailure> fight(PlzaBackend& backend);
+    std::optional<Pokemon::StoryFailure> catch_here(PlzaBackend& backend);
+    //  Attacks a wild Pokemon near the player; false when there is none.
+    bool begin_battle(PlzaBackend& backend);
+    //  Nothing works at m_part: true when the plan has another part to try.
+    bool try_another_part(PlzaBackend& backend, const Pokemon::StoryFailure& failure);
     //  The failure when there were too many in this mission.
-    std::optional<Pokemon::StoryFailure> count_loss();
+    std::optional<Pokemon::StoryFailure> count_loss(PlzaBackend& backend);
     std::optional<Pokemon::StoryFailure> walk_on(PlzaBackend& backend, const ScreenObservation& look);
     std::optional<Pokemon::StoryFailure> look_for_mission(PlzaBackend& backend, const ScreenObservation& look);
+    //  To a part of the plan, the way that the plan has for it.
+    std::optional<Pokemon::StoryFailure> go_to_part(PlzaBackend& backend, const PlanPart& part);
+    std::optional<Pokemon::StoryFailure> part_failed(PlzaBackend& backend, const PlanPart& part, Pokemon::StoryFailure failure);
+    //  Through a room that the minimap does not show.
+    std::optional<Pokemon::StoryFailure> walk_inside(PlzaBackend& backend);
+    //  The mission is on a building, and the plan has no way to it: up a ladder
+    //  in the neighbourhood. No outcome when there is none left to try.
+    std::optional<WalkOutcome> try_roofs(PlzaBackend& backend);
+    bool look_for_roofs(PlzaBackend& backend);
+    void now_at(PlzaBackend& backend, const PlanPart* part);
+    //  The player stands somewhere else in the city than at `place`, and nothing
+    //  is going on: after a lost battle that is a Pokemon Center.
+    bool is_elsewhere(PlzaBackend& backend, const CityPoint& place);
+    //  The program catches the Pokemon of m_part, if it is a part like that.
+    bool to_catch() const;
+    //  Something happened at m_part. One to catch is only done when it is caught.
+    void part_happened();
+    //  With what the player has to know to do it themselves.
+    Pokemon::StoryFailure explained(Pokemon::StoryFailure failure) const;
+    //  The player is at m_part, or was there last.
+    bool near_part(double metres) const;
+    //  The team is too weak for this mission: a while in a wild zone.
+    void start_training(PlzaBackend& backend);
+    std::optional<Pokemon::StoryFailure> train(PlzaBackend& backend, const ScreenObservation& look);
     //  Battles in the Z-A Royale for ticket points, a step at a time: the
     //  battles themselves come from play().
     std::optional<Pokemon::StoryFailure> royale(PlzaBackend& backend, const ScreenObservation& look);
@@ -127,10 +189,13 @@ private:
     void changed();
 
     PilotHooks m_hooks;
+    const LumioseMap* m_city;
+    std::optional<StoryGuide> m_guide;
     std::function<void(const PilotProgress& progress)> m_on_progress;
     PilotProgress m_progress;
 
     MissionWalk m_walk;
+    WayWalk m_ways;
     RoomWalk m_room;
     MenuMemory m_menus;
 
@@ -145,6 +210,8 @@ private:
     bool m_complete_shows = false;
     //  A battle was the last thing that happened, not followed by free control.
     bool m_after_battle = false;
+    //  A talk or a film was: a battle now is the one of the story.
+    bool m_after_talk = false;
     //  The last battle was lost or left the team unable to fight.
     bool m_needs_healing = false;
     //  At the nurse: her menu is answered once, then closed.
@@ -185,6 +252,46 @@ private:
         std::optional<WallClock> day_since = std::nullopt;
     };
     std::optional<Royale> m_royale;
+
+    //  The part of the plan that the player goes to, or was at last.
+    const PlanPart* m_part = nullptr;
+    size_t m_part_tries = 0;
+    size_t m_part_falls = 0;
+    //  A battle or a talk stopped the player on the way that the plan has to it.
+    bool m_on_way = false;
+    //  Talks there that did not bring the story on.
+    size_t m_part_talks = 0;
+    //  Menus there since the last talk began.
+    size_t m_part_menus = 0;
+    //  A battle there was lost, and none won since.
+    bool m_part_lost = false;
+    //  The player attacked the wild Pokemon that is to be beaten there.
+    bool m_beating = false;
+    //  The Pokemon to catch that the last ball went to, and how many battles
+    //  with it ended that way: the story goes on once it is really caught.
+    const PlanPart* m_ball_at = nullptr;
+    size_t m_balls_at_it = 0;
+    //  What it could not do and went on without, in this mission.
+    std::string m_left_out;
+    //  Without a marker, to the next place of the plan.
+    bool m_without_marker = false;
+    size_t m_walks_without_marker = 0;
+
+    struct RoofSearch{
+        CityPoint goal;
+        std::vector<PlanWay> ways;
+        size_t next = 0;
+    };
+    std::optional<RoofSearch> m_roofs;
+
+    struct Training{
+        const LumioseMap::WildZone* zone;
+        size_t walks = 0;
+        std::optional<WallClock> since = std::nullopt;
+    };
+    std::optional<Training> m_training;
+    //  In this mission.
+    size_t m_trainings = 0;
     //  Since the last new goal: the mission may show for a moment in between.
     size_t m_royale_nights = 0;
     size_t m_royale_nights_without_battle = 0;

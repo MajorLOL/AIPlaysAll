@@ -358,9 +358,9 @@ AutoStory::AutoStory()
         "<b>Check the start against the program's last save:</b><br>At each save the program writes where "
         "to go on into a file of its own (UserSettings/PokemonFRLG-AutoStory-Save.txt; with a new build, copy "
         "the UserSettings folder into its folder). With this on, a run whose segment and step below are not "
-        "that place stops at once and names it. Turn it off to start from a save made by hand (the game "
-        "must then be saved where that segment and step start). \"Start a new game\" goes first: it does not "
-        "need this turned off.",
+        "that place stops once, names it and sets the start to it. To start from a save made by hand, choose "
+        "its segment and step again and press Start (the game must be saved where they start), or turn this "
+        "off. \"Start a new game\" goes first: it does not need this turned off.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -891,6 +891,43 @@ bool daycare_segment(const StoryScript& script, const StorySegment& segment){
     return segment_has(script, segment, StepType::DAYCARE_OUT);
 }
 
+//  A segment that needs the party's sixth place: for a Pokemon of the PC that
+//  is trained, traded or given a stone, or for an egg.
+bool sixth_place_segment(const StoryScript& script, const StorySegment& segment){
+    return segment_has(script, segment, StepType::LEVEL_OUT) ||
+        segment_has(script, segment, StepType::BOX_OUT) ||
+        segment_has(script, segment, StepType::STONES) ||
+        segment_has(script, segment, StepType::EGG_ROOM);
+}
+//  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the one that flies
+//  there and back): none of them is put into a box, so such a segment has
+//  nothing to do. Known only at the PC, each of them cost the flight there and
+//  a save: some 80 segments of 80 seconds in the run of 30 December 2026.
+bool no_sixth_place(const StoryRuntime& rt, const StoryScript& script, const StorySegment& segment){
+    return rt.team.size() >= 6 && sixth_place_segment(script, segment);
+}
+//  The same for anything that the segment gets: the trip to the Day Care needs
+//  two places, and the vitamins of C20_79B are for the egg of the segment after
+//  it, which the POKeDEX table is asked the same species for.
+bool no_party_room(const StoryRuntime& rt, const StoryScript& script, const StorySegment& segment){
+    if (daycare_segment(script, segment)){
+        return !story_daycare_room(rt).fits;
+    }
+    if (no_sixth_place(rt, script, segment)){
+        return true;
+    }
+    const size_t next = (size_t)(&segment - script.segments) + 1;
+    if (!segment_has(script, segment, StepType::BUY) || next >= script.segment_count ||
+        !daycare_segment(script, script.segments[next])
+    ){
+        return false;
+    }
+    const StoryStep& check = script.step(segment, 0);
+    const StoryStep& check_next = script.step(script.segments[next], 0);
+    return check.type == StepType::SKIP_IF_OWNED && check_next.type == StepType::SKIP_IF_OWNED &&
+        std::string(check.text) == check_next.text && !story_daycare_room(rt).fits;
+}
+
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
 //  the Pokemon of the box that has the most levels to go rides through the
 //  League in the party's sixth place with the EXP. SHARE on it, and the
@@ -1402,6 +1439,7 @@ void AutoStory::run_segment(
     size_t first_step
 ){
     ProControllerContext& context = rt.context;
+    rt.party_team_joins = segment.chapter < 20;
 
     //  The trainer the last leg went to talk to came to the player on the
     //  way, and the battle is over: its talk and battle steps are skipped.
@@ -1926,7 +1964,10 @@ void AutoStory::run_segment(
                         }
                         OperationFailedExceptionWithScreenshot::fire(
                             ErrorReportMode::NO_ERROR_REPORT,
-                            label + " was not caught: the balls ran out (" + balls + " thrown). "
+                            label + " was not caught: the " + (
+                                rt.memory.legendary_ultra_balls >= StoryBattleMemory::LEGENDARY_ULTRA_TRY
+                                    ? "ULTRA BALLs" : "balls"
+                            ) + " ran out (" + balls + " thrown). "
                             "Loading the save before it to try again.",
                             rt.console
                         );
@@ -2430,13 +2471,22 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
-            }else if (i == 0 && segment_has(script, segment, StepType::EGG_ROOM) && rt.team.size() >= 6){
-                //  SQUIRTLE's team has six members (ZAPDOS, the sixth, is the
-                //  one that flies there and back): story_egg_room() does not
-                //  put it into a box. Not known at the PC first either.
+            }else if (i == 0 && no_sixth_place(rt, script, segment)){
+                //  Not known at the PC first either.
                 env.log(
-                    label + ": the POKeDEX table has no " + slug + " yet, but all six of the party are of the team: "
-                    "the egg has no room in it. The next " + std::to_string(step.p0) + " steps are skipped.",
+                    label + ": the POKeDEX table has no " + slug + " yet, but all six of the party are of the team: " +
+                    (segment_has(script, segment, StepType::EGG_ROOM)
+                        ? "the egg has no room in it"
+                        : "the one to trade has no room in it") +
+                    ". The next " + std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else if (i == 0 && no_party_room(rt, script, segment)){
+                env.log(
+                    label + ": the POKeDEX table has no " + slug + " yet, but the two parents of the next segment have "
+                    "no room in the party: nothing is bought for it. The next " + std::to_string(step.p0) +
+                    " steps are skipped.",
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0);
@@ -2547,6 +2597,16 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip - 1;
+            }else if (i == 0 && no_sixth_place(rt, script, segment)){
+                //  Before anything is bought or fetched: story_stones() would
+                //  find it at the PC.
+                env.log(
+                    label + ": " + std::to_string(targets.size()) + " of the boxes can evolve with a stone (" +
+                    AutoStoryBoxes::stone_targets_text(targets) + "). But all six of the party are of the team: there "
+                    "is no room in it for one of these. The next " + std::to_string(skip) + " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += skip;
             }else{
                 env.log(
                     label + ": " + std::to_string(targets.size()) + " of the boxes can evolve with " +
@@ -2820,14 +2880,22 @@ void AutoStory::run_segment(
                 i += skip;
                 break;
             }
+            const bool no_room = i == 0 && no_sixth_place(rt, script, segment);
             env.log(
                 label + ": " + std::to_string(targets.size()) + " of the boxes can evolve by " + by +
                 " (experimental): " +
                 (by_exp ? AutoStoryBoxes::exp_targets_text(targets) :
                     friendship ? AutoStoryBoxes::friend_targets_text(targets) : AutoStoryBoxes::level_targets_text(targets)) +
-                ". The first one now.",
-                COLOR_BLUE
+                (no_room
+                    ? ". But all six of the party are of the team: there is no room in it for one of these. The next " +
+                        std::to_string(skip) + " steps are skipped."
+                    : std::string(". The first one now.")),
+                no_room ? COLOR_ORANGE : COLOR_BLUE
             );
+            if (no_room){
+                i += skip;
+                break;
+            }
             if (i == 0 && story_once_segment(script, segment)){
                 //  A failure from here to the segment's end counts for that one.
                 rt.trip_place = by_exp ? story_exp_place(targets.front().slug) :
@@ -3495,6 +3563,22 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 START_SEGMENT.set_value(segment);
                 START_STEP.set((uint16_t)step);
                 start_is_save = true;
+            }else if (
+                (segment != START_SEGMENT.current_value() || step != (int)(uint16_t)START_STEP) &&
+                m_refused_segment == START_SEGMENT.current_value() && m_refused_step == (int)(uint16_t)START_STEP &&
+                m_refused_save == text
+            ){
+                //  The start was set to the program's save when it refused this
+                //  one: it has been chosen again by hand since. (30 December
+                //  2026: a tester with a save made by hand chose step after
+                //  step, and each was set back; the option to turn off stood at
+                //  the end of the message, which the card cut off.)
+                env.log(
+                    "The program last saved at segment " + std::string(script.segments[segment].id) + ", step " +
+                    std::to_string(step) + ", but segment " + script.segments[START_SEGMENT.current_value()].id +
+                    ", step " + std::to_string((uint16_t)START_STEP) + " was chosen again: starting there.",
+                    COLOR_BLUE
+                );
             }else if (segment != START_SEGMENT.current_value() || step != (int)(uint16_t)START_STEP){
                 //  Not taken over without a word: a start chosen by hand for
                 //  a save made by hand (C15_04 step 7 in Fuchsia) went to
@@ -3506,18 +3590,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  spoken of). The start is set to the program's save, the
                 //  message says so, and a second press of Start goes on
                 //  from there.
-                const std::string was =
-                    "segment " + std::string(script.segments[START_SEGMENT.current_value()].id) + ", step " +
-                    std::to_string((uint16_t)START_STEP);
+                m_refused_segment = START_SEGMENT.current_value();
+                m_refused_step = (uint16_t)START_STEP;
+                m_refused_save = text;
                 START_SEGMENT.set_value(segment);
                 START_STEP.set((uint16_t)step);
+                const std::string save =
+                    std::string(script.segments[segment].id) + ", step " + std::to_string(step);
+                const std::string chosen =
+                    std::string(script.segments[m_refused_segment].id) + ", step " + std::to_string(m_refused_step);
+                //  (Short, both ways on first: a card shows the beginning.)
                 throw UserSetupError(
                     env.console,
-                    "The start was " + was + ", but the program last saved at segment " +
-                    script.segments[segment].id + ", step " + std::to_string(step) + ". The start is now set to "
-                    "that save: press Start again to go on from it. (Only if the game was saved by hand where "
-                    "the step you chose starts: choose that segment and step again and turn off \"Check the "
-                    "start against the program's last save\".)"
+                    "The program last saved at " + save + ": the start is now set to that. Press Start again to go "
+                    "on from there. Did you save by hand where " + chosen + " starts? Then choose that again and "
+                    "press Start."
                 );
             }else{
                 env.log("The start is where the program last saved.", COLOR_BLUE);
@@ -3526,6 +3613,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }else{
             env.log("No save of the program's yet (" + save_file + "): starting at the segment and step chosen.");
         }
+    }
+
+    //  (Not after a start that was chosen again: when that run stops before its
+    //  first save, the next press of Start goes there as well.)
+    if (new_game || start_is_save){
+        m_refused_step = 0;
     }
 
     //  The birds this game caught early (StoryRuntime::birds_caught_early): only
@@ -4150,6 +4243,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (new_game || (first == 0 && first_step == 0)){
         COLLECTION.clear_counts();
         env.log("A new game: the POKeDEX table starts from 0.", COLOR_BLUE);
+        //  The party is known from its first Pokemon on.
+        rt.party_looks_left = 0;
+        rt.party_looks_left_at_save = 0;
     }else{
         //  The table of the last save, from its own file: the settings are
         //  written only when the program's window closes, so the table in
@@ -4416,6 +4512,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         rt.party_extras = rt.party_extras_at_save;
         rt.party_order_final = rt.party_order_final_at_save;
+        rt.party_looks_left = rt.party_looks_left_at_save;
+        rt.party_count_seen = 0;
         //  A team member may have been training in front.
         story_training_over(rt);
         rt.memory.no_heal_items = false;
@@ -5947,12 +6045,28 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         std::string at_places;
         left_on_route(at_places);
         std::string missing;
+        std::string missing_no_room;
         size_t missing_count = 0;
+        //  What only segments bring that have no room in the party for it.
+        std::set<std::string> no_room;
+        std::set<std::string> with_room;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StoryStep& check = script.step(script.segments[s], 0);
+            if (check.type == StepType::SKIP_IF_OWNED && !story_other_fossil(check, rt.fossil)){
+                (no_party_room(rt, script, script.segments[s]) ? no_room : with_room).insert(check.text);
+            }
+        }
+        for (const std::string& slug : with_room){
+            no_room.erase(slug);
+        }
         if (rt.collection != nullptr){
             for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
                 if (COLLECTION.needed(info.slug) > 0 && COLLECTION.wants(info.slug)){
                     missing += (missing.empty() ? "" : ", ") + std::string(info.name);
                     missing_count++;
+                    if (no_room.count(info.slug) != 0){
+                        missing_no_room += (missing_no_room.empty() ? "" : ", ") + std::string(info.name);
+                    }
                 }
             }
         }
@@ -5966,7 +6080,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? story_next_start(
                     script, resume_segment, resume_step == 0,
                     [&](const std::string& slug){
-                        return rt.collection == nullptr ? 99 : rt.collection->caught(slug);     //  No table: none open.
+                        return rt.collection == nullptr || no_room.count(slug) != 0
+                            ? 99 : rt.collection->caught(slug);     //  No table: none open.
                     },
                     rt.fossil, at_places,
                     collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id
@@ -5976,7 +6091,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             (missing_count == 0
                 ? std::string(" The POKeDEX table has everything it wants.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
-                    " species: " + missing + "."),
+                    " species: " + missing + "." +
+                    (missing_no_room.empty() ? std::string() :
+                        " Not with this starter, as they need a free place in the party (an egg, a trade) and its "
+                        "team takes it: " + missing_no_room + ".")),
             COLOR_BLUE
         );
     }

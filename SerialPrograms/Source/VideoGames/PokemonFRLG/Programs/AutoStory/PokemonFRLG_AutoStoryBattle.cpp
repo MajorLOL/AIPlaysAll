@@ -2082,10 +2082,22 @@ BagUse pick_in_battle_bag(
 //  ball instead (POKe BALL, GREAT BALL, ULTRA BALL; for the POKeDEX, where
 //  a POKe BALL catches the most for the money).
 //  "last_rank": the ball thrown last in this battle (0: none yet).
-BagUse throw_best_ball(ConsoleHandle& console, ProControllerContext& context, bool master, int& last_rank, bool cheapest = false){
+//  "ultra_only": no GREAT BALL or POKe BALL (NONE when there is no better
+//  one). For a legendary Pokemon at which the ULTRA BALLs ran out: loading the
+//  save in front of it brings them all back, and a try with ten or more of them
+//  catches it sooner than going on with the others. A tester's 83 balls at
+//  ZAPDOS had 48 of those, and ARTICUNO and MOLTRES got one ULTRA BALL each (30
+//  December 2026).
+BagUse throw_best_ball(
+    ConsoleHandle& console, ProControllerContext& context, bool master, int& last_rank,
+    bool cheapest = false, bool ultra_only = false
+){
     int rank = 0;
-    auto value = [master, cheapest](const std::string& text){
+    auto value = [master, cheapest, ultra_only](const std::string& text){
         const int r = ball_rank(text);
+        if (ultra_only && r < 3){
+            return 0;
+        }
         if (r == 4){
             return master && !cheapest ? 4 : 0;
         }
@@ -2536,6 +2548,7 @@ StoryBattleResult run_story_battle(
     memory.safari_over = false;
     memory.no_balls = false;
     memory.legendary_balls = 0;
+    memory.legendary_ultra_balls = 0;
     memory.legendary_ball_worth = 0;
     memory.legendary_no_balls = false;
     memory.safari_balls = 0;
@@ -3839,7 +3852,12 @@ StoryBattleResult run_story_battle(
                         //  shiny).
                         deadline = current_time() + 150min;
                     }
-                    switch (throw_best_ball(console, context, legendary && (settings.legendary_master || roamer), last_ball_rank, dex_catch)){
+                    const bool ultra_only =
+                        legendary && settings.catch_legendary && !roamer && !settings.legendary_master &&
+                        memory.legendary_ultra_balls >= StoryBattleMemory::LEGENDARY_ULTRA_TRY;
+                    switch (throw_best_ball(
+                        console, context, legendary && (settings.legendary_master || roamer), last_ball_rank, dex_catch, ultra_only
+                    )){
                     case BagUse::USED:
                         balls_thrown++;
                         tell_stream(AIPlaysAll::FightTalk::Kind::BALL, wild, memory);
@@ -3847,6 +3865,7 @@ StoryBattleResult run_story_battle(
                         throw_failures = 0;
                         if (legendary){
                             memory.legendary_balls++;
+                            memory.legendary_ultra_balls += last_ball_rank == 3 ? 1 : 0;
                             memory.legendary_ball_worth +=
                                 last_ball_rank >= 4 ? 100.0 : (last_ball_rank == 3 ? 2.0 : (last_ball_rank == 2 ? 1.5 : 1.0));
                         }
@@ -3861,8 +3880,10 @@ StoryBattleResult run_story_battle(
                             //  the Pokemon is loaded.
                             memory.legendary_no_balls = true;
                             console.log(
-                                "No balls left (" + std::to_string(balls_thrown) + " thrown). The battle is left as it is: "
-                                "the save in front of it comes next.",
+                                std::string(ultra_only ? "No ULTRA BALLs left (" : "No balls left (") +
+                                std::to_string(balls_thrown) + " thrown). The battle is left as it is: "
+                                "the save in front of it comes next" +
+                                (ultra_only ? ", and with it the ULTRA BALLs." : "."),
                                 COLOR_ORANGE
                             );
                             return StoryBattleResult::OUT_OF_BALLS;

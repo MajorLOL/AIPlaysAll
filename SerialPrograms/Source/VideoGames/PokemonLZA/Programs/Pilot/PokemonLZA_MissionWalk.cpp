@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryWalks.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryScreenPredicates.h"
+#include "PokemonLZA_LumioseMap.h"
 #include "PokemonLZA_MissionWalk.h"
 
 namespace PokemonAutomation{
@@ -46,8 +47,28 @@ constexpr double FIRST_GUESS = 140;
 void MissionGoal::clear(){
     m_place.reset();
     m_exact = false;
+    m_expected = false;
     m_sightings.clear();
     m_strange_looks = 0;
+}
+
+void MissionGoal::set(const CityPoint& place){
+    clear();
+    m_place = place;
+    m_exact = true;
+}
+
+void MissionGoal::shift(const CityPoint& corner){
+    const auto shifted = [&](CityPoint& place){
+        place.east += corner.east;
+        place.south += corner.south;
+    };
+    if (m_place){
+        shifted(*m_place);
+    }
+    for (Sighting& sighting : m_sightings){
+        shifted(sighting.from);
+    }
 }
 
 //  Where the lines of sight cross: the place with the least distance to all.
@@ -99,6 +120,7 @@ bool MissionGoal::see(const CityPoint& player, const MinimapMission& mission){
         m_sightings.clear();
         m_place = place;
         m_exact = true;
+        m_expected = false;
         return other;
     }
 
@@ -128,7 +150,32 @@ bool MissionGoal::see(const CityPoint& player, const MinimapMission& mission){
         }
     }
     m_place = guess(player, degrees);
+    m_expected = false;
     return first || !fits;
+}
+
+void MissionGoal::expect(const CityPoint& player, const std::vector<CityPoint>& places){
+    if (m_exact || m_sightings.empty()){
+        return;
+    }
+    //  The marker stands within some metres of the place that is known.
+    constexpr double BESIDE = 6;
+    constexpr double DEGREES_OFF = 3;
+    const auto points_to = [](const Sighting& sighting, const CityPoint& place){
+        const double metres = std::max(distance(sighting.from, place), 1.0);
+        const double off = DEGREES_OFF + std::atan(BESIDE / metres) * 180 / std::numbers::pi;
+        return metres >= RIM_METRES - BESIDE - 2 &&
+            std::abs(turn_between(sighting.degrees, bearing(sighting.from, place))) <= off;
+    };
+    for (const CityPoint& place : places){
+        if (distance(player, place) >= RIM_METRES - BESIDE - 2 &&
+            std::all_of(m_sightings.begin(), m_sightings.end(), [&](const Sighting& sighting){ return points_to(sighting, place); })
+        ){
+            m_place = place;
+            m_expected = true;
+            return;
+        }
+    }
 }
 
 
@@ -154,6 +201,8 @@ constexpr double AHEAD = 14;
 constexpr double AT_PLACE = 1.6;
 //  An A prompt this near to the mission is the mission's.
 constexpr double PROMPT_REACH = 7;
+//  This near to the player their arrow may lie over the marker.
+constexpr double MARKER_HIDES = 4.5;
 
 //  A prompt with a gate this near ahead on the route is the gate's.
 constexpr double GATE_PROMPT_REACH = 6;
@@ -174,8 +223,10 @@ std::string metres_text(double metres){
 } // namespace
 
 
-MissionWalk::MissionWalk(MinimapLook minimap)
+MissionWalk::MissionWalk(MinimapLook minimap, const LumioseMap* city)
     : m_minimap(std::move(minimap))
+    , m_city(city)
+    , m_map_number(city ? 1 : 0)
 {}
 
 void MissionWalk::forget_tries(){
@@ -191,12 +242,118 @@ void MissionWalk::forget_tries(){
     m_gates.clear();
 }
 
+void MissionWalk::forget_steps(){
+    m_runs.clear();
+    m_roamed.clear();
+    m_roam_aim.reset();
+    m_located.clear();
+    forget_tries();
+}
+
 void MissionWalk::new_goal(){
+    m_errand.reset();
     m_goal.clear();
     m_runs.clear();
     m_map.unblock_all();
     m_map.open_gates();
     forget_tries();
+}
+
+
+void MissionWalk::find_in_city(PlzaBackend& backend, const MinimapView& view){
+    if (!m_city){
+        return;
+    }
+    if (m_looks_until_locate > 0){
+        m_looks_until_locate--;
+        return;
+    }
+    //  A look at the whole city takes some 50 ms.
+    constexpr size_t LOOKS_BETWEEN = 6;
+    constexpr size_t LOOKS_BETWEEN_IN_CITY = 40;
+    const bool in_city = m_map.in_city();
+    m_looks_until_locate = in_city ? LOOKS_BETWEEN_IN_CITY : LOOKS_BETWEEN;
+
+    //  A street without a corner in sight looks like others. Then looks from
+    //  some metres apart have to name places as far apart.
+    constexpr double FAIR = 0.8;
+    constexpr double GOOD = 0.86;
+    constexpr double MUCH_BETTER = 0.10;
+    const std::optional<LumioseMap::Located> located = m_city->locate(view);
+    if (!located || located->fit < FAIR){
+        return;
+    }
+    const CityPoint here = m_map.player();
+    constexpr double WRONG = 15;
+    if (in_city && distance(located->place, here) < WRONG){
+        m_located.clear();
+        return;
+    }
+    const int weight = located->fit >= GOOD && located->fit - located->next_fit >= MUCH_BETTER ? 3 : located->certain() ? 2 : 1;
+    constexpr double SAME = 6;
+    constexpr double APART = 6;
+    if (!m_located.empty()){
+        const Located& last = m_located.back();
+        const CityPoint expected{last.in_city.east + here.east - last.on_map.east, last.in_city.south + here.south - last.on_map.south};
+        if (distance(expected, located->place) > SAME){
+            m_located.clear();
+        }else if (distance(last.on_map, here) < APART && weight <= last.weight){
+            return;     //  The same look again: it says nothing new.
+        }
+    }
+    m_located.push_back(Located{here, located->place, weight});
+    int sum = 0;
+    for (const Located& one : m_located){
+        sum += one.weight;
+    }
+    //  Less sure than before, once the player's place was known already.
+    if (sum < (in_city ? 4 : 3)){
+        m_looks_until_locate = LOOKS_BETWEEN;
+        return;
+    }
+
+    const CityPoint place = located->place;
+    backend.log_detail(std::format(
+        "[Pilot] The player is at ({}, {}) in the city{}.",
+        (int)std::lround(place.east), (int)std::lround(place.south), in_city ? ", not where it was thought" : ""
+    ));
+    if (in_city){
+        m_goal.clear();
+    }else{
+        m_goal.shift({place.east - here.east, place.south - here.south});
+    }
+    m_map.start_in_city(*m_city, place);
+    (void)m_map.add(view);
+    if (m_errand){
+        m_goal.set(*m_errand);
+    }
+    forget_steps();
+}
+
+bool MissionWalk::find_again(PlzaBackend& backend, const MinimapView& view){
+    if (!m_city){
+        return false;
+    }
+    const std::optional<LumioseMap::Located> located = m_city->locate(view);
+    if (!located || !located->certain()){
+        return false;
+    }
+    backend.log_detail(std::format(
+        "[Pilot] The player is at ({}, {}) in the city now.",
+        (int)std::lround(located->place.east), (int)std::lround(located->place.south)
+    ));
+    if (m_map.in_city()){
+        m_map.set_player(located->place);
+    }else{
+        m_map.start_in_city(*m_city, located->place);
+        m_goal.clear();
+    }
+    (void)m_map.add(view);
+    if (m_errand){
+        m_goal.set(*m_errand);
+    }
+    forget_steps();
+    return true;
 }
 
 
@@ -248,6 +405,15 @@ bool MissionWalk::take_prompt_in_the_way(PlzaBackend& backend, const ScreenObser
     }
     const CityPoint here = m_map.player();
     if (std::any_of(m_talks.begin(), m_talks.end(), [&](const Talk& tried){ return distance(tried.place, here) < 3; })){
+        return false;
+    }
+    //  Up a ladder is no way through the streets.
+    constexpr double AT_LADDER = 3;
+    const auto at = [&](const CityPoint& place){ return distance(place, here) < AT_LADDER; };
+    if (m_map.in_city() && (
+        std::any_of(m_city->ladders().begin(), m_city->ladders().end(), [&](const LumioseMap::Ladder& ladder){ return at(ladder.place); }) ||
+        std::any_of(m_city->holovators().begin(), m_city->holovators().end(), at)
+    )){
         return false;
     }
     m_talks.push_back(Talk{here, 1});
@@ -363,7 +529,7 @@ double MissionWalk::wall_at_goal() const{
 CityRoute MissionWalk::way_to(const CityPoint& aim, bool anew){
     //  A guess can lie in the middle of any building.
     constexpr double GUESS_RADIUS = 40;
-    const double radius = m_goal.exact() ? CityMap::GOAL_RADIUS : GUESS_RADIUS;
+    const double radius = m_goal.exact() || m_goal.known() ? CityMap::GOAL_RADIUS : GUESS_RADIUS;
     constexpr Milliseconds AGAIN = 3s;
     if (!anew && m_searched && distance(m_searched->aim, aim) < 5 && m_now - m_searched->when < AGAIN){
         CityRoute route = m_map.route_to(aim, wall_at_goal(), radius, m_searched->next);
@@ -447,17 +613,20 @@ std::optional<WalkOutcome> MissionWalk::look_around(PlzaBackend& backend, Look& 
             backend.wait(LOOK_AGAIN);
             return std::nullopt;
         }
-        backend.log_detail("[Pilot] Another part of the city: a new map.");
-        m_map.clear();
-        (void)m_map.add(*look.view);
-        m_map_number++;
-        m_goal.clear();
-        m_runs.clear();
-        m_roamed.clear();
-        m_roam_aim.reset();
-        forget_tries();
-    }else if (map_was_empty){
-        m_runs.clear();
+        if (!find_again(backend, *look.view)){
+            backend.log_detail("[Pilot] Another part of the city: a new map.");
+            m_map.clear();
+            (void)m_map.add(*look.view);
+            m_map_number++;
+            m_goal.clear();
+            forget_steps();
+            m_looks_until_locate = 0;
+        }
+    }else{
+        if (map_was_empty){
+            m_runs.clear();
+        }
+        find_in_city(backend, *look.view);
     }
     m_strange_look = false;
     return std::nullopt;
@@ -465,6 +634,67 @@ std::optional<WalkOutcome> MissionWalk::look_around(PlzaBackend& backend, Look& 
 
 
 WalkOutcome MissionWalk::walk(PlzaBackend& backend){
+    if (m_errand){
+        new_goal();     //  The place it went to is not the mission's.
+    }
+    return go(backend, nullptr, /*talk=*/true);
+}
+
+WalkOutcome MissionWalk::walk_to(PlzaBackend& backend, const CityPoint& place, bool talk){
+    if (!m_map.in_city()){
+        constexpr Milliseconds LIMIT = 90s;
+        const WalkOutcome outcome = roam(backend, MinimapGround::STREET, LIMIT, /*until_in_city=*/true);
+        const WalkEnd* const end = std::get_if<WalkEnd>(&outcome);
+        if (end && (*end == WalkEnd::TIME_OVER || *end == WalkEnd::NOWHERE)){
+            return StoryFailure{.code = "place_unknown", .detail = "the minimap does not tell where in the city the player is"};
+        }
+        if (!end || *end != WalkEnd::ARRIVED){
+            return outcome;
+        }
+    }
+    constexpr double SAME_PLACE = 1;
+    if (!m_errand || distance(*m_errand, place) > SAME_PLACE){
+        new_goal();
+        m_errand = place;
+    }
+    m_goal.set(place);
+    return go(backend, &place, talk);
+}
+
+bool MissionWalk::mission_is_at(PlzaBackend& backend, const CityPoint& place){
+    //  The marker stands within some metres of the place that is known.
+    constexpr double BESIDE = 12;
+    constexpr double DEGREES_OFF = 8;
+    //  A marker that reads wrong once is not another mission.
+    constexpr size_t MOST_LOOKS = 4;
+    start_walk();
+    Look look;
+    for (size_t c = 0; c < MOST_LOOKS; c++){
+        if (look_around(backend, look)){
+            return true;
+        }
+        if (!look.view || !look.view->mission || !m_map.in_city()){
+            backend.wait(LOOK_AGAIN);
+            continue;
+        }
+        const MinimapMission& mission = *look.view->mission;
+        const CityPoint here = m_map.player();
+        const double metres = distance(here, place);
+        const bool fits = mission.on_map
+            ? distance({here.east + mission.east, here.south + mission.south}, place) <= BESIDE
+            : metres >= RIM_METRES - BESIDE &&
+                std::abs(turn_between(mission.bearing(), bearing(here, place)))
+                    <= DEGREES_OFF + std::atan(BESIDE / metres) * 180 / std::numbers::pi;
+        if (fits){
+            return true;
+        }
+    }
+    return false;
+}
+
+WalkOutcome MissionWalk::go(PlzaBackend& backend, const CityPoint* errand, bool talk){
+    //  This near to a place, and it goes no further: that will do.
+    constexpr double NEARLY_THERE = 2.5;
     start_walk();
     size_t without_marker = 0;
     std::string last_line;
@@ -481,7 +711,12 @@ WalkOutcome MissionWalk::walk(PlzaBackend& backend){
             continue;
         }
 
-        if (view->mission){
+        if (errand && !m_map.in_city()){
+            return WalkEnd::BUSY;   //  Somewhere else suddenly.
+        }
+        if (errand){
+            m_goal.set(*errand);
+        }else if (view->mission){
             without_marker = 0;
             if (m_goal.see(m_map.player(), *view->mission)){
                 m_runs.clear();
@@ -489,7 +724,7 @@ WalkOutcome MissionWalk::walk(PlzaBackend& backend){
                 m_map.open_gates();     //  By the talk that moved the mission.
                 forget_tries();
             }
-        }else if (!m_goal.place() || distance(m_map.player(), *m_goal.place()) > PROMPT_REACH){
+        }else if (!m_goal.place() || distance(m_map.player(), *m_goal.place()) > MARKER_HIDES){
             if (++without_marker >= LOOKS_WITHOUT_MARKER){
                 return WalkEnd::NO_MARKER;
             }
@@ -499,7 +734,14 @@ WalkOutcome MissionWalk::walk(PlzaBackend& backend){
             }
         }
 
-        if (take_prompt(backend, look.screen)){
+        if (!errand && m_map.in_city()){
+            m_goal.expect(m_map.player(), m_expected);
+            if (m_known_way && m_known_way(*m_goal.place(), /*sure=*/m_goal.exact() || m_goal.known())){
+                return WalkEnd::KNOWN_WAY;
+            }
+        }
+
+        if (talk && take_prompt(backend, look.screen)){
             return WalkEnd::TALKED;
         }
 
@@ -512,6 +754,10 @@ WalkOutcome MissionWalk::walk(PlzaBackend& backend){
         }
 
         const bool stopped = stuck();
+        if (!talk && distance(here, goal) < (stopped ? NEARLY_THERE : AT_PLACE)){
+            m_runs.clear();
+            return WalkEnd::ARRIVED;
+        }
         const CityPoint aim = m_place_around.value_or(goal);
         const bool arrived = m_goal.exact() && distance(here, aim) < AT_PLACE;
         const bool stopped_near = stopped && m_goal.exact() && (m_place_around || distance(here, goal) < 4);
@@ -587,7 +833,7 @@ WalkOutcome MissionWalk::walk(PlzaBackend& backend){
 
 
 
-WalkOutcome MissionWalk::roam(PlzaBackend& backend, MinimapGround ground, Milliseconds limit){
+WalkOutcome MissionWalk::roam(PlzaBackend& backend, MinimapGround ground, Milliseconds limit, bool until_in_city){
     //  Far enough to come past somebody, near enough to know the way.
     constexpr double LEAST = 25;
     constexpr double LEAST_IN_SMALL_PLACE = 8;
@@ -614,6 +860,9 @@ WalkOutcome MissionWalk::roam(PlzaBackend& backend, MinimapGround ground, Millis
     while (true){
         if (std::optional<WalkOutcome> end = look_around(backend, look)){
             return std::move(*end);
+        }
+        if (until_in_city && m_map.in_city()){
+            return WalkEnd::ARRIVED;
         }
         if (m_now - *m_start > limit){
             return WalkEnd::TIME_OVER;

@@ -252,6 +252,11 @@ pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/Auto
     VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryPlan.h PokemonAutomation::NintendoSwitch::PokemonLZA autostory_checkpoint_json)
 pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/AutoStory/ReferenceData
     VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MinimapMatch.h PokemonAutomation::NintendoSwitch::PokemonLZA autostory_reference_json)
+# The city of Legends: Z-A and the rest of its story, written by Tools/LZAStoryGen.
+pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/Pilot/CityData
+    VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_LumioseMap.h PokemonAutomation::NintendoSwitch::PokemonLZA lumiose_city_json)
+pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/Pilot/StoryPlan
+    VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_StoryPlan.h PokemonAutomation::NintendoSwitch::PokemonLZA lza_story_plan_json)
 # The start of the story of Sword and Shield, one file per checkpoint.
 pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonSwSh/Programs/AutoStory/StoryData
     VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.h PokemonAutomation::NintendoSwitch::PokemonSwSh swsh_autostory_checkpoint_json)

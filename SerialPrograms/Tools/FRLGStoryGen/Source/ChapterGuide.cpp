@@ -756,11 +756,15 @@ std::string chapter_guide(const std::string& repo){
                 "`Screenshots/AutoStory/saves/<segment>.jpg`: the game's save window (place, badges, play time) "
                 "at the last save of that segment. Compare it with the game when you are not sure.");
     L.push_back("4. With **Check the start against the program's last save** on (the default), a start that is "
-                "not the last save stops at once and says which segment and step the last save was.");
+                "not the last save stops once, says which segment and step the last save was, and is set to it.");
     L.push_back("5. **Saved by hand somewhere else?** Find the place in the list below, choose that segment with "
-                "*Start at step* 1, and turn off *Check the start against the program's last save*. The game must "
-                "be saved where that segment starts. For the exact tile and the way to face, see "
-                "[Start positions](" + positions_rel + "START-POSITIONS.md) (Charmander).");
+                "*Start at step* 1 and press Start. The program says once that it last saved somewhere else: choose "
+                "the same segment and step again and press Start (or turn off *Check the start against the "
+                "program's last save*). The game must be saved where that segment starts. For the exact tile, the "
+                "way to face and the other steps to start at, see the start positions of "
+                "[Bulbasaur](" + positions_rel + "START-POSITIONS-BULBASAUR.md), "
+                "[Charmander](" + positions_rel + "START-POSITIONS.md) or "
+                "[Squirtle](" + positions_rel + "START-POSITIONS-SQUIRTLE.md): the step numbers differ per starter.");
     L.push_back("");
     L.push_back("From chapter 13 on the story flies: Charizard knows FLY since Erika; with Bulbasaur and Squirtle, "
                 "ZAPDOS learns it at the start of chapter 13 (HM02 from the Route 16 house). Lines marked with a "

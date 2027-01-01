@@ -36,8 +36,9 @@ public:
     static constexpr int LEAVE = -1;
 
     //  The row to take, 0 the top. `after_loss`: the first menu since a battle
-    //  that was not followed by free control.
-    int choose(const PilotMenu& menu, WallClock when, bool after_loss);
+    //  that was not followed by free control. `known_row`: what the story is known
+    //  to want here.
+    int choose(const PilotMenu& menu, WallClock when, bool after_loss, std::optional<int> known_row = std::nullopt);
 
     //  A text or a film came after the last answer, so its press was taken.
     void went_on();

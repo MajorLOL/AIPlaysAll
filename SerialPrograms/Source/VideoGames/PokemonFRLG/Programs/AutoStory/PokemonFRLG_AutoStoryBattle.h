@@ -438,6 +438,10 @@ struct StoryBattleMemory{
     int legendary_balls = 0;
     double legendary_ball_worth = 0;
     bool legendary_no_balls = false;
+    //  ULTRA BALLs thrown at it. With ten or more a try ends when they are
+    //  gone (legendary_no_balls too): see throw_best_ball().
+    static constexpr int LEGENDARY_ULTRA_TRY = 10;
+    int legendary_ultra_balls = 0;
     //  The ball mark of the foe's box in the last (wild) battle: the game
     //  shows it for a species caught before. 1: there, 0: not there, -1:
     //  not seen (a trainer battle, the box not found). A species the

@@ -750,6 +750,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         done += follow_story(env, story, backend, FollowStoryRun{
             .royale = true,
             .reloads = attempts - 1,
+            //  Its end, back in the hotel, is not one of the checkpoints.
+            .mission = mission_of(checkpoints[last].id),
             .recoverable = NOTIFICATION_ERROR_RECOVERABLE,
             .on_progress = [&](const PilotProgress& more){
                 stats.missions += more.missions;

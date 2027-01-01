@@ -1,0 +1,233 @@
+{
+ "missions": [
+  {
+   "mission": 10,
+   "title": "The Secrets of Mega Evolution",
+   "level": 33,
+   "before": ["Put Absol in the party and let it hold the Absolite: menu, Absol, give it an item to hold."],
+   "parts": [
+    {
+     "name": "to your rival in front of Hotel Z, with Absol",
+     "at": [666.5, 881.7],
+     "guide": "The battle begins only when Absol is in the party and holds the Absolite. Win or lose, the story goes on.",
+     "by_hand": "Open the menu with X, go right to Absol in the party, press A, choose to give it an item to hold and take the Absolite from the Mega Stones. If Absol is not in the party, take it out of the Boxes first. Then talk to your rival again.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the two Dedenne in front of Quasartico Inc.",
+     "at": [270.0, 225.6],
+     "guide": "Two wild Dedenne attack, about level 30.",
+     "sure": "high"
+    },
+    {
+     "name": "to the battle court behind Quasartico Inc.",
+     "at": [254.6, 282.3],
+     "guide": "The court is open on the side of the plaza. If the app of the Z-A Royale fills the screen, close it with B.",
+     "sure": "medium"
+    },
+    {
+     "name": "6,000 points in the Z-A Royale",
+     "kind": "points",
+     "guide": "The screen says how many points the ticket for Rank F needs.",
+     "sure": "high"
+    },
+    {
+     "name": "to Vinnie on the battle court",
+     "at": [254.6, 282.3],
+     "guide": "The promotion match: Pokémon up to level 32, the last one is a Mega Drampa.",
+     "sure": "high"
+    },
+    {
+     "name": "into Quasartico Inc.",
+     "at": [256.5, 235.0],
+     "ways": [
+      [["walk", 261.0, 231.8], ["line", 256.5, 235.0]]
+     ],
+     "rows": [1, 1, 2],
+     "guide": "The door is at the top of the low steps. Inside, talk, look at the counter for Mega Shards, and go outside again.",
+     "by_hand": "At the counter for Mega Shards take the second row. If its shop opens, close it with B. Then leave by the same door.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the Nouveau Café",
+     "at": [546.7, 580.3],
+     "sure": "high"
+    },
+    {
+     "name": "to the meeting in Hotel Z",
+     "at": [660.0, 872.0],
+     "guide": "Missions 11, 12 and 13 begin here, and their order does not matter. AZ gives the Mega Stone of your first partner: let it hold it once it has evolved to the end.",
+     "sure": "high"
+    },
+    {
+     "name": "to Zygarde in front of Hotel Z",
+     "after": [11, 12, 13],
+     "at": [658.7, 871.2],
+     "guide": "Zygarde, level 33, can only be beaten, not caught.",
+     "sure": "high"
+    },
+    {
+     "name": "into Hotel Z, the end of the mission",
+     "at": [660.0, 872.0],
+     "guide": "A talk in the lobby ends the mission.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 11,
+   "title": "Rogue Mega Slowbro",
+   "level": 34,
+   "before": ["A Pokémon that can Mega Evolve helps a lot here: let it hold its Mega Stone."],
+   "parts": [
+    {
+     "name": "to your rival at the pond, south-west of Vernal Pokémon Center",
+     "at": [425.0, 880.2],
+     "ways": [
+      [["walk", 459.0, 862.0], ["walk", 437.0, 874.0], ["line", 431.5, 874.0], ["line", 431.5, 882.5],
+       ["line", 427.0, 881.5], ["line", 425.0, 880.2]]
+     ],
+     "guide": "Over the lawn to a gap in the wall, and down the steps to the water. Your rival heals your Pokémon. After a loss the battle can go on with the damage kept.",
+     "by_hand": "In the park south-west of Vernal Pokémon Center, cross the lawn west of the path to the gap in the wall and go down the steps to the water. Your rival stands on the small green island on the right.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 12,
+   "title": "Rogue Mega Camerupt",
+   "level": 34,
+   "before": ["A Pokémon that can Mega Evolve helps a lot here: let it hold its Mega Stone."],
+   "parts": [
+    {
+     "name": "to the building crew in Jaune Sector 3",
+     "at": [649.9, 371.9],
+     "guide": "A battle against Tony, level 32. Then the way up the scaffold is free.",
+     "sure": "high"
+    },
+    {
+     "name": "up the scaffold to Lida on the roof",
+     "at": [633.5, 386.7],
+     "ways": [
+      [["climb", 638.3, 385.1, "north-west"], ["roof", 633.5, 386.7]]
+     ],
+     "guide": "The scaffold stands on the south-east side of the house and needs more than one ladder. Lida heals your Pokémon on the roof.",
+     "by_hand": "Climb the ladder on the south-east side of the house, look for the next ladder on each platform, and climb on up to the roof. Talk to Lida there.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 13,
+   "title": "Rogue Mega Victreebel",
+   "level": 34,
+   "before": ["A Pokémon that can Mega Evolve helps a lot here: let it hold its Mega Stone."],
+   "parts": [
+    {
+     "name": "to Naveen in the small garden, Magenta Sector 9",
+     "at": [179.0, 164.3],
+     "guide": "The garden is open to the street. Naveen heals your Pokémon. Stay out of the poison on the ground.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 14,
+   "title": "Reaching Rank E",
+   "level": 39,
+   "parts": [
+    {
+     "name": "to Naveen in the courtyard of Hotel Z",
+     "at": [664.0, 878.0],
+     "guide": "In the lobby the app of the Z-A Royale may fill the screen: close it with B. Naveen fights with Pokémon up to level 33.",
+     "sure": "high"
+    },
+    {
+     "name": "the ticket for Rank E in the Z-A Royale",
+     "kind": "points",
+     "guide": "This ticket needs 30,000 points or more, so it can take some nights. The screen says how many.",
+     "sure": "high"
+    },
+    {
+     "name": "to Naveen in Hotel Z, with the ticket",
+     "at": [660.0, 872.0],
+     "sure": "high"
+    },
+    {
+     "name": "to Naveen at the electrical substation",
+     "at": [116.3, 391.6],
+     "guide": "It is on the south side of the canal, across from Magenta Pokémon Center. Naveen tells you the password.",
+     "sure": "high"
+    },
+    {
+     "name": "to the guard at the gate, with the password",
+     "at": [89.6, 388.9],
+     "rows": [3, 1, 2],
+     "guide": "The password takes three menus. After a mistake the guard sends you away: just talk to him again.",
+     "by_hand": "Talk to the guard and take the third row, then the first row, then the second row.",
+     "sure": "high"
+    },
+    {
+     "name": "the first question: the green area",
+     "at": [65.0, 431.5],
+     "marker": false,
+     "ways": [
+      [["press", 65.0, 431.5]]
+     ],
+     "guide": "The quiz is answered by where you stand. A wrong side costs nothing: walk to the other one.",
+     "by_hand": "Run to the green area, with a check mark or a circle, on the north side, and press A.",
+     "sure": "high"
+    },
+    {
+     "name": "the second question: the red area with the cross",
+     "at": [60.0, 454.5],
+     "marker": false,
+     "ways": [
+      [["walk", 63.5, 445.5], ["press", 60.0, 454.5]]
+     ],
+     "guide": "The red area is on the south side, past the crowd in front of the stage.",
+     "by_hand": "Run past the crowd on its west side to the red area with the cross, on the south side, and press A.",
+     "sure": "high"
+    },
+    {
+     "name": "the third question: the green area again",
+     "at": [65.0, 431.5],
+     "marker": false,
+     "ways": [
+      [["walk", 63.5, 439.0], ["press", 65.0, 431.5]]
+     ],
+     "guide": "Past the crowd again, to the same place as for the first question.",
+     "by_hand": "Run back to the green area on the north side and press A.",
+     "sure": "high"
+    },
+    {
+     "name": "to Canari at the stage",
+     "at": [68.3, 444.3],
+     "guide": "She sends you to fetch a galette.",
+     "sure": "high"
+    },
+    {
+     "name": "the galette from Café Gallant",
+     "at": [328.8, 546.0],
+     "guide": "The waiter hands it over for nothing. Any answer is good.",
+     "sure": "high"
+    },
+    {
+     "name": "back to the stage with the galette",
+     "at": [68.3, 444.3],
+     "rows": [[4, 4]],
+     "guide": "First a battle against Mani, level 35. Then comes a question with four rows, and the last row is right.",
+     "by_hand": "Talk at the stage, beat Mani, and answer the question that has four rows with the fourth row.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Tarragon in Racine Construction",
+     "at": [858.7, 793.1],
+     "guide": "Tarragon sits in the office and fights in the garage, up to level 37. Then Canari is in the small room in the far corner of the garage. Her promotion match goes up to level 39.",
+     "by_hand": "The door of Racine Construction is on its south-east side, towards South Boulevard. Inside, talk to Tarragon at the desk. After the battle, look for Canari in the small room in the far corner of the garage.",
+     "sure": "medium"
+    }
+   ]
+  }
+ ]
+}

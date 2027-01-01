@@ -1,0 +1,398 @@
+{
+ "missions": [
+  {
+   "mission": 35,
+   "title": "Reaching Rank A",
+   "level": 63,
+   "before": [
+    "A player at the controls for Lysandre Labs, about halfway: the program cannot find the key cards there.",
+    "A party of about level 60, with one Pokémon that holds its own Mega Stone."
+   ],
+   "parts": [
+    {
+     "name": "to Emma in the Looker Bureau",
+     "at": [450.4, 199.8],
+     "sure": "high"
+    },
+    {
+     "name": "the battle with Emma in the garden behind her office",
+     "at": [443.3, 170.0],
+     "guide": "Emma fights with five Pokémon up to level 58, the last one a Mega Malamar.",
+     "sure": "high"
+    },
+    {
+     "name": "to Mable in the Pokémon Research Lab",
+     "at": [534.0, 983.0],
+     "rows": [2],
+     "guide": "Mable is in the Director's Office: take the elevator to 3F.",
+     "sure": "high"
+    },
+    {
+     "name": "to Grisham and Griselle at the Nouveau Café truck",
+     "at": [541.1, 585.8],
+     "sure": "high"
+    },
+    {
+     "name": "the battle with Griselle in front of Lysandre Café",
+     "at": [338.9, 378.9],
+     "guide": "Griselle fights with five Pokémon up to level 61, the last one a Mega Pyroar. Your party is healed after it.",
+     "sure": "high"
+    },
+    {
+     "name": "into Lysandre Café and through the labs below it",
+     "at": [341.0, 382.0],
+     "rows": [1, 2],
+     "by_hand": "In the first room of the labs take the right-hand way to a glowing panel on a wall: it switches a warp panel on, the nearest warp panel leads to a sparkle on a desk, and that is Key Card A for the locked door left of the elevator. It goes on like that twice: panel, warp panel and Key Card B in the green part, then door B in its north-west, the panel far in the north, and Key Card C on the desk at the north wall of the very large room, for door C beyond its south-east corner. Behind door C beat the big Aegislash, use the last panel, take the Elevator Key from the desk, warp back to the first room, take the elevator to B3F (second row), read all four files, and go back up to the café.",
+     "guide": "Grisham opens the way behind the shelf in the café. The elevator stands straight ahead in the first room, but works only with the key. When all files are read, talk to Grisham in the café again.",
+     "sure": "low"
+    },
+    {
+     "name": "back to Hotel Z, to AZ",
+     "at": [660.0, 872.0],
+     "guide": "The talk goes on up on the roof, by itself.",
+     "sure": "high"
+    },
+    {
+     "name": "45,000 points for the Challenger's Ticket",
+     "kind": "points",
+     "sure": "high"
+    },
+    {
+     "name": "to Grisham at the truck for the promotion match",
+     "at": [541.6, 585.8],
+     "guide": "Grisham fights with six Pokémon up to level 63, the last one a Mega Charizard X.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 36,
+   "title": "Prism Tower's Dark Turn",
+   "level": 64,
+   "before": [
+    "Max Potions, Revives and a party of level 62 to 65, before the talk with your rival: from there to the end of mission 37 the story hardly stops.",
+    "One Pokémon in the party holds its own Mega Stone."
+   ],
+   "parts": [
+    {
+     "name": "to your friends and your rival in Centrico Plaza",
+     "at": [497.5, 578.5],
+     "guide": "It is night in Hotel Z: walk to the elevator, and after the talk on the roof go out. Prepare before the battle with your rival; the story goes on even when you lose it. After it, talk to Vinnie in the plaza.",
+     "sure": "high"
+    },
+    {
+     "name": "from the roof down to the plaza, to the two Rogue Megas",
+     "at": [498.6, 581.3],
+     "by_hand": "After the film you stand on the long roof south of the plaza. Run north over it, the tower in front of you, and down to the street; or run off its east side into the avenue. Then go north into the plaza.",
+     "guide": "Follow your friends. Gengar and Heracross are beaten together with them, and the party is healed afterwards.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 37,
+   "title": "Operation Protect Lumiose",
+   "level": 62,
+   "before": [
+    "Max Potions and Revives: there is no shop on the way.",
+    "A player at the controls for the scaffolds, the last roofs and the battle on the tower."
+   ],
+   "parts": [
+    {
+     "name": "through the park to Ivor and Gwynn",
+     "at": [571.3, 654.7],
+     "ways": [
+      [["walk", 498.5, 645.0], ["walk", 526.0, 650.5], ["walk", 526.0, 622.0], ["walk", 541.0, 628.0],
+       ["walk", 556.0, 641.0], ["walk", 557.5, 657.5], ["walk", 571.3, 654.7]]
+     ],
+     "guide": "South along the avenue to its closed end, left up the stairs and through the park. Then Garchomp, Pidgeot and Kangaskhan are waiting.",
+     "sure": "medium"
+    },
+    {
+     "name": "behind Ivor to the canal",
+     "at": [653.6, 558.1],
+     "guide": "Ivor runs ahead, north-east through the street to the water.",
+     "sure": "medium"
+    },
+    {
+     "name": "over the fallen wall to Canari",
+     "at": [657.0, 451.4],
+     "ways": [
+      [["walk", 615.8, 547.8], ["line", 620.0, 547.0], ["line", 625.0, 522.0], ["walk", 606.0, 509.0],
+       ["walk", 640.0, 513.0], ["walk", 666.0, 507.0], ["walk", 673.0, 485.0], ["walk", 665.0, 476.5],
+       ["walk", 657.0, 451.4]],
+      [["walk", 615.8, 547.8], ["line", 627.0, 546.0], ["line", 634.0, 522.5], ["walk", 606.0, 509.0],
+       ["walk", 640.0, 513.0], ["walk", 666.0, 507.0], ["walk", 673.0, 485.0], ["walk", 665.0, 476.5],
+       ["walk", 657.0, 451.4]]
+     ],
+     "by_hand": "Cross the canal on the wall that has fallen over it. On the other side turn left and go up to the street, follow the canal back to the east, take the long stairs on the left, and at the top go left between the houses.",
+     "guide": "Steelix and Blastoise are beaten together with Canari, and the party is healed afterwards.",
+     "sure": "low"
+    },
+    {
+     "name": "through the scaffolds",
+     "at": [590.2, 431.7],
+     "by_hand": "Go into the scaffolds by the short stairs and always follow the painted arrows: up every yellow ladder to the top and over to the platform with an item. From there glide to the opening just below the four traffic cones, climb to the top again, and jump into the large square hole. After a fall, begin again at the first ladder.",
+     "guide": "The scaffolds stand north-east of Prism Tower, and only in this mission. Below the hole, go down the stairs between the lamps and straight on.",
+     "sure": "low"
+    },
+    {
+     "name": "up the stairs to Jacinthe and Lebanne",
+     "at": [645.3, 400.3],
+     "guide": "Aggron and Salamence are waiting there.",
+     "sure": "medium"
+    },
+    {
+     "name": "into the hall of the Galerie de la Lune to Corbeau",
+     "at": [560.2, 364.1],
+     "ways": [
+      [["walk", 634.0, 360.5], ["walk", 627.0, 356.5], ["walk", 619.5, 351.5], ["walk", 576.5, 376.0],
+       ["line", 560.2, 364.1]]
+     ],
+     "by_hand": "Go down the stairs to the avenue and left along it. The open door is in the middle of the long house on the other side; walk straight in.",
+     "guide": "Gardevoir and Gallade are waiting in the round hall.",
+     "sure": "medium"
+    },
+    {
+     "name": "out at the other side to Corbeau's people",
+     "at": [502.6, 353.7],
+     "ways": [
+      [["walk", 576.5, 376.0], ["line", 560.2, 364.1], ["line", 551.6, 356.7], ["line", 541.0, 355.8],
+       ["line", 524.0, 354.5], ["line", 511.0, 354.0], ["walk", 502.6, 353.7]]
+     ],
+     "guide": "Straight on to the west, out of the hall and to the middle of the avenue.",
+     "sure": "high"
+    },
+    {
+     "name": "up the human ladder and over the roofs to Grisham and Griselle",
+     "at": [348.5, 387.3],
+     "ways": [
+      [["walk", 493.5, 353.8], ["ladder", 487.0, 353.8, "west"], ["roof", 481.0, 338.0], ["roof", 474.0, 328.0],
+       ["roof", 452.0, 314.5], ["roof", 440.0, 319.0], ["glide", 427.0, 330.0], ["roof", 404.5, 342.0],
+       ["glide", 376.5, 367.5], ["roof", 367.0, 375.0], ["glide", 356.0, 383.0], ["roof", 348.5, 387.3]]
+     ],
+     "by_hand": "Corbeau's people stand on each other's shoulders at the house west of the avenue: press A there and hold the stick up until you stand on the roof. Turn right and follow the roofs to the west, over piles of scaffolding and the thick roots of the tower. Glide where there is a gap.",
+     "guide": "After a fall from the human ladder you can climb again at once. Metagross, Aerodactyl and Alakazam are waiting at the end.",
+     "sure": "low"
+    },
+    {
+     "name": "behind Zygarde up to the tower and the last battle",
+     "at": [401.1, 432.0],
+     "ways": [
+      [["walk", 493.5, 353.8], ["ladder", 487.0, 353.8, "west"], ["roof", 481.0, 338.0], ["roof", 474.0, 328.0],
+       ["roof", 452.0, 314.5], ["roof", 440.0, 319.0], ["glide", 427.0, 330.0], ["roof", 404.5, 342.0],
+       ["glide", 376.5, 367.5], ["roof", 367.0, 375.0], ["glide", 356.0, 383.0], ["roof", 348.5, 387.3],
+       ["roof", 340.8, 406.5], ["roof", 353.0, 418.0], ["glide", 372.0, 413.5], ["roof", 388.0, 421.0],
+       ["roof", 401.1, 432.0]]
+     ],
+     "by_hand": "Keep Zygarde in sight and climb after it over the roots to the top of the tall house. On the tower, beat the red and blue flowers with your own Pokémon; when they are gone hold ZL and use Zygarde's move, and run into its green circle whenever the great beam comes. At the end your bag opens: choose the Pebble, take the first row, press the right stick, and answer the last beam with Zygarde's new move.",
+     "guide": "Lose here and you may try again with a healed party: take the first row, and never the last one, which throws the whole mission away. The credits follow.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 38,
+   "title": "The Future of Lumiose City",
+   "parts": [
+    {
+     "name": "down to the lobby and out of Hotel Z",
+     "at": [660.0, 872.0],
+     "guide": "After the credits you wake up in your room. Take the elevator to the lobby, talk to your rival there and go outside.",
+     "sure": "high"
+    },
+    {
+     "name": "to Vinnie in Centrico Plaza",
+     "at": [500.0, 574.0],
+     "guide": "Vinnie asks for a wish: only the first row goes on. This ends mission 38 and starts mission 39.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 39,
+   "title": "The Infinite Z-A Royale",
+   "level": 71,
+   "parts": [
+    {
+     "name": "50,000 points for the first Challenger's Ticket",
+     "kind": "points",
+     "sure": "medium"
+    },
+    {
+     "name": "to the reception of Quasartico Inc. for one reward match",
+     "at": [256.5, 235.8],
+     "ways": [
+      [["walk", 262.0, 232.7], ["line", 256.5, 235.8]]
+     ],
+     "by_hand": "Go in at the garden side of Quasartico Inc. and straight on to the woman at the reception on the right. Take the first row.",
+     "guide": "One win is enough for the story. If you lose, the ticket is gone and you need another 50,000 points.",
+     "sure": "medium"
+    },
+    {
+     "name": "to L in the lobby of Hotel Z",
+     "at": [660.0, 872.0],
+     "guide": "Lida calls after the first win. Missions 40 and 41 start together after the talk with L, in any order. Fourteen more wins, each for 50,000 points, would end mission 39 and bring a Floette; the story does not need them.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 40,
+   "title": "The One That Gives",
+   "level": 75,
+   "before": [
+    "A free place in the Boxes: without it the battle with Xerneas does not start.",
+    "Many balls: Ultra Balls, Timer Balls, and Dusk Balls for the night.",
+    "A Pokémon that is out has a move that breaks rocks, for Wild Zone 9."
+   ],
+   "parts": [
+    {
+     "name": "to Mable in the Pokémon Research Lab",
+     "at": [534.0, 983.0],
+     "rows": [2],
+     "guide": "Take the elevator to 3F, the Director's Office. She wants three big Pokémon of level 70 beaten or caught.",
+     "sure": "high"
+    },
+    {
+     "name": "the big Steelix in Wild Zone 3",
+     "at": [499.3, 280.0],
+     "kind": "beat",
+     "marker": false,
+     "by_hand": "Go into Wild Zone 3 from the south and along the middle path. The Steelix is near the middle; beat it or catch it.",
+     "guide": "Level 70. It stands between the south gate and the middle of the garden.",
+     "sure": "medium"
+    },
+    {
+     "name": "the big Gallade in Wild Zone 5",
+     "at": [368.0, 605.0],
+     "kind": "beat",
+     "marker": false,
+     "by_hand": "Take the short stairs from the avenue into the garden in the west of Wild Zone 5. The Gallade is on the grass there, near a market stall; beat it or catch it.",
+     "guide": "Level 70. It stands in the garden in the west of the zone.",
+     "sure": "medium"
+    },
+    {
+     "name": "the big Pangoro on a roof in Wild Zone 9",
+     "at": [67.0, 611.0],
+     "kind": "beat",
+     "marker": false,
+     "ways": [
+      [["walk", 121.7, 609.0], ["walk", 115.5, 588.0], ["walk", 111.5, 581.8], ["walk", 88.0, 589.3],
+       ["hit", 80.0, 594.0], ["walk", 68.0, 598.0], ["climb", 66.9, 601.0], ["roof", 67.0, 611.0]]
+     ],
+     "by_hand": "Go into Wild Zone 9 from the south-east, turn left behind the battle court and break the rocks under the scaffold. A little farther on a tall ladder on the left leads up to the roof with the Pangoro; beat it or catch it.",
+     "guide": "Level 70. The rocks need a move that breaks rocks.",
+     "sure": "medium"
+    },
+    {
+     "name": "back to Mable",
+     "at": [534.0, 983.0],
+     "rows": [2],
+     "guide": "Elevator to 3F again. If one of the three is still left, she names its Wild Zone.",
+     "sure": "high"
+    },
+    {
+     "name": "down to the sparkle at the river in Wild Zone 11",
+     "at": [844.9, 605.8],
+     "ways": [
+      [["walk", 812.5, 562.0], ["walk", 820.0, 569.5], ["walk", 831.5, 579.5], ["walk", 826.5, 587.0],
+       ["walk", 836.0, 597.0], ["walk", 844.9, 605.8]]
+     ],
+     "guide": "The sparkle is on the sand of the north bank, below the garden: down two short stairs. Press A at it, and Xerneas appears.",
+     "sure": "high"
+    },
+    {
+     "name": "Xerneas",
+     "at": [832.6, 596.8],
+     "kind": "catch",
+     "by_hand": "Talk to Xerneas, beat it, and throw balls whenever you like, all through the battle. If you lose or knock it out, talk to it again.",
+     "guide": "Level 75. It cannot get away for good. Steel and Poison moves hurt it most.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 41,
+   "title": "The One That Takes",
+   "level": 75,
+   "before": [
+    "A free place in the Boxes: without it the battle with Yveltal does not start.",
+    "Many balls: Ultra Balls, Timer Balls, and Dusk Balls for the night."
+   ],
+   "parts": [
+    {
+     "name": "to Grisham at the Nouveau Café truck",
+     "at": [544.0, 584.6],
+     "sure": "high"
+    },
+    {
+     "name": "to Vinnie in Quasartico Inc., three Rogue Megas one by one",
+     "at": [256.5, 235.8],
+     "ways": [
+      [["walk", 262.0, 232.7], ["line", 256.5, 235.8]]
+     ],
+     "by_hand": "After the first talk Vinnie stands at his machine on the left side of the hall. Take the first row each time until Victreebel, Hawlucha and Tyranitar are beaten. The last row lets you go to heal.",
+     "guide": "They have level 70 and you fight alone. After a loss the ones that are beaten stay beaten.",
+     "sure": "medium"
+    },
+    {
+     "name": "up the scaffolds to the dome of the Galerie de la Lune",
+     "at": [546.5, 353.8],
+     "ways": [
+      [["walk", 588.5, 331.5], ["line", 575.0, 322.5], ["climb", 567.1, 320.5], ["roof", 563.5, 326.5],
+       ["glide", 558.5, 334.5], ["climb", 560.2, 331.6], ["roof", 561.0, 329.5], ["glide", 554.5, 341.0],
+       ["roof", 546.5, 353.8]],
+      [["climb", 567.1, 320.5], ["roof", 562.0, 329.5], ["glide", 554.5, 341.0], ["roof", 546.5, 353.8]]
+     ],
+     "by_hand": "Start at the left end of the scaffolds on the north-east side of the building. Go up two levels, onto the narrow beam, and let yourself fall to the deck below it; a ladder is a little farther to the north-west. From the top glide to a second ladder on the inner side, climb it, glide to the glass dome and press A at the sparkle.",
+     "guide": "The building with the glass dome is east of the avenue, near Centrico Pokémon Center.",
+     "sure": "low"
+    },
+    {
+     "name": "a second glide to the dome, to Yveltal",
+     "at": [544.3, 350.6],
+     "kind": "catch",
+     "ways": [
+      [["walk", 588.5, 331.5], ["line", 575.0, 322.5], ["climb", 567.1, 320.5], ["roof", 563.5, 326.5],
+       ["glide", 558.5, 334.5], ["climb", 560.2, 331.6], ["roof", 556.0, 320.0], ["roof", 546.5, 317.0],
+       ["roof", 543.2, 324.3], ["glide", 544.5, 338.0], ["roof", 544.3, 350.6]]
+     ],
+     "by_hand": "After the film you stand on the roof around the dome, looking at it: run off the edge, press A to glide to the dome, and talk to Yveltal. Beat it and throw balls whenever you like. If you lose or knock it out, talk to it again.",
+     "guide": "Level 75. It cannot get away for good, and you stay on the dome after a loss.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 42,
+   "title": "To Keep the World in Balance",
+   "level": 84,
+   "before": [
+    "Missions 40 and 41 are done. Mission 39 may stay open.",
+    "A free place in the Boxes and a Poké Ball: without the free place the battle with Zygarde does not start.",
+    "One Pokémon in the party holds its own Mega Stone: the last form of Zygarde hardly feels plain moves."
+   ],
+   "parts": [
+    {
+     "name": "to L in the courtyard of Hotel Z",
+     "at": [661.0, 873.5],
+     "after": [40, 41],
+     "guide": "If nothing happens in the courtyard, go into the hotel. L fights with six Pokémon up to level 80, the last one a Mega Gyarados.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Zygarde under Prism Tower",
+     "at": [499.9, 507.2],
+     "kind": "catch",
+     "ways": [
+      [["walk", 499.5, 546.0], ["line", 499.9, 507.2]]
+     ],
+     "by_hand": "Walk under the tower between its two southern legs, straight to the north, and talk to Zygarde. Beat its three forms one after the other, and throw a ball only when you are told to: that ball always catches it.",
+     "guide": "Do not stop for the wild Pokémon under the tower. After a loss the battle begins again with the first form. This is the end of the main story.",
+     "sure": "medium"
+    }
+   ]
+  }
+ ]
+}

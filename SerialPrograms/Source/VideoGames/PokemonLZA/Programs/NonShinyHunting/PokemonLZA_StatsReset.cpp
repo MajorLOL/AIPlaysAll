@@ -392,6 +392,7 @@ bool StatsReset::fight_strong_wild_one(SingleSwitchProgramEnvironment& env, ProC
     case FightEnd::AFTER_BALL:
         return true;
     case FightEnd::LOST:
+    case FightEnd::GONE:
     case FightEnd::TIME_UP:
         return false;
     case FightEnd::NEVER_BEGAN:

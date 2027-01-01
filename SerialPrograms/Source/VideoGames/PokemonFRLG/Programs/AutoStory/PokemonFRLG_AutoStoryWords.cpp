@@ -711,6 +711,66 @@ char story_x_item(const std::string& text){
     return best <= 5 && best + 2 <= next ? item : (char)0;
 }
 
+std::string story_field_move_described(const std::string& text){
+    //  The letters of every description that the party menu has (the game's
+    //  own texts), the ones the story does not use as well ("").
+    struct FieldMove{
+        const char* move;
+        const char* letters;
+    };
+    static const std::vector<FieldMove> ENGLISH{
+        {"CUT", "cutatreeorgrass"},
+        {"FLY", "flytoaknowntown"},
+        {"SURF", "travelonwater"},
+        {"STRENGTH", "moveheavyboulders"},
+        {"FLASH", "lightupdarkness"},
+        {"ROCK SMASH", "shatteracrackedrock"},
+        {"WATERFALL", "climbawaterfall"},
+        {"", "escapefromhere"},
+        {"", "lurewildpokemon"},
+        {"", "sharehp"},
+        {"", "returntoahealingspot"},
+    };
+    static const std::vector<FieldMove> SPANISH{
+        {"CUT", "cortaarbolesyhierba"},
+        {"FLY", "vaaunlugarconocido"},
+        {"SURF", "nadaporelagua"},
+        {"STRENGTH", "muevepesadasrocas"},
+        {"FLASH", "iluminazonasoscuras"},
+        {"ROCK SMASH", "destrozarocas"},
+        {"WATERFALL", "remontacascadas"},
+        {"", "cavaparaescapar"},
+        {"", "atraepkmnsalvajes"},
+        {"", "comparteps"},
+        {"", "vaaunlugardecura"},
+    };
+    const std::vector<FieldMove>& moves = story_language() == Language::Spanish ? SPANISH : ENGLISH;
+    const std::string letters = only_letters(text);
+    const FieldMove* found = nullptr;
+    size_t best = std::string::npos;
+    size_t next = std::string::npos;
+    for (const FieldMove& x : moves){
+        //  At most one letter in three wrong. (Of any other, not as the next
+        //  nearest either: the seven letters of "Share HP" are never far away.)
+        const size_t wrong = letters_wrong(letters, x.letters);
+        if (wrong * 3 > std::char_traits<char>::length(x.letters)){
+            continue;
+        }
+        if (wrong < best){
+            next = best;
+            best = wrong;
+            found = &x;
+        }else{
+            next = std::min(next, wrong);
+        }
+    }
+    //  Clearly nearer than any other.
+    if (found == nullptr || best + 2 > next){
+        return "";
+    }
+    return found->move;
+}
+
 std::vector<std::string> story_words_missing(){
     std::lock_guard<std::mutex> lg(missing_lock);
     return std::vector<std::string>(missing_words.begin(), missing_words.end());
@@ -796,6 +856,35 @@ std::string story_words_test_failures(){
     check(story_says(story_fold("CHARMANDER gained 123 EXP. Points!"), "exp"), "English: the EXP text");
     size_t length = 0;
     check(story_find("it restores the hp by 200 points", " by ", &length) == 18 && length == 4, "English: find with length");
+    //  The field moves: as they are, and as two testers' logs have them.
+    {
+        struct Line{
+            const char* text;
+            const char* move;
+        };
+        static const Line LINES[] = {
+            {"cut a tree or grass.", "CUT"},
+            {"cut o trae or grgbs,", "CUT"},
+            {"fly to a known town.", "FLY"},
+            {"travel on water.", "SURF"},
+            {"trowal on watar,", "SURF"},
+            {"move heavy boulders.", "STRENGTH"},
+            {"light up darkness.", "FLASH"},
+            {"shatter a cracked rock.", "ROCK SMASH"},
+            {"climb a waterfall.", "WATERFALL"},
+            {"climb a watarfall,", "WATERFALL"},
+            {"escape from here.", ""},
+            {"lure wild pokemon.", ""},
+            {"share hp.", ""},
+            {"return to a healing spot.", ""},
+            {"efpoc zapdo . lu5r", ""},
+            {"", ""},
+        };
+        for (const Line& line : LINES){
+            const std::string move = story_field_move_described(line.text);
+            check(move == line.move, std::string("English: field move \"") + line.text + "\": \"" + move + "\"");
+        }
+    }
     //  A full stop read inside a word, and those that belong in the text.
     check(story_says("major is out of u.sable pokemon!", "usable"), "English: u.sable");
     check(story_says("the wild pidgey evolv,ed into pidgeotto!", "evolved into"), "English: a comma in a word");
@@ -1099,6 +1188,39 @@ std::string story_words_test_failures(){
     check(story_says_prize("juan gano o!"), "Spanish: the prize money, the amount read wrong");
     check(!story_says_prize(story_fold("\xc2\xa1" "IVYSAUR gan\xc3\xb3 157\npuntos de EXP.!")), "Spanish: the EXP is no prize");
     check(!story_says_prize("ivysaur gano 157 puntos de ekp.!"), "Spanish: nor with a letter read wrong");
+    //  The field moves, as the party menu describes them.
+    {
+        struct Line{
+            const char* text;
+            const char* move;
+        };
+        static const Line LINES[] = {
+            {"Corta \xc3\xa1rboles y hierba.", "CUT"},
+            {"Va a un lugar conocido.", "FLY"},
+            {"Nada por el agua.", "SURF"},
+            {"Mueve pesadas rocas.", "STRENGTH"},
+            {"Ilumina zonas oscuras.", "FLASH"},
+            {"Destroza rocas.", "ROCK SMASH"},
+            {"Remonta cascadas.", "WATERFALL"},
+            //  How a tester's log has FLY, 27 times out of 27.
+            {"%a a un lugar sonocido.", "FLY"},
+            //  TELEPORT is the one nearest to it.
+            {"Va a un lugar de cura.", ""},
+            {"%a a un lugar de sura.", ""},
+            {"Cava para escapar.", ""},
+            {"Atrae PKMN salvajes.", ""},
+            {"Comparte PS.", ""},
+            //  No field move under the cursor: the party slots behind it.
+            {" artici nu5", ""},
+            {" artici l nu5", ""},
+            {"", ""},
+        };
+        for (const Line& line : LINES){
+            const std::string text = story_fold(line.text);
+            const std::string move = story_field_move_described(text);
+            check(move == line.move, "Spanish: field move \"" + text + "\": \"" + move + "\"");
+        }
+    }
     //  A word without Spanish: the English one, and the list says so.
     check(story_says("no such words xyzzy", "xyzzy"), "Spanish: an English word without Spanish");
     bool listed = false;

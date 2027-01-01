@@ -135,6 +135,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/README.md`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS-BULBASAUR.md`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS-SQUIRTLE.md`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_48_12_down.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_Gym_6_5_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_PokemonCenter_1F_7_4_up.png`
@@ -163,7 +165,9 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_PlayersHouse_2F_6_6_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_10_5_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_6_4_up.png`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_7_4_right.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_7_8_down.png`
+- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PalletTown_ProfessorOaksLab_9_5_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PewterCity_Gym_6_6_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PewterCity_PokemonCenter_1F_7_4_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PokemonLeague_AgathasRoom_6_6_up.png`
@@ -1104,6 +1108,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/`, `Inference/Map/PokemonLZA_MinimapReader.*`, `PokemonLZA_MissionMarkerReader.*`, `PokemonLZA_TrackedMissionReader.*`, `PokemonLZA_PilotReaders_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Inference/PokemonLZA_Inference_Tests.h`, `Programs/AutoStory/PokemonLZA_AutoStory.*`, `PokemonLZA_AutoStoryConsoleBackend.*` (three functions public), `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Follow the Story of Legends: Z-A knows Main Missions 4 to 42 (experimental, 29 December 2026)
+
+- A `SerialPrograms/Tools/LZAStoryGen/`, `.github/workflows/lza-storygen.yml`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/`, `StoryPlan/`, `PokemonLZA_LumioseMap.*`, `PokemonLZA_StoryPlan.*`, `PokemonLZA_StoryGuide.*`, `PokemonLZA_WayWalk.*`, `PokemonLZA_PilotLumiose.*`, `PokemonLZA_Lumiose_Tests.*`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Tests.cpp`, `Programs/AutoStory/PokemonLZA_AutoStory.cpp`, `Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_Programs_Tests.cpp`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Programs/Pilot/PokemonLZA_CityMap.*`, `PokemonLZA_FollowStory.*`, `PokemonLZA_MenuMemory.*`, `PokemonLZA_MissionWalk.*`, `PokemonLZA_PilotConsole.*`, `PokemonLZA_StoryPilot.*`
+- M `SerialPrograms/CMakeLists.txt` (the two data files), `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 

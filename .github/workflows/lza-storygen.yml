@@ -1,0 +1,88 @@
+name: Legends Z-A generator in C++
+
+# The Legends: Z-A story generator (SerialPrograms/Tools/LZAStoryGen/, C++) on
+# Windows and Linux: it builds, writes the map of Lumiose City again from
+# tuchandra/plza (the commit named in the generator's README) and the plan of the
+# story and the chapters of the guide from Story/, and each has to be the one in
+# the repository, byte for byte. So a change to the story that is not written out
+# (or a file edited by hand) fails here, and so does a story with a mistake in it.
+#
+# Runs only when the generator, what it writes or this file changes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Tools/LZAStoryGen/**'
+      - 'SerialPrograms/Tools/FRLGStoryGen/Source/Image.*'
+      - 'SerialPrograms/Tools/FRLGStoryGen/Source/Json.*'
+      - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/StoryPlan/**'
+      - 'docs/LZA-AUTOSTORY.md'
+      - '.github/workflows/lza-storygen.yml'
+  pull_request:
+    paths:
+      - 'SerialPrograms/Tools/LZAStoryGen/**'
+      - 'SerialPrograms/Tools/FRLGStoryGen/Source/Image.*'
+      - 'SerialPrograms/Tools/FRLGStoryGen/Source/Json.*'
+      - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/**'
+      - 'SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/StoryPlan/**'
+      - 'docs/LZA-AUTOSTORY.md'
+      - '.github/workflows/lza-storygen.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  #  tuchandra/plza at the commit named in the generator's README.
+  PLZA_SHA: 43ce6c1138a77629bf4159991db6896fcb938772
+  TOOL: SerialPrograms/Tools/LZAStoryGen
+  PILOT: SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: tuchandra/plza
+        shell: bash
+        run: |
+          git init -q plza
+          git -C plza -c core.autocrlf=false fetch -q --depth 1 https://github.com/tuchandra/plza "$PLZA_SHA"
+          git -C plza -c core.autocrlf=false checkout -q FETCH_HEAD
+
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S "$TOOL" -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: The map of the city
+        shell: bash
+        run: |
+          exe=build/lza_storygen
+          if [ -f build/Release/lza_storygen.exe ]; then exe=build/Release/lza_storygen.exe; fi
+          "$exe" city --map plza --passages "$TOOL/Story/passages.json" --out "$PILOT/CityData/lumiose-city.json"
+
+      - name: The plan of the story, and the guide
+        shell: bash
+        run: |
+          exe=build/lza_storygen
+          if [ -f build/Release/lza_storygen.exe ]; then exe=build/Release/lza_storygen.exe; fi
+          "$exe" story --city "$PILOT/CityData/lumiose-city.json" --story "$TOOL/Story" \
+              --out "$PILOT/StoryPlan/main-story.json" --guide docs/LZA-AUTOSTORY.md
+
+      - name: All of it is as in the repository
+        shell: bash
+        run: |
+          #  A file that is not in the repository yet counts as a difference too.
+          git add --intent-to-add "$PILOT/CityData" "$PILOT/StoryPlan"
+          git diff --exit-code
