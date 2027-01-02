@@ -135,6 +135,12 @@ Estimate from_runs(const std::vector<RunStats::Run>& runs, const Asked& asked){
         }
     }
 
+    //  A story goes on from its save: how long its runs took says nothing.
+    if (std::any_of(own.begin(), own.end(), [](const RunStats::Run* run){ return run->badges_had >= 0; })){
+        out.story = true;
+        return out;
+    }
+
     if (is_luck(asked.name)){
         int64_t ran_ms = 0;
         uint64_t ended = 0;
@@ -632,6 +638,11 @@ Estimate work_out(const Live& live, int64_t when){
         const Lists all = lists();
         return from_story(*all.pieces, *all.runs, story);
     }
+    if (!live.game.empty()){
+        Estimate out;
+        out.story = true;       //  It is about to say which part it plays.
+        return out;
+    }
     if (live.latest_end > 0){
         Estimate out;
         out.kind = Kind::ENDS;
@@ -662,14 +673,7 @@ Estimate work_out_usual(const std::string& id, const std::string& name){
     asked.title = program_title(id);
     asked.name = name;
     asked.installation = RunStats::installation_name();
-    const Lists all = lists();
-    for (const RunStats::Run& run : *all.runs){
-        //  A story goes on from its save: how long its runs took says nothing.
-        if (run.badges_had >= 0 && same_program(run, asked)){
-            return Estimate();
-        }
-    }
-    const Estimate out = from_runs(*all.runs, asked);
+    const Estimate out = from_runs(*lists().runs, asked);
     return (out.kind == Kind::ENDS || out.kind == Kind::LUCK) && out.low_ms > 0 ? out : Estimate();
 }
 
@@ -1034,6 +1038,11 @@ private:
         runs = {one(EGGS, 90, End::STOPPED), one(EGGS, 300, End::STOPPED), one(EGGS, 10, End::FAILED)};
         if (!is(runs, Kind::UNTIL_STOP, -1, -1)){
             return "Always stopped: " + text(from_runs(runs, asked));
+        }
+        runs.push_back(one(EGGS, 120));
+        runs.back().badges_had = 2;
+        if (const Estimate e = from_runs(runs, asked); e.kind != Kind::UNKNOWN || !e.story){
+            return "The runs of a story: " + text(e);
         }
 
         //  Luck: two shinies in ten hours, and what this run did by now does
