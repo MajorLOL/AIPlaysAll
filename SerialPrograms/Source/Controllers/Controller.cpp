@@ -62,7 +62,7 @@ void AbstractController::throw_bad_cast(const char* desired_typename){
             std::string("No controller is chosen:\n\n") +
             "This program needs a " + desired_typename + ", but the board is not a controller now.\n\n"
             "This happens when the console was turned off or went to sleep: the board then stops being a controller. "
-            "Choose the controller again in the box next to the board (below the program), "
+            "Choose the controller again next to the board under \"Everything on one page\", "
             "wait until it says it is connected (press A on the console's \"Change Grip/Order\" screen if it asks to pair), "
             "and press Start again."
         );

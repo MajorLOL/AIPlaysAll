@@ -602,7 +602,7 @@ void WakeOrRestart::run_start_program_checks(const ProgramDescriptor&, ProgramEn
         throw UserSetupError(
             stream.logger(),
             "This program looks at the picture of the console, and no capture card is chosen. "
-            "Choose it in the first box under the picture, and press Start again."
+            "Click on the name of the card below the picture, pick it, and press Start again."
         );
     }
 }

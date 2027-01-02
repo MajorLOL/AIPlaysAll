@@ -199,10 +199,10 @@ const std::vector<Entry>& entries(){
             tr_later("No board is connected"),
             {
                 tr_later("Plug the board into this computer."),
-                tr_later("Choose it in the setup, or in the box below the program."),
+                tr_later("Choose it in the setup, or under \"Everything on one page\"."),
                 START_BOARD,
             },
-            "No board is chosen:\n\nPlug the board into this computer, choose it in the setup or in the box below the program, and press Start again."
+            "No board is chosen:\n\nPlug the board into this computer, choose it in the setup or under \"Everything on one page\", and press Start again."
         },
         {
             "port-taken", HelpPicture::BOARD_TAKEN, "port of the board does not open.*is in use",
@@ -229,7 +229,7 @@ const std::vector<Entry>& entries(){
             {
                 tr_later("Check that the Raspberry Pi is on, and on the same network as this computer."),
                 tr_later("On the Switch, open Controllers, then \"Change Grip/Order\", and leave that screen open."),
-                tr_later("Press Start when the line of the controller, below the picture, says that it is connected."),
+                tr_later("Open \"Everything on one page\", and press Start when the line of the controller says that it is connected."),
             },
             "The Raspberry Pi cannot play yet (192.168.1.20):\n\nWaiting for the Switch."
         },
@@ -254,7 +254,7 @@ const std::vector<Entry>& entries(){
             tr_later("The console has no controller now"),
             {
                 tr_later("Turn on the console. When it sleeps, the board stops being a controller."),
-                tr_later("Choose the controller again in the box below the program, and wait until it says that it is connected."),
+                tr_later("Choose the controller again under \"Everything on one page\", and wait until it says that it is connected."),
                 START_AGAIN,
             },
             "No controller is chosen:\n\nThis program needs a Pro Controller, but the board is not a controller now."
@@ -263,7 +263,7 @@ const std::vector<Entry>& entries(){
             "other-controller", HelpPicture::CONTROLLER, "incompatible controller: required: .* actual:",
             tr_later("This program needs another kind of controller"),
             {
-                tr_later("In the box below the program, choose this kind of controller: %1"),
+                tr_later("Under \"Everything on one page\", choose this kind of controller: %1"),
                 tr_later("Is it not in the list? Then this board cannot play this program."),
                 START_AGAIN,
             },
@@ -307,7 +307,7 @@ const std::vector<Entry>& entries(){
             tr_later("The picture has the wrong size"),
             {
                 tr_later("On the Switch, open System Settings, then TV Settings. Set TV Resolution to 1080p."),
-                tr_later("On the program's page, set the size of the picture to 1920 x 1080."),
+                tr_later("Under \"Everything on one page\", set the size of the picture to 1920 x 1080."),
                 START_AGAIN,
             },
             "Video resolution must be at least 1080p."
@@ -317,7 +317,7 @@ const std::vector<Entry>& entries(){
             tr_later("The built-in emulator gives no sound"),
             {
                 tr_later("This program listens for the sound of a shiny. Play it on a console."),
-                tr_later("Or play in the separate mGBA, and choose its sound at \"Audio Input\" on the program's page."),
+                tr_later("Or play in the separate mGBA, and choose its sound at \"Audio Input\" under \"Everything on one page\"."),
             },
             "The built-in mGBA gives no sound, and this program listens for the shiny sound."
         },
@@ -325,7 +325,7 @@ const std::vector<Entry>& entries(){
             "no-sound", HelpPicture::SOUND, "no sound comes in",
             tr_later("The program does not hear the game"),
             {
-                tr_later("At \"Audio Input\" on the program's page, choose the sound of your capture card. Is it chosen already? Press \"Reset Audio\"."),
+                tr_later("At \"Audio Input\" under \"Everything on one page\", choose the sound of your capture card. Is it chosen already? Press \"Reset Audio\"."),
                 tr_later("Check that the console sends its sound over HDMI."),
                 tr_later("In the settings of Windows or macOS, let programs use the microphone: the sound of a capture card counts as one."),
                 START_AGAIN,
