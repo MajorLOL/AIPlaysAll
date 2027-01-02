@@ -41,6 +41,7 @@
 #include "Programs/AutoStory/PokemonSV_AutoStoryRun.h"
 #include "Programs/AutoStory/PokemonSV_PaldeaMap.h"
 #include "Programs/AutoStory/PokemonSV_StoryCatch.h"
+#include "Programs/AutoStory/PokemonSV_StoryKlawf.h"
 #include "Programs/AutoStory/PokemonSV_StoryRide.h"
 #include "Programs/AutoStory/PokemonSV_StoryLead.h"
 #include "Programs/AutoStory/PokemonSV_StoryMoves.h"
@@ -125,6 +126,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_PaldeaMap(database);
     add_tests_StoryCatch(database);
     add_tests_StoryRide(database);
+    add_tests_StoryKlawf(database);
     add_tests_StoryLead(database);
     add_tests_StoryMoves(database);
     add_tests_AutoStory_Segment_10(database);

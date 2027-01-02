@@ -101,6 +101,12 @@ MapPlace north_province_area_one_pokecenter(){
 MapPlace north_province_area_three_pokecenter(){
     return paldea_place(2256, 1041);
 }
+MapPlace south_province_area_three_pokecenter(){
+    return paldea_place(2999, 3761);
+}
+MapPlace artazon_west_pokecenter(){
+    return paldea_place(3616, 3740);
+}
 MapPlace closest_pokecenter(const MapPlace& place){
     const std::vector<MapPlace>& all = paldea_pokecenters();
     return *std::min_element(all.begin(), all.end(), [&](const MapPlace& a, const MapPlace& b){
@@ -213,6 +219,8 @@ std::optional<MapPlace> locate_on_open_map(
 
 //  Level 1 has the most Pokemon Centers in sight.
 const int FAR_ZOOM = 1;
+//  A pixel of 1080p is 0.7 meters here, and 1.7 meters at level 1.
+const int CLOSE_ZOOM = 2;
 
 void open_far_map(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
     open_map_from_overworld(info, stream, context, false);
@@ -234,6 +242,21 @@ std::optional<MapPlace> locate_player(
 ){
     open_far_map(info, stream, context);
     const std::optional<MapPlace> place = locate_on_open_map(stream, context, FAR_ZOOM, guess);
+    leave_phone_to_overworld(info, stream, context);
+    return place;
+}
+
+std::optional<MapPlace> locate_player_closely(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const PaldeaGuess& guess
+){
+    open_map_from_overworld(info, stream, context, false);
+    std::optional<MapPlace> place;
+    for (int zoom_level : {CLOSE_ZOOM, FAR_ZOOM}){
+        if (!place && zoom_map_to(stream, context, zoom_level)){
+            place = locate_on_open_map(stream, context, zoom_level, guess);
+        }
+    }
     leave_phone_to_overworld(info, stream, context);
     return place;
 }

@@ -2032,6 +2032,16 @@ void move_camera_until_yolo_object_detected(
 }
 
 
+//  AIPlaysAll: taken out of confirm_titan_battle(), to ask it without an error.
+bool sees_titan_hp_bar(const ImageViewRGB32& screen){
+    ImageFloatBox hp_bar_box{0.394805, 0.088991, 0.220779, 0.021000};
+    ImageStats hp_bar_stats = image_stats(extract_box_reference(screen, hp_bar_box));
+    // cout << "hp_bar_stats.average.sum(): " << hp_bar_stats.average.sum() << endl;    
+    // expected color is green: {R 25-32, G 255, B 32-76}  {30, 255, 55}. total = 30+255+55 = 340
+    // 30/340, 255/340, 55/340
+    return is_solid(hp_bar_stats, {0.088235, 0.75, 0.161765}, 0.25, 30);
+}
+
 void confirm_titan_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
 
     bool is_green_hp_bar = false;
@@ -2039,14 +2049,7 @@ void confirm_titan_battle(SingleSwitchProgramEnvironment& env, ProControllerCont
     for (size_t i = 0; i < MAX_ATTEMPTS; i++){
         context.wait_for_all_requests();
         VideoSnapshot screen = env.console.video().snapshot();
-        ImageFloatBox hp_bar_box{0.394805, 0.088991, 0.220779, 0.021000};
-
-
-        ImageStats hp_bar_stats = image_stats(extract_box_reference(screen, hp_bar_box));
-        // cout << "hp_bar_stats.average.sum(): " << hp_bar_stats.average.sum() << endl;    
-        // expected color is green: {R 25-32, G 255, B 32-76}  {30, 255, 55}. total = 30+255+55 = 340
-        // 30/340, 255/340, 55/340
-        is_green_hp_bar = is_solid(hp_bar_stats, {0.088235, 0.75, 0.161765}, 0.25, 30);
+        is_green_hp_bar = sees_titan_hp_bar(screen);
         if (is_green_hp_bar){
             break;
         }

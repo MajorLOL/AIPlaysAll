@@ -2021,6 +2021,8 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_MapMenuDetector.cpp`, `PokemonSV_MapMenuDetector.h` (snow on the map is not a menu, with tests)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.cpp`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryTrainingTrip.cpp` (to the desk after a look at the map)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_StoryTeam.cpp`, `PokemonSV_StoryTeam.h`, `PokemonSV_StoryTraining.cpp`, `PokemonSV_StoryTrainingTrip.cpp`, `PokemonSV_StoryTrainingTrip.h`, `PokemonSV_StoryRide.cpp`, `PokemonSV_AutoStory_Segment_25.cpp`, `PokemonSV_AutoStoryTools.h` (heals before the map opens, and the ride to Medali)
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryKlawf.cpp`, `PokemonSV_StoryKlawf.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_19.cpp`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h`, `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h` (the way to Klawf and to Artazon along the map)
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-story-starter.json`
 
