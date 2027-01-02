@@ -155,9 +155,10 @@ private:
     static bool inside(int east, int south);
     static size_t index(int east, int south);
 
-    //  The share of `view` that fits the map with the player at (east, south).
+    //  The share of `seen` that fits the map with the player at (east, south).
     //  Below 0 when too little of it is known there.
-    double fit(const MinimapView& view, int east, int south, int stride) const;
+    struct Landmarks;
+    double fit(const Landmarks& seen, int east, int south) const;
     std::optional<CityPoint> find_player(const MinimapView& view, const CityPoint& expected) const;
 
     //  The known gate that (east, south) belongs to.

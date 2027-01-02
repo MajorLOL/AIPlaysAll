@@ -180,7 +180,7 @@ GiftScreen read_gift_screen(const ImageViewRGB32& frame){
     if (const std::optional<size_t> row = read_main_menu_row(frame)){
         return {.kind = Kind::MAIN_MENU, .row = *row};
     }
-    if (read_code_keyboard(frame)){
+    if (code_keyboard_shows(frame)){
         return {.kind = Kind::CODE_KEYBOARD};
     }
     //  Before the gift card: its white is on the title bar too.

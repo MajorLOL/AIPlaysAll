@@ -131,15 +131,23 @@ constexpr double MAX_BORDER_SHARE = 0.45;
 using KeyCells = std::array<std::array<KeyCellPixels, 12>, 5>;
 KeyCells cyan_pixels_by_key(const ImageViewRGB32& keys){
     KeyCells cells{};
+    //  AIPlaysAll: the column of a key depends on x only, and its row on y and on whether
+    //  that is the right column. So not for each of the million pixels of a 1080p screen.
+    std::vector<double> screen_xs(keys.width());
+    std::vector<uint8_t> cols(keys.width());
+    for (size_t x = 0; x < keys.width(); x++){
+        screen_xs[x] = KEYS_AREA.x + ((double)x + 0.5) / keys.width() * KEYS_AREA.width;
+        cols[x] = key_cell_at(screen_xs[x], KEY_ROW_Y[0]).col;
+    }
     for (size_t y = 0; y < keys.height(); y++){
         const double screen_y = KEYS_AREA.y + ((double)y + 0.5) / keys.height() * KEYS_AREA.height;
+        const uint8_t row = key_cell_at(KEY_COL_X0, screen_y).row;
+        const uint8_t right_row = key_cell_at(KEY_COL_X0 + 11 * KEY_COL_STEP, screen_y).row;
         for (size_t x = 0; x < keys.width(); x++){
-            const double screen_x = KEYS_AREA.x + ((double)x + 0.5) / keys.width() * KEYS_AREA.width;
-            if (in_box(screen_x, screen_y, PAGE_LABELS)){
+            if (in_box(screen_xs[x], screen_y, PAGE_LABELS)){
                 continue;
             }
-            const SystemKeyboardKey key = key_cell_at(screen_x, screen_y);
-            KeyCellPixels& cell = cells[key.row][key.col];
+            KeyCellPixels& cell = cells[cols[x] == 11 ? right_row : row][cols[x]];
             cell.area++;
             if (is_cursor_pixel(keys.pixel(x, y))){
                 cell.count++;

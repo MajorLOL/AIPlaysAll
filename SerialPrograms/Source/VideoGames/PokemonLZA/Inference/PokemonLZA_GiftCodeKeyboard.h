@@ -54,6 +54,8 @@ struct CodeKeyboard{
 
 //  Nothing when it does not show.
 std::optional<CodeKeyboard> read_code_keyboard(const ImageViewRGB32& frame);
+//  The same question without reading its cursor and its field.
+bool code_keyboard_shows(const ImageViewRGB32& frame);
 
 //  The keys by row, with a '.' for one that types nothing.
 constexpr size_t CODE_KEY_ROWS = 4;

@@ -10,8 +10,12 @@
 
 #include <algorithm>
 #include <format>
+#include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
@@ -270,6 +274,61 @@ struct MadeUpOptions{
     bool line_first = false;
 };
 
+//  The pictures of the game, and those that are made of them once.
+class MadeUpPictures{
+public:
+    using Picture = std::shared_ptr<const ImageRGB32>;
+
+    explicit MadeUpPictures(const std::vector<ImageRGB32>& images)
+        : m_images(images)
+        , m_black(192, 108)
+    {
+        m_black.fill(0xff000000);
+    }
+
+    Picture black(){
+        return made({m_images.size(), 0}, [&]{ return m_black.copy(); });
+    }
+    Picture image(size_t number){
+        return made({number, 0}, [&]{ return m_images[number].copy(); });
+    }
+
+    //  Rows of a list, in pixels of a 1080p frame.
+    struct Rows{
+        double top, pitch, height, left, right;
+    };
+    //  With the row of the cursor and another one exchanged: the cursor there.
+    Picture with_cursor_on(size_t number, size_t cursor, size_t row, const Rows& rows){
+        return made({number, row + 1}, [&]{ return with_rows_exchanged(m_images[number], cursor, row, rows); });
+    }
+
+private:
+    Picture made(std::pair<size_t, size_t> key, const std::function<ImageRGB32()>& make){
+        Picture& picture = m_made[key];
+        if (!picture){
+            picture = std::make_shared<const ImageRGB32>(make());
+        }
+        return picture;
+    }
+
+    static ImageRGB32 with_rows_exchanged(const ImageRGB32& image, size_t from, size_t to, const Rows& rows){
+        ImageRGB32 ret = image.copy();
+        const double scale = (double)image.height() / 1080;
+        const auto line = [&](size_t row, size_t y){ return (size_t)((rows.top + rows.pitch * (double)row) * scale) + y; };
+        for (size_t y = 0; y < (size_t)(rows.height * scale); y++){
+            for (size_t x = (size_t)(rows.left * scale); x < (size_t)(rows.right * scale); x++){
+                ret.pixel(x, line(from, y)) = image.pixel(x, line(to, y));
+                ret.pixel(x, line(to, y)) = image.pixel(x, line(from, y));
+            }
+        }
+        return ret;
+    }
+
+    const std::vector<ImageRGB32>& m_images;
+    ImageRGB32 m_black;
+    std::map<std::pair<size_t, size_t>, Picture> m_made;
+};
+
 class MadeUpGame{
 public:
     enum class State{
@@ -308,15 +367,12 @@ public:
         return ret;
     }
 
-    MadeUpGame(const MadeUpOptions& options, const std::vector<ImageRGB32>& pictures)
+    MadeUpGame(const MadeUpOptions& options, MadeUpPictures& pictures)
         : m_options(options)
         , m_pictures(pictures)
-        , m_black(192, 108)
         , m_keyboard(options.keyboard)
         , m_row(options.start_row)
-    {
-        m_black.fill(0xff000000);
-    }
+    {}
 
     void press(Button button){
         m_presses++;
@@ -349,12 +405,12 @@ public:
         }
         if (m_fade > 0){
             m_fade--;
-            return VideoSnapshot(m_black.copy(), current_time());
+            return snapshot(m_pictures.black());
         }
         if (m_state == State::KEYBOARD){
             return VideoSnapshot(m_keyboard.frame(), current_time());
         }
-        return VideoSnapshot(shown(), current_time());
+        return snapshot(shown());
     }
 
     std::optional<size_t> find_gift() const{
@@ -371,6 +427,13 @@ public:
     }
 
 private:
+    static VideoSnapshot snapshot(MadeUpPictures::Picture picture){
+        VideoSnapshot ret;
+        ret.frame = std::move(picture);
+        ret.timestamp = current_time();
+        return ret;
+    }
+
     //  PLUS on the keyboard.
     void take_code(){
         if (m_options.answer == CodeAnswer::NONE){
@@ -530,64 +593,49 @@ private:
         }
     }
 
-    //  The picture with the first and another row exchanged: the cursor there.
-    static ImageRGB32 with_rows_exchanged(const ImageRGB32& image, size_t from, size_t to, double top, double pitch, double height, double left, double right){
-        ImageRGB32 ret = image.copy();
-        const double scale = (double)image.height() / 1080;
-        const auto line = [&](size_t row, size_t y){ return (size_t)((top + pitch * (double)row) * scale) + y; };
-        for (size_t y = 0; y < (size_t)(height * scale); y++){
-            for (size_t x = (size_t)(left * scale); x < (size_t)(right * scale); x++){
-                ret.pixel(x, line(from, y)) = image.pixel(x, line(to, y));
-                ret.pixel(x, line(to, y)) = image.pixel(x, line(from, y));
-            }
-        }
-        return ret;
-    }
-
-    ImageRGB32 shown() const{
+    MadeUpPictures::Picture shown() const{
         switch (m_state){
         case State::MAIN_MENU:
-            return with_rows_exchanged(m_pictures[0], 5, m_row, 259, 126.36, 54, 115, 614);
+            return m_pictures.with_cursor_on(0, 5, m_row, {259, 126.36, 54, 115, 614});
         case State::OVERWORLD:
         case State::LINK_PLAY:
         case State::OTHER_OPTION:
-            return m_black.copy();
+            return m_pictures.black();
         case State::CONSOLE_ASKS:
-            return m_pictures[10].copy();
+            return m_pictures.image(10);
         case State::GIFT_MENU:
             return m_menu_row != 0 && !m_options.second_row_reads
-                ? m_black.copy()
-                : with_rows_exchanged(m_pictures[1], 0, m_menu_row, 341, 142, 112, 540, 1560);
+                ? m_pictures.black()
+                : m_pictures.with_cursor_on(1, 0, m_menu_row, {341, 142, 112, 540, 1560});
         case State::CONNECTED:
         case State::LINE_FIRST:
         case State::REFUSED:
-            return m_pictures[2].copy();
+            return m_pictures.image(2);
         case State::ASKS_TO_SAVE:
         case State::DISCONNECT:
-            return m_pictures[3].copy();
+            return m_pictures.image(3);
         case State::CHOOSE_PROMPT:
-            return m_pictures[4].copy();
+            return m_pictures.image(4);
         case State::LIST:
-            return with_rows_exchanged(m_pictures[5], 0, std::min(m_selected, GIFT_LIST_ROWS - 1), 302, 84, 62, 576, 1320);
+            return m_pictures.with_cursor_on(5, 0, std::min(m_selected, GIFT_LIST_ROWS - 1), {302, 84, 62, 576, 1320});
         case State::CARD:
-            return m_pictures[6].copy();
+            return m_pictures.image(6);
         case State::NOTICE:
         case State::BATTERY_WARNING:
-            return m_pictures[7].copy();
+            return m_pictures.image(7);
         case State::KEYBOARD:
             break;
         case State::ASKS_ON_NO:
-            return m_pictures[9].copy();
+            return m_pictures.image(9);
         case State::ASKS_ON_YES:
         case State::STOP_RECEIVING:
-            return m_pictures[8].copy();
+            return m_pictures.image(8);
         }
-        return m_black.copy();
+        return m_pictures.black();
     }
 
     const MadeUpOptions& m_options;
-    const std::vector<ImageRGB32>& m_pictures;
-    ImageRGB32 m_black;
+    MadeUpPictures& m_pictures;
     MadeUpKeyboard m_keyboard;
     State m_state = State::MAIN_MENU;
     size_t m_menu_row = 0;
@@ -648,17 +696,29 @@ const ClaimCase CODE_CASES[] = {
     {"when the console asks something", {.console_asks = true, .code = A_CODE}, GiftOutcome::FAILED},
 };
 
+//  Claims one after the other: to load the pictures takes longer than a claim.
 class Test_GiftClaim : public ImageUnitTest{
 public:
-    Test_GiftClaim(const std::string& name, const MadeUpOptions& game, GiftOutcome expected)
+    Test_GiftClaim(const std::string& name, std::vector<ClaimCase> cases)
         : ImageUnitTest(std::format("PokemonLZA::MysteryGift - claim: {}", name), MadeUpGame::pictures())
-        , m_game(game)
-        , m_expected(expected)
+        , m_cases(std::move(cases))
     {
-        m_memory = MadeUpGame::pictures().size() * MAX_TEST_IMAGE_RGB32_BYTES / 4;
+        m_memory = 2 * MadeUpGame::pictures().size() * MAX_TEST_IMAGE_RGB32_BYTES / 4;
     }
     virtual UnitTestResult run_on_images(Logger& logger, CancellableScope& scope, const std::vector<ImageRGB32>& images) const override{
-        MadeUpGame game(m_game, images);
+        MadeUpPictures pictures(images);
+        std::string failures;
+        for (const ClaimCase& test : m_cases){
+            const UnitTestResult result = claim(test, pictures, logger, scope);
+            if (result.result != UnitTestResult::PASSED){
+                failures += std::format("{}{}: {}", failures.empty() ? "" : "; ", test.name, result.message);
+            }
+        }
+        return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
+    }
+private:
+    static UnitTestResult claim(const ClaimCase& test, MadeUpPictures& pictures, Logger& logger, CancellableScope& scope){
+        MadeUpGame game(test.game, pictures);
         const GiftConsole console{
             .press = [&](Button button, Milliseconds, Milliseconds){
                 scope.throw_if_cancelled();
@@ -669,23 +729,23 @@ public:
             .find_gift = [&](const ImageViewRGB32&){ return game.find_gift(); },
             .log = [&](const std::string& line){ logger.log(line); },
         };
-        const GiftClaim claim = m_game.code.empty() ? claim_internet_gift(console) : claim_gift_with_code(console, m_game.code);
+        const GiftClaim claim = test.game.code.empty() ? claim_internet_gift(console) : claim_gift_with_code(console, test.game.code);
         if (!game.wrong_press().empty()){
             return std::format("wrong: {}", game.wrong_press());
         }
-        if (claim.outcome != m_expected){
-            return std::format("expected outcome {}, got {} ({})", (int)m_expected, (int)claim.outcome, claim.problem);
+        if (claim.outcome != test.expected){
+            return std::format("expected outcome {}, got {} ({})", (int)test.expected, (int)claim.outcome, claim.problem);
         }
         if (game.codes() > 1){
             return "the code was sent twice";
         }
-        if (game.received() != (m_expected == GiftOutcome::RECEIVED)){
+        if (game.received() != (test.expected == GiftOutcome::RECEIVED)){
             return "the game does not agree on whether the gift was received";
         }
         if (claim.in_main_menu != (game.state() == MadeUpGame::State::MAIN_MENU)){
             return "it does not know whether it ended in the main menu";
         }
-        if (claim.in_main_menu == m_game.console_stays){
+        if (claim.in_main_menu == test.game.console_stays){
             return claim.in_main_menu ? "it says that it left a screen that stays" : "it did not end in the main menu";
         }
         if ((claim.outcome == GiftOutcome::FAILED) == claim.problem.empty()){
@@ -693,10 +753,22 @@ public:
         }
         return true;
     }
-private:
-    MadeUpOptions m_game;
-    GiftOutcome m_expected;
+
+    std::vector<ClaimCase> m_cases;
 };
+
+//  Claims that all end with the gift, twenty in a test.
+void add_claims(UnitTestDatabase& database, const std::string& name, const std::vector<MadeUpOptions>& games, const std::function<std::string(const MadeUpOptions&)>& tell){
+    constexpr size_t IN_A_TEST = 20;
+    for (size_t first = 0; first < games.size(); first += IN_A_TEST){
+        std::vector<ClaimCase> cases;
+        for (size_t c = first; c < std::min(first + IN_A_TEST, games.size()); c++){
+            cases.push_back({tell(games[c]), games[c], GiftOutcome::RECEIVED});
+        }
+        const std::string range = std::format("{}, {} to {}", name, cases.front().name, cases.back().name);
+        database.add<Test_GiftClaim>(range, std::move(cases));
+    }
+}
 
 } // namespace
 
@@ -709,31 +781,40 @@ void add_tests_MysteryGift(UnitTestDatabase& database){
         database.add<Test_FindVivillon>(test);
     }
     for (const ClaimCase& test : CLAIM_CASES){
-        database.add<Test_GiftClaim>(test.name, test.game, test.expected);
+        database.add<Test_GiftClaim>(test.name, std::vector<ClaimCase>{test});
     }
     for (const NameCase& test : NAME_CASES){
         database.add<Test_VivillonName>(test);
     }
     database.add<Test_RealCodeKeyboard>();
     for (const ClaimCase& test : CODE_CASES){
-        database.add<Test_GiftClaim>("code " + test.name, test.game, test.expected);
+        database.add<Test_GiftClaim>("code " + test.name, std::vector<ClaimCase>{test});
     }
+    std::vector<MadeUpOptions> late_menus, late_cards, late_cards_with_code, lost_presses, lost_presses_with_code;
     //  However late the main menu comes back, it is not closed.
     for (size_t looks = 1; looks <= 40; looks++){
-        database.add<Test_GiftClaim>(std::format("main menu back after {} looks", looks), MadeUpOptions{.slow_return = looks}, GiftOutcome::RECEIVED);
+        late_menus.push_back({.slow_return = looks});
     }
     //  However late the card comes, also while the program leaves.
     for (size_t looks = 100; looks <= 210; looks += 5){
-        database.add<Test_GiftClaim>(std::format("card after {} looks", looks), MadeUpOptions{.slow_looks = looks}, GiftOutcome::RECEIVED);
-        database.add<Test_GiftClaim>(std::format("card after {} looks with a code", looks), MadeUpOptions{.slow_looks = looks, .code = A_CODE}, GiftOutcome::RECEIVED);
+        late_cards.push_back({.slow_looks = looks});
+        late_cards_with_code.push_back({.slow_looks = looks, .code = A_CODE});
     }
     //  Whichever press does not arrive, the gift does, and no other one.
     for (size_t press = 1; press <= 24; press++){
-        database.add<Test_GiftClaim>(std::format("press {} gets lost", press), MadeUpOptions{.lost_press = press}, GiftOutcome::RECEIVED);
+        lost_presses.push_back({.lost_press = press});
     }
     for (size_t press = 1; press <= 100; press++){
-        database.add<Test_GiftClaim>(std::format("press {} gets lost with a code", press), MadeUpOptions{.lost_press = press, .code = A_CODE}, GiftOutcome::RECEIVED);
+        lost_presses_with_code.push_back({.lost_press = press, .code = A_CODE});
     }
+    const auto menu_looks = [](const MadeUpOptions& game){ return std::format("after {} looks", game.slow_return); };
+    const auto card_looks = [](const MadeUpOptions& game){ return std::format("after {} looks", game.slow_looks); };
+    const auto lost_press = [](const MadeUpOptions& game){ return std::format("press {}", game.lost_press); };
+    add_claims(database, "main menu back late", late_menus, menu_looks);
+    add_claims(database, "card late", late_cards, card_looks);
+    add_claims(database, "card late with a code", late_cards_with_code, card_looks);
+    add_claims(database, "a press gets lost", lost_presses, lost_press);
+    add_claims(database, "a press gets lost with a code", lost_presses_with_code, lost_press);
 }
 
 

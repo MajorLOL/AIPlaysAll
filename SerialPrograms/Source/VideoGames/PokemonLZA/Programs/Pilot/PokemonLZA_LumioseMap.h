@@ -15,6 +15,7 @@
 #ifndef PokemonAutomation_PokemonLZA_LumioseMap_H
 #define PokemonAutomation_PokemonLZA_LumioseMap_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -121,7 +122,7 @@ private:
     //  In m_letters: the nearest one to `place` that a player can stand on.
     std::optional<size_t> open_square(const CityPoint& place) const;
 
-    //  Around the map in `m_kinds`, so that nothing of a look falls beside it.
+    //  Around the map in `m_fitting`, so that nothing of a look falls beside it.
     static constexpr int MARGIN = MinimapView::RADIUS + 1;
 
     int m_left = 0;
@@ -130,7 +131,9 @@ private:
     int m_height = 0;
     //  The letters of the file, row after row.
     std::string m_letters;
-    std::vector<Kind> m_kinds;
+    //  For each Kind, of every metre of the map and of MARGIN around it: 1 where
+    //  that kind on the minimap fits. For UNKNOWN: 1 where the map does not tell.
+    std::array<std::vector<uint8_t>, (size_t)Kind::OUTSIDE + 1> m_fitting;
     std::vector<Ladder> m_ladders;
     std::vector<CityPoint> m_holovators;
     std::vector<FlyPoint> m_fly_points;

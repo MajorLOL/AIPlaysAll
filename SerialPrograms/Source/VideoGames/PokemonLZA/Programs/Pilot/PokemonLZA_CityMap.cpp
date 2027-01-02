@@ -5,7 +5,10 @@
  */
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <numbers>
 #include <queue>
@@ -76,6 +79,24 @@ bool fits_as_drawn(MinimapGround drawn, MinimapGround seen){
 
 bool is_closed(MinimapGround ground){
     return ground == MinimapGround::BUILDING || ground == MinimapGround::OUTSIDE || ground == MinimapGround::WATER;
+}
+
+//  For every value of a cell of the map the grounds of a look that fit it, a bit
+//  for each. None for a cell that the player is not found by.
+const std::array<uint16_t, 256>& grounds_that_fit(){
+    static const std::array<uint16_t, 256> FITTING = []{
+        std::array<uint16_t, 256> ret{};
+        for (size_t here = 0; here < ret.size(); here++){
+            const MinimapGround known = (MinimapGround)(here & GROUND_BITS);
+            for (uint8_t c = 0; c <= GROUND_BITS && is_landmark(known); c++){
+                const MinimapGround seen = (MinimapGround)c;
+                const bool fits = (here & SURE_BITS) == AS_DRAWN ? fits_as_drawn(known, seen) : seen == known;
+                ret[here] |= (uint16_t)((fits ? 1 : 0) << c);
+            }
+        }
+        return ret;
+    }();
+    return FITTING;
 }
 
 int cell(double metres){
@@ -171,42 +192,70 @@ size_t CityMap::index(int east, int south){
 }
 
 
-double CityMap::fit(const MinimapView& view, int east, int south, int stride) const{
-    int compared = 0;
-    int same = 0;
-    for (int down = -MinimapView::RADIUS; down <= MinimapView::RADIUS; down += stride){
-        for (int right = -MinimapView::RADIUS; right <= MinimapView::RADIUS; right += stride){
-            const MinimapGround seen = view.at(right, down);
-            if (!is_landmark(seen) || !inside(east + right, south + down)){
-                continue;
+//  What the player can be found by of every `stride`th metre of a look. A search
+//  compares it with hundreds of places.
+struct CityMap::Landmarks{
+    struct Landmark{
+        int right;
+        int down;
+        //  From the player's cell of the map to this one.
+        std::ptrdiff_t cells;
+        uint8_t ground;
+    };
+    std::vector<Landmark> landmarks;
+    //  A quarter of the minimap.
+    double least;
+
+    Landmarks(const MinimapView& view, int stride)
+        : least(std::numbers::pi * MinimapView::RADIUS * MinimapView::RADIUS / 4 / (stride * stride))
+    {
+        for (int down = -MinimapView::RADIUS; down <= MinimapView::RADIUS; down += stride){
+            for (int right = -MinimapView::RADIUS; right <= MinimapView::RADIUS; right += stride){
+                const MinimapGround seen = view.at(right, down);
+                if (is_landmark(seen)){
+                    landmarks.push_back({right, down, (std::ptrdiff_t)down * (std::ptrdiff_t)SIDE + right, (uint8_t)seen});
+                }
             }
-            const uint8_t here = m_cells[index(east + right, south + down)];
-            const MinimapGround known = (MinimapGround)(here & GROUND_BITS);
-            if (!is_landmark(known)){
-                continue;
-            }
-            compared++;
-            same += (here & SURE_BITS) == AS_DRAWN ? fits_as_drawn(known, seen) : seen == known;
         }
     }
-    //  A quarter of the minimap.
-    constexpr double AREA = std::numbers::pi * MinimapView::RADIUS * MinimapView::RADIUS;
-    if (compared < AREA / 4 / (stride * stride)){
-        return -1;
+};
+
+double CityMap::fit(const Landmarks& seen, int east, int south) const{
+    const std::array<uint16_t, 256>& fitting = grounds_that_fit();
+    int compared = 0;
+    int same = 0;
+    const auto compare = [&](uint8_t here, uint8_t ground){
+        const uint16_t grounds = fitting[here];
+        compared += grounds != 0 ? 1 : 0;
+        same += (grounds >> ground) & 1;
+    };
+    constexpr int RADIUS = MinimapView::RADIUS;
+    if (inside(east - RADIUS, south - RADIUS) && inside(east + RADIUS, south + RADIUS)){
+        const uint8_t* const player = m_cells.data() + index(east, south);
+        for (const Landmarks::Landmark& landmark : seen.landmarks){
+            compare(player[landmark.cells], landmark.ground);
+        }
+    }else{
+        for (const Landmarks::Landmark& landmark : seen.landmarks){
+            if (inside(east + landmark.right, south + landmark.down)){
+                compare(m_cells[index(east + landmark.right, south + landmark.down)], landmark.ground);
+            }
+        }
     }
-    return (double)same / compared;
+    return compared < seen.least ? -1 : (double)same / compared;
 }
 
 std::optional<CityPoint> CityMap::find_player(const MinimapView& view, const CityPoint& expected) const{
     //  The best place, and the one nearest to `expected` of those as good.
     const auto search = [&](CityPoint around, int reach, int step, int stride){
+        const Landmarks landmarks(view, stride);
         CityPoint best = around;
         double best_fit = -1;
         for (int down = -reach; down <= reach; down += step){
             for (int right = -reach; right <= reach; right += step){
                 const int east = cell(around.east) + right;
                 const int south = cell(around.south) + down;
-                const double fits = fit(view, east, south, stride) - 0.0005 * distance({(double)east, (double)south}, expected);
+                const double fits = fit(landmarks, east, south) - 0.0005 * distance({(double)east, (double)south}, expected);
                 if (fits > best_fit){
                     best_fit = fits;
                     best = {(double)east, (double)south};
@@ -450,40 +499,37 @@ std::vector<CityPoint> CityMap::places_on(MinimapGround wanted, double least, do
     };
 
     std::vector<CityPoint> places;
-    std::vector<float> spent((size_t)WIDTH * WIDTH, std::numeric_limits<float>::infinity());
-    using Entry = std::pair<float, std::pair<int, int>>;
-    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
-    spent[index_here(REACH_ON_FOOT, REACH_ON_FOOT)] = 0;
-    open.emplace(0.0f, std::pair(REACH_ON_FOOT, REACH_ON_FOOT));
-    while (!open.empty()){
-        const auto [metres, node] = open.top();
-        open.pop();
-        const auto [column, row] = node;
-        if (metres > spent[index_here(column, row)]){
-            continue;
-        }
-        const CityPoint point{(double)(left + column), (double)(top + row)};
-        if (metres >= least && ground(point) == wanted && cost(left + column, top + row) < 4 &&
-            std::none_of(places.begin(), places.end(), [&](const CityPoint& place){ return distance(place, point) < apart; })
-        ){
-            places.push_back(point);
-        }
-        for (const auto& [across, down] : {std::pair(1, 0), std::pair(-1, 0), std::pair(0, 1), std::pair(0, -1)}){
-            const int next_column = column + across;
-            const int next_row = row + down;
-            if (next_column < 0 || next_column >= WIDTH || next_row < 0 || next_row >= WIDTH){
-                continue;
+    //  A metre farther from the player each time. Of the places as far, the
+    //  westernmost first, and of those the northernmost.
+    std::vector<bool> reached((size_t)WIDTH * WIDTH, false);
+    std::vector<std::pair<int, int>> ring{{REACH_ON_FOOT, REACH_ON_FOOT}};
+    std::vector<std::pair<int, int>> next_ring;
+    reached[index_here(REACH_ON_FOOT, REACH_ON_FOOT)] = true;
+    for (int metres = 0; !ring.empty(); metres++){
+        std::sort(ring.begin(), ring.end());
+        next_ring.clear();
+        for (const auto& [column, row] : ring){
+            const CityPoint point{(double)(left + column), (double)(top + row)};
+            if (metres >= least && ground(point) == wanted && cost(left + column, top + row) < 4 &&
+                std::none_of(places.begin(), places.end(), [&](const CityPoint& place){ return distance(place, point) < apart; })
+            ){
+                places.push_back(point);
             }
-            const double metre = cost(left + next_column, top + next_row);
-            if (metre >= FENCE_COST){
-                continue;
-            }
-            const float total = metres + 1;
-            if (total < spent[index_here(next_column, next_row)]){
-                spent[index_here(next_column, next_row)] = total;
-                open.emplace(total, std::pair(next_column, next_row));
+            for (const auto& [across, down] : {std::pair(1, 0), std::pair(-1, 0), std::pair(0, 1), std::pair(0, -1)}){
+                const int next_column = column + across;
+                const int next_row = row + down;
+                if (next_column < 0 || next_column >= WIDTH || next_row < 0 || next_row >= WIDTH ||
+                    reached[index_here(next_column, next_row)]
+                ){
+                    continue;
+                }
+                reached[index_here(next_column, next_row)] = true;
+                if (cost(left + next_column, top + next_row) < FENCE_COST){
+                    next_ring.emplace_back(next_column, next_row);
+                }
             }
         }
+        ring.swap(next_ring);
     }
     return places;
 }
@@ -515,18 +561,20 @@ double CityMap::cost(int east, int south) const{
     if (!inside(east, south)){
         return WALL_COST;
     }
-    const auto closed_at = [&](int x, int y){
-        if (!inside(x, y)){
+    const uint8_t* const here = m_cells.data() + index(east, south);
+    const bool all_inside = inside(east - 2, south - 2) && inside(east + 2, south + 2);
+    const auto closed_at = [&](int right, int down){
+        if (!all_inside && !inside(east + right, south + down)){
             return true;
         }
-        const uint8_t known = m_cells[index(x, y)];
-        return (known & BLOCKED) != 0 || (is_closed((MinimapGround)(known & GROUND_BITS)) && !passage(x, y));
+        const uint8_t known = here[(std::ptrdiff_t)down * (std::ptrdiff_t)SIDE + right];
+        return (known & BLOCKED) != 0 || (is_closed((MinimapGround)(known & GROUND_BITS)) && !passage(east + right, south + down));
     };
-    if (closed_at(east, south) || in_closed_gate(east, south)){
+    if (closed_at(0, 0) || in_closed_gate(east, south)){
         return WALL_COST;
     }
     double metre = 1;
-    switch ((MinimapGround)(m_cells[index(east, south)] & GROUND_BITS)){
+    switch ((MinimapGround)(*here & GROUND_BITS)){
     case MinimapGround::STREET:     metre = 1;      break;
     //  Lawns have hedges and fences that the minimap does not show.
     case MinimapGround::GRASS:      metre = 1.5;    break;
@@ -549,9 +597,9 @@ double CityMap::cost(int east, int south) const{
     case MinimapGround::WATER:      metre = 1.5;    break;
     }
     //  Not along a wall if it can be helped: signs, stairs and stalls stand there.
-    if (closed_at(east - 1, south) || closed_at(east + 1, south) || closed_at(east, south - 1) || closed_at(east, south + 1)){
+    if (closed_at(-1, 0) || closed_at(1, 0) || closed_at(0, -1) || closed_at(0, 1)){
         metre += 3;
-    }else if (closed_at(east - 2, south) || closed_at(east + 2, south) || closed_at(east, south - 2) || closed_at(east, south + 2)){
+    }else if (closed_at(-2, 0) || closed_at(2, 0) || closed_at(0, -2) || closed_at(0, 2)){
         metre += 1;
     }
     return metre;
@@ -600,7 +648,12 @@ CityRoute CityMap::search_route(const CityPoint& goal, double wall_at_goal, doub
 
     const int start = node_of(m_player);
     const int end = node_of(goal);
-    const CityPoint end_point = point_of(end);
+    //  In a straight line, for each of the many places that the search looks at.
+    const auto metres_to_end = [&](int node){
+        const double across = (node % columns - end % columns) * step;
+        const double down = (node / columns - end / columns) * step;
+        return (float)std::sqrt(across * across + down * down);
+    };
 
     const size_t nodes = (size_t)rows * (size_t)columns;
     std::vector<float> spent(nodes, std::numeric_limits<float>::infinity());
@@ -610,24 +663,41 @@ CityRoute CityMap::search_route(const CityPoint& goal, double wall_at_goal, doub
     const auto cost_at = [&](int across, int down){
         float& known = metre_cost[(size_t)down * (size_t)width + (size_t)across];
         if (known < 0){
-            known = (float)cost_on_way({(double)(left + across), (double)(top + down)}, goal, wall_at_goal, goal_radius);
+            const int east = left + across;
+            const int south = top + down;
+            const bool near_goal = std::abs(east - goal.east) <= goal_radius && std::abs(south - goal.south) <= goal_radius;
+            known = (float)(near_goal
+                ? cost_on_way({(double)east, (double)south}, goal, wall_at_goal, goal_radius)
+                : cost(east, south)
+            );
         }
         return known;
     };
 
-    using Entry = std::pair<float, int>;
+    //  The least estimate first, and of those alike the first node. An estimate
+    //  is not below 0: its bits are in the order of its value.
+    struct Entry{
+        uint64_t key;
+
+        Entry(float estimate, int node) : key(((uint64_t)std::bit_cast<uint32_t>(estimate) << 32) | (uint32_t)node) {}
+        float estimate() const{ return std::bit_cast<float>((uint32_t)(key >> 32)); }
+        int node() const{ return (int)(uint32_t)key; }
+        bool operator>(const Entry& other) const{ return key > other.key; }
+    };
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     spent[(size_t)start] = 0;
-    open.emplace((float)distance(point_of(start), end_point), start);
+    open.emplace(metres_to_end(start), start);
+    const float cheapest = (float)std::min(1.0, wall_at_goal);
     constexpr std::pair<int, int> STEPS[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
     while (!open.empty()){
-        const auto [estimate, node] = open.top();
+        const float estimate = open.top().estimate();
+        const int node = open.top().node();
         open.pop();
         if (node == end){
             break;
         }
         const float here = spent[(size_t)node];
-        if (estimate > here + (float)distance(point_of(node), end_point) * 1.0001f + 0.01f){
+        if (estimate > here + metres_to_end(node) * 1.0001f + 0.01f){
             continue;   //  A better way to it was found since.
         }
         const int column = node % columns;
@@ -638,16 +708,25 @@ CityRoute CityMap::search_route(const CityPoint& goal, double wall_at_goal, doub
             if (next_column < 0 || next_column >= columns || next_row < 0 || next_row >= rows){
                 continue;
             }
-            float total = here;
             const float metres = across != 0 && down != 0 ? std::numbers::sqrt2_v<float> : 1.0f;
+            const int next = next_row * columns + next_column;
+            //  Most places around were reached before, for less than open street
+            //  from here would cost.
+            float total = here;
+            for (int metre = 1; metre <= step; metre++){
+                total += metres * cheapest;
+            }
+            if (total >= spent[(size_t)next]){
+                continue;
+            }
+            total = here;
             for (int metre = 1; metre <= step; metre++){
                 total += metres * cost_at(column * step + across * metre, row * step + down * metre);
             }
-            const int next = next_row * columns + next_column;
             if (total < spent[(size_t)next]){
                 spent[(size_t)next] = total;
                 from[(size_t)next] = node;
-                open.emplace(total + (float)distance(point_of(next), end_point), next);
+                open.emplace(total + metres_to_end(next), next);
             }
         }
     }
