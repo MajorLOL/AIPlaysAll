@@ -3,5 +3,5 @@
 # (tools/convert_models_to_onnx.py).
 tflite==2.18.0
 tflite2onnx==0.4.1
-onnx==1.23.2
+onnx==1.24.0
 onnxruntime==1.32.0
