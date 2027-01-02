@@ -2347,3 +2347,13 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Copies of your saves: a list to go back from, and a modded Switch (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.cpp`, `AIPlaysAll_SaveBackupPanel.h`, `AIPlaysAll_SwitchSaves.cpp`, `AIPlaysAll_SwitchSaves.h`, `AIPlaysAll_Ftp.cpp`, `AIPlaysAll_Ftp.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp`, `AIPlaysAll_SaveBackup.h`, `AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h`, `AIPlaysAll_Setup.cpp` (the check of the panel)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/save-backup.json`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (`close_game_from_home()` waits for the copy of a modded Switch)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`

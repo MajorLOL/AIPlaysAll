@@ -190,7 +190,7 @@ public:
 
     ButtonOption OPEN_BASE_FOLDER_BUTTON;
     StringOption STATS_FILE;
-    //  AIPlaysAll: copies of the save of the built-in mGBA (AIPlaysAll/AIPlaysAll_SaveBackup.h).
+    //  AIPlaysAll: copies of your saves (AIPlaysAll/AIPlaysAll_SaveBackup.h).
     Pimpl<AIPlaysAll::SaveBackupOption> SAVE_BACKUPS;
     FolderInputOption TEMP_FOLDER;
 
