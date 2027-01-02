@@ -133,6 +133,43 @@ UnitTestResult check_places(CancellableScope&){
     return true;
 }
 
+
+//  After a battle the player stands between two places that were measured, also in
+//  a tunnel that looks alike every few tiles. So each place is looked for on a
+//  walk that does not have it. It may be not found, as the player then looks
+//  around, but seldom; and it must not be taken for another place.
+UnitTestResult check_between_places(CancellableScope&){
+    size_t tried = 0;
+    size_t lost = 0;
+    for (const WalkData* walk : all_walks()){
+        const Route& route = route_of(*walk);
+        for (size_t c = 2; c + 1 < route.places().size(); c++){
+            if (route.along(c + 1) - route.along(c - 1) > 1.6){
+                continue;
+            }
+            const RoutePlace& place = route.places()[c];
+            std::vector<RoutePlace> others = route.places();
+            others.erase(others.begin() + (ptrdiff_t)c);
+            const Route without(std::move(others));
+            RouteTracker tracker(without, without.nearest(place.at, route.along(c) - 1, route.along(c) + 1));
+            tracker.update(place.view, {});
+            tried++;
+            if (!tracker.position()){
+                lost++;
+                continue;
+            }
+            const double off = (tracker.position()->at - place.at).length();
+            if (off > 1.5){
+                return std::format("{}: {:.1f} tiles off at {:.1f}", walk->name, off, route.along(c));
+            }
+        }
+    }
+    if (tried < 100 || lost * 7 > tried){
+        return std::format("{} of {} places lost", lost, tried);
+    }
+    return true;
+}
+
 UnitTestResult check_plan(CancellableScope&){
     const std::vector<Pokemon::StoryCheckpoint> checkpoints = load_lgpe_story({});
     if (checkpoints.empty() || !starts_new_game(checkpoints.front())){
@@ -541,6 +578,7 @@ UnitTestResult check_frozen(CancellableScope& scope){
 void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("the walks", check_walks);
     database.add<Test>("each place of the walks", check_places);
+    database.add<Test>("a player between two places of the walks", check_between_places);
     database.add<Test>("the plan", check_plan);
     database.add<Test>("names", check_names);
     database.add<Test>("texts on a light floor", check_light_floor);
