@@ -46,10 +46,14 @@ struct RouteSlide{
 class Route{
 public:
     Route() = default;
-    explicit Route(std::vector<RoutePlace> places);
+    //  "water": over the sea, where the ground is compared without its waves.
+    explicit Route(std::vector<RoutePlace> places, bool water = false);
 
     const std::vector<RoutePlace>& places() const{ return m_places; }
     bool empty() const{ return m_places.empty(); }
+    bool water() const{ return m_water; }
+    //  The same places, from the last to the first.
+    Route reversed() const;
     double length() const{ return m_along.empty() ? 0 : m_along.back(); }
     double along(size_t place) const{ return m_along[place]; }
     GroundPoint end() const{ return m_places.back().at; }
@@ -66,6 +70,7 @@ private:
     std::vector<RoutePlace> m_places;
     std::vector<double> m_along;
     std::vector<RouteSlide> m_slides;
+    bool m_water = false;
 };
 
 

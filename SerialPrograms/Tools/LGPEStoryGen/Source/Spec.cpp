@@ -169,6 +169,107 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"HideoutB1F_LiftToStairs", {{5470.4, 5479.6}, {5487.0, 5489.4}}},
     {"HideoutB2F_StairsToLift", {{4839.6, 4841.4}, {4877.8, 4880.8}, {5100.4, 5129.5}}, {{5101.2, 5108.2}, {5109.6, 5111.4}, {5113.2, 5116.4}, {5117.2, 5118.8}, {5120.2, 5123.0}, {5124.0, 5125.6}}},
     {"Celadon_CenterToGameCorner2", {{124806.5, 124821.2}}},
+    {"Lavender_SkyDashToTower", {{126063.2, 126067.8}}},
+    {"Lavender_GirlToTower", {{126098.4, 126101.4}}},
+    {"PokemonTower2F", {{5561.0, 5566.3}}},
+    {"PokemonTower3F", {{5581.2, 5587.3}}},
+    {"PokemonTower4F", {{5588.6, 5593.6}}},
+    {"PokemonTower5F", {{5595.3, 5599.0}, {5632.2, 5633.6}, {5637.8, 5645.3}}},
+    {"PokemonTower6F_ToGhost", {{5646.9, 5648.2}, {5676.6, 5679.2}}},
+    {"PokemonTower6F_ToStairs", {{5714.4, 5716.0}, {5725.8, 5727.4}, {5835.8, 5838.1}}},
+    {"PokemonTower7F", {{5839.9, 5842.1}}},
+    {"PokemonTower7F_ToFuji", {{5989.2, 5990.2}}},
+    {"FujiHouse_ToDoor", {{6005.4, 6006.6}}},
+    {"Lavender_FujiToCenter", {{126826.8, 126831.5}}},
+    {"Celadon_CenterToGymTree", {{4773.2, 4773.4}, {7281.9, 7288.6}}},
+    {"Celadon_TreeToGym", {{7293.4, 7298.4}}},
+    {"CeladonGym_ToVines1", {{7314.2, 7321.6}}},
+    {"CeladonGym_ToVines2", {{7326.2, 7335.4}}},
+    {"CeladonGym_ToVines3", {{7340.2, 7342.5}, {7346.2, 7354.5}}},
+    {"CeladonGym_ToVines4", {{7358.2, 7362.6}}},
+    {"CeladonGym_ToErika", {{7366.8, 7373.2}}},
+    {"CeladonGym_Out", {{7452.8, 7459.4}}},
+    {"CeladonCenter_ToTutor", {{210007.75, 210010.7}}},
+    {"CeladonCenter_FromTutor", {{210010.7, 210007.75}}},
+    {"Celadon_LandingToCenter", {{7281.8, 7281.9}, {0, 0, 0, 1.5}}},
+    {"Celadon_LandingToBrock", {{6062.0, 6065.2}}},
+    {"Celadon_BrockToCenter", {{6090.0, 6090.0}, {6065.2, 6062.2, 1.8, -0.6}, {0, 0, 0, 1.5}}},
+    {"Saffron_GateToGuard", {{7482.2, 7483.4}}},
+    {"Route7_ToGate", {{4773.2, 4773.4}, {7476.3, 7480.1}}},
+    {"Saffron_GuardOn", {{7486.7, 7488.1}}},
+    {"Saffron_GateToSilph", {{7490.5, 7494.6}}},
+    {"Silph1F_Enter", {{7516.2, 7517.2}}},
+    {"Silph1F_ToBlue", {{7550.2, 7552.0}}},
+    {"Silph5F_ToArcher", {{7627.0, 7630.8}}},
+    {"Silph5F_ToPanel", {{7792.4, 7796.4}}},
+    {"Silph3F_ToGate", {{7799.4, 7805.8}}},
+    {"Silph3F_ToPanel", {{7807.1, 7811.4}}},
+    {"Silph7F_ToPanel", {{7830.0, 7832.6}}},
+    {"Silph11F_ToJessie", {{7835.5, 7838.4}}},
+    {"Silph11F_ToGate", {{7911.1, 7913.3}}},
+    {"Silph11F_ToGiovanni", {{7915.1, 7916.9}}},
+    {"Silph11F_ToPresident", {{8002.5, 8003.9}}},
+    {"Silph11F_Back", {{8013.1, 8020.9}}},
+    {"Silph7F_Back", {{8023.9, 8026.3}}},
+    {"Silph3F_Back", {{8029.3, 8035.8}}},
+    {"Silph1F_Out", {{8075.2, 8082.0}}},
+    {"Saffron_SilphToCenter", {{7513.5, 7513.5}, {131310.1, 131299.6}, {0, 0, 0, 1.9}}},
+    {"Saffron_CenterToSilph", {{131299.6, 131311.3}}},
+    {"Saffron_LandingToCenter", {{141708.6, 141708.9}, {0, 0, 0, 1.9}}},
+    {"Silph1F_DoorToLift", {{131314.9, 131320.9}}},
+    {"Silph1F_BlueToDoor", {{7613.4, 7613.4}, {8079.9, 8082.0, 1.8, 0}}},
+    {"Saffron_RivalToCenter", {{8097.5, 8097.5}, {131310.5, 131299.6, -2.1, 0.3}, {0, 0, 0, 1.9}}},
+    {"Celadon_LandingToGrass", {{7281.8, 7281.9}, {4750.4, 4743.6}, {4688.6, 4689.8}}},
+    {"Celadon_LandingToSnorlax", {{6062.0, 6065.2}, {6090.0, 6095.4, -1.8, 0.6}}},
+    {"Route16_ToGate", {{6140.4, 6142.8}}},
+    {"Route16Gate", {{6145.0, 6147.0}}},
+    {"Route17_ToGate", {{6149.8, 6154.0}, {6162.7, 6168.4}, {6230.8, 6236.6}, {6297.4, 6301.2, -0.77, 0}, {6370.8, 6373.0}, {6376.0, 6378.3}, {6379.6, 6383.2}, {6386.5, 6388.3}, {6391.7, 6404.05}}},
+    {"Route18Gate", {{6406.2, 6408.2}}},
+    {"Route18_ToFuchsia", {{6411.2, 6417.6}}},
+    {"Fuchsia_ToLapras", {{141214.6, 141221.0}, {6460.4, 6463.0, -0.04, 1.36}}},
+    {"Fuchsia_ZooToCenter", {{6460.4, 6460.4}, {141221.0, 141214.6, 0.04, -1.36}, {0, 0, 0, 1.5}}},
+    {"Fuchsia_LaprasToCenter", {{6488.0, 6488.0}, {6463.0, 6460.4, -0.18, 0.87}, {141221.0, 141214.6, 0.04, -1.36}, {0, 0, 0, 1.5}}},
+    {"Saffron_LandingToMart", {{141708.6, 141708.8}, {8113.5, 8120.5}}},
+    {"SaffronMart_ToClerk", {{8122.5, 8123.5}}},
+    {"SaffronMart_Out", {{8146.6, 8147.7}}},
+    {"SaffronGym_1", {{8169.0, 8170.5}}},
+    {"SaffronGym_2", {{8176.0, 8177.5}}},
+    {"SaffronGym_3", {{8183.0, 8185.0}}},
+    {"SaffronGym_4", {{8190.6, 8192.0}}},
+    {"SaffronGym_5", {{8197.0, 8199.0}}},
+    {"SaffronGym_6", {{8204.5, 8206.5}}},
+    {"SaffronGym_7", {{8213.1, 8215.2}}},
+    {"SaffronGym_8", {{8220.9, 8222.9}}},
+    {"SaffronGym_ToSabrina", {{8228.4, 8229.5}}},
+    {"SaffronGym_Back", {{8355.8, 8357.9}}},
+    {"SaffronGym_Out", {{8363.3, 8364.2}}},
+    {"Saffron_CenterToGym", {{131299.6, 131299.6}, {8113.5, 8120.3}, {8150.0, 8153.05}}},
+    {"Route17_ToGrass", {{6149.8, 6154.0}, {6162.7, 6168.4}, {6230.8, 6233.2}}},
+    {"Route17_Grass", {{6233.0, 6235.2}}},
+    {"Pallet_LandingToWater", {{6500.0, 6504.4}}},
+    {"Route21_ToIsland", {{6507.3, 6517.4}, {6558.5, 6561.6, 1.1, 0.0}, {6563.2, 6567.1}, {6570.2, 6571.7}}},
+    {"Route21_ToCinnabar", {{6575.4, 6585.2}}},
+    {"Mansion1F_ToStairs", {{6709.4, 6713.4}}},
+    {"Mansion2F_ToStairs", {{6717.2, 6723.4}}},
+    {"Mansion3F_ToStatue", {{6726.8, 6729.2}}},
+    {"Mansion3F_ToLadder", {{6731.8, 6735.0}}},
+    {"Mansion1F_ToBasement", {{6738.0, 6741.2}, {6797.6, 6803.2}}},
+    {"MansionB1F_ToStatue1", {{6806.6, 6813.0}}},
+    {"MansionB1F_ToStatue2", {{6816.0, 6830.4}}},
+    {"MansionB1F_ToKey", {{6833.6, 6846.4}}},
+    {"Cinnabar_CenterToGym", {{154599.4, 154606.7}}},
+    {"Cinnabar_LandingToCenter", {{154600.6, 154600.9}, {0, 0, 0, 1.5}}},
+    {"CinnabarGym_ToBlaine", {{6875.2, 6876.8}}},
+    {"CinnabarGym_Out", {{7079.0, 7081.5}}},
+    {"Cinnabar_CenterToMansion", {{151068.5, 151069.9}, {151072.0, 151072.9}, {151074.1, 151075.9}, {151118.9, 151119.2, -0.3, 1.3}}},
+    {"Cinnabar_MansionToCenter", {{151119.2, 151118.9}, {151075.9, 151074.1, 0.3, -1.3}, {151072.9, 151072.0}, {151069.9, 151068.5}}},
+    {"MansionB1F_KeyToStatue", {{6846.2, 6833.6}}},
+    {"MansionB1F_ToLadder", {{6830.4, 6822.7}, {6809.3, 6806.6}}},
+    {"Mansion1F_Out", {{154512.3, 154519.7}}},
+    {"Cinnabar_GymToCenter", {{155168.0, 155175.4}}},
+};
+const std::vector<std::string> WALKS_ON_WATER = {
+    "Route21_ToIsland", "Route21_ToCinnabar",
 };
 
 namespace{
@@ -207,14 +308,54 @@ Step kinds(const std::string& place, const std::string& label, int count){
 Step lift(const std::string& next, const std::string& label, int degrees, int row){
     return {.type = "LIFT", .label = label, .walk = next, .degrees = degrees, .count = row};
 }
+//  The same where the list is longer than the screen. "row": counted up from the
+//  last one, which is "Quit".
+Step long_lift(const std::string& next, const std::string& label, int degrees, int row){
+    return {.type = "LIFT", .label = label, .walk = next, .degrees = degrees, .text = "end", .count = row};
+}
+//  "next": the walk that starts where the player lands. square_of_town() in
+//  PokemonLGPE_AutoStoryPlan.cpp has to know the town.
+Step fly(const std::string& next, const std::string& label, const std::string& town){
+    return {.type = "FLY", .label = label, .walk = next, .text = town};
+}
 //  "next": the walk from where the player talks to the teacher. "degrees": the
 //  way to the teacher.
 Step lesson(const std::string& next, const std::string& label, int degrees){
     return {.type = "LESSON", .label = label, .walk = next, .degrees = degrees};
 }
+//  The same, for the move that works best on the type Grass.
+Step lesson_for_grass(const std::string& next, const std::string& label, int degrees){
+    Step step = lesson(next, label, degrees);
+    step.text = "grass";
+    return step;
+}
+//  Before the clerk of a Poke Mart: buys one and "tens" times ten of this ball.
+Step shop(const std::string& next, const std::string& label, int degrees, const std::string& ball, int tens){
+    return {.type = "SHOP", .label = label, .walk = next, .degrees = degrees, .text = ball, .count = tens};
+}
 //  Against opponents that Double Kick works best on.
 Step kicks(Step step){
     step.text = "fighting";
+    return step;
+}
+//  Against opponents of the type Grass: the move of the second teacher first.
+Step cuts_grass(Step step){
+    step.text = "grass";
+    return step;
+}
+//  Somebody wants to see a Pokemon, and a page with the party comes up.
+Step shows_one(Step step){
+    step.text = "show";
+    return step;
+}
+//  The same, for a strong one. Also for the walk past who asks for it.
+Step shows_strong(Step step){
+    step.text = "level";
+    return step;
+}
+//  The questions of Blaine are in it.
+Step quiz(Step step){
+    step.text = "quiz";
     return step;
 }
 //  It only comes for who has caught enough kinds of Pokemon.
@@ -580,8 +721,261 @@ const std::vector<Chapter> STORY = {
             walk("GameCorner_ToDoor", "DOOR", "Out of the Game Corner", 180),
             scene("Celadon_SkyDashToCenter", "A man teaches the partner Sky Dash"),
             walk("Celadon_SkyDashToCenter", "DOOR", "Back to the Pokemon Center", 0),
-            heal("Celadon_CenterToGameCorner", "The nurse heals the party"),
+            heal("Celadon_CenterToGrass", "The nurse heals the party"),
         }},
+    }},
+    {"The Poke Flute", {
+        {"10.01", "The last training on Route 7", "Celadon City, before the Pokemon Center", {
+            walk("Celadon_CenterToGrass", "STAND", "To the tall grass of Route 7"),
+            train("Route7_Grass", "Catches up to twelve, for the experience", 12),
+            walk("Route7_GrassToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Celadon_CenterToGameCorner", "The nurse heals the party"),
+        }, "", true},
+        {"10.02", "Mr. Fuji", "Celadon City, before the Pokemon Center", {
+            fly("Lavender_SkyDashToTower", "With Sky Dash to Lavender Town", "Lavender Town"),
+            walk("Lavender_SkyDashToTower", "SCENE", "Back to the Pokemon Tower"),
+            scene("Lavender_GirlToTower", "A girl before the tower"),
+            walk("Lavender_GirlToTower", "DOOR", "Into the tower", 0),
+            walk("PokemonTower1F_ToStairs", "DOOR", "To the stairs"),
+            walk("PokemonTower2F", "DOOR", "To the stairs to the third floor"),
+            scene("PokemonTower3F", "The Silph Scope shows what the ghosts are"),
+            walk("PokemonTower3F", "DOOR", "To the stairs to the fourth floor"),
+            walk("PokemonTower4F", "DOOR", "To the stairs to the fifth floor"),
+            walk("PokemonTower5F", "DOOR", "Over the circle that heals the party, to the stairs to the sixth floor"),
+            walk("PokemonTower6F_ToGhost", "SCENE", "To the last ghost"),
+            scene("PokemonTower6F_ToStairs", "It is the mother of Cubone"),
+            walk("PokemonTower6F_ToStairs", "DOOR", "To the stairs to the top", 180),
+            walk("PokemonTower7F", "SCENE", "To Mr. Fuji"),
+            scene("PokemonTower7F_ToFuji", "The double battle against Jessie and James (Arbok, Weezing)"),
+            walk("PokemonTower7F_ToFuji", "SCENE", "On to Mr. Fuji"),
+            scene("FujiHouse_ToDoor", "He gives the Poke Flute"),
+            walk("FujiHouse_ToDoor", "DOOR", "Out of his house", 180),
+            walk("Lavender_FujiToCenter", "DOOR", "To the Pokemon Center", 0),
+            heal("Lavender_CenterToTower", "The nurse heals the party"),
+        }},
+    }},
+    {"Erika", {
+        {"11.01", "A move against Erika", "Lavender Town, before the Pokemon Center", {
+            fly("Celadon_LandingToBrock", "With Sky Dash to Celadon City", "Celadon City"),
+            walk("Celadon_LandingToBrock", "SCENE", "To Brock, before the department store"),
+            scene("Celadon_BrockToCenter", "He gives the Tea that the guards of Saffron City want"),
+            walk("Celadon_BrockToCenter", "DOOR", "Into the Pokemon Center", 0),
+            walk("CeladonCenter_ToTutor", "STAND", "To the man next to the window"),
+            lesson_for_grass("CeladonCenter_FromTutor", "He teaches the partner Floaty Fall or Glitzy Glow, for Erika", 70),
+            walk("CeladonCenter_FromTutor", "STAND", "Back to the door"),
+            heal("Celadon_CenterToGrass", "The nurse heals the party"),
+        }},
+        {"11.02", "Training for Erika", "Celadon City, before the Pokemon Center", {
+            walk("Celadon_CenterToGrass", "STAND", "To the tall grass of Route 7"),
+            train("Route7_Grass", "Catches up to twelve, for the experience", 12),
+            walk("Route7_GrassToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Celadon_CenterToGymTree", "The nurse heals the party"),
+        }, "", true},
+        {"11.03", "Erika", "Celadon City, before the Pokemon Center", {
+            walk("Celadon_CenterToGymTree", "TALK", "To the thorny vine on the way to the gym", 180),
+            scene("Celadon_TreeToGym", "The partner chops it down"),
+            walk("Celadon_TreeToGym", "DOOR", "To the gym", 0),
+            shows_one(scene("CeladonGym_ToVines1", "A girl at the entrance wants to see a cute Pokemon: any is fine")),
+            cuts_grass(walk("CeladonGym_ToVines1", "TALK", "To the first thorny vine of the gym", 90)),
+            scene("CeladonGym_ToVines2", "The partner chops it down"),
+            cuts_grass(walk("CeladonGym_ToVines2", "TALK", "To the second one", 270)),
+            scene("CeladonGym_ToVines3", "The partner chops it down"),
+            cuts_grass(walk("CeladonGym_ToVines3", "TALK", "To the third one", 180)),
+            scene("CeladonGym_ToVines4", "The partner chops it down"),
+            cuts_grass(walk("CeladonGym_ToVines4", "TALK", "To the last one", 0)),
+            scene("CeladonGym_ToErika", "The partner chops it down"),
+            cuts_grass(walk("CeladonGym_ToErika", "SCENE", "To Erika")),
+            cuts_grass(scene("CeladonGym_Out", "The battle with Erika (Tangela, Weepinbell, Vileplume)")),
+            walk("CeladonGym_Out", "DOOR", "Out of the gym", 180),
+            fly("Celadon_LandingToCenter", "With Sky Dash to the Pokemon Center", "Celadon City"),
+            walk("Celadon_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Celadon_CenterToGrass", "The nurse heals the party"),
+        }, "Rainbow"},
+    }},
+    {"Silph Co.", {
+        {"12.01", "Saffron City", "Celadon City, before the Pokemon Center", {
+            walk("Route7_ToGate", "DOOR", "Over Route 7 to the gate of Saffron City", 90),
+            walk("Saffron_GateToGuard", "SCENE", "To the guard"),
+            scene("Saffron_GuardOn", "He gets the Tea, and lets the player through"),
+            walk("Saffron_GuardOn", "DOOR", "Out of the gate", 90),
+            walk("Saffron_GateToSilph", "SCENE", "To the building of Silph Co."),
+            scene("Saffron_SilphToCenter", "Jessie and James send the guard at the door away"),
+            walk("Saffron_SilphToCenter", "DOOR", "To the Pokemon Center", 0),
+            heal("Saffron_CenterToSilph", "The nurse heals the party"),
+        }},
+        {"12.02", "Training for Silph Co.", "Saffron City, before the Pokemon Center", {
+            fly("Celadon_LandingToGrass", "With Sky Dash to Celadon City", "Celadon City"),
+            walk("Celadon_LandingToGrass", "STAND", "To the tall grass of Route 7"),
+            train("Route7_Grass", "Catches up to twenty, for the experience", 20),
+            fly("Saffron_LandingToCenter", "With Sky Dash back to Saffron City", "Saffron City"),
+            walk("Saffron_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Saffron_CenterToSilph", "The nurse heals the party"),
+        }, "", true},
+        {"12.03", "Blue", "Saffron City, before the Pokemon Center", {
+            walk("Saffron_CenterToSilph", "DOOR", "To the building of Silph Co.", 0),
+            walk("Silph1F_Enter", "SCENE", "Into the hall"),
+            scene("Silph1F_ToBlue", "Blue and the rival want to help"),
+            walk("Silph1F_ToBlue", "TALK", "To Blue", 180),
+            scene("Silph1F_BlueToDoor", "The battle against him (Exeggutor, Charizard)"),
+            walk("Silph1F_BlueToDoor", "DOOR", "Out of the building", 180),
+            fly("Saffron_LandingToCenter", "With Sky Dash to the Pokemon Center", "Saffron City"),
+            walk("Saffron_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Saffron_CenterToSilph", "The nurse heals the party"),
+        }},
+        {"12.04", "More training for Silph Co.", "Saffron City, before the Pokemon Center", {
+            fly("Celadon_LandingToGrass", "With Sky Dash to Celadon City", "Celadon City"),
+            walk("Celadon_LandingToGrass", "STAND", "To the tall grass of Route 7"),
+            train("Route7_Grass", "Catches up to twelve, for the experience", 12),
+            fly("Saffron_LandingToCenter", "With Sky Dash back to Saffron City", "Saffron City"),
+            walk("Saffron_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Saffron_CenterToSilph", "The nurse heals the party"),
+        }, "", true},
+        {"12.05", "Giovanni at Silph Co.", "Saffron City, before the Pokemon Center", {
+            walk("Saffron_CenterToSilph", "DOOR", "To the building of Silph Co.", 0),
+            walk("Silph1F_DoorToLift", "STAND", "Through the hall to the lift"),
+            long_lift("Silph5F_ToArcher", "With the lift to 5F", 0, 4),
+            walk("Silph5F_ToArcher", "SCENE", "To Archer"),
+            scene("Silph5F_ToPanel", "The battle against him and a Grunt, side by side with the rival; they lose the Card Key"),
+            walk("Silph5F_ToPanel", "DOOR", "Onto the warp panel to 3F"),
+            walk("Silph3F_ToGate", "TALK", "To the locked door of 3F", 270),
+            scene("Silph3F_ToPanel", "The Card Key opens it"),
+            walk("Silph3F_ToPanel", "DOOR", "Onto the warp panel to 7F"),
+            scene("Silph7F_ToPanel", "The rival and Archer"),
+            walk("Silph7F_ToPanel", "DOOR", "Onto the warp panel to 11F"),
+            walk("Silph11F_ToJessie", "SCENE", "To Jessie and James"),
+            scene("Silph11F_ToGate", "The double battle against Jessie and James (Weezing, Arbok)"),
+            walk("Silph11F_ToGate", "TALK", "To the locked door of 11F", 0),
+            scene("Silph11F_ToGiovanni", "The Card Key opens it"),
+            walk("Silph11F_ToGiovanni", "SCENE", "To Giovanni"),
+            kicks(scene("Silph11F_ToPresident", "The battle against Giovanni (Persian, Rhyhorn, Nidoqueen)")),
+            walk("Silph11F_ToPresident", "TALK", "To the president of Silph Co.", 270),
+            scene("Silph11F_Back", "He gives a Master Ball"),
+            walk("Silph11F_Back", "DOOR", "Back onto the warp panel to 7F"),
+            walk("Silph7F_Back", "DOOR", "Onto the warp panel to 3F"),
+            walk("Silph3F_Back", "STAND", "To the lift"),
+            long_lift("Silph1F_Out", "With the lift to 1F", 0, 1),
+            walk("Silph1F_Out", "DOOR", "Out of the building", 180),
+            scene("Saffron_RivalToCenter", "The rival waits outside"),
+            walk("Saffron_RivalToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Saffron_CenterToSilph", "The nurse heals the party"),
+        }},
+    }},
+    {"Fuchsia City", {
+        {"13.01", "Snorlax", "Saffron City, before the Pokemon Center", {
+            fly("Celadon_LandingToSnorlax", "With Sky Dash to Celadon City", "Celadon City"),
+            walk("Celadon_LandingToSnorlax", "TALK", "To the Snorlax on Route 16", 270),
+            scene("Route16_ToGate", "The Poke Flute wakes it up, and the battle against Snorlax starts; it is not caught"),
+            walk("Route16_ToGate", "DOOR", "Into the gate", 270),
+            walk("Route16Gate", "DOOR", "Through the gate", 270),
+        }},
+        {"13.02", "Pokemon Road", "Route 16, behind the gate", {
+            walk("Route17_ToGate", "DOOR", "Over Pokemon Road to the gate of Route 18", 90),
+            walk("Route18Gate", "DOOR", "Through the gate", 90),
+            walk("Route18_ToFuchsia", "SCENE", "Into Fuchsia City, to GO Park"),
+            scene("Fuchsia_ZooToCenter", "The partner runs off to play"),
+            walk("Fuchsia_ZooToCenter", "DOOR", "To the Pokemon Center", 0),
+            heal("Fuchsia_ToLapras", "The nurse heals the party"),
+        }},
+        {"13.03", "Sea Skim", "Fuchsia City, before the Pokemon Center", {
+            walk("Fuchsia_ToLapras", "TALK", "To the man with the Lapras", 270),
+            scene("Fuchsia_LaprasToCenter", "The partner learns Sea Skim"),
+            walk("Fuchsia_LaprasToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Fuchsia_ToLapras", "The nurse heals the party"),
+        }},
+    }},
+    {"Sabrina", {
+        {"14.01", "Great Balls", "Fuchsia City, before the Pokemon Center", {
+            fly("Saffron_LandingToMart", "With Sky Dash to Saffron City", "Saffron City"),
+            walk("Saffron_LandingToMart", "DOOR", "To the Poke Mart", 0),
+            walk("SaffronMart_ToClerk", "STAND", "To the clerk"),
+            shop("SaffronMart_Out", "Buys 51 Great Balls, or as many as there is money for", 0, "Great Ball", 5),
+            walk("SaffronMart_Out", "DOOR", "Out of the Poke Mart", 180),
+        }},
+        {"14.02", "Training for Sabrina", "Saffron City, before the Poke Mart", {
+            fly("Celadon_LandingToSnorlax", "With Sky Dash to Celadon City", "Celadon City"),
+            walk("Celadon_LandingToSnorlax", "STAND", "To where the Snorlax was, on Route 16"),
+            walk("Route16_ToGate", "DOOR", "Into the gate", 270),
+            walk("Route16Gate", "DOOR", "Through the gate", 270),
+            walk("Route17_ToGrass", "STAND", "To the tall grass of Pokemon Road"),
+            train("Route17_Grass", "Catches up to twenty-five, for the experience", 25),
+            fly("Saffron_LandingToCenter", "With Sky Dash back to Saffron City", "Saffron City"),
+            walk("Saffron_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Saffron_CenterToGym", "The nurse heals the party"),
+        }, "", true},
+        {"14.03", "Sabrina", "Saffron City, before the Pokemon Center", {
+            walk("Saffron_CenterToGym", "DOOR", "To the gym, near the Poke Mart", 0),
+            shows_strong(scene("SaffronGym_1", "A man at the entrance wants to see a Pokemon of level 45 or more")),
+            shows_strong(walk("SaffronGym_1", "DOOR", "Onto the warp panel of platform 1")),
+            walk("SaffronGym_2", "DOOR", "Onto the warp panel of platform 2"),
+            walk("SaffronGym_3", "DOOR", "Onto the warp panel of platform 3"),
+            walk("SaffronGym_4", "DOOR", "Onto the warp panel of platform 4"),
+            walk("SaffronGym_5", "DOOR", "Onto the warp panel of platform 5"),
+            walk("SaffronGym_6", "DOOR", "Onto the warp panel of platform 6"),
+            walk("SaffronGym_7", "DOOR", "Onto the warp panel of platform 7"),
+            walk("SaffronGym_8", "DOOR", "Onto the warp panel of platform 8"),
+            walk("SaffronGym_ToSabrina", "SCENE", "To Sabrina"),
+            scene("SaffronGym_Back", "The battle with Sabrina (Mr. Mime, Slowbro, Jynx, Alakazam)"),
+            walk("SaffronGym_Back", "DOOR", "Onto the warp panel to the entrance"),
+            walk("SaffronGym_Out", "DOOR", "Out of the gym", 180),
+            fly("Saffron_LandingToCenter", "With Sky Dash to the Pokemon Center", "Saffron City"),
+            walk("Saffron_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Saffron_CenterToGym", "The nurse heals the party"),
+        }, "Marsh"},
+    }},
+    {"Blaine", {
+        {"15.01", "Over the sea", "Saffron City, before the Pokemon Center", {
+            fly("Pallet_LandingToWater", "With Sky Dash to Pallet Town", "Pallet Town"),
+            walk("Pallet_LandingToWater", "TALK", "To the water south of Pallet Town", 180),
+            scene("Route21_ToIsland", "The partner takes the player onto the sea with Sea Skim"),
+            walk("Route21_ToIsland", "TALK", "Over the sea, and over a small island in it", 180),
+            scene("Route21_ToCinnabar", "Onto the sea again"),
+            walk("Route21_ToCinnabar", "STAND", "Over the sea to Cinnabar Island"),
+            fly("Cinnabar_LandingToCenter", "With Sky Dash to the Pokemon Center", "Cinnabar Island"),
+            walk("Cinnabar_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Cinnabar_CenterToMansion", "The nurse heals the party"),
+        }},
+        {"15.02", "The Secret Key", "Cinnabar Island, before the Pokemon Center", {
+            walk("Cinnabar_CenterToMansion", "DOOR", "To the Pokemon Mansion", 0),
+            walk("Mansion1F_ToStairs", "DOOR", "Up the stairs to 2F"),
+            walk("Mansion2F_ToStairs", "DOOR", "Up the stairs to 3F"),
+            walk("Mansion3F_ToStatue", "TALK", "To the statue of 3F", 0),
+            scene("Mansion3F_ToLadder", "Its switch opens other doors"),
+            walk("Mansion3F_ToLadder", "DOOR", "Down the ladder to 1F"),
+            walk("Mansion1F_ToBasement", "DOOR", "Down the stairs to the basement"),
+            walk("MansionB1F_ToStatue1", "TALK", "To the first statue of the basement", 0),
+            scene("MansionB1F_ToStatue2", "Its switch opens other doors"),
+            walk("MansionB1F_ToStatue2", "TALK", "To the second statue of the basement", 0),
+            scene("MansionB1F_ToKey", "Its switch opens other doors"),
+            walk("MansionB1F_ToKey", "TALK", "To the Secret Key", 180),
+            scene("MansionB1F_KeyToStatue", "The player finds the Secret Key"),
+            walk("MansionB1F_KeyToStatue", "TALK", "Back to the second statue", 0),
+            scene("MansionB1F_ToLadder", "Its switch opens the way back"),
+            walk("MansionB1F_ToLadder", "DOOR", "Up the stairs to 1F"),
+            walk("Mansion1F_Out", "DOOR", "Out of the mansion", 180),
+            walk("Cinnabar_MansionToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Cinnabar_CenterToGym", "The nurse heals the party"),
+        }},
+        {"15.03", "Training for Blaine", "Cinnabar Island, before the Pokemon Center", {
+            fly("Celadon_LandingToSnorlax", "With Sky Dash to Celadon City", "Celadon City"),
+            walk("Celadon_LandingToSnorlax", "STAND", "To where the Snorlax was, on Route 16"),
+            walk("Route16_ToGate", "DOOR", "Into the gate", 270),
+            walk("Route16Gate", "DOOR", "Through the gate", 270),
+            walk("Route17_ToGrass", "STAND", "To the tall grass of Pokemon Road"),
+            train("Route17_Grass", "Catches up to fifteen, for the experience", 15),
+            fly("Cinnabar_LandingToCenter", "With Sky Dash back to Cinnabar Island", "Cinnabar Island"),
+            walk("Cinnabar_LandingToCenter", "DOOR", "Into the Pokemon Center", 0),
+            heal("Cinnabar_CenterToGym", "The nurse heals the party"),
+        }, "", true},
+        {"15.04", "Blaine", "Cinnabar Island, before the Pokemon Center", {
+            walk("Cinnabar_CenterToGym", "DOOR", "To the gym, which the Secret Key opens", 0),
+            scene("CinnabarGym_ToBlaine", "A talk at the entrance"),
+            walk("CinnabarGym_ToBlaine", "SCENE", "To Blaine"),
+            quiz(scene("CinnabarGym_Out", "The quiz, and the battle with Blaine (Magmar, Rapidash, Ninetales, Arcanine)")),
+            walk("CinnabarGym_Out", "DOOR", "Out of the gym", 180),
+            scene("Cinnabar_GymToCenter", "The rival waits outside"),
+            walk("Cinnabar_GymToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Cinnabar_CenterToGym", "The nurse heals the party"),
+        }, "Volcano"},
     }},
 };
 

@@ -67,10 +67,19 @@ public:
         bool starts_on_back = false;
         //  The teacher has nothing to teach.
         bool no_lesson = false;
+        //  The clerk of the Poke Mart does not sell anything.
+        bool no_shop = false;
+        int money = 30000;
+        //  The first visits to the gym of Sabrina no Pokemon has the level for it.
+        size_t too_weak = 0;
         //  The doors of a lift open for an A, and not for who walks against them.
         bool lift_wants_a = false;
         //  The first battles against Lt. Surge are lost.
         size_t loses = 0;
+        //  The partner stands on light ground: no arrow of a cursor is seen there.
+        bool light_partner = false;
+        //  The technique that the cursor is on when their page opens.
+        size_t technique = 1;
         //  The kinds of Pokemon that are caught already where start_at() starts.
         size_t kinds = 10;
     };
@@ -90,6 +99,8 @@ public:
     size_t saves() const{ return m_saves; }
     size_t caught() const{ return m_caught; }
     size_t kinds() const{ return m_kinds.size(); }
+    //  As before the first of them was caught.
+    void forget_kinds(){ m_kinds.clear(); }
     size_t battles() const{ return m_battles; }
     size_t wild_met() const{ return m_wild_met; }
     //  How often the player stepped beside the walk where arrows on the floor are.
@@ -98,13 +109,27 @@ public:
     //  Puts the player elsewhere on the walk, this far along it, and nobody is in
     //  the way anymore.
     void carry_player(double along);
+    //  Flights, and those to another town.
+    size_t flights() const{ return m_flights; }
+    size_t wrong_flights() const{ return m_wrong_flights; }
     //  Visits to a nurse.
     size_t healed() const{ return m_healed; }
     bool options_set() const{ return m_options == std::vector<int>{0, 0, 1, 1, 1, 0, 0, 0}; }
     bool knows_double_kick() const{ return m_double_kick; }
     //  The electric move of the teacher in Cerulean City, in the second place.
     bool knows_lesson() const{ return m_lesson; }
+    //  That of the teacher in Celadon City.
+    bool knows_move_against_grass() const{ return m_against_grass; }
+    //  How often the player closed the page of the party for somebody who wants to
+    //  see a Pokemon.
+    size_t showed_nothing() const{ return m_showed_nothing; }
     size_t battles_of_two() const{ return m_battles_of_two; }
+    //  The quiz of Blaine, and questions like those before the sea: how many there
+    //  were, and how many got the wrong answer.
+    size_t quiz_questions() const{ return m_quiz_questions; }
+    size_t wrong_answers() const{ return m_wrong_answers; }
+    //  What was bought in the Poke Mart: how many of each row of its list.
+    const std::map<size_t, int>& bought() const{ return m_bought; }
     const std::vector<std::string>& names() const{ return m_names; }
     double minutes() const{ return m_ms / 60000; }
     //  From now on nothing moves the player for this long.
@@ -152,6 +177,8 @@ private:
         bool first = false;
         //  PAGE: the partner at play.
         bool partner = false;
+        //  MAP: where the cursor is.
+        StoryMapSquare square = {};
         //  BATTLE_MENU, MOVES: of the second Pokemon, two against two.
         bool second = false;
         //  LEARN: the new move.
@@ -168,9 +195,17 @@ private:
         std::vector<float> cells;
         float at(double x, double y) const;
     };
+    enum class Who{
+        WILD,
+        TRAINER,
+        //  A circle on the floor, that heals the party.
+        CIRCLE,
+        //  Says the same each time, and lets nobody past.
+        GUARD,
+    };
     struct Meet{
         double along;
-        bool trainer;
+        Who who;
     };
 
     static std::vector<const StepData*> all_steps();
@@ -189,6 +224,12 @@ private:
     void move_inside(const GroundPoint& way);
     void ask_nurse();
     void ask_teacher();
+    void ask_clerk();
+    Card clerk_asks();
+    Card shop_list();
+    Card shop_amount(size_t row);
+    //  Somebody wants to see a Pokemon of the party.
+    void ask_for_pokemon();
     //  The doors of a lift open.
     void enter_lift();
     //  In a Pokemon Center: m_at is seen from its door.
@@ -205,6 +246,8 @@ private:
     static Card text(bool battle = false);
     static Card pause(StoryShows shows, double ms);
     Card question(std::function<void(bool yes)> answer, bool battle = false);
+    //  "right": the row of the right answer, or 6: any is.
+    Card quiz_question(size_t rows, size_t right);
 
     std::vector<Card> battle_cards(size_t opponents, bool rock);
     Card battle_menu();
@@ -223,6 +266,11 @@ private:
 
     void open_menu();
     void open_options();
+    //  The pages of the partner, and the map for its Sky Dash.
+    void visit_partner();
+    Card partner_page();
+    Card techniques();
+    Card map();
     double chance();
 
 
@@ -245,6 +293,10 @@ private:
     double m_slide_ends = -1e9;
     size_t m_wrong_tiles = 0;
     size_t m_wrong_floors = 0;
+    size_t m_flights = 0;
+    size_t m_wrong_flights = 0;
+    size_t m_menu_cursor = 0;       //  The menu opens where it was closed.
+    size_t m_menu_icon = 0;         //  Below the partner.
     double m_walked = 0;            //  In the grass.
     size_t m_to_catch = 0;
 
@@ -254,6 +306,7 @@ private:
     struct Fight{
         size_t opponents = 0;
         bool rock = false;
+        bool grass = false;
         double hp = 1;
         size_t cursor = 0;
         size_t turns = 0;
@@ -288,7 +341,15 @@ private:
     size_t m_healed = 0;
     bool m_double_kick = false;
     bool m_lesson = false;
+    bool m_against_grass = false;
+    size_t m_showed_nothing = 0;
     size_t m_battles_of_two = 0;
+    size_t m_quiz_questions = 0;
+    size_t m_wrong_answers = 0;
+    std::map<size_t, int> m_bought;
+    int m_amount = 1;
+    size_t m_times_too_weak = 0;
+    bool m_guarded = false;
     std::vector<int> m_options;
     std::vector<std::string> m_names;
     std::vector<std::string> m_lines;

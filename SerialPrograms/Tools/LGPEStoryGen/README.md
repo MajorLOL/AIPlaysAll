@@ -76,6 +76,14 @@ Two things on the ground or in a wall are not walked:
   way the doors are, and the row of that floor in the list on the screen. It comes
   after a walk that ends with the player standing before the doors.
 
+A walk over the sea is named in `WALKS_ON_WATER`. Waves and sparks move, so it is
+measured, and the player is found on it, without them: each cell with the cells
+around it. `walks.txt` keeps the plain pictures.
+
+A flight is the step `fly(...)`: the walk that starts where the player lands, and the
+town. `square_of_town()` in `PokemonLGPE_AutoStoryPlan.cpp` has to know where that
+town is on the map.
+
 ## A new part of the story
 
 1. Measure its walks, and add the checkpoints in `Source/Spec.cpp`.

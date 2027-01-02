@@ -25,6 +25,11 @@ constexpr double SURE_NEXT_TO_LAST = 0.50;
 constexpr double SURE_NEAR = 0.56;
 constexpr double SURE_ANYWHERE = 0.62;
 constexpr double CLEARLY_BETTER = 0.08;
+//  The sea, without its waves. Near land, 0.7 to 0.85 with itself half a minute
+//  later. With only a few rocks in the picture that is 0.45 to 0.6, and the sea a
+//  tile further on up to 0.4.
+constexpr double SURE_NEXT_TO_LAST_AT_SEA = 0.43;
+constexpr double SURE_NEAR_AT_SEA = 0.50;
 
 //  The picture shows what the player did about this long ago.
 constexpr double DELAY_SECONDS = 0.15;
@@ -49,9 +54,15 @@ GroundPoint way_of(double degrees){
 }
 
 
-Route::Route(std::vector<RoutePlace> places)
+Route::Route(std::vector<RoutePlace> places, bool water)
     : m_places(std::move(places))
+    , m_water(water)
 {
+    if (water){
+        for (RoutePlace& place : m_places){
+            place.view = place.view.without_waves();
+        }
+    }
     double along = 0;
     for (size_t i = 0; i < m_places.size(); i++){
         if (i > 0){
@@ -65,6 +76,11 @@ Route::Route(std::vector<RoutePlace> places)
         }
         m_along.emplace_back(along);
     }
+}
+Route Route::reversed() const{
+    Route ret(std::vector<RoutePlace>(m_places.rbegin(), m_places.rend()));
+    ret.m_water = m_water;
+    return ret;
 }
 GroundPoint Route::at(double along) const{
     if (m_places.empty()){
@@ -104,15 +120,21 @@ std::optional<RoutePosition> find_on_route(
     const Route& route, const GroundView& view, double sure, double from, double to,
     std::optional<double> about = std::nullopt
 );
+GroundView view_for(const Route& route, const GroundView& view){
+    return route.water() ? view.without_waves() : view;
+}
+double sure_near(const Route& route){
+    return route.water() ? SURE_NEAR_AT_SEA : SURE_NEAR;
+}
 }
 std::optional<RoutePosition> find_on_route(const Route& route, const GroundView& view){
-    return find_on_route(route, view, SURE_ANYWHERE, 0, route.length());
+    return find_on_route(route, view_for(route, view), SURE_ANYWHERE, 0, route.length());
 }
 std::optional<RoutePosition> find_on_route(const Route& route, const GroundView& view, double from, double to){
-    return find_on_route(route, view, SURE_NEAR, from, to);
+    return find_on_route(route, view_for(route, view), sure_near(route), from, to);
 }
 std::optional<RoutePosition> find_nearest_on_route(const Route& route, const GroundView& view, double about){
-    return find_on_route(route, view, SURE_ANYWHERE, 0, route.length(), about);
+    return find_on_route(route, view_for(route, view), SURE_ANYWHERE, 0, route.length(), about);
 }
 
 namespace{
@@ -191,18 +213,18 @@ std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
         //  First where it was: a battle or a text leaves the player there, and a
         //  tunnel or a corridor looks alike every few tiles.
         std::optional<RoutePosition> ret = find_around(view, m_route.at(*m_about), *m_about, 6);
-        if (ret && ret->score >= SURE_NEAR){
+        if (ret && ret->score >= sure_near(m_route)){
             return ret;
         }
-        ret = find_on_route(m_route, view, *m_about - 4, *m_about + 6);
+        ret = find_on_route(m_route, view, sure_near(m_route), *m_about - 4, *m_about + 6);
         if (ret){
             return ret;
         }
         if (m_nearest){
-            return find_nearest_on_route(m_route, view, *m_about);
+            return find_on_route(m_route, view, SURE_ANYWHERE, 0, m_route.length(), m_about);
         }
     }
-    return find_on_route(m_route, view);
+    return find_on_route(m_route, view, SURE_ANYWHERE, 0, m_route.length());
 }
 std::optional<RoutePosition> RouteTracker::find_around(
     const GroundView& view, const GroundPoint& expected, double about, int reach
@@ -224,7 +246,7 @@ std::optional<RoutePosition> RouteTracker::find_around(
             continue;
         }
         const GroundView::Match match = place.view.match(view, reach, cells(offset.x), cells(offset.y));
-        if (match.score < SURE_NEXT_TO_LAST){
+        if (match.score < (m_route.water() ? SURE_NEXT_TO_LAST_AT_SEA : SURE_NEXT_TO_LAST)){
             continue;
         }
         const double weight = std::exp(20 * match.score);
@@ -239,7 +261,8 @@ std::optional<RoutePosition> RouteTracker::find_around(
     ret.along = m_route.nearest(ret.at, about - 1.5, about + 3);
     return ret;
 }
-void RouteTracker::update(const GroundView& view, const GroundPoint& moved){
+void RouteTracker::update(const GroundView& seen_now, const GroundPoint& moved){
+    const GroundView view = view_for(m_route, seen_now);
     if (!m_position){
         m_position = find(view);
         m_missed = m_position ? 0 : m_missed + 1;

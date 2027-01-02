@@ -239,6 +239,25 @@ bool choice_box(const ImageViewRGB32& frame){
         }) >= 0.05;
 }
 
+//  How many of the answers are below the yellow one.
+std::optional<size_t> answers_below(const ImageViewRGB32& frame){
+    constexpr double LAST = 0.732;
+    constexpr double PITCH = 0.0605;
+    for (size_t row = 0; row < 10; row++){
+        const ImageFloatBox box{0.900, LAST - PITCH * (double)row - 0.018, 0.038, 0.036};
+        if (share(frame, box, [](const Shade& p){
+                return p.r >= 200 && p.g >= 190 && p.r - p.b >= 60 && p.g - p.b >= 50;
+            }) >= 0.50
+        ){
+            return row;
+        }
+        if (share(frame, box, is_white) < 0.40){
+            break;
+        }
+    }
+    return std::nullopt;
+}
+
 bool battle_menu(const ImageViewRGB32& frame){
     return share(frame, {0.702, 0.845, 0.064, 0.105}, [](const Shade& p){
             return p.r > 170 && p.r - p.g > 40;
@@ -397,6 +416,25 @@ std::optional<size_t> electric_row(const ImageViewRGB32& frame, size_t rows){
     return ret;
 }
 
+//  The colors of the types Flying and Psychic. Water is greener, and the gray of
+//  Normal less blue.
+bool is_against_grass(const Shade& p){
+    const bool flying = p.b >= 150 && p.b - p.r >= 24 && p.b - p.g >= 14
+        && p.g >= p.r && (p.g - p.r) * 5 <= (p.b - p.g) * 4;
+    const bool psychic = p.r >= 200 && p.r - p.g >= 60 && p.g - p.b <= 35 && p.b - p.g < 8;
+    return flying || psychic;
+}
+std::optional<size_t> against_grass_row(const ImageViewRGB32& frame, size_t rows){
+    std::optional<size_t> ret;
+    for (size_t c = 0; c < rows; c++){
+        const double y = MOVE_TOP + MOVE_STEP * (double)c;
+        if (share(frame, {0.735, y - 0.020, 0.140, 0.040}, is_against_grass) >= 0.50){
+            ret = c;
+        }
+    }
+    return ret;
+}
+
 //  The page of a Pokemon that wants to learn a fifth move: the four it knows at
 //  the top left, and the new one below them.
 constexpr double LEARN_ROWS[] = {0.092, 0.189, 0.286, 0.383, 0.539};
@@ -421,6 +459,9 @@ bool learns_fighting(const ImageViewRGB32& frame){
 
 bool learns_electric(const ImageViewRGB32& frame){
     return share(frame, {0.115, LEARN_ROWS[4] - 0.020, 0.200, 0.040}, is_electric) >= 0.50;
+}
+bool learns_against_grass(const ImageViewRGB32& frame){
+    return share(frame, {0.115, LEARN_ROWS[4] - 0.020, 0.200, 0.040}, is_against_grass) >= 0.50;
 }
 //  Bars at the top right, the one under the cursor yellow with a white arrow
 //  before it.
@@ -447,7 +488,8 @@ std::optional<size_t> lesson_cursor(const ImageViewRGB32& frame){
         }
         return false;
     };
-    for (double y = 0.098; y < 0.45; y += 0.008){
+    //  Ten bars at the most: a longer list moves below them.
+    for (double y = 0.098; y < 0.90; y += 0.008){
         if (share(frame, {0.680, y - 0.012, 0.230, 0.024}, [](const Shade& p){
                 return p.r >= 190 && p.g >= 185 && p.r - p.b >= 80 && p.g - p.b >= 80;
             }) >= 0.85
@@ -502,6 +544,18 @@ std::optional<size_t> catch_cursor(const ImageViewRGB32& frame){
     //  The floor of a Pokemon Center has these colors too, but goes on to the
     //  right.
     return ends >= 2 ? ret : std::nullopt;
+}
+
+//  The panel at the top right has the name of the wild Pokemon. At its left edge
+//  there is a white ball on a blue disc for a kind that was caught before.
+std::optional<bool> caught_before(const ImageViewRGB32& frame){
+    const double panel = share(frame, {0.838, 0.070, 0.022, 0.070}, [](const Shade& p){
+        return p.g >= 140 && p.b >= 110 && p.r <= 90;
+    });
+    if (panel < 0.80){
+        return std::nullopt;
+    }
+    return share(frame, {0.7955, 0.078, 0.0165, 0.031}, is_white) >= 0.20;
 }
 
 //  In the corner at the bottom left is a blue sign then, with a white arrow to the
@@ -580,7 +634,187 @@ bool partner_play(const ImageViewRGB32& frame){
         }) >= 0.60;
 }
 
+//  The arrow of the cursor on the right, left of an icon at one of these heights.
+//  It slides to and fro a little. None: the picture is light there everywhere.
+std::optional<size_t> partner_cursor(const ImageViewRGB32& frame, const double* rows, size_t count){
+    std::optional<size_t> ret;
+    for (size_t c = 0; c < count; c++){
+        bool arrow = false;
+        for (double x : {0.868, 0.872, 0.876}){
+            arrow |= share(frame, {x, rows[c] - 0.008, 0.006, 0.016}, [](const Shade& p){
+                return p.least() >= 165;
+            }) >= 0.80;
+        }
+        if (!arrow){
+            continue;
+        }
+        if (ret){
+            return std::nullopt;
+        }
+        ret = c;
+    }
+    return ret;
+}
+//  The bar at the bottom, with what the icon does. (hint_bar() takes it for a light
+//  floor when the partner stands on one.)
+bool partner_bar(const ImageViewRGB32& frame){
+    return share(frame, {0.250, 0.970, 0.550, 0.022}, [](const Shade& p){
+        return p.least() >= 215;
+    }) >= 0.90;
+}
+//  Partner Play and Secret Techniques, below a small white diamond.
+constexpr double PARTNER_ROWS[] = {0.2856, 0.651};
+bool partner_page(const ImageViewRGB32& frame){
+    return partner_bar(frame)
+        && share(frame, {0.9646, 0.0478, 0.008, 0.014}, [](const Shade& p){
+            return p.least() >= 185 && p.most() - p.least() <= 35;
+        }) >= 0.60
+        && share(frame, {0.9214, 0.2786, 0.008, 0.014}, [](const Shade& p){
+            return p.b >= 185 && p.b - p.r >= 120 && p.b - p.g >= 70;
+        }) >= 0.60
+        && share(frame, {0.9457, 0.600, 0.008, 0.018}, [](const Shade& p){
+            return p.r >= 190 && p.r - p.g >= 80 && p.r - p.b >= 55;
+        }) >= 0.60;
+}
+//  Chop Down, Sky Dash, two with a lock on them, and Light Up.
+constexpr double TECHNIQUE_ROWS[] = {0.1105, 0.293, 0.475, 0.660, 0.835};
+bool technique_page(const ImageViewRGB32& frame){
+    return partner_bar(frame)
+        && share(frame, {0.925, 0.294, 0.012, 0.014}, [](const Shade& p){
+            return p.b >= 170 && p.g >= 160 && p.b - p.r >= 40;
+        }) >= 0.60
+        && share(frame, {0.932, 0.822, 0.012, 0.016}, [](const Shade& p){
+            return p.r >= 190 && p.g >= 160 && p.r - p.b >= 60;
+        }) >= 0.60
+        && share(frame, {0.932, 0.105, 0.014, 0.012}, [](const Shade& p){
+            return p.g >= 140 && p.g - p.r >= 8 && p.g - p.b >= 5;
+        }) >= 0.60;
+}
+
+//  The map: the sea around Kanto, the bay in it and the land south of it.
+bool kanto_map(const ImageViewRGB32& frame){
+    auto blue = [](const Shade& p){
+        return p.b >= 180 && p.b - p.r >= 110 && p.b - p.g >= 35;
+    };
+    if (share(frame, {0.004, 0.400, 0.006, 0.200}, [](const Shade& p){
+            return p.b >= 170 && p.r <= 70 && p.b - p.g >= 35;
+        }) < 0.80
+    ){
+        return false;
+    }
+    //  The cursor can stand on one of them.
+    int seen = 0;
+    seen += share(frame, {0.270, 0.470, 0.020, 0.030}, blue) >= 0.80 ? 1 : 0;
+    seen += share(frame, {0.054, 0.845, 0.012, 0.030}, blue) >= 0.80 ? 1 : 0;
+    seen += share(frame, {0.325, 0.810, 0.012, 0.020}, [](const Shade& p){
+        return p.g >= 125 && p.g - p.r >= 60 && p.g - p.b >= 40;
+    }) >= 0.80 ? 1 : 0;
+    return seen >= 2;
+}
+//  The cursor is four orange corners around a square.
+std::optional<StoryMapSquare> map_cursor(const ImageViewRGB32& frame){
+    constexpr double LEFT = 0.0141;
+    constexpr double TOP = 0.;
+    constexpr double WIDTH = 0.03125;
+    constexpr double HEIGHT = 0.05556;
+    std::optional<StoryMapSquare> ret;
+    double best = 0.15;
+    for (int row = 1; row <= 16; row++){
+        for (int column = 1; column <= 17; column++){
+            const double x = LEFT + WIDTH * column;
+            const double y = TOP + HEIGHT * row;
+            double least = 1;
+            for (double left : {x - 0.0215, x + 0.0085}){
+                for (double top : {y - 0.040, y + 0.016}){
+                    least = std::min(least, share(frame, {left, top, 0.013, 0.024}, [](const Shade& p){
+                        return p.r >= 185 && p.r - p.b >= 105 && p.r - p.g >= 45 && p.g >= 70;
+                    }));
+                }
+            }
+            if (least > best){
+                best = least;
+                ret = StoryMapSquare{.column = column, .row = row};
+            }
+        }
+    }
+    return ret;
+}
+
+//  "Go to Lavender Town using the Secret Technique Sky Dash?": a light band over
+//  the whole width, with the two answers below each other in it.
+std::optional<size_t> flight_question(const ImageViewRGB32& frame){
+    auto light = [](const Shade& p){
+        return p.least() >= 160;
+    };
+    if (share(frame, {0.010, 0.330, 0.980, 0.030}, light) < 0.90
+        || share(frame, {0.010, 0.655, 0.980, 0.018}, light) < 0.90
+        || share(frame, {0.010, 0.240, 0.980, 0.030}, light) >= 0.50
+        || share(frame, {0.010, 0.720, 0.980, 0.030}, light) >= 0.50
+    ){
+        return std::nullopt;
+    }
+    std::optional<size_t> ret;
+    for (size_t c = 0; c < 2; c++){
+        //  Left of the words.
+        const ImageFloatBox row{0.260, c == 0 ? 0.524 : 0.608, 0.160, 0.020};
+        if (share(frame, row, is_white) >= 0.90){
+            continue;
+        }
+        if (share(frame, row, [](const Shade& p){
+                return p.r >= 200 && p.g >= 190 && p.r - p.b >= 60 && p.g - p.b >= 50;
+            }) < 0.80 || ret
+        ){
+            return std::nullopt;
+        }
+        ret = c;
+    }
+    return ret;
+}
+
 constexpr double MENU_ICONS[] = {0.170, 0.334, 0.497, 0.661, 0.825};
+//  The card with the money, at the top left of a Poke Mart. A dark blue clip holds
+//  it.
+bool money_card(const ImageViewRGB32& frame){
+    return share(frame, {0.030, 0.056, 0.014, 0.022}, [](const Shade& p){
+        return p.b >= 105 && p.b - p.r >= 70 && p.g <= 110;
+    }) >= 0.60;
+}
+//  The list of a Poke Mart has nine rows. That of the cursor has the color of what
+//  it sells, and the others are white.
+struct ShopList{
+    std::optional<size_t> cursor;
+};
+std::optional<ShopList> shop_list(const ImageViewRGB32& frame){
+    constexpr size_t ROWS = 9;
+    if (!money_card(frame)){
+        return std::nullopt;
+    }
+    ShopList ret;
+    for (size_t row = 0; row < ROWS; row++){
+        //  Between the name and the price.
+        const ImageFloatBox box{0.725, 0.057 + 0.1033 * (double)row, 0.035, 0.036};
+        if (share(frame, box, is_white) >= 0.80){
+            continue;
+        }
+        const double strong = share(frame, box, [](const Shade& p){
+            return std::max({p.r, p.g, p.b}) - p.least() >= 90;
+        });
+        if (strong < 0.80 || ret.cursor){
+            return std::nullopt;
+        }
+        ret.cursor = row;
+    }
+    return ret;
+}
+//  A light band from left to right, before the rest of the shop.
+bool shop_amount(const ImageViewRGB32& frame){
+    auto light = [](const Shade& p){ return p.least() >= 185; };
+    return money_card(frame)
+        && share(frame, {0.460, 0.375, 0.070, 0.240}, light) >= 0.90
+        && share(frame, {0.460, 0.290, 0.070, 0.040}, light) < 0.20
+        && share(frame, {0.460, 0.670, 0.070, 0.040}, light) < 0.20;
+}
+
 bool main_menu(const ImageViewRGB32& frame){
     //  The purple tile to save is never gray. (On a light floor nothing tells the bar
     //  at the bottom from the floor.)
@@ -634,7 +868,19 @@ std::optional<size_t> menu_cursor(const ImageViewRGB32& frame){
         }
         ret = c;
     }
-    return ret;
+    if (ret){
+        return ret;
+    }
+    //  The arrow left of the partner, above the icons.
+    for (double x = 0.398; x < 0.431; x += 0.004){
+        if (share(frame, {x, 0.391, 0.008, 0.018}, [](const Shade& p){
+                return p.least() >= 165;
+            }) >= 0.80
+        ){
+            return StoryScreen::THE_PARTNER;
+        }
+    }
+    return std::nullopt;
 }
 
 //  The box at the top of the options, and of the page to choose a controller. It
@@ -756,6 +1002,11 @@ const char* name_of(StoryShows shows){
     case StoryShows::MAIN_MENU:     return "the menu";
     case StoryShows::SAVE_PAGE:     return "the page to save";
     case StoryShows::OPTIONS:       return "the options";
+    case StoryShows::PARTNER:       return "the partner up close";
+    case StoryShows::MAP:           return "the map";
+    case StoryShows::FLIGHT:        return "where to fly to";
+    case StoryShows::SHOP:          return "the list of a Poke Mart";
+    case StoryShows::AMOUNT:        return "how many to buy";
     case StoryShows::PAGE:          return "a page of the menu";
     case StoryShows::KEYBOARD:      return "the keyboard";
     case StoryShows::LANGUAGES:     return "the languages of a new game";
@@ -789,9 +1040,29 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         ret.shows = StoryShows::SAVE_PAGE;
         ret.cursor = answer;
         ret.rows = 2;
+    }else if (kanto_map(frame)){
+        ret.shows = StoryShows::MAP;
+        ret.square = map_cursor(frame);
+        //  The pink sign of a button, on the bar at the bottom.
+        ret.can_fly = share(frame, {0.820, 0.966, 0.012, 0.018}, [](const Shade& p){
+            return p.r >= 150 && p.r - p.g >= 45 && p.b >= p.g;
+        }) >= 0.40;
+    }else if (const std::optional<size_t> go = flight_question(frame)){
+        ret.shows = StoryShows::FLIGHT;
+        ret.cursor = go;
+        ret.rows = 2;
+    }else if (partner_page(frame)){
+        ret.shows = StoryShows::PARTNER;
+        ret.cursor = partner_cursor(frame, PARTNER_ROWS, 2);
+        ret.rows = 2;
+    }else if (technique_page(frame)){
+        ret.shows = StoryShows::PARTNER;
+        ret.cursor = partner_cursor(frame, TECHNIQUE_ROWS, 5);
+        ret.rows = 5;
     }else if (const std::optional<size_t> action = catch_cursor(frame); action && !battle_bar(frame)){
         ret.shows = StoryShows::CATCH_MENU;
         ret.cursor = action;
+        ret.caught_before = caught_before(frame);
     }else if (ball_in_hand(frame)){
         ret.shows = StoryShows::BALL;
     }else if (battle_menu(frame)){
@@ -810,6 +1081,7 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         ret.rows = move_rows(frame, *move);
         ret.fighting = fighting_row(frame, ret.rows);
         ret.electric = electric_row(frame, ret.rows);
+        ret.against_grass = against_grass_row(frame, ret.rows);
     }else if (const std::optional<size_t> row = lesson_cursor(frame)){
         ret.shows = StoryShows::LESSON;
         ret.cursor = row;
@@ -818,8 +1090,12 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         ret.rows = 5;
         ret.fighting = learns_fighting(frame) ? std::optional<size_t>(4) : std::nullopt;
         ret.electric = learns_electric(frame) ? std::optional<size_t>(4) : std::nullopt;
+        ret.against_grass = learns_against_grass(frame) ? std::optional<size_t>(4) : std::nullopt;
     }else if (const bool bar = battle_bar(frame); bar || middle_box(frame)){
         ret.shows = choice_box(frame) ? StoryShows::CHOICE : StoryShows::TEXT;
+        if (ret.shows == StoryShows::CHOICE){
+            ret.answers_below = answers_below(frame);
+        }
         ret.battle = bar;
         ret.experience = !bar && experience_cards(frame);
     }else if (experience_of_catch(frame)){
@@ -828,6 +1104,11 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
     }else if (const std::optional<size_t> icon = main_menu(frame) ? menu_cursor(frame) : std::nullopt){
         ret.shows = StoryShows::MAIN_MENU;
         ret.cursor = icon;
+    }else if (const std::optional<ShopList> list = hint_bar(frame) ? shop_list(frame) : std::nullopt){
+        ret.shows = StoryShows::SHOP;
+        ret.cursor = list->cursor;
+    }else if (hint_bar(frame) && shop_amount(frame)){
+        ret.shows = StoryShows::AMOUNT;
     }else if (hint_bar(frame)){
         ret.shows = main_menu(frame) ? StoryShows::MAIN_MENU : StoryShows::PAGE;
     }else if (partner_play(frame)){

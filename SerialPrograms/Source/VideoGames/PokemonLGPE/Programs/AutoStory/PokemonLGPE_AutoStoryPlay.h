@@ -58,10 +58,24 @@ public:
     StoryResult train(const Route& place, size_t count);
     //  See StepType::KINDS.
     StoryResult catch_kinds(const Route& place, size_t count);
-    //  See StepType::LESSON. "degrees": the way to the teacher.
-    StoryResult lesson(double degrees);
+    //  What a move works best against, or what it is.
+    enum class MoveKind{
+        ELECTRIC,
+        FIGHTING,
+        AGAINST_GRASS,      //  Flying or Psychic.
+    };
+    //  See StepType::LESSON. "degrees": the way to the teacher. "wanted": the move
+    //  to learn.
+    StoryResult lesson(double degrees, MoveKind wanted = MoveKind::ELECTRIC);
     //  See StepType::LIFT. "next": the walk that starts on the floor of that row.
-    StoryResult lift(const Route& next, double degrees, size_t row);
+    StoryResult lift(const Route& next, double degrees, size_t row, bool from_end = false);
+    //  See StepType::FLY. "town": its square on the map. "next": the walk that
+    //  starts where the player lands.
+    StoryResult fly(const StoryMapSquare& town, const Route& next);
+    //  The player stands before the clerk of a Poke Mart, which is at "degrees".
+    //  Buys one and "tens" times ten of what is in this row of the list, or as many
+    //  as there is money for.
+    StoryResult shop(double degrees, size_t row, size_t tens);
     //  The player stands inside the door of a Pokemon Center. Until the party is
     //  healed and the player stands at the start of "outside", before the door.
     StoryResult heal(const Route& outside);
@@ -73,9 +87,12 @@ public:
     StoryResult set_options();
     StoryResult save();
 
-    //  The next battles start with a move of the type Fighting, if there is one.
-    //  Otherwise with one of the type Electric.
-    void fighting_first(bool yes){ m_fighting_first = yes; }
+    //  The next battles start with such a move, if there is one.
+    void starts_battles_with(MoveKind kind){ m_first_move = kind; }
+    //  Somebody in the next scene wants to see a Pokemon of the party: any is fine.
+    void shows_a_pokemon(bool yes){ m_shows_one = yes; m_page_presses = 0; }
+    //  The next scene has the quiz of Blaine in it.
+    void has_a_quiz(bool yes){ m_quiz = Quiz{.on = yes}; }
     //  The last save is loaded again: what was caught after it is gone.
     void loaded();
     //  The last scene failed after a battle: it was probably lost.
@@ -83,8 +100,10 @@ public:
     //  The story did not go on, for somebody who has caught too few kinds of
     //  Pokemon. catch_kinds() then wants two more than are known here.
     void too_few_kinds(){ m_too_few_kinds = true; }
+    //  Somebody only lets a strong Pokemon pass, and did not.
+    void too_weak(){ m_too_weak = true; }
     //  The training before this checkpoint helps.
-    bool needs_training() const{ return m_lost_battle || m_too_few_kinds; }
+    bool needs_training() const{ return m_lost_battle || m_too_few_kinds || m_too_weak; }
 
 
 private:
@@ -120,6 +139,7 @@ private:
     //  known here.
     void poke_when_quiet(const StoryLook& look);
     void answer(const StoryLook& look);
+    void answer_quiz(const StoryLook& look);
     void start_turn(const StoryLook& look);
     void choose_move(const StoryLook& look);
     size_t move_for_two(const StoryLook& look, const std::vector<size_t>& order) const;
@@ -174,15 +194,24 @@ private:
     double m_closed_page = -1e9;
     size_t m_page_presses = 0;      //  For the same page.
     size_t m_learn_pages = 0;
-    bool m_fighting_first = false;
+    MoveKind m_first_move = MoveKind::ELECTRIC;
+    bool m_shows_one = false;
     bool m_lost_battle = false;
     struct Lesson{
         bool on = false;
+        MoveKind wanted = MoveKind::ELECTRIC;
         size_t row = 0;                     //  The move to ask for.
         size_t presses = 0;
         bool refused = false;               //  It has another type.
         bool learnt = false;
     } m_lesson;
+
+    struct Quiz{
+        bool on = false;
+        size_t question = 0;                //  From 1. 0: none came yet.
+        size_t flicks = 0;                  //  For this one.
+        double seen = -1e9;
+    } m_quiz;
 
     //  The way to throw that worked last.
     size_t m_throw_way = 0;
@@ -196,6 +225,7 @@ private:
     std::set<std::string> m_kinds;
     std::set<std::string> m_saved_kinds;
     bool m_too_few_kinds = false;
+    bool m_too_weak = false;
 };
 
 

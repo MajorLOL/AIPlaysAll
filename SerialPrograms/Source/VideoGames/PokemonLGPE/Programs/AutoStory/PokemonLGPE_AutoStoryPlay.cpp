@@ -93,7 +93,11 @@ bool StoryPlayer::act(const StoryLook& look){
         return true;
     case StoryShows::CHOICE:
         m_battle.on |= look.screen.battle;
-        answer(look);
+        if (m_quiz.on && !look.screen.battle){
+            answer_quiz(look);
+        }else{
+            answer(look);
+        }
         return true;
     case StoryShows::BATTLE_MENU:
         start_turn(look);
@@ -123,6 +127,17 @@ bool StoryPlayer::act(const StoryLook& look){
         return true;
     case StoryShows::OPTIONS:
         m_backend.tap(BUTTON_B, 1200ms);
+        return true;
+    case StoryShows::PARTNER:
+    case StoryShows::MAP:
+    case StoryShows::FLIGHT:
+        //  Only fly() wants to be here.
+        m_backend.tap(BUTTON_B, 1000ms);
+        return true;
+    case StoryShows::SHOP:
+    case StoryShows::AMOUNT:
+        //  And only shop() here.
+        m_backend.tap(BUTTON_B, 800ms);
         return true;
     case StoryShows::PAGE:
         leave_page(look);
@@ -160,6 +175,34 @@ void StoryPlayer::answer(const StoryLook& look){
         yes = false;
     }
     m_backend.tap(yes ? BUTTON_A : BUTTON_B, 500ms);
+}
+
+
+void StoryPlayer::answer_quiz(const StoryLook& look){
+    //  Magmar, eight, not very effective, false, and any: how many answers are below
+    //  the right one. A wrong one is no loss: the game goes on after a battle.
+    static constexpr std::array<size_t, 5> BELOW{1, 0, 0, 1, 0};
+    //  The cursor does not show, or does not go there.
+    constexpr size_t ENOUGH = 8;
+    if (m_now - m_quiz.seen > 2 * SECOND){
+        m_quiz.question++;
+        m_quiz.flicks = 0;
+    }
+    m_quiz.seen = m_now;
+    const size_t question = m_quiz.question;
+    const std::optional<size_t>& below = look.screen.answers_below;
+    const bool known = question >= 1 && question < BELOW.size();
+    if (!known || m_quiz.flicks >= ENOUGH || below == BELOW[question - 1]){
+        m_backend.tap(BUTTON_A, 400ms);
+        return;
+    }
+    m_quiz.flicks++;
+    if (below){
+        m_backend.flick(*below > BELOW[question - 1] ? 180 : 0, 250ms);
+    }else{
+        //  It can still slide in.
+        m_backend.wait(150ms);
+    }
 }
 
 
@@ -214,17 +257,18 @@ void StoryPlayer::choose_move(const StoryLook& look){
     const size_t rows = std::min<size_t>(look.screen.rows, 4);
     if (!battle.choice){
         //  A move that takes a quarter wins the battle. Otherwise the next one is
-        //  tried: a double kick first where the opponents are rocks, the partner's
-        //  electric move elsewhere, and then the ones that attack in the starter's
-        //  list.
+        //  tried: a double kick first where the opponents are rocks, what the
+        //  partner learnt in Celadon City where they are plants, its electric move
+        //  elsewhere, and then the ones that attack in the starter's list.
         std::vector<size_t> order;
         const std::optional<size_t>& fighting = look.screen.fighting;
         const std::optional<size_t>& electric = look.screen.electric;
-        if (fighting && (m_fighting_first || !electric)){
-            order.emplace_back(*fighting);
-        }
-        if (electric && !m_fighting_first){
-            order.emplace_back(*electric);
+        const std::optional<size_t>& first =
+            m_first_move == MoveKind::FIGHTING ? fighting :
+            m_first_move == MoveKind::AGAINST_GRASS ? look.screen.against_grass :
+            electric ? electric : fighting;
+        if (first){
+            order.emplace_back(*first);
         }
         if (battle.best){
             order.emplace_back(*battle.best);
@@ -323,12 +367,18 @@ void StoryPlayer::choose_lesson(){
 
 void StoryPlayer::learn_move(const StoryLook& look){
     m_learn_pages++;
-    if (m_lesson.on && look.screen.electric && m_learn_pages <= 4){
-        //  Instead of the second move, Growl.
+    const bool grass = m_lesson.wanted == MoveKind::AGAINST_GRASS;
+    if (m_lesson.on && (grass ? look.screen.against_grass : look.screen.electric) && m_learn_pages <= 4){
+        //  Instead of the second move, Growl, or of the fourth one, Quick Attack.
         if (m_learn_pages == 1){
-            tell("learns the electric move, instead of the second one");
+            tell(grass
+                ? "learns the move, instead of the fourth one"
+                : "learns the electric move, instead of the second one"
+            );
             m_backend.wait(500ms);
-            m_backend.flick(180, 300ms);
+            for (size_t c = 0; c < (grass ? 3u : 1u); c++){
+                m_backend.flick(180, 300ms);
+            }
         }
         m_lesson.learnt = true;
         m_backend.tap(BUTTON_A, 1500ms);
@@ -370,6 +420,13 @@ void StoryPlayer::leave_page(const StoryLook&){
         m_battle.best = std::nullopt;
         m_battle.slot = std::nullopt;
         m_closed_page = -1e9;
+        return;
+    }
+    if (m_shows_one && !m_battle.on && m_page_presses < 3){
+        //  The party, with the cursor on its first Pokemon.
+        tell("shows the first Pokemon of the party");
+        m_page_presses++;
+        m_backend.tap(BUTTON_A, 1000ms);
         return;
     }
     //  That of the Pokedex, after a catch, only has "A Next".
@@ -709,7 +766,14 @@ StoryResult StoryPlayer::walk(
 
         switch (order.state){
         case RouteFollower::State::LOOKING:
-            if (times_lost > 0 && m_now - looks_since < 0.5 * SECOND){
+            if (end == WalkEnd::DOOR && next != nullptr && m_now - near_end < 9 * SECOND){
+                //  A warp panel can take it on without the screen going dark. It is
+                //  on its way for some seconds then.
+                m_backend.let_go();
+                if (at_start(*next, now)){
+                    return std::nullopt;
+                }
+            }else if (times_lost > 0 && m_now - looks_since < 0.5 * SECOND){
                 step_aside(way, times_lost);
             }else{
                 m_backend.let_go();
@@ -761,6 +825,10 @@ StoryResult StoryPlayer::walk(
                 m_backend.stick(*degrees, 600ms, 100ms, Pokemon::StoryPace::RUN);
             }
             tell(status + ": stands still, and tries it again");
+            if (m_now - near_end > 3 * SECOND){
+                //  Something to pick up can lie in the way.
+                m_backend.tap(BUTTON_A, 300ms);
+            }
             follower.reset();
             break;
         }
@@ -772,6 +840,7 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
     return catch_some(grass, slugs, count, Catches::ALL);
 }
 StoryResult StoryPlayer::train(const Route& place, size_t count){
+    m_too_weak = false;
     return catch_some(place, {}, count, Catches::UP_TO);
 }
 
@@ -800,9 +869,7 @@ StoryResult StoryPlayer::catch_some(
     //  For the experience alone, one that breaks out again and again is not worth
     //  the balls.
     constexpr size_t THROWS_FOR_ONE = 8;
-    std::vector<RoutePlace> places = grass.places();
-    std::reverse(places.begin(), places.end());
-    const Route back(std::move(places));
+    const Route back = grass.reversed();
 
     look();
     const double started = m_now;
@@ -812,6 +879,7 @@ StoryResult StoryPlayer::catch_some(
     m_throws = 0;
     std::optional<bool> wanted;     //  The wild Pokemon on the screen.
     std::string name;
+    double met = -1;                //  Since when.
     size_t times_lost = 0;
     double way = 0;
     double looks_since = m_now;
@@ -834,9 +902,25 @@ StoryResult StoryPlayer::catch_some(
             follower.reset();
             if (shows == StoryShows::CATCH_MENU || shows == StoryShows::BALL){
                 if (!wanted && shows == StoryShows::CATCH_MENU){
+                    //  The game has a mark for a kind that was caught before, on the
+                    //  panel with the name. That slides in.
+                    const std::optional<bool> before = now.screen.caught_before;
+                    if (met < 0){
+                        met = m_now;
+                    }
+                    if (what == Catches::NEW_KINDS && m_now - met < (before ? 0.5 : 3.) * SECOND){
+                        continue;
+                    }
                     name = m_backend.wild_name();
+                    if (before.value_or(false) && !name.empty() && m_kinds.insert(name).second
+                        && what == Catches::NEW_KINDS
+                    ){
+                        //  From before the program was started.
+                        count--;
+                        done |= count == 0;
+                    }
                     wanted = what == Catches::NEW_KINDS
-                        ? !name.empty() && m_kinds.count(name) == 0
+                        ? before ? !*before : !name.empty() && m_kinds.count(name) == 0
                         : slugs.empty() || std::find(slugs.begin(), slugs.end(), name) != slugs.end();
                     tell(*wanted ? "this one" : "not this one");
                 }
@@ -870,6 +954,7 @@ StoryResult StoryPlayer::catch_some(
             times_lost = 0;
             status = follower->status();
             wanted = std::nullopt;
+            met = -1;
             m_throws = 0;
             if (m_caught){
                 m_caught = false;
@@ -992,12 +1077,14 @@ StoryResult StoryPlayer::heal(const Route& outside){
 }
 
 
-StoryResult StoryPlayer::lesson(double degrees){
-    constexpr size_t MOVES = 3;
+StoryResult StoryPlayer::lesson(double degrees, MoveKind wanted){
+    //  The list of the second teacher also has the moves of the first one that the
+    //  partner does not know: up to five.
+    const size_t MOVES = wanted == MoveKind::ELECTRIC ? 3 : 5;
     constexpr double SILENCE = 4 * SECOND;
     m_backend.let_go();
     for (size_t row = 0; row < MOVES && !m_lesson.learnt; row++){
-        m_lesson = Lesson{.on = true, .row = row};
+        m_lesson = Lesson{.on = true, .wanted = wanted, .row = row};
         m_learn_pages = 0;
         m_answers = 0;
         bool answers = false;
@@ -1023,7 +1110,83 @@ StoryResult StoryPlayer::lesson(double degrees){
 }
 
 
-StoryResult StoryPlayer::lift(const Route& next, double degrees, size_t row){
+StoryResult StoryPlayer::shop(double degrees, size_t row, size_t tens){
+    constexpr double SILENCE = 4 * SECOND;
+    m_backend.let_go();
+    bool answers = false;
+    for (size_t c = 0; c < 6 && !answers; c++){
+        m_backend.stick(degrees, Milliseconds(80 + 40 * c), 250ms, Pokemon::StoryPace::RUN);
+        answers = somebody_answers();
+    }
+    if (!answers){
+        tell("nobody sells anything here");
+        in_the_world();
+        return std::nullopt;
+    }
+    //  To buy, sell or neither. The list. How many. Is that OK? And from the list
+    //  back again.
+    bool pays = false;
+    bool leaves = false;
+    bool bought = false;
+    size_t chosen = 0;
+    look();
+    const double talked = m_now;
+    m_busy = m_now;
+    while (m_now - m_busy < SILENCE && m_now - talked < 2 * MINUTE){
+        const StoryLook now = look();
+        switch (now.screen.shows){
+        case StoryShows::TEXT:
+            m_backend.tap(leaves ? BUTTON_B : BUTTON_A, 200ms);
+            break;
+        case StoryShows::CHOICE:
+            m_backend.tap(leaves ? BUTTON_B : BUTTON_A, 800ms);
+            leaves |= pays;
+            break;
+        case StoryShows::SHOP:
+            if (pays){
+                //  It can show for a moment before the question.
+                if (leaves || m_now - m_shown_since > 1.5 * SECOND){
+                    leaves = true;
+                    m_backend.tap(BUTTON_B, 800ms);
+                }
+            }else if (now.screen.cursor && *now.screen.cursor != row){
+                m_backend.flick(*now.screen.cursor < row ? 180 : 0, 250ms);
+            }else if (now.screen.cursor){
+                //  Chosen again and again: there is no money for it.
+                chosen++;
+                pays = leaves = chosen > 3;
+                m_backend.tap(leaves ? BUTTON_B : BUTTON_A, 800ms);
+            }
+            break;
+        case StoryShows::AMOUNT:
+            bought = true;
+            if (!pays){
+                //  More than there is money for cannot be chosen.
+                for (size_t c = 0; c < tens; c++){
+                    m_backend.flick(90, 250ms);
+                }
+                pays = true;
+            }
+            m_backend.tap(BUTTON_A, 800ms);
+            break;
+        default:
+            act(now);
+            break;
+        }
+    }
+    tell(bought ? "bought some" : "goes on without buying anything");
+    in_the_world();
+    return std::nullopt;
+}
+
+
+StoryResult StoryPlayer::lift(const Route& next, double degrees, size_t row, bool from_end){
+    //  Of a longer list, ten rows are on the screen, and it moves below the cursor.
+    //  Only from its end is it known what stands where.
+    constexpr size_t LAST_ROW = 9;
+    if (from_end){
+        row = LAST_ROW - row;
+    }
     look();
     for (size_t c = 0; c < 6; c++){
         if (c % 2 == 0){
@@ -1036,10 +1199,16 @@ StoryResult StoryPlayer::lift(const Route& next, double degrees, size_t row){
         const double started = m_now;
         size_t presses = 0;
         double chosen = -1;
-        while (m_now - (chosen < 0 ? started : chosen) < 4 * SECOND){
+        double listed = started;
+        bool been_at_end = !from_end;
+        while (m_now - (chosen < 0 ? listed : chosen) < 4 * SECOND && m_now - started < MINUTE){
             const StoryLook now = look();
             if (now.screen.shows == StoryShows::LESSON && now.screen.cursor){
-                if (*now.screen.cursor != row){
+                listed = m_now;
+                been_at_end |= *now.screen.cursor == LAST_ROW;
+                if (!been_at_end){
+                    m_backend.flick(180, 250ms);
+                }else if (*now.screen.cursor != row){
                     m_backend.flick(*now.screen.cursor < row ? 180 : 0, 250ms);
                 }else if (presses < 4){
                     presses++;
@@ -1057,6 +1226,130 @@ StoryResult StoryPlayer::lift(const Route& next, double degrees, size_t row){
         }
     }
     return failed("no_lift", "the lift does not ask for a floor");
+}
+
+
+StoryResult StoryPlayer::fly(const StoryMapSquare& town, const Route& next){
+    //  The menu of X, the partner above its icons, "Secret Techniques", the map, a
+    //  town on it, and yes.
+    constexpr size_t SECRET_TECHNIQUES = 1;
+    constexpr size_t SKY_DASH = 1;
+    constexpr double ENOUGH = 3 * MINUTE;
+    //  On light ground the cursor cannot be seen: then it tries a press and an A in
+    //  turn.
+    constexpr double UNSEEN = 1.5 * SECOND;
+
+    m_backend.let_go();
+    look();
+    const double started = m_now;
+    //  The last time that something of it was on the screen, or that X was pressed.
+    double busy = m_now - MINUTE;
+    double patience = 0;
+    double unseen = -1;
+    //  What was done without seeing the cursor: in the menu, and on the two pages of
+    //  the partner. The techniques open on the last one that was used, and the locked
+    //  ones do nothing: there an A comes first, and later the others, down and up.
+    size_t tries_menu = 0;
+    size_t tries_partner = 0;
+    size_t tries_technique = 1;
+    StoryShows shown = StoryShows::OTHER;
+    size_t rows = 0;
+    bool says_yes = false;
+    double there = -1;              //  On the map: since when the cursor is on the town.
+    //  To this row of a menu, and A there.
+    auto choose = [&](const StoryLook& now, size_t& tries, bool on_it, double way){
+        if (!now.screen.cursor){
+            if (unseen < 0){
+                unseen = m_now;
+            }
+            if (m_now - unseen < UNSEEN){
+                return;
+            }
+            on_it = tries % 2 == 1;
+            if (now.screen.rows == 5 && now.screen.shows == StoryShows::PARTNER){
+                way = tries % 16 < 9 ? 180 : 0;
+            }
+            tries++;
+        }
+        unseen = now.screen.cursor ? -1 : m_now;
+        if (on_it){
+            m_backend.tap(BUTTON_A, 800ms);
+        }else{
+            m_backend.flick(way, 300ms);
+        }
+    };
+    while (m_now - started < ENOUGH){
+        const StoryLook now = look();
+        const StoryShows shows = now.screen.shows;
+        if (shows != shown || now.screen.rows != rows){
+            shown = shows;
+            rows = now.screen.rows;
+            unseen = -1;
+        }
+        if (says_yes && (shows == StoryShows::OTHER || shows == StoryShows::BLACK)){
+            return scene(next);
+        }
+        if (shows != StoryShows::OTHER){
+            busy = m_now;
+        }
+        switch (shows){
+        case StoryShows::OTHER:
+            //  The world, or something between two pages.
+            if (m_now - busy > patience){
+                patience = 5 * SECOND;
+                busy = m_now;
+                m_backend.tap(BUTTON_X, 1000ms);
+            }
+            break;
+        case StoryShows::MAIN_MENU:
+            choose(now, tries_menu, now.screen.cursor == StoryScreen::THE_PARTNER, 0);
+            break;
+        case StoryShows::PARTNER:{
+            const bool first = now.screen.rows == 2;
+            const size_t row = first ? SECRET_TECHNIQUES : SKY_DASH;
+            choose(
+                now, first ? tries_partner : tries_technique,
+                now.screen.cursor == row, now.screen.cursor.value_or(0) < row ? 180 : 0
+            );
+            break;
+        }
+        case StoryShows::MAP:
+            if (!now.screen.square){
+                break;
+            }
+            if (*now.screen.square == town){
+                //  The sign for it comes a moment after the cursor.
+                if (there < 0){
+                    there = m_now;
+                }
+                if (now.screen.can_fly){
+                    m_backend.tap(BUTTON_A, 800ms);
+                }else if (m_now - there > 4 * SECOND){
+                    return failed("no_flight", "the map does not offer to fly to this town");
+                }
+                break;
+            }
+            there = -1;
+            if (now.screen.square->column != town.column){
+                m_backend.flick(now.screen.square->column < town.column ? 90 : 270, 250ms);
+            }else{
+                m_backend.flick(now.screen.square->row < town.row ? 180 : 0, 250ms);
+            }
+            break;
+        case StoryShows::FLIGHT:
+            if (now.screen.cursor == size_t(0)){
+                says_yes = true;
+                m_backend.tap(BUTTON_A, 800ms);
+            }else{
+                m_backend.flick(0, 300ms);
+            }
+            break;
+        default:
+            act(now);
+            break;
+        }
+    }
+    return failed("no_flight", "the partner did not fly off within 3 minutes");
 }
 
 
@@ -1225,7 +1518,8 @@ StoryResult StoryPlayer::save(){
             }
             there = *last == SAVE;
             if (!there){
-                m_backend.flick(90, 300ms);
+                //  From the partner down to the icons, and then to the right.
+                m_backend.flick(*last == StoryScreen::THE_PARTNER ? 180 : 90, 300ms);
                 last = std::nullopt;
             }
         }
