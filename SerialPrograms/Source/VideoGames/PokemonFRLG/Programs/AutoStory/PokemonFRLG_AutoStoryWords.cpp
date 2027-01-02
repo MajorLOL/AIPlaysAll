@@ -10,6 +10,7 @@
 #include <mutex>
 #include <set>
 #include <string_view>
+#include "PokemonFRLG_AutoStoryDex.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 
 namespace PokemonAutomation{
@@ -657,6 +658,67 @@ bool story_says_no_hit(const std::string& text){
         story_says(text, "flinched") ||
         story_says(text, "immobilized") ||
         (!spanish && story_says(text, "attack missed"));
+}
+
+namespace{
+//  "FLAREON fainted...", by the letters. A name has 10 of them at most, and
+//  one of each part may be read wrong.
+constexpr size_t LONGEST_NAME = 11;
+std::string fainted_walking(){
+    return story_language() == Language::Spanish ? "sedebilito" : "fainted";
+}
+}
+
+bool story_may_say_fainted_walking(const std::string& text){
+    const std::string end = fainted_walking();
+    const std::string letters = only_letters(story_fold(text));
+    if (letters.size() <= LONGEST_NAME){
+        return true;
+    }
+    for (size_t name = 1; name <= LONGEST_NAME; name++){
+        const std::string rest = letters.substr(name);
+        if (rest.size() <= end.size() && letters_wrong(rest, end.substr(0, rest.size())) <= rest.size() / 4){
+            return true;
+        }
+    }
+    return false;
+}
+
+bool story_says_fainted_walking(const std::string& text, std::string* name){
+    const std::string end = fainted_walking();
+    const std::string letters = only_letters(story_fold(text));
+    if (letters.size() <= end.size() || letters.size() > end.size() + LONGEST_NAME ||
+        letters_wrong(letters.substr(letters.size() - end.size()), end) > 1
+    ){
+        return false;
+    }
+    if (name != nullptr){
+        *name = letters.substr(0, letters.size() - end.size());
+    }
+    return true;
+}
+
+bool story_same_name(const std::string& name, const std::string& slug){
+    const std::string a = only_letters(story_fold(name));
+    const std::string b = only_letters(slug);
+    return a.size() <= b.size() + 1 && letters_wrong(a, b) <= 1;
+}
+
+bool story_front_wore_out(
+    const std::string& name, int member, const std::string& seen,
+    const std::string& training, const std::set<std::string>& became
+){
+    if (!training.empty()){
+        const std::vector<AutoStoryDex::SpeciesInfo>& all = AutoStoryDex::species();
+        const bool known = member >= 0 || std::any_of(all.begin(), all.end(), [&](const AutoStoryDex::SpeciesInfo& info){
+            return story_same_name(name, info.slug);
+        });
+        if (known){
+            return story_same_name(name, training) ||
+                std::any_of(became.begin(), became.end(), [&](const std::string& slug){ return story_same_name(name, slug); });
+        }
+    }
+    return member <= 0 || (!seen.empty() && story_same_name(name, seen));
 }
 
 char story_x_item(const std::string& text){

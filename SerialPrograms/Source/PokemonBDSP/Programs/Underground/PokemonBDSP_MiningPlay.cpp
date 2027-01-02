@@ -128,7 +128,8 @@ std::vector<DugItem> collect_dug_items(VideoStream& stream, ProControllerContext
 
 
 DigResult dig_wall(
-    VideoStream& stream, ProControllerContext& context, MiningGoal goal, int announced_items
+    VideoStream& stream, ProControllerContext& context, MiningGoal goal, int announced_items,
+    const DigForecast& forecast
 ){
     context.wait_for_all_requests();
     {
@@ -162,6 +163,11 @@ DigResult dig_wall(
                 read_mining_gauge(screen) == 0
             );
             tool = read_mining_tool(screen);
+        }
+        if (ret.hits == 0 && forecast.find_items){
+            memory.known_items = forecast.find_items(
+                view.cells, memory.cursor, announced_items == DEFAULT_ANNOUNCED_ITEMS ? 0 : announced_items
+            );
         }
         const MiningAction action = memory.decide(view);
 
@@ -204,7 +210,7 @@ DigResult dig_wall(
 
 
 std::optional<DigResult> dig_from_dialog(
-    VideoStream& stream, ProControllerContext& context, MiningGoal goal
+    VideoStream& stream, ProControllerContext& context, MiningGoal goal, const DigForecast& forecast
 ){
     context.wait_for_all_requests();
     {
@@ -216,7 +222,11 @@ std::optional<DigResult> dig_from_dialog(
         }
     }
 
-    pbf_press_button(context, BUTTON_A, 104ms, 256ms);
+    if (forecast.press){
+        forecast.press();
+    }else{
+        pbf_press_button(context, BUTTON_A, 104ms, 256ms);
+    }
     context.wait_for_all_requests();
     {
         BlackScreenWatcher black = black_watcher(BlackScreenWatcher::FinderType::PRESENT, 80ms);
@@ -241,7 +251,7 @@ std::optional<DigResult> dig_from_dialog(
     clear_dialog(stream, context, BUTTON_A, 6);
     context.wait_for(400ms);
 
-    return dig_wall(stream, context, goal, announced_items);
+    return dig_wall(stream, context, goal, announced_items, forecast);
 }
 
 

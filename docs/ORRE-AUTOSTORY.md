@@ -23,7 +23,7 @@
 
 The program knows what has to be done, but not always the way there. When it does not find it, the log and a message say what the next step is and where that is. Then:
 
-1. **Walk there** with your keyboard or controller on this computer. The program does nothing in the meantime.
+1. **Walk there** with your keyboard (**Play yourself**, under the picture) or controller on this computer. The program does nothing in the meantime.
 2. As soon as the step happens (the door opens, the person talks, the battle begins), the program goes on by itself. That is also so on the map of Orre, in a shop at BUY and SELL, and at the menu of a PC: you only walk there. **Stand still then**, until it says what the next step is.
 3. Does it not go on, or was the step done already? **Open the menu of the game (X) and close it again.** That means "done". The program then opens the menu once itself, to see if you can walk. Only a save counts when it is seen: in XD the program saves after that, in Colosseum it does so at the PC.
 

@@ -1,6 +1,6 @@
 # AIPlaysAll: roadmap
 
-What AIPlaysAll has, what could make the FRLG AutoStory faster, what could be added and what could be modernized. The aim: games on every console that a program can watch and press the buttons of, starting with the Nintendo Switch. What is still open is also on the [issues page](https://github.com/MajorLOL/AIPlaysAll/issues).
+What AIPlaysAll has, what could make the FRLG Auto Story faster, what could be added and what could be modernized. The aim: games on every console that a program can watch and press the buttons of, starting with the Nintendo Switch. What is still open is also on the [issues page](https://github.com/MajorLOL/AIPlaysAll/issues).
 
 The versions follow the milestones in [MILESTONES.md](MILESTONES.md): what has to work for 0.4, 0.5, ... and 1.0.
 
@@ -9,8 +9,8 @@ The roadmap is split into one file per section, so that each part can be read (a
 | Section | What is in it |
 |---|---|
 | [1. What AIPlaysAll has](docs/roadmap/01-what-aiplaysall-has.md) | what is there now: name, interface, programs, consoles, fixes |
-| [2. Can the AutoStory match a speedrunner?](docs/roadmap/02-autostory-vs-speedrunners.md) | how fast the FRLG AutoStory is next to a speedrunner, and what makes it slower |
-| [3. What could be added](docs/roadmap/03-what-could-be-added.md) | the table of ideas and their status (other consoles, AutoStory, shiny signs, ...) |
+| [2. Can the Auto Story match a speedrunner?](docs/roadmap/02-autostory-vs-speedrunners.md) | how fast the FRLG Auto Story is next to a speedrunner, and what makes it slower |
+| [3. What could be added](docs/roadmap/03-what-could-be-added.md) | the table of ideas and their status (other consoles, Auto Story, shiny signs, ...) |
 | [A phone as a console: the plan](docs/roadmap/03b-phone-as-console.md) | the plan for the phone: the Pokémon GO programs, the phone on this computer's USB |
 | [4. What could be modernized or replaced](docs/roadmap/04-modernize-or-replace.md) | what could be modernized: Qt, the interface, the tests |
 | [5. Keeping up with Pokémon Automation](docs/roadmap/05-keeping-up-with-upstream.md) | how Pokémon Automation's changes are taken |

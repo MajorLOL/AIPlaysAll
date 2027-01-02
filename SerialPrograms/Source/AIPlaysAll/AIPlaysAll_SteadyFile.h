@@ -17,14 +17,22 @@
  *  size: filled up with spaces (or zeros). There is no new file, and the file does
  *  not change size.
  *
- *  Who reads it may do so at the very moment that it is written over: that is
- *  what read_steady_json() is for.
+ *  Who reads it may do so at the very moment that it is written over, and then
+ *  gets the beginning of the new text and the end of the old one. That can look
+ *  like a good text: {"number":8,"same":7} of 8, 8 and 7, 7. So a JSON text is
+ *  written with a check in front, a sum over all that follows:
+ *
+ *      {"check":"1a2b3c4d","number":8,"same":8}
+ *
+ *  and read_steady_json() reads again until the sum is right. (A build from
+ *  before this reads the same file, and sees one more value in it.)
  *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_SteadyFile_H
 #define PokemonAutomation_AIPlaysAll_SteadyFile_H
 
+#include <chrono>
 #include <QByteArray>
 #include <QFile>
 #include <QJsonObject>
@@ -46,6 +54,9 @@ public:
     //  there. False: it could not be written.
     bool write(const QString& path, const QByteArray& content);
 
+    //  The same for a JSON object, with the check that read_steady_json() needs.
+    bool write_json(const QString& path, const QJsonObject& object);
+
     //  Lets go of the file: Windows does not delete a file that is open.
     void close();
 
@@ -55,9 +66,15 @@ private:
     qint64 m_size = 0;
 };
 
-//  The JSON object in such a file (or in any other); "found": there is one.
-//  A text that is not whole was read while it was written: it is read again.
-QJsonObject read_steady_json(const QString& path, bool* found = nullptr);
+//  The JSON object in such a file (or in any other), without the check; "found":
+//  there is one.
+//  A text that is not whole was read while it was written: it is read again, for
+//  at most "wait". Writing takes less than a millisecond, but on a busy computer
+//  the one who writes can be stopped in the middle of it.
+QJsonObject read_steady_json(
+    const QString& path, bool* found = nullptr,
+    std::chrono::milliseconds wait = std::chrono::milliseconds(100)
+);
 
 int steady_file_tests(QStringList& report);
 

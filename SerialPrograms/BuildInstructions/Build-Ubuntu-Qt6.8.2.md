@@ -39,17 +39,13 @@ SDL support is disabled by default. Enable it with `-DPA_SDL=ON` when configurin
 ## Setup:
 
 1. Clone this repo.
-2. Clone the [Packages Repo](https://github.com/PokemonAutomation/Packages).
-3. In the `Packages` repo, copy the `SerialPrograms/Resources` folder into the root of the `Arduino-Source` repo.
-
-![](Images/Directory.png)
-
-4. Open Qt Creator.
-5. Click on `File` -> `Open File or Project`.
-6. Navigate to `SerialPrograms` and select `CMakeLists.txt`.
-7. Enable parallel build: Build & Run -> Build Steps -> Build -> Details -> CMake arguments: `-j16` (the # of cores you have)
-8. At the bottom left corner, click on the little monitor and select `Release with Debug Information`.
-9. Still in the bottom left corner, click the upper green arrow to compile and launch the program.
+2. The resources come by themselves: CMake clones the [Packages Repo](https://github.com/PokemonAutomation/Packages) into the folder `Packages` of this repo when it configures and that folder is not there yet.
+3. Open Qt Creator.
+4. Click on `File` -> `Open File or Project`.
+5. Navigate to `SerialPrograms` and select `CMakeLists.txt`.
+6. Enable parallel build: Build & Run -> Build Steps -> Build -> Details -> CMake arguments: `-j16` (the # of cores you have)
+7. At the bottom left corner, click on the little monitor and select `Release with Debug Information`.
+8. Still in the bottom left corner, click the upper green arrow to compile and launch the program.
 
 <hr>
 

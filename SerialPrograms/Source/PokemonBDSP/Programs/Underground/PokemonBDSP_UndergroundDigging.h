@@ -16,8 +16,11 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "PokemonBDSP/Options/PokemonBDSP_ShortcutDirection.h"
+#include "PokemonBDSP/Rng/PokemonBDSP_RngDatabases.h"
+#include "PokemonBDSP/Rng/PokemonBDSP_RngDisplays.h"
 #include "PokemonBDSP_MiningPlay.h"
 #include "PokemonBDSP_UndergroundRoute.h"
+#include "PokemonBDSP_WallPredictor.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -35,6 +38,13 @@ public:
 
 class UndergroundDigging : public SingleSwitchProgramInstance{
 public:
+    //  Where to work out in advance what is in the walls.
+    enum class WorkOut{
+        Nowhere,
+        InTunnel,
+        ThisWall,
+    };
+
     using Descriptor = UndergroundDigging_Descriptor;
     UndergroundDigging();
 
@@ -46,6 +56,18 @@ private:
     void start(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     //  New dig spots, past all of them, and to a doorway: that one is returned.
     RingTile run_cycle(SingleSwitchProgramEnvironment& env, ProControllerContext& context, const RingTile& door);
+    //  Only the wall in front of the player.
+    void dig_this_wall(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+
+    //  To work out the wall of the question on the screen. If that fails: with "or_stop", close the
+    //  question and throw. Without, dig in any wall.
+    DigForecast forecast_dig(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context, WallTurn turn, bool or_stop
+    );
+    void press_for_forecast(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context, WallTurn turn, bool or_stop
+    );
+
     void count_dig(SingleSwitchProgramEnvironment& env, const DigResult& result);
     void save(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
@@ -54,6 +76,8 @@ private:
 
     SimpleIntegerOption<uint32_t> CYCLES;
     EnumDropdownOption<MiningGoal> DIG_FOR;
+    EnumDropdownOption<WorkOut> WORK_OUT;
+    EnumDropdownOption<BdspGameVersion> GAME;
     SimpleIntegerOption<uint32_t> SLATES;
     SimpleIntegerOption<uint32_t> SAVE_EVERY;
     ShortcutDirectionOption EXPLORER_KIT;
@@ -62,6 +86,13 @@ private:
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;
+
+    BlinkCollectionDisplay BLINKS;
+
+    //  Kept after Stop: the next start then needs fewer blinks.
+    WallPredictor m_predictor;
+    size_t m_unsolved_in_a_row = 0;     //  Tries to work out the state from nothing.
+    size_t m_lost_in_a_row = 0;         //  Tries to find a known state again.
 };
 
 

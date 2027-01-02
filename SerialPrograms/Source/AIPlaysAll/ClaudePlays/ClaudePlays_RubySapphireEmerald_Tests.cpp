@@ -190,13 +190,12 @@ DrawnRSE bag(bool emerald){
     ret.rect(108, 4, 128, 12, emerald ? combine_rgb(255, 230, 139) : combine_rgb(255, 197, 90));
     ret.rect(108, 16, 128, 130, emerald ? combine_rgb(255, 255, 205) : combine_rgb(255, 230, 172));
     for (size_t c = 0; c < 5; c++){
-        ret.text(120, 17 + 16 * c, "POKE BALL", LETTER, LETTER_SHADOW);
+        ret.text(emerald ? 120 : 112, 17 + 16 * c, "POKE BALL", LETTER, LETTER_SHADOW);
     }
     if (emerald){
         ret.rect(113, 20, 4, 9, LETTER);
     }else{
-        ret.rect(112, 16, 2, 16, combine_rgb(238, 98, 82));
-        ret.rect(112, 16, 120, 1, combine_rgb(238, 98, 82));
+        ret.cursor(false, 112, 16, 120);
     }
     return ret;
 }

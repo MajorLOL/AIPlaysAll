@@ -36,7 +36,7 @@ public:
     WallLock(
         VideoStream& stream, ProControllerContext& context,
         const RingStop& stop, const RunTiming& timing,
-        const std::function<bool()>& on_dialog,
+        const std::function<bool(MapDirection facing)>& on_dialog,
         const std::function<void()>& on_battle
     )
         : m_stream(stream)
@@ -140,7 +140,7 @@ private:
         if (wait_until(m_stream, m_context, 600ms, {dialog}) < 0){
             return false;
         }
-        return m_on_dialog();
+        return m_on_dialog(m_wall);
     }
 
 private:
@@ -148,7 +148,7 @@ private:
     ProControllerContext& m_context;
     const RingStop& m_stop;
     const RunTiming& m_timing;
-    const std::function<bool()>& m_on_dialog;
+    const std::function<bool(MapDirection facing)>& m_on_dialog;
     const std::function<void()>& m_on_battle;
 
     const MapDirection m_along;
@@ -163,7 +163,7 @@ private:
 bool dig_at_stop(
     VideoStream& stream, ProControllerContext& context,
     const RingStop& stop, const RunTiming& timing,
-    const std::function<bool()>& on_dialog,
+    const std::function<bool(MapDirection facing)>& on_dialog,
     const std::function<void()>& on_battle
 ){
     WallLock lock(stream, context, stop, timing, on_dialog, on_battle);

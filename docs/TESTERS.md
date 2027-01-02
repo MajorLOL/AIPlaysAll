@@ -1,6 +1,6 @@
 # AIPlaysAll: testers
 
-The people who ran AIPlaysAll on their own consoles and told us what went wrong. The program shows this list in **About** (the button "About" in the settings), and every new name here gets a point `Thanks: ...` in the "What's new" of the next build.
+The people who ran AIPlaysAll on their own consoles and told us what went wrong. The program shows this list in About (**Settings**, *About AIPlaysAll*), and every new name here gets a point `Thanks: ...` in the "What's new" of the next build.
 
 Only the name a tester uses in public (a GitHub or Discord name), and only with their consent. Nothing else about them goes here: no real names, no places, no hardware serials.
 

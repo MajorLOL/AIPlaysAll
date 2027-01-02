@@ -64,6 +64,8 @@ public:
         bool starts_on_back = false;
         //  The teacher has nothing to teach.
         bool no_lesson = false;
+        //  The first battles against Lt. Surge are lost.
+        size_t loses = 0;
     };
     MadeUpLetsGo(CancellableScope& scope, Settings settings);
 
@@ -71,8 +73,8 @@ public:
     void start_new_game();
     //  At the start of a checkpoint ("01.04"), as if the story was played up to there.
     void start_at(const std::string& checkpoint_id);
-    //  At the first step of this type in the checkpoint.
-    void start_at_step(const std::string& checkpoint_id, StepType type);
+    //  At the first step of this type in the checkpoint, or the one after "skip" others.
+    void start_at_step(const std::string& checkpoint_id, StepType type, size_t skip = 0);
     //  Back to the last save. False: there is none.
     bool load_save();
 
@@ -169,6 +171,8 @@ private:
     void ask_teacher();
     //  In a Pokemon Center: m_at is seen from its door.
     bool inside() const;
+    //  The whole party fainted: into a Pokemon Center, far from the story.
+    void lose();
     void check_place();
     void button(Button button);
     void flick(double degrees);
@@ -236,6 +240,8 @@ private:
     } m_fight;
     std::string m_wild;
     bool m_learnt_asked = false;
+    bool m_lost = false;
+    size_t m_times_lost = 0;
 
     size_t m_saves = 0;
     std::optional<std::pair<size_t, GroundPoint>> m_save;
