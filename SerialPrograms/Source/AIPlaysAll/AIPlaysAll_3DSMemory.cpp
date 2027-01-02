@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <thread>
 #include <QElapsedTimer>
 #include <QHostAddress>
@@ -136,9 +137,63 @@ bool Debugger::connected() const{
     return m_socket->socket.state() == QAbstractSocket::ConnectedState;
 }
 
+std::string no_way_in_text(const std::string& host, const std::string& reasons, bool anybody){
+    if (!anybody){
+        //  (Luma3DS keeps the Wi-Fi on, and the 3DS awake, only while one of the two is on:
+        //  miniSocLockState() in minisoc.c and the sleep query in main.c of its Rosalina.)
+        return
+            "Nothing answers at " + host + " for the debugger of Luma3DS (" + reasons + "). Open the game on the 3DS first, and then the "
+            "Rosalina menu: L, DOWN and SELECT. Turn on \"Start InputRedirection\" under Miscellaneous options and \"Enable debugger\" under "
+            "Debugger options: Luma3DS keeps the Wi-Fi on while they are on. The address of the 3DS is then at the top right of that menu. "
+            "Is it the same as in the setup?";
+    }
+    return
+        "The debugger of Luma3DS does not let the program in at " + host + " (" + reasons + "). Turn it on in the Rosalina menu of the 3DS: "
+        "L, DOWN and SELECT, then Debugger options, \"Enable debugger\". Is it on already? Then choose \"Disable debugger\" and "
+        "\"Enable debugger\" again. It is off after a restart, and an older 3DS or 2DS restarts when a big game opens or closes.";
+}
+
+namespace{
+
+//  Held by who connects to the debugger.
+std::mutex& connecting(){
+    static std::mutex lock;
+    return lock;
+}
+std::atomic<int64_t>& memory_read_at(){
+    static std::atomic<int64_t> at{-1};
+    return at;
+}
+
+}
+
+bool debugger_is_on(const QString& host, int msec, int first_port){
+    std::unique_lock<std::mutex> lg(connecting(), std::try_to_lock);
+    if (!lg.owns_lock()){
+        return false;
+    }
+    QTcpSocket socket;
+    socket.connectToHost(host, (quint16)first_port);
+    if (!socket.waitForConnected(msec)){
+        return false;
+    }
+    socket.disconnectFromHost();
+    if (socket.state() != QAbstractSocket::UnconnectedState){
+        (void)socket.waitForDisconnected(msec);
+    }
+    return true;
+}
+
+int64_t since_memory_read_ms(){
+    const int64_t at = memory_read_at();
+    return at < 0 ? -1 : (int64_t)steady_ms() - at;
+}
+
 bool Debugger::connect(CancellableScope& scope){
+    std::lock_guard<std::mutex> lg(connecting());
     //  What each of the ports said.
     std::string reasons;
+    bool anybody = false;
     QString why;
     for (int port = m_first_port; port < m_first_port + DEBUGGER_PORTS; port++){
         scope.throw_if_cancelled();
@@ -154,8 +209,10 @@ bool Debugger::connect(CancellableScope& scope){
         socket.connectToHost(m_host, (quint16)port);
         if (!socket.waitForConnected(3000)){
             why = socket.errorString();
+            anybody = anybody || socket.error() == QAbstractSocket::ConnectionRefusedError;
             continue;
         }
+        anybody = true;
         socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
         //  "!": it may get into a process that runs already.
         QByteArray answer;
@@ -189,12 +246,8 @@ bool Debugger::connect(CancellableScope& scope){
         m_error.clear();
         return true;
     }
-    fail(
-        "The debugger of Luma3DS does not let the program in at " + m_host.toStdString() + " (" + reasons + "port " +
-        std::to_string(m_first_port + DEBUGGER_PORTS - 1) + ": " + why.toStdString() + "). Turn it on in the Rosalina menu of the 3DS: "
-        "L, DOWN and SELECT, then Debugger options, \"Enable debugger\". Is it on already? Then choose \"Disable debugger\" and "
-        "\"Enable debugger\" again. It is off after a restart, and an older 3DS or 2DS restarts when a big game opens or closes."
-    );
+    reasons += "port " + std::to_string(m_first_port + DEBUGGER_PORTS - 1) + ": " + why.toStdString();
+    fail(no_way_in_text(m_host.toStdString(), reasons, anybody));
     m_socket->socket.abort();
     return false;
 }
@@ -438,6 +491,7 @@ bool Debugger::read_once(
         return false;
     }
     bytes.assign(raw.begin(), raw.end());
+    memory_read_at() = (int64_t)steady_ms();
     return true;
 }
 
@@ -674,6 +728,8 @@ public:
         check(take_debugger_packet(received, text) && text == "a#b", "an escaped character");
         check(take_debugger_packet(received, text) && text == "c" && !take_debugger_packet(received, text), "the next packet");
         check(processes_of("").empty(), "no processes");
+        check(no_way_in_text("10.0.0.9", "port 4000: no", false).starts_with("Nothing answers at 10.0.0.9 for the debugger of Luma3DS (port 4000: no)."), "nothing there");
+        check(no_way_in_text("10.0.0.9", "port 4000: no", true).starts_with("The debugger of Luma3DS does not let the program in at 10.0.0.9 (port 4000: no)."), "the debugger is off");
 
         for (const bool running : {true, false}){
             const std::string which = running ? " (reads while it runs)" : " (holds it)";
@@ -697,6 +753,7 @@ public:
                 check(debugger.holds_the_game() == !running && (luma.held == 0) == running, "whether it holds the game" + which);
                 check(!debugger.read(scope, 0x10, 4, bytes, first) && debugger.attached(), "a place that cannot be read" + which);
                 check(debugger.read(scope, 0x33000000, 4, bytes, first), "goes on after that" + which);
+                check(since_memory_read_ms() >= 0 && since_memory_read_ms() < 5000, "a moment ago" + which);
 
                 luma.reset_the_game(false);
                 std::this_thread::sleep_for(std::chrono::milliseconds(60));

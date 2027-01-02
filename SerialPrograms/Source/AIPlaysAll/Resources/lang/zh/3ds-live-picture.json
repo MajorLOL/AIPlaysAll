@@ -1,0 +1,12 @@
+{
+ "@what": "AIPlaysAll：程序页面上的 3DS 画面（没有程序运行时也显示），此语言的翻译。",
+ "The address of the 3DS is not known yet. Fill it in in the setup.": "还不知道 3DS 的地址。请在设置向导中填写。",
+ "The picture is stopped. Click on \"Show the picture\".": "画面已停止。请点击“显示画面”。",
+ "The picture comes by itself once the game is open and \"Enable debugger\" is on in the Rosalina menu.": "打开游戏并在 Rosalina 菜单中开启“Enable debugger”后，画面会自动出现。",
+ "Looking for the picture of the 3DS...": "正在寻找 3DS 的画面...",
+ "No picture came. Does ChirunoMod or NTR-HR run on the 3DS, and is the Rosalina menu closed?": "没有收到画面。3DS 上是否正在运行 ChirunoMod 或 NTR-HR？Rosalina 菜单是否已关闭？",
+ "Picture over Wi-Fi": "Wi-Fi 画面",
+ "Show the picture": "显示画面",
+ "Stop the picture": "停止画面",
+ "<b>Nintendo 3DS, always show its picture:</b><br>On the page of its games, also when no program plays.": "<b>Nintendo 3DS，始终显示画面：</b><br>在它的游戏页面上，没有程序运行时也显示。"
+}

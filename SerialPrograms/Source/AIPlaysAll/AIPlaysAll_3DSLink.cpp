@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <map>
+#include <mutex>
 #include <thread>
 #include <vector>
 #include <QByteArray>
@@ -31,9 +33,11 @@
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "AIPlaysAll_BoardFirmware.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_WindowPicture.h"
 #include "AIPlaysAll_WindowVideo.h"
 #include "AIPlaysAll_3DSChiruno.h"
+#include "AIPlaysAll_3DSLive.h"
 #include "AIPlaysAll_3DSLink.h"
 
 namespace PokemonAutomation{
@@ -231,10 +235,11 @@ void Pad::release(){
 
 namespace{
 
-//  The stream of the program that runs (page_picture()), and what the page had
-//  of it.
+//  The streams that were started (page_picture()), and what the page had of each.
+//  The last one is the one that it shows: that of the program that runs.
 struct Shown{
     const Stream* stream = nullptr;
+    bool behind = false;
     uint64_t count = 0;
     uint64_t counted_from = 0;
     int64_t counted_from_ms = 0;
@@ -244,8 +249,8 @@ std::mutex& shown_lock(){
     static std::mutex lock;
     return lock;
 }
-Shown& shown(){
-    static Shown shown;
+std::vector<Shown>& shown(){
+    static std::vector<Shown> shown;
     return shown;
 }
 
@@ -281,19 +286,44 @@ QString Stream::error() const{
     std::lock_guard<std::mutex> lg(m_lock);
     return m_error;
 }
-void Stream::begin(){
+void Stream::begin(bool behind){
     {
         std::lock_guard<std::mutex> lg(m_lock);
         m_started_ms = clock_ms();
     }
     std::lock_guard<std::mutex> lg(shown_lock());
-    shown() = Shown{this, 0, 0, clock_ms(), 0};
+    std::vector<Shown>& all = shown();
+    //  (One program plays at a time: a new one takes the place of the one before.)
+    std::erase_if(all, [&](const Shown& one){ return one.stream == this || (!behind && !one.behind); });
+    all.insert(behind ? all.begin() : all.end(), Shown{this, behind, 0, 0, clock_ms(), 0});
 }
 Stream::~Stream(){
     std::lock_guard<std::mutex> lg(shown_lock());
-    if (shown().stream == this){
-        shown() = Shown();
+    std::erase_if(shown(), [&](const Shown& one){ return one.stream == this; });
+}
+
+namespace{
+
+//  Which one is shown: that of the program, or the one of the page as long as the
+//  program's own has not come. nullptr: there is none.
+Shown* shown_now(){
+    std::vector<Shown>& all = shown();
+    if (all.empty()){
+        return nullptr;
     }
+    Shown& last = all.back();
+    if (!last.behind && all.front().behind && last.stream->latest().count == 0 && all.front().stream->latest().count > 0){
+        return &all.front();
+    }
+    return &last;
+}
+
+}
+
+Pictures pictures_now(){
+    std::lock_guard<std::mutex> lg(shown_lock());
+    const Shown* const shows = shown_now();
+    return shows == nullptr ? Pictures() : shows->stream->latest();
 }
 
 QImage page_picture(double& fps, int width, QSize& full){
@@ -302,10 +332,11 @@ QImage page_picture(double& fps, int width, QSize& full){
     Pictures now;
     {
         std::lock_guard<std::mutex> lg(shown_lock());
-        Shown& shows = shown();
-        if (shows.stream == nullptr){
+        Shown* const found = shown_now();
+        if (found == nullptr){
             return QImage();
         }
+        Shown& shows = *found;
         now = shows.stream->latest();
         if (now.count == 0){
             fps = -1;
@@ -483,64 +514,143 @@ bool read_chiruno(
 }
 
 
-//  The stream over Wi-Fi: of ChirunoMod or NTR-HR, whichever runs on the
-//  3DS, on a thread of its own. What it finds first is used, and after a while
-//  without pictures it looks again.
-class WifiStream : public Stream{
+//  Who gets the pictures of a WifiSource.
+class WifiListener{
 public:
-    WifiStream(QString host, int quality, bool top_first)
-        : m_host(std::move(host))
-        , m_quality(quality)
-        , m_top_first(top_first)
-    {}
-    ~WifiStream(){
-        WifiStream::stop();
+    virtual ~WifiListener() = default;
+    virtual void on_picture(bool top, const QImage& picture, int64_t since_ms) = 0;
+    virtual void on_error(const QString& error) = 0;
+    //  A program, not the page (make_live_stream()).
+    virtual bool is_program() const = 0;
+};
+
+//  The connection over Wi-Fi with the program for the picture on one 3DS: of
+//  ChirunoMod or NTR-HR, whichever runs there, on a thread of its own. What it
+//  finds first is used, and after a while without pictures it looks again. There
+//  is one for each 3DS, for everybody who looks at it: it begins with the first
+//  and ends with the last.
+class WifiSource{
+public:
+    enum class Source{ NONE, NTR, CHIRUNOMOD };
+
+    //  The one of this 3DS. nullptr: nobody looks at it.
+    static std::shared_ptr<WifiSource> running(const QString& host){
+        std::lock_guard<std::mutex> lg(all_lock());
+        const auto found = all().find(host);
+        return found == all().end() ? nullptr : found->second.source.lock();
+    }
+    static std::shared_ptr<WifiSource> of(const QString& host){
+        std::lock_guard<std::mutex> lg(all_lock());
+        Entry& entry = all()[host];
+        std::shared_ptr<WifiSource> source = entry.source.lock();
+        if (!source){
+            if (!entry.line){
+                entry.line = std::make_shared<std::timed_mutex>();
+            }
+            source = std::make_shared<WifiSource>(host, entry.line);
+            entry.source = source;
+        }
+        return source;
     }
 
-    virtual void start() override{
-        m_stop = false;
-        begin();
-        m_thread = std::thread([this]{ run(); });
-    }
-    virtual void stop() override{
+    WifiSource(QString host, std::shared_ptr<std::timed_mutex> line)
+        : m_host(std::move(host))
+        , m_line(std::move(line))
+    {}
+    ~WifiSource(){
         m_stop = true;
         if (m_thread.joinable()){
             m_thread.join();
         }
     }
-    virtual void rest(int msec) override{
-        if (m_source != Source::CHIRUNOMOD){
+    WifiSource(const WifiSource&) = delete;
+    void operator=(const WifiSource&) = delete;
+
+    //  "quality" 0: whatever it has.
+    void join(WifiListener& listener, int quality, bool top_first){
+        if (quality > 0){
+            const bool other = m_quality.exchange(quality) != quality;
+            if ((m_top_first.exchange(top_first) != top_first) || other){
+                m_ask_again = true;
+            }
+        }
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_listeners.push_back(&listener);
+        if (!m_thread.joinable()){
+            m_thread = PoolThread([this]{ run(); });
+        }
+    }
+    void leave(WifiListener& listener){
+        std::lock_guard<std::mutex> lg(m_lock);
+        std::erase(m_listeners, &listener);
+    }
+    ProgramPicture program_picture() const{
+        std::lock_guard<std::mutex> lg(m_lock);
+        const bool any = std::any_of(m_listeners.begin(), m_listeners.end(), [](const WifiListener* one){ return one->is_program(); });
+        return !any ? ProgramPicture::NONE : m_came ? ProgramPicture::COMES : ProgramPicture::LOOKS;
+    }
+
+    Source source() const{
+        return m_source;
+    }
+    void rest(int msec){
+        if (m_source == Source::NTR){
             return;
         }
-        m_rest_until = clock_ms() + msec;
+        rest_until() = clock_ms() + msec;
         for (int c = 0; c < 300 && m_chiruno_open; c++){
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
     }
-
-    virtual std::string advice() const override{
-        const std::string freeze =
-            " (A 3DS freezes when its Wi-Fi drops while InputRedirection is on: hold POWER to turn it off.)";
-        if (m_source == Source::CHIRUNOMOD){
-            return
-                "Is the 3DS awake and on the Wi-Fi, and does ChirunoMod still run on it? A 3DS or 2DS that is not a New one "
-                "also restarts when a big game opens or closes: then start ChirunoMod and turn on InputRedirection again." + freeze;
+    //  For all of them, also when nobody looks at the moment.
+    static void rest_all(int msec){
+        std::vector<std::shared_ptr<WifiSource>> running;
+        {
+            std::lock_guard<std::mutex> lg(all_lock());
+            for (const auto& entry : all()){
+                if (std::shared_ptr<WifiSource> source = entry.second.source.lock()){
+                    running.push_back(std::move(source));
+                }
+            }
         }
-        return "Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi?" + freeze;
-    }
-    virtual std::string first_advice() const override{
-        if (m_source == Source::NTR){
-            return
-                "NTR-HR answers, but its pictures do not arrive: does the firewall of this computer let UDP port 8001 in, and is no "
-                "other 3DS viewer open?";
+        if (running.empty()){
+            rest_until() = clock_ms() + msec;
         }
-        return
-            "Does a program for the picture run on the 3DS (ChirunoMod on a 3DS or 2DS that is not a New one, NTR-HR on a New 3DS "
-            "or New 2DS), is the 3DS awake and on the same network, and is the address right?";
+        for (const std::shared_ptr<WifiSource>& source : running){
+            source->rest(msec);
+        }
     }
 
 private:
-    enum class Source{ NONE, NTR, CHIRUNOMOD };
+    struct Entry{
+        std::weak_ptr<WifiSource> source;
+        //  Held while one of them is connected: the next one of the same 3DS
+        //  begins when the connection of the one before is over.
+        std::shared_ptr<std::timed_mutex> line;
+    };
+    static std::mutex& all_lock(){
+        static std::mutex lock;
+        return lock;
+    }
+    static std::map<QString, Entry>& all(){
+        static std::map<QString, Entry> all;
+        return all;
+    }
+
+    void publish(bool top, const QImage& picture, int64_t since_ms){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_came = true;
+        for (WifiListener* listener : m_listeners){
+            listener->on_picture(top, picture, since_ms);
+        }
+    }
+    void set_error(const QString& error){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_came = false;
+        for (WifiListener* listener : m_listeners){
+            listener->on_error(error);
+        }
+    }
 
     void pause(int64_t msec) const{
         const int64_t end = clock_ms() + msec;
@@ -548,11 +658,22 @@ private:
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
     }
-    bool resting() const{
-        return clock_ms() < m_rest_until;
+    //  (Of this whole program: who starts to look during a reset waits too.)
+    static std::atomic<int64_t>& rest_until(){
+        static std::atomic<int64_t> until{0};
+        return until;
+    }
+    static bool resting(){
+        return clock_ms() < rest_until();
     }
 
     void run(){
+        std::unique_lock<std::timed_mutex> line(*m_line, std::defer_lock);
+        while (!line.try_lock_for(std::chrono::milliseconds(50))){
+            if (m_stop){
+                return;
+            }
+        }
         while (!m_stop){
             if (resting()){
                 pause(20);
@@ -588,15 +709,18 @@ private:
     //  ChirunoMod, until the connection ends.
     void run_chiruno(QTcpSocket& socket){
         m_chiruno_open = true;
+        //  (It takes the quality at the start of a connection only: another one for a
+        //  program that wants it otherwise.)
+        const int quality = m_quality;
+        const auto done = [&]{ return m_stop || resting() || m_quality != quality; };
         const bool came = read_chiruno(
-            socket, m_quality,
-            [this]{ return m_stop || resting(); },
+            socket, quality, done,
             [this](bool top, const QImage& picture, int64_t since_ms){
                 m_source = Source::CHIRUNOMOD;
                 publish(top, picture, since_ms);
             }
         );
-        if (!m_stop && !resting()){
+        if (!done()){
             set_error(
                 came
                     ? "the connection with ChirunoMod on the 3DS ended"
@@ -612,6 +736,7 @@ private:
     //  open, for the heartbeat.
     bool open_control(QTcpSocket& control, int msec){
         control.abort();
+        m_ask_again = false;
         control.connectToHost(m_host, (quint16)NTR_PORT);
         if (!control.waitForConnected(msec)){
             return false;
@@ -649,7 +774,7 @@ private:
                     if (size > 0 && assembler.add(buffer.data(), (size_t)size, top, jpeg)){
                         const QImage raw = QImage::fromData(jpeg, "JPEG");
                         if (!raw.isNull()){
-                            publish(top, upright(raw));
+                            publish(top, upright(raw), clock_ms());
                             (void)since_picture.restart();
                             tries = 0;
                         }
@@ -658,7 +783,8 @@ private:
             }
             //  When nothing comes, connect again (some versions of NTR start
             //  only then, and one that was started again has to be asked).
-            if (ask_stream_again(since_picture.elapsed(), since_try.elapsed(), tries)){
+            //  (And for a program that wants them otherwise than the page did.)
+            if (m_ask_again.exchange(false) || ask_stream_again(since_picture.elapsed(), since_try.elapsed(), tries)){
                 tries++;
                 if (!open_control(control, 2000)){
                     set_error("NTR does not answer at " + m_host + ":" + QString::number(NTR_PORT) + " (" + control.errorString() + ")");
@@ -678,19 +804,125 @@ private:
     }
 
     const QString m_host;
-    const int m_quality;
-    const bool m_top_first;
+    const std::shared_ptr<std::timed_mutex> m_line;
+    mutable std::mutex m_lock;
+    std::vector<WifiListener*> m_listeners;
+    bool m_came = false;
+    std::atomic<int> m_quality{75};
+    std::atomic<bool> m_top_first{true};
+    std::atomic<bool> m_ask_again{false};
     std::atomic<Source> m_source{Source::NONE};
     //  (ChirunoMod)
     std::atomic<bool> m_chiruno_open{false};
-    std::atomic<int64_t> m_rest_until{0};
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
+};
+
+
+//  The stream over Wi-Fi for one who looks at it.
+class WifiStream : public Stream, private WifiListener{
+public:
+    //  "quality" 0: for the page (make_live_stream()).
+    WifiStream(QString host, int quality, bool top_first)
+        : m_host(std::move(host))
+        , m_quality(quality)
+        , m_top_first(top_first)
+    {}
+    ~WifiStream(){
+        WifiStream::stop();
+    }
+
+    virtual void start() override{
+        stop();
+        begin(m_quality <= 0);
+        m_source = WifiSource::of(m_host);
+        m_source->join(*this, m_quality, m_top_first);
+    }
+    virtual void stop() override{
+        if (m_source){
+            m_source->leave(*this);
+            m_source.reset();
+        }
+    }
+    virtual void rest(int msec) override{
+        if (m_source){
+            m_source->rest(msec);
+        }
+    }
+
+    virtual std::string advice() const override{
+        const std::string freeze =
+            " (A 3DS freezes when its Wi-Fi drops while InputRedirection is on: hold POWER to turn it off.)";
+        if (source() == WifiSource::Source::CHIRUNOMOD){
+            return
+                "Is the 3DS awake and on the Wi-Fi, and does ChirunoMod still run on it? A 3DS or 2DS that is not a New one "
+                "also restarts when a big game opens or closes: then start ChirunoMod and turn on InputRedirection again." + freeze;
+        }
+        return "Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi?" + freeze;
+    }
+    virtual std::string first_advice() const override{
+        if (source() == WifiSource::Source::NTR){
+            return
+                "NTR-HR answers, but its pictures do not arrive: does the firewall of this computer let UDP port 8001 in, and is no "
+                "other 3DS viewer open?";
+        }
+        return
+            "Does a program for the picture run on the 3DS (ChirunoMod on a 3DS or 2DS that is not a New one, NTR-HR on a New 3DS "
+            "or New 2DS), is the 3DS awake and on the same network, and is the address right?";
+    }
+
+private:
+    WifiSource::Source source() const{
+        return m_source ? m_source->source() : WifiSource::Source::NONE;
+    }
+    virtual void on_picture(bool top, const QImage& picture, int64_t since_ms) override{
+        publish(top, picture, since_ms);
+    }
+    virtual void on_error(const QString& error) override{
+        set_error(error);
+    }
+    virtual bool is_program() const override{
+        return m_quality > 0;
+    }
+
+    const QString m_host;
+    const int m_quality;
+    const bool m_top_first;
+    std::shared_ptr<WifiSource> m_source;
 };
 
 }
 
+ProgramPicture program_picture_now(const QString& host){
+    {
+        std::lock_guard<std::mutex> lg(shown_lock());
+        if (shown().empty() || shown().back().behind){
+            return ProgramPicture::NONE;
+        }
+    }
+    const std::shared_ptr<WifiSource> source = WifiSource::running(host);
+    const ProgramPicture ret = source ? source->program_picture() : ProgramPicture::NONE;
+    return ret == ProgramPicture::NONE ? ProgramPicture::OTHER_WAY : ret;
+}
+
+void rest_wifi_picture(int msec){
+    WifiSource::rest_all(msec);
+}
+
 ChirunoTest test_chiruno(const QString& host, int connect_ms, int picture_ms){
+    //  The page shows its picture already: one connection is all it takes.
+    if (WifiSource::running(host)){
+        WifiStream stream(host, 0, true);
+        stream.start();
+        for (int ms = 0; ms < connect_ms + picture_ms; ms += 50){
+            if (!stream.latest().bottom.isNull()){
+                return ChirunoTest::PICTURES;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        return stream.latest().top.isNull() && stream.error().contains("nothing for the picture answers")
+            ? ChirunoTest::NO_ANSWER : ChirunoTest::NO_PICTURE;
+    }
     QTcpSocket socket;
     socket.connectToHost(host, (quint16)CHIRUNO_PORT);
     if (!socket.waitForConnected(connect_ms)){
@@ -796,7 +1028,7 @@ public:
     virtual void start() override{
         m_stop = false;
         begin();
-        m_thread = std::thread([this]{ run(); });
+        m_thread = PoolThread([this]{ run(); });
     }
     virtual void stop() override{
         m_stop = true;
@@ -897,7 +1129,7 @@ private:
     const WindowLayout m_layout;
     std::shared_ptr<Shared> m_shared;
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 }   //  namespace
@@ -913,7 +1145,10 @@ std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, cons
     return std::make_unique<BoardPad>(logger, board, find_typed_port(logger, port));
 }
 std::unique_ptr<Stream> make_wifi_stream(QString host, int quality, bool top_first){
-    return std::make_unique<WifiStream>(std::move(host), quality, top_first);
+    return std::make_unique<WifiStream>(std::move(host), std::max(quality, 1), top_first);
+}
+std::unique_ptr<Stream> make_live_stream(QString host){
+    return std::make_unique<WifiStream>(std::move(host), 0, true);
 }
 std::unique_ptr<Stream> make_window_stream(std::string title, WindowLayout layout){
     return std::make_unique<WindowStream>(std::move(title), layout);
@@ -1199,6 +1434,16 @@ public:
                 check(false, e.message());
             }
 
+            //  The page looks at the same picture, over the same connection.
+            std::unique_ptr<Stream> live = make_live_stream("127.0.0.1");
+            live->start();
+            check(live->wait_newer(1, 10000) && console.connections() == 1, "two that look share one connection");
+            check(
+                program_picture_now("127.0.0.1") == ProgramPicture::COMES && program_picture_now("127.0.0.2") == ProgramPicture::OTHER_WAY,
+                "the program has the picture, over Wi-Fi"
+            );
+            check(test_chiruno("127.0.0.1", 4000, 20000) == ChirunoTest::PICTURES && console.connections() == 1, "the test of the setup shares it too");
+
             //  The reset of a game: the stream stops first, and comes back by itself.
             stream->rest(1000);
             const uint64_t before = stream->latest().count;
@@ -1207,7 +1452,36 @@ public:
             check(stream->wait_newer(before, 10000), "the pictures come back after a reset");
             stream->stop();
             stream.reset();
-            check(page_picture(fps, 1200, size).isNull() && fps == 0, "and nothing once the program is done");
+            //  The program is done, and the page goes on with the same connection.
+            {
+                const int connections = console.connections();
+                const uint64_t count = live->latest().count;
+                check(live->wait_newer(count, 10000) && console.connections() == connections, "the page goes on after the program");
+                check(!page_picture(fps, 1200, size).isNull() && fps > 0, "and shows the picture");
+                check(pictures_now().count > 0, "who only looks along has it too");
+                check(program_picture_now("127.0.0.1") == ProgramPicture::NONE, "no program has a picture now");
+
+                //  A program without a picture of its own resets the game.
+                rest_wifi_picture(1000);
+                const uint64_t rests = live->latest().count;
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                check(live->latest().count == rests, "no pictures for the page during that reset");
+                check(live->wait_newer(rests, 10000), "they come back for the page");
+
+                //  A program that wants another quality gets it: with the next connection.
+                const int before_it = console.connections();
+                std::unique_ptr<Stream> other = make_wifi_stream("127.0.0.1", 40, true);
+                other->start();
+                for (int c = 0; c < 1000 && console.connections() == before_it; c++){
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                check(other->wait_newer(other->latest().count, 10000), "the pictures in another quality");
+                check(console.connections() == before_it + 1 && !console.hangs(), "one more connection for it, and no other");
+            }
+            live->stop();
+            live.reset();
+            check(page_picture(fps, 1200, size).isNull() && fps == 0, "and nothing once nobody looks");
+            check(pictures_now().count == 0, "nothing to look along with");
 
             //  Who stops at once leaves a ChirunoMod that still works.
             {
@@ -1255,7 +1529,8 @@ public:
             //  that of a program before it.
             class Silent : public Stream{
             public:
-                virtual void start() override{ begin(); }
+                explicit Silent(bool behind = false) : m_behind(behind) {}
+                virtual void start() override{ begin(m_behind); }
                 virtual void stop() override{}
                 virtual std::string advice() const override{ return std::string(); }
                 void send(const QColor& color){
@@ -1263,6 +1538,8 @@ public:
                     screen.fill(color);
                     publish(true, screen);
                 }
+            private:
+                const bool m_behind;
             };
             double fps = 0;
             QSize size;
@@ -1279,6 +1556,23 @@ public:
                 check(page_picture(fps, 200, size).isNull() && fps < 0, "the next program does not show the picture of the one before");
             }
             check(page_picture(fps, 200, size).isNull() && fps == 0, "no program plays");
+
+            //  The picture of the page itself: behind that of a program.
+            Silent page(true);
+            page.start();
+            page.send(Qt::blue);
+            check(page_picture(fps, 200, size).pixelColor(50, 50) == QColor(Qt::blue), "without a program, the page's own");
+            {
+                Silent program;
+                program.start();
+                page.send(Qt::blue);
+                check(page_picture(fps, 200, size).pixelColor(50, 50) == QColor(Qt::blue), "... until the program's comes");
+                program.send(Qt::green);
+                page.send(Qt::blue);
+                check(page_picture(fps, 200, size).pixelColor(50, 50) == QColor(Qt::green), "then that one");
+                check(pictures_now().top.pixelColor(50, 50) == QColor(Qt::green), "also for who looks along");
+            }
+            check(page_picture(fps, 200, size).pixelColor(50, 50) == QColor(Qt::blue), "and the page's own again after it");
         }
         if (failures.empty()){
             return true;
@@ -1294,6 +1588,7 @@ void add_tests_ThreeDSLink(UnitTestDatabase& database){
     database.add<Test_ThreeDSLink_Boards>();
     database.add<Test_ThreeDSLink_Window>();
     database.add<Test_ThreeDSLink_Wifi>();
+    add_tests_ThreeDSLive(database);
 }
 
 

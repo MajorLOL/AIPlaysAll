@@ -54,6 +54,7 @@
 #include "CommonFramework/Windows/DpiScaler.h"
 #include "Common/Cpp/Color.h"
 #include "AIPlaysAll/AIPlaysAll_3DSLink.h"
+#include "AIPlaysAll/AIPlaysAll_3DSLive.h"
 #include "AIPlaysAll/AIPlaysAll_About.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonMap.h"
@@ -308,8 +309,10 @@ MainWindow::~MainWindow(){
     if (m_panel != nullptr){
         m_panel->hide_panel();
     }
-    //  AIPlaysAll: player 2 over the internet ends with the window.
+    //  AIPlaysAll: player 2 over the internet ends with the window, and the
+    //  picture of a 3DS on the page.
     AIPlaysAll::RemotePlay::stop_all();
+    AIPlaysAll::ThreeDS::stop_live_picture();
     AIPlaysAll::set_pa_mcp_window(nullptr);
     AIPlaysAll::set_game_opener(nullptr);
     AIPlaysAll::set_panel_opener(nullptr);
@@ -1568,6 +1571,12 @@ void MainWindow::make_app_view(bool test){
             program->request_stop();
         }
     };
+    //  The picture of a console that sends it itself, also without a program.
+    if (!test){
+        actions.console_picture = [](const QString& console){
+            return console == "3ds" ? AIPlaysAll::ThreeDS::live_picture() : AIPlaysAll::ConsolePicture();
+        };
+    }
     //  The program's picture for that page while it runs there (it has the
     //  capture card): the newest one, once, as wide as the page draws it
     //  (its large layouts were blurry at 960). Made smaller in one step from

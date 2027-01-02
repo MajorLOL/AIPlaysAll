@@ -2035,13 +2035,17 @@ protected:
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.")
                 : m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error();
             const double px = large ? 19 : 14;
-            kit.text(T("No picture"), r.center().x(), r.center().y() - (large ? 26 : 18), large ? 26 : 18, 600, QColor(255, 255, 255, 215), Qt::AlignHCenter);
-            double y = r.center().y() + (large ? 8 : 4);
+            const QStringList lines = wrap_text(ui_font(px, 500), why, r.width() - 40);
+            //  (More than three lines: a little higher, so that they fit.)
+            const int most = large ? 6 : m_input.network() ? 5 : 3;
+            const double up = large || lines.size() <= 3 ? 0 : px * 1.35 * (double)(std::min((int)lines.size(), most) - 3) / 2 + 4;
+            kit.text(T("No picture"), r.center().x(), r.center().y() - (large ? 26 : 18) - up, large ? 26 : 18, 600, QColor(255, 255, 255, 215), Qt::AlignHCenter);
+            double y = r.center().y() + (large ? 8 : 4) - up;
             int count = 0;
-            for (const QString& line : wrap_text(ui_font(px, 500), why, r.width() - 40)){
+            for (const QString& line : lines){
                 kit.text(line, r.center().x(), y, px, 500, QColor(255, 255, 255, 150), Qt::AlignHCenter);
                 y += px * 1.35;
-                if (++count >= (large ? 6 : 3)){
+                if (++count >= most){
                     break;
                 }
             }
@@ -2237,7 +2241,19 @@ protected:
             kit.p.setPen(Qt::NoPen);
             kit.p.setBrush(live ? NEW_OK : m_input.no_card() ? s.dim : NEW_WARN);
             kit.p.drawEllipse(QPointF(r.left() + 7, y + 1), 5, 5);
-            const double w = kit.text(source, r.left() + 20, y + 1, 15, 500, over ? s.tx : s.mut, Qt::AlignLeft, 250);
+            const int press = m_shows_game ? -1 : m_input.console_button();
+            const QString words = press == 1 ? T("Stop the picture") : T("Show the picture");
+            const double button_w = press < 0 ? 0 : text_width(ui_font(14, 600), words) + 22;
+            const double w = kit.text(source, r.left() + 20, y + 1, 15, 500, over ? s.tx : s.mut, Qt::AlignLeft, std::min(250.0, r.width() - 26 - button_w));
+            if (press >= 0){
+                const QRectF button(r.right() - button_w, r.top() + 1, button_w, 28);
+                const bool on = kit.hit("console-picture", button);
+                kit.box(button, 9, on ? s.ctl : QColor(), s.line, 1.4);
+                if (canvas.focused("console-picture")){
+                    kit.box(button, 9, QColor(), NEW_BLUE, 2.2);
+                }
+                kit.text(words, button.center().x(), button.center().y(), 14, 600, s.tx, Qt::AlignHCenter);
+            }
             if (list){
                 kit.icon("down", r.left() + 34 + w, y + 2, 13, over ? s.tx : s.mut, 2.4);
             }
@@ -2403,6 +2419,12 @@ protected:
         if (!running_here() && m_input.video_names().size() > (m_input.missing_card().isEmpty() ? 1 : 0)){
             kit.button("source", QString(), QRectF(x, y, 54, h), Press::PLAIN, "m-card");
             x += 64;
+        }
+        if (const int press = m_input.console_button(); press >= 0){
+            const QString words = press == 1 ? T("Stop the picture") : T("Show the picture");
+            const double w = Kit::button_w(words, false);
+            kit.button("console-picture", words, QRectF(x, y, w, h), Press::PLAIN);
+            x += w + 10;
         }
         //  The sound of the game.
         const double level = m_input.audio_ok() ? m_input.level() : 0;

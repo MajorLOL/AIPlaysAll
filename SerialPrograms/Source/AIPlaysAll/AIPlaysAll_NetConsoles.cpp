@@ -194,7 +194,7 @@ bool check_3ds(const QString& host, QString& message){
     message = tr_ui("No answer from the 3DS at %1.").arg(host) + lines({
         "Start the program for the picture (step 3): after a restart of the 3DS it is off. Does the light of the 3DS keep flashing yellow and purple? Then turn the 3DS off and on first.",
         "Check the address: it is at the top right of the Rosalina menu while InputRedirection is on.",
-        "Only for Shiny RNG and Trainer ID RNG? Those need no picture: go on, the address is kept.",
+        "Only for Shiny RNG and Trainer ID RNG? Those need no picture. In the Rosalina menu, under Debugger options, choose \"Enable debugger\" and test again.",
         "Keep the 3DS awake, with its Wi-Fi on, near the router.",
     });
     return false;
@@ -279,7 +279,13 @@ void fill_net_consoles(SetupRequest& request){
     request.switch_pi_host = kept_switch_pi();
     request.switch_pi_token_kept = switch_pi_token_kept(request.switch_pi_host);
     request.net_check = [](const QString& console, const QString& host, const QString& token, QString& message){
-        return check_net_console(console, host, token, message);
+        const bool ok = check_net_console(console, host, token, message);
+        //  (For a test log: whether it was tested, and what came out. Not the token.)
+        global_logger_tagged().log(
+            "Setup: test of the connection with " + console.toStdString() + " at " + host.trimmed().toStdString() + ": " +
+            (ok ? "it works. " : "it does not work. ") + message.section('\n', 0, 0).toStdString()
+        );
+        return ok;
     };
     request.net_keep = [](const QString& console, const QString& host, const QString& token, QString& error){
         return keep_net_console(console, host, token, error);

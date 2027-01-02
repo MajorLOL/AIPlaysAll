@@ -2416,6 +2416,13 @@ Pokémon Automation's #2266 and #2275, with tests.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
 
+## The picture of the 3DS on the page all the time, and clearer messages (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLive.cpp`, `AIPlaysAll_3DSLive.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-live-picture.json`, `3ds-luma.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_3DSMemory.cpp`, `AIPlaysAll_3DSMemory.h`, `AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_NetConsoles.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_SettingsSearch.cpp`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `AIPlaysAll_UsumGame.cpp`, `AIPlaysAll_UsumRngPrograms.cpp`, `AIPlaysAll_UsumRng_Tests.cpp`, `Resources/lang/*/3ds-chirunomod.json`, `3ds-usum-rng.json`
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (`N3DS_LIVE_PICTURE`), `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-STATUS.md`, `docs/HARDWARE-TESTS.md`
+
 ## The trade helper (2 January 2027)
 
 - A `SerialPrograms/Source/Pokemon/Pokemon_TradeGuide.cpp`, `Pokemon_TradeGuide.h`, `Pokemon_TradePlanner.cpp`, `Pokemon_TradePlanner.h`

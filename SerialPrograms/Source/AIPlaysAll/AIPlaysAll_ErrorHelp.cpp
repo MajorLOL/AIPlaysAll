@@ -53,6 +53,7 @@ const char* const REPORT = tr_later("Does it happen again? Press Report on GitHu
 const char* const OTHER_CARD = tr_later("Do you want to use another one? Click on the name of the card below the picture and pick it.");
 const char* const CARD_PROGRAMS = tr_later("Close other programs that show its picture, such as OBS, Discord or the Camera app.");
 const char* const USB_DEBUGGING = tr_later("Check that USB debugging is on in the developer options of the phone.");
+const char* const DS3_LUMA_MENU = tr_later("Open the Rosalina menu on the 3DS: L, DOWN and SELECT. Turn on \"Start InputRedirection\" (Miscellaneous options) and \"Enable debugger\" (Debugger options), and close the menu with the B button.");
 const char* const SAME_NETWORK = tr_later("Check that the console is on, and on the same network as this computer.");
 
 
@@ -399,6 +400,77 @@ const std::vector<Entry>& entries(){
                 START_AGAIN,
             },
             "No new picture of both screens came from the console for 20 seconds (the connection with ChirunoMod on the 3DS ended)."
+        },
+        {
+            //  (In the middle of a hunt: above the two below, whose words are in it too.)
+            "ds3-lost", HelpPicture::NETWORK, "the connection with the 3ds was lost",
+            tr_later("The connection with the 3DS broke off"),
+            {
+                tr_later("Do not close or reset the game yet: look at the 3DS. A new Pokémon on its screen can be the shiny."),
+                DS3_LUMA_MENU,
+                tr_later("Is the keyboard for the name open? Make the name empty."),
+                START_AGAIN,
+            },
+            "The connection with the 3DS was lost, time after time. The debugger of Luma3DS did not answer."
+        },
+        {
+            "ds3-silent", HelpPicture::NETWORK, "nothing answers at .* for the debugger of luma3ds",
+            tr_later("The 3DS does not answer"),
+            {
+                tr_later("Open the game on the 3DS first: an older 3DS or 2DS restarts when a big game opens."),
+                tr_later("Open the Rosalina menu on it: L, DOWN and SELECT. Turn on \"Start InputRedirection\" (Miscellaneous options) and \"Enable debugger\" (Debugger options)."),
+                tr_later("Is the address at the top right of that menu the same as in the setup? Close the menu with the B button."),
+                START_AGAIN,
+            },
+            "Nothing answers at 192.168.1.70 for the debugger of Luma3DS (port 4000: Socket operation timed out; port 4001: Socket operation "
+            "timed out; port 4002: Socket operation timed out)."
+        },
+        {
+            "ds3-debugger", HelpPicture::NETWORK, "luma3ds does not let the program in(to it)?\\b",
+            tr_later("The debugger of the 3DS is off, or still busy"),
+            {
+                tr_later("Open the Rosalina menu on the 3DS: L, DOWN and SELECT. Then open Debugger options."),
+                tr_later("Choose \"Enable debugger\". Is it on already? Choose \"Disable debugger\" first. Close the menu with the B button."),
+                START_AGAIN,
+            },
+            "The debugger of Luma3DS does not let the program in at 192.168.1.70 (port 4000: Connection refused; port 4001: Connection refused; "
+            "port 4002: Connection refused)."
+        },
+        {
+            "usum-closed", HelpPicture::GAME, "ultra sun or ultra moon does not run on the 3ds",
+            tr_later("The game is not open on the 3DS"),
+            {
+                tr_later("Open Ultra Sun or Ultra Moon on the 3DS."),
+                DS3_LUMA_MENU, START_AGAIN,
+            },
+            "Ultra Sun or Ultra Moon does not run on the 3DS. Open the game, and start the program again.",
+            true, true
+        },
+        {
+            "usum-version", HelpPicture::GAME, "the memory of the game is not as expected",
+            tr_later("The program does not know the game like this"),
+            {
+                tr_later("Is the game still starting? Go on to its title screen or further, and press Start again."),
+                tr_later("Look at the number of the version on the title screen. Is it not 1.2, or is there no number? Install the update of the game from the Nintendo eShop on the 3DS."),
+                DS3_LUMA_MENU, START_AGAIN,
+                tr_later("Is it 1.2 already? Start \"Connect the 3DS\" and send us its report."),
+            },
+            "The memory of the game is not as expected: the seed does not belong to the random numbers. The program knows version 1.2 of Ultra "
+            "Sun and Ultra Moon only.",
+            true, true
+        },
+        {
+            "usum-keyboard", HelpPicture::GAME, "the game is not at the keyboard for your name yet|the random numbers stand still: three rounds",
+            tr_later("The game is not at the keyboard for your name"),
+            {
+                tr_later("Begin a new game on the 3DS, choose the language, and go on until you can type your name. Leave the name empty."),
+                tr_later("Is \"Start InputRedirection\" on in the Rosalina menu (L, DOWN and SELECT, then Miscellaneous options)? It is when that line says \"Stop InputRedirection\"."),
+                tr_later("Close the Rosalina menu with the B button: the game stands still while it is open."),
+                START_AGAIN,
+            },
+            "The game is not at the keyboard for your name yet: it is at place 478 of its random numbers, and that keyboard comes at 1132. "
+            "Nothing was pressed.",
+            true, true
         },
         {
             "network-console", HelpPicture::NETWORK, "cannot reach the vita|cannot reach the bridge on the raspberry pi|no connection to sys-botbase|cannot reach the 3ds",
@@ -877,6 +949,20 @@ public:
         check(id_of("Controller is connected as the wrong player. Please disconnect all other controllers.") == "other-player", "the wrong player");
         check(id_of("The port of the board does not open (COM4):\n\nsomething else") == "board-silent", "a port that does not open");
         check(id_of("There is no picture from the board game") == "no-picture", "more exact goes first");
+        check(
+            id_of("Look at the 3DS before you reset the game: the Pokemon can be there, and it can be the shiny. The connection with the 3DS was "
+                "lost. Nothing answers at 192.168.1.70 for the debugger of Luma3DS (port 4000: Socket operation timed out).") == "ds3-lost",
+            "a hunt on the 3DS that lost the connection"
+        );
+        check(
+            id_of("The game runs, but Luma3DS does not let the program into it. Another connection may still be in it.") == "ds3-debugger",
+            "the debugger of the 3DS that is busy"
+        );
+        check(
+            id_of("The random numbers stand still: three rounds of a letter, the key for \"done\" and B changed nothing. Is the Rosalina menu "
+                "closed (B)?") == "usum-keyboard",
+            "a game on the 3DS that does nothing with the touches"
+        );
         check(id_of("to_signboard(): did not get there") == "unknown", "a signboard is no board");
         check(id_of("Detected keyboard instead") == "unknown", "a keyboard is no board");
         check(error_help("walk_leg(): The player does not move.").in_game, "of the game");

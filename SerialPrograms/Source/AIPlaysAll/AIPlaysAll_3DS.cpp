@@ -644,7 +644,11 @@ private:
             bottom_moved = std::max(bottom_moved, thumb_difference(first_bottom, thumb_of(now.bottom)));
         }
         const Pictures before = stream.latest();
-        report.say("About " + std::to_string((before.count - first.count) / 2) + " pictures a second came.", COLOR_BLUE);
+        //  (In two seconds. One for both screens at once, or one for each.)
+        const int screens = before.top_last_ms == before.bottom_last_ms ? 1 : 2;
+        char each[16];
+        snprintf(each, sizeof(each), "%.1f", (double)(before.count - first.count) / 2 / screens);
+        report.say(std::string("About ") + each + " pictures a second came of each screen.", COLOR_BLUE);
         report.add(
             "The screens: " + std::to_string(before.top.width()) + " x " + std::to_string(before.top.height()) + " and " +
             std::to_string(before.bottom.width()) + " x " + std::to_string(before.bottom.height()) + "."

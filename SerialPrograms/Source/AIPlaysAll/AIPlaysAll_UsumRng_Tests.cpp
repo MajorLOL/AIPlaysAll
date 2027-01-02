@@ -13,6 +13,7 @@
 #include <cmath>
 #include <functional>
 #include <random>
+#include <tuple>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "AIPlaysAll_UsumGame.h"
 
@@ -277,6 +278,8 @@ struct MadeUp{
     bool deaf = false;
     //  The keyboard for the name of a new game is on the screen.
     bool keyboard = false;
+    //  The same new game, but still at the choice of the language.
+    bool language = false;
     bool japanese = false;
     //  One reading in this many takes 700 ms.
     int stalls = 0;
@@ -292,6 +295,9 @@ struct MadeUp{
     int lost_after = 0;
     //  One reading in this many finds the game gone.
     int gone = 0;
+    //  Another version of the game: the seed and the state are not where they should be.
+    enum class Memory{ AS_EXPECTED, NOT_READ, NO_SEED, OTHER };
+    Memory memory = Memory::AS_EXPECTED;
 };
 
 class MadeUpGame : public Console{
@@ -306,7 +312,7 @@ public:
         , m_numbers(settings.seed)
     {
         if (m.keyboard){
-            m_place = 1133;
+            m_place = m.language ? 478 : 1133;
             m_screen = Screen::KEYBOARD;
         }else if (m.at_the_save){
             m_place = 700;
@@ -346,7 +352,7 @@ public:
         const double back = 3 + 5 * any();
         const double sent = m_now;
         run_to(m_now + there);
-        if (!m_attached || m_now - m_started < 1000){
+        if (!m_attached || m_now - m_started < 1000 || m.memory == MadeUp::Memory::NOT_READ){
             return false;
         }
         bytes = memory(address, size);
@@ -544,7 +550,9 @@ private:
             }
         };
         const bool party = m.encounter != nullptr && m.encounter->gift;
-        if (address == Address::SEED){
+        if (m.memory != MadeUp::Memory::AS_EXPECTED){
+            put(address != Address::SEED ? 0x00c0ffee : m.memory == MadeUp::Memory::NO_SEED ? 0 : 0x0badf00d, 4);
+        }else if (address == Address::SEED){
             put(m_now - m_started < 2000 ? 0 : m_seed, 4);
         }else if (address == Address::STATE_END){
             const size_t block = m_place == 0 ? 0 : (m_place - 1) / Numbers::BLOCK + 1;
@@ -967,6 +975,23 @@ public:
             }
             check(message.find("stand still") != std::string::npos, "the wrong keyboard");
         }
+        //  Not at the keyboard yet: a touch would choose a language there, so nothing is pressed.
+        {
+            MadeUp game;
+            game.keyboard = true;
+            game.language = true;
+            MadeUpGame console(game);
+            std::string message;
+            try{
+                (void)TrainerIdHunt(console, settings).run();
+            }catch (Trouble& trouble){
+                message = trouble.message;
+            }
+            check(
+                message.find("not at the keyboard for your name yet: it is at place 478 ") != std::string::npos && console.presses() == 0,
+                "the choice of the language, " + std::to_string(console.presses()) + " presses: " + message
+            );
+        }
         {
             MadeUp game;
             game.keyboard = true;
@@ -979,6 +1004,28 @@ public:
                 message = trouble.message;
             }
             check(message.find("The keyboard for the name is still on the 3DS") != std::string::npos, "the connection is lost: " + message);
+        }
+        //  Another version of the game: it says what is wrong, and the log what was there.
+        for (const auto& [memory, why, there] : {
+            std::tuple<MadeUp::Memory, const char*, const char*>
+            {MadeUp::Memory::NOT_READ, "it cannot be read", "(not read) (not read)."},
+            {MadeUp::Memory::NO_SEED, "there is no seed", " 00000000 00c0ffee 00000000"},
+            {MadeUp::Memory::OTHER, "the seed does not belong", " 0badf00d 00c0ffee 00000000"},
+        }){
+            MadeUp game;
+            game.keyboard = true;
+            game.memory = memory;
+            MadeUpGame console(game);
+            std::string message;
+            try{
+                (void)TrainerIdHunt(console, settings).run();
+            }catch (Trouble& trouble){
+                message = trouble.message;
+            }
+            check(
+                message.find(std::string("not as expected: ") + why) != std::string::npos && console.text().find(there) != std::string::npos,
+                std::string("another version, ") + why + ": " + message + "\n" + console.text()
+            );
         }
         return check;
     }
