@@ -12,9 +12,11 @@
 #define PokemonAutomation_PokemonSwSh_AutoStoryBackend_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <array>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,6 +30,7 @@
 #include "PokemonSwSh_AutoStoryFighters.h"
 #include "PokemonSwSh_AutoStoryGoal.h"
 #include "PokemonSwSh_AutoStoryMotion.h"
+#include "PokemonSwSh_AutoStoryPlaceNames.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
 
 namespace PokemonAutomation{
@@ -105,6 +108,12 @@ public:
         double degrees, Milliseconds duration,
         const std::function<bool(const StoryWalkFrame& frame)>& stop
     ) = 0;
+    //  The same without the stick: does the picture move by itself? Without
+    //  frames it only waits.
+    virtual bool watch(Milliseconds duration, const std::function<bool(const StoryWalkFrame& frame)>&){
+        wait(duration);
+        return false;
+    }
 
     //  Turns the camera: the right stick held to the right (1) or the left (-1).
     virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) = 0;
@@ -113,6 +122,11 @@ public:
     virtual std::optional<size_t> read_move_slot() = 0;
     virtual std::optional<StoryAreaBanner> read_area_banner(){
         return look(read_story_area_banner);
+    }
+    //  The text of the banner, in English only. Slow (OCR). "": no banner stands
+    //  still on the screen.
+    virtual std::string read_area_name(){
+        return "";
     }
     //  The language of the game. Only in English the program knows the names of
     //  the areas (area_on_banner()) and what the game says to a loser.
@@ -143,6 +157,25 @@ public:
     //  The goal of the story, while the X menu is open.
     virtual StoryGoal read_goal(){
         return look(read_story_goal);
+    }
+
+    //  Where the player is, while the save screen asks its question, and the
+    //  places that the Town Map names. Only in English. Slow (OCR).
+    virtual std::string read_save_place(){
+        return look(read_story_save_place);
+    }
+    virtual std::vector<std::string> read_map_places(){
+        return look(read_story_map_places);
+    }
+
+    //  Numbers that the program found out by trying, for the next time. On the
+    //  console also after a restart of the program.
+    virtual std::optional<int64_t> learned(const std::string& what){
+        const auto iter = m_learned.find(what);
+        return iter == m_learned.end() ? std::nullopt : std::optional<int64_t>(iter->second);
+    }
+    virtual void learn(const std::string& what, int64_t value){
+        m_learned[what] = value;
     }
 
     virtual WallClock now() = 0;
@@ -192,6 +225,42 @@ public:
     bool move_refused = false;
     //  The goal of the story that the last note_goal step saw.
     StoryGoal noted_goal = {};
+    //  The last search that ended at a door since the checkpoint started, by its id,
+    //  and the hints that it had (remember_wrong_story_door()). Empty again as soon as
+    //  something shows that the player is in the right place.
+    struct Door{
+        std::string id;
+        std::string hints;
+        //  Of a ladder: the way the player climbed it, clockwise from up on the screen.
+        std::optional<double> climbed = {};
+        //  The ladder that led to where that search started.
+        std::shared_ptr<const Door> before = {};
+    };
+    Door last_door = {};
+    //  Steps of the checkpoint that ended at a door since it was empty.
+    size_t unsure_doors = 0;
+    //  How often get_on_story_bike() had to guess.
+    size_t bike_guesses = 0;
+
+    //  What the walks without a route learned
+    //  (PokemonSwSh_AutoStoryLearnedWays.h). The console keeps it in a file, so
+    //  that it is there in the next run of the program.
+    virtual std::string load_learned_ways(){
+        return m_learned_ways;
+    }
+    virtual void save_learned_ways(const std::string& text){
+        m_learned_ways = text;
+    }
+
+    //  The last flight to one of several taxi places of a town, in the checkpoint that
+    //  started last.
+    std::string last_checkpoint = {};
+    std::string last_taxi = {};
+    WallClock last_taxi_at = WallClock::min();
+
+private:
+    std::string m_learned_ways;
+    std::map<std::string, int64_t> m_learned;
 };
 
 

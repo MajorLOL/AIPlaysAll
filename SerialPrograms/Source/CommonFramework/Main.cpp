@@ -83,6 +83,7 @@
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "AIPlaysAll/AIPlaysAll_StoryRun.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchSaves.h"
 #include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
@@ -972,12 +973,20 @@ int run_program(int argc, char *argv[]){
     //  when it keeps on growing (long streams; AIPlaysAll_MemoryWatch.h).
     AIPlaysAll::start_memory_watch();
 
+    //  Copies of the saves of a modded Switch, when that is on in the settings
+    //  (AIPlaysAll_SwitchSaves.h).
+    if (!AIPlaysAll::is_test_run() && !settings_probe){
+        AIPlaysAll::SwitchSaves::start();
+    }
+
     const int ret = application.exec();
 
     //  Closed normally: no program is to start again at the next start (unless
     //  Windows is shutting down), and the start of this build went well.
     AIPlaysAll::closing_normally();
     AIPlaysAll::start_went_well();
+
+    AIPlaysAll::SwitchSaves::stop();
 
     //  The built-in mGBA stops (the game's own save is written).
     AIPlaysAll::stop_builtin_mgba();

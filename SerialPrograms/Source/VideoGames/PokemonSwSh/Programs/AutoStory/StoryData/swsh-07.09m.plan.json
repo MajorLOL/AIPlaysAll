@@ -1,0 +1,50 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09m",
+    "title": "Stow-on-Side: heal in the Pokémon Center",
+    "metadata": {
+      "notes": "Starts just inside Stow-on-Side, where 07.09l saves. The Pokémon Center is on the left right after arriving. Ends at its counter, healed: exactly where 07.10 starts. Guessed: how far left its door is.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "to_center",
+        "action": "explore",
+        "why": "On into the town and to the Pokémon Center with the red roof, which stands on the left right after the stairs, and north through its door, to the fade.",
+        "args": {
+          "id": "stow_on_side_center",
+          "hints": [
+              {"toward": 0, "ms": 1500},
+              {"toward": 270, "ms": 2000},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter and the nurse in the middle of it: A, yes, until the party is healed and the player can walk again."
+      },
+      {
+        "id": "healed_in_town",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Stow-on-Side. The stadium has a counter too, but a name of its own.",
+        "args": {
+          "place": "Stow-on-Side"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

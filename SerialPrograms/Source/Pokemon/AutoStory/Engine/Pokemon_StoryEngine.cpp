@@ -139,20 +139,30 @@ std::optional<CheckpointFailure> run_checkpoints(
 ){
     //  Failed runs of each checkpoint so far.
     std::vector<size_t> failures(checkpoints.size(), 0);
+    //  AIPlaysAll: and the ones that learned something, which do not count.
+    std::vector<size_t> learned(checkpoints.size(), 0);
     size_t index = 0;
     while (index < checkpoints.size()){
         StoryCheckpoint& checkpoint = checkpoints[index];
         std::optional<CheckpointFailure> failure = run_once(backend, checkpoint, game, state);
         if (!failure){
-            backend.log(checkpoint_pass_line(checkpoint.id, failures[index] + 1));
+            backend.log(checkpoint_pass_line(checkpoint.id, failures[index] + learned[index] + 1));
             index++;
             continue;
         }
-        const size_t failed = ++failures[index];
-        if (failure->failure.repeats || !game.reload || failed >= game.attempts_per_checkpoint){
+        if (failure->failure.repeats || !game.reload){
             return failure;
         }
-        backend.log(checkpoint_reset_line(checkpoint.id, failed + 1, game.attempts_per_checkpoint));
+        if (failure->failure.learned && learned[index] < MAX_LEARNING_ATTEMPTS){
+            learned[index]++;
+            backend.log(checkpoint_learned_line(checkpoint.id, learned[index], MAX_LEARNING_ATTEMPTS));
+        }else{
+            const size_t failed = ++failures[index];
+            if (failed >= game.attempts_per_checkpoint){
+                return failure;
+            }
+            backend.log(checkpoint_reset_line(checkpoint.id, failed + 1, game.attempts_per_checkpoint));
+        }
         const std::optional<size_t> start = reload(backend, checkpoints, index, game, state);
         if (!start){
             backend.log(checkpoint_no_start_line(checkpoint.id));

@@ -336,6 +336,73 @@ bool MgbaBuiltIn::is_set_aside() const{
     return (bool)m_aside;
 }
 
+std::string MgbaBuiltIn::put_back_save(const std::vector<uint8_t>& save, std::vector<uint8_t>& before){
+    if (!ok() || m_options.rom_path.empty()){
+        return "The game is not in a file.";
+    }
+    const std::string& rom = m_options.rom_path;
+    const std::string save_path = m_options.save_path.empty() ? MgbaCore::default_save_path(rom) : m_options.save_path;
+    const auto write = [](const std::string& path, const std::vector<uint8_t>& bytes){
+        std::ofstream file(utf8_path(path), std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char*>(bytes.data()), (std::streamsize)bytes.size());
+        file.close();
+        return !file.fail();
+    };
+    //  First beside the game that runs: whether the game file is still there,
+    //  and takes this save.
+    {
+        const std::string trial_path = save_path + ".trial";
+        std::string error;
+        if (!write(trial_path, save)){
+            error = "Cannot write in the folder of the save.";
+        }else{
+            MgbaCore trial;
+            error = trial.load_rom_file(rom, trial_path);
+            if (error.empty() && trial.game_code() != m_game_code){
+                error = "The game file is not the game that runs any more.";
+            }
+        }
+        std::error_code ec;
+        std::filesystem::remove(utf8_path(trial_path), ec);
+        if (!error.empty()){
+            return error;
+        }
+    }
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        if (m_driven || m_aside){
+            return "A program plays this game now.";
+        }
+        before = m_core->save_data();
+        const uint64_t frame = m_core->frame();
+        //  The game lets go of its save before the file is written.
+        const auto start = [&](const std::vector<uint8_t>& bytes){
+            m_core = std::make_unique<MgbaCore>();
+            if (!write(save_path, bytes)){
+                return std::string("Cannot write the save ") + save_path + ".";
+            }
+            return m_core->load_rom_file(rom, save_path);
+        };
+        const std::string error = start(save);
+        if (!error.empty()){
+            //  Back to what it was.
+            if (!start(before).empty()){
+                (void)m_core->load_rom_file(rom, save_path);
+            }
+        }
+        m_core->count_from(frame);
+        m_pending.clear();
+        m_held.reset();
+        m_reset_clock = true;
+        if (!error.empty()){
+            return error;
+        }
+    }
+    m_cv.notify_all();
+    m_logger.log("Built-in mGBA: an older save was put back; the game starts anew with it.");
+    return std::string();
+}
+
 
 std::unique_ptr<MgbaBuiltIn::Drive> MgbaBuiltIn::drive(){
     if (!ok()){
@@ -1291,6 +1358,88 @@ public:
     }
 };
 
+//  An older save is put back while the game runs: the game starts anew with it,
+//  in the emulator and in its file.
+class Test_MgbaBuiltIn_PutBack : public UnitTest{
+public:
+    Test_MgbaBuiltIn_PutBack()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - an older save is put back, and the game starts anew with it")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        std::mt19937 rng{std::random_device{}()};
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / std::format("aiplaysall-mgba-test-{}", rng());
+        std::filesystem::create_directory(folder);
+        const std::filesystem::path rom_path = folder / "Game.gbc";
+        {
+            const std::vector<uint8_t> rom = make_test_rom_gb(true, true);
+            std::ofstream file(rom_path, std::ios::binary);
+            file.write(reinterpret_cast<const char*>(rom.data()), (std::streamsize)rom.size());
+        }
+        std::vector<uint8_t> older(0x2000, 0xFF);
+        older[0x100] = 0x42;
+        {
+            MgbaBuiltIn::Options options;
+            options.rom_path = path_utf8(rom_path);
+            options.listen = false;
+            options.speed = 0;
+            MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+            check(emulator.ok(), "starts: " + emulator.error());
+            auto wait_for = [](auto&& condition){
+                const WallClock deadline = current_time() + std::chrono::seconds(10);
+                while (!condition()){
+                    if (current_time() > deadline){
+                        return false;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                return true;
+            };
+            //  (The game writes an "S" at the start of its save.)
+            auto saved = [&]{
+                const std::vector<uint8_t> save = emulator.save_data();
+                return save.size() >= older.size() && save[0] == 'S';
+            };
+            check(wait_for([&]{ return emulator.frames_run() > 100 && saved(); }), "the game saves");
+            const uint64_t frame = emulator.latest_frame().number;
+
+            std::vector<uint8_t> before;
+            {
+                const std::unique_ptr<MgbaBuiltIn::Drive> drive = emulator.drive();
+                check(!emulator.put_back_save(older, before).empty() && before.empty(), "not while a program plays it");
+            }
+            const std::string error = emulator.put_back_save(older, before);
+            check(error.empty(), "put back: " + error);
+            check(before.size() >= older.size() && before[0] == 'S' && before[0x100] != 0x42, "the save that was there");
+            check(emulator.save_data()[0x100] == 0x42, "the older save is in the game");
+            check(wait_for(saved), "the game runs with it");
+            check(emulator.save_data()[0x100] == 0x42, "and keeps it");
+            check(wait_for([&]{ return emulator.latest_frame().number > frame + 20; }), "the frame numbers go on");
+
+            //  (Windows does not let go of a file that is open.)
+            std::error_code ec;
+            if (std::filesystem::remove(rom_path, ec) && !ec){
+                std::vector<uint8_t> now;
+                check(!emulator.put_back_save(before, now).empty(), "not without the game file");
+                check(emulator.save_data()[0x100] == 0x42, "then the save stays");
+            }
+        }
+        std::ifstream file(folder / "Game.sav", std::ios::binary);
+        const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        file.close();
+        check(bytes.size() >= older.size() && bytes[0] == 'S' && bytes[0x100] == 0x42, "the file has it too");
+        std::error_code ec;
+        check(!std::filesystem::exists(folder / "Game.sav.trial", ec), "nothing is left behind");
+        std::filesystem::remove_all(folder, ec);
+        return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
+    }
+};
+
 //  A program plays the game itself, much faster than a console, while the
 //  controller's grants go on: both notice nothing of each other.
 class Test_MgbaBuiltIn_Drive : public UnitTest{
@@ -1484,10 +1633,9 @@ public:
         MgbaBuiltIn::Options options;
         options.rom_bytes = make_test_rom_gb(true, true);
         options.listen = false;
-        //  (Shorter than the time between two "GRANT 0" would let go of it: here
-        //  only a client that says nothing at all is let go of. Not too short: somebody thinks
-        //  for 700 ms below, which takes longer on a busy computer.)
-        options.stall_limit = std::chrono::seconds(3);
+        //  (The limit on a stall stays what it is in the program. One that is
+        //  shorter than the 5 seconds between two "GRANT 0" lets go of the game
+        //  on a busy computer, where the 700 ms below take longer than that.)
         MgbaBuiltIn emulator(logger, thread_pool, std::move(options));
         if (!emulator.ok() || !emulator.attach_local_client()){
             return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
@@ -1576,16 +1724,21 @@ public:
         std::filesystem::remove(state, ec);
 
         //  A client that says nothing any more does not hold the game for ever.
-        if (emulator.attach_local_client()){
-            emulator.command("GRANT 0");
-            const uint64_t from = emulator.frames_run();
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
-            while (emulator.frames_run() < from + 5 && current_time() < deadline){
+        MgbaBuiltIn::Options short_options;
+        short_options.rom_bytes = make_test_rom_gb(true, true);
+        short_options.listen = false;
+        short_options.stall_limit = std::chrono::seconds(1);
+        MgbaBuiltIn left_alone(logger, thread_pool, std::move(short_options));
+        if (left_alone.ok() && left_alone.attach_local_client()){
+            left_alone.command("GRANT 0");
+            const uint64_t from = left_alone.frames_run();
+            const WallClock deadline = current_time() + std::chrono::seconds(30);
+            while (left_alone.frames_run() < from + 5 && current_time() < deadline){
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
             }
-            check(emulator.frames_run() >= from + 5, "the limit on a stall lets it go");
+            check(left_alone.frames_run() >= from + 5, "the limit on a stall lets it go");
         }else{
-            check(false, "the connection was closed");
+            check(false, "the built-in mGBA that is left alone did not start: " + left_alone.error());
         }
         return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
     }
@@ -1630,6 +1783,7 @@ void add_tests_MgbaBuiltIn(UnitTestDatabase& database){
     });
     database.add<Test_MgbaBuiltIn_File>();
     database.add<Test_MgbaBuiltIn_Aside>();
+    database.add<Test_MgbaBuiltIn_PutBack>();
     database.add<Test_MgbaBuiltIn_StandsStill>();
     database.add<Test_MgbaBuiltIn_Drive>();
     database.add<Test_MgbaBuiltIn_DriveClients>();

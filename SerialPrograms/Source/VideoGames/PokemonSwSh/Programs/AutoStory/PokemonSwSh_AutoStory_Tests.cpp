@@ -17,6 +17,7 @@
 #include <map>
 #include <numbers>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
@@ -113,6 +114,36 @@ const std::vector<WalkCase>& walk_cases(){
         },
         {
             .name = "stuck", .walk = {.legs = {{0, 5000ms}}},
+            .walls = {{-3000, 2000, 3000, 9000}}, .triggers = {}, .result = "walk_stalled", .x = 0, .y = 2000, .tolerance = 700
+        },
+        {
+            //  01.03 past the door of Hop's house, into the corner of the flowers
+            //  and the bushes, and from there back to the door.
+            .name = "into a corner, and back from it to the door",
+            .walk = {.legs = {{90, 6000ms}, {65, 10000ms}, {270, 950ms}, {0, 5000ms}}, .end = StoryWalkEnd::FADE_BLACK},
+            .walls = {{8000, 3600, 12400, 9000}, {12980, 3600, 14000, 9000}, {13500, -9000, 20000, 9000}},
+            .triggers = {{12400, 3700, 12980, 3900, Showing::FADE}}, .result = "done", .x = 12550, .y = 3750, .tolerance = 100
+        },
+        {
+            .name = "into a corner, and back from it to beside the door",
+            .walk = {.legs = {{90, 6000ms}, {65, 10000ms}, {270, 950ms}, {0, 5000ms}}, .end = StoryWalkEnd::FADE_BLACK},
+            .walls = {{8000, 3600, 12650, 9000}, {13230, 3600, 14000, 9000}, {13500, -9000, 20000, 9000}},
+            .triggers = {{12650, 3700, 13230, 3900, Showing::FADE}}, .result = "done", .x = 12850, .y = 3750, .tolerance = 200
+        },
+        {
+            .name = "stuck early in a leg", .walk = {.legs = {{0, 9000ms}, {90, 5000ms}}, .end = StoryWalkEnd::FADE_BLACK},
+            .walls = {{-3000, 2000, 3000, 9000}}, .triggers = {}, .result = "walk_stalled", .x = 0, .y = 2000, .tolerance = 700
+        },
+        {
+            .name = "a wall at the end of its time", .walk = {.legs = {{0, 9000ms}}, .by_clock = true},
+            .walls = {{-3000, 7500, 3000, 9000}}, .triggers = {}, .result = "done", .x = 0, .y = 7500, .tolerance = 700
+        },
+        {
+            .name = "a wall at the end of its time, without the clock", .walk = {.legs = {{0, 9000ms}}},
+            .walls = {{-3000, 7500, 3000, 9000}}, .triggers = {}, .result = "walk_stalled", .x = 0, .y = 7500, .tolerance = 700
+        },
+        {
+            .name = "a wall long before the end of its time", .walk = {.legs = {{0, 9000ms}}, .by_clock = true},
             .walls = {{-3000, 2000, 3000, 9000}}, .triggers = {}, .result = "walk_stalled", .x = 0, .y = 2000, .tolerance = 700
         },
         {
@@ -280,6 +311,82 @@ UnitTestResult check_unknown_names(CancellableScope& scope){
         });
         if (result || std::abs(game.y - 7550) > 150){
             return std::format("07.06, {} ms after its load: {} at {:.0f}", waited.count(), text_of(result), game.y);
+        }
+    }
+    return true;
+}
+
+
+//  A door that holds the player still for a while before it fades. After it, the player
+//  can walk right away.
+UnitTestResult check_slow_door(CancellableScope& scope){
+    class SlowDoor : public MadeUpGame{
+    public:
+        using MadeUpGame::MadeUpGame;
+        Milliseconds opens_after = 0ms;
+        bool opened = false;
+    protected:
+        virtual void pass(Milliseconds duration) override{
+            MadeUpGame::pass(duration);
+            if (showing != Showing::UNKNOWN){
+                return;
+            }
+            m_waited += duration;
+            if (m_waited >= opens_after){
+                opened = true;
+                triggers.clear();
+                start({.x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0, .what = Showing::FADE});
+            }
+        }
+    private:
+        Milliseconds m_waited = 0ms;
+    };
+    for (Milliseconds after = 0ms; after <= 6000ms; after += 500ms){
+        SlowDoor game(scope);
+        game.like_a_console();
+        game.opens_after = after;
+        game.triggers = {{-500, 2000, 500, 2100, Showing::UNKNOWN}};
+        const StoryResult result = walk_story(game, {.legs = {{0, 8000ms}}, .end = StoryWalkEnd::FADE_BLACK});
+        if (result || game.y > 2300){
+            return std::format("a door that opens after {} ms: {}, at {:.0f}", after.count(), text_of(result), game.y);
+        }
+    }
+    return true;
+}
+
+//  An X that comes too soon after a scene is lost.
+UnitTestResult check_lost_x(CancellableScope& scope){
+    class DeafGame : public MadeUpGame{
+    public:
+        using MadeUpGame::MadeUpGame;
+        virtual void press(Button button, Milliseconds hold, Milliseconds release) override{
+            if (button == BUTTON_X){
+                x_presses++;
+                if (x_presses <= lost){
+                    wait(hold + release);
+                    return;
+                }
+            }
+            MadeUpGame::press(button, hold, release);
+        }
+        size_t lost = 0;
+        size_t x_presses = 0;
+    };
+    for (const size_t lost : {0, 1, 2, 3}){
+        DeafGame game(scope);
+        game.lost = lost;
+        const StoryResult result = open_story_menu(game);
+        if (code_of(result) != (lost < 3 ? "done" : "menu_not_open") || game.x_presses != std::min<size_t>(lost + 1, 3)){
+            return std::format("{} lost: {} after {} presses", lost, text_of(result), game.x_presses);
+        }
+    }
+    //  Not into a text or a battle again and again.
+    for (const bool battle : {false, true}){
+        DeafGame game(scope);
+        battle ? game.start_battle(0) : game.start_text(2);
+        const StoryResult result = open_story_menu(game);
+        if (code_of(result) != "menu_not_open" || game.x_presses != 1){
+            return std::format("in a {}: {} after {} presses", battle ? "battle" : "text", text_of(result), game.x_presses);
         }
     }
     return true;
@@ -534,6 +641,11 @@ UnitTestResult check_save(CancellableScope& scope){
     const StoryResult result = save_story(game, [&]{ noted++; });
     if (result || game.saves != 1 || noted != 1 || game.showing != Showing::WORLD){
         return std::format("{}, {} saves, {} noted", text_of(result), game.saves, noted);
+    }
+    //  The game takes the next button.
+    game.press(BUTTON_X, 80ms, 500ms);
+    if (game.showing != Showing::X_MENU){
+        return "the first button after the save is lost";
     }
     return true;
 }
@@ -882,12 +994,30 @@ UnitTestResult check_plans(CancellableScope&){
             return checkpoint.id + ": the goal of a rescue misses something";
         }
     }
-    //  Chapter 0 has 00.00, the others start with .01.
-    const size_t chapters[] = {1, 25, 2, 10, 11, 16, 15, 19, 4};
+    struct Chapter{
+        size_t number;
+        size_t first;
+        size_t checkpoints;
+    };
     std::string expected;
-    for (size_t chapter = 0; chapter < std::size(chapters); chapter++){
-        for (size_t c = 0; c < chapters[chapter]; c++){
-            expected += std::format("{:02}.{:02} ", chapter, c + (chapter > 0));
+    for (const Chapter& chapter : {
+        Chapter{0, 0, 1},
+        Chapter{1, 1, 25},
+        Chapter{2, 1, 2},
+        Chapter{3, 1, 10},
+        Chapter{4, 1, 11},
+        Chapter{5, 1, 16},
+        Chapter{6, 1, 15},
+        Chapter{7, 1, 9},
+        Chapter{7, 10, 10},
+        Chapter{8, 1, 4},
+    }){
+        for (size_t c = 0; c < chapter.checkpoints; c++){
+            expected += std::format("{:02}.{:02} ", chapter.number, chapter.first + c);
+        }
+        //  Hammerlocke and Route 6.
+        for (const char part : std::string_view(chapter.number == 7 && chapter.first == 1 ? "abcdfghiklm" : "")){
+            expected += std::format("07.09{} ", part);
         }
     }
     return ids == expected ? UnitTestResult(true) : UnitTestResult("got " + ids);
@@ -910,13 +1040,51 @@ UnitTestResult check_own_parts(CancellableScope&){
             badges += std::format("{} {} {}, ", checkpoint.id, badges_before(checkpoint.id), badge_of(checkpoint.id));
         }
     }
-    if (own_parts != "01.25 07.09 " || !own_part_after(checkpoints.back().id).empty()){
+    if (own_parts != "01.25 " || !own_part_after(checkpoints.back().id).empty()){
         return "the parts of the player: " + own_parts;
     }
     if (badges != "04.11 0 Grass, 05.14 1 Water, 06.14 2 Fire, 07.17 3 Fighting or Ghost, 08.04 4 Fairy, " ||
-        badges_before("00.00") != 0 || badges_before("99.99") != 5
+        badges_before("00.00") != 0 || badges_before("07.09a") != 3 || badges_before("99.99") != 5
     ){
         return "the badges: " + badges;
+    }
+    return true;
+}
+
+//  A save of an older version, from before a part that the player played then.
+UnitTestResult check_start_by_place(CancellableScope&){
+    struct Case{
+        const char* chosen;
+        const char* place;
+        const char* start;
+        size_t looks = 1;
+    };
+    const SwShStoryHooks hooks;
+    const std::vector<Pokemon::StoryCheckpoint> checkpoints = load_swsh_story(hooks);
+    for (const Case& test : {
+        Case{"07.10", "Stow-on-Side", "07.10"},
+        Case{"07.10", "Hammerlocke Hills", "07.09a"},
+        Case{"07.10", "Wild Area", "07.09a"},
+        Case{"07.10", "Route 6", ""},
+        Case{"07.10", "", "07.10"},
+        Case{"07.10", "Somewhere else entirely", "07.10"},
+        Case{"02.01", "", "02.01", 0},
+        Case{"07.11", "Wild Area", "07.11", 0},
+        Case{"00.00", "", "00.00", 0},
+    }){
+        size_t looks = 0;
+        const std::string start = story_start_by_place(test.chosen, [&]{
+            looks++;
+            return std::string(test.place);
+        });
+        if (start != test.start || looks != test.looks){
+            return std::format("{} in \"{}\": start {}, {} looks", test.chosen, test.place, start, looks);
+        }
+        if (!start.empty() && std::none_of(checkpoints.begin(), checkpoints.end(), [&](const Pokemon::StoryCheckpoint& checkpoint){
+            return checkpoint.id == start;
+        })){
+            return "there is no checkpoint " + start;
+        }
     }
     return true;
 }
@@ -979,6 +1147,7 @@ UnitTestResult check_step_args(CancellableScope&){
     };
     for (const Case& good : {
         Case{"turn_camera", R"({"degrees": -90})"},
+        Case{"get_on_bike", R"({"toward": 0})"},
         Case{"talk_until_battle", R"({"faces": [0, 90]})"},
         Case{"await_battle", R"({"start_timeout_ms": 60000})"},
         Case{"choose_move", R"({"move": 4})"},
@@ -989,6 +1158,7 @@ UnitTestResult check_step_args(CancellableScope&){
         Case{"press_switch", R"({"heading": 90, "step_ms": 200, "tries": 5})"},
         Case{"spin_cup", R"({"direction": "clockwise", "rounds": 12})"},
         Case{"ride_cup", R"({"pattern": [["clockwise", 9], ["anticlockwise", 5]]})"},
+        Case{"skip_if_battled", R"({"to": "talk"})"},
     }){
         if (!taken(good)){
             return std::format("{} did not take {}", good.action, good.args);
@@ -996,6 +1166,8 @@ UnitTestResult check_step_args(CancellableScope&){
     }
     for (const Case& bad : {
         Case{"toggle_bike", R"({"on": true})"},
+        Case{"get_on_bike", R"({})"},
+        Case{"get_on_bike", R"({"toward": 360})"},
         Case{"turn_camera", R"({"degrees": 0})"},
         Case{"turn_camera", R"({"degrees": 200})"},
         Case{"talk_until_battle", R"({"faces": []})"},
@@ -1012,6 +1184,7 @@ UnitTestResult check_step_args(CancellableScope&){
         Case{"spin_cup", R"({"direction": "up", "rounds": 12})"},
         Case{"ride_cup", R"({"pattern": []})"},
         Case{"gym_leader_battle", R"({"timeout": 1})"},
+        Case{"skip_if_battled", R"({})"},
     }){
         if (taken(bad)){
             return std::format("{} took {}", bad.action, bad.args);
@@ -1350,6 +1523,8 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("camera and bike", check_camera);
     database.add<Test>("names of areas in another language", check_unknown_names);
     database.add<Test>("save", check_save);
+    database.add<Test>("a door that opens slowly", check_slow_door);
+    database.add<Test>("an X that comes too soon", check_lost_x);
     database.add<Test>("a save with trouble", check_troubled_saves);
     database.add<Test>("into the save", check_enter_save);
     database.add<Test>("options", check_options);
@@ -1358,6 +1533,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("new game", check_new_game);
     database.add<Test>("plans", check_plans);
     database.add<Test>("own parts and badges", check_own_parts);
+    database.add<Test>("the start of an older version", check_start_by_place);
     database.add<Test>("args of a walk", check_walk_args);
     database.add<Test>("args of the steps", check_step_args);
     database.add<Test>("a checkpoint", check_checkpoint);
@@ -1371,14 +1547,20 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("frames with the name of an area", check_area_frames);
 
     add_tests_AutoStoryBattle(database);
+    add_tests_AutoStoryBike(database);
     add_tests_AutoStoryTravel(database);
     add_tests_AutoStoryBoxes(database);
     add_tests_AutoStoryWild(database);
     add_tests_AutoStoryGoal(database);
     add_tests_AutoStoryGyms(database);
+    add_tests_AutoStoryPlaces(database);
+    add_tests_AutoStoryJourney(database);
     add_tests_AutoStoryWoolooScreens(database);
     add_tests_AutoStoryWoolooBoard(database);
     add_tests_AutoStoryWooloo(database);
+    add_tests_AutoStoryTerrain(database);
+    add_tests_AutoStoryExplore(database);
+    add_tests_AutoStoryPlanFiles(database);
 }
 
 

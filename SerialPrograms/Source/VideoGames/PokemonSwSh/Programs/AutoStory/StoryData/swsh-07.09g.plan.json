@@ -1,0 +1,37 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09g",
+    "title": "Hammerlocke: over the west drawbridge to Route 6",
+    "metadata": {
+      "notes": "Starts on the street in front of the vault, where 07.09f saves. West to the end of the street and over the drawbridge that Team Yell blocked before, to Route 6. Ends just inside Route 6, on its long bridge. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "to_route_6",
+        "action": "explore",
+        "why": "Away from the vault's door, then west to the end of the street and over the drawbridge, until the name of Route 6 shows.",
+        "args": {
+          "id": "hammerlocke_to_route_6",
+          "hints": [
+              {"toward": 225, "ms": 1000},
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "area",
+          "area": "Route 6"
+        }
+      },
+      {
+        "id": "settle_route_6",
+        "action": "mash_until_overworld",
+        "why": "Until control returns on Route 6.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

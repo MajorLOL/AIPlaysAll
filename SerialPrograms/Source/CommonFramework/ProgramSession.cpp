@@ -21,6 +21,7 @@
 #include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll/AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll/AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "CommonFramework/ProgramStats/StatsDatabase.h"
@@ -482,6 +483,9 @@ void ProgramSession::run_program(){
             if (message.empty()){
                 message = e.name();
             }
+            //  AIPlaysAll: which kind of failure it is, for the help with it
+            //  (AIPlaysAll_ErrorHelp.h).
+            AIPlaysAll::note_failure(message, AIPlaysAll::FailureKind::GAME);
             report_error(message);
             e.send_fatal_error_notif_and_telemetry_report(*env, m_instance->NOTIFICATION_ERROR_FATAL);
         }catch (OperationFailedExceptionWithScreenshot& e){
@@ -493,6 +497,7 @@ void ProgramSession::run_program(){
             if (message.empty()){
                 message = e.name();
             }
+            AIPlaysAll::note_failure(message, AIPlaysAll::FailureKind::GAME);
             report_error(message);
             e.send_fatal_error_notif_and_telemetry_report(*env, m_instance->NOTIFICATION_ERROR_FATAL);
         }catch (OperationFailedException& e){ // no screenshot
@@ -504,6 +509,7 @@ void ProgramSession::run_program(){
             if (message.empty()){
                 message = e.name();
             }
+            AIPlaysAll::note_failure(message, AIPlaysAll::FailureKind::GAME);
             report_error(message);
             e.send_fatal_error_notif_and_telemetry_report(*env, m_instance->NOTIFICATION_ERROR_FATAL);
         }catch (Exception& e){
@@ -513,6 +519,12 @@ void ProgramSession::run_program(){
             if (message.empty()){
                 message = e.name();
             }
+            AIPlaysAll::note_failure(
+                message,
+                dynamic_cast<UserSetupError*>(&e) != nullptr ? AIPlaysAll::FailureKind::SETUP
+                : dynamic_cast<InternalProgramError*>(&e) != nullptr ? AIPlaysAll::FailureKind::PROGRAM
+                : AIPlaysAll::FailureKind::UNKNOWN
+            );
             report_error(message);
             send_program_fatal_error_notification(
                 *env, m_instance->NOTIFICATION_ERROR_FATAL,
@@ -525,6 +537,7 @@ void ProgramSession::run_program(){
             if (message.empty()){
                 message = "Unknown std::exception.";
             }
+            AIPlaysAll::note_failure(message, AIPlaysAll::FailureKind::PROGRAM);
             report_error(message);
             send_program_fatal_error_notification(
                 *env, m_instance->NOTIFICATION_ERROR_FATAL,

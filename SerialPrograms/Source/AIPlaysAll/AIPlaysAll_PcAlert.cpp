@@ -26,6 +26,7 @@
 #include "Common/Qt/Redispatch.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "AIPlaysAll_Discord.h"
+#include "AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
@@ -77,7 +78,30 @@ Alert alert_of(const std::string& title, const Fields& fields, const std::vector
     }
 
     QStringList lines;
+    //  An error that is known: what is wrong and what to do first, in the
+    //  language of the interface, instead of its own words (AIPlaysAll_ErrorHelp.h).
+    bool helped = false;
+    if (alert.kind == Kind::FAILED){
+        for (const std::pair<std::string, std::string>& field : fields){
+            const ErrorHelp help = field.first == "Message:" ? error_help(QString::fromStdString(field.second)) : ErrorHelp();
+            if (!help.known || helped){
+                continue;
+            }
+            helped = true;
+            if (help.title != alert.title){
+                lines << help.title;
+            }
+            for (const QString& step : help.steps){
+                if (lines.size() < MOST_LINES){
+                    lines << (step.size() > LONGEST_LINE ? step.left(LONGEST_LINE - 3).trimmed() + "..." : step);
+                }
+            }
+        }
+    }
     for (const std::pair<std::string, std::string>& field : fields){
+        if (field.first == HELP_FIELD || (helped && field.first == "Message:")){
+            continue;
+        }
         const QString name = QString::fromStdString(field.first).trimmed();
         if (name.startsWith("Current Session") || name.startsWith("Historical Stats")){
             continue;
@@ -510,6 +534,18 @@ public:
         check(
             alert_of("Program Stopped (Fatal Error)", {{"Message:", phone_permission_text("adb: device unauthorized.", true).toStdString()}}, {"Notifs"}).title == tr_ui("Look at your phone"),
             "a phone that waits for its owner"
+        );
+        const Alert cable = alert_of(
+            "Program Stopped (Fatal Error)",
+            {{"Message:", "The board (COM4) does not answer this computer any more."}, {HELP_FIELD, "1. In English."}, {"Current Session:", "Auto Story"}},
+            {"Notifs"}
+        );
+        const ErrorHelp help = error_help("The board (COM4) does not answer this computer any more.");
+        check(cable.title == tr_ui("The program stopped by an error"), "the title of a known error");
+        check(cable.text == help.title + "\n" + help.steps.value(0) + "\n" + help.steps.value(1), "a known error says what to do");
+        check(
+            alert_of("Program Stopped (Fatal Error)", {{"Message:", "Something else."}}, {"Notifs"}).text == "Something else.",
+            "another error keeps its own words"
         );
         const Alert full = alert_of("The storage is full", {{"What to do:", "Search `age0`:\n" + std::string(400, 'x')}, {"A:", "1"}, {"B:", "2"}}, {"Stuck"});
         check(full.kind == Kind::ATTENTION && full.title == "The storage is full", "a program that needs the person");
