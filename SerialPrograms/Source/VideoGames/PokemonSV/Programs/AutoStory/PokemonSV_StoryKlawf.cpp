@@ -55,12 +55,12 @@ const std::vector<MapPlace>& route_to_klawf(){
 const std::vector<MapPlace>& path_up_to_klawf(){
     static const std::vector<MapPlace> PATH{
         paldea_place(3372, 3565),
-        paldea_place(3387, 3564),
-        paldea_place(3400, 3562),   //  From here on the wall is on the left.
-        paldea_place(3410, 3554),
-        paldea_place(3414, 3547),   //  Around the corner of it.
-        paldea_place(3411, 3537),
-        paldea_place(3405, 3520),
+        paldea_place(3387, 3565),
+        paldea_place(3401, 3563),   //  From here on the wall is on the left.
+        paldea_place(3411, 3555.5), //  Seen on a Switch: from (3408, 3556) the wall is straight to the north.
+        paldea_place(3415, 3547.5), //  Around the corner of it.
+        paldea_place(3412, 3537),
+        paldea_place(3405.5, 3520),
         paldea_place(3397, 3509),   //  The higher ground.
     };
     return PATH;
@@ -511,10 +511,30 @@ class Test_PathUpToKlawf : public UnitTest{
 public:
     Test_PathUpToKlawf() : UnitTest("PokemonSV::StoryKlawf - up the narrow path") {}
 
-    //  How many steps it took, or 0 if the player fell off or gave up.
-    static size_t climb(const MapPlace& start, double off_x, double off_z){
+    //  How far to the right of the path the place is, in meters. In the valley, which is wide, 0.
+    static double side_of(const MapPlace& place){
+        if (place.x < paldea_place(3393, 0).x && place.y < paldea_place(0, 3555).y){
+            return 0;
+        }
         const std::vector<MapPlace>& path = path_up_to_klawf();
-        NarrowPath climb(path);
+        double closest = -1;
+        double side = 0;
+        for (size_t leg = 1; leg < path.size(); leg++){
+            const MapPlace& a = path[leg - 1];
+            const MapPlace& b = path[leg];
+            const double away = paldea_distance(place, between(a, b, part_of(place, a, b)));
+            if (closest < 0 || away < closest){
+                closest = away;
+                side = (b.y - a.y) * (place.x - a.x) - (b.x - a.x) * (place.y - a.y);
+            }
+        }
+        return side < 0 ? -closest : closest;
+    }
+
+    //  How many steps it took, or 0 if the player fell off or gave up.
+    //  `wall`: how far to the left of the path it is, in meters.
+    static size_t climb(const MapPlace& start, double off_x, double off_z, double wall){
+        NarrowPath climb(path_up_to_klawf());
         MapPlace player = start;
         for (size_t steps = 1; steps < 60; steps++){
             //  Half a meter more or less each time.
@@ -528,32 +548,25 @@ public:
             if (climb.gave_up()){
                 return 0;
             }
-            //  20 cm at a time. Against the wall the player does not move.
+            //  20 cm at a time. Along the wall the player slides.
             const int count = (int)(WALK_SPEED * (double)step->duration.count() / 1000 / 0.2);
             for (int c = 0; c < count; c++){
                 const MapPlace ahead = paldea_place(-std::sin(step->direction) * 0.2, -std::cos(step->direction) * 0.2);
-                const MapPlace next{player.x + ahead.x, player.y + ahead.y};
-                double closest = -1;
-                double side = 0;
-                for (size_t leg = 1; leg < path.size(); leg++){
-                    const MapPlace& a = path[leg - 1];
-                    const MapPlace& b = path[leg];
-                    const double away = paldea_distance(next, between(a, b, part_of(next, a, b)));
-                    if (closest < 0 || away < closest){
-                        closest = away;
-                        //  Above 0: to the right.
-                        side = (b.y - a.y) * (next.x - a.x) - (b.x - a.x) * (next.y - a.y);
+                const double side = side_of(player);
+                for (const MapPlace& next : {
+                    MapPlace{player.x + ahead.x, player.y + ahead.y},
+                    MapPlace{player.x + ahead.x, player.y},
+                    MapPlace{player.x, player.y + ahead.y},
+                }){
+                    const double next_side = side_of(next);
+                    if (next_side > 6){
+                        return 0;
+                    }
+                    if (next_side >= -wall || next_side > side){
+                        player = next;
+                        break;
                     }
                 }
-                //  The valley is wide.
-                const bool on_path = next.x > paldea_place(3393, 0).x || next.y > paldea_place(0, 3555).y;
-                if (on_path && side < 0 && closest > 3){
-                    break;
-                }
-                if (on_path && side > 0 && closest > 6){
-                    return 0;
-                }
-                player = next;
             }
         }
         return 0;
@@ -569,10 +582,13 @@ public:
         };
         for (const MapPlace& start : STARTS){
             for (const std::pair<double, double>& off : OFF){
-                const size_t steps = climb(start, off.first, off.second);
-                if (steps == 0 || steps > 30){
-                    return "With a map that is off by " + std::to_string(off.first) + ", " + std::to_string(off.second) + ": " +
-                        (steps == 0 ? std::string("did not get up.") : std::to_string(steps) + " steps.");
+                for (double wall : {3.0, 1.5}){
+                    const size_t steps = climb(start, off.first, off.second, wall);
+                    if (steps == 0 || steps > 30){
+                        return "With a map that is off by " + std::to_string(off.first) + ", " + std::to_string(off.second) +
+                            " and the wall at " + std::to_string(wall) + ": " +
+                            (steps == 0 ? std::string("did not get up.") : std::to_string(steps) + " steps.");
+                    }
                 }
             }
         }
