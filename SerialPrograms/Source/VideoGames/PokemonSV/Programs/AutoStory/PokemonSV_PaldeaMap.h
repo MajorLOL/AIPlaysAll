@@ -41,6 +41,8 @@ MapPlace montenevera_pokecenter();
 MapPlace glaseado_gym_pokecenter();
 MapPlace north_province_area_one_pokecenter();
 MapPlace north_province_area_three_pokecenter();
+MapPlace south_province_area_three_pokecenter();
+MapPlace artazon_west_pokecenter();
 
 //  In meters.
 double paldea_distance(const MapPlace& a, const MapPlace& b);
@@ -69,6 +71,12 @@ std::optional<MapPlace> locate_on_map(
 
 //  Opens the map, reads where the player is, and closes it.
 std::optional<MapPlace> locate_player(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const PaldeaGuess& guess
+);
+//  The same with the map closer by, for a narrow path. Only near some Pokemon Centers: fewer are in sight.
+//  `guess` needs a place.
+std::optional<MapPlace> locate_player_closely(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const PaldeaGuess& guess
 );

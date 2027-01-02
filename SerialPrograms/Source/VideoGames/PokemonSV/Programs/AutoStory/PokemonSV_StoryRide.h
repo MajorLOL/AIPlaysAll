@@ -36,11 +36,44 @@ namespace PokemonSV{
 //  The player sits on the ride. Goes along these places, until about 12 meters from the last one.
 //  Wins the wild battles on the way, and heals the lead with items after each one.
 //  `on_dialog`: after a dialog on the way is over, with where the player is then.
+//  `speed`: MAP_WALK_SPEED if the player is on foot.
+//  `is_goal`: if a battle on the way is the one that the player came for. Then this returns true, with
+//  that battle still going on.
 //  Throws an OperationFailedException if it does not get there, or if a battle is lost.
-void ride_by_map(
+bool ride_by_map(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const std::vector<MapPlace>& route,
-    const std::function<void(const MapPlace& place)>& on_dialog = nullptr
+    const std::function<void(const MapPlace& place)>& on_dialog = nullptr,
+    double speed = MAP_RIDE_SPEED,
+    const std::function<bool(ProControllerContext& context)>& is_goal = nullptr
+);
+
+//  What ride_by_map() does with the battles and dialogs on the way, for other ways to get ahead. After a
+//  battle or a dialog, `go_on` is called again. `expected`: about where the player is.
+bool ride_with_battles(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const std::function<bool()>& is_done,
+    const std::function<MapPlace()>& expected,
+    const std::function<void(ProControllerContext& context)>& go_on,
+    const std::function<void(const MapPlace& place)>& on_dialog = nullptr,
+    const std::function<bool(ProControllerContext& context)>& is_goal = nullptr
+);
+
+//  Holds the stick, and lets it go as soon as a battle or a dialog begins. Otherwise it moves the cursor
+//  of the battle menu.
+void ride_to(
+    VideoStream& stream, ProControllerContext& context,
+    const JoystickPosition& direction, Milliseconds duration
+);
+
+//  From next to a Pokecenter to its desk, one of these ways, and a flight to it. That puts the player
+//  where the next step starts. `here`: where the player is now.
+//  Seen on a Switch, in every try: from 22 meters next to it, the map does not let the player fly to it
+//  yet.
+void ride_up_to_pokecenter(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    MapPlace here, const MapPlace& pokecenter, const std::vector<std::vector<MapPlace>>& ways,
+    double speed = MAP_RIDE_SPEED
 );
 
 

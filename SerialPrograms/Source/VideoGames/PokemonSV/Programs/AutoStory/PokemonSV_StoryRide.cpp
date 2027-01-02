@@ -48,8 +48,8 @@ const Milliseconds FREE_RIDE(8000);
 //  Aside, and a little back: along a round rock, straight aside leads against it again.
 const double ASIDE = 1.75;
 
-//  The stick is let go as soon as a battle or a dialog begins. Otherwise it moves the cursor of the
-//  battle menu.
+}
+
 void ride_to(
     VideoStream& stream, ProControllerContext& context,
     const JoystickPosition& direction, Milliseconds duration
@@ -72,6 +72,8 @@ void ride_to(
     wait_until(stream, context, std::chrono::seconds(60), {overworld});
 }
 
+namespace{
+
 void heal_on_the_way(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context){
     try{
         //  A wild Pokemon can come up as soon as the menu is closed.
@@ -93,14 +95,15 @@ void heal_on_the_way(const ProgramInfo& info, VideoStream& stream, ProController
     back_to_overworld_to_save(info, stream, context);
 }
 
-//  Wins the wild battles and clears the dialogs on the way. After one, `go_on` is called again.
-//  `expected`: about where the player is.
-void ride_with_battles(
+}
+
+bool ride_with_battles(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const std::function<bool()>& is_done,
     const std::function<MapPlace()>& expected,
     const std::function<void(ProControllerContext& context)>& go_on,
-    const std::function<void(const MapPlace& place)>& on_dialog
+    const std::function<void(const MapPlace& place)>& on_dialog,
+    const std::function<bool(ProControllerContext& context)>& is_goal
 ){
     size_t battles = 0;
     size_t dialogs = 0;
@@ -120,6 +123,9 @@ void ride_with_battles(
 
         switch (ret){
         case 0:
+            if (is_goal && is_goal(context)){
+                return true;
+            }
             battles++;
             stream.log("A wild battle on the way, number " + std::to_string(battles) + ".");
             run_wild_battle_press_A(stream, context, BattleStopCondition::STOP_OVERWORLD);
@@ -147,13 +153,16 @@ void ride_with_battles(
             );
         }
     }
+    return false;
 }
+
+namespace{
 
 //  One straight ride, as far as it gets: `to` can be a building. `here`: where the player is, and after
 //  the ride where it should be.
 void ride_up_to(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    MapPlace& here, const MapPlace& to
+    MapPlace& here, const MapPlace& to, double speed
 ){
     bool done = false;
     ride_with_battles(
@@ -172,7 +181,7 @@ void ride_up_to(
                 stream.log("The minimap does not show where north is. Riding straight ahead.", COLOR_ORANGE);
             }
             const double pixels = std::hypot(here.x - to.x, here.y - to.y);
-            ride_to(stream, context, {0, +1}, Milliseconds(500 + (int64_t)(pixels / MAP_RIDE_SPEED * 1000)));
+            ride_to(stream, context, {0, +1}, Milliseconds(500 + (int64_t)(pixels / speed * 1000)));
             context.wait_for_all_requests();
             here = to;
             done = true;
@@ -184,18 +193,15 @@ void ride_up_to(
 }
 
 
-//  From next to a Pokecenter to its desk, one of these ways, and a flight to it. That puts the player
-//  where the next step starts.
-//  Seen on a Switch, in every try: from 22 meters next to it, the map does not let the player fly to it
-//  yet.
-static void ride_up_to_pokecenter(
+void ride_up_to_pokecenter(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    MapPlace here, const MapPlace& pokecenter, const std::vector<std::vector<MapPlace>>& ways
+    MapPlace here, const MapPlace& pokecenter, const std::vector<std::vector<MapPlace>>& ways,
+    double speed
 ){
     bool flew = false;
     for (size_t c = 0; !flew && c < ways.size(); c++){
         for (const MapPlace& place : ways[c]){
-            ride_up_to(info, stream, context, here, place);
+            ride_up_to(info, stream, context, here, place, speed);
         }
         try{
             flew = try_to_fly_to_pokecenter_at(info, stream, context, pokecenter, {here, 100});
@@ -226,13 +232,15 @@ static void ride_up_to_pokecenter(
 }
 
 
-void ride_by_map(
+bool ride_by_map(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const std::vector<MapPlace>& route,
-    const std::function<void(const MapPlace& place)>& on_dialog
+    const std::function<void(const MapPlace& place)>& on_dialog,
+    double speed,
+    const std::function<bool(ProControllerContext& context)>& is_goal
 ){
-    PaldeaWalk ride(route, 0, MAP_RIDE_SPEED);
-    ride_with_battles(
+    PaldeaWalk ride(route, 0, speed);
+    return ride_with_battles(
         info, stream, context,
         [&]{ return ride.is_done(); },
         [&]{ return ride.expected(); },
@@ -244,7 +252,8 @@ void ride_by_map(
                 }
             );
         },
-        on_dialog
+        on_dialog,
+        is_goal
     );
 }
 
