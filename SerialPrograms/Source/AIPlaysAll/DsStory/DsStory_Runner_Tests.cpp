@@ -1243,7 +1243,7 @@ public:
 
 private:
     void loop(const Keys& keys){
-        now.random();
+        (void)now.random();
         if (now.fade > 0){
             now.fade--;
             return;

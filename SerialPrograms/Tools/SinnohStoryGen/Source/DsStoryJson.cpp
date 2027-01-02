@@ -1074,7 +1074,8 @@ void Replay::compare_states(const Json& state, const Json& file, const std::stri
         const Json* ret = of.get(name);
         return ret == nullptr ? none : *ret;
     };
-    for (const std::pair<const Json*, const Json*>& sides : {std::make_pair(&state, &file), std::make_pair(&file, &state)}){
+    const std::pair<const Json*, const Json*> both[] = {{&state, &file}, {&file, &state}};
+    for (const std::pair<const Json*, const Json*>& sides : both){
         for (const std::pair<std::string, Json>& var : part(*sides.first, "vars", NOTHING).members()){
             const Json* other = part(*sides.second, "vars", NOTHING).get(var.first);
             if (other == nullptr || *other != var.second){
