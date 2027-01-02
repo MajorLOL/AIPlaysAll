@@ -1,6 +1,6 @@
 # Let's Go, Pikachu! and Let's Go, Eevee! Auto Story
 
-*Experimental.* Plays the story of Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! from a new game through **Misty, the second badge, Nugget Bridge and Bill**, in the game's own tile under **Story**. It stops there: the rest of the story has no route yet. It was tested on recordings of the game and in a made-up game, and has not run on a console yet: [items 2.230a to 2.230j of the test list](HARDWARE-TESTS.md).
+*Experimental.* Plays the story of Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! from a new game through **Misty, the second badge, Bill and the S.S. Anne**, in the game's own tile under **Story**. It stops there: the rest of the story has no route yet. It was tested on recordings of the game and in a made-up game, and has not run on a console yet: [items 2.230a to 2.230l of the test list](HARDWARE-TESTS.md).
 
 It is made like [FireRed's Auto Story](FRLG-AUTOSTORY.md), with one big difference: see [how it plays](#how-it-plays).
 
@@ -32,22 +32,23 @@ The program cannot see from a save which checkpoint it is. When you choose the s
 
 ## What it cannot do yet
 
-- **After Bill** there is no route: it stops in Cerulean City, before the Pokémon Center, with the tickets for the S.S. Anne.
+- **After the S.S. Anne** there is no route: it stops in Vermilion City, before the Pokémon Center, when the partner knows Chop Down. Lt. Surge comes next.
 - **Healing** on the way. It goes to a Pokémon Center only where the table below says so, and uses no Potions. When the whole team faints, the game puts the player in front of one, and the checkpoint is played again from the save.
 - **The AI rescue** of FireRed's Auto Story is not there: AI Plays holds a Pro Controller in its rescue, and this game takes none.
 - **Throwing a ball** was never tried on a console. The program has eight ways to swing the Joy-Con, goes through them until a ball flies, and then keeps to that one.
 
 ## How it plays
 
-- **Walks.** The routes of FireRed come from its decompilation: the program has every map. There is none of Let's Go. So each walk was measured on a public recording of a speedrun: how far the player went from picture to picture, and how bright the ground around the player is at each place. The program has only that brightness, and no picture of the game. The camera of this game looks down at a fixed angle, so the same place always gives the same picture. The program finds the player along the walk several times a second and holds the stick toward the place that comes next. A step too many, or a push aside, is seen and set right.
-- **Lost.** When it does not know the place for a moment, it stands still and looks, on the whole walk if need be. Then it takes a few steps aside, where there is more to see.
+- **Walks.** The routes of FireRed come from its decompilation: the program has every map. There is none of Let's Go. So each walk was measured on a public recording of the game: how far the player went from picture to picture, and how bright the ground around the player is at each place. The program has only that brightness, and no picture of the game. The camera of this game looks down at a fixed angle, so the same place always gives the same picture. The program finds the player along the walk several times a second and holds the stick toward the place that comes next. A step too many, or a push aside, is seen and set right.
+- **Lost.** When it does not know the place for a moment, it stands still and looks, on the whole walk if need be. A tunnel or the corridor of a ship looks the same every few steps: there it looks around the last place that it knew. Then it takes a few steps aside, where there is more to see.
 - **Texts and questions** are seen by their shape on the screen and not by what they say, so the language of the game does not matter. It takes the first answer.
 - **Battles** go by the HP bar of the opponent: when a move takes less than a fifth of it, the next one is tried, and after that the one that took the most is used. In the gym of Brock, Double Kick comes first once the partner knows it (in place of its third move), because nothing works better against rocks. Elsewhere an electric move comes first when the partner has one.
 - **Two against two.** Jessie and James of Team Rocket battle with two Pokémon at once. The program gives both of yours a move, and takes the opponent that the game points at.
-- **Training.** The battles of the story alone leave the partner at about level 14 in Mt. Moon, and the gym of Misty only lets in who has a Pokémon of level 15. So the program catches up to six wild Pokémon in Mt. Moon and up to six on Route 4: a catch gives the whole party experience. With no balls left, it goes on with what it has.
+- **Training.** The battles of the story alone leave the partner at about level 14 in Mt. Moon, and the gym of Misty only lets in who has a Pokémon of level 15. So the program catches up to six wild Pokémon in Mt. Moon, up to six on Route 4 and, for the rival on the S.S. Anne, up to six on Route 6: a catch gives the whole party experience. With no balls left, it goes on with what it has.
 - **The teacher.** A man in the Pokémon Center of Cerulean City teaches the partner a move that only it can learn: Zippy Zap for Pikachu, Buzzy Buzz for Eevee. It takes the place of the second move. Nothing works better against Misty.
 - **The fossil** is always the Helix Fossil.
 - **Bill** gets his own look back at his computer: the program walks there, turns to it and presses A until it answers.
+- **Chop Down.** The captain of the S.S. Anne teaches it to the partner. It is no move of a battle and takes the place of none. The ship sails as soon as the player goes off it: there is no way back to what was left on it.
 - **Wild Pokémon** walk around in this game. When one comes in the way, the program runs from it, except where it needs one: Pewter's gym only lets in who has a Pokémon of the type Grass or Water. It catches an Oddish (Let's Go, Pikachu!) or a Bellsprout (Let's Go, Eevee!) on Route 2, by the name on the screen, and two more for the experience.
 
 The walks and the checkpoints are made by [LGPEStoryGen](../SerialPrograms/Tools/LGPEStoryGen/README.md), and so is this page.
@@ -102,3 +103,12 @@ The walks and the checkpoints are made by [LGPEStoryGen](../SerialPrograms/Tools
 | `04.02` Nugget Bridge | Cerulean City, before the Pokémon Center | Past the five trainers of the bridge and the man of Team Rocket behind it (71 tiles) |
 | `04.03` Bill | Route 24, north of the bridge | Over Route 25 to the house of Bill (81 tiles)<br>Bill, who looks like a Pokémon<br>To his computer (5 tiles)<br>Starts it: he is himself again, and gives two tickets for the S.S. Anne<br>Out of the house (2 tiles) |
 | `04.04` Back to Cerulean City | Route 25, before the house of Bill | Down the ledges along the water, and to the Pokémon Center (136 tiles)<br>The nurse heals the party |
+
+### Vermilion City and the S.S. Anne
+
+| Checkpoint | Starts at | What it does |
+|---|---|---|
+| `05.01` The hole in the wall | Cerulean City, before the Pokémon Center | To the house where Team Rocket broke in (40 tiles)<br>The partner finds the way that the thief took<br>Out through the hole in the wall (7 tiles)<br>Out of the city and over Route 5 (68 tiles)<br>The rival and Blue, before the Underground Path<br>Into the building (4 tiles)<br>Down the stairs (7 tiles)<br>Through the Underground Path (44 tiles)<br>Out of the building (2 tiles) |
+| `05.02` Vermilion City | Route 6, before the Underground Path | Catches up to six, for the experience<br>Over Route 6 and into the Pokémon Center of Vermilion City (43 tiles)<br>The nurse heals the party |
+| `05.03` The rival on the S.S. Anne | Vermilion City, before the Pokémon Center | To the harbor (49 tiles)<br>The sailor looks at the ticket<br>Aboard (16 tiles)<br>The S.S. Anne<br>Into the ship (8 tiles)<br>The rival, and Blue<br>Up the stairs (27 tiles)<br>To the other end of the second floor (48 tiles)<br>The battle with the rival |
+| `05.04` The captain | the S.S. Anne, before the stairs to the captain | Up the stairs (4 tiles)<br>To the captain (3 tiles)<br>He feels better, and the partner learns Chop Down<br>Down the stairs (4 tiles)<br>Back to the other stairs (52 tiles)<br>Off the ship (32 tiles)<br>Over the pier (15 tiles)<br>The S.S. Anne sails<br>Back to the Pokémon Center (50 tiles)<br>The nurse heals the party |

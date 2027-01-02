@@ -98,6 +98,8 @@ UnitTestResult check_walks(CancellableScope&){
 }
 
 //  The player is found at the place where the picture is from, or not at all.
+//  Where the walk looks alike in two places, such as in a tunnel, it is found by
+//  who knows about where it was.
 UnitTestResult check_places(CancellableScope&){
     for (const WalkData* walk : all_walks()){
         const Route& route = route_of(*walk);
@@ -105,10 +107,17 @@ UnitTestResult check_places(CancellableScope&){
         size_t found = 0;
         for (size_t c = 0; c < route.places().size(); c += 4){
             const RoutePlace& place = route.places()[c];
-            const std::optional<RoutePosition> position = find_on_route(route, place.view);
+            std::optional<RoutePosition> position = find_on_route(route, place.view);
+            if (!position && c == 0){
+                return std::string(walk->name) + ": its start is not found";
+            }
+            if (!position){
+                RouteTracker tracker(route, route.along(c));
+                tracker.update(place.view, {});
+                position = tracker.position();
+            }
             tried++;
             if (!position){
-                //  It looks like another place.
                 continue;
             }
             found++;
@@ -117,7 +126,7 @@ UnitTestResult check_places(CancellableScope&){
                 return std::format("{}: {:.1f} tiles off at {:.1f}", walk->name, off, route.along(c));
             }
         }
-        if (found * 10 < tried * 7){
+        if (found < tried){
             return std::format("{}: {} of {} places found", walk->name, found, tried);
         }
     }
@@ -236,7 +245,10 @@ constexpr Part PARTS[] = {
     {"to Cerulean City",            "03.01", "03.01", "03.02", 9},
     {"Misty",                       "03.02", "03.02", "04.01", 10},
     {"the rival and Nugget Bridge", "04.01", "04.02", "04.03", 11},
-    {"Bill",                        "04.03", "04.04", "",      12},
+    {"Bill",                        "04.03", "04.04", "05.01", 12},
+    {"the Underground Path",        "05.01", "05.01", "05.02", 13},
+    {"to Vermilion City",           "05.02", "05.02", "05.03", 14},
+    {"the S.S. Anne",               "05.03", "05.04", "",      15},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
@@ -365,7 +377,10 @@ public:
         }
     }
     LightScreen& box(double x, double y, double width, double height, Color color){
-        const ImageFloatBox place(x, y, width, height);
+        if (y >= 1){
+            return *this;
+        }
+        const ImageFloatBox place(x, y, width, std::min(height, 1 - y));
         const ImagePixelBox dots = floatbox_to_pixelbox(m_image.width(), m_image.height(), place);
         for (size_t r = dots.min_y; r < dots.max_y; r++){
             for (size_t c = dots.min_x; c < dots.max_x; c++){
@@ -403,6 +418,19 @@ public:
             .box(0.460, 0.825, 0.290, 0.070, Color(206, 244, 210))
             .words(0.010, 0.870);
     }
+    //  The pavement of Vermilion City along the water: bricks, and stones with a
+    //  wall below them and a white strip at the foot of that.
+    LightScreen& quay(double down){
+        return box(0, 0.740 + down, 1, 0.090, Color(205, 130, 82))
+            .box(0, 0.830 + down, 1, 0.065, Color(225, 227, 228))
+            .box(0, 0.895 + down, 1, 0.025, Color(130, 135, 142))
+            .box(0, 0.920 + down, 1, 0.026, Color(251, 252, 253))
+            .box(0, 0.946 + down, 1, 0.054, Color(60, 120, 190));
+    }
+    LightScreen& opponents(){
+        return box(0.776, 0.745, 0.088, 0.095, Color(235, 120, 60)).box(0.889, 0.745, 0.088, 0.095, Color(235, 120, 60))
+            .box(0.874, 0.780, 0.012, 0.035, Color(250, 250, 250));
+    }
     StoryScreen read() const{ return read_story_screen(m_image); }
 private:
     ImageRGB32 m_image;
@@ -428,6 +456,10 @@ UnitTestResult check_light_floor(CancellableScope&){
         {"a battle", LightScreen(206, 206).battle().read(), StoryShows::TEXT, true},
         {"a battle on dark ground", LightScreen(110, 110).battle().read(), StoryShows::TEXT, true},
         {"a text on dark ground", LightScreen(110, 110).talk().read(), StoryShows::TEXT, false},
+        {"the quay of a harbor", LightScreen(130, 130).quay(0).read(), StoryShows::OTHER, false},
+        {"the quay, lower in the picture", LightScreen(130, 130).quay(0.030).read(), StoryShows::OTHER, false},
+        {"the quay, lower still", LightScreen(130, 130).quay(0.045).read(), StoryShows::OTHER, false},
+        {"two opponents to choose from", LightScreen(110, 110).opponents().read(), StoryShows::TARGETS, false},
         {"a page", LightScreen(110, 110).box(0, 0.955, 1, 0.045, Color(252, 252, 252)).read(), StoryShows::PAGE, false},
     };
     for (const Case& c : cases){

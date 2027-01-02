@@ -172,6 +172,11 @@ std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
         if (std::optional<RoutePosition> ret = find_on_route(m_route, view, *m_about - 4, *m_about + 6)){
             return ret;
         }
+        //  A tunnel or a corridor looks alike every few tiles. A battle or a text
+        //  leaves the player where it was.
+        if (std::optional<RoutePosition> ret = find_on_route(m_route, view, *m_about - 1.2, *m_about + 1.2)){
+            return ret;
+        }
     }
     return find_on_route(m_route, view);
 }

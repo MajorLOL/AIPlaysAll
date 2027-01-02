@@ -11,7 +11,8 @@ namespace PokemonAutomation{
 namespace LGPEStoryGen{
 
 
-//  Seconds of the recording that the README names.
+//  Seconds of the recording that the README names. From 100000 on: 100000 and the
+//  second of the other recording, for a place where the first one never goes.
 const std::vector<WalkSource> WALK_SOURCES = {
     {"Bedroom_ToRival", {{150.0, 152.0}, {156.0, 158.15}}},
     {"Bedroom_ToStairs", {{173.25, 174.4}}},
@@ -61,6 +62,27 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"BillHouse_ToPc", {{2654.0, 2655.6}}},
     {"BillHouse_ToDoor", {{2674.0, 2676.0}}},
     {"Route25_ToCerulean", {{2678.2, 2704.0}, {2249.4, 2241.8, -5.7, -1.5}, {2108.1, 2107.9}}},
+    {"Cerulean_CenterToHouse", {{2107.9, 2108.1}, {2241.8, 2249.2}, {2717.0, 2717.4, 7.0, 0.0}}},
+    {"Pier_ToShip", {{3071.4, 3077.8}}},
+    {"Ship1F_ToBlue", {{3084.4, 3087.6}}},
+    {"Ship1F_ToStairs", {{3108.6, 3113.8}}},
+    {"Ship2F_ToRival", {{3116.0, 3125.4}}},
+    {"Ship2F_ToCaptain", {{3236.8, 3239.2}}},
+    {"Captain_ToHim", {{3241.0, 3243.2}}},
+    {"Captain_ToDoor", {{3266.2, 3267.6}}},
+    {"Ship2F_ToStairs", {{3269.8, 3280.0}}},
+    {"Ship1F_ToExit", {{3282.4, 3288.0}}},
+    {"UndergroundNorth_ToStairs", {{2818.0, 2820.4}}},
+    {"UndergroundPath_ToSouth", {{3346.2, 3330.6}}},
+    {"UndergroundSouth_ToDoor", {{2858.2, 2859.4}}},
+    {"CeruleanHouse_ToHole", {{2742.4, 2744.4}}},
+    {"Cerulean_HoleToRoute5", {{2747.0, 2765.8}}},
+    {"Route5_ToUnderground", {{2814.4, 2815.8}}},
+    {"Pier_ToSailor", {{3293.4, 3299.4}}},
+    {"Route6_ToCenter", {{3325.2, 3316.2}, {110406.0, 110410.2}}},
+    {"Vermilion_CenterToHarbor", {{110438.6, 110438.8}, {110410.0, 110407.0, 1.0, -0.6}, {3315.0, 3306.2, 0.2, -0.8}, {3060.0, 3063.2}}},
+    {"Vermilion_HarborToCenter", {{3299.0, 3299.4}, {3304.0, 3315.0, -0.9, 0.2}, {110407.0, 110410.2, -0.2, 0.8}}},
+    {"Route6_Grass", {{3325.2, 3324.8}, {2873.8, 2875.6}, {2946.0, 2951.0}}},
 };
 
 namespace{
@@ -234,7 +256,48 @@ const std::vector<Chapter> STORY = {
         }},
         {"04.04", "Back to Cerulean City", "Route 25, before the house of Bill", {
             walk("Route25_ToCerulean", "DOOR", "Down the ledges along the water, and to the Pokemon Center", 0),
-            heal("Cerulean_CenterToRival", "The nurse heals the party"),
+            heal("Cerulean_CenterToHouse", "The nurse heals the party"),
+        }},
+    }},
+    {"Vermilion City and the S.S. Anne", {
+        {"05.01", "The hole in the wall", "Cerulean City, before the Pokemon Center", {
+            walk("Cerulean_CenterToHouse", "DOOR", "To the house where Team Rocket broke in", 0),
+            scene("CeruleanHouse_ToHole", "The partner finds the way that the thief took"),
+            walk("CeruleanHouse_ToHole", "DOOR", "Out through the hole in the wall", 75),
+            walk("Cerulean_HoleToRoute5", "SCENE", "Out of the city and over Route 5"),
+            scene("Route5_ToUnderground", "The rival and Blue, before the Underground Path"),
+            walk("Route5_ToUnderground", "DOOR", "Into the building", 0),
+            walk("UndergroundNorth_ToStairs", "DOOR", "Down the stairs"),
+            walk("UndergroundPath_ToSouth", "DOOR", "Through the Underground Path", 180),
+            walk("UndergroundSouth_ToDoor", "DOOR", "Out of the building", 180),
+        }},
+        {"05.02", "Vermilion City", "Route 6, before the Underground Path", {
+            train("Route6_Grass", "Catches up to six, for the experience", 6),
+            walk("Route6_ToCenter", "DOOR", "Over Route 6 and into the Pokemon Center of Vermilion City", 0),
+            heal("Vermilion_CenterToHarbor", "The nurse heals the party"),
+        }},
+        {"05.03", "The rival on the S.S. Anne", "Vermilion City, before the Pokemon Center", {
+            walk("Vermilion_CenterToHarbor", "SCENE", "To the harbor"),
+            scene("Pier_ToShip", "The sailor looks at the ticket"),
+            walk("Pier_ToShip", "SCENE", "Aboard"),
+            scene("Ship1F_ToBlue", "The S.S. Anne"),
+            walk("Ship1F_ToBlue", "SCENE", "Into the ship"),
+            scene("Ship1F_ToStairs", "The rival, and Blue"),
+            walk("Ship1F_ToStairs", "DOOR", "Up the stairs"),
+            walk("Ship2F_ToRival", "SCENE", "To the other end of the second floor"),
+            scene("Ship2F_ToCaptain", "The battle with the rival"),
+        }},
+        {"05.04", "The captain", "the S.S. Anne, before the stairs to the captain", {
+            walk("Ship2F_ToCaptain", "DOOR", "Up the stairs"),
+            walk("Captain_ToHim", "TALK", "To the captain", 10),
+            scene("Captain_ToDoor", "He feels better, and the partner learns Chop Down"),
+            walk("Captain_ToDoor", "DOOR", "Down the stairs"),
+            walk("Ship2F_ToStairs", "DOOR", "Back to the other stairs"),
+            walk("Ship1F_ToExit", "DOOR", "Off the ship", 0),
+            walk("Pier_ToSailor", "SCENE", "Over the pier"),
+            scene("Vermilion_HarborToCenter", "The S.S. Anne sails"),
+            walk("Vermilion_HarborToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("Vermilion_CenterToHarbor", "The nurse heals the party"),
         }},
     }},
 };
