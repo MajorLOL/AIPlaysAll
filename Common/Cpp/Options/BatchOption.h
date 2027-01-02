@@ -7,6 +7,8 @@
 #ifndef PokemonAutomation_Options_BatchOption_H
 #define PokemonAutomation_Options_BatchOption_H
 
+#include <string>
+#include <vector>
 #include "Common/Cpp/Containers/Pimpl.h"
 #include "Common/Cpp/Containers/FixedLimitVector.h"
 #include "ConfigOption.h"
@@ -41,6 +43,8 @@ public:
 
     bool horizontal() const;
     FixedLimitVector<ConfigOption*> options() const;
+    //  The names in the JSON of the options that are not shown now.
+    std::vector<std::string> hidden_names() const;
 
 
 private:

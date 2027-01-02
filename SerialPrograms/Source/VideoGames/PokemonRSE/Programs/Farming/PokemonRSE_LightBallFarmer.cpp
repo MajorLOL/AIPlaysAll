@@ -222,7 +222,7 @@ void LightBallFarmer::battle(SingleSwitchProgramEnvironment& env, Story& story, 
             continue;
         }
         const SafariBattle::Action action = decide.next(
-            StoryBattleScreen::read_picture(*frame.frame), current_time()
+            StoryBattleScreen::read_picture(*frame.frame, StoryGame::EMERALD), current_time()
         );
         bool over = false;
         switch (action){
@@ -338,7 +338,7 @@ bool LightBallFarmer::look_at_items(SingleSwitchProgramEnvironment& env, Story& 
 
 LightBallFarmer::End LightBallFarmer::play_round(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     Round round;
-    Story story{env.console, context, light_ball_walk(), AutoStory::Starter::TREECKO, 50, 0};
+    Story story{env.console, context, StoryGame::EMERALD, light_ball_walk(), AutoStory::Starter::TREECKO, 50, 0};
     story.fight = [&](const std::string&, bool){
         battle(env, story, round);
     };

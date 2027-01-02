@@ -5,8 +5,11 @@
  *
  */
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <utility>
+#include <vector>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
@@ -126,6 +129,39 @@ std::string lower_case(const std::string& text){
         ret += (char)std::tolower((unsigned char)c);
     }
     return ret;
+}
+std::string only_letters(const std::string& text){
+    std::string ret;
+    for (char c : text){
+        if (c >= 'a' && c <= 'z'){
+            ret += c;
+        }else if (c >= 'A' && c <= 'Z'){
+            ret += (char)(c - 'A' + 'a');
+        }
+    }
+    return ret;
+}
+bool reads_as(const std::string& text, const std::string& name){
+    const std::string have = only_letters(text);
+    const std::string want = only_letters(name);
+    if (want.empty() || have.size() + 1 < want.size()){
+        return false;
+    }
+    const size_t allowed = want.size() / 5;
+    //  The best place of "want" in "have" (edit distance, any start and end).
+    std::vector<size_t> row(have.size() + 1, 0);
+    for (size_t i = 1; i <= want.size(); i++){
+        std::vector<size_t> next(have.size() + 1, i);
+        for (size_t j = 1; j <= have.size(); j++){
+            next[j] = std::min({
+                row[j - 1] + (want[i - 1] == have[j - 1] ? 0 : 1),
+                row[j] + 1,
+                next[j - 1] + 1,
+            });
+        }
+        row = std::move(next);
+    }
+    return *std::min_element(row.begin(), row.end()) <= allowed;
 }
 
 
@@ -248,16 +284,18 @@ bool question_shown(const ImageViewRGB32& frame, StoryGame game){
 bool start_menu_shown(const ImageViewRGB32& frame, StoryGame game){
     //  start_menu.c: a window of 7 tiles wide from tile (22, 1), a line of 16
     //  pixels each, five at least. White above, right of and under the first
-    //  line, whose letters are dark.
+    //  line, whose letters are dark: 0.06 of it for BAG in a soft picture, the
+    //  shortest line, which is the first one before the first Pokemon.
     const double dark = dark_part(frame, gba_box(184, 18, 42, 12));
+    const double LEAST = 0.04;
     if (game == StoryGame::RUBY_SAPPHIRE){
         //  From tile (22, 0) to (29, ...) with the player's frame in the outer
         //  tiles. The red outline of the cursor goes through the right part.
-        return dark >= 0.08 && dark <= 0.6 &&
+        return dark >= LEAST && dark <= 0.6 &&
             part_in_range(frame, gba_box(185, 9, 46, 5), 215, 255) >= 0.95 &&
             part_in_range(frame, gba_box(228, 9, 3, 74), 215, 255) >= 0.85;
     }
-    return dark >= 0.08 && dark <= 0.6 &&
+    return dark >= LEAST && dark <= 0.6 &&
         part_in_range(frame, gba_box(177, 9, 53, 5), 215, 255) >= 0.95 &&
         part_in_range(frame, gba_box(228, 9, 3, 74), 215, 255) >= 0.95;
 }
@@ -344,32 +382,31 @@ void answer_question(Story& story, bool yes){
 }
 
 
+bool StillPicture::add(AutoStoryScroll::Screen screen, WallClock time){
+    //  Only the map scrolling, a fade or a window that opens changes more.
+    constexpr double STILL = 2.5;
+    if (m_first || !AutoStoryScroll::stands_still(m_screen, screen, STILL)){
+        m_since = time;
+    }
+    m_first = false;
+    m_screen = std::move(screen);
+    return time - m_since >= 100ms;
+}
 bool still_picture(Story& story, AutoStoryScroll::Screen& screen, Milliseconds longest){
-    //  People walk around and water moves by itself: only the map scrolling,
-    //  a fade or a window that opens changes this much of the picture.
-    const double STILL = 2.5;
     story.context.wait_for_all_requests();
     const WallClock deadline = current_time() + longest;
     WallClock last = WallClock::min();
-    WallClock still_since = WallClock::min();
-    AutoStoryScroll::Screen now;
-    bool first = true;
+    StillPicture picture;
     while (true){
         VideoSnapshot frame = story.console.video().snapshot();
+        bool still = false;
         if (frame && frame.timestamp != last){
-            now = sample_game(*frame.frame);
-            const bool still = !first && AutoStoryScroll::screen_mismatch(screen, now, 0, 0) <= STILL;
-            std::swap(screen, now);
-            first = false;
-            if (!still){
-                still_since = frame.timestamp;
-            }else if (frame.timestamp - still_since >= 100ms){
-                return true;
-            }
             last = frame.timestamp;
+            still = picture.add(sample_game(*frame.frame), frame.timestamp);
         }
-        if (current_time() >= deadline){
-            return false;
+        if (still || current_time() >= deadline){
+            screen = picture.screen();
+            return still;
         }
         story.context.wait_for(30ms);
     }

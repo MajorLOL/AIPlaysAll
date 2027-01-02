@@ -4525,10 +4525,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsDataRS.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMenus.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMenus.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.cpp

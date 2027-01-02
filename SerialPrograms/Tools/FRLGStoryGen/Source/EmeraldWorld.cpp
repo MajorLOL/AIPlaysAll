@@ -1,14 +1,16 @@
-/*  FRLG Story Generator: the overworld of Pokemon Emerald, played by inputs
+/*  FRLG Story Generator: the overworld of the Hoenn games, played by inputs
  *
  *  From: https://github.com/PokemonAutomation/
  *
  *  The map, the player and the people. Function names in the comments are
- *  those of pret/pokeemerald.
+ *  those of pret/pokeemerald; pokeruby's code is the same there, or what
+ *  differs stands under ruby().
  *
  */
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <stdexcept>
 #include "EmeraldWorld.h"
 
@@ -49,9 +51,38 @@ EmeraldWorld::Direction EmeraldWorld::direction_from_name(const std::string& nam
 }
 
 
-EmeraldWorld::EmeraldWorld(const std::string& root) : m_code(root), m_root(root){
+EmeraldWorld::EmeraldWorld(const std::string& root, HoennGame game) : m_code(root, game), m_root(root){
     read_tables();
     new_game();
+}
+
+namespace{
+//  What this model calls by Emerald's name, and what pokeruby has for it:
+//  another name, or a number where its code has only that.
+const std::map<std::string, std::string>& ruby_constants(){
+    static const std::map<std::string, std::string> LIST = {
+        //  include/constants/metatile_behaviors.h
+        {"MB_EAST_ARROW_WARP", "MB_UNUSED_EAST_ARROW_WARP"}, {"MB_DEEP_SOUTH_WARP", "MB_UNUSED_DEEP_SOUTH_WARP"},
+        {"MB_EASTWARD_CURRENT", "MB_UNUSED_EASTWARD_CURRENT"}, {"MB_DEEP_WATER", "MB_UNUSED_DEEP_WATER"},
+        {"MB_INTERIOR_DEEP_WATER", "MB_SEMI_DEEP_WATER"},
+        {"MB_PACIFIDLOG_VERTICAL_LOG_TOP", "MB_PACIFIDLOG_VERTICAL_LOG_1"},
+        {"MB_PACIFIDLOG_VERTICAL_LOG_BOTTOM", "MB_PACIFIDLOG_VERTICAL_LOG_2"},
+        {"MB_PACIFIDLOG_HORIZONTAL_LOG_LEFT", "MB_PACIFIDLOG_HORIZONTAL_LOG_1"},
+        {"MB_PACIFIDLOG_HORIZONTAL_LOG_RIGHT", "MB_PACIFIDLOG_HORIZONTAL_LOG_2"},
+        //  include/constants/map_types.h, is_map_type_1_2_3_5_or_6 (src/overworld.c)
+        {"MAP_TYPE_OCEAN_ROUTE", "MAP_TYPE_6"},
+        //  ClearTempFieldEventData: TEMP_FLAGS_SIZE is 4 bytes, TEMP_VARS_SIZE 32
+        {"TEMP_FLAGS_START", "0x1"}, {"TEMP_FLAGS_END", "0x1F"}, {"TEMP_VARS_START", "0x4000"}, {"TEMP_VARS_END", "0x400F"},
+        {"TRAINER_FLAGS_START", "TRAINER_FLAG_START"},
+        //  gUnknown_08376364 (src/field_tasks.c)
+        {"STEP_CB_DUMMY", "0"}, {"STEP_CB_ASH", "1"}, {"STEP_CB_TRUCK", "5"}, {"STEP_CB_CRACKED_FLOOR", "7"},
+        //  GiveMonToPlayer (src/pokemon_2.c), SendMonToPC
+        {"MON_GIVEN_TO_PARTY", "0"}, {"MON_GIVEN_TO_PC", "1"}, {"PARTY_NOTHING_CHOSEN", "0xFF"},
+        //  include/constants/items.h
+        {"ITEM_TM01", "ITEM_TM01_FOCUS_PUNCH"}, {"ITEM_HM08", "ITEM_HM08_DIVE"},
+    };
+    return LIST;
+}
 }
 
 //  A number, or a constant by its name.
@@ -59,6 +90,14 @@ int EmeraldWorld::number(const char* constant) const{
     auto it = m_numbers.find(constant);
     if (it != m_numbers.end()){
         return it->second;
+    }
+    if (ruby()){
+        auto other = ruby_constants().find(constant);
+        if (other != ruby_constants().end()){
+            const int x = number(other->second.c_str());
+            m_numbers.emplace(constant, x);
+            return x;
+        }
     }
     std::string name = constant;
     int64_t x = 0;
@@ -77,7 +116,8 @@ int EmeraldWorld::number(const char* constant) const{
 //  The start
 
 void EmeraldWorld::new_game(bool female){
-    m_flags.assign(static_cast<size_t>(number("FLAGS_COUNT")), 0);
+    //  pokeruby's FLAGS_COUNT is the size of gSaveBlock1.flags in bytes.
+    m_flags.assign(static_cast<size_t>(number("FLAGS_COUNT")) * (ruby() ? 8 : 1), 0);
     m_vars.assign(static_cast<size_t>(number("VARS_END") - number("VARS_START") + 1), 0);
     m_special_vars.assign(0x20, 0);
     m_bag.clear();
@@ -102,8 +142,13 @@ void EmeraldWorld::new_game(bool female){
     m_location = m_last_warp = m_dynamic_warp = m_hole_warp = m_escape_warp = WarpTo();
     //  SetDefaultFlagsAndVars and the like: InitPlayerTrainerId, VAR defaults
     //  are 0. EventScript_ResetAllMapFlags runs after WarpToTruck.
-    m_heal_warp = m_heal_places.at(static_cast<size_t>(number(
-        female ? "HEAL_LOCATION_LITTLEROOT_TOWN_MAYS_HOUSE_2F" : "HEAL_LOCATION_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F")));
+    if (ruby()){
+        //  NewGameInitData fills gSaveBlock1 with 0 and sets no lastHealLocation.
+        m_heal_warp = {0, 0, 0, 0};
+    }else{
+        m_heal_warp = m_heal_places.at(static_cast<size_t>(number(
+            female ? "HEAL_LOCATION_LITTLEROOT_TOWN_MAYS_HOUSE_2F" : "HEAL_LOCATION_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F")));
+    }
     run_at_once(m_code.address("EventScript_ResetAllMapFlags"));
     //  WarpToTruck: no warp and no place, so the middle of the map.
     warp_to({number("MAP_INSIDE_OF_TRUCK"), -1, -1, -1}, Exit::STAY);
@@ -184,14 +229,47 @@ bool EmeraldWorld::can_learn(int species, const std::string& move){
         m_learnsets = read_file(m_root + "/src/data/pokemon/tmhm_learnsets.h");
     }
     size_t at = m_learnsets.find("[" + m_code.name_of("SPECIES_", species) + "]");
+    if (ruby()){
+        //  "TMHM(HM01_CUT)" up to the next species.
+        const size_t next = m_learnsets.find("[SPECIES_", at + 1);
+        const std::string wanted = "_" + move + ")";
+        for (size_t it = m_learnsets.find("TMHM(", at); at != std::string::npos && it < next; it = m_learnsets.find("TMHM(", it + 1)){
+            if (m_learnsets.compare(it + 9, wanted.size(), wanted) == 0){
+                return true;
+            }
+        }
+        return false;
+    }
     size_t found = m_learnsets.find("." + move + " = TRUE", at);
     return at != std::string::npos && found != std::string::npos && found < m_learnsets.find("} }", at);
+}
+
+std::vector<int> EmeraldWorld::machines(const std::string& move) const{
+    std::vector<int> out;
+    if (!ruby()){
+        for (const char* machine : {"ITEM_HM_", "ITEM_TM_"}){
+            if (m_code.has_constant(machine + move)){
+                out.push_back(static_cast<int>(m_code.constant(machine + move)));
+            }
+        }
+        return out;
+    }
+    //  "ITEM_HM01_CUT"
+    for (const auto& [machine, count] : {std::pair<const char*, int>("ITEM_HM", 8), std::pair<const char*, int>("ITEM_TM", 50)}){
+        for (int i = 1; i <= count; i++){
+            const std::string name = machine + std::string(i < 10 ? "0" : "") + std::to_string(i) + "_" + move;
+            if (m_code.has_constant(name)){
+                out.push_back(static_cast<int>(m_code.constant(name)));
+            }
+        }
+    }
+    return out;
 }
 
 std::map<std::string, int> EmeraldWorld::snapshot() const{
     std::map<std::string, int> out;
     int trainers_first = number("TRAINER_FLAGS_START");
-    int trainers_last = number("TRAINER_FLAGS_END");
+    int trainers_last = ruby() ? number("SYSTEM_FLAGS") - 1 : number("TRAINER_FLAGS_END");
     for (int id = number("TEMP_FLAGS_END") + 1; id < static_cast<int>(m_flags.size()); id++){
         if (!flag(id)){
             continue;
@@ -379,7 +457,10 @@ void EmeraldWorld::make_object(const Template& t){
     item.graphics = t.graphics;
     item.x = item.home_x = t.x;
     item.y = item.home_y = t.y;
-    item.elevation = t.elevation;
+    //  UpdateObjectEventElevationAndPriority: the height of the tile, as soon
+    //  as somebody is there, whatever the template says.
+    const int there = elevation_at(t.x, t.y);
+    item.elevation = there == 15 ? t.elevation : there;
     item.movement_type = t.movement_type;
     item.facing = static_cast<Direction>(m_first_facing.at(static_cast<size_t>(t.movement_type)));
     bool ranged = m_has_range.at(static_cast<size_t>(t.movement_type)) != 0;
@@ -431,6 +512,37 @@ int EmeraldWorld::object_at(int x, int y, int elevation, bool any_elevation) con
     return -1;
 }
 
+
+bool EmeraldWorld::outdoors(int map_type) const{        //  IsMapTypeOutdoors
+    return map_type == number("MAP_TYPE_ROUTE") || map_type == number("MAP_TYPE_TOWN") || map_type == number("MAP_TYPE_UNDERWATER") ||
+        map_type == number("MAP_TYPE_CITY") || map_type == number("MAP_TYPE_OCEAN_ROUTE");
+}
+
+bool EmeraldWorld::can_run() const{
+    static const char* const DISALLOWED[] = {
+        "MB_NO_RUNNING", "MB_LONG_GRASS", "MB_HOT_SPRINGS", "MB_PACIFIDLOG_VERTICAL_LOG_TOP", "MB_PACIFIDLOG_VERTICAL_LOG_BOTTOM",
+        "MB_PACIFIDLOG_HORIZONTAL_LOG_LEFT", "MB_PACIFIDLOG_HORIZONTAL_LOG_RIGHT",
+    };
+    const Map& here = *m_maps.at(m_map);
+    if (!flag("FLAG_SYS_B_DASH") || m_surfing || (ruby() ? here.type == number("MAP_TYPE_INDOOR") : !here.running)){
+        return false;
+    }
+    const int behavior = behavior_at(m_x, m_y);
+    for (const char* name : DISALLOWED){
+        if (behavior == number(name)){
+            return false;
+        }
+    }
+    return behavior != number("MB_FORTREE_BRIDGE") || (m_event_elevation & 1) != 0;
+}
+
+int EmeraldWorld::light_radius() const{
+    static const std::vector<int> EMERALD{200, 72, 64, 56, 48, 40, 32, 24, 0};
+    static const std::vector<int> RUBY{200, 72, 56, 40, 24};        //  gMaxFlashLevel is 4 there
+    const std::vector<int>& radii = ruby() ? RUBY : EMERALD;
+    //  SetFlashLevel
+    return m_flash_level < 0 || static_cast<size_t>(m_flash_level) >= radii.size() ? radii[0] : radii[static_cast<size_t>(m_flash_level)];
+}
 
 bool EmeraldWorld::wild_pokemon_at(int x, int y) const{
     //  StandardWildEncounter: MetatileBehavior_IsLandWildEncounter
@@ -911,18 +1023,18 @@ void EmeraldWorld::load_map(const WarpTo& to, bool keep_place){
     for (int id = number("TEMP_VARS_START"); id <= number("TEMP_VARS_END"); id++){
         set_var(id, 0);
     }
-    for (const char* name : {"FLAG_SYS_ENC_UP_ITEM", "FLAG_SYS_ENC_DOWN_ITEM", "FLAG_SYS_USE_STRENGTH", "FLAG_SYS_CTRL_OBJ_DELETE",
-        "FLAG_NURSE_UNION_ROOM_REMINDER"}
-    ){
+    for (const char* name : {"FLAG_SYS_ENC_UP_ITEM", "FLAG_SYS_ENC_DOWN_ITEM", "FLAG_SYS_USE_STRENGTH", "FLAG_SYS_CTRL_OBJ_DELETE"}){
         set_flag(number(name), false);
     }
-    auto outdoors = [this](int type){       //  IsMapTypeOutdoors
-        return type == number("MAP_TYPE_ROUTE") || type == number("MAP_TYPE_TOWN") || type == number("MAP_TYPE_UNDERWATER") ||
-            type == number("MAP_TYPE_CITY") || type == number("MAP_TYPE_OCEAN_ROUTE");
-    };
+    if (!ruby()){
+        set_flag(number("FLAG_NURSE_UNION_ROOM_REMINDER"), false);
+    }
     if (!keep_place && outdoors(here.type)){
         set_flag(number("FLAG_SYS_USE_FLASH"), false);
     }
+    //  SetDefaultFlashLevel; pokeruby has fewer levels, the last but one of
+    //  Emerald's looks like its last (light_radius()).
+    m_flash_level = !here.dark ? 0 : flag("FLAG_SYS_USE_FLASH") ? 1 : ruby() ? 4 : 7;
 
     m_grid = layout(m_layout).blocks;
     run_map_script(number("MAP_SCRIPT_ON_TRANSITION"));
@@ -952,6 +1064,9 @@ void EmeraldWorld::load_map(const WarpTo& to, bool keep_place){
         }else if (!is({"MB_LADDER"})){
             m_facing = SOUTH;
         }
+        if (flag("FLAG_SYS_CRUISE_MODE") && here.type == number("MAP_TYPE_OCEAN_ROUTE")){
+            m_facing = EAST;                //  the S.S. Tidal's corridor
+        }
         m_surfing = m_surfable[static_cast<size_t>(behavior)] != 0;
         m_elevation = 0;
         m_event_elevation = 0;
@@ -973,12 +1088,17 @@ void EmeraldWorld::load_map(const WarpTo& to, bool keep_place){
 void EmeraldWorld::settle(){
     for (int i = 0; i < MANY; i++){
         if (m_script.active){
+            const int frames = m_frames;
+            const size_t events = m_events.size();
+            const bool scene = m_script.at == m_script.start && events > 0 && m_events.back().kind == Event::Kind::SCENE;
             run();
             if (m_wait != Wait::NONE){
                 return;
             }
             if (m_warping){
                 warp_to(m_next_warp, m_next_exit);
+            }else if (scene && m_frames == frames){
+                m_events[events - 1].at_once = true;
             }
             continue;
         }
@@ -1031,8 +1151,8 @@ bool EmeraldWorld::step_events(){
         return std::any_of(names.begin(), names.end(), [&](const char* name){ return number(name) == behavior; });
     };
     if (is({"MB_ANIMATED_DOOR", "MB_LADDER", "MB_UP_ESCALATOR", "MB_DOWN_ESCALATOR", "MB_NON_ANIMATED_DOOR", "MB_WATER_DOOR",
-        "MB_DEEP_SOUTH_WARP", "MB_LAVARIDGE_GYM_B1F_WARP", "MB_LAVARIDGE_GYM_1F_WARP", "MB_AQUA_HIDEOUT_WARP", "MB_MT_PYRE_HOLE",
-        "MB_MOSSDEEP_GYM_WARP"})
+        "MB_DEEP_SOUTH_WARP", "MB_LAVARIDGE_GYM_B1F_WARP", "MB_LAVARIDGE_GYM_1F_WARP", "MB_AQUA_HIDEOUT_WARP", "MB_MT_PYRE_HOLE"}) ||
+        (!ruby() && is({"MB_MOSSDEEP_GYM_WARP"}))
     ){
         int index = warp_at(m_x, m_y);
         if (index >= 0){
@@ -1059,8 +1179,12 @@ bool EmeraldWorld::step_events(){
 }
 
 //  TryStartStepCountScript: the calls that come after a number of steps. The
-//  random calls of trainers, poison and eggs are not played.
+//  random calls of trainers, poison and eggs are not played. In Ruby and
+//  Sapphire nobody calls.
 bool EmeraldWorld::step_counters(){
+    if (ruby()){
+        return false;
+    }
     struct Call{
         const char* flag;
         const char* counter;
@@ -1208,6 +1332,22 @@ int EmeraldWorld::trainer_sees(const Object& trainer, size_t index, int facing){
     const int self = static_cast<int>(index);
     int x = trainer.x;
     int y = trainer.y;
+    if (ruby() && !european_trainers){
+        //  pokeruby's COLLISION_MASK is 1: from the trainer's own tile to the
+        //  one before the player, only IsCoordOutsideObjectEventMovementRange
+        //  stops the look. Not walls, not people; but nobody sees further than
+        //  one tile past where he may walk.
+        for (int i = 0; i < distance; i++){
+            if ((trainer.range_x != 0 && std::abs(x - trainer.home_x) > trainer.range_x) ||
+                (trainer.range_y != 0 && std::abs(y - trainer.home_y) > trainer.range_y)
+            ){
+                return 0;
+            }
+            x += dx(facing);
+            y += dy(facing);
+        }
+        return collision(x, y, trainer.x, trainer.y, trainer.elevation, facing, self) == Collision::OBJECT ? distance : 0;
+    }
     for (int i = 0; i < distance - 1; i++){
         if (collision(x + dx(facing), y + dy(facing), trainer.x, trainer.y, trainer.elevation, facing, self) != Collision::NONE){
             return 0;
@@ -1219,7 +1359,32 @@ int EmeraldWorld::trainer_sees(const Object& trainer, size_t index, int facing){
         distance : 0;
 }
 
-//  CheckForTrainersWantingBattle: true when one comes.
+//  A trainer who would see the player here by the other of the two rules of
+//  Ruby and Sapphire, the English and the European one.
+bool EmeraldWorld::seen_by_other_rule(){
+    if (!ruby()){
+        return false;
+    }
+    european_trainers = !european_trainers;
+    bool seen = false;
+    for (size_t index = 0; index < m_objects.size(); index++){
+        const Object& trainer = m_objects[index];
+        if (trainer.trainer_type != number("TRAINER_TYPE_NORMAL") || trainer.script == 0 ||
+            m_code.commands()[m_code.read8(trainer.script)] != "TRAINERBATTLE" || trainer_defeated(m_code.read16(trainer.script + 2))
+        ){
+            continue;
+        }
+        for (int facing : looks(trainer.movement_type)){
+            seen = seen || trainer_sees(trainer, index, facing) != 0;
+        }
+    }
+    european_trainers = !european_trainers;
+    return seen;
+}
+
+//  CheckForTrainersWantingBattle: true when one comes. In pokeruby it is
+//  CheckTrainers: the first who sees the player comes, never two, and nobody
+//  asks whether there are two Pokemon for a double battle.
 bool EmeraldWorld::trainers(){
     m_approaching.clear();
     m_approaching_now = 0;
@@ -1274,7 +1439,7 @@ bool EmeraldWorld::trainers(){
         }
         bool is_double = type == number("TRAINER_BATTLE_DOUBLE") || type == number("TRAINER_BATTLE_REMATCH_DOUBLE") ||
             type == number("TRAINER_BATTLE_CONTINUE_SCRIPT_DOUBLE");
-        if (is_double && !two_pokemon){
+        if (is_double && !two_pokemon && !ruby()){
             continue;
         }
         if (maybe){
@@ -1284,7 +1449,7 @@ bool EmeraldWorld::trainers(){
         trainer.x = walking.x;
         trainer.y = walking.y;
         m_approaching.push_back({trainer.local_id, distance, looking});
-        if (is_double || m_approaching.size() > 1 || !two_pokemon){
+        if (is_double || m_approaching.size() > 1 || !two_pokemon || ruby()){
             break;
         }
     }
@@ -1312,7 +1477,7 @@ bool EmeraldWorld::trainers(){
     m_approaching_now = 0;
     m_sliding = false;
     const Object* first = object(m_approaching[0].local_id);
-    start_script(m_code.address("EventScript_StartTrainerApproach"));
+    start_script(m_code.address(ruby() ? "EventScript_StartTrainerBattle" : "EventScript_StartTrainerApproach"));
     event(Event::Kind::TRAINER, who, m_code.label_at(first == nullptr ? 0 : first->script));
     return true;
 }
@@ -1351,11 +1516,14 @@ uint32_t EmeraldWorld::script_in_front(){
             }
             set_var(number("VAR_0x8004"), sign.flag);
             set_var(number("VAR_0x8005"), sign.item);
-            return m_code.address("EventScript_HiddenItemScript");
+            return m_code.address(ruby() ? "EventScript_HiddenItem" : "EventScript_HiddenItemScript");
         }
         if (sign.kind == BgEvent::Kind::SECRET_BASE){
             event(Event::Kind::NOT_MODELLED, "a secret base");
             break;
+        }
+        if (ruby() && sign.script == 0){
+            return m_code.address("gUnknown_081C6C02");
         }
         if (sign.facing != NO_DIRECTION && sign.facing != m_facing){
             break;
@@ -1378,12 +1546,25 @@ uint32_t EmeraldWorld::script_in_front(){
         {"MB_BLUEPRINT", "EventScript_Blueprint"}, {"MB_QUESTIONNAIRE", "EventScript_Questionnaire"},
         {"MB_TRAINER_HILL_TIMER", "EventScript_TrainerHillTimer"},
     };
+    //  The same function in pokeruby: no cable box, Sky Pillar door,
+    //  questionnaire or Trainer Hill.
+    static const Tile RUBY_TILES[] = {
+        {"MB_PC", "EventScript_PC"}, {"MB_CLOSED_SOOTOPOLIS_DOOR", "ClosedSootopolisDoorScript"},
+        {"MB_LINK_BATTLE_RECORDS", "gUnknown_081A4363"}, {"MB_POKEBLOCK_FEEDER", "gUnknown_081C346A"},
+        {"MB_TRICK_HOUSE_PUZZLE_DOOR", "Route110_TrickHousePuzzle_EventScript_Door"}, {"MB_REGION_MAP", "EventScript_RegionMap"},
+        {"MB_RUNNING_SHOES_MANUAL", "S_RunningShoesManual"}, {"MB_PICTURE_BOOK_SHELF", "EventScript_PictureBookshelf"},
+        {"MB_BOOKSHELF", "EventScript_Bookshelf"}, {"MB_POKEMON_CENTER_BOOKSHELF", "EventScript_PokemonCenterBookshelf"},
+        {"MB_VASE", "EventScript_Vase"}, {"MB_TRASH_CAN", "EventScript_EmptyTrashCan"}, {"MB_SHOP_SHELF", "EventScript_ShopShelf"},
+        {"MB_BLUEPRINT", "EventScript_Blueprint"},
+    };
     if (m_facing == NORTH && behavior == number("MB_TELEVISION")){
-        return m_code.address("EventScript_TV");
+        return m_code.address(ruby() ? "Event_TV" : "EventScript_TV");
     }
-    for (const Tile& tile : TILES){
-        if (m_code.has_constant(tile.behavior) && behavior == number(tile.behavior)){
-            return m_code.address(tile.script);
+    const Tile* tiles = ruby() ? RUBY_TILES : TILES;
+    const size_t tile_count = ruby() ? std::size(RUBY_TILES) : std::size(TILES);
+    for (size_t i = 0; i < tile_count; i++){
+        if (m_code.has_constant(tiles[i].behavior) && behavior == number(tiles[i].behavior)){
+            return m_code.address(tiles[i].script);
         }
     }
     //  GetInteractedWaterScript, IsPlayerFacingSurfableFishableWater
@@ -1400,8 +1581,9 @@ uint32_t EmeraldWorld::script_in_front(){
         return m_code.address("EventScript_UseSurf");
     }
     if (behavior == number("MB_WATERFALL")){
-        return m_code.address(flag("FLAG_BADGE08_GET") && m_surfing && m_facing == NORTH ?
-            "EventScript_UseWaterfall" : "EventScript_CannotUseWaterfall");
+        const bool climbs = flag("FLAG_BADGE08_GET") && m_surfing && m_facing == NORTH;
+        return m_code.address(ruby() ? climbs ? "S_UseWaterfall" : "S_CannotUseWaterfall" :
+            climbs ? "EventScript_UseWaterfall" : "EventScript_CannotUseWaterfall");
     }
     return 0;
 }

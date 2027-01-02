@@ -67,6 +67,22 @@ double screen_mismatch(const Screen& key, const Screen& now, int dx, int dy, int
 //  pixels from their mean.
 double screen_spread(const Screen& screen);
 
+//  The fog in some caves of Hoenn is one picture of 64 x 64 pixels, side by
+//  side all over the screen, that drifts to the left, a pixel every 4 frames
+//  (pokeruby, src/field_weather_effects.c, Fog1_Main(); pokeemerald,
+//  src/field_weather_effect.c, FogHorizontal_Main()).
+constexpr int FOG_PIXELS = 64;
+//  The screen without it: from each pixel, the mean of all the pixels that have
+//  the same pixel of the fog over them. What is left does not change while the
+//  map stands still. Only good to compare with another one of these.
+Screen without_fog(const Screen& screen);
+
+//  The map stands still from one picture to the next: the whole of it differs
+//  by "most" at most (screen_mismatch()), or only the fog moved. (Not a slow
+//  fade: that changes how bright the whole picture is, the fog does not. Nor a map
+//  that scrolls: that is the same picture, moved.)
+bool stands_still(const Screen& before, const Screen& now, double most);
+
 
 //  Where the player stands in "now" compared to "key", both taken with the
 //  player standing still, in whole tiles: x to the right, y down. Looks up

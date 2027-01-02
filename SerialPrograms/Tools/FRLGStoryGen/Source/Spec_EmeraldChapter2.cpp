@@ -31,12 +31,14 @@ Json CHAPTER2(){
             //  RustboroCity_EventScript_HelpGetGoodsTrigger0..3 (city state 2)
             //  close the way to Route 116: (30,9), (29,10), (30,11), (30,12).
             //  Not (30,12): there the employee walks down to (30,11).
-            go("MAP_RUSTBORO_CITY", tiles({{30, 9}, {30, 11}}), "ToDevonEmployee", {.trigger = true}),
+            go("MAP_RUSTBORO_CITY", tiles({{30, 11}}), "ToDevonEmployee", {.trigger = true}),
             cutscene(3000, 60000, "The man from DEVON was robbed"),
             setst({
                 {"vars", obj({{"VAR_RUSTBORO_CITY_STATE", 3}})},
                 {"flags", strings({"FLAG_INTERACTED_WITH_DEVON_EMPLOYEE_GOODS_STOLEN"})},
             }),
+            //  ..._EventScript_EmployeeFacePlayerDown1: he is above the player.
+            pos("MAP_RUSTBORO_CITY", 30, 11, "up"),
             //  Route116_EventScript_BrineyTrigger (47,9), in front of the
             //  tunnel: MR. BRINEY at (46,9), the player ends facing him.
             go("MAP_ROUTE116", tiles({{47, 9}}), "ToMrBriney", {.trigger = true}),
@@ -72,7 +74,7 @@ Json CHAPTER2(){
             //  RustboroCity_DevonCorp_3F_EventScript_MeetPresident: the player
             //  follows to MR. STONE, the LETTER, the POKeNAV, the party is
             //  healed. No questions.
-            cutscene(30000, 240000, "DEVON CORP: the LETTER and the POKeNAV"),
+            cutscene(30000, 240000, "DEVON CORP: the LETTER and the POKeNAV", {.heals = true}),
             setst({
                 {"vars", obj({{"VAR_RUSTBORO_CITY_STATE", 6}, {"VAR_DEVON_CORP_3F_STATE", 1}, {"VAR_BRINEY_LOCATION", 1}})},
                 {"flags", strings({"FLAG_RETURNED_DEVON_GOODS", "FLAG_HIDE_RUSTBORO_CITY_DEVON_EMPLOYEE_1",
@@ -125,17 +127,13 @@ Json CHAPTER2(){
             save()
         )},
     }));
-    //  RustboroCity_EventScript_RivalTrigger0..7 (12..19,53), city state 7: the
-    //  whole way south.
-    Json may = Json::array();
-    for (int x = 12; x < 20; x++){
-        may.push_back(xy(x, 53));
-    }
     segs.push_back(obj({
         {"id", "C2_03_TO_DEWFORD"}, {"chapter", 2},
         {"title", "MAY in Rustboro City, MR. BRINEY's boat to Dewford Town"},
         {"steps", L(
-            go("MAP_RUSTBORO_CITY", may, "ToMay", {.trigger = true}),
+            //  RustboroCity_EventScript_RivalTrigger0..7 (12..19,53), city
+            //  state 7: the whole way south. (14,53) is on the way.
+            go("MAP_RUSTBORO_CITY", tiles({{14, 53}}), "ToMay", {.trigger = true}),
             //  RustboroCity_EventScript_MayEncounter: MAY comes to the tile
             //  above, registers in the POKeNAV, "want to battle?": NO. (YES
             //  is a battle for experience only: TRAINER_MAY_RUSTBORO_*.)
@@ -144,6 +142,7 @@ Json CHAPTER2(){
                 {"vars", obj({{"VAR_RUSTBORO_CITY_STATE", 8}, {"VAR_ROUTE104_STATE", 2}})},
                 {"flags", strings({"FLAG_MET_RIVAL_RUSTBORO", "FLAG_ENABLE_RIVAL_MATCH_CALL"})},
             }),
+            pos("MAP_RUSTBORO_CITY", 14, 53, "up"),
             //  Route104_MrBrineysHouse_EventScript_SetBrineyPeekoPos (house
             //  state 1): BRINEY and PEEKO walk around the table, (6..9,3..6),
             //  without a stop. The player waits below the table, facing up,
@@ -257,9 +256,11 @@ Json CHAPTER2(){
             //  SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFeeLeft/
             //  Right (9,7), (10,7): 50 for the ticket, YES. Without the money
             //  the player may go in as well (..._AllowEntranceAnyway).
-            go("MAP_SLATEPORT_CITY_OCEANIC_MUSEUM_1F", tiles({{9, 7}, {10, 7}}), "ToMuseumTicket", {.trigger = true}),
+            go("MAP_SLATEPORT_CITY_OCEANIC_MUSEUM_1F", tiles({{9, 7}}), "ToMuseumTicket", {.trigger = true}),
             cutscene(3000, 60000, "The ticket of the museum", {.answer = "yes"}),
             setst({{"vars", obj({{"VAR_SLATEPORT_MUSEUM_1F_STATE", 1}})}}),
+            //  ..._EventScript_PayEntranceFeeLeft: turned to the counter.
+            pos("MAP_SLATEPORT_CITY_OCEANIC_MUSEUM_1F", 9, 7, "left"),
             //  SlateportCity_OceanicMuseum_2F_EventScript_CaptStern: from the
             //  left (facing right) the player stays on his tile. Two grunts,
             //  one after the other without a heal, then ARCHIE.
@@ -269,7 +270,7 @@ Json CHAPTER2(){
             battle("Team Aqua grunt 1 (OCEANIC MUSEUM)", 40000),
             cutscene(3000, 60000, "The other grunt"),
             battle("Team Aqua grunt 2 (OCEANIC MUSEUM)", 40000),
-            cutscene(12000, 120000, "ARCHIE, the DEVON GOODS for CAPT. STERN"),
+            cutscene(12000, 120000, "ARCHIE, the DEVON GOODS for CAPT. STERN", {.heals = true}),
             setst({
                 {"vars", obj({{"VAR_REGISTER_BIRCH_STATE", 1}, {"VAR_SLATEPORT_OUTSIDE_MUSEUM_STATE", 1}})},
                 {"flags", strings({"FLAG_HIDE_SLATEPORT_CITY_OCEANIC_MUSEUM_2F_ARCHIE",

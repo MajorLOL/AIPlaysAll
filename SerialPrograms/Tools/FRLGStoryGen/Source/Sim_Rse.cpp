@@ -1,11 +1,13 @@
-/*  FRLG Story Generator: the battles of the Emerald story (rse-sim)
+/*  FRLG Story Generator: the battles of the Emerald story, and of the one of
+ *  Ruby and Sapphire (rse-sim)
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  Plays the battles of the story.json that "generate --game emerald" writes,
- *  in order, with the starter alone, and says how often each one is won, at
- *  what level the starter comes to it, and with --levels at what level it
- *  should be. See ../README.md for the options and for what is assumed.
+ *  Plays the battles of the story.json that "generate --game emerald" or
+ *  "--game ruby" writes, in order, with the starter alone, and says how often
+ *  each one is won, at what level the starter comes to it, and with --levels at
+ *  what level it should be. See ../README.md for the options and for what is
+ *  assumed.
  *
  */
 
@@ -28,6 +30,27 @@ namespace Rse{
 
 namespace{
 
+//  Which of the stories is played: "TREECKO" (Emerald), "RUBY_TREECKO" and
+//  "SAPPHIRE_TREECKO" (pokeruby has both versions).
+struct Variant{
+    std::string name;
+    std::string starter;
+    bool ruby = false;
+    bool sapphire = false;
+};
+Variant variant_of(const std::string& name, bool ruby){
+    Variant out;
+    out.name = name;
+    out.ruby = ruby;
+    const size_t bar = name.find('_');
+    out.starter = bar == std::string::npos ? name : name.substr(bar + 1);
+    out.sapphire = bar != std::string::npos && name.compare(0, bar, "SAPPHIRE") == 0;
+    if (ruby != (bar != std::string::npos)){
+        throw std::runtime_error("The variants of this game are not called " + name + (ruby ? ", but RUBY_TREECKO, SAPPHIRE_MUDKIP..." : ", but TREECKO..."));
+    }
+    return out;
+}
+
 //  ------------------------------------------------------- the story's events
 
 struct Event{
@@ -35,7 +58,9 @@ struct Event{
     Kind kind = BATTLE;
     std::string segment;
     std::string label;
-    const TrainerData* trainer = nullptr;       //  nullptr: a wild ZIGZAGOON 2
+    const TrainerData* trainer = nullptr;       //  nullptr: a wild Pokemon of level 2
+    std::string name;                           //  BATTLE: the trainer's constant, or what Emerald would call it
+    std::string wild;                           //  BATTLE: "SPECIES_ZIGZAGOON"
     int level = 0;                              //  TRAIN
     int every = 5;                              //  TRAIN: battles between two heals
     std::string map;                            //  TRAIN
@@ -46,26 +71,66 @@ struct Event{
     double walk = 0;                            //  the story's walk to it from the event before, in seconds
 };
 
+//  The leaders, "_1" in Emerald only.
 const std::map<std::string, int> BADGES{
     {"TRAINER_ROXANNE_1", 1}, {"TRAINER_BRAWLY_1", 2}, {"TRAINER_WATTSON_1", 3}, {"TRAINER_FLANNERY_1", 4}, {"TRAINER_NORMAN_1", 5},
+    {"TRAINER_ROXANNE", 1}, {"TRAINER_BRAWLY", 2}, {"TRAINER_WATTSON", 3}, {"TRAINER_FLANNERY", 4}, {"TRAINER_NORMAN", 5},
 };
 //  The battles that decide: rivals, Team Aqua and Magma, the leaders, and
 //  the trainers in Norman's rooms.
-bool is_big(const TrainerData& t){
+bool is_big(const Event& e){
     static const char* const PARTS[] = {
         "_MAY_", "_WALLY_", "_GRUNT_", "_MAXIE_", "_TABITHA_", "_ROXANNE_", "_BRAWLY_", "_WATTSON_", "_FLANNERY_", "_NORMAN_",
+        "_LEADER_", "_ADMIN_",
     };
-    for (const char* p : PARTS) if (t.key.find(p) != std::string::npos) return true;
+    for (const char* p : PARTS) if ((e.name + "_").find(p) != std::string::npos) return true;
     static const std::set<std::string> ROOMS{
         "TRAINER_RANDALL", "TRAINER_PARKER", "TRAINER_GEORGE", "TRAINER_BERKE", "TRAINER_MARY", "TRAINER_ALEXIA", "TRAINER_JODY",
+        "TRAINER_LORI",
     };
-    return ROOMS.count(t.key) != 0;
+    return ROOMS.count(e.name) != 0;
 }
 
 //  Which trainer a BATTLE step is.
 class Trainers{
 public:
-    Trainers(const World& world, const std::string& root) : m_world(world), m_root(root){}
+    Trainers(const World& world, const std::string& root, const Variant& variant)
+        : m_world(world), m_root(root), m_variant(variant), m_names(version_names(root, variant.sapphire))
+    {}
+
+    //  The trainer of a BATTLE step, and its name in the tables: pokeruby
+    //  only numbers the people of the story ("TRAINER_MAY_5"), and the numbers
+    //  depend on the starter or the version. So they get Emerald's names, and
+    //  TABITHA or MATT and MAXIE or ARCHIE one for both versions.
+    void set(Event& e){
+        std::string key = of_label(e.label);
+        if (m_variant.ruby){
+            static const std::map<std::string, std::string> NAMES{
+                {"TRAINER_PETALBURG_WOODS_GRUNT", "TRAINER_GRUNT_PETALBURG_WOODS"},
+                {"TRAINER_RUSTURF_TUNNEL_GRUNT", "TRAINER_GRUNT_RUSTURF_TUNNEL"},
+                {"TRAINER_MUSEUM_2F_GRUNT_1", "TRAINER_GRUNT_MUSEUM_1"},
+                {"TRAINER_MUSEUM_2F_GRUNT_2", "TRAINER_GRUNT_MUSEUM_2"},
+                {"TRAINER_MT_CHIMNEY_GRUNT_1", "TRAINER_ADMIN_MT_CHIMNEY"},
+                {"TRAINER_MT_CHIMNEY_GRUNT_2", "TRAINER_GRUNT_MT_CHIMNEY"},
+                {"TRAINER_MT_CHIMNEY_GRUNT_3", "TRAINER_LEADER_MT_CHIMNEY"},
+                {"TRAINER_MAY_4", "TRAINER_MAY_ROUTE_103"}, {"TRAINER_MAY_7", "TRAINER_MAY_ROUTE_103"}, {"TRAINER_MAY_1", "TRAINER_MAY_ROUTE_103"},
+                {"TRAINER_MAY_5", "TRAINER_MAY_ROUTE_110"}, {"TRAINER_MAY_8", "TRAINER_MAY_ROUTE_110"}, {"TRAINER_MAY_2", "TRAINER_MAY_ROUTE_110"},
+                {"TRAINER_WALLY_2", "TRAINER_WALLY_MAUVILLE"},
+            };
+            auto name = NAMES.find(key);
+            if (name != NAMES.end()) e.name = name->second;
+            auto real = m_names.find(key);
+            if (real != m_names.end()) key = real->second;
+        }
+        e.trainer = &m_world.trainer(key);
+        if (e.name.empty()) e.name = e.trainer->key;
+    }
+
+private:
+    const World& m_world;
+    const std::string m_root;
+    const Variant m_variant;
+    const std::map<std::string, std::string> m_names;
 
     //  "Trainer 27 on Route116": object 27 of the map, from 0, or its local_id.
     std::string on_map(const std::string& key, const std::string& map){
@@ -79,10 +144,31 @@ public:
         throw std::runtime_error("No object " + key + " on " + map);
     }
     //  The label the story gives a battle: "Wattson", "MAY (Route 110)".
-    std::string of_label(const std::string& label, const std::string& starter){
+    std::string of_label(const std::string& label){
         if (label.compare(0, 8, "Trainer ") == 0 && label.find(" on ") != std::string::npos){
             const size_t p = label.find(" on ");
             return on_map(label.substr(8, p - 8), label.substr(p + 4));
+        }
+        //  Ruby and Sapphire: "Team Magma grunt (Petalburg Woods)", "ARCHIE
+        //  (Mt. Chimney)"... What the scripts call them; MAY by our starter.
+        static const std::vector<std::pair<const char*, std::map<std::string, std::string>>> SCENES_RS{
+            {"MAY (Route 103)", {{"TREECKO", "TRAINER_MAY_4"}, {"TORCHIC", "TRAINER_MAY_7"}, {"MUDKIP", "TRAINER_MAY_1"}}},
+            {"MAY (Route 110)", {{"TREECKO", "TRAINER_MAY_5"}, {"TORCHIC", "TRAINER_MAY_8"}, {"MUDKIP", "TRAINER_MAY_2"}}},
+            {"WALLY (Mauville", {{"", "TRAINER_WALLY_2"}}},
+            {"grunt (Petalburg Woods)", {{"", "TRAINER_PETALBURG_WOODS_GRUNT"}}},
+            {"grunt (Rusturf Tunnel)", {{"", "TRAINER_RUSTURF_TUNNEL_GRUNT"}}},
+            {"grunt 1 (OCEANIC MUSEUM)", {{"", "TRAINER_MUSEUM_2F_GRUNT_1"}}},
+            {"grunt 2 (OCEANIC MUSEUM)", {{"", "TRAINER_MUSEUM_2F_GRUNT_2"}}},
+            {"TABITHA (Mt. Chimney)", {{"", "TRAINER_MT_CHIMNEY_GRUNT_1"}}},
+            {"MATT (Mt. Chimney)", {{"", "TRAINER_MT_CHIMNEY_GRUNT_1"}}},
+            {"grunt (Mt. Chimney)", {{"", "TRAINER_MT_CHIMNEY_GRUNT_2"}}},
+            {"MAXIE (Mt. Chimney)", {{"", "TRAINER_MT_CHIMNEY_GRUNT_3"}}},
+            {"ARCHIE (Mt. Chimney)", {{"", "TRAINER_MT_CHIMNEY_GRUNT_3"}}},
+        };
+        for (const auto& s : SCENES_RS){
+            if (!m_variant.ruby || label.find(s.first) == std::string::npos) continue;
+            auto key = s.second.find(m_variant.starter);
+            return key == s.second.end() ? s.second.at("") : key->second;
         }
         static const std::vector<std::pair<const char*, const char*>> SCENES{
             {"MAY (Route 103)", "TRAINER_MAY_ROUTE_103_*"},
@@ -97,9 +183,9 @@ public:
             {"TABITHA (Mt. Chimney)", "TRAINER_TABITHA_MT_CHIMNEY"},
         };
         for (const auto& s : SCENES){
-            if (label.compare(0, std::string(s.first).size(), s.first) != 0) continue;
+            if (m_variant.ruby || label.compare(0, std::string(s.first).size(), s.first) != 0) continue;
             std::string key = s.second;
-            if (key.back() == '*') key = key.substr(0, key.size() - 1) + starter;
+            if (key.back() == '*') key = key.substr(0, key.size() - 1) + m_variant.starter;
             return key;
         }
         //  A leader or a trainer that was talked to: by the name.
@@ -115,10 +201,6 @@ public:
         throw std::runtime_error("Which trainer is the battle \"" + label + "\"? Add it to SCENES in Sim_Rse.cpp.");
     }
 
-private:
-    const World& m_world;
-    const std::string m_root;
-
     //  The first TRAINER_ constant in a script (it may stand in another file).
     std::string of_script(const std::string& script, const std::string& map){
         std::string text = read_file(m_root + "/data/maps/" + map + "/scripts.inc");
@@ -126,6 +208,8 @@ private:
         if (p == std::string::npos) throw std::runtime_error("No script " + script + " in " + map);
         size_t end = text.find("::", text.find("::", p) + 2);
         size_t t = text.find("TRAINER_", p);
+        //  "trainerbattle TRAINER_BATTLE_CONTINUE_SCRIPT, TRAINER_COLE, 2, ..."
+        while (t != std::string::npos && text.compare(t, 15, "TRAINER_BATTLE_") == 0) t = text.find("TRAINER_", t + 1);
         if (t == std::string::npos || t > end) throw std::runtime_error("No trainer in " + script);
         size_t e = text.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", t);
         return text.substr(t, e - t);
@@ -155,33 +239,29 @@ constexpr double SECONDS_SAVE = 12;
 constexpr double SECONDS_TILE = 0.18;
 constexpr double SECONDS_DOOR = 3;
 
+//  A scene whose script heals the party (StepType::CUTSCENE, p4 & 2).
+bool heals(const Json& step){
+    const Json* flags = step.get("p4");
+    return flags != nullptr && !flags->is_null() && (flags->as_int() & 2) != 0;
+}
+
 double seconds_of_leg(const Json& leg){
     double tiles = 0;
     for (const Json& run : leg.get("runs")->items()) tiles += (double)run.items()[1].as_int();
     return SECONDS_DOOR + SECONDS_TILE * tiles;
 }
 
-//  The scenes (CUTSCENE steps) whose script heals the party: "special
-//  HealPlayerParty" or Common_EventScript_OutOfCenterPartyHeal.
-const std::set<std::string> HEALING_SCENES{
-    "BIRCH's lab: the starter is yours",            //  Route101_EventScript_BirchsBag
-    "DEVON CORP: the LETTER and the POKeNAV",       //  RustboroCity_DevonCorp_3F
-    "ARCHIE, the DEVON GOODS for CAPT. STERN",      //  SlateportCity_OceanicMuseum_2F
-    "A rest at the old lady's",                     //  Route111_OldLadysRestStop
-    "The old lady's rest stop",
-};
-
 //  The events of one or more story.json, one after the other. "Which segments"
 //  of each file: from its first new one on (a file made to try one chapter
 //  starts with the chapters before it).
-std::vector<Event> load_story(const World& world, const std::string& root, const std::vector<std::string>& files, const std::string& starter){
+std::vector<Event> load_story(const World& world, const std::string& root, const std::vector<std::string>& files, const Variant& which){
     std::vector<Event> out;
     std::set<std::string> seen, beaten;
-    Trainers trainers(world, root);
+    Trainers trainers(world, root, which);
     for (const std::string& file : files){
         const Json story = Json::parse(read_file(file));
-        const Json* variant = story.get(starter);
-        if (variant == nullptr) throw std::runtime_error(starter + " is not in " + file);
+        const Json* variant = story.get(which.name);
+        if (variant == nullptr) throw std::runtime_error(which.name + " is not in " + file);
         std::map<int64_t, const Json*> legs;
         for (const Json& leg : variant->get("legs")->items()) legs[leg.get("id")->as_int()] = &leg;
         double walk = 0;
@@ -195,13 +275,14 @@ std::vector<Event> load_story(const World& world, const std::string& root, const
                 e.label = step.get("label")->as_string();
                 if (type == "BATTLE"){
                     e.kind = Event::BATTLE;
-                    if (e.label.compare(0, 5, "Wild ") != 0) e.trainer = &world.trainer(trainers.of_label(e.label, starter));
+                    if (e.label.compare(0, 5, "Wild ") == 0) e.wild = "SPECIES_" + e.label.substr(5, e.label.find(' ', 5) - 5);
+                    else trainers.set(e);
                     //  A chapter made on its own does not know who was beaten before.
                     if (e.trainer != nullptr && !beaten.insert(e.trainer->key).second) continue;
                 }else if (type == "HEAL"){
                     e.kind = Event::HEAL;
                     walk += SECONDS_NURSE;
-                }else if (type == "CUTSCENE" && HEALING_SCENES.count(e.label)){
+                }else if (type == "CUTSCENE" && heals(step)){
                     e.kind = Event::HEAL;
                 }else if (type == "SAVE"){
                     e.kind = Event::SAVE;
@@ -239,8 +320,10 @@ std::vector<Event> load_story(const World& world, const std::string& root, const
 struct WildSlot{ const SpeciesData* species; int low, high, rate; };
 using WildTable = std::vector<WildSlot>;
 
-std::map<std::string, WildTable> load_wild(const World& world, const std::string& root){
+std::map<std::string, WildTable> load_wild(const World& world, const std::string& root, const Variant& which){
     std::map<std::string, WildTable> out;
+    //  pokeruby: each map twice, "gRoute101_Ruby" and "gRoute101_Sapphire".
+    const std::string other = !which.ruby ? "" : which.sapphire ? "_Ruby" : "_Sapphire";
     const Json j = Json::parse(read_file(root + "/src/data/wild_encounters.json"));
     const Json& group = j.get("wild_encounter_groups")->items()[0];
     std::vector<int> rates;
@@ -251,6 +334,8 @@ std::map<std::string, WildTable> load_wild(const World& world, const std::string
     for (const Json& e : group.get("encounters")->items()){
         const Json* land = e.get("land_mons");
         if (land == nullptr || out.count(e.get("map")->as_string())) continue;
+        const std::string label = other.empty() ? "" : e.get("base_label")->as_string();
+        if (!other.empty() && label.size() > other.size() && label.compare(label.size() - other.size(), std::string::npos, other) == 0) continue;
         WildTable& table = out[e.get("map")->as_string()];
         const std::vector<Json>& mons = land->get("mons")->items();
         for (size_t i = 0; i < mons.size() && i < rates.size(); i++){
@@ -330,6 +415,14 @@ Training train(const World& world, const WildTable& table, Mon& lead, const Poli
             since = 0;
         }
     }
+    //  The program ends at the nurse (grind() of PokemonRSE_AutoStory.cpp).
+    //  The Emerald table (README.md) was made without this heal: with it, its
+    //  battles after a training are won a little more often.
+    if (world.ruby && out.battles > 0){
+        lead.heal();
+        out.heals++;
+        out.healing += heal_seconds;
+    }
     return out;
 }
 
@@ -368,6 +461,7 @@ struct Stat{
 };
 
 struct Options{
+    std::string variant;            //  "TREECKO", "RUBY_TREECKO"
     std::string starter;
     int runs = 200;
     int threads = 2;
@@ -426,16 +520,16 @@ bool do_teach(const World& world, State& s, const std::string& starter, const st
 //  One battle of the story: the state after it (evolution, badge).
 Result fight(const Story& story, const Event& e, State& s, const Options& o, PyRandom& rng, std::string* log = nullptr){
     Policy p = policy_of(o, s);
-    if (e.trainer != nullptr && is_big(*e.trainer)) p.potions = o.potions;
+    if (e.trainer != nullptr && is_big(e)) p.potions = o.potions;
     if (e.trainer != nullptr){
-        for (const auto& x : o.x_items) if (e.trainer->key.find(x.first) != std::string::npos) p.x_items = x.second;
+        for (const auto& x : o.x_items) if (e.name.find(x.first) != std::string::npos) p.x_items = x.second;
     }
     std::vector<Mon> foes;
     if (e.trainer != nullptr){
         foes = story.parties.at(e.trainer);
     }else{
         FoeSpec f;
-        f.species = &story.world.species("SPECIES_ZIGZAGOON");
+        f.species = &story.world.species(e.wild);
         f.level = 2;
         f.gender = 2;
         f.moves = story.world.level_moves(*f.species, 2);
@@ -583,10 +677,10 @@ std::vector<Stat> play_all(const Story& story, const Options& o, std::vector<Sta
 
 //  ------------------------------------------------------------ the printing
 
-std::string foes_text(const TrainerData* t){
-    if (t == nullptr) return "ZIGZAGOON 2";
+std::string foes_text(const Event& e){
+    if (e.trainer == nullptr) return e.wild.substr(8) + " 2";
     std::string out;
-    for (const FoeSpec& f : t->party) out += (out.empty() ? "" : ", ") + f.species->name + " " + std::to_string(f.level);
+    for (const FoeSpec& f : e.trainer->party) out += (out.empty() ? "" : ", ") + f.species->name + " " + std::to_string(f.level);
     return out;
 }
 std::string moves_text(const Mon& m){
@@ -598,7 +692,7 @@ std::string moves_text(const Mon& m){
 }
 
 void print_story(const Story& story, const Options& o, const std::vector<Stat>& stats, bool all){
-    std::cout << "\n## " << o.starter << " (" << o.runs << " runs)\n\n"
+    std::cout << "\n## " << o.variant << " (" << o.runs << " runs)\n\n"
         "| Battle | Foes | Level | Won | HP left | Tries | Minutes |\n|---|---|---|---|---|---|---|\n";
     double tries = 0, hours = 0;
     size_t save = (size_t)-1;
@@ -615,12 +709,12 @@ void print_story(const Story& story, const Options& o, const std::vector<Stat>& 
         }
         if (e.kind == Event::TEACH) std::cout << "| *" << e.label << "* (" << e.move << ") | | | | | | |\n";
         if (e.kind != Event::BATTLE || s.attempts == 0) continue;
-        if (!all && e.trainer != nullptr && !is_big(*e.trainer) && s.wins / s.attempts > 0.97) continue;
+        if (!all && e.trainer != nullptr && !is_big(e) && s.wins / s.attempts > 0.97) continue;
         const double stretch = save == (size_t)-1 || stats[save].runs == 0 ? 1 : stats[save].stretch / stats[save].runs;
-        const bool big = e.trainer == nullptr || is_big(*e.trainer);
-        std::string name = e.trainer == nullptr ? e.label : e.trainer->key.substr(8);
+        const bool big = e.trainer == nullptr || is_big(e);
+        std::string name = e.trainer == nullptr ? e.label : e.name.substr(8);
         std::cout << fmt("| %s%s%s | %s | %.1f | %.0f%% | %.0f%% | %.2f%s | %.1f |\n", big ? "**" : "", name.c_str(), big ? "**" : "",
-            foes_text(e.trainer).c_str(), s.level / s.attempts, 100 * s.wins / s.attempts, s.wins ? 100 * s.hp / s.wins : 0.0, stretch,
+            foes_text(e).c_str(), s.level / s.attempts, 100 * s.wins / s.attempts, s.wins ? 100 * s.hp / s.wins : 0.0, stretch,
             s.forced > 0 ? fmt(" (%.0f%% never)", 100 * s.forced / o.runs).c_str() : "", s.seconds / 60 / o.runs);
     }
     for (size_t i = 0; i < story.events.size(); i++) if (stats[i].runs > 0) tries += stats[i].stretch / stats[i].runs - 1;
@@ -692,11 +786,11 @@ double stretch_won(const Story& story, const Options& o, const State& like, int 
 }
 
 void print_levels(const Story& story, const Options& o, const std::vector<State>& snapshots, int below, int above){
-    std::cout << "\n## " << o.starter << ": the level the stretch from the save before is won at\n\n"
+    std::cout << "\n## " << o.variant << ": the level the stretch from the save before is won at\n\n"
         "| Battle | On arrival | Won then | 90% | 97% | Won per level |\n|---|---|---|---|---|---|\n";
     for (size_t i = 0; i < story.events.size(); i++){
         const Event& e = story.events[i];
-        if (e.kind != Event::BATTLE || e.trainer == nullptr || !is_big(*e.trainer)) continue;
+        if (e.kind != Event::BATTLE || e.trainer == nullptr || !is_big(e)) continue;
         size_t from = i;
         while (from > 0 && story.events[from - 1].kind != Event::SAVE) from--;
         const State& like = snapshots[from];
@@ -713,7 +807,7 @@ void print_levels(const Story& story, const Options& o, const std::vector<State>
             if (l97 && level >= natural) break;
         }
         auto text = [](int level){ return level ? std::to_string(level) : std::string("-"); };
-        std::cout << "| " << e.trainer->key.substr(8) << " | " << natural << " | " << fmt("%.0f%%", 100 * here)
+        std::cout << "| " << e.name.substr(8) << " | " << natural << " | " << fmt("%.0f%%", 100 * here)
             << " | " << text(l90) << " | " << text(l97) << " | " << per << " |\n" << std::flush;
     }
 }
@@ -727,7 +821,7 @@ void print_best_moves(const Story& story, const Options& o, const State& like, s
         if (m == nullptr) throw std::runtime_error("Unknown move " + name);
         all.push_back(m);
     }
-    std::cout << "\n## " << o.starter << ", " << story.events[to].trainer->key.substr(8) << ": the best moves\n\n";
+    std::cout << "\n## " << o.variant << ", " << story.events[to].name.substr(8) << ": the best moves\n\n";
     for (int level = low; level <= high; level++){
         std::vector<std::pair<double, std::string>> found;
         for (unsigned bits = 1; bits < (1u << all.size()); bits++){
@@ -750,7 +844,7 @@ void print_best_moves(const Story& story, const Options& o, const State& like, s
 
 //  What training gives: per map and level.
 void print_training(const Story& story, const Options& o, const std::vector<std::string>& where){
-    std::cout << "\n## " << o.starter << ": training\n\n| Map | Level | Battles per level | Lost | Minutes per level | Levels per hour |\n|---|---|---|---|---|---|\n";
+    std::cout << "\n## " << o.variant << ": training\n\n| Map | Level | Battles per level | Lost | Minutes per level | Levels per hour |\n|---|---|---|---|---|---|\n";
     for (const std::string& w : where){
         //  MAP_ROUTE116@15 or MAP_ROUTE116@15-20
         const size_t at = w.find('@');
@@ -778,7 +872,7 @@ void print_training(const Story& story, const Options& o, const std::vector<std:
 size_t save_before(const std::vector<Event>& events, const std::string& key){
     for (size_t i = 0; i < events.size(); i++){
         if (events[i].kind != Event::BATTLE || events[i].trainer == nullptr) continue;
-        const std::string& k = events[i].trainer->key;
+        const std::string& k = events[i].name;
         if (k != "TRAINER_" + key && k != "TRAINER_" + key + "_1" && k.compare(0, 9 + key.size(), "TRAINER_" + key + "_") != 0) continue;
         while (i > 0 && events[i].kind != Event::SAVE) i--;
         return i;
@@ -791,14 +885,15 @@ size_t save_before(const std::vector<Event>& events, const std::string& key){
 
 static int run(const std::vector<std::string>& argv){
     Args args(argv,
-        {"--decomp", "--story", "--runs", "--variants", "--seed", "--threads", "--train", "--extra", "--teach", "--hold",
+        {"--game", "--decomp", "--story", "--runs", "--variants", "--seed", "--threads", "--train", "--extra", "--teach", "--hold",
          "--potions", "--max-tries", "--below", "--above", "--training", "--log", "--best-moves", "--move", "--x-items", "--save-before", "--set-level", "--extra-levels"},
         {"--levels", "--no-training", "--any-starter", "--all", "--show-moves", "--events"});
-    const std::string root = args.get("--decomp"), files = args.get("--story");
-    if (!args.ok() || root.empty() || files.empty()){
+    const std::string root = args.get("--decomp"), files = args.get("--story"), game = args.get("--game", "emerald");
+    if (!args.ok() || root.empty() || files.empty() || (game != "emerald" && game != "ruby")){
         std::fprintf(stderr,
-            "Usage: frlg_storygen rse-sim --decomp <pokeemerald> --story <story.json>[,<story.json>...]\n"
-            "  [--runs 200] [--variants MUDKIP] [--threads 2] [--seed 1] [--all]\n"
+            "Usage: frlg_storygen rse-sim [--game emerald] --decomp <pokeemerald> --story <story.json>[,<story.json>...]\n"
+            "       frlg_storygen rse-sim --game ruby --decomp <pokeruby> --story <story.json>   (Ruby and Sapphire)\n"
+            "  [--runs 200] [--variants MUDKIP] [--threads 2] [--seed 1] [--all]   (or RUBY_MUDKIP,SAPPHIRE_MUDKIP)\n"
             "  [--levels [--below 6] [--above 12]]    the level each big battle needs\n"
             "  [--no-training]                        without the story's own training\n"
             "  [--set-level C2_05=21,...]             the story's own training in that segment to another level\n"
@@ -821,9 +916,9 @@ static int run(const std::vector<std::string>& argv){
             "  [--log BRAWLY]                         one battle, move by move\n");
         return 2;
     }
+    if (is_pokeruby(root) != (game == "ruby")) throw std::runtime_error(root + " is not the decompilation of --game " + game);
     Data data(root);
     World world(data);
-    const std::map<std::string, WildTable> wild = load_wild(world, root);
     Options o;
     o.runs = args.get_int("--runs", 200);
     o.threads = args.get_int("--threads", 2);
@@ -837,9 +932,14 @@ static int run(const std::vector<std::string>& argv){
         const size_t colon = x.find(':');
         for (const std::string& n : split(x.substr(colon + 1), '+')) o.x_items[x.substr(0, colon)].push_back(NAMES.at(n));
     }
-    for (const std::string& starter : split(args.get("--variants", "TREECKO,TORCHIC,MUDKIP"), ',')){
-        o.starter = starter;
-        std::vector<Event> events = load_story(world, root, split(files, ','), starter);
+    const std::string variants = world.ruby
+        ? "RUBY_TREECKO,RUBY_TORCHIC,RUBY_MUDKIP,SAPPHIRE_TREECKO,SAPPHIRE_TORCHIC,SAPPHIRE_MUDKIP" : "TREECKO,TORCHIC,MUDKIP";
+    for (const std::string& name_of_variant : split(args.get("--variants", variants), ',')){
+        const Variant variant = variant_of(name_of_variant, world.ruby);
+        o.variant = variant.name;
+        o.starter = variant.starter;
+        const std::map<std::string, WildTable> wild = load_wild(world, root, variant);
+        std::vector<Event> events = load_story(world, root, split(files, ','), variant);
         if (args.flag("--no-training")){
             events.erase(std::remove_if(events.begin(), events.end(), [](const Event& e){ return e.kind == Event::TRAIN; }), events.end());
         }
@@ -854,7 +954,7 @@ static int run(const std::vector<std::string>& argv){
         }
         auto after = [&](const std::string& key){
             size_t i = save_before(events, key);
-            while (events[i].kind != Event::BATTLE || events[i].trainer == nullptr || events[i].trainer->key.find(key) == std::string::npos) i++;
+            while (events[i].kind != Event::BATTLE || events[i].trainer == nullptr || events[i].name.find(key) == std::string::npos) i++;
             return i + 1;
         };
         //  A battle later in the story: before the save before another one.
@@ -895,6 +995,7 @@ static int run(const std::vector<std::string>& argv){
                     e.seconds = name == "SAVE" ? 0 : name.size() > 5 ? std::atof(name.c_str() + 5) : SECONDS_HEAL;
                 }else{
                     e.trainer = &world.trainer(world.has_trainer("TRAINER_" + name) ? "TRAINER_" + name : "TRAINER_" + name + "_1");
+                    e.name = e.trainer->key;
                 }
                 events.insert(events.begin() + (std::ptrdiff_t)i++, e);
             }
@@ -932,7 +1033,7 @@ static int run(const std::vector<std::string>& argv){
             for (const Event& e : events){
                 std::cout << e.segment << ": ";
                 switch (e.kind){
-                case Event::BATTLE: std::cout << (e.trainer == nullptr ? e.label : e.trainer->key.substr(8)) << " (" << foes_text(e.trainer) << ")"; break;
+                case Event::BATTLE: std::cout << (e.trainer == nullptr ? e.label : e.name.substr(8)) << " (" << foes_text(e) << ")"; break;
                 case Event::HEAL: std::cout << "heal"; break;
                 case Event::SAVE: std::cout << "save"; break;
                 case Event::TRAIN: std::cout << "training to " << e.level << " on " << e.map; break;
@@ -957,7 +1058,7 @@ static int run(const std::vector<std::string>& argv){
             PyRandom rng(o.seed);
             std::string log;
             const Result r = fight(story, story.events[at], states[at], o, rng, &log);
-            std::cout << story.events[at].trainer->key << (r.won ? ": won\n" : ": lost\n") << log;
+            std::cout << story.events[at].name << (r.won ? ": won\n" : ": lost\n") << log;
             continue;
         }
         std::vector<State> snapshots(story.events.size());

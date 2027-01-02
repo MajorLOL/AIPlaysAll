@@ -28,6 +28,7 @@
 #include "Sim.h"
 #include "Spec.h"
 #include "SpecEmerald.h"
+#include "SpecRuby.h"
 #include "Story.h"
 
 using namespace PokemonAutomation::FRLGStoryGen;
@@ -45,9 +46,10 @@ int usage(){
         "  --game emerald (generate, check-story): Pokemon Emerald on\n"
         "      pret/pokeemerald: writes\n"
         "      PokemonRSE_AutoStoryData.h; starters TREECKO,TORCHIC,MUDKIP.\n"
-        "  frlg_storygen generate --game ruby --decomp <pokeruby> --out <dir>\n"
-        "      The training places of the Level Trainer in Ruby and Sapphire: writes\n"
-        "      PokemonRSE_LevelTrainerDataRS.h and story.json.\n"
+        "  --game ruby (generate): Ruby and Sapphire on pret/pokeruby:\n"
+        "      writes PokemonRSE_AutoStoryDataRS.h; variants RUBY_TREECKO,\n"
+        "      SAPPHIRE_TREECKO, ... --places: the training places of the Level Trainer\n"
+        "      instead: PokemonRSE_LevelTrainerDataRS.h and story.json.\n"
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
         "      every leg with a story.json written before (by generate).\n"
@@ -57,9 +59,11 @@ int usage(){
         "      (map, people, trainers, event scripts) and lists where the game would do\n"
         "      something else. --from: report from this segment on; --trace: every\n"
         "      step, and the flags and variables each segment changes.\n"
+        "      --game ruby --decomp <pokeruby>: the story of Ruby and Sapphire; the\n"
+        "      variants say which (RUBY_TREECKO, SAPPHIRE_MUDKIP, ...).\n"
         "  frlg_storygen gen-dex --decomp <pokefirered> --out <file>\n"
         "      Writes PokemonFRLG_AutoStoryDex.h: moves, species and the type chart\n"
-        "      for the AutoStory's battles.\n"
+        "      for the Auto Story's battles.\n"
         "  frlg_storygen gen-collection --decomp <pokefirered> --out <file> [--md <file>] [--json <file>]\n"
         "      Writes PokemonFRLG_AutoStoryDexCollection.h: every Pokemon one save can\n"
         "      register, per game and starter; --md the page Pokedex-Availability.md,\n"
@@ -73,7 +77,8 @@ int usage(){
         "  frlg_storygen gen-maps --game emerald --decomp <pokeemerald> --story <story.json> --out <file>\n"
         "      The same for Emerald (PokemonRSE_AutoStoryMapsData.h): only the maps that\n"
         "      story goes over, and the ones that join on to them.\n"
-        "      --game ruby --decomp <pokeruby>: PokemonRSE_LevelTrainerMapsDataRS.h.\n"
+        "      --game ruby --decomp <pokeruby>: PokemonRSE_AutoStoryMapsDataRS.h, with\n"
+        "      --places PokemonRSE_LevelTrainerMapsDataRS.h.\n"
         "      --maps <MAP_A,MAP_B> --program <name> instead of --story: only those maps,\n"
         "      PokemonRSE_<name>MapsData.h (Ruby: ...MapsDataRS.h).\n"
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
@@ -92,12 +97,12 @@ int usage(){
         "  frlg_storygen nugget-bridge-walk <pokefirered> [--laps 20000]\n"
         "  frlg_storygen log-video-check SerialPrograms.log [more logs ...]\n"
         "  frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 25]\n"
-        "      Where the time of AutoStory runs goes: battles, heals, saves, scenes,\n"
+        "      Where the time of Auto Story runs goes: battles, heals, saves, scenes,\n"
         "      and the pauses after each kind of the program's lines.\n"
         "  frlg_storygen start-positions <story.json> <pokefirered> <guide_dir> [STARTER] [--images-url URL]\n"
         "      Writes <guide_dir>/START-POSITIONS.md (CHARMANDER, the default) or\n"
         "      START-POSITIONS-<STARTER>.md, and its pictures (a plan drawn\n"
-        "      from the game data) for every place the AutoStory can start from.\n"
+        "      from the game data) for every place the Auto Story can start from.\n"
     );
     return 2;
 }
@@ -290,6 +295,7 @@ int main(int argc, char* argv[]){
     std::set<std::string> only;
     std::string program;
     bool trace = false;
+    bool places = false;
     Game game = Game::FRLG;
     int show = 5;
     bool images = true;
@@ -333,6 +339,8 @@ int main(int argc, char* argv[]){
             from = argv[++i];
         }else if (a == "--trace"){
             trace = true;
+        }else if (a == "--places"){
+            places = true;
         }else if (a == "--no-images"){
             images = false;
         }else if (a == "--show" && i + 1 < argc){
@@ -342,14 +350,17 @@ int main(int argc, char* argv[]){
         }
     }
     if (variants.empty()){
-        variants = game == Game::EMERALD ? "TREECKO,TORCHIC,MUDKIP" : "BULBASAUR,SQUIRTLE,CHARMANDER";
+        variants =
+            game == Game::EMERALD ? "TREECKO,TORCHIC,MUDKIP" :
+            game == Game::RUBY ? "RUBY_TREECKO,RUBY_TORCHIC,RUBY_MUDKIP,SAPPHIRE_TREECKO,SAPPHIRE_TORCHIC,SAPPHIRE_MUDKIP" :
+            "BULBASAUR,SQUIRTLE,CHARMANDER";
     }
     try{
-        if (game == Game::RUBY && cmd != "generate" && cmd != "gen-maps"){
+        if (places && (game != Game::RUBY || (cmd != "generate" && cmd != "gen-maps"))){
             return usage();
         }
         if (cmd == "generate" && game == Game::RUBY && !decomp.empty() && !out.empty()){
-            return generate_ruby(decomp, out);
+            return places ? generate_ruby_places(decomp, out) : generate_ruby(decomp, out, variants);
         }
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
             return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants, images);
@@ -358,7 +369,7 @@ int main(int argc, char* argv[]){
             std::string summary;
             std::string text = cmd == "gen-dex"
                 ? dex_header(decomp, summary)
-                : maps_header(decomp, summary, game, story, only, program);
+                : maps_header(decomp, summary, game, story, places, only, program);
             std::ofstream f(out, std::ios::binary);
             f << text;
             if (!f){
@@ -377,16 +388,17 @@ int main(int argc, char* argv[]){
         if (cmd == "chapter-guide" && !repo.empty()){
             return write_chapter_guide(repo, out, check);
         }
-        if (cmd == "replay" && game == Game::EMERALD && !decomp.empty() && !story.empty()){
+        if (cmd == "replay" && game != Game::FRLG && !decomp.empty() && !story.empty()){
             ReplayOptions options;
+            options.ruby = game == Game::RUBY;
             options.decomp = decomp;
             options.story = story;
             options.variants = variants;
             options.from = from;
             options.trace = trace;
-            return replay_emerald(options);
+            return replay_hoenn(options);
         }
-        if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
+        if (cmd == "check-story" && game != Game::RUBY && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show, game);
         }
     }catch (const std::exception& e){

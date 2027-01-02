@@ -107,12 +107,19 @@ struct FrameScene{
 //  {map id: [(var, value, script)]}: frame scripts that move the player a
 //  step (not only turn it), outside temporary variables.
 const std::map<std::string, std::vector<FrameScene>>& frame_scenes(const Decomp& d){
-    static std::map<std::string, std::vector<FrameScene>> cache;
-    static bool done = false;
-    if (done){
-        return cache;
+    //  One for each decompilation (and version) read in this run.
+    static std::map<std::pair<std::string, bool>, std::map<std::string, std::vector<FrameScene>>> caches;
+    const std::pair<std::string, bool> of(d.root(), d.sapphire());
+    const auto known = caches.find(of);
+    if (known != caches.end()){
+        return known->second;
     }
-    static const std::regex steps(R"(\b(walk|jump|slide|walk_slow|walk_fast|player_run)_(up|down|left|right)\b)");
+    std::map<std::string, std::vector<FrameScene>>& cache = caches[of];
+    //  (The names of pret/pokeruby's movement.inc: walk_faster_, walk_fastest_,
+    //  jump_2_, walk_in_place_ does not match.)
+    static const std::regex steps_ruby(R"(\b(walk|jump|jump_2|slide|walk_slow|walk_fast|walk_faster|walk_fastest)_(up|down|left|right)\b)");
+    static const std::regex steps_other(R"(\b(walk|jump|slide|walk_slow|walk_fast|player_run)_(up|down|left|right)\b)");
+    const std::regex& steps = d.ruby() ? steps_ruby : steps_other;
     static const std::regex script2(R"(map_script_2 (\w+), (\d+), (\w+))");
     static const std::regex apply(R"(applymovement (?:LOCALID_PLAYER|OBJ_EVENT_ID_PLAYER), (\w+))");
     std::string root = join_path(d.root(), "data/maps");
@@ -121,7 +128,7 @@ const std::map<std::string, std::vector<FrameScene>>& frame_scenes(const Decomp&
         if (!file_exists(path)){
             continue;
         }
-        std::string text = read_file(path);
+        std::string text = script_text(d, path);
         //  ^(\w+)::\n(.*?)(?=^\w+::|\Z) with re.S | re.M
         std::map<std::string, std::string> labels;
         {
@@ -129,14 +136,18 @@ const std::map<std::string, std::vector<FrameScene>>& frame_scenes(const Decomp&
             bool open = false;
             std::string name;
             std::string body;
-            auto label_start = [](const std::string& line, size_t& n){
+            const bool ruby = d.ruby();
+            auto label_start = [ruby](std::string& line, size_t& n){
                 n = 0;
                 while (n < line.size() && is_word(line[n])){
                     n++;
                 }
+                if (ruby && n > 0 && line.compare(n, 1, ":") == 0 && line.compare(n, 2, "::") != 0){
+                    line.insert(n, ":");    //  A label of the file's own.
+                }
                 return n > 0 && line.compare(n, 2, "::") == 0;
             };
-            for (const std::string& line : lines){
+            for (std::string& line : lines){
                 size_t n;
                 if (label_start(line, n)){
                     if (open){
@@ -177,7 +188,6 @@ const std::map<std::string, std::vector<FrameScene>>& frame_scenes(const Decomp&
             }
         }
     }
-    done = true;
     return cache;
 }
 
@@ -303,7 +313,7 @@ Json Builder::script_tiles(const std::string& map_id, const std::string& label) 
     std::string p = join_path(join_path(join_path(d.root(), "data/maps"), m.folder), "scripts.inc");
     Json out = Json::object();
     bool inside = false;
-    for (const std::string& line : lines_keep(read_file(p))){
+    for (const std::string& line : lines_keep(script_text(d, p))){
         std::string t = strip(line);
         if (t == label + "::"){
             inside = true;
@@ -405,6 +415,19 @@ bool Builder::can_run(const Leg& leg) const{
         std::string name = d.behaviors().name(engine.view(m).tile(x, y).behavior);
         if (name == "MB_ROCK_STAIRS" || name == "MB_RUNNING_DISALLOWED"){
             return false;
+        }
+        if (d.ruby()){
+            //  pokeruby src/bike.c, IsRunningDisallowedByMetatile() (of a
+            //  Fortree bridge only the lower part; here all of it).
+            static const std::set<std::string> no_running{
+                "MB_NO_RUNNING", "MB_LONG_GRASS", "MB_HOT_SPRINGS",
+                "MB_PACIFIDLOG_VERTICAL_LOG_1", "MB_PACIFIDLOG_VERTICAL_LOG_2",
+                "MB_PACIFIDLOG_HORIZONTAL_LOG_1", "MB_PACIFIDLOG_HORIZONTAL_LOG_2",
+                "MB_FORTREE_BRIDGE",
+            };
+            if (no_running.count(name)){
+                return false;
+            }
         }
     }
     return true;
@@ -529,7 +552,7 @@ std::optional<Builder::Predicted> Builder::predicted_battle_index(const std::vec
             continue;
         }
         for (const SightEntry& s : *sight){
-            if (s.predictable){
+            if (s.predictable && s.sees(n.elev)){
                 return Predicted{i, map_of(n), s.key, s.dir, s.dist};
             }
         }
@@ -551,7 +574,8 @@ std::optional<Point> Builder::walk_up_conflict(const std::vector<RouteStep>& rou
             const auto* sight = engine.view(n.map).sight(n.x, n.y);
             if (sight != nullptr){
                 for (const SightEntry& s : *sight){
-                    if (!s.predictable && s.dist > 1){
+                    //  (The one the player walks up to is met there.)
+                    if (!s.predictable && s.sees(n.elev) && s.dist > 1 && !(engine.approached.first == n.map && engine.approached.second == s.key)){
                         pending[n.map].emplace(n.x - DX[s.dir], n.y - DY[s.dir]);
                     }
                 }
@@ -765,7 +789,7 @@ void Builder::emit_route(
         auto mt = maybe_at.find(node_map);
         if (mt != maybe_at.end() && k != EdgeKind::WARP){
             auto at = mt->second.find(XY(node.x, node.y));
-            if (at != mt->second.end()){
+            if (at != mt->second.end() && !(engine.approached.first == node.map && engine.approached.second == at->second)){
                 warnings.push_back(segment_id + ": " + label + " walks where trainer " + at->second
                     + " may stand (" + std::to_string(node.x) + "," + std::to_string(node.y) + ")");
             }
@@ -797,7 +821,7 @@ void Builder::emit_route(
                 const auto* sight = engine.view(node.map).sight(node.x, node.y);
                 if (sight != nullptr){
                     for (const SightEntry& s : *sight){
-                        if (s.predictable){
+                        if (s.predictable || !s.sees(node.elev)){
                             continue;
                         }
                         maybe_came[node_map].insert(s.key);
@@ -1077,6 +1101,65 @@ void Builder::mark_slow_steps(){
         leg.slow = std::move(slow);
         leg.wall_end = std::move(walls);
     }
+}
+
+//  A trainer who turns around may see the player cross their view on the way
+//  to the talk: they walk up, and are not in their place when the player
+//  presses A there. Only on the straight way to them that is fine
+//  (mark_approach). So when the way crosses it: the side of the trainer that
+//  can be reached without, or straight through their view, if there is one
+//  (TRENT on Ruby and Sapphire's Route 112 looks up and right).
+std::set<Point> Builder::unseen_sides(
+    const std::set<Point>& goals, const FaceMap& faces, const MapData& m, const std::string& target_key, const std::string& label
+){
+    auto crosses = [&](const std::vector<RouteStep>& route){
+        const MapView& v = engine.view(m);
+        bool straight = true;
+        int face = NO_DIR;
+        for (size_t i = route.size(); i-- > 0;){
+            const Node& at = route[i].node;
+            if (i + 1 == route.size()){
+                face = faces.at(Point(map_of(at), at.x, at.y));
+            }
+            const auto* sight = at.map == m.index ? v.sight(at.x, at.y) : nullptr;
+            if (sight != nullptr && !straight){
+                for (const SightEntry& s : *sight){
+                    if (s.key == target_key && !s.predictable && s.sees(at.elev) && s.dist > 1){
+                        return true;
+                    }
+                }
+            }
+            straight = straight && route[i].edge.dir == face;
+        }
+        return false;
+    };
+    const auto planned = route_to(node(), Target(goals), pos.f);
+    if (!planned || !crosses(*planned)){
+        return goals;
+    }
+    engine.approached = {m.index, target_key};
+    std::set<Point> best;
+    double best_cost = 0;
+    for (const Point& goal : goals){
+        const auto route = route_to(node(), Target({goal}), pos.f);
+        if (!route || crosses(*route)){
+            continue;
+        }
+        double cost = 0;
+        for (const RouteStep& step : *route){
+            cost += step.edge.cost;
+        }
+        if (best.empty() || cost < best_cost){
+            best = {goal};
+            best_cost = cost;
+        }
+    }
+    if (best.empty()){
+        engine.approached = {-1, ""};
+        warnings.push_back(segment_id + ": " + label + " may see the player on the way to the talk, and come");
+        return goals;
+    }
+    return best;
 }
 
 std::optional<Builder::Approach> Builder::mark_approach(

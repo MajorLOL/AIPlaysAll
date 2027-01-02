@@ -31,7 +31,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **Auto Story** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
-| ⬜ | Pokémon Emerald **Auto Story**: from the moving truck to the fifth badge (Norman) |
+| ⬜ | Pokémon Ruby, Sapphire and Emerald **Auto Story**: from the moving truck to the fifth badge (Norman) |
 | ⬜ | Pokémon Brilliant Diamond and Shining Pearl **Auto Story**: from a new game to the Hall of Fame ([how](docs/BDSP-AUTOSTORY.md); up to Floaroma Town played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch, the rest only in a model of the game; not with AIPlaysAll yet) |
 | ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Lt. Surge, the third badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
 | 🧪 | Pokémon Legends: Z-A **Auto Story**: from a new game through Main Mission 3 (by [dayfine](https://github.com/dayfine/Arduino-Source); a tester played all of it on a Switch in 42 minutes), **Follow the Story** from there on, Main Missions 4 to 42 (its one run on a Switch stopped before Main Mission 4), and **Auto Story: Mega Dimension** for the expansion (never tried on a Switch) |

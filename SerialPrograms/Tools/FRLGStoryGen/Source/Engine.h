@@ -104,7 +104,8 @@ public:
     std::map<std::string, std::vector<SilphDoor>> silph_doors;
     std::map<std::string, MansionFloor> mansion;
     std::set<std::string> dark_maps;
-    //  Emerald: the scripts of the trainers of a double battle.
+    //  Emerald, Ruby and Sapphire: the scripts of the trainers of a double
+    //  battle.
     std::set<std::string> double_scripts;
 
     //  Wild Pokemon (story.py): the Kanto species in the grass (cave) of a
@@ -191,7 +192,11 @@ struct MapObject{
     std::string script;
     const Json* raw;
 };
+//  The key of an object: its local_id, or its place in the map's list, counted
+//  from 0. In Ruby and Sapphire only a few objects have a local_id, and their
+//  scripts count from 1: "applymovement 4" moves the object with the key "3".
 std::vector<MapObject> state_objects(const WorldState& st, const MapData& m);
+std::string object_key(const MapData& m, size_t index);
 //  The way an object of this movement type always faces, or NO_DIR when it
 //  turns (engine.fixed_facing()).
 int fixed_facing_of(const std::string& movement);
@@ -203,6 +208,16 @@ struct SightEntry{
     bool predictable;
     int dir;
     int dist;
+    //  Ruby and Sapphire, on a bridge (a tile of height 15, for who walks on it
+    //  and for who walks below): the trainer's own height. 0: sees either.
+    int height = 0;
+
+    //  A player of this height (Node::elev, 0: not known) on the tile. The two
+    //  must meet: src/trainer_see.c, CheckPathBetweenTrainerAndPlayer(), and
+    //  AreZCoordsCompatible().
+    bool sees(int elevation) const{
+        return height == 0 || elevation == 0 || height == elevation;
+    }
 };
 
 struct TileOverride{
@@ -255,6 +270,7 @@ private:
         }
     }
     void add_soft(int x, int y, double cost);
+    void ruby_sight(const WorldState& st, const MapObject& o, const std::map<XY, std::set<int>>& area, bool sure);
 
     const Behaviors& B;
     std::vector<char> m_blocked;
@@ -336,6 +352,9 @@ public:
     const GameData& gd;
     const Behaviors& B;
     const WorldState* state;
+    //  A trainer (map index, object key) the player walks up to for a battle:
+    //  no detour around their look (Builder::unseen_sides).
+    std::pair<int, std::string> approached{-1, ""};
 
     void invalidate();
     const MapView& view(int map) const;
@@ -346,9 +365,9 @@ public:
     bool neighbor_tile(const MapData& m, int x, int y, int d, const MapData*& tm, int& nx, int& ny) const;
 
     void edges(const Node& node, const Goals& goals, std::vector<std::pair<Node, Edge>>& out) const;
-    Edge walk_edge(const MapView& tv, int x, int y, int d, bool surfing, bool goal) const;
+    Edge walk_edge(const MapView& tv, int x, int y, int d, bool surfing, bool goal, int elevation = 0) const;
     //  repel: -1 = from the world state, 0 = no, 1 = yes.
-    uint8_t tile_risk(const MapView& tv, int x, int y, bool surfing, int repel = -1) const;
+    uint8_t tile_risk(const MapView& tv, int x, int y, bool surfing, int repel = -1, int elevation = 0) const;
     bool can_stand(int map, int x, int y, bool warp_target = false) const;
     Node node_at(int map, int x, int y) const;
 

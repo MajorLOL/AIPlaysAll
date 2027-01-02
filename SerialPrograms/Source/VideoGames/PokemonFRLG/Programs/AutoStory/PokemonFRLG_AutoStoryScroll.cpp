@@ -182,6 +182,60 @@ double screen_spread(const Screen& screen){
     return distance / (double)count;
 }
 
+Screen without_fog(const Screen& screen){
+    std::vector<int> sums((size_t)FOG_PIXELS * FOG_PIXELS, 0);
+    std::vector<int> counts(sums.size(), 0);
+    auto fog = [](int x, int y){
+        return (size_t)(y % FOG_PIXELS) * (size_t)FOG_PIXELS + (size_t)(x % FOG_PIXELS);
+    };
+    for (int y = 0; y < SCREEN_HEIGHT; y++){
+        for (int x = 0; x < SCREEN_WIDTH; x++){
+            //  (The player is above the fog.)
+            if (y >= PLAYER_Y0 && y < PLAYER_Y1 && x >= PLAYER_X0 && x < PLAYER_X1){
+                continue;
+            }
+            sums[fog(x, y)] += screen.at(x, y);
+            counts[fog(x, y)]++;
+        }
+    }
+    Screen out;
+    for (int y = 0; y < SCREEN_HEIGHT; y++){
+        for (int x = 0; x < SCREEN_WIDTH; x++){
+            const size_t f = fog(x, y);
+            const int mean = (sums[f] + counts[f] / 2) / std::max(counts[f], 1);
+            out.pixels[(size_t)y * SCREEN_WIDTH + (size_t)x] = (uint8_t)std::clamp(128 + (int)screen.at(x, y) - mean, 0, 255);
+        }
+    }
+    return out;
+}
+
+bool stands_still(const Screen& before, const Screen& now, double most){
+    if (screen_mismatch(before, now, 0, 0) <= most){
+        return true;
+    }
+    //  (Each step of a fade takes a sixteenth of all the brightness with it.)
+    auto brightness = [](const Screen& screen){
+        long sum = 0;
+        for (uint8_t pixel : screen.pixels){
+            sum += pixel;
+        }
+        return (double)sum / (double)screen.pixels.size();
+    };
+    if (std::abs(brightness(before) - brightness(now)) > 1.0){
+        return false;
+    }
+    //  Ground that repeats goes out with the fog, and then nothing is left to see
+    //  move: a map that scrolled is the picture before, some pixels further.
+    for (int pixels = 1; pixels <= TILE_PIXELS / 2; pixels++){
+        for (const auto& [x, y] : {std::pair(pixels, 0), std::pair(-pixels, 0), std::pair(0, pixels), std::pair(0, -pixels)}){
+            if (screen_mismatch(before, now, x, y) <= most){
+                return false;
+            }
+        }
+    }
+    return screen_mismatch(without_fog(before), without_fog(now), 0, 0) <= most;
+}
+
 
 
 std::string TileOffset::summary() const{
