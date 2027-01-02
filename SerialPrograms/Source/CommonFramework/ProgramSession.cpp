@@ -54,6 +54,9 @@ ProgramSession::RunningProgramScope::RunningProgramScope(ProgramSession& session
         );
     }
     session.m_scope = &m_scope;
+    if (session.m_stop_early){
+        m_scope.cancel(std::make_exception_ptr(ProgramCancelledException()));
+    }
 }
 ProgramSession::RunningProgramScope::~RunningProgramScope(){
     {
@@ -282,6 +285,7 @@ std::string ProgramSession::start_program(){
             m_last_error.clear();
         }
         m_was_stopped.store(false, std::memory_order_release);
+        m_stop_early = false;
         m_logger.log("Starting program...");
         m_last_state_change.store(current_time(), std::memory_order_relaxed);
         set_state(ProgramState::RUNNING);
@@ -350,6 +354,24 @@ std::string ProgramSession::stop_program(){
     internal_stop_program();
     m_last_state_change.store(current_time(), std::memory_order_relaxed);
     return "";
+}
+void ProgramSession::request_stop(){
+    m_logger.log("Received Stop Request");
+    std::lock_guard<Mutex> lg(m_lock);
+    if (current_state() != ProgramState::RUNNING){
+        m_logger.log("There is no program to stop, or it stops already.");
+        return;
+    }
+    m_logger.log("Stopping program...");
+    m_was_stopped.store(true, std::memory_order_release);
+    m_last_state_change.store(current_time(), std::memory_order_relaxed);
+    if (m_scope == nullptr){
+        //  It starts just now, or is done just now.
+        m_stop_early = true;
+        return;
+    }
+    set_state(ProgramState::STOPPING);
+    m_scope->cancel(std::make_exception_ptr(ProgramCancelledException()));
 }
 
 
