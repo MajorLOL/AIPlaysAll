@@ -23,7 +23,8 @@
         "why": "Walk west along the Slumbering Weald grass corridor clearing wild battles.",
         "args": {
           "legs": [[270, 14000]],
-          "end": "done"
+          "end": "done",
+          "by_clock": true
         }
       },
       {

@@ -1,0 +1,44 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09i",
+    "title": "Route 6: Beauty Anita",
+    "metadata": {
+      "notes": "Starts at the west end of Route 6's bridge, where 07.09h saves. West along the only path to Beauty Anita, who blocks it (Clefairy 29, Clefable 30). Ends in control beside her, after her battle.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_anita",
+        "action": "explore",
+        "why": "West along the path until Beauty Anita, who stands in the middle of it, sees the player and battles. If Opal still has to come and talk, read on.",
+        "args": {
+          "id": "route_6_anita",
+          "hints": [
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 900
+        }
+      },
+      {
+        "id": "after_anita",
+        "action": "mash_until_overworld",
+        "why": "A through what is left of her words, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

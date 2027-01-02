@@ -40,6 +40,7 @@ public:
         double degrees, Milliseconds duration,
         const std::function<bool(const StoryWalkFrame& frame)>& stop
     ) override;
+    virtual bool watch(Milliseconds duration, const std::function<bool(const StoryWalkFrame& frame)>& stop) override;
     virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) override;
 
     virtual std::optional<size_t> read_move_slot() override;
@@ -49,9 +50,16 @@ public:
     virtual std::array<std::string, BATTLE_PARTY> read_party_names(const std::vector<size_t>& rows) override;
     virtual std::string read_text_box() override;
     virtual StoryGoal read_goal() override;
+    virtual std::string read_area_name() override;
     virtual bool is_english() const override{
         return m_language == Language::English;
     }
+
+    //  A file in the settings folder.
+    virtual std::string load_learned_ways() override;
+    virtual void save_learned_ways(const std::string& text) override;
+    virtual std::optional<int64_t> learned(const std::string& what) override;
+    virtual void learn(const std::string& what, int64_t value) override;
 
     virtual WallClock now() override;
     virtual Milliseconds fitted_timeout(Milliseconds timeout) override;
