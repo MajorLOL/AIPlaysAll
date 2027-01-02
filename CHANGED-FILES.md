@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 2 January 2027: 5796 added, 1144 changed and 65 removed, 7005 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 2 January 2027: 5802 added, 1144 changed and 65 removed, 7011 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -34,7 +34,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Scripts` | 88 | 5 | 0 |
 | `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
 | `SerialPrograms/Source/AIPlaysAll` | 917 | 0 | 0 |
-| `SerialPrograms/Source/AIPlaysAll/Resources` | 2208 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll/Resources` | 2214 | 0 | 0 |
 | `SerialPrograms/Source/CommonFramework` | 38 | 164 | 6 |
 | `SerialPrograms/Source/CommonTools` | 9 | 44 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 3 | 0 |
@@ -1321,6 +1321,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
 
+## The documents follow the window with the cross (2 January 2027)
+
+- M `AGENTS.md`, `CONTRIBUTING.md`, `CodingAgentContext/AutomationProgramPatterns.md`, `SerialPrograms/README.md`, `SerialPrograms/BuildInstructions/` (four guides): links, versions and names that were out of date
+- M the documents of this fork: `README.md`, `ROADMAP.md`, `MILESTONES.md`, `docs/` with `docs/roadmap/`, and the README files next to the code; `.github/ISSUE_TEMPLATE/bug_report.yml`, `hardware_report.yml`
+- M the texts of the guides that a generator writes: `Mobile/tools/autoplay_guide.py`, `SerialPrograms/Tools/GBStoryGen/Source/Write.cpp`, `SerialPrograms/Tools/LGPEStoryGen/Data/guide.md`, `SerialPrograms/Tools/SinnohStoryGen/Source/Guide.cpp`
+- D what nothing used any more: six recordings of the removed Python bot (`Mobile/tests/fixtures/battle_screens.json`, `battle_party_screens.json`, `fight/features*.json`), `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-running-refused.json`, `pi-agent-new-card.json`
+
 ## An AI agent starts and stops the program (1 January 2027)
 
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
@@ -2333,10 +2340,3 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
-
-## The documents follow the window with the cross (2 January 2027)
-
-- M `AGENTS.md`, `CONTRIBUTING.md`, `CodingAgentContext/AutomationProgramPatterns.md`, `SerialPrograms/README.md`, `SerialPrograms/BuildInstructions/` (four guides): links, versions and names that were out of date
-- M the documents of this fork: `README.md`, `ROADMAP.md`, `MILESTONES.md`, `docs/` with `docs/roadmap/`, and the README files next to the code; `.github/ISSUE_TEMPLATE/bug_report.yml`, `hardware_report.yml`
-- M the texts of the guides that a generator writes: `Mobile/tools/autoplay_guide.py`, `SerialPrograms/Tools/GBStoryGen/Source/Write.cpp`, `SerialPrograms/Tools/LGPEStoryGen/Data/guide.md`, `SerialPrograms/Tools/SinnohStoryGen/Source/Guide.cpp`
-- D what nothing used any more: six recordings of the removed Python bot (`Mobile/tests/fixtures/battle_screens.json`, `battle_party_screens.json`, `fight/features*.json`), `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-running-refused.json`, `pi-agent-new-card.json`
