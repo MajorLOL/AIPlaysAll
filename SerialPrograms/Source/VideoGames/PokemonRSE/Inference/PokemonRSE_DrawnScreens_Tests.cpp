@@ -273,6 +273,12 @@ public:
                 battery_dry(emerald, "However, clock-based events will", "no longer occur."),
                 true, 0
             );
+            //  Lines of another language, as long as the box. Not the words of the game.
+            check(
+                game + "a page with two lines as long as the box",
+                battery_dry(emerald, "Die Batterie ist leer und die Uhr im Spiel", "Zeitgebundene Ereignisse im Spiel und mehr"),
+                true, 0
+            );
             for (bool four_rows : {false, true}){
                 for (size_t chosen = 0; chosen < (four_rows ? 4u : 3u); chosen++){
                     check(

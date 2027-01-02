@@ -200,6 +200,70 @@ void do_rng_advances(
     pbf_wait(context, 1000ms);
 }
 
+void advance_to_target(
+    Xoroshiro128Plus& rng,
+    const std::function<size_t(Xoroshiro128PlusState)>& needed_advances,
+    const std::function<void(size_t advances, bool checked)>& click,
+    const std::function<Xoroshiro128PlusState(Xoroshiro128PlusState before, size_t min_advances, size_t max_advances)>& read_again
+){
+    while (true){
+        const size_t left = needed_advances(rng.get_state());
+        if (left <= MAX_UNCHECKED_ADVANCES){
+            click(left, false);
+            for (size_t c = 0; c < left; c++){
+                rng.next();
+            }
+            return;
+        }
+        const size_t advances = left - ADVANCES_LEFT_AFTER_CHECK;
+        click(advances, true);
+        //  Half of the clicks may be lost: a wide range costs only a few more animations.
+        rng.state = read_again(rng.get_state(), advances / 2, advances + 10);
+    }
+}
+
+void do_rng_advances_to_target(
+    VideoStream& stream, ProControllerContext& context,
+    Xoroshiro128Plus& rng,
+    const std::function<size_t(Xoroshiro128PlusState)>& needed_advances,
+    Milliseconds press_duration,
+    Milliseconds release_duration,
+    bool save_screenshots,
+    bool log_values
+){
+    //  Players of another program with this method lost clicks at ten a second, and none at five.
+    const Milliseconds SAFE_CLICK = 200ms;
+    size_t clicks = 0;
+    advance_to_target(
+        rng, needed_advances,
+        [&](size_t advances, bool checked){
+            clicks = advances;
+            Xoroshiro128Plus expected = rng;
+            do_rng_advances(
+                stream, context, expected, advances, press_duration,
+                checked ? release_duration : std::max(release_duration, SAFE_CLICK - press_duration)
+            );
+        },
+        [&](Xoroshiro128PlusState before, size_t min_advances, size_t max_advances){
+            //  Let the last animation end: the detector compares with the picture before its own.
+            pbf_wait(context, 2000ms);
+            const std::pair<Xoroshiro128PlusState, uint64_t> found = refind_rng_state_and_animations(
+                stream, context, before, min_advances, max_advances, save_screenshots, log_values
+            );
+            const std::pair<bool, uint64_t> distance = Xoroshiro128Plus(before).advances_to_state(found.first, max_advances + found.second);
+            if (distance.first && distance.second < clicks + found.second){
+                stream.log(
+                    "RNG: " + std::to_string(clicks + found.second - distance.second) + " of " + std::to_string(clicks) +
+                    " clicks were lost. The program goes on from where the game is. If this happens often, make the "
+                    "Advance Release Duration longer.",
+                    COLOR_ORANGE
+                );
+            }
+            return found.first;
+        }
+    );
+}
+
 Xoroshiro128PlusState predict_state_after_menu_close(Xoroshiro128PlusState current_state, uint8_t num_npcs){
     Xoroshiro128Plus rng(current_state);
 

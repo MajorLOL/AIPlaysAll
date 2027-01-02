@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: een update die een bestand niet kon vervangen noemt het programma dat het in gebruik heeft, in deze taal.",
+ "%1 is in use by %2. Close that first, then update again.": "%1 is in gebruik door %2. Sluit dat eerst en werk daarna opnieuw bij.",
+ "%1 is in use by %2. Wait a few minutes, then update again.": "%1 is in gebruik door %2. Wacht een paar minuten en werk daarna opnieuw bij."
+}

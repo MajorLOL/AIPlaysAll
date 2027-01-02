@@ -1,0 +1,4 @@
+{
+ "%1 is in use by %2. Close that first, then update again.": "%1 正在被 %2 使用。请先将其关闭，然后重新更新。",
+ "%1 is in use by %2. Wait a few minutes, then update again.": "%1 正在被 %2 使用。请等待几分钟，然后重新更新。"
+}

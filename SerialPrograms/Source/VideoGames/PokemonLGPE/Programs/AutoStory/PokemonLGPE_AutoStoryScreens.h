@@ -36,10 +36,14 @@ enum class StoryShows{
     BATTLE_MENU,
     //  The moves to choose from.
     MOVES,
+    //  Two against two: which of the opponents a move is for.
+    TARGETS,
     //  A wild Pokemon: Get ready, Bag, Help and Run away.
     CATCH_MENU,
     //  A Pokemon that knows four moves wants to learn another: which one goes?
     LEARN,
+    //  The moves that somebody in a Pokemon Center teaches the partner.
+    LESSON,
     //  The menu of X: the row of Pokedex, bag, party and so on.
     MAIN_MENU,
     //  Another page with the bar of button hints at the bottom.
@@ -54,12 +58,17 @@ const char* name_of(StoryShows shows);
 struct StoryScreen{
     StoryShows shows = StoryShows::OTHER;
     //  MOVES, CATCH_MENU, LANGUAGES: the row of the cursor, from the top.
+    //  TARGETS: the opponent from the left.
     //  MAIN_MENU: the icon from the left. None: not seen.
     std::optional<size_t> cursor;
     //  MOVES: how many there are. LEARN: with the new one, 5.
     size_t rows = 0;
     //  MOVES, LEARN: the row of a move of the type Fighting. None: there is none.
     std::optional<size_t> fighting;
+    //  The same for the type Electric. MOVES: the last one of them.
+    std::optional<size_t> electric;
+    //  BATTLE_MENU: that of the second Pokemon, two against two. It has BACK.
+    bool second = false;
     //  TEXT, CHOICE: it is in the bar of a battle, or below the cards of the
     //  party that get experience.
     bool battle = false;

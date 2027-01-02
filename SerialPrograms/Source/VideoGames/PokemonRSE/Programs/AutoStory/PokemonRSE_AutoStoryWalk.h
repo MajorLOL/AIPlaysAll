@@ -16,6 +16,9 @@
  *  Without Flash only a circle around the player is lit: there it goes one
  *  step at a time and watches the ground in the circle move.
  *
+ *  Over water (RunKind::SURF) the player is on it already: what starts Surf is
+ *  up to the program. The step onto the land ends it (RunKind::DISMOUNT).
+ *
  */
 
 #ifndef PokemonAutomation_PokemonRSE_AutoStoryWalk_H
