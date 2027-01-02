@@ -1150,6 +1150,95 @@ void place_cut_helper(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, con
     );
 }
 
+//  Right in front of a legendary Pokemon that is weakened first (the save is
+//  made, the player is free): ZAPDOS changes places with the team's lead, to
+//  start that battle with its THUNDER WAVE. A paralyzed Pokemon is caught half as
+//  often again with each ball, and loses one turn in four. The battle brings the
+//  lead in after it (StoryBattleSettings::paralyzer_back).
+void paralyzer_to_front(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& label){
+    if (rt.no_paralyzer || rt.paralyzer_from > 0 || label == "Zapdos"){
+        return;
+    }
+    const int place = story_bird_places(rt.starter, rt.helper_last).zapdos;
+    if (place >= 2 && rt.memory.team_down.count(place - 1) != 0){
+        env.log("ZAPDOS has fainted: " + label + " without its THUNDER WAVE.", COLOR_ORANGE);
+        return;
+    }
+    if (rt.wild_before_talk){
+        //  The player turned in the grass or a cave just now (in front of
+        //  ARTICUNO), which can start a wild battle. The talk looks for it, but
+        //  the party menu comes first here.
+        rt.wild_at_stop = true;
+        story_battle_before_menu(rt, label);
+    }
+    std::string species;
+    if (rt.paralyzer_seen_for == label){
+        //  Another try, from the same save: it was in its place.
+        species = "zapdos";
+    }else if (place < 2 || story_read_slot(rt, place, &species) < 0 || species.empty()){
+        //  (Not in the party, or not read: looked at twice in a run.)
+        env.log("ZAPDOS was not found for its THUNDER WAVE: " + label + " without it this time.", COLOR_ORANGE);
+        rt.no_paralyzer = ++rt.paralyzer_unread >= 2;
+        return;
+    }
+    if (species != "zapdos"){
+        env.log(
+            "Party slot " + std::to_string(place) + " has " + species + ", not ZAPDOS: no THUNDER WAVE for " + label + ".",
+            COLOR_ORANGE
+        );
+        rt.no_paralyzer = true;
+        return;
+    }
+    env.log("ZAPDOS leads against " + label + ", for its THUNDER WAVE. The team's lead comes in after it.", COLOR_BLUE);
+    rt.paralyzer_from = place;
+    story_swap_party(rt, 1, place);
+    species.clear();
+    story_read_slot(rt, 1, &species);
+    if (species == "zapdos"){
+        rt.paralyzer_seen_for = label;
+        return;
+    }
+    //  The presses were not taken, or it was not read: who leads is not known.
+    rt.no_paralyzer = true;
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "paralyzer_to_front(): ZAPDOS was not found in party slot 1 after the change. Going back to the last save: " +
+        label + " without its THUNDER WAVE.",
+        rt.console
+    );
+}
+
+//  ... and after the catch (the player is free): both back in their places,
+//  before the save.
+void paralyzer_back(SingleSwitchProgramEnvironment& env, StoryRuntime& rt){
+    const int place = rt.paralyzer_from;
+    if (place == 0){
+        return;
+    }
+    rt.paralyzer_from = 0;
+    env.log("The team's lead goes back to party slot 1, ZAPDOS to " + std::to_string(place) + ".", COLOR_BLUE);
+    for (int tries = 0; tries < 2; tries++){
+        story_swap_party(rt, 1, place);
+        std::string species;
+        story_read_slot(rt, 1, &species);
+        if (!rt.team.empty() && rt.team[0].line.count(species) != 0){
+            return;
+        }
+        if (species != "zapdos"){
+            break;      //  Not read, or a press was missed and another one is there.
+        }
+    }
+    //  The look at the whole party puts them right. (No error: the catch would be
+    //  lost with the load. Later steps look again as long as it is not final.)
+    rt.party_order_final = false;
+    for (int looks = 0; looks < 2 && !rt.party_order_final; looks++){
+        story_fix_party_order(rt, true);
+    }
+    if (!rt.party_order_final){
+        env.log("The team was not found in its party slots after the catch.", COLOR_RED);
+    }
+}
+
 //  A legendary Pokemon that was left where it is (too few balls) in a round or a
 //  run before: a new try. (Left by the label of its battle step, which is the
 //  species' name.)
@@ -1842,6 +1931,14 @@ void AutoStory::run_segment(
             story_checked_step(rt, back, false, false, StoryBattleKind::WILD, label + " (back)");
         }
 
+        //  The step that starts the battle with a legendary Pokemon that is
+        //  weakened first (a talk, an A, or the tile that starts the scene).
+        if (next_battle && !came && next->p1 == 2 && next->p2 > 0 && (next->p2 & 1) != 0 &&
+            ((next->p2 & 4) == 0 || rt.legendary_left.count(next->label) == 0)
+        ){
+            paralyzer_to_front(env, rt, next->label);
+        }
+
         //  The run goes on from a save in the rooms of the League. In front
         //  of the nurse: a battle was lost before that save, and the program
         //  that made it did not notice (build 0.3.19.5 read the text of a loss
@@ -2056,6 +2153,7 @@ void AutoStory::run_segment(
                         rt.battle.legendary_master = (flags & 2) != 0;
                         if (rt.battle.weaken_legendary){
                             rt.battle.weaken_party = rt.team;
+                            rt.battle.paralyzer_back = std::max(0, rt.paralyzer_from - 1);
                         }
                     }
                     ~Legendary(){
@@ -2064,6 +2162,8 @@ void AutoStory::run_segment(
                         rt.battle.weaken_legendary = false;
                         rt.battle.legendary_master = false;
                         rt.battle.weaken_party.clear();
+                        rt.battle.paralyzer_back = 0;
+                        rt.no_paralyzer |= rt.memory.no_thunder_wave;
                     }
                 } legendary(rt, step.p2 < 0 ? 0 : step.p2, label);
                 //  p2 & 4: the story comes back for it. (Set before the
@@ -2128,6 +2228,7 @@ void AutoStory::run_segment(
                     env.log(label + " was left for later: no longer.", COLOR_BLUE);
                 }
                 env.log(label + " caught!", COLOR_BLUE);
+                paralyzer_back(env, rt);
                 const std::string early_bird = story_early_bird(segment, label);
                 if (!early_bird.empty()){
                     rt.birds_caught_early.insert(early_bird);
@@ -4737,6 +4838,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.party_count_seen = 0;
         set_helper_last(rt, rt.helper_last_at_save);
         rt.helper_known = rt.helper_known_at_save;
+        rt.paralyzer_from = 0;
         //  A team member may have been training in front.
         story_training_over(rt);
         rt.memory.no_heal_items = false;

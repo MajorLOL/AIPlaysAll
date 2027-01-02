@@ -69,8 +69,9 @@ static Json route13_money(){
 //  - Charmander and Bulbasaur have two places in the party for them, Squirtle
 //    one: ARTICUNO would go to the PC.
 //  - Zapdos has no ELECTRIC attack at level 50. SHOCK WAVE (TM34, Lt. Surge) in
-//    place of THUNDER WAVE; Bulbasaur's went to JOLTEON: THUNDER (TM25), which
-//    lies in the Power Plant. (DETECT makes place for FLY later.)
+//    place of AGILITY; Bulbasaur's went to JOLTEON: THUNDER (TM25), which lies in
+//    the Power Plant. (DETECT makes place for FLY later. THUNDER WAVE stays: the
+//    program starts the battles with Articuno, Moltres and Mewtwo with it.)
 //  - Blastoise learns SURF and WATER PULSE, when it does not know them yet (a
 //    save from before the whole story taught them too, chapter 6): the team
 //    stays at the level it has.
@@ -89,7 +90,7 @@ static Json early_birds(){
                 setst({{"flags", {"FLAG_HIDE_POWER_PLANT_TM25"}}}),
             };
         }
-        Json learn = L(teach_tm(slot, bulbasaur ? "THUNDER|THUNDER WAVE|AGILITY" : "SHOCK WAVE|THUNDER WAVE|AGILITY"));
+        Json learn = L(teach_tm(slot, bulbasaur ? "THUNDER|AGILITY|THUNDER WAVE" : "SHOCK WAVE|AGILITY|THUNDER WAVE"));
         if (squirtle){
             learn += L(teach(2, 1, "SURF"), teach_tm(1, "WATER PULSE|WATER GUN"));
         }

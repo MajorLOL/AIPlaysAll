@@ -292,6 +292,39 @@ int read_caught_mark(const ImageViewRGB32& frame){
     return -1;
 }
 
+//  A status takes the place of the ball mark: an icon of 20 x 8 pixels from
+//  (20, 30), white letters on a color of its own. Paralyzed: a dark yellow (red
+//  and green alike, next to no blue). The box itself is cream (some blue less),
+//  the others are purple, gray, blue and red.
+int read_foe_paralyzed(const ImageViewRGB32& frame){
+    ImageViewRGB32 game = extract_box_reference(frame, GameSettings::instance().GAME_BOX);
+    const size_t width = game.width();
+    const size_t height = game.height();
+    if (width < 240 || height < 160){
+        return -1;
+    }
+    const double sx = (double)width / 240.0;
+    const double sy = (double)height / 160.0;
+    int yellow = 0;
+    int total = 0;
+    for (int y = 31; y <= 36; y++){
+        for (int x = 21; x <= 38; x++){
+            const size_t px = std::min(width - 1, (size_t)((x + 0.5) * sx));
+            const size_t py = std::min(height - 1, (size_t)((y + 0.5) * sy));
+            const uint32_t p = game.pixel(px, py);
+            const int r = (int)((p >> 16) & 0xff);
+            const int g = (int)((p >> 8) & 0xff);
+            const int b = (int)(p & 0xff);
+            total++;
+            yellow += std::min(r, g) > 90 && std::abs(r - g) < 60 && b * 2 < std::min(r, g) ? 1 : 0;
+        }
+    }
+    if (yellow * 4 >= total){
+        return 1;
+    }
+    return read_foe_hp(frame) < 0 ? -1 : 0;
+}
+
 
 namespace{
 
@@ -1035,6 +1068,10 @@ bool charges_first(int move){
 
 bool is_leech_seed(int move){
     return move >= 0 && AutoStoryDex::moves()[(size_t)move].name == std::string("LEECH SEED");
+}
+
+bool is_thunder_wave(int move){
+    return move >= 0 && AutoStoryDex::moves()[(size_t)move].name == std::string("THUNDER WAVE");
 }
 
 //  Turns this move takes to bring the foe down, as estimated, its misses
@@ -2624,6 +2661,7 @@ StoryBattleResult run_story_battle(
     memory.legendary_ultra_balls = 0;
     memory.legendary_ball_worth = 0;
     memory.legendary_no_balls = false;
+    memory.no_thunder_wave = false;
     memory.safari_balls = 0;
     memory.restores_used = 0;
     memory.foe_mark = -1;
@@ -2987,6 +3025,21 @@ StoryBattleResult run_story_battle(
     double fixed_share = -1;
     int fixed_turns = 0;
     double balls_from_hp = -1;      //  its HP when the balls began
+    //  ZAPDOS is out for its THUNDER WAVE (settings.paralyzer_back): how often
+    //  it was used, and the balls thrown when it is used again. (SAFEGUARD
+    //  keeps the foe from it for five turns: MEWTWO, HO-OH, LUGIA.)
+    bool paralyzer_out = settings.paralyzer_back > 0;
+    int paralyzer_waves = 0;
+    int paralyzer_again = 0;
+    int paralyzer_missed = 0;       //  THUNDER WAVE was picked, the press missed
+    int paralyzer_switches = 0;     //  the lead could not come in (FIRE SPIN)
+    int paralyzer_switch_at = 0;    //  the balls thrown when it is tried again
+    if (paralyzer_out){
+        //  The moves without PP are those of the one that led until now.
+        memory.forget_pp();
+    }
+    constexpr int PARALYZER_WAVES = 3;
+    constexpr int PARALYZER_BALLS = 4;
     int balls_thrown = 0;
     int throw_failures = 0;
     //  "X was transferred to BILL's PC." (the party is full). Right after the
@@ -3018,7 +3071,8 @@ StoryBattleResult run_story_battle(
     //  that failed; the lead's faints at the start (it is out only until one).
     size_t x_used = 0;
     int x_failures = 0;
-    const uint64_t x_lead_faints = memory.lead_faints;
+    //  (Not counted: the one that led for THUNDER WAVE. The lead comes after it.)
+    uint64_t x_lead_faints = memory.lead_faints;
     //  "Faster battles" (settings.fast_end): fades to black in this battle
     //  after which the start menu was tried for nothing, and all the fades
     //  looked at. A few of the first or many of the second, and the fade is
@@ -3582,6 +3636,114 @@ StoryBattleResult run_story_battle(
                     }
                 }
             }
+            if (shiny_catching && legendary && paralyzer_out && throw_failures < 4 && [&](){
+                //  ZAPDOS leads: THUNDER WAVE first, then the lead comes in.
+                //  (In the emulator MEWTWO got away 12 times in a row: the six
+                //  of the party fainted after some 25 balls. Paralyzed it is
+                //  caught half as often again with each ball, and hits less.)
+                int paralyzed = -1;
+                {
+                    VideoSnapshot screen = console.video().snapshot();
+                    if (screen){
+                        paralyzed = read_foe_paralyzed(screen);
+                    }
+                }
+                //  (Not read, and THUNDER WAVE was used: taken as done.)
+                const bool done = paralyzed == 1 || (paralyzed < 0 && paralyzer_waves > 0);
+                if (!done && paralyzer_waves < PARALYZER_WAVES){
+                    if (balls_thrown < paralyzer_again){
+                        return false;       //  SAFEGUARD, most likely: a ball.
+                    }
+                    if (!move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
+                        return false;
+                    }
+                    pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+                    context.wait_for_all_requests();
+                    BattleSelectionArrowWatcher move_list(COLOR_RED, &console.overlay(), BATTLE_MOVE_ARROW_BOX);
+                    int slot = -1;
+                    bool all_read = false;
+                    if (wait_until(console, context, 3000ms, { move_list }) == 0){
+                        read_fight_menu(console, memory);
+                        all_read = true;
+                        for (int i = 0; i < 4; i++){
+                            all_read &= memory.moves[i] >= 0;
+                            if (slot < 0 && is_thunder_wave(memory.moves[i]) && (memory.no_pp & (1 << i)) == 0){
+                                slot = i;
+                            }
+                        }
+                    }
+                    if (slot >= 0){
+                        if (paralyzer_waves > 0){
+                            console.log("It is not paralyzed: THUNDER WAVE once more.", COLOR_BLUE);
+                        }else{
+                            console.log("THUNDER WAVE first: paralyzed it is caught half as often again.", COLOR_BLUE);
+                        }
+                        if (!move_cursor_to_option(console, context, slot_option(slot))){
+                            pbf_press_dpad(context, DPAD_UP, 160ms, 240ms);
+                            pbf_press_dpad(context, DPAD_LEFT, 160ms, 240ms);
+                            if (slot % 2 == 1){
+                                pbf_press_dpad(context, DPAD_RIGHT, 160ms, 240ms);
+                            }
+                            if (slot / 2 == 1){
+                                pbf_press_dpad(context, DPAD_DOWN, 160ms, 240ms);
+                            }
+                        }
+                        memory.last_slot = slot;
+                        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                        context.wait_for_all_requests();
+                        paralyzer_waves++;
+                        paralyzer_again = balls_thrown + PARALYZER_BALLS;
+                        return true;
+                    }
+                    pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                    context.wait_for_all_requests();
+                    paralyzer_waves = PARALYZER_WAVES;
+                    if (all_read){
+                        console.log("The one that leads has no THUNDER WAVE.", COLOR_ORANGE);
+                        memory.no_thunder_wave = true;
+                    }
+                }
+                if (balls_thrown < paralyzer_switch_at){
+                    return false;       //  It could not come in just now: a ball.
+                }
+                //  The lead of the team, for the weakening.
+                console.log(
+                    std::string(done ? "It is paralyzed." : "It is not paralyzed: on without it.") +
+                    " The team's lead comes in, from party slot " + std::to_string(settings.paralyzer_back + 1) + ".",
+                    done ? COLOR_BLUE : COLOR_ORANGE
+                );
+                int came = -1;
+                if (move_cursor_to_option(console, context, BattleMenuOption::POKEMON)){
+                    pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+                    context.wait_for_all_requests();
+                    PartyMenuWatcher party(COLOR_RED);
+                    if (wait_until(console, context, 3000ms, { party }) == 0){
+                        came = pick_party_slot(console, context, settings.paralyzer_back, true);
+                    }
+                }
+                //  MOLTRES' FIRE SPIN holds ZAPDOS for two to five turns: a ball
+                //  in each of them, and the lead is tried again.
+                const bool settled = came == 1 || ++paralyzer_switches >= 6;
+                if (settled){
+                    paralyzer_out = false;
+                    memory.reset_active();
+                    memory.player_hp = -1;      //  That was ZAPDOS'.
+                }
+                if (came == 1){
+                    return true;
+                }
+                paralyzer_switch_at = balls_thrown + 1;
+                console.log(
+                    settled ? "The lead did not come in: on with the one that is out."
+                        : "The lead could not come in yet: a ball first.",
+                    COLOR_ORANGE
+                );
+                pbf_mash_button(context, BUTTON_B, 1000ms);
+                context.wait_for_all_requests();
+                return true;
+            }()){
+                break;
+            }
             if (shiny_catching && legendary && settings.weaken_legendary && weakened && weaken_turns < 40){
                 //  It healed itself while the balls came (Mewtwo: RECOVER,
                 //  half its HP a time): at full HP a ball catches it half as
@@ -3610,7 +3772,8 @@ StoryBattleResult run_story_battle(
             //  tries in a row on 23 November 2026). A healing item (the
             //  League's FULL RESTOREs) gives the one that is out some eight
             //  turns more, so more balls a try. Before the next ball.
-            if (shiny_catching && legendary && settings.heal_in_battle && !memory.no_heal_items &&
+            //  (Not for ZAPDOS, out for its THUNDER WAVE: it makes way anyway.)
+            if (shiny_catching && legendary && settings.heal_in_battle && !memory.no_heal_items && !paralyzer_out &&
                 memory.player_hp >= 0 && memory.player_hp < 1.0 / 3 && heals_used < 15 && heal_failures < 2
             ){
                 console.log(
@@ -3649,7 +3812,7 @@ StoryBattleResult run_story_battle(
                         COLOR_ORANGE
                     );
                     shiny_catching = false;
-                }else if (legendary && settings.weaken_legendary && !weakened && [&](){
+                }else if (legendary && settings.weaken_legendary && !weakened && !paralyzer_out && [&](){
                     //  Its HP down first: the weakest move, as long as one
                     //  more hit (the most one took so far, a quarter more for
                     //  the random factor) still leaves it 6%. A critical hit
@@ -4538,7 +4701,22 @@ StoryBattleResult run_story_battle(
                 }
                 other_active = true;
             }
-            send_next_pokemon(console, context, next_slot);
+            if (paralyzer_out){
+                //  ZAPDOS fainted: the team's lead comes in from its place, and
+                //  from here on it is as if it had led.
+                paralyzer_out = false;
+                next_slot = settings.paralyzer_back;
+                send_next_pokemon(console, context, next_slot);
+                const bool lead_came = next_slot == (settings.paralyzer_back >= 5 ? 1 : settings.paralyzer_back + 1);
+                next_slot = 1;
+                if (lead_came){
+                    x_lead_faints = memory.lead_faints;
+                    memory.reset_active();
+                    break;
+                }
+            }else{
+                send_next_pokemon(console, context, next_slot);
+            }
             //  Whoever came in: not the Pokemon the moves were valued for
             //  (its species and types are not known: by power and type
             //  alone, no same-type bonus).
@@ -4731,6 +4909,13 @@ StoryBattleResult run_story_battle(
                         //  move here made Moltres faint (FLAMETHROWER after
                         //  an A pressed on a screen not recognized).
                         console.log("The move list is open while catching (or at a shiny): back to the battle menu.", COLOR_ORANGE);
+                        if (paralyzer_out && paralyzer_waves > 0 && paralyzer_missed < 2){
+                            //  The A on THUNDER WAVE was missed, so it is not
+                            //  SAFEGUARD: picked again at once.
+                            paralyzer_missed++;
+                            paralyzer_waves--;
+                            paralyzer_again = balls_thrown;
+                        }
                         pbf_press_button(context, BUTTON_B, 160ms, 840ms);
                         context.wait_for_all_requests();
                         pressed_blind = false;

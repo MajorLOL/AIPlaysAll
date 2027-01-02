@@ -409,6 +409,72 @@ private:
 };
 
 
+//  The status of the foe: the game's icon drawn in its box, 20 x 8 pixels from
+//  (20, 30) in the colors of the game, with three white letters. Only the one of
+//  a paralyzed Pokemon is taken for it, in every color of DISTORTIONS, and not
+//  the box without an icon or with the ball mark.
+class Test_Paralyzed : public ImageUnitTest{
+public:
+    explicit Test_Paralyzed(const std::string& image)
+        : ImageUnitTest("PokemonFRLG::AutoStoryParalyzed - " + image, {image})
+    {
+        m_memory += 2 * MAX_TEST_IMAGE_RGB32_BYTES;     //  the copies
+    }
+private:
+    UnitTestResult run_on_images(
+        Logger&, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        struct Status{
+            const char* name;
+            uint32_t color;
+            int expected;
+        };
+        const Status STATUSES[] = {
+            {"no status", 0, 0},
+            {"PAR", 0xffbdbd18, 1},
+            {"PSN", 0xffc060c0, 0},
+            {"SLP", 0xffa0a088, 0},
+            {"FRZ", 0xff88b0d8, 0},
+            {"BRN", 0xffe07050, 0},
+        };
+        std::string failures;
+        for (const Status& status : STATUSES){
+            ImageRGB32 frame = images[0].copy();
+            if (status.color != 0){
+                paint(frame, 20, 30, 28, 38, CREAM);    //  (the ball mark)
+                paint(frame, 20, 30, 40, 38, status.color);
+                //  Three letters: a stem of a pixel, three bars of two more.
+                for (int letter = 0; letter < 3; letter++){
+                    const int x = 23 + letter * 5;
+                    paint(frame, x, 31, x + 1, 37, WHITE);
+                    for (int bar = 0; bar < 3; bar++){
+                        paint(frame, x + 1, 31 + bar * 2, x + 3, 32 + bar * 2, WHITE);
+                    }
+                }
+            }
+            auto check = [&](const ImageViewRGB32& image, const char* colors){
+                const int read = read_foe_paralyzed(image);
+                //  (The HP bar beside it is not read in some of the colors: -1.)
+                if (read == status.expected || (status.expected == 0 && read < 0)){
+                    return;
+                }
+                failures += std::string("[") + colors + "] " + status.name + ": " + std::to_string(read) + " ";
+            };
+            check(frame, "as it is");
+            for (const Distortion& distortion : DISTORTIONS){
+                scope.throw_if_cancelled();
+                check(distort(frame, distortion), distortion.name);
+            }
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
 //  The four slots of the move menu: none is empty on the picture. Then the two
 //  at the bottom painted over, one with the game's "-" and one with nothing:
 //  only the first is a slot without a move. In every color of DISTORTIONS.
@@ -1702,6 +1768,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
         database.add<Test_FoeHp>(path);
         database.add<Test_PlayerHp>(path, 1.0);
         database.add<Test_Distorted>(path, 1, 1.0, 1.0);
+        database.add<Test_Paralyzed>(path);
         database.add<Test_EmptyMoveSlot>(path);
     }
     //  Bars of a Pokemon that took damage, on the full ones of the move menu:

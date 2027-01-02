@@ -25134,7 +25134,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "Route10ToSaffronPC_4", 647, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at SaffronCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SKIP_UNLESS_BIRD, "In its party slot?", -1, 1, 2, 5, 0, 0, DPAD_NONE, "zapdos", 0, 0, 0},
-    {StepType::TEACH_HM, "Teach THUNDER", -1, 0, 5, -1, 1, 0, DPAD_NONE, "THUNDER|THUNDER WAVE|AGILITY", 0, 0, 0},
+    {StepType::TEACH_HM, "Teach THUNDER", -1, 0, 5, -1, 1, 0, DPAD_NONE, "THUNDER|AGILITY|THUNDER WAVE", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SKIP_UNLESS_BIRD, "Articuno now?", -1, 134, 0, -1, 0, 0, DPAD_NONE, "articuno", 0, 0, 0},
     {StepType::WALK, "BuyMoreGreatBalls", 648, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -60405,7 +60405,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "Route10ToSaffronPC_4", 655, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at SaffronCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SKIP_UNLESS_BIRD, "In its party slot?", -1, 3, 2, 6, 0, 0, DPAD_NONE, "zapdos", 0, 0, 0},
-    {StepType::TEACH_HM, "Teach SHOCK WAVE", -1, 0, 6, -1, 1, 0, DPAD_NONE, "SHOCK WAVE|THUNDER WAVE|AGILITY", 0, 0, 0},
+    {StepType::TEACH_HM, "Teach SHOCK WAVE", -1, 0, 6, -1, 1, 0, DPAD_NONE, "SHOCK WAVE|AGILITY|THUNDER WAVE", 0, 0, 0},
     {StepType::TEACH_HM, "Teach SURF", -1, 2, 1, -1, 0, 0, DPAD_NONE, "SURF", 0, 0, 0},
     {StepType::TEACH_HM, "Teach WATER PULSE", -1, 0, 1, -1, 1, 0, DPAD_NONE, "WATER PULSE|WATER GUN", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -94736,7 +94736,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "Route10ToSaffronPC_1", 611, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::HEAL, "Heal at SaffronCity_PokemonCenter_1F", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SKIP_UNLESS_BIRD, "In its party slot?", -1, 1, 2, 5, 0, 0, DPAD_NONE, "zapdos", 0, 0, 0},
-    {StepType::TEACH_HM, "Teach SHOCK WAVE", -1, 0, 5, -1, 1, 0, DPAD_NONE, "SHOCK WAVE|THUNDER WAVE|AGILITY", 0, 0, 0},
+    {StepType::TEACH_HM, "Teach SHOCK WAVE", -1, 0, 5, -1, 1, 0, DPAD_NONE, "SHOCK WAVE|AGILITY|THUNDER WAVE", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SKIP_UNLESS_BIRD, "Articuno now?", -1, 77, 0, -1, 0, 0, DPAD_NONE, "articuno", 0, 0, 0},
     {StepType::WALK, "BuyMoreGreatBalls", 612, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -105020,7 +105020,7 @@ inline const StoryScript& story_CHARMANDER(){
 }
 
 //  A digest of all of the above.
-inline constexpr const char* DATA_ID = "19c5c8c88e";
+inline constexpr const char* DATA_ID = "67f44f0b1c";
 
 }
 }
