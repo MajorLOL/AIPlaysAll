@@ -14,16 +14,25 @@
  *  beside its own, but never to the map where the player was two maps ago: so
  *  walking to and fro between two maps never meets it.
  *
- *  So the search uses a door that is next to grass on such a route: the
- *  southern gate of the Seaside Cycling Road on Route 110, 8 tiles from the
- *  grass, 40 from where the player lands after flying to Slateport City. Each
- *  time in and out it is on the route 1 time in 20.
+ *  So a search needs a door, and two places come out best of all the grass and
+ *  doors on these routes:
+ *   -  Route 118, with the house of the Berry Master on Route 123. Out of the
+ *      house it is on any route, and then the border of Route 118 brings it
+ *      there: from five routes beside it, more than any other route has. It is
+ *      there 1 time in 11. The idea is from pokebot-gen3; the numbers, walks and
+ *      code are our own. The grass is on the far side of the water, so this
+ *      needs Surf, from Mauville City.
+ *   -  Route 110, with the southern gate of the Seaside Cycling Road, 8 tiles
+ *      from the grass and 40 from where the player lands after flying to
+ *      Slateport City. It is there 1 time in 20. No Surf.
  *
- *  Turning in place in that grass (a wild Pokemon at 1 turn in 9, and then 1 in
- *  4 it is the roaming one if it is there) finds it 7 times in 10 within 8
- *  seconds. In a simulation of these rules the search takes 28 visits and 8
- *  minutes on average, 6 minutes with ILLUMINATE (or, in Emerald only, ARENA
- *  TRAP) in front.
+ *  Turning in place in the grass (a wild Pokemon at 1 turn in 9, and then 1 in 4
+ *  it is the roaming one if it is there) finds it 7 times in 10 within 8
+ *  seconds. In a simulation of these rules, with the Repels and with the times
+ *  that the walks take against a made-up Emerald, a search takes about 28 visits
+ *  and 9 minutes on Route 110, and 13 visits and 8 minutes on Route 118. A lead
+ *  with ILLUMINATE (or, in Emerald only, ARENA TRAP) makes it about 7 minutes on
+ *  both.
  *
  *  Experimental: tested with made-up pictures and data, not on a console yet.
  *
@@ -48,7 +57,7 @@ namespace PokemonRSE{
 
 namespace RoamerRoute{
 
-enum Map{ BOYS_HOUSE, GIRLS_HOUSE, LAB, SLATEPORT, ROUTE_110 };
+enum Map{ BOYS_HOUSE, GIRLS_HOUSE, LAB, SLATEPORT, ROUTE_110, MAUVILLE, ROUTE_118, ROUTE_123 };
 enum Leg{
     //  Out of the house after the scene in Emerald: Mom stands beside the player.
     LEAVE_BOYS_HOUSE,
@@ -60,8 +69,16 @@ enum Leg{
     SLATEPORT_TO_GRASS,
     GRASS_TO_GATE,
     GATE_TO_GRASS,
+    //  Up to the water, and then from the first tile of water.
+    MAUVILLE_TO_SHORE,
+    SHORE_TO_GRASS,
+    //  To the door of the Berry Master's house and back.
+    GRASS_TO_HOUSE,
+    HOUSE_TO_GRASS,
 };
 const PokemonFRLG::StoryScript& script();
+//  How many steps the walk takes.
+int steps(Leg leg);
 
 }
 
@@ -73,7 +90,8 @@ int tv_question_cursor(const ImageViewRGB32& frame);
 
 
 //  From "Wild LATIAS appeared!".
-enum class RoamerWild{ UNREAD, ROAMER, OTHER };
+//  TRAINER: "... would like to battle!"
+enum class RoamerWild{ UNREAD, ROAMER, OTHER, TRAINER };
 RoamerWild read_roamer_wild(const std::string& text);
 
 
