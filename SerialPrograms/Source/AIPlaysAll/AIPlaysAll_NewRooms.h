@@ -4310,14 +4310,19 @@ protected:
 
         //  Who does the trading.
         const double by = r.bottom() - 68;
+        const auto beside = [&](const QString& words, double left){
+            const double room = r.right() - 26 - left;
+            const double lines = wrap_text(ui_font(16, 500), words, room).size() > 1 ? 2 : 1;
+            kit.para(words, left, by + 25 - 11 * lines, room, 16, s.mut, 22, 2);
+        };
         if (list.game->id == "PokemonFRLG"){
             const double w = kit.button_at("list:close", T("To the trading"), x, by, 50, Press::BLUE, "swap");
-            kit.para(T("Put them in the parties of the two games. AIPlaysAll trades what this list says, there and back."), x + w + 20, by + 2, r.width() - w - 90, 16, s.mut, 22, 2);
+            beside(T("Put them in the parties of the two games. AIPlaysAll trades what this list says, there and back."), x + w + 20);
         }else if (const HomeProgram* program = list_program(); program != nullptr){
             const double w = kit.button_at("list:go", T("Open the Trade Helper"), x, by, 50, Press::BLUE, "swap", !running_here());
-            kit.para(T("Put them in the boxes of the two games. This program finds them there and trades them, there and back (experimental)."), x + w + 20, by + 2, r.width() - w - 90, 16, s.mut, 22, 2);
+            beside(T("Put them in the boxes of the two games. This program finds them there and trades them, there and back (experimental)."), x + w + 20);
         }else{
-            kit.para(T("AIPlaysAll cannot trade in this game by itself yet: trade these by hand, with this list next to you."), x, by + 2, r.width() - 52, 16, s.mut, 22, 2);
+            beside(T("AIPlaysAll cannot trade in this game by itself yet: trade these by hand, with this list next to you."), x);
         }
     }
 
