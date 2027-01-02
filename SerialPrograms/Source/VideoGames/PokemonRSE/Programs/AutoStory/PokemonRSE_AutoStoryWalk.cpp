@@ -43,6 +43,7 @@ constexpr double TURN_FRAMES = 8;
 constexpr double WALK_FRAMES = 16;
 constexpr double RUN_FRAMES = 8;        //  Running Shoes: B held.
 constexpr double JUMP_FRAMES = 32;      //  Over a ledge: two tiles.
+constexpr double SURF_FRAMES = 8;       //  As fast as running, without B.
 
 //  In the grass at most this many tiles at once: a battle stops the walk
 //  anywhere, and the count up to it must not be far off.
@@ -322,9 +323,13 @@ public:
     void arrive(const StoryTile& expected, bool dark);
     Result walk(const Goal& goal, bool dark);
     void jump(const StoryTile& target, DpadPosition d, bool dark);
+    void dismount(const StoryTile& target, DpadPosition d);
     void step_onto_warp(DpadPosition d, bool dark);
     void push_into_warp(DpadPosition d, bool dark);
     void face(DpadPosition d);
+
+    //  The player is on the water.
+    bool surfing = false;
 
 private:
     struct Move{
@@ -424,8 +429,8 @@ Walker::Move Walker::move(DpadPosition d, int tiles, bool run){
         ret.before = sample_game(*frame.frame);
     }
     //  Single steps are walked: their presses are timed for walking.
-    run = run && tiles > 1;
-    const double frames = run ? RUN_FRAMES : WALK_FRAMES;
+    run = run && tiles > 1 && !surfing;
+    const double frames = surfing ? SURF_FRAMES : run ? RUN_FRAMES : WALK_FRAMES;
     RunTracker tracker(d, frames, AutoStoryScroll::screen_spread(ret.before));
     tracker.plan(tiles * AutoStoryScroll::TILE_PIXELS);
     int stopped = run_until<ProControllerContext>(
@@ -434,8 +439,12 @@ Walker::Move Walker::move(DpadPosition d, int tiles, bool run){
             if (tiles == 1){
                 //  Long enough to turn and start the step, too short for a
                 //  second one.
-                const double press = story.facing == DPAD_NONE ? 12 : (story.facing == d ? 10 : 14);
-                pbf_press_dpad(context, d, frames_to_ms(press), frames_to_ms(TURN_FRAMES + WALK_FRAMES + 6 - press));
+                //  (Surfing, not knowing which way they face: short enough
+                //  for one step, so it can end with the turn.)
+                const double press = surfing
+                    ? story.facing == DPAD_NONE || story.facing == d ? 5 : 12
+                    : story.facing == DPAD_NONE ? 12 : (story.facing == d ? 10 : 14);
+                pbf_press_dpad(context, d, frames_to_ms(press), frames_to_ms(TURN_FRAMES + frames + 6 - press));
                 return;
             }
             //  Released halfway through the last step: the player finishes
@@ -787,7 +796,7 @@ Walker::Result Walker::walk(const Goal& goal, bool dark){
         }else if (goal.kind != RunKind::WALK){
             tiles = std::min(tiles, story.seen_clearly ? GRASS_TILES : BLIND_TILES);
         }
-        if (goal.may_run && story.facing == DPAD_NONE){
+        if ((goal.may_run || surfing) && story.facing == DPAD_NONE){
             //  A turn takes as long as a tile when running: one step first,
             //  whose press is right with and without a turn.
             tiles = 1;
@@ -942,6 +951,48 @@ void Walker::jump(const StoryTile& target, DpadPosition d, bool dark){
             back.tile = moved(target, d, -2);
             back.direction = d;
             walk(back, dark);
+        }
+    }
+    stuck(d, target);
+}
+
+
+//  From the water onto the land: a jump of one tile, which the game does by
+//  itself when the player goes on.
+void Walker::dismount(const StoryTile& target, DpadPosition d){
+    for (int attempt = 0; attempt < 4; attempt++){
+        const StoryTile from = story.at;
+        Move made;
+        still_picture(story, made.before, 800ms);
+        const double press = TURN_FRAMES + 6;
+        story.dpad(d, frames_to_ms(press), frames_to_ms(WALK_FRAMES + JUMP_FRAMES + 10 - press));
+        story.facing = d;
+        made.tiles = 1;
+        look(from, d, 1, made);
+        if (story.at == target && story.seen_clearly){
+            return;
+        }
+        const Event event = what_happened(false, false);
+        if (event != Event::NOTHING){
+            deal_with(event);
+            look(from, d, 1, made);
+        }
+        if (story.at == target){
+            return;
+        }
+        story.log(
+            std::string("Not on land on ") + story.tile_name(target) + " but on " + story.tile_name(story.at) +
+            " (" + where + ").", COLOR_ORANGE
+        );
+        if ((target.x - story.at.x) * dpad_x(d) + (target.y - story.at.y) * dpad_y(d) < 0){
+            //  On land, and further: the next run takes it from here.
+            return;
+        }
+        if (!(story.at == from)){
+            Goal back;
+            back.tile = moved(target, d, -1);
+            back.direction = d;
+            walk(back, false);
         }
     }
     stuck(d, target);
@@ -1176,9 +1227,19 @@ StoryTile walk_leg(Story& story, int32_t index){
         case RunKind::CHECKED_TRAINER:
         case RunKind::APPROACH:
         case RunKind::BACK:
+            walker.surfing = false;
             break;
+        case RunKind::SURF:
+        case RunKind::SURF_CHECKED:
+            walker.surfing = true;
+            break;
+        case RunKind::DISMOUNT:
+            tile = moved(tile, run.direction, 1);
+            walker.dismount(tile, run.direction);
+            walker.surfing = false;
+            continue;
         default:
-            story.fail(std::string("This walk needs Surf, which the program does not do in Emerald yet: ") + leg.name);
+            story.fail(std::string("The program does not do this in Emerald yet: ") + leg.name);
         }
         const bool onto_warp = last && leg.end == LegEnd::WARP_STEP;
         tile = moved(tile, run.direction, run.count);

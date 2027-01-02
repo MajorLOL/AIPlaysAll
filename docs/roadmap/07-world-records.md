@@ -22,15 +22,15 @@ The records:
 
 What stands in the way:
 
-- The gap between a perfect run and the best person is only 15 minutes in two hours. The AutoStory is not near that kind of play: it looks at the screen after nearly everything it does (a walk of four tiles in the grass takes 3.3 seconds, of which one second is walking), it trains for 46 hours, and it takes Charmander.
-- It would be another program, not a faster AutoStory: the speedrun route (Squirtle, no training, X items, Rare Candies, Repels, the bicycle), played by the clock in stretches of timed presses, looking at the video only where the game gives a clear sign to find its place again.
+- The gap between a perfect run and the best person is only 15 minutes in two hours. The Auto Story is not near that kind of play: it looks at the screen after nearly everything it does (a walk of four tiles in the grass takes 3.3 seconds, of which one second is walking), it trains for 46 hours, and it takes Charmander.
+- It would be another program, not a faster Auto Story: the speedrun route (Squirtle, no training, X items, Rare Candies, Repels, the bicycle), played by the clock in stretches of timed presses, looking at the video only where the game gives a clear sign to find its place again.
 - The Switch versions run the game in Nintendo's own emulator: its timing has to be measured, nothing of the Game Boy Advance runs can be assumed.
 - Every stretch has to be tested on the console, and a run stops at the first press that falls a frame late.
 
 The order to go about it, each step useful by itself:
 
 1. **Measure** (build 4): the Input Timing Test tells how much the delay between a press and its effect varies on this controller board, console and capture card, and whether a press can be aimed at a frame. Without that, nothing by the clock can be planned.
-2. **Take the waits out of the AutoStory** where the game gives a sign: "Faster battles" (build 4), "Shorter looks in the grass" (build 5, see below), running.
+2. **Take the waits out of the Auto Story** where the game gives a sign: "Faster battles" (build 4), "Shorter looks in the grass" (build 5, see below), running.
 3. **X items instead of levels** (section 2): from 57 hours to under 20. Checked since: the X items save a few levels only; the option "Short story" (section 2, point 2) saves 8 to 20 hours (13 to 20 with Charmander, 14 to 20 with Squirtle, 8 to 11 with Bulbasaur) by hardly training the team, calculated and not yet run on a console.
 4. **A speedrun mode** for one stretch first, for instance from the bedroom to the first rival battle: timed presses, the video as the check. Compare with the same stretch in a record run's video.
 5. **The whole route** stretch by stretch, then the random numbers (the starter's stats from the title screen, as Pokémon Automation's Starter RNG does), then many attempts.
@@ -41,7 +41,7 @@ One thing would be new either way: no program-played run of FireRed or LeafGreen
 
 ### What the logs of the test runs already tell (13 November)
 
-The Input Timing Test has not run yet. Three things can be read from the logs of the AutoStory itself.
+The Input Timing Test has not run yet. Three things can be read from the logs of the Auto Story itself.
 
 **Where the time of a run goes.** The run of 12 to 13 November (9.4 hours: six hours of training for the League, the Elite Four and the Champion, then 26 tries at Zapdos) counted its own time by activity:
 
@@ -53,7 +53,7 @@ The Input Timing Test has not run yet. Three things can be read from the logs of
 | Menus, healing, saving, resets, flying, single steps | 42 | 7% |
 | The rest | 36 | 6% |
 
-**The look after a walk in the grass.** After every walk along the grass the program watched 1.5 seconds for a battle to start. Of the 1,614 walks, 1,266 ended without one and waited the whole time: 32 minutes of the run. Of the 348 battles, the video saw 343 start during the walk itself; that look found the other 5, 1.3 seconds after the walk. The game decides on a wild battle in the frame a step ends, and what follows changes the whole picture every frame until the screen is black (two fades to gray and back, then the transition). So a screen that stays the same for 0.3 seconds has no battle starting. **Build 5, experimental:** the option "Shorter looks in the grass" of the AutoStory and the Level Trainer ends the look then. About one second less for each walk without a battle: 23 minutes of that run. With "Faster battles" (about 5 seconds for each battle that is not a catch, some 30 minutes of that run) the two would have taken a little under an hour off the 9.4, if they work as meant; neither has run on a console.
+**The look after a walk in the grass.** After every walk along the grass the program watched 1.5 seconds for a battle to start. Of the 1,614 walks, 1,266 ended without one and waited the whole time: 32 minutes of the run. Of the 348 battles, the video saw 343 start during the walk itself; that look found the other 5, 1.3 seconds after the walk. The game decides on a wild battle in the frame a step ends, and what follows changes the whole picture every frame until the screen is black (two fades to gray and back, then the transition). So a screen that stays the same for 0.3 seconds has no battle starting. **Build 5, experimental:** the option "Shorter looks in the grass" of the Auto Story and the Level Trainer ends the look then. About one second less for each walk without a battle: 23 minutes of that run. With "Faster battles" (about 5 seconds for each battle that is not a catch, some 30 minutes of that run) the two would have taken a little under an hour off the 9.4, if they work as meant. "Faster battles" has run on a console since (see below); "Shorter looks in the grass" has not.
 
 **Walking by the clock.** A walk is one held press, timed to the tile (16 frames a tile), and the video counts the tiles after it. In the logs of 8 to 13 November the video could count 15,009 of them:
 

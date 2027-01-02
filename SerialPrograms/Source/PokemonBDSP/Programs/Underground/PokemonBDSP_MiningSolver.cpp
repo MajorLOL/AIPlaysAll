@@ -422,6 +422,83 @@ MiningAction next_mining_action(MiningGoal goal, const MiningView& view){
 }
 
 
+MiningAction next_known_mining_action(const MiningView& view, const std::vector<KnownItem>& items){
+    const auto rank = [](MiningItem kind){
+        return kind == MiningItem::ShardLarge ? 0 : kind == MiningItem::ShardSmall ? 1 : 2;
+    };
+
+    //  The most wanted one, and of those the one that takes the least work.
+    TileMask targets{};
+    int best_rank = 0;
+    int best_dirt = 0;
+    for (const KnownItem& item : items){
+        TileMask mask{};
+        int dirt = 0;
+        for (const MiningTile& tile : item.tiles){
+            mask[tile.row][tile.col] = true;
+            dirt += dirt_at(view, tile.col, tile.row);
+        }
+        if (dirt <= 0){
+            continue;
+        }
+        const bool first = best_dirt == 0 || rank(item.kind) < best_rank;
+        if (first || (rank(item.kind) == best_rank && dirt < best_dirt)){
+            targets = mask;
+            best_rank = rank(item.kind);
+            best_dirt = dirt;
+        }
+    }
+
+    //  The hit that takes the most dirt off it per point of the wall.
+    MiningAction ret;
+    ret.bail = true;
+    int best_score = 0;
+    for (MiningTool tool : {MiningTool::Hammer, MiningTool::Pickaxe}){
+        if (view.integrity < mining_tool_cost(tool)){
+            continue;
+        }
+        for (int row = 0; row < MINING_ROWS; row++){
+            for (int col = 0; col < MINING_COLS; col++){
+                const TargetScore hit = score_target_hit(view, targets, tool, MiningTile{col, row});
+                const int score = hit.dirt * mining_tool_cost(MiningTool::Hammer) / mining_tool_cost(tool);
+                if (score > best_score){
+                    best_score = score;
+                    ret = MiningAction{false, tool, col, row};
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+
+bool is_known_wall(const MiningView& view, const std::vector<KnownItem>& items){
+    //  A single tile can be read wrong.
+    const int MIN_WRONG = 3;
+
+    TileMask known{};
+    for (const KnownItem& item : items){
+        for (const MiningTile& tile : item.tiles){
+            known[tile.row][tile.col] = true;
+        }
+    }
+    int right = 0;
+    int wrong = 0;
+    for (int row = 0; row < MINING_ROWS; row++){
+        for (int col = 0; col < MINING_COLS; col++){
+            const bool shows = view.cells[row][col].type == MiningCell::Type::Item;
+            const bool open = view.cells[row][col].type != MiningCell::Type::Covered;
+            if (shows && known[row][col]){
+                right++;
+            }else if (shows || (open && known[row][col])){
+                wrong++;
+            }
+        }
+    }
+    return wrong < MIN_WRONG || wrong <= right;
+}
+
+
 std::vector<int> label_mining_items(MiningCells& cells){
     const std::array<MiningTile, 4> NEIGHBOURS{{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}};
 
@@ -498,7 +575,8 @@ MiningAction MiningMemory::decide(const MiningView& view) const{
         bail.bail = true;
         return bail;
     }
-    return next_mining_action(goal, view);
+    const bool known = !known_items.empty() && is_known_wall(view, known_items);
+    return known ? next_known_mining_action(view, known_items) : next_mining_action(goal, view);
 }
 void MiningMemory::remember(const MiningView& view, const MiningAction& action){
     MiningCells cells = view.cells;

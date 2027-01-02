@@ -38,7 +38,7 @@ inline constexpr const char* EGGS = "Egg in an incubator";
 inline constexpr const char* BAG = "Clean up the bag";
 inline constexpr const char* TEAMS = "Weekly round of the teams";
 inline constexpr const char* PARTY = "Battle party";
-inline constexpr const char* SHINIES = "Look for new shinies";
+inline constexpr const char* FINDS = "Look for shinies and 100% Pokemon";
 inline constexpr const char* START = "Start Pokemon GO";
 //  These fail now and then by themselves (Kind::LUCK).
 inline constexpr const char* SPIN = "Spin a PokeStop";

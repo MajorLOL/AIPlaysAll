@@ -169,11 +169,53 @@ RouteTracker::RouteTracker(const Route& route, std::optional<double> about)
 {}
 std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
     if (m_about){
-        if (std::optional<RoutePosition> ret = find_on_route(m_route, view, *m_about - 4, *m_about + 6)){
+        //  First where it was: a battle or a text leaves the player there, and a
+        //  tunnel or a corridor looks alike every few tiles.
+        std::optional<RoutePosition> ret = find_around(view, m_route.at(*m_about), *m_about, 6);
+        if (ret && ret->score >= SURE_NEAR){
+            return ret;
+        }
+        ret = find_on_route(m_route, view, *m_about - 4, *m_about + 6);
+        if (ret){
             return ret;
         }
     }
     return find_on_route(m_route, view);
+}
+std::optional<RoutePosition> RouteTracker::find_around(
+    const GroundView& view, const GroundPoint& expected, double about, int reach
+) const{
+    if (!view.has_ground()){
+        return std::nullopt;
+    }
+    GroundPoint sum;
+    double weights = 0;
+    RoutePosition ret;
+    for (size_t i = 0; i < m_route.places().size(); i++){
+        const double along = m_route.along(i) - about;
+        if (along < -3 || along > 4){
+            continue;
+        }
+        const RoutePlace& place = m_route.places()[i];
+        const GroundPoint offset = expected - place.at;
+        if (offset.length() > 2.2){
+            continue;
+        }
+        const GroundView::Match match = place.view.match(view, reach, cells(offset.x), cells(offset.y));
+        if (match.score < SURE_NEXT_TO_LAST){
+            continue;
+        }
+        const double weight = std::exp(20 * match.score);
+        sum = sum + (place.at + match.offset) * weight;
+        weights += weight;
+        ret.score = std::max(ret.score, match.score);
+    }
+    if (weights <= 0){
+        return std::nullopt;
+    }
+    ret.at = sum * (1 / weights);
+    ret.along = m_route.nearest(ret.at, about - 1.5, about + 3);
+    return ret;
 }
 void RouteTracker::update(const GroundView& view, const GroundPoint& moved){
     if (!m_position){
@@ -183,51 +225,26 @@ void RouteTracker::update(const GroundView& view, const GroundPoint& moved){
     }
 
     const GroundPoint expected = m_position->at + moved;
-    GroundPoint sum;
-    double weights = 0;
-    double best = 0;
-    if (view.has_ground()){
-        for (size_t i = 0; i < m_route.places().size(); i++){
-            const double along = m_route.along(i) - m_position->along;
-            if (along < -3 || along > 4){
-                continue;
-            }
-            const RoutePlace& place = m_route.places()[i];
-            const GroundPoint offset = expected - place.at;
-            if (offset.length() > 2.2){
-                continue;
-            }
-            //  The longer the player was not seen, the wider the look.
-            const int reach = std::min(3 + (int)m_missed / 2, 6);
-            const GroundView::Match match = place.view.match(view, reach, cells(offset.x), cells(offset.y));
-            if (match.score < SURE_NEXT_TO_LAST){
-                continue;
-            }
-            const double weight = std::exp(20 * match.score);
-            sum = sum + (place.at + match.offset) * weight;
-            weights += weight;
-            best = std::max(best, match.score);
-        }
-    }
-    if (weights <= 0){
-        //  Something is in the way (a tree top, a flash). The player goes on for a
-        //  moment, and then is looked for on the whole walk.
-        m_missed++;
-        if (m_missed <= 12){
-            m_position->at = expected;
-        }
-        m_position->score = 0;
-        if (m_missed >= 15 && m_missed % 5 == 0){
-            if (std::optional<RoutePosition> found = find(view)){
-                m_position = found;
-                m_missed = 0;
-            }
-        }
-    }else{
+    //  The longer the player was not seen, the wider the look.
+    const int reach = std::min(3 + (int)m_missed / 2, 6);
+    if (std::optional<RoutePosition> seen = find_around(view, expected, m_position->along, reach)){
         m_missed = 0;
-        m_position->at = sum * (1 / weights);
-        m_position->score = best;
-        m_about = m_position->along;
+        m_about = seen->along;
+        m_position = seen;
+        return;
+    }
+    //  Something is in the way (a tree top, a flash). The player goes on for a
+    //  moment, and then is looked for on the whole walk.
+    m_missed++;
+    if (m_missed <= 12){
+        m_position->at = expected;
+    }
+    m_position->score = 0;
+    if (m_missed >= 15 && m_missed % 5 == 0){
+        if (std::optional<RoutePosition> found = find(view)){
+            m_position = found;
+            m_missed = 0;
+        }
     }
     m_position->along = m_route.nearest(
         m_position->at, m_position->along - 1.5, m_position->along + 3

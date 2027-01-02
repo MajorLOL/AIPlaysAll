@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <vector>
@@ -25,10 +26,14 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include "Common/Cpp/BitmapConversion.h"
+#include "Common/Cpp/Filesystem/FileIO.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
 #include "Common/Cpp/Logging/LastLogTracker.h"
+#include "Common/Cpp/PrettyPrint.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_OpenCV.h"
@@ -54,8 +59,14 @@ const std::string MCP_TOOL_INSTRUCTIONS =
     "If the panel is a program, it also says whether the program is running.\n"
     "- Call screenshot to see the screen. run_controller_commands also returns a screenshot, "
     "taken settle_ms after its commands finish.\n"
-    "- run_controller_commands is refused while a program runs on the console. "
+    "- To keep a screenshot as a file, e.g. to measure pixels or to test image detection, "
+    "call screenshot with output \"path\" and format \"png\".\n"
+    "- run_controller_commands is refused while a program runs on the console, unless get_status "
+    "says that the program allows controller commands. "
     "If the user wants you to take over, ask them to stop the program in SerialPrograms.\n"
+    "- start_program starts the program of the open panel, or the one that get_status says is picked. "
+    "stop_program stops it. "
+    "Only call them when the user asks for it: a program can control the Switch by itself.\n"
     "- Menus usually need a short press (80 ms) and 300 to 800 ms to animate. "
     "Walk by tilting a stick for a duration.\n"
     "- Switch controls: A confirms, B goes back, Home opens the Home menu.\n"
@@ -69,14 +80,22 @@ namespace{
 //  The JPEG quality of screenshots: high enough to read small text.
 const int SCREENSHOT_JPEG_QUALITY = 85;
 
-//  Input tools return screenshots at most this wide.
-const size_t INPUT_TOOL_SCREENSHOT_WIDTH = 1280;
+//  Screenshots returned as images are at most this wide by default: the width
+//  of 720p video.
+const size_t DEFAULT_MAX_SCREENSHOT_WIDTH = 1280;
+
+//  The max width that keeps a screenshot at its full size.
+const size_t NO_WIDTH_LIMIT = std::numeric_limits<size_t>::max();
 
 //  The longest that the commands of one run_controller_commands call may take.
 const Milliseconds MAX_INPUT_DURATION = 60s;
 
 //  The longest command string that run_controller_commands accepts.
 const size_t MAX_COMMAND_LENGTH = 100;
+
+//  How long start_program waits before it reports the status. A program that
+//  can't run, e.g. without a controller, stops right away.
+const Milliseconds PROGRAM_START_CHECK_DELAY = 500ms;
 
 //  run_controller_commands sends its next command once at most this much of
 //  the earlier ones is still queued ahead of the Switch.
@@ -89,6 +108,15 @@ const Milliseconds INPUT_LOOKAHEAD = 1000ms;
 struct ControllerCommand{
     std::string text;
     Milliseconds duration{0};
+};
+
+
+//  The file format of a screenshot.
+enum class ScreenshotFormat{
+    //  Small, but loses some detail.
+    JPG,
+    //  Keeps every pixel exact.
+    PNG,
 };
 
 
@@ -156,8 +184,9 @@ uint64_t resolve_console_id(const JsonObject& arguments){
 }
 
 
-//  Given a console ID, return an error message for the agent if a program is
-//  running on that console, otherwise an empty string.
+//  Given a console ID, return an error message for the agent if a program that
+//  doesn't allow controller commands is running on that console, otherwise an
+//  empty string.
 std::string running_program_error(uint64_t console_id){
     const std::map<uint64_t, ProgramTrackingState> panels = ProgramTracker::instance().all_panels();
     const std::map<uint64_t, uint64_t> console_to_panel = panel_consoles(panels);
@@ -167,6 +196,9 @@ std::string running_program_error(uint64_t console_id){
     }
     auto panel_iter = panels.find(console_iter->second);
     if (panel_iter == panels.end() || !panel_iter->second.has_program){
+        return "";
+    }
+    if (panel_iter->second.allow_commands_while_running){
         return "";
     }
     const ProgramState state = panel_iter->second.state;
@@ -269,23 +301,30 @@ void play_controller_commands(
 }
 
 
-//  Given a screen image, return it as base64 JPEG data for an MCP image block.
-std::string encode_jpeg_base64(const ImageViewRGB32& image){
+//  Given a screen image, return the bytes of an image file in that format.
+//  Throw `std::runtime_error` if the image can't be encoded.
+std::vector<uint8_t> encode_screenshot(const ImageViewRGB32& image, ScreenshotFormat format){
     //  An `ImageRGB32` stores each pixel as the bytes B, G, R, A, which OpenCV
-    //  calls BGRA. JPEG has no alpha, so drop it first.
+    //  calls BGRA. The screen has no transparency, so drop the alpha.
     cv::Mat bgr_image;
     cv::cvtColor(to_OpenCV_ref(image), bgr_image, cv::COLOR_BGRA2BGR);
-    std::vector<uint8_t> jpeg_bytes;
-    cv::imencode(".jpg", bgr_image, jpeg_bytes, {cv::IMWRITE_JPEG_QUALITY, SCREENSHOT_JPEG_QUALITY});
-    return pack_uchar_vector_to_base64(jpeg_bytes);
+
+    std::vector<uint8_t> file_bytes;
+    const bool is_encoded = format == ScreenshotFormat::PNG
+        ? cv::imencode(".png", bgr_image, file_bytes)
+        : cv::imencode(".jpg", bgr_image, file_bytes, {cv::IMWRITE_JPEG_QUALITY, SCREENSHOT_JPEG_QUALITY});
+    if (!is_encoded){
+        throw std::runtime_error("Unable to encode the screenshot.");
+    }
+    return file_bytes;
 }
 
 
 //  Given a console ID and the widest image the agent wants, return the
-//  console's current frame as a JPEG image block, shrunk to "max_width" if it
-//  is wider.
+//  console's current frame, shrunk to "max_width" if it is wider.
+//  Pass `NO_WIDTH_LIMIT` to keep the full size.
 //  Throw `std::runtime_error` if the console is gone or has no video.
-McpContent take_screenshot(uint64_t console_id, size_t max_width){
+std::shared_ptr<const ImageRGB32> grab_frame(uint64_t console_id, size_t max_width){
     std::shared_ptr<const ImageRGB32> frame;
     std::string error = ProgramTracker::instance().grab_screenshot(console_id, frame);
     if (!error.empty()){
@@ -297,11 +336,47 @@ McpContent take_screenshot(uint64_t console_id, size_t max_width){
         ));
     }
     if (frame->width() <= max_width){
-        return McpContent::make_image(encode_jpeg_base64(*frame), "image/jpeg");
+        return frame;
     }
     const size_t scaled_height = frame->height() * max_width / frame->width();
-    ImageRGB32 scaled_frame = frame->scale_to(max_width, scaled_height);
-    return McpContent::make_image(encode_jpeg_base64(scaled_frame), "image/jpeg");
+    return std::make_shared<const ImageRGB32>(frame->scale_to(max_width, scaled_height));
+}
+
+
+//  Given a console ID, return its current frame as an MCP image block.
+//  See `grab_frame()` for "max_width" and the errors thrown.
+McpContent take_screenshot(uint64_t console_id, size_t max_width, ScreenshotFormat format){
+    const std::shared_ptr<const ImageRGB32> frame = grab_frame(console_id, max_width);
+    return McpContent::make_image(
+        pack_uchar_vector_to_base64(encode_screenshot(*frame, format)),
+        format == ScreenshotFormat::PNG ? "image/png" : "image/jpeg"
+    );
+}
+
+
+//  Given a console ID, save its current frame in the app's screenshot folder,
+//  where the Screenshot button also saves. Return the path of the new file,
+//  e.g. ".../Screenshots/screenshot-20261231-140322123456.png".
+//  See `grab_frame()` for "max_width" and the errors thrown.
+//  Also throw `std::runtime_error` if the file can't be written.
+std::string save_screenshot(
+    uint64_t console_id, size_t max_width, ScreenshotFormat format, Logger& logger
+){
+    const std::shared_ptr<const ImageRGB32> frame = grab_frame(console_id, max_width);
+    const std::string path = SCREENSHOTS_PATH() + "screenshot-" + now_to_filestring()
+        + (format == ScreenshotFormat::PNG ? ".png" : ".jpg");
+    const std::vector<uint8_t> file_bytes = encode_screenshot(*frame, format);
+
+    logger.log("Saving screenshot to: " + path, COLOR_PURPLE);
+    Filesystem::create_directories(Filesystem::Path(SCREENSHOTS_PATH()));
+    FileIO file(Filesystem::Path(path), FileMode::WRITE | FileMode::BINARY);
+    if (!file.is_open()
+        || file.write(file_bytes.data(), file_bytes.size()) != file_bytes.size()
+        || !file.flush()
+    ){
+        throw std::runtime_error("Unable to save the screenshot to: " + path);
+    }
+    return path;
 }
 
 
@@ -322,8 +397,9 @@ std::string describe_console(uint64_t console_id, uint64_t panel_id){
 
 
 //  Given a panel ID and its state, return a line about the panel for
-//  get_status, e.g. "Panel 2: GameConsole:VirtualConsole, no program" or
-//  "Panel 4: NintendoSwitch:TurboA, program running".
+//  get_status, e.g. "Panel 2: GameConsole:VirtualConsole, no program",
+//  "Panel 4: NintendoSwitch:TurboA, program running" or
+//  "Panel 5: GameConsole:SnapshotDumper, program running, allows controller commands".
 std::string describe_panel(uint64_t panel_id, const ProgramTrackingState& panel){
     std::string description = std::format("Panel {}: ", panel_id);
     //  Global Settings is the one panel without an identifier.
@@ -331,20 +407,26 @@ std::string describe_panel(uint64_t panel_id, const ProgramTrackingState& panel)
     if (!panel.has_program){
         return description + ", no program";
     }
-    return description + ", program " + program_state_name(panel.state);
+    return description + ", program " + program_state_name(panel.state)
+        + (panel.allow_commands_while_running ? ", allows controller commands" : "");
 }
 
 
 //  Return the get_status text: SerialPrograms' version, the open panel with
 //  its program's state and stats if it has a program, how its run goes, and
 //  each console's video size.
-std::string describe_status(){
+//  AIPlaysAll: "scope" for a question to the window.
+std::string describe_status(CancellableScope& scope){
     const std::map<uint64_t, ProgramTrackingState> panels = ProgramTracker::instance().all_panels();
     const std::map<uint64_t, uint64_t> console_to_panel = panel_consoles(panels);
 
     std::string status = "SerialPrograms " + PROGRAM_VERSION + "\n\nOpen programs:\n";
     if (panels.empty()){
-        status += "- None. Ask the user to open a panel in SerialPrograms.\n";
+        //  AIPlaysAll: a program is opened when it is started.
+        const std::string picked = AIPlaysAll::pa_mcp_picked_program(scope);
+        status += picked.empty()
+            ? "- None. Ask the user to open a panel in SerialPrograms.\n"
+            : "- None. \"" + picked + "\" is picked in the window: start_program starts it.\n";
     }
     for (const auto& [panel_id, panel] : panels){
         status += "- " + describe_panel(panel_id, panel) + "\n";
@@ -364,6 +446,16 @@ std::string describe_status(){
     }
     status += "\nrun_controller_commands uses controller 0 unless you pass controller_index.";
     return status;
+}
+
+
+//  Given a tool's arguments, return its "panel_id" argument, or
+//  `ProgramTracker::MAX_ID` (the only open one) if it is absent.
+uint64_t get_panel_id_argument(const JsonObject& arguments){
+    if (arguments.get_value("panel_id") == nullptr){
+        return ProgramTracker::MAX_ID;
+    }
+    return (uint64_t)get_integer_argument(arguments, "panel_id");
 }
 
 
@@ -398,27 +490,47 @@ void register_mcp_tools(
         "and list its consoles with their video sizes. For a run that has them also the part "
         "of the story, the badges, the resets back to the last save and what failed.",
         parse_json(no_arguments_schema),
-        [](const JsonValue&){
-            return McpToolResult::text(describe_status());
+        [&tool_scope](const JsonValue&){
+            return McpToolResult::text(describe_status(tool_scope));
         }
     );
 
     tools.add_tool(
         "screenshot",
-        "Capture the Switch's screen as a JPEG image.",
+        "Capture the Switch's screen. Return the image, or save it in SerialPrograms' "
+        "screenshot folder and return the file's path.",
         parse_json(R"({"type": "object", "properties": {)" + console_id_property + R"(,
+            "output": {
+                "type": "string", "enum": ["image", "path"], "default": "image",
+                "description": "\"image\" returns the image itself. \"path\" saves it to a file and returns only the file's full path."
+            },
+            "format": {
+                "type": "string", "enum": ["jpg", "png"], "default": "jpg",
+                "description": "\"jpg\" is small. \"png\" keeps every pixel exact."
+            },
             "max_width": {
-                "type": "integer", "minimum": 64, "maximum": 3840, "default": 1280,
-                "description": "Shrink the image to at most this many pixels wide."
+                "type": "integer", "minimum": 64, "maximum": 3840,
+                "description": "The widest the image may be, in pixels. A wider frame is shrunk to this width; a smaller one keeps its size and is never enlarged. If omitted, it is 1280 (720p) for a returned image, and a saved file keeps the video's native size."
             }
         }, "additionalProperties": false})"),
-        [](const JsonValue& arguments_value){
+        [&logger](const JsonValue& arguments_value){
             const JsonObject& arguments = arguments_value.to_object_throw();
             const uint64_t console_id = resolve_console_id(arguments);
+            const bool save_to_file = arguments.get_string_throw("output") == "path";
+            const ScreenshotFormat format = arguments.get_string_throw("format") == "png"
+                ? ScreenshotFormat::PNG
+                : ScreenshotFormat::JPG;
+
+            size_t max_width = save_to_file ? NO_WIDTH_LIMIT : DEFAULT_MAX_SCREENSHOT_WIDTH;
+            if (arguments.get_value("max_width") != nullptr){
+                max_width = (size_t)get_integer_argument(arguments, "max_width");
+            }
+
+            if (save_to_file){
+                return McpToolResult::text(save_screenshot(console_id, max_width, format, logger));
+            }
             McpToolResult result;
-            result.content.emplace_back(
-                take_screenshot(console_id, (size_t)get_integer_argument(arguments, "max_width"))
-            );
+            result.content.emplace_back(take_screenshot(console_id, max_width, format));
             return result;
         }
     );
@@ -479,8 +591,54 @@ void register_mcp_tools(
                 return result;
             }
             tool_scope.wait_for(Milliseconds(get_integer_argument(arguments, "settle_ms")));
-            result.content.emplace_back(take_screenshot(console_id, INPUT_TOOL_SCREENSHOT_WIDTH));
+            result.content.emplace_back(
+                take_screenshot(console_id, DEFAULT_MAX_SCREENSHOT_WIDTH, ScreenshotFormat::JPG)
+            );
             return result;
+        }
+    );
+
+    const std::string program_panel_schema = R"({"type": "object", "properties": {
+        "panel_id": {
+            "type": "integer", "minimum": 1,
+            "description": "The panel of the program, from get_status. Omit it when only one program is open."
+        }
+    }, "additionalProperties": false})";
+
+    tools.add_tool(
+        "start_program",
+        "Start the program of the open panel, or the one that get_status says is picked, "
+        "like its Start button does, and return the status. "
+        "Only call this when the user asks for it: many programs control the Switch by themselves.",
+        parse_json(program_panel_schema),
+        [&tool_scope](const JsonValue& arguments_value){
+            const uint64_t panel_id = get_panel_id_argument(arguments_value.to_object_throw());
+            //  AIPlaysAll: the Start button of its window opens the program first.
+            if (!AIPlaysAll::pa_mcp_start_program(panel_id, tool_scope)){
+                const std::string error = ProgramTracker::instance().start_program(panel_id);
+                if (!error.empty()){
+                    throw std::runtime_error(error);
+                }
+            }
+            tool_scope.wait_for(PROGRAM_START_CHECK_DELAY);
+            return McpToolResult::text(
+                "Started the program. If it is already stopped below, call get_logs to see why.\n\n"
+                + describe_status(tool_scope)
+            );
+        }
+    );
+
+    tools.add_tool(
+        "stop_program",
+        "Stop the program of the open panel, like its Stop button does, and wait until it has stopped.",
+        parse_json(program_panel_schema),
+        [](const JsonValue& arguments_value){
+            const uint64_t panel_id = get_panel_id_argument(arguments_value.to_object_throw());
+            const std::string error = ProgramTracker::instance().stop_program(panel_id);
+            if (!error.empty()){
+                throw std::runtime_error(error);
+            }
+            return McpToolResult::text("Stopped the program.");
         }
     );
 

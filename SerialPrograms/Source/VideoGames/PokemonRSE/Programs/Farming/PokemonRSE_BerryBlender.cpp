@@ -385,7 +385,8 @@ void BerryBlender::start_blender(SingleSwitchProgramEnvironment& env, ProControl
             return;
         }
         //  "Did you want to make some POKeBLOCKs?" and "Do you know how to make a POKeBLOCK?": the cursor is on YES.
-        if (words_shown(*frame.frame)){
+        //  The program does not ask which game it is: green lines around the text in Emerald, blue ones in Ruby and Sapphire.
+        if (words_shown(*frame.frame, StoryGame::EMERALD) || words_shown(*frame.frame, StoryGame::RUBY_SAPPHIRE)){
             last_words = current_time();
             talked = true;
             press(context, BUTTON_A, 520ms);
@@ -526,7 +527,8 @@ bool BerryBlender::choose_berry(
             continue;
         }
         if (now == berry){
-            //  Its menu, then CONFIRM, the first in it. One press may be missed.
+            //  Its menu, then CONFIRM: the first in it in Emerald, and in Ruby and Sapphire the second, where the cursor
+            //  is when the menu opens (item_menu.c, OnItemSelect_Field05()). One press may be missed.
             for (int c = 0; c < 8; c++){
                 press(context, BUTTON_A, 700ms);
                 frame = env.console.video().snapshot();

@@ -65,8 +65,8 @@ POINTS = [
         "log": ["screen check: "],
         "pictures": [],
         "funcs": ["layout_init"],
-        "stop": "Nothing has been played yet. A message about the phone or USB: see the setup (Settings, "
-                "\"Open the setup\") and [the quick start](QUICKSTART.md).",
+        "stop": "Nothing has been played yet. A message about the phone or USB: see the phone in the setup "
+                "(**Settings**, **All settings**, *Open the setup*) and [the quick start](QUICKSTART.md).",
     },
     {
         "part": "start", "key": "daily-wait", "title": "Waiting for the start time",
@@ -686,8 +686,8 @@ def steps_page():
     L.append("")
     L.append("## Finding where the bot was")
     L.append("")
-    L.append("1. **The log.** Each step below lists pieces of the lines it writes. Search the log (the Output "
-             "of the program, or the full log) for the last of them.")
+    L.append("1. **The log.** Each step below lists pieces of the lines it writes. Search the log (the tab "
+             "**Log** of the program, or the whole log) for the last of them.")
     L.append("2. **The pictures.** At each step the program saves what the phone showed, in the program's "
              "folder under `PokemonGo/pictures/`. A picture is "
              "overwritten the next time the same step comes, so the newest one is the last time. Sort the "

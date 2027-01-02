@@ -14,6 +14,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <vector>
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BerryPocketReader.h"
@@ -201,6 +202,119 @@ public:
         }
         if (bag_list_shown(four.image()) || bag_list_shown(DrawnGame(PAPER).image())){
             return "A bag where there is none";
+        }
+        return true;
+    }
+};
+
+
+//  The bag of Ruby and Sapphire with berries in it. In each row: a dark "No" and the number of the berry, its name, a
+//  cross, and how many there are up to pixel 232. Under the last one CLOSE BAG, which is not there at the blender.
+class DrawnBerryBag{
+public:
+    static constexpr uint32_t LETTER = 0xff4a4a4a;
+    static constexpr uint32_t SHADOW = 0xffd5d5cd;
+    static constexpr uint32_t CURSOR = 0xffff635a;
+
+    explicit DrawnBerryBag(const std::vector<int>& quantities)
+        : m_game(0xff62b4e6)
+    {
+        m_game.box(108, 4, 128, 12, 0xffffc55a);
+        m_game.box(108, 16, 128, 130, 0xffffe6ac);
+        for (size_t row = 0; row < quantities.size(); row++){
+            const double y = static_cast<double>(16 + 16 * row);
+            m_game.box(112, y + 5, 2, 8, LETTER);
+            m_game.box(115, y + 5, 1, 8, LETTER);
+            m_game.box(117, y + 8, 2, 5, LETTER);
+            letters(120, y, 2);
+            letters(136, y, 8);
+            letters(208, y, 1);
+            const std::string number = std::to_string(quantities[row]);
+            for (size_t c = 0; c < number.size(); c++){
+                digit(static_cast<double>(232 - 6 * (number.size() - c)), y + 2, number[c] - '0');
+            }
+        }
+        if (quantities.size() < static_cast<size_t>(BAG_LIST_ROWS)){
+            letters(112, static_cast<double>(16 + 16 * quantities.size()), 9);
+        }
+    }
+    //  The red frame around a piece of a line: 16 pixels high.
+    void cursor(double x, double y, double width){
+        m_game.box(x, y, width, 1, CURSOR);
+        m_game.box(x, y + 15, width, 1, CURSOR);
+        m_game.box(x - 1, y + 1, 1, 14, CURSOR);
+        m_game.box(x + width, y + 1, 1, 14, CURSOR);
+    }
+    const ImageRGB32& image() const{ return m_game.image(); }
+
+private:
+    //  Something like letters with their shadow, six pixels from one to the next.
+    void letters(double x, double y, int count){
+        for (int c = 0; c < count; c++){
+            for (int shadow = 1; shadow >= 0; shadow--){
+                const double left = x + 6 * c + shadow;
+                const uint32_t color = shadow == 1 ? SHADOW : LETTER;
+                m_game.box(left, y + 2, 1, 11, color);
+                m_game.box(left + 4, y + 2, 1, 11, color);
+                m_game.box(left, y + 7, 5, 1, color);
+            }
+        }
+    }
+    //  Five pixels wide and eleven high.
+    void digit(double x, double y, int value){
+        struct Stroke{ int x; int y; int width; int height; };
+        static const std::vector<Stroke> DIGITS[10] = {
+            {{2, 0, 2, 1}, {1, 1, 1, 9}, {4, 1, 1, 9}, {2, 10, 2, 1}},
+            {{1, 0, 2, 1}, {2, 1, 1, 10}, {1, 10, 3, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 3}, {4, 1, 1, 4}, {3, 5, 1, 2}, {2, 7, 1, 1}, {1, 8, 1, 1}, {0, 9, 1, 1}, {0, 10, 5, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 2}, {4, 1, 1, 4}, {2, 5, 2, 1}, {4, 6, 1, 4}, {0, 9, 1, 1}, {1, 10, 3, 1}},
+            {{2, 0, 2, 1}, {1, 1, 1, 2}, {3, 1, 1, 10}, {0, 3, 1, 6}, {0, 8, 5, 1}},
+            {{0, 0, 5, 1}, {0, 1, 1, 4}, {1, 4, 3, 1}, {4, 5, 1, 5}, {0, 9, 1, 1}, {1, 10, 3, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 9}, {4, 1, 1, 1}, {1, 4, 3, 1}, {4, 5, 1, 5}, {1, 10, 3, 1}},
+            {{0, 0, 5, 1}, {4, 1, 1, 4}, {3, 5, 1, 2}, {2, 7, 1, 4}},
+            {{1, 0, 3, 1}, {0, 1, 1, 4}, {4, 1, 1, 4}, {1, 5, 3, 1}, {0, 6, 1, 4}, {4, 6, 1, 4}, {1, 10, 3, 1}},
+            {{1, 0, 3, 1}, {0, 1, 1, 4}, {4, 1, 1, 9}, {1, 5, 3, 1}, {0, 9, 1, 1}, {1, 10, 3, 1}},
+        };
+        for (const Stroke& stroke : DIGITS[value]){
+            m_game.box(x + stroke.x, y + stroke.y, stroke.width, stroke.height, LETTER);
+        }
+    }
+
+private:
+    DrawnGame m_game;
+};
+
+class Test_BlenderBagRubySapphire : public UnitTest{
+public:
+    Test_BlenderBagRubySapphire()
+        : UnitTest("PokemonRSE::Berry Blender - The berries of Ruby and Sapphire")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        //  A full list, and two that end with CLOSE BAG: its first letter is as dark as Emerald's arrow.
+        const std::vector<int> LISTS[] = {
+            {1, 23, 456, 789, 90, 7, 999, 48},
+            {15, 102, 63, 8},
+            {5},
+        };
+        for (const std::vector<int>& list : LISTS){
+            const int rows = std::min(static_cast<int>(list.size()) + 1, BAG_LIST_ROWS);
+            for (int row = 0; row < rows; row++){
+                DrawnBerryBag bag(list);
+                bag.cursor(112, 16 + 16 * row, 120);
+                if (!bag_list_shown(bag.image())){
+                    return "The bag was not recognized";
+                }
+                if (bag_list_cursor(bag.image()) != row){
+                    return "The cursor in row " + std::to_string(row) + " was read as " + std::to_string(bag_list_cursor(bag.image()));
+                }
+                for (size_t c = 0; c < static_cast<size_t>(BAG_LIST_ROWS); c++){
+                    const int expected = c < list.size() ? list[c] : -1;
+                    const int read = read_bag_quantity(bag.image(), static_cast<int>(c));
+                    if (read != expected){
+                        return std::to_string(expected) + " berries were read as " + std::to_string(read);
+                    }
+                }
+            }
         }
         return true;
     }
@@ -405,6 +519,7 @@ public:
 void add_tests_berry_blender(UnitTestDatabase& database){
     database.add<Test_BlenderArrow>();
     database.add<Test_BlenderScreens>();
+    database.add<Test_BlenderBagRubySapphire>();
     database.add<Test_BlenderDelay>();
     database.add<Test_BlenderBerries>();
 }

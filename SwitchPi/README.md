@@ -56,7 +56,7 @@ A newer version: `git -C AIPlaysAll pull`, and install it again. The token stays
 ## In AIPlaysAll
 
 - **In the setup:** choose Nintendo Switch, and on the page with the boards *Use it as the controller (experimental)...* under *No board, but a Raspberry Pi?*. Fill in the address and the token, and test them. From then on every program without a controller takes the Raspberry Pi by itself.
-- **In a program:** choose **TCP: Raspberry Pi (NXBT)** in the list of controllers, and **NS1: Wireless Pro Controller** behind it.
+- **In a program:** on **Everything on one page**, choose **TCP: Raspberry Pi (NXBT)** in the list of controllers, and **NS1: Wireless Pro Controller** behind it.
 
 The address may be without the port (`192.168.1.90`). It has to be in numbers; it helps to give the Pi a fixed address in your router. AIPlaysAll keeps the token in its settings folder, not in the settings of a program that you may share.
 
@@ -67,7 +67,7 @@ The address may be without the port (`192.168.1.90`). It has to be in numbers; i
 3. Wait until the controller shows up there and AIPlaysAll says *Raspberry Pi: connected to the Switch.*
 4. Press A in AIPlaysAll to leave that screen (or HOME).
 
-After this the Pi knows the Switch, and calls it by itself: at a new start, when the connection drops, and when AIPlaysAll connects. The Switch has to be on and awake, because the Pi does not wake it. Was it asleep for a while? Wake it, and press **Reset Ctrl.** in AIPlaysAll: the Pi calls it once more. If it does not come back, open *Change Grip/Order* again.
+After this the Pi knows the Switch, and calls it by itself: at a new start, when the connection drops, and when AIPlaysAll connects. The Switch has to be on and awake, because the Pi does not wake it. Was it asleep for a while? Wake it, and press **Reset Ctrl.** in AIPlaysAll (on **Everything on one page** of the program): the Pi calls it once more. If it does not come back, open *Change Grip/Order* again.
 
 ## Stopping, and what if something goes wrong
 

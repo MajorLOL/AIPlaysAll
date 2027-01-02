@@ -123,6 +123,11 @@ void install_language_support(QApplication& application);
 //  the language of the settings back.
 void preview_language(const QString& code);
 
+//  Only the words of a language, those in the program, for a copy of it that
+//  shows no window (--apply-update): tr_ui() answers in it. An unknown code is
+//  English. No setting is read, and nothing is kept.
+void use_language_words(const QString& code);
+
 //  The setup at the first start (and when it is opened from the settings):
 //  the language, then the microcontroller, full screen and in the style of
 //  the intro. Keeps what was answered (the language in the settings, the

@@ -95,6 +95,9 @@ struct SegmentData{
     size_t count;
     //  A badge that it wins, or "".
     const char* badge;
+    //  It only trains, and ends where it starts: it is played again when the
+    //  checkpoint after it loses a battle.
+    bool training;
 };
 
 

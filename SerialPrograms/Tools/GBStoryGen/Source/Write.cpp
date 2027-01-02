@@ -412,9 +412,10 @@ std::string guide(const std::string& title, const std::vector<Told>& stories){
         "does not.\n\n"
         "## Before you start\n\n"
         "1. Your own English game, as a `.gb` or `.gbc` file. AIPlaysAll does not include or download one.\n"
-        "2. On the tile of the game, under *Video Input*, pick *Built-in mGBA (experimental)* and choose that file. As the controller: "
-        "*TCP: mGBA Link* with its default address. ([More about it](../mGBA/README.md).)\n"
-        "3. Choose *Auto Story* and press Start. Without a save it begins a new game; with one it goes on from there. "
+        "2. Under **Games**, open the game, choose *Auto Story* and press **Everything on one page**. Under *Video Input*, pick "
+        "*Built-in mGBA (experimental)* and choose that file. As the controller: *TCP: mGBA Link* with its default address. "
+        "([More about it](../mGBA/README.md).)\n"
+        "3. Press Start. Without a save it begins a new game; with one it goes on from there. "
         "*Start a new game* replaces the save on the cartridge: keep a copy of the `.sav` file next to your game if it matters to you.\n\n"
         "## The chapters\n\n";
     if (stories.size() > 1){

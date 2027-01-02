@@ -1,0 +1,203 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09f",
+    "title": "Hammerlocke Vault: Raihan at the door, and up to Sonia at the tapestries",
+    "metadata": {
+      "notes": "Starts at the counter of Hammerlocke's Pokémon Center in the west, where 07.09d saves. Out, and west along the street to the Hammerlocke Vault, where Raihan stands at the entrance: coming near is enough. He takes the player inside, to the foot of its stairs; his question goes on with either answer. Up the stairs on the left and through the door at their end, which leads into the open, higher up; there up the stairs on the right and the ones after them, and through the door above, into the hall with the four tapestries, where Sonia is. Then the same way down, where Raihan has one more thing to say, and out onto the street. One checkpoint, because only the goal in the menu shows for sure that Raihan and Sonia were met, and it can change as late as Raihan's last words. The goal before it is looked at inside the vault, since Raihan at the entrance can change it too. Ends on the street in front of the vault. Guessed: that nothing needs to be pressed at Raihan, which way the stairs run, and that Sonia's scene starts by itself.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South from the counter along the carpet and out of the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street, in front of the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_raihan",
+        "action": "explore",
+        "why": "A step away from the door, then west along the street to the big old building of the vault, until Raihan, who stands in front of it, starts to talk.",
+        "args": {
+          "id": "hammerlocke_vault",
+          "hints": [
+              {"toward": 225, "ms": 800},
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "scene"
+        }
+      },
+      {
+        "id": "raihan",
+        "action": "mash_until_overworld",
+        "why": "A through Raihan's talk and his League Card (either answer goes on). He takes the player into the vault, where control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "note_goal",
+        "action": "note_goal",
+        "why": "Look at the goal at the bottom of the X menu, to see later that the game gives the next one."
+      },
+      {
+        "id": "left_stairs",
+        "action": "explore",
+        "why": "To the stairs on the left side of the hall and up them, to the door at their end, which leads out into the open. If in doubt: left, then up.",
+        "args": {
+          "id": "vault_left_stairs",
+          "hints": [
+              {"toward": 270, "until": "wall"},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_terrace",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade to the open terrace of the vault.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_stairs",
+        "action": "explore",
+        "why": "In the open: to the stairs on the right and up them, then up the next stairs, to the door at the top.",
+        "args": {
+          "id": "vault_right_stairs",
+          "hints": [
+              {"toward": 90, "until": "wall"},
+              {"toward": 0, "until": "wall"},
+              {"toward": 270, "until": "wall"},
+              {"toward": 0, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_hall",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the hall of the tapestries; A through Sonia's scene if it starts at the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_sonia",
+        "action": "explore",
+        "why": "North through the round hall to Sonia, who stands in front of the four tapestries. Her scene starts by itself; if it does not, talk to her with A.",
+        "args": {
+          "id": "vault_tapestries",
+          "hints": [
+              {"toward": 0, "until": "wall", "ms": 3000}
+          ],
+          "end": "hints"
+        }
+      },
+      {
+        "id": "sonia",
+        "action": "mash_until_overworld",
+        "why": "A through her questions about the heroes (either answer goes on) and the two Revives, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "leave_hall",
+        "action": "explore",
+        "why": "South out of the hall, through the door that the player came in by.",
+        "args": {
+          "id": "vault_down_from_hall",
+          "hints": [
+              {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_terrace_again",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the open terrace.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "down_right_stairs",
+        "action": "explore",
+        "why": "Down the same stairs again: down, right, down and left, to the door into the lower hall.",
+        "args": {
+          "id": "vault_down_right_stairs",
+          "hints": [
+              {"toward": 180, "until": "wall"},
+              {"toward": 90, "until": "wall"},
+              {"toward": 180, "until": "wall"},
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_lower_hall",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the lower hall; A through Raihan's words if he starts at once.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "leave_vault",
+        "action": "explore",
+        "why": "Down the first stairs and to the right, then south out of the vault. Raihan stops the player on the way for a few words: read on.",
+        "args": {
+          "id": "vault_out",
+          "hints": [
+              {"toward": 180, "until": "wall"},
+              {"toward": 90, "until": "wall"},
+              {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_street",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade to the street in front of the vault.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "new_goal",
+        "action": "expect_new_goal",
+        "why": "After Sonia at the tapestries and Raihan's last words the menu gives Stow-on-Side as the next goal.",
+        "args": {
+          "what": "Sonia and Raihan in the vault"
+        }
+      },
+      {
+        "id": "back_in_town",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Hammerlocke again. The goal alone is not enough: it cannot always be read.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -25,7 +25,7 @@ A run that ends at the last checkpoint goes on by itself with what [Follow the S
 
 A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. If it does not find the HOME screen or the tile of the game, it keeps a picture of what it saw for the test log. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
 
-With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
+With *Start again by itself after an error* AIPlaysAll then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
 
 ## The free Vivillon
 
@@ -587,7 +587,7 @@ A file with the id of a built-in checkpoint takes its place. That is how to try 
 
 A file with a mistake is not played: Start says which file, which step and what is wrong with it.
 
-**Let an AI do it.** With *MCP server for AI agents* on in the settings, an AI agent on the same computer, such as Claude Code or Codex, sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. You open the page again, choose the checkpoint and press Start for each try: that it cannot do. Give it this page.
+**Let an AI do it.** With *MCP server for AI agents* on in the settings, an AI agent on the same computer, such as Claude Code or Codex, sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. It can press Start and Stop itself, but not choose the checkpoint: that you do for each try. Give it this page.
 
 ### The file
 

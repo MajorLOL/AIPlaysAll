@@ -434,6 +434,10 @@ public:
         )
         , CURVEBALL("Always throw a curveball", LockMode::LOCK_WHILE_RUNNING, false)
         , BUDDY("My buddy walks along on the map", LockMode::LOCK_WHILE_RUNNING, false)
+        , FIND_SHINY("Tell me on Discord after catching: new shinies (needs a channel with the tag Showcase)", LockMode::LOCK_WHILE_RUNNING, true)
+        , FIND_PERFECT("Tell me on Discord after catching: new 100% Pokémon (4 stars, 15/15/15)", LockMode::LOCK_WHILE_RUNNING, true)
+        , FIND_XXL("Tell me on Discord after catching: new XXL Pokémon", LockMode::LOCK_WHILE_RUNNING, false)
+        , FIND_XXS("Tell me on Discord after catching: new XXS Pokémon", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ON("Spin PokéStops", LockMode::LOCK_WHILE_RUNNING, true)
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
         , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
@@ -561,6 +565,10 @@ public:
                 PA_ADD_OPTION(THROW_TARGET);
                 PA_ADD_OPTION(CURVEBALL);
                 PA_ADD_OPTION(BUDDY);
+                PA_ADD_OPTION(FIND_SHINY);
+                PA_ADD_OPTION(FIND_PERFECT);
+                PA_ADD_OPTION(FIND_XXL);
+                PA_ADD_OPTION(FIND_XXS);
             }
             if (preset.catching && preset.spin){
                 PA_ADD_OPTION(SPIN_ONLY_WHEN_FULL);
@@ -1164,26 +1172,40 @@ private:
             env.log(title.toStdString() + ". " + what.toStdString(), COLOR_RED);
             Discord::needs_person(title.toStdString(), {{"What to do:", what.toStdString()}}, true);
         });
-        //  The shinies of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is closed after
-        //  a catch.  Only when a channel takes them (the look costs half a minute).
-        if (Discord::webhooks_for({"Showcase"}) > 0){
-            env.log("Shinies: after each app with a catch, the storage is searched for \"shiny&age0\"; new ones go to Discord (tag Showcase).");
-            bot.set_shiny_report([&env](const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture){
+        //  The shinies, the 100% Pokémon ... of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is
+        //  closed after a catch.  Only when a channel takes them (the look costs half a minute).
+        using Find = PokemonGo::Bot::PhoneBot::Find;
+        std::vector<Find> finds;
+        for (const std::pair<const BooleanCheckBoxOption*, Find>& one : std::initializer_list<std::pair<const BooleanCheckBoxOption*, Find>>{
+            {&FIND_SHINY, Find::SHINY}, {&FIND_PERFECT, Find::PERFECT}, {&FIND_XXL, Find::XXL}, {&FIND_XXS, Find::XXS}
+        }){
+            if ((bool)*one.first){
+                finds.emplace_back(one.second);
+            }
+        }
+        if (!finds.empty() && Discord::webhooks_for({"Showcase"}) > 0){
+            env.log("Special Pokémon: after each app with a catch, the storage is searched for \"" + PokemonGo::Bot::PhoneBot::find_search(finds).toStdString()
+                + "\"; new ones go to Discord (tag Showcase).");
+            bot.set_find_report(finds, [&env](
+                Find find, const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture
+            ){
                 QStringList names;
                 for (const std::pair<QString, int>& f : fresh){
                     names << (f.first.isEmpty() ? QString("(name not read)") : f.first.left(1) + f.first.mid(1).toLower()) + " (CP " + QString::number(f.second) + ")";
                 }
+                const bool shiny = find == Find::SHINY;
+                const std::string kind = find == Find::PERFECT ? "100% Pokémon" : find == Find::XXL ? "XXL Pokémon" : find == Find::XXS ? "XXS Pokémon" : "shiny";
                 Discord::send_message(
-                    fresh.size() == 1 ? std::string("New shiny!") : std::to_string(fresh.size()) + " new shinies!",
-                    0xffd700,
+                    fresh.size() == 1 ? "New " + kind + "!" : std::to_string(fresh.size()) + " new " + (shiny ? "shinies" : kind) + "!",
+                    shiny ? 0xffd700 : 0xe5533d,
                     {
                         {"Species:", names.join(", ").toStdString()},
                         {"Game:", "Pokémon GO" + std::string(package.endsWith(".ares") ? " (second app)" : "")},
-                        {"Shinies in the last day:", std::to_string(found)},
+                        {(shiny ? "Shinies" : kind) + " in the last day:", std::to_string(found)},
                     },
                     {"Showcase"}, picture.toStdString(), true
                 );
-                env.log("Shinies: " + names.join(", ").toStdString() + " sent to Discord.", COLOR_BLUE);
+                env.log("Sent to Discord (" + kind + "): " + names.join(", ").toStdString() + ".", COLOR_BLUE);
             });
         }
         if (switches["heat_pause"] && !phone.reads_heat()){
@@ -1759,6 +1781,10 @@ private:
     EnumDropdownOption<Throw> THROW_TARGET;
     BooleanCheckBoxOption CURVEBALL;
     BooleanCheckBoxOption BUDDY;
+    BooleanCheckBoxOption FIND_SHINY;
+    BooleanCheckBoxOption FIND_PERFECT;
+    BooleanCheckBoxOption FIND_XXL;
+    BooleanCheckBoxOption FIND_XXS;
     BooleanCheckBoxOption SPIN_ON;
     BooleanCheckBoxOption CATCH_ON;
     BooleanCheckBoxOption ROCKET_ON;

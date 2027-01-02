@@ -113,8 +113,13 @@ public:
     std::function<void(bool lost)> battle_over;
     //  What the player has to do next. Empty: the X menu does not say it.
     std::string goal;
+    //  What the save screen calls the place of the player. Empty: it cannot be
+    //  read.
+    std::string place;
     //  What A does in front of the player.
     std::function<void()> talk;
+    //  Of the first of the party, in the list that Pokemon of the X menu opens.
+    double lead_hp = 1;
 
     size_t tile = 0;
     size_t options_tile = 7;
@@ -122,10 +127,24 @@ public:
     std::map<size_t, StoryOptionsColumn> options;
 
     bool on_bike = false;
+    //  Times the speed of walking.
+    double bike_speed = 1;
     size_t saves = 0;
+    //  The game takes no button for this long after a save.
+    Milliseconds deaf_after_save = Milliseconds(900);
     size_t fled = 0;
     std::vector<size_t> moves_used;
     std::vector<std::string> lines;
+
+    //  For the walks without a route: after each step of the player in the world.
+    std::function<void()> on_step;
+    //  The picture moves by itself until then: the player climbs.
+    Milliseconds climbs_until = Milliseconds(0);
+    //  0 to 1: how much a walk and the way it shows differ from the stick.
+    double noise = 0;
+    uint32_t seed = 1;
+    //  0 to 1.
+    double random();
 
     //  The save is loaded, so the banner of the area shows again.
     void load();
@@ -153,12 +172,20 @@ public:
         double degrees, Milliseconds duration,
         const std::function<bool(const StoryWalkFrame& frame)>& stop
     ) override;
+    virtual bool watch(Milliseconds duration, const std::function<bool(const StoryWalkFrame& frame)>& stop) override;
     virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) override;
     virtual std::optional<size_t> read_move_slot() override;
     virtual BattleView read_battle() override;
     virtual std::string read_text_box() override;
     virtual StoryGoal read_goal() override;
+    virtual std::string read_save_place() override{
+        return showing == Showing::SAVE_PROMPT ? place : "";
+    }
+    virtual std::vector<std::string> read_map_places() override{
+        return {};
+    }
     virtual std::optional<StoryAreaBanner> read_area_banner() override;
+    virtual std::string read_area_name() override;
     virtual WallClock now() override{
         return WallClock::min() + m_now;
     }
@@ -186,6 +213,7 @@ private:
     CancellableScope& m_scope;
     Milliseconds m_now = Milliseconds(0);
     Milliseconds m_shown_at = Milliseconds(0);
+    Milliseconds m_deaf_until = Milliseconds(0);
     bool m_back_to_moves = false;
     //  The last move of a battle was made, and its texts show.
     bool m_battle_ends = false;

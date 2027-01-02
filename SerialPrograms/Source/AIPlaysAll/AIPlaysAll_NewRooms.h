@@ -887,6 +887,11 @@ qint64 played_ms(const InstanceInfo& info){
     const double since = play_number(info, "since", 0);
     return since <= 0 ? 0 : std::max<qint64>(0, QDateTime::currentMSecsSinceEpoch() - (qint64)since);
 }
+//  An error on one line: what is wrong in plain words, when it is known (AIPlaysAll_ErrorHelp.h).
+QString error_in_words(const QString& error){
+    const ErrorHelp help = error_help(error);
+    return help.known ? help.title : error.simplified();
+}
 //  Its light: green plays, red stopped with an error, blue is open, grey is off.
 QColor light_of(const InstanceInfo& info){
     if (!info.running || info.closing){
@@ -1082,7 +1087,7 @@ private:
             const bool phone = phone_waits_for_person(error);
             kit.icon(phone ? "m-phone" : "warn", screen.center().x(), screen.center().y() - 40, 54, phone ? NEW_BLUE : NEW_BAD, 2);
             kit.text(phone ? T("Look at your phone") : T("Stopped with an error"), screen.center().x(), screen.center().y() + 14, 22, 600, Qt::white, Qt::AlignHCenter);
-            kit.text(error.simplified(), screen.center().x(), screen.center().y() + 44, 16, 500, QColor(255, 255, 255, 200), Qt::AlignHCenter, screen.width() - 80);
+            kit.text(phone ? error.simplified() : error_in_words(error), screen.center().x(), screen.center().y() + 44, 16, 500, QColor(255, 255, 255, 200), Qt::AlignHCenter, screen.width() - 80);
         }
 
         double y = screen.bottom() + 34;
@@ -2930,40 +2935,74 @@ protected:
 
     //  It stopped: what is wrong, and what to do about it.
     void paint_wrong(Kit& kit){
+        if (!g_test_error.isEmpty()){
+            m_error_card = g_test_error;
+        }
         kit.p.setPen(Qt::NoPen);
         kit.p.setBrush(QColor(0, 0, 0, 165));
         kit.p.drawRoundedRect(STAGE, 18, 18);
         const Skin& s = kit.s;
-        const QRectF r(STAGE.left() + 60, STAGE.top() + 30, STAGE.width() - 120, STAGE.height() - 60);
+        const QRectF r = STAGE.adjusted(34, 14, -34, -14);
         const bool phone = phone_card();
         const QColor edge = m_resume_card || phone ? NEW_BLUE : NEW_BAD;
         kit.box(r, 20, s.panel, edge, 2);
-        kit.icon(m_resume_card ? "play" : phone ? "m-phone" : "warn", r.left() + 46, r.top() + 46, phone ? 40 : 32, edge, 2.4);
-        kit.head(m_resume_card ? T("Going on where it was") : phone ? T("Look at your phone") : m_not_started ? T("Not started yet") : T("Stopped with an error"), r.left() + 78, r.top() + 46, 34, s.tx, r.width() - 110);
-        const double x = r.left() + 32;
-        const double w = r.width() - 64;
-        double y = r.top() + 82;
-        const QString advice = m_resume_card
-            ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
-            : m_restart_on_phone ? phone_permission_advice()
-            : m_not_started && !phone ? T("Set it in the options, then press Start.") : error_advice(m_error_card);
-        const QString error = QString(m_error_card).remove(phone ? phone_permission_advice() : advice).simplified();
-        y = kit.para(error, x, y, w, 15, s.mut, 21, 3) + 10;
-        if (m_restart_at_msec != 0){
-            const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
-            const QString again = m_restart_on_phone ? phone_restart_text(left)
-                : m_restart_on_card && m_input.card_missing()
-                ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
-                : m_restart_board_away
-                ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
-                : m_resume_card || m_restart_on_card
-                ? T("Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.").arg(left)
-                : T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
-            y = kit.para(again, x, y, w, 17, NEW_BLUE, 25, 3, 600) + 8;
+        kit.icon(m_resume_card ? "play" : phone ? "m-phone" : "warn", r.left() + 48, r.top() + 46, phone ? 40 : 34, edge, 2.4);
+        const double x = r.left() + 30;
+        const double w = r.width() - 60;
+        double y = r.top() + 18;
+        {
+            //  Which error it is stands in the title: that it is one, small above it.
+            const QString above = m_resume_card || phone ? QString() : m_not_started ? T("Not started yet") : T("Stopped with an error");
+            const QString title = m_resume_card ? T("Going on where it was") : help_now().title;
+            const double left = r.left() + 84;
+            const double room = r.right() - 30 - left;
+            if (!above.isEmpty()){
+                kit.text(above, left, y + 10, 15, 600, edge, Qt::AlignLeft, room);
+                y += 21;
+            }else if (wrap_text(ui_font(25, 700), title, room).size() == 1){
+                y += 12;
+            }
+            y = kit.para(title, left, y, room, 25, s.tx, 32, 2, 700);
+            y = std::max(y + 10, r.top() + 86);
         }
-        kit.text(T("What can I do?"), x, y + 12, 17, 600, s.tx);
-        y = kit.para(advice, x, y + 26, w, 17, s.tx, 25, std::max(2, (int)((r.bottom() - 84 - y - 26) / 25)));
-        const double by = r.bottom() - 66;
+        const QString again = restart_words();
+        if (!again.isEmpty()){
+            y = kit.para(again, x, y, w, 16, NEW_BLUE, 22, 3, 600) + 8;
+        }
+
+        //  The error itself, small, above the buttons.
+        const double by = r.bottom() - 62;
+        double bottom = by - 12;
+        const QString detail = m_resume_card ? m_error_card : error_detail();
+        if (!detail.isEmpty()){
+            const int lines = std::min<int>(2, (int)wrap_text(ui_font(13, 500), detail, w).size());
+            bottom -= lines * 18;
+            kit.para(detail, x, bottom, w, 13, s.dim, 18, 2);
+            bottom -= 10;
+        }
+
+        kit.text(T("What can I do?"), x, y + 10, 16, 600, s.mut);
+        QStringList steps = steps_now();
+        if (m_not_started){
+            //  (This card has no button for a report then: there is no log of a run.)
+            steps.removeAll(report_step());
+        }
+        const QSizeF size(272, 272 / HELP_PICTURE_RATIO);
+        const QRectF beside(x, y + 30, w - size.width() - 26, bottom - y - 30);
+        //  (Without the picture for a text that needs all of the room.)
+        const bool picture = !m_resume_card && bottom - y >= size.height() && steps_fit(steps, beside, 14);
+        if (picture){
+            const QRectF place(r.right() - 30 - size.width(), y, size.width(), size.height());
+            paint_help_picture(kit.p, place, 1.0);
+            if (help_now().in_game && !m_error_picture.isNull() && place.bottom() + 20 <= bottom){
+                kit.text(T("What the console showed"), place.center().x(), place.bottom() + 12, 13, 500, s.dim, Qt::AlignHCenter, place.width());
+            }
+        }
+        m_card_whole = draw_help_steps(
+            kit.p, steps, picture ? beside : QRectF(x, y + 30, w, bottom - y - 30), {18, 17, 16, 15, 14, 13, 12},
+            {s.tx, m_resume_card || phone ? NEW_BLUE : s.ctl, m_resume_card || phone ? NEW_ON_BLUE : s.tx}
+        );
+
         double bx = x;
         auto put = [&](const QString& id, const QString& words, Press kind, const QString& icon){
             const double bw = Kit::button_w(words, !icon.isEmpty(), 17);
@@ -2976,7 +3015,15 @@ protected:
             return;
         }
         if (m_not_started){
-            put("errcard:close", T("To the options"), Press::BLUE, "gear");
+            //  Something to set comes first; a cable that is out needs only another start.
+            const bool options = help_now().picture == HelpPicture::OPTIONS || help_now().picture == HelpPicture::LANGUAGE;
+            if (options){
+                put("errcard:close", T("To the options"), Press::BLUE, "gear");
+            }
+            put("errcard:again", T("Start again"), options ? Press::PLAIN : Press::BLUE, "play");
+            if (!options){
+                put("errcard:close", T("To the options"), Press::PLAIN, "gear");
+            }
             return;
         }
         put("errcard:again", T("Start again"), Press::BLUE, "play");
@@ -3053,7 +3100,7 @@ protected:
                 if (phone_card()){
                     add_event("m-phone", NEW_BLUE, QString(m_error_card).remove(phone_permission_advice()).simplified());
                 }else if (!m_error_card.isEmpty()){
-                    add_event("warn", NEW_BAD, m_error_card.simplified().left(200));
+                    add_event("warn", NEW_BAD, error_in_words(m_error_card).left(200));
                 }else{
                     add_event("stop", NEW_BLUE, T("%1 is done").arg(m_run_program));
                     m_look = true;
@@ -4698,8 +4745,9 @@ private:
         QString doing = instance_state_text(info);
         QColor color = s.mut;
         if (!play_text(info, "error").isEmpty()){
-            doing = play_text(info, "error");
-            color = phone_waits_for_person(doing) ? NEW_WARN : NEW_BAD;
+            const QString error = play_text(info, "error");
+            doing = error_in_words(error);
+            color = phone_waits_for_person(error) ? NEW_WARN : NEW_BAD;
         }else if (plays_now(info) && !info.title.isEmpty()){
             doing = info.title;
         }
@@ -6608,7 +6656,7 @@ void HostPage::paint_new(Canvas& canvas, QPainter& painter){
         QColor color = busy ? NEW_OK : s.dim;
         if (!busy && !canvas.app_error().isEmpty()){
             const bool phone = phone_waits_for_person(canvas.app_error());
-            words = phone ? T("Look at your phone") : T("Stopped with an error: %1").arg(canvas.app_error());
+            words = phone ? T("Look at your phone") : T("Stopped with an error: %1").arg(error_in_words(canvas.app_error()));
             color = phone ? NEW_WARN : NEW_BAD;
         }
         words = QFontMetricsF(ui_font(16, 500)).elidedText(words, Qt::ElideRight, 420);

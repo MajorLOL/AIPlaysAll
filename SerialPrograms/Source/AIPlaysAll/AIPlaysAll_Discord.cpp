@@ -74,6 +74,7 @@
 #include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_TwitchStream.h"
+#include "AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll_Discord.h"
 
 namespace PokemonAutomation{
@@ -1291,7 +1292,7 @@ private:
             json["updated"] = now;
             json["pid"] = (qint64)QCoreApplication::applicationPid();
             json["input"] = presence_input_json(gather());
-            m_share_file.write(own_file, QJsonDocument(json).toJson(QJsonDocument::Compact));
+            m_share_file.write_json(own_file, json);
         }else{
             m_share_file.close();
             QFile::remove(own_file);
@@ -1639,7 +1640,7 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
         counters.pop_back();
     }
-    return {
+    std::vector<std::pair<std::string, std::string>> fields{
         {"Program:", title},
         {"Installation:", installation.toStdString()},
         {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : field_text(reason)},
@@ -1648,6 +1649,12 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
         {"This run:", run_summary},
         {"Counters:", counters},
     };
+    if (end == ProgramEnd::FAILED){
+        //  After the error: what it means and what to do, when that is known
+        //  (AIPlaysAll_ErrorHelp.h).
+        fields.insert(fields.begin() + 3, help_field(reason));
+    }
+    return fields;
 }
 
 QString this_installation(){
@@ -2957,8 +2964,9 @@ int run_discord_self_check(QString& log){
             "Chapter 2: Mt. Moon", "Installation 2"
         );
         check(error_end[2].first == "Error:" && error_end[2].second == "Player does not move." &&
-            error_end[1].second == "Installation 2" && error_end[4].second == "Chapter 2: Mt. Moon" && error_end[3].second.empty(),
+            error_end[1].second == "Installation 2" && error_end[5].second == "Chapter 2: Mt. Moon" && error_end[4].second.empty(),
             "an error: the reason, the installation and where the story was");
+        check(error_end[3].first == HELP_FIELD && error_end[3].second.find("\n1. ") != std::string::npos, "and what to do about it");
 
         StoryProgress story;
         story.running = true;

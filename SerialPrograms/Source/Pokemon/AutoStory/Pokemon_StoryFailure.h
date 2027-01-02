@@ -29,6 +29,9 @@ struct StoryFailure{
     //  one, instead of failing (a trainer's battle on screen before the plan's
     //  walk to them: on to the battle step).
     std::optional<std::string> resume_at_action = std::nullopt;
+    //  AIPlaysAll: the attempt learned something that the next one uses, so the
+    //  engine does not count it (up to a limit).
+    bool learned = false;
 };
 
 //  The code of a step that found the Switch's HOME menu instead of the game.
