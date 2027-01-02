@@ -163,6 +163,16 @@ public:
     std::vector<Place> people(const Place& player);
     //  The parts of the game that are loaded now.
     std::vector<std::string> modules();
+    bool has_module(const std::string& name);
+
+    //  An object that the scene uses, by its class: at "offset" in a part of the game, or at
+    //  that address when "module" is "". It follows the pointers of the scenes that are
+    //  open, and of what they point to, for so many steps: a few dozen readings. Keep the
+    //  address and ask is_class() the next time.
+    std::optional<uint32_t> find_object(const char* module, uint32_t offset, int steps = 2);
+    bool is_class(uint32_t address, const char* module, uint32_t offset);
+    //  std::nullopt: nothing is there.
+    std::optional<std::vector<uint8_t>> bytes(uint32_t address, size_t size){ return get(address, size); }
 
     //  A question with answers on the lower or the upper screen, or a text: where it is in
     //  the memory. It lets the 3DS search, which can take seconds.

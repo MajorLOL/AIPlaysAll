@@ -2453,12 +2453,27 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UsumRngPrograms.cpp
     Source/AIPlaysAll/AIPlaysAll_UsumRngPrograms.h
     Source/AIPlaysAll/AIPlaysAll_UsumRng_Tests.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Beginning.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Beginning.h
+    Source/AIPlaysAll/UsumStory/UsumStory_Beginning_Tests.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_FieldMenus.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_FieldMenus.h
+    Source/AIPlaysAll/UsumStory/UsumStory_FieldMenus_Tests.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_FirstScreens.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_FirstScreens.h
+    Source/AIPlaysAll/UsumStory/UsumStory_FirstScreens_Tests.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_PretendGame.h
     Source/AIPlaysAll/UsumStory/UsumStory_Program.cpp
     Source/AIPlaysAll/UsumStory/UsumStory_Program.h
     Source/AIPlaysAll/UsumStory/UsumStory_Recorder.cpp
     Source/AIPlaysAll/UsumStory/UsumStory_Recorder.h
+    Source/AIPlaysAll/UsumStory/UsumStory_Story_Program.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Story_Program.h
     Source/AIPlaysAll/UsumStory/UsumStory_Tests.cpp
     Source/AIPlaysAll/UsumStory/UsumStory_Tests.h
+    Source/AIPlaysAll/UsumStory/UsumStory_Walker.cpp
+    Source/AIPlaysAll/UsumStory/UsumStory_Walker.h
+    Source/AIPlaysAll/UsumStory/UsumStory_Walker_Tests.cpp
     Source/AIPlaysAll/UsumStory/UsumStory_World.cpp
     Source/AIPlaysAll/UsumStory/UsumStory_World.h
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp

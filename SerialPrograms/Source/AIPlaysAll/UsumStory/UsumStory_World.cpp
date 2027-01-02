@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include "UsumStory_World.h"
 
 namespace PokemonAutomation{
@@ -85,6 +86,8 @@ constexpr uint32_t CODE_START = 0x100000;
 constexpr uint32_t HEAP_START = 0x30000000;
 constexpr uint32_t HEAP_END = 0x34184000;
 constexpr size_t MOST_BYTES = 512;
+//  So much of an object is looked through for pointers.
+constexpr size_t OBJECT_BYTES = 0x100;
 
 
 uint32_t u32_at(const std::vector<uint8_t>& bytes, size_t at){
@@ -291,6 +294,43 @@ std::vector<std::string> World::modules(){
         ret.emplace_back(module.name);
     }
     return ret;
+}
+bool World::has_module(const std::string& name){
+    load_modules();
+    return std::any_of(m_modules.begin(), m_modules.end(), [&](const Module& module){ return module.name == name; });
+}
+bool World::is_class(uint32_t address, const char* module, uint32_t offset){
+    const uint32_t vtable = in_heap(address) ? word(address) : 0;
+    return vtable != 0 && (*module == 0 ? vtable == offset : is_of(vtable, module, offset));
+}
+std::optional<uint32_t> World::find_object(const char* module, uint32_t offset, int steps){
+    load_modules();
+    const uint32_t scenes = word(ROOTS);
+    std::vector<uint32_t> now{scenes};
+    std::set<uint32_t> seen;
+    for (int step = 0; step <= steps + 1; step++){
+        std::vector<uint32_t> next;
+        for (const uint32_t address : now){
+            const auto all = in_heap(address) ? get(address, step == 0 ? 0x20 : OBJECT_BYTES) : std::nullopt;
+            if (!all){
+                continue;
+            }
+            if (step > 0){
+                const uint32_t vtable = u32_at(*all, 0);
+                if (*module == 0 ? vtable == offset : is_of(vtable, module, offset)){
+                    return address;
+                }
+            }
+            for (size_t c = 0; c + 4 <= all->size(); c += 4){
+                const uint32_t pointer = u32_at(*all, c);
+                if (in_heap(pointer) && seen.insert(pointer).second){
+                    next.emplace_back(pointer);
+                }
+            }
+        }
+        now = std::move(next);
+    }
+    return std::nullopt;
 }
 
 

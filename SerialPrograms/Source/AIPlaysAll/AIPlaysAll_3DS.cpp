@@ -59,6 +59,7 @@
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll_UsumRngPrograms.h"
+#include "UsumStory/UsumStory_Story_Program.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -1620,6 +1621,7 @@ UsumList::UsumList()
 std::vector<PanelEntry> UsumList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Ultra Sun and Ultra Moon on the 3DS (experimental) ----");
+    ret.emplace_back(std::make_unique<UsumStory::AutoStory_Descriptor>());
     ret.emplace_back(std::make_unique<UsumShinyReset_Descriptor>());
     add_usum_gift_programs(ret);
     add_usum_rng_programs(ret);
@@ -1627,7 +1629,7 @@ std::vector<PanelEntry> UsumList::make_panels() const{
 }
 
 size_t usum_program_count(){
-    return 1 + usum_gift_program_count() + usum_rng_program_count();
+    return 2 + usum_gift_program_count() + usum_rng_program_count();
 }
 
 
