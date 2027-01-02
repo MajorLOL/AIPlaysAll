@@ -32,6 +32,8 @@ struct WalkData{
     const char* name;
     const WalkPlaceData* places;
     size_t count;
+    //  Over the sea, on the partner's Sea Skim.
+    bool water = false;
 };
 
 
@@ -72,13 +74,23 @@ enum class StepType{
     //  are (the partner is one of them).
     KINDS,
     //  The player stands next to somebody who teaches the partner a move of the
-    //  type Electric. "degrees": where that is. "walk": the one that comes next.
+    //  type Electric, or the one of "text". "degrees": where that is. "walk": the
+    //  one that comes next.
     //  It goes on without the move when there is none to get.
     LESSON,
     //  The player stands before the doors of a lift: into it, and to the floor in
-    //  row "count" of its list (from 0). "degrees": the way to the doors. "walk":
-    //  the one that starts on that floor.
+    //  row "count" of its list (from 0), or with the text "end" in the row that
+    //  many above the last one. "degrees": the way to the doors. "walk": the one
+    //  that starts on that floor.
     LIFT,
+    //  With the partner's Sky Dash, from anywhere outdoors, to the town "text".
+    //  "walk": the one that starts where it lands.
+    FLY,
+    //  The player stands before the clerk of a Poke Mart, who sells the ball
+    //  "text". "count": how many times ten of them it buys, and one more, or as
+    //  many as there is money for. "degrees": where the clerk is. "walk": the one
+    //  that comes next. It goes on without them when nobody sells any.
+    SHOP,
     //  The player has just come into a Pokemon Center: to the nurse, who heals
     //  the party, and out again. "walk": the one that starts at its door.
     HEAL,
@@ -92,8 +104,12 @@ struct StepData{
     WalkEnd end;
     int16_t degrees;
     //  CATCH: see there. WALK, SCENE: "fighting" where a move of that type is the
-    //  best start of a battle, and not one of the type Electric. SCENE: "kinds"
-    //  where the story only goes on for who has caught enough kinds.
+    //  best start of a battle, and not one of the type Electric, and "grass" where
+    //  that is one of the type Flying or Psychic. LESSON: "grass" for such a move.
+    //  SCENE: "kinds" where the story only goes on for who has caught enough kinds,
+    //  "show" where somebody wants to see a Pokemon, and "quiz" for the questions of
+    //  Blaine. SCENE and the WALK after it: "level" where that has to be a strong one. FLY: the town. LIFT: "end"
+    //  where its list is longer than the screen. SHOP: the ball.
     const char* text;
     uint8_t count;
 };
@@ -106,7 +122,8 @@ struct SegmentData{
     //  A badge that it wins, or "".
     const char* badge;
     //  It only trains, and ends where it starts: it is played again when the
-    //  checkpoint after it loses a battle, or has too few kinds of Pokemon.
+    //  checkpoint after it loses a battle, or has too few kinds of Pokemon or too
+    //  weak ones.
     bool training;
 };
 

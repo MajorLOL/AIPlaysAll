@@ -37,7 +37,7 @@ const Route& route_of(const WalkData& walk){
                 .slide = place.slide,
             });
         }
-        iter = routes.emplace(&walk, Route(std::move(places))).first;
+        iter = routes.emplace(&walk, Route(std::move(places), walk.water)).first;
     }
     return iter->second;
 }
@@ -69,6 +69,8 @@ const char* action_of(StepType type){
     case StepType::KINDS:       return "kinds";
     case StepType::LESSON:      return "lesson";
     case StepType::LIFT:        return "lift";
+    case StepType::FLY:         return "fly";
+    case StepType::SHOP:        return "shop";
     case StepType::HEAL:        return "heal";
     }
     return "?";
@@ -80,7 +82,15 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
         return StoryFailure{.code = "no_player", .detail = "", .repeats = true};
     }
     StoryPlayer& player = *hooks.player;
-    player.fighting_first(std::string_view(step.text) == "fighting");
+    using MoveKind = StoryPlayer::MoveKind;
+    const std::string_view text = step.text;
+    const MoveKind kind =
+        text == "fighting" ? MoveKind::FIGHTING :
+        text == "grass" ? MoveKind::AGAINST_GRASS :
+        MoveKind::ELECTRIC;
+    player.starts_battles_with(kind);
+    player.shows_a_pokemon(text == "show" || text == "level");
+    player.has_a_quiz(text == "quiz");
     switch (step.type){
     case StepType::NEW_GAME:
         if (hooks.start_game){
@@ -92,11 +102,18 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
     case StepType::WALK:{
         //  The walk of HEAL starts outside, at the door that this one goes in by.
         const bool known = next != nullptr && next->walk != nullptr && next->type != StepType::HEAL;
-        return player.walk(
+        StoryResult failure = player.walk(
             route_of(*step.walk), step.end,
             step.degrees < 0 ? std::nullopt : std::optional<double>(step.degrees),
             known ? &route_of(*next->walk) : nullptr
         );
+        if (failure && text == "level"){
+            //  Who asked for a strong Pokemon stands in the way.
+            player.too_weak();
+            failure->code = "too_weak";
+            failure->detail = "the player does not get past, probably because no Pokemon has the level for it. " + failure->detail;
+        }
+        return failure;
     }
     case StepType::SCENE:{
         StoryResult failure = player.scene(route_of(*step.walk));
@@ -118,9 +135,23 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
     case StepType::KINDS:
         return player.catch_kinds(route_of(*step.walk), step.count);
     case StepType::LESSON:
-        return player.lesson(step.degrees);
+        return player.lesson(step.degrees, kind);
     case StepType::LIFT:
-        return player.lift(route_of(*step.walk), step.degrees, step.count);
+        return player.lift(route_of(*step.walk), step.degrees, step.count, std::string_view(step.text) == "end");
+    case StepType::FLY:{
+        const std::optional<StoryMapSquare> town = square_of_town(step.text);
+        if (!town){
+            return StoryFailure{.code = "no_such_town", .detail = step.text, .repeats = true};
+        }
+        return player.fly(*town, route_of(*step.walk));
+    }
+    case StepType::SHOP:{
+        const std::optional<size_t> row = row_of_ball(text);
+        if (!row){
+            return StoryFailure{.code = "no_such_ball", .detail = step.text, .repeats = true};
+        }
+        return player.shop(step.degrees, *row, step.count);
+    }
     case StepType::HEAL:
         return player.heal(route_of(*step.walk));
     }
@@ -129,6 +160,30 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
 
 }   //  namespace
 
+
+std::optional<size_t> row_of_ball(std::string_view ball){
+    //  The list of a Poke Mart starts with these.
+    static constexpr std::string_view BALLS[] = {"Poke Ball", "Great Ball", "Ultra Ball"};
+    const auto found = std::find(std::begin(BALLS), std::end(BALLS), ball);
+    return found == std::end(BALLS) ? std::nullopt : std::optional<size_t>(found - std::begin(BALLS));
+}
+
+std::optional<StoryMapSquare> square_of_town(std::string_view town){
+    //  Measured on the map of a recording.
+    static constexpr std::pair<std::string_view, StoryMapSquare> TOWNS[] = {
+        {"Celadon City",    {.column = 9,   .row = 6}},
+        {"Cinnabar Island", {.column = 4,   .row = 16}},
+        {"Lavender Town",   {.column = 16,  .row = 6}},
+        {"Pallet Town",     {.column = 4,   .row = 12}},
+        {"Saffron City",    {.column = 12,  .row = 6}},
+    };
+    for (const auto& [name, square] : TOWNS){
+        if (name == town){
+            return square;
+        }
+    }
+    return std::nullopt;
+}
 
 std::vector<StoryCheckpoint> load_lgpe_story(const LgpeStoryHooks& hooks){
     std::vector<StoryCheckpoint> ret;
@@ -159,7 +214,8 @@ bool starts_new_game(const StoryCheckpoint& checkpoint){
 
 const std::vector<std::string>& lgpe_story_badges(){
     static const std::vector<std::string> BADGES{
-        "Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth",
+        //  In the order of the story.
+        "Boulder", "Cascade", "Thunder", "Rainbow", "Marsh", "Volcano", "Soul", "Earth",
     };
     return BADGES;
 }

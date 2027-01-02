@@ -166,7 +166,16 @@ MeasuredWalk measure(
         throw std::runtime_error(name + ": no pictures.");
     }
     auto second = [&](size_t k){ return pictures[k].second; };
-    auto view = [&](size_t k) -> const GroundView&{ return frames.view(pictures[k].index); };
+    //  The ground as it is written down.
+    auto picture = [&](size_t k) -> const GroundView&{ return frames.view(pictures[k].index); };
+    const bool water = std::find(WALKS_ON_WATER.begin(), WALKS_ON_WATER.end(), name) != WALKS_ON_WATER.end();
+    std::vector<GroundView> without_waves;
+    for (size_t k = 0; water && k < pictures.size(); k++){
+        without_waves.emplace_back(picture(k).without_waves());
+    }
+    auto view = [&](size_t k) -> const GroundView&{
+        return water ? without_waves[k] : picture(k);
+    };
 
     //  Where each picture is. None: left out.
     std::vector<std::optional<GroundPoint>> at(pictures.size());
@@ -384,7 +393,7 @@ MeasuredWalk measure(
                 const GroundPoint here = from + way * ((double)c / (double)parts);
                 std::vector<std::pair<GroundPoint, const GroundView*>> near_places;
                 for (size_t i = p < 8 ? 0 : p - 8; i < std::min(places.size(), p + 8); i++){
-                    near_places.emplace_back(*at[places[i]] - here, &view(places[i]));
+                    near_places.emplace_back(*at[places[i]] - here, &picture(places[i]));
                 }
                 ret.places.push_back({
                     (int)std::lround(here.x * 100), (int)std::lround(here.y * 100),
@@ -394,7 +403,7 @@ MeasuredWalk measure(
         }
         ret.places.push_back({
             (int)std::lround(at[k]->x * 100), (int)std::lround(at[k]->y * 100),
-            view(k).to_text(), slides[k]
+            picture(k).to_text(), slides[k]
         });
     }
 
@@ -407,7 +416,7 @@ MeasuredWalk measure(
             const GroundPoint here = from + way * ((double)c / (double)parts);
             std::vector<std::pair<GroundPoint, const GroundView*>> near_places;
             for (size_t i = places.size() < 8 ? 0 : places.size() - 8; i < places.size(); i++){
-                near_places.emplace_back(*at[places[i]] - here, &view(places[i]));
+                near_places.emplace_back(*at[places[i]] - here, &picture(places[i]));
             }
             ret.places.push_back({
                 (int)std::lround(here.x * 100), (int)std::lround(here.y * 100),

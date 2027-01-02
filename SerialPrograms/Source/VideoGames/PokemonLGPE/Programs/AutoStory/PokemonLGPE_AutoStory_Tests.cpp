@@ -232,6 +232,14 @@ UnitTestResult check_plan(CancellableScope&){
     if (SingleSwitchProgramWrapper<AutoStory>().description().find("through " + last + ")") == std::string::npos){
         return "the text of the program does not say that it ends with " + last;
     }
+    for (const SegmentData& segment : AutoStoryData::SEGMENTS){
+        for (size_t c = 0; c < segment.count; c++){
+            const StepData& step = segment.steps[c];
+            if (step.type == StepType::FLY && !square_of_town(step.text)){
+                return std::format("{}: nobody knows where {} is on the map", segment.id, step.text);
+            }
+        }
+    }
     return true;
 }
 
@@ -339,7 +347,19 @@ constexpr Part PARTS[] = {
     {"to Celadon City",             "08.02", "08.02", "08.03", 24},
     {"the grass of Route 7",        "08.03", "08.03", "09.01", 25},
     {"the Lift Key",                "09.01", "09.01", "09.02", 26},
-    {"Giovanni",                    "09.03", "09.03", "",      27},
+    {"Giovanni",                    "09.03", "09.03", "10.01", 27},
+    {"Mr. Fuji",                    "10.01", "10.02", "11.01", 28},
+    {"Erika",                       "11.01", "11.03", "12.01", 29},
+    {"Saffron City",                "12.01", "12.01", "12.02", 30},
+    {"Blue",                        "12.02", "12.03", "12.04", 31},
+    {"Silph Co.",                   "12.04", "12.05", "13.01", 32},
+    {"Snorlax",                     "13.01", "13.01", "13.02", 33},
+    {"Fuchsia City",                "13.02", "13.03", "14.01", 34},
+    {"Great Balls",                 "14.01", "14.01", "14.02", 35},
+    {"Sabrina",                     "14.03", "14.03", "15.01", 36},
+    {"over the sea",                "15.01", "15.01", "15.02", 37},
+    {"the Secret Key",              "15.02", "15.02", "15.03", 38},
+    {"Blaine",                      "15.04", "15.04", "",      40},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
@@ -370,23 +390,42 @@ UnitTestResult check_part(const Part& part, CancellableScope& scope){
     }
     size_t nurses = 0;
     bool lesson = false;
+    bool second_lesson = false;
     size_t battles_of_two = 0;
+    size_t flights = 0;
+    size_t quizzes = 0;
     for (const SegmentData& segment : AutoStoryData::SEGMENTS){
         for (size_t c = 0; c < segment.count && from <= segment.id && std::string(part.to) >= segment.id; c++){
             const StepData& step = segment.steps[c];
             nurses += step.type == StepType::HEAL ? 1 : 0;
-            lesson |= step.type == StepType::LESSON;
+            if (step.type == StepType::LESSON){
+                (std::string(step.text) == "grass" ? second_lesson : lesson) = true;
+            }
+            flights += step.type == StepType::FLY ? 1 : 0;
+            quizzes += std::string(step.text) == "quiz" ? 1 : 0;
             battles_of_two += std::string(step.label).find("double battle") != std::string::npos ? 1 : 0;
         }
     }
     if (game.knows_lesson() != lesson){
         return lesson ? "the partner did not learn the move of the teacher" : "the partner learnt a move without a teacher";
     }
+    if (game.knows_move_against_grass() != second_lesson){
+        return second_lesson ? "the partner did not learn the move of the second teacher" : "the partner learnt a move without the second teacher";
+    }
+    if (game.showed_nothing() != 0){
+        return std::format("closed the page of the party {} times, for somebody who wants to see a Pokemon", game.showed_nothing());
+    }
+    if (game.quiz_questions() != 5 * quizzes || game.wrong_answers() > 0){
+        return std::format("{} questions of a quiz, and {} wrong answers", game.quiz_questions(), game.wrong_answers());
+    }
     if (game.battles_of_two() != battles_of_two){
         return std::format("{} battles of two against two, not {}", game.battles_of_two(), battles_of_two);
     }
     if (game.healed() != nurses){
         return std::format("healed {} times, not {}", game.healed(), nurses);
+    }
+    if (game.flights() != flights || game.wrong_flights() > 0){
+        return std::format("{} flights, not {}, and {} of them to another town", game.flights(), flights, game.wrong_flights());
     }
     if (game.wrong_tiles() > 0 || game.wrong_floors() > 0){
         return std::format("{} times beside the arrows on the floor, {} times to another floor", game.wrong_tiles(), game.wrong_floors());
@@ -416,27 +455,63 @@ UnitTestResult check_nurse(CancellableScope& scope){
 //  The doors of a lift may open for the player, or only for an A.
 UnitTestResult check_lift(CancellableScope& scope){
     struct Ride{
+        const char* checkpoint;
         size_t skip;
         const WalkData& next;
         size_t row;
+        bool from_end;
     };
     for (const Ride& ride : {
-        Ride{0, AutoStoryData::HideoutB4F_ToJessie, 1},
-        Ride{1, AutoStoryData::HideoutB1F_LiftToStairs, 0},
+        Ride{"09.03", 0, AutoStoryData::HideoutB4F_ToJessie, 1, false},
+        Ride{"09.03", 1, AutoStoryData::HideoutB1F_LiftToStairs, 0, false},
+        Ride{"12.05", 0, AutoStoryData::Silph5F_ToArcher, 4, true},
+        Ride{"12.05", 1, AutoStoryData::Silph1F_Out, 1, true},
     }){
         for (bool wants_a : {false, true}){
             MadeUpLetsGo::Settings settings;
             settings.lift_wants_a = wants_a;
             MadeUpLetsGo game(scope, settings);
-            game.start_at_step("09.03", StepType::LIFT, ride.skip);
+            game.start_at_step(ride.checkpoint, StepType::LIFT, ride.skip);
             StoryPlayer player(game);
-            if (const StoryResult failure = player.lift(route_of(ride.next), 0, ride.row)){
-                return std::format("row {}{}: {}: {}", ride.row, wants_a ? ", with an A" : "", failure->code, failure->detail);
+            if (const StoryResult failure = player.lift(route_of(ride.next), 0, ride.row, ride.from_end)){
+                return std::format("{}, row {}{}: {}: {}", ride.checkpoint, ride.row, wants_a ? ", with an A" : "", failure->code, failure->detail);
             }
             if (game.wrong_floors() > 0){
-                return std::format("row {}{}: another floor", ride.row, wants_a ? ", with an A" : "");
+                return std::format("{}, row {}{}: another floor", ride.checkpoint, ride.row, wants_a ? ", with an A" : "");
             }
         }
+    }
+    return true;
+}
+
+//  The partner flies to a town, wherever its map was left, and also where nothing
+//  shows which icon the cursor is on.
+UnitTestResult check_fly(CancellableScope& scope){
+    for (bool light : {false, true}){
+        for (size_t technique = 0; technique < 5; technique++){
+            MadeUpLetsGo::Settings settings;
+            settings.technique = technique;
+            settings.light_partner = light;
+            settings.eevee = technique % 2 == 1;
+            MadeUpLetsGo game(scope, settings);
+            game.start_at_step("10.02", StepType::FLY);
+            StoryPlayer player(game);
+            const std::string name = std::format("technique {}{}", technique, light ? ", on light ground" : "");
+            if (const StoryResult failure = player.fly({.column = 16, .row = 6}, route_of(AutoStoryData::Lavender_SkyDashToTower))){
+                return std::format("{}: {}: {}", name, failure->code, failure->detail);
+            }
+            if (game.flights() != 1 || game.wrong_flights() > 0){
+                return std::format("{}: {} flights, {} to another town", name, game.flights(), game.wrong_flights());
+            }
+        }
+    }
+    //  A place without a town: nobody can fly there.
+    MadeUpLetsGo game(scope, {});
+    game.start_at_step("10.02", StepType::FLY);
+    StoryPlayer player(game);
+    const StoryResult failure = player.fly({.column = 12, .row = 9}, route_of(AutoStoryData::Lavender_SkyDashToTower));
+    if (!failure || failure->code != "no_flight" || game.flights() > 0){
+        return std::format("to the sea: {}, {} flights", failure ? failure->code : "it flew", game.flights());
     }
     return true;
 }
@@ -478,23 +553,34 @@ UnitTestResult check_wrong_place(CancellableScope& scope){
 }
 
 //  The teacher in Cerulean City: one move for Pikachu, three for Eevee, or none.
+//  The one in Celadon City has those too, and one or two more.
 UnitTestResult check_lesson(CancellableScope& scope){
     struct Case{
         const char* name;
         bool eevee;
         bool no_lesson;
+        bool second = false;
     };
-    for (const Case& c : {Case{"Pikachu", false, false}, Case{"Eevee", true, false}, Case{"nothing to learn", false, true}}){
+    for (const Case& c : {
+        Case{"Pikachu", false, false}, Case{"Eevee", true, false}, Case{"nothing to learn", false, true},
+        Case{"Pikachu in Celadon City", false, false, true}, Case{"Eevee in Celadon City", true, false, true},
+        Case{"nothing to learn in Celadon City", true, true, true},
+    }){
         MadeUpLetsGo::Settings settings;
         settings.eevee = c.eevee;
         settings.no_lesson = c.no_lesson;
         MadeUpLetsGo game(scope, settings);
-        game.start_at_step("03.01", StepType::LESSON);
+        game.start_at_step(c.second ? "11.01" : "03.01", StepType::LESSON);
         StoryPlayer player(game);
-        if (const StoryResult failure = player.lesson(70)){
+        if (const StoryResult failure = player.lesson(
+            70, c.second ? StoryPlayer::MoveKind::AGAINST_GRASS : StoryPlayer::MoveKind::ELECTRIC
+        )){
             return std::format("{}: {}: {}", c.name, failure->code, failure->detail);
         }
-        if (game.knows_lesson() == c.no_lesson){
+        if (c.second ? game.knows_lesson() : game.knows_move_against_grass()){
+            return std::format("{}: the partner learnt the move of the other teacher", c.name);
+        }
+        if ((c.second ? game.knows_move_against_grass() : game.knows_lesson()) == c.no_lesson){
             return std::format("{}: the partner {} the move", c.name, c.no_lesson ? "knows" : "does not know");
         }
     }
@@ -564,6 +650,14 @@ public:
     LightScreen& answers(){
         return box(0.840, 0.600, 0.110, 0.190, Color(244, 246, 243)).box(0.845, 0.625, 0.100, 0.060, Color(255, 245, 130));
     }
+    //  A question of the quiz, with more answers.
+    LightScreen& answers(size_t rows, size_t cursor){
+        const double top = 0.702 - 0.0605 * (double)(rows - 1);
+        return box(0.790, top - 0.012, 0.165, 0.784 - top, Color(250, 236, 90))
+            .box(0.796, top, 0.147, 0.762 - top, Color(253, 253, 250))
+            .box(0.796, top + 0.0605 * (double)cursor, 0.147, 0.060, Color(255, 250, 140))
+            .words(0.815, top + 0.015);
+    }
     //  What the player gets.
     LightScreen& present(){
         return box(0.195, 0.800, 0.610, 0.160, Color(214, 236, 226))
@@ -592,7 +686,7 @@ public:
     //  "Which floor would you like to go to?", and the floors. The arrow moves to
     //  and fro.
     LightScreen& floors(size_t cursor, double arrow){
-        for (size_t c = 0; c < 3; c++){
+        for (size_t c = 0; c < (cursor < 3 ? 3u : 10u); c++){
             const double y = 0.099 + 0.084 * (double)c;
             box(0.620, y - 0.030, 0.325, 0.060, c == cursor ? Color(252, 246, 130) : Color(253, 253, 250));
         }
@@ -661,6 +755,28 @@ public:
         }
         return *this;
     }
+    //  The panel with the name of a wild Pokemon.
+    LightScreen& wild_panel(bool caught){
+        box(0.790, 0.060, 0.205, 0.095, Color(50, 175, 150));
+        return caught
+            ? box(0.792, 0.066, 0.023, 0.054, Color(40, 110, 220)).box(0.797, 0.080, 0.013, 0.027, Color(250, 250, 250))
+            : *this;
+    }
+    //  A Poke Mart: the card with the money, and its list or how many to buy.
+    LightScreen& money(){
+        return box(0, 0.955, 1, 0.045, Color(252, 252, 252)).box(0, 0.010, 0.255, 0.210, Color(254, 252, 225))
+            .box(0.022, 0.040, 0.030, 0.055, Color(27, 66, 145));
+    }
+    LightScreen& shop(size_t cursor, const Color& color){
+        money();
+        for (size_t c = 0; c < 9; c++){
+            box(0.578, 0.039 + 0.1033 * (double)c, 0.390, 0.072, c == cursor ? color : Color(249, 250, 249));
+        }
+        return *this;
+    }
+    LightScreen& amount(){
+        return money().box(0, 0.350, 1, 0.290, Color(205, 222, 250));
+    }
     //  The way back to the menu, in the corner.
     LightScreen& ball(){
         return box(0, 0.913, 0.078, 0.063, Color(55, 102, 228)).box(0.012, 0.936, 0.011, 0.018, Color(205, 230, 255));
@@ -679,6 +795,53 @@ public:
     }
     LightScreen& bonus(){
         return box(0.255, 0.300, 0.490, 0.400, Color(60, 215, 180)).box(0.290, 0.400, 0.420, 0.250, Color(150, 235, 210));
+    }
+    //  The partner above the icons of the menu of X, with the cursor left of it.
+    LightScreen& above_the_icons(double arrow){
+        return box(0.440, 0.280, 0.120, 0.180, Color(252, 220, 60)).box(arrow, 0.380, 0.018, 0.040, Color(240, 240, 240));
+    }
+    //  The partner up close, with what it can do on the right: Partner Play and
+    //  Secret Techniques, or the five techniques.
+    LightScreen& up_close(size_t cursor, size_t rows, double arrow){
+        struct Icon{
+            double y;
+            Color color;
+        };
+        const std::vector<Icon> icons = rows == 2
+            ? std::vector<Icon>{{0.2856, Color(30, 108, 242)}, {0.6140, Color(246, 110, 140)}}
+            : std::vector<Icon>{
+                {0.1105, Color(143, 186, 158)}, {0.293, Color(124, 210, 230)}, {0.475, Color(210, 240, 198)},
+                {0.660, Color(210, 240, 198)}, {0.835, Color(238, 214, 120)},
+            };
+        box(0.330, 0.150, 0.300, 0.700, Color(250, 205, 70)).box(0, 0.955, 1, 0.045, Color(252, 252, 252));
+        for (const Icon& icon : icons){
+            box(0.905, icon.y - 0.040, 0.065, 0.080, icon.color);
+        }
+        if (rows == 2){
+            box(0.955, 0.035, 0.026, 0.045, Color(238, 240, 236));
+        }
+        const double y = rows == 2 && cursor == 1 ? 0.651 : icons[cursor].y;
+        return box(arrow, y - 0.020, 0.014, 0.040, Color(225, 225, 222));
+    }
+    LightScreen& map(StoryMapSquare square, bool can_fly){
+        box(0, 0, 1, 1, Color(0, 158, 222)).box(0.020, 0.030, 0.600, 0.900, Color(44, 154, 234))
+            .box(0.080, 0.100, 0.460, 0.800, Color(46, 164, 76)).box(0.220, 0.400, 0.110, 0.260, Color(66, 172, 246))
+            .box(0, 0.955, 1, 0.045, Color(252, 252, 252));
+        const double x = 0.0141 + 0.03125 * square.column;
+        const double y = 0.05556 * square.row;
+        for (double side : {-1., 1.}){
+            for (double end : {-1., 1.}){
+                box(x + side * 0.0155 - 0.0045, y + end * 0.0270 - 0.0110, 0.009, 0.022, Color(230, 130, 35));
+            }
+        }
+        return can_fly ? box(0.818, 0.962, 0.016, 0.026, Color(220, 105, 135)) : *this;
+    }
+    LightScreen& flight(size_t cursor){
+        box(0, 0.305, 1, 0.380, Color(192, 225, 240));
+        for (size_t c = 0; c < 2; c++){
+            box(0.225, c == 0 ? 0.507 : 0.590, 0.550, 0.054, c == cursor ? Color(252, 242, 122) : Color(250, 253, 250));
+        }
+        return *this;
     }
     LightScreen& partner(){
         return box(0.900, 0.820, 0.090, 0.130, Color(240, 245, 240)).box(0.928, 0.860, 0.026, 0.055, Color(235, 85, 120));
@@ -716,16 +879,48 @@ UnitTestResult check_light_floor(CancellableScope&){
         {"the first catch", LightScreen(110, 110).first_catch().read(), StoryShows::CATCH_MENU, false},
         {"a ball in the hand", LightScreen(110, 110).ball().read(), StoryShows::BALL, false},
         {"a ball in the hand, on light ground", LightScreen(206, 206).ball().read(), StoryShows::BALL, false},
+        {"how many to buy", LightScreen(160, 110).amount().read(), StoryShows::AMOUNT, false},
+        {"a page with the money on it", LightScreen(160, 110).money().read(), StoryShows::PAGE, false},
+        {"a light page with the money on it", LightScreen(180, 180).money().read(), StoryShows::PAGE, false},
         {"the partner at play", LightScreen(206, 206).partner().read(), StoryShows::PAGE, false},
         {"a question with the cursor on No", LightScreen(206, 206).talk().answers()
             .box(0.845, 0.625, 0.100, 0.060, Color(253, 253, 250)).box(0.845, 0.710, 0.100, 0.060, Color(255, 245, 130))
             .read(), StoryShows::CHOICE, false},
     };
-    for (size_t row = 0; row < 3; row++){
+    for (size_t rows : {2, 3, 6}){
+        for (size_t cursor = 0; cursor < rows; cursor++){
+            for (double floor : {110, 206}){
+                const StoryScreen screen = LightScreen(floor, floor).talk().answers(rows, cursor).read();
+                if (screen.shows != StoryShows::CHOICE || screen.answers_below != rows - 1 - cursor){
+                    return std::format("answer {} of {} on ground {}: {}", cursor + 1, rows, floor, name_of(screen.shows));
+                }
+            }
+        }
+    }
+    for (size_t row = 0; row < 10; row++){
         for (double arrow : {0.604, 0.614, 0.624, 0.634}){
             const StoryScreen screen = LightScreen(150, 110).floors(row, arrow).read();
             if (screen.shows != StoryShows::LESSON || screen.cursor != row){
                 return std::format("the floors of a lift, row {}, arrow at {}: {}", row, arrow, name_of(screen.shows));
+            }
+        }
+    }
+    for (size_t row = 0; row < 10; row++){
+        for (const Color& color : {Color(232, 63, 82), Color(70, 200, 120), Color(243, 141, 8)}){
+            //  After its last row: while it fades in, no row has a color.
+            const StoryScreen screen = LightScreen(160, 110).shop(row, color).read();
+            if (screen.shows != StoryShows::SHOP || screen.cursor != (row < 9 ? std::optional<size_t>(row) : std::nullopt)){
+                return std::format("the list of a Poke Mart, row {}: {}", row, name_of(screen.shows));
+            }
+        }
+    }
+    for (double floor : {110, 206}){
+        if (LightScreen(floor, floor).first_catch().read().caught_before.has_value()){
+            return "a wild Pokemon without its panel is known";
+        }
+        for (bool caught : {false, true}){
+            if (LightScreen(floor, floor).first_catch().wild_panel(caught).read().caught_before != caught){
+                return std::format("a wild Pokemon, caught before: {}", caught);
             }
         }
     }
@@ -784,6 +979,45 @@ UnitTestResult check_light_floor(CancellableScope&){
     return true;
 }
 
+//  The pages between the menu of X and a flight.
+UnitTestResult check_flight_pages(CancellableScope&){
+    for (double floor : {60, 110, 150}){
+        for (double arrow : {0.404, 0.414, 0.424}){
+            const StoryScreen screen = LightScreen(floor, floor).menu(5).above_the_icons(arrow).read();
+            if (screen.shows != StoryShows::MAIN_MENU || screen.cursor != StoryScreen::THE_PARTNER){
+                return std::format("the partner in the menu, arrow at {}, on a floor of {}: {}", arrow, floor, name_of(screen.shows));
+            }
+        }
+        for (size_t rows : {2, 5}){
+            for (size_t row = 0; row < rows; row++){
+                const StoryScreen screen = LightScreen(floor, floor).up_close(row, rows, 0.867).read();
+                if (screen.shows != StoryShows::PARTNER || screen.cursor != row || screen.rows != rows){
+                    return std::format("the partner, icon {} of {}, on a floor of {}: {}", row, rows, floor, name_of(screen.shows));
+                }
+            }
+        }
+        for (size_t answer = 0; answer < 2; answer++){
+            const StoryScreen screen = LightScreen(floor, floor).flight(answer).read();
+            if (screen.shows != StoryShows::FLIGHT || screen.cursor != answer){
+                return std::format("the flight, answer {}, on a floor of {}: {}", answer, floor, name_of(screen.shows));
+            }
+        }
+    }
+    for (int column = 1; column <= 17; column++){
+        for (int row = 1; row <= 16; row++){
+            const StoryMapSquare square{.column = column, .row = row};
+            const bool can_fly = column % 2 == 0;
+            const StoryScreen screen = LightScreen(110, 110).map(square, can_fly).read();
+            if (screen.shows != StoryShows::MAP || screen.square != square || screen.can_fly != can_fly){
+                return std::format("the map, square {}, {}: {}, square {}, {}", column, row, name_of(screen.shows),
+                    screen.square ? screen.square->column : -1, screen.square ? screen.square->row : -1
+                );
+            }
+        }
+    }
+    return true;
+}
+
 //  After a lost battle the training comes first, and then the battle again.
 UnitTestResult check_lost(CancellableScope& scope){
     const SegmentData& gym = *std::find_if(
@@ -811,7 +1045,7 @@ UnitTestResult check_lost(CancellableScope& scope){
         }
     }
     for (const auto& [failed, next] : {
-        std::pair<const char*, const char*>{"06.02", "06.01"}, {"06.01", "06.01"}, {"03.02", "03.02"}, {"00.01", "00.01"},
+        std::pair<const char*, const char*>{"06.02", "06.01"}, {"06.01", "06.01"}, {"10.02", "10.01"}, {"11.03", "11.02"}, {"12.03", "12.02"}, {"12.05", "12.04"}, {"03.02", "03.02"}, {"00.01", "00.01"},
     }){
         if (checkpoint_after_load(failed, true) != next || checkpoint_after_load(failed, false) != failed){
             return std::format("after {}: {}", failed, checkpoint_after_load(failed, true));
@@ -873,11 +1107,100 @@ UnitTestResult check_kinds(CancellableScope& scope){
             return std::format("{}: {} kinds of {} catches, not {}", c.name, game.kinds(), game.caught(), c.kinds);
         }
     }
+    //  The program was started anew, and does not know what was caught before. The
+    //  game does: it has a mark for it.
+    StoryPlayer fresh(game);
+    const size_t kinds_before = game.kinds();
+    const size_t caught_before = game.caught();
+    if (const StoryResult failure = fresh.catch_kinds(route_of(AutoStoryData::Route6_Grass), 5)){
+        return std::format("a new start: {}: {}", failure->code, failure->detail);
+    }
+    if (game.caught() - caught_before != game.kinds() - kinds_before){
+        return std::format("a new start: {} catches for {} new kinds", game.caught() - caught_before, game.kinds() - kinds_before);
+    }
     //  What was caught after the last save is gone.
+    const size_t caught = game.caught();
+    game.forget_kinds();
     player.loaded();
     player.catch_kinds(route_of(AutoStoryData::Route6_Grass), 3);
-    if (game.caught() != 6){
-        return std::format("after going back to the save: {} catches, not 6", game.caught());
+    if (game.caught() != caught + 2){
+        return std::format("after going back to the save: {} catches, not 2", game.caught() - caught);
+    }
+    return true;
+}
+
+//  As many balls as there is money for, and on without them where nobody sells any.
+UnitTestResult check_shop(CancellableScope& scope){
+    using Bought = std::map<size_t, int>;
+    struct Case{
+        const char* name;
+        int money;
+        bool no_shop;
+        size_t row;
+        Bought bought;
+    };
+    for (const Case& c : {
+        Case{"Great Balls", 30000, false, 1, Bought{{1, 51}}},
+        Case{"Poke Balls", 30000, false, 0, Bought{{0, 51}}},
+        Case{"too little money for all", 5000, false, 1, Bought{{1, 16}}},
+        Case{"too little money for one", 200, false, 1, Bought{}},
+        Case{"nobody sells anything", 30000, true, 1, Bought{}},
+    }){
+        MadeUpLetsGo::Settings settings;
+        settings.money = c.money;
+        settings.no_shop = c.no_shop;
+        MadeUpLetsGo game(scope, settings);
+        game.start_at_step("14.01", StepType::SHOP);
+        StoryPlayer player(game);
+        if (const StoryResult failure = player.shop(0, c.row, 5)){
+            return std::format("{}: {}: {}", c.name, failure->code, failure->detail);
+        }
+        if (game.bought() != c.bought){
+            return std::format("{}: bought {} things, the first {} times", c.name, game.bought().size(),
+                game.bought().empty() ? 0 : game.bought().begin()->second
+            );
+        }
+        if (game.look().screen.shows != StoryShows::OTHER){
+            return std::format("{}: the clerk still talks", c.name);
+        }
+    }
+    return true;
+}
+
+//  Without a Pokemon of the level that the gym of Sabrina asks for, the man at its
+//  entrance stays in the way, and the training comes first.
+UnitTestResult check_too_weak(CancellableScope& scope){
+    for (size_t too_weak : {1, 0}){
+        MadeUpLetsGo::Settings settings;
+        settings.picture_ms = 150;
+        settings.too_weak = too_weak;
+        MadeUpLetsGo game(scope, settings);
+        StoryPlayer player(game);
+        LgpeStoryHooks hooks;
+        hooks.player = &player;
+        std::vector<Pokemon::StoryCheckpoint> story = load_lgpe_story(hooks);
+        const auto gym = std::find_if(story.begin(), story.end(), [](const auto& c){ return c.id == "14.03"; });
+        game.start_at_step(gym->id, StepType::SCENE);
+        Pokemon::RunState state;
+        std::optional<Pokemon::StoryFailure> failure;
+        //  He asks, and then the first platform.
+        for (size_t step : {1, 2}){
+            if (!failure){
+                failure = gym->steps[step].run(game, state);
+            }
+        }
+        if (too_weak > 0 ? !failure || failure->code != "too_weak" : failure.has_value()){
+            return std::format("too weak {} times: {}", too_weak, failure ? failure->code : "it went on");
+        }
+        if (checkpoint_after_load(gym->id, player.needs_training()) != (too_weak > 0 ? "14.02" : "14.03")){
+            return std::format("too weak {} times: goes on at {}", too_weak, checkpoint_after_load(gym->id, player.needs_training()));
+        }
+        if (too_weak > 0){
+            game.start_at_step("14.02", StepType::TRAIN);
+            if (player.train(route_of(AutoStoryData::Route17_Grass), 1) || player.needs_training()){
+                return "after the training it still wants to train";
+            }
+        }
     }
     return true;
 }
@@ -910,6 +1233,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("the plan", check_plan);
     database.add<Test>("names", check_names);
     database.add<Test>("texts on a light floor", check_light_floor);
+    database.add<Test>("the partner, the map and a flight", check_flight_pages);
     for (const Part& part : PARTS){
         database.add<Test>(
             std::string("made-up game: ") + part.name,
@@ -918,11 +1242,14 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     }
     database.add<Test>("made-up game: a nurse to one side", check_nurse);
     database.add<Test>("made-up game: a lift", check_lift);
+    database.add<Test>("made-up game: a flight", check_fly);
     database.add<Test>("made-up game: the teacher", check_lesson);
     database.add<Test>("made-up game: a user with a save", check_has_save);
     database.add<Test>("made-up game: a player that does not move", check_frozen);
     database.add<Test>("made-up game: a lost battle", check_lost);
     database.add<Test>("made-up game: too few kinds", check_kinds);
+    database.add<Test>("made-up game: a Poke Mart", check_shop);
+    database.add<Test>("made-up game: too weak for a gym", check_too_weak);
 }
 
 

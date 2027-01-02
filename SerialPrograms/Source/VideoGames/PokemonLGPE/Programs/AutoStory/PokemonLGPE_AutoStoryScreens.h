@@ -53,6 +53,16 @@ enum class StoryShows{
     SAVE_PAGE,
     //  The options of the game.
     OPTIONS,
+    //  The partner up close, with icons on the right: to play with it and its
+    //  secret techniques, or the five of those.
+    PARTNER,
+    //  The map of Kanto, to choose where to fly to.
+    MAP,
+    //  "Go to Lavender Town using the Secret Technique Sky Dash?"
+    FLIGHT,
+    //  What a Poke Mart sells, and how many of one thing to buy.
+    SHOP,
+    AMOUNT,
     //  Another page with the bar of button hints at the bottom.
     PAGE,
     //  The keyboard of the console, for a name.
@@ -62,25 +72,48 @@ enum class StoryShows{
 };
 const char* name_of(StoryShows shows);
 
+//  A square of the map: its cursor goes from one to the next.
+struct StoryMapSquare{
+    int column = 0;
+    int row = 0;
+    bool operator==(const StoryMapSquare&) const = default;
+};
+
 struct StoryScreen{
     StoryShows shows = StoryShows::OTHER;
-    //  MOVES, CATCH_MENU, LESSON, SAVE_PAGE, OPTIONS, LANGUAGES: the row of the
-    //  cursor, from the top.
+    //  MOVES, CATCH_MENU, LESSON, SAVE_PAGE, OPTIONS, LANGUAGES, PARTNER, FLIGHT,
+    //  SHOP: the row of the cursor, from the top.
     //  TARGETS: the opponent from the left.
-    //  MAIN_MENU: the icon from the left. None: not seen.
+    //  MAIN_MENU: the icon from the left, or THE_PARTNER: the one above them.
+    //  None: not seen.
     std::optional<size_t> cursor;
-    //  MOVES: how many there are. LEARN: with the new one, 5.
+    static constexpr size_t THE_PARTNER = 5;
+    //  MOVES: how many there are. LEARN: with the new one, 5. PARTNER: 2, or 5
+    //  for the secret techniques.
     size_t rows = 0;
     //  MOVES, LEARN: the row of a move of the type Fighting. None: there is none.
     std::optional<size_t> fighting;
     //  The same for the type Electric. MOVES: the last one of them.
     std::optional<size_t> electric;
+    //  The same for the types Flying and Psychic: what works on the Pokemon of
+    //  Erika, and the partner learns in Celadon City.
+    std::optional<size_t> against_grass;
+    //  CHOICE: how many answers there are below the one of the cursor. None: not
+    //  seen.
+    std::optional<size_t> answers_below;
     //  BATTLE_MENU: that of the second Pokemon, two against two. It has BACK.
     bool second = false;
     //  TEXT, CHOICE: it is in the bar of a battle, or below the cards of the
     //  party that get experience.
     bool battle = false;
     bool experience = false;
+    //  MAP: where the cursor is. None: not seen.
+    std::optional<StoryMapSquare> square;
+    //  MAP: the partner can fly to the town below the cursor.
+    bool can_fly = false;
+    //  CATCH_MENU: one of this kind was caught before. None: the panel with the
+    //  name of the wild Pokemon does not show yet.
+    std::optional<bool> caught_before;
 };
 
 StoryScreen read_story_screen(const ImageViewRGB32& frame);

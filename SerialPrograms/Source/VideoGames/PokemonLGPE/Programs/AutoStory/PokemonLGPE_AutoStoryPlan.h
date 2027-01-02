@@ -13,11 +13,14 @@
 
 #include <stddef.h>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
 #include "PokemonLGPE_AutoStoryPlay.h"
 #include "PokemonLGPE_AutoStoryRoute.h"
+#include "PokemonLGPE_AutoStoryScreens.h"
 #include "PokemonLGPE_AutoStoryScript.h"
 
 namespace PokemonAutomation{
@@ -40,6 +43,11 @@ struct LgpeStoryHooks{
 
 //  All checkpoints in order.
 std::vector<Pokemon::StoryCheckpoint> load_lgpe_story(const LgpeStoryHooks& hooks);
+
+//  Where the cursor of the map has to be for StepType::FLY. None: not known here.
+std::optional<StoryMapSquare> square_of_town(std::string_view town);
+//  Its row in the list of a Poke Mart.
+std::optional<size_t> row_of_ball(std::string_view ball);
 
 //  The checkpoint makes a new game, so there is no save before it.
 bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);

@@ -44,6 +44,8 @@ struct WalkSource{
     std::vector<Slide> slides = {};
 };
 extern const std::vector<WalkSource> WALK_SOURCES;
+//  Those over the sea, where the ground has waves that move.
+extern const std::vector<std::string> WALKS_ON_WATER;
 
 
 struct Step{
@@ -59,9 +61,10 @@ struct Step{
     std::string end = "STAND";
     int degrees = -1;
     //  CATCH: the names. WALK and SCENE: "fighting" where a move of that type is
-    //  the best start of a battle.
+    //  the best start of a battle. FLY: the town.
     std::string text = "";
-    //  CATCH and TRAIN. LIFT: the row of the floor, from 0.
+    //  CATCH and TRAIN. LIFT: the row of the floor, from 0; with the text "end"
+    //  counted from the last one.
     int count = 0;
 };
 struct Segment{

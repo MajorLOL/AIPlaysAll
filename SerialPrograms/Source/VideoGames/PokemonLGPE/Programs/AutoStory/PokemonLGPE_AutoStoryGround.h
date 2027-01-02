@@ -180,6 +180,34 @@ public:
 
     float cell(size_t i) const{ return m_cells[i]; }
 
+    //  For the sea. Its waves and sparks are one or two cells wide and move, and
+    //  what is wider stays where it is: each cell with the 24 around it.
+    GroundView without_waves() const{
+        constexpr size_t AROUND = 2;
+        const std::array<bool, CELLS>& seen = cells_seen();
+        GroundView ret;
+        ret.m_contrast = m_contrast;
+        for (size_t r = 0; r < HEIGHT; r++){
+            for (size_t c = 0; c < WIDTH; c++){
+                if (!seen[r * WIDTH + c]){
+                    continue;
+                }
+                float sum = 0;
+                float count = 0;
+                for (size_t y = r - std::min(r, AROUND); y <= std::min(r + AROUND, HEIGHT - 1); y++){
+                    for (size_t x = c - std::min(c, AROUND); x <= std::min(c + AROUND, WIDTH - 1); x++){
+                        if (seen[y * WIDTH + x]){
+                            sum += m_cells[y * WIDTH + x];
+                            count += 1;
+                        }
+                    }
+                }
+                ret.m_cells[r * WIDTH + c] = sum / count;
+            }
+        }
+        return ret;
+    }
+
     //  The view of a place of which there is no picture, from those of places
     //  near it. "from": where each is, seen from this place.
     static GroundView put_together(std::vector<std::pair<GroundPoint, const GroundView*>> from){
