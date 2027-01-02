@@ -250,19 +250,27 @@ enum class Climb{
     OFF,        //  Not on the path any more.
 };
 
-//  From somewhere on the path up to the higher ground, and there to Klawf. `tries`: how many climbs there
-//  were before.
+//  The higher ground is the top of the wall. South and west of it is the valley.
+bool is_on_higher_ground(const MapPlace& place){
+    const MapPlace north_west = paldea_place(3376, 3495);
+    const MapPlace south_east = paldea_place(3404, 3548);
+    return place.x > north_west.x && place.x < south_east.x && place.y < north_west.y && place.y > south_east.y;
+}
+
+//  From somewhere on the path up to the higher ground, and there to Klawf.
 Climb climb_once(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    MapPlace& here, size_t tries
+    MapPlace& here
 ){
-    //  Where Klawf can be from there. The first one is Pokemon Automation's.
-    const double TO_KLAWF[] = {2.325, 1.57, 3.14, 0.785};
+    //  Where the minimap of a Switch shows the Titan first, and then around it.
+    const std::vector<MapPlace> TO_KLAWF{
+        paldea_place(3389, 3527), paldea_place(3383, 3535), paldea_place(3395, 3538), paldea_place(3382, 3522),
+        paldea_place(3389, 3527), paldea_place(3389, 3543),
+    };
     const size_t MAX_NOT_SEEN = 3;
 
     NarrowPath path(path_up_to_klawf());
-    bool on_path = false;
-    bool on_top = false;
+    bool on_top = is_on_higher_ground(here);
     bool off = false;
     size_t looked = 0;
     size_t not_seen = 0;
@@ -276,16 +284,18 @@ Climb climb_once(
                 const std::optional<MapPlace> place = locate_player_closely(info, stream, context, {here, 90});
                 not_seen = place ? 0 : not_seen + 1;
                 here = place.value_or(here);
-                //  The valley is wide: from the wall, the path starts 15 meters away.
-                on_path |= here.x > paldea_place(3395, 0).x;
-                const bool lost = on_path ? path.away_from(here) > FALLEN : !is_near_path(here);
+                const bool lost = !is_near_path(here) && !is_on_higher_ground(here);
                 if (not_seen > MAX_NOT_SEEN || path.gave_up() || lost){
                     stream.log("The player is not on the path to Klawf, or does not get ahead on it.", COLOR_ORANGE);
                     off = true;
                     return;
                 }
-                const std::optional<NarrowPath::Step> step = path.next(here);
-                on_top |= !step;
+                if (on_top && !is_on_higher_ground(here)){
+                    path.restart();
+                    on_top = false;
+                }
+                const std::optional<NarrowPath::Step> step = on_top ? std::nullopt : path.next(here);
+                on_top = !step;
                 if (!on_top){
                     turn_to(info, stream, context, step->direction);
                     ride_to(stream, context, {0, +1}, step->duration);
@@ -293,17 +303,17 @@ Climb climb_once(
                     here = step->expected;
                     continue;
                 }
-                if (looked >= std::size(TO_KLAWF)){
+                if (looked >= TO_KLAWF.size()){
                     off = true;
                     return;
                 }
                 stream.log("On the higher ground. Walking to Klawf.", COLOR_BLUE);
-                turn_to(info, stream, context, TO_KLAWF[(tries + looked) % std::size(TO_KLAWF)]);
-                ride_to(stream, context, {0, +1}, Milliseconds(25000));
-                context.wait_for_all_requests();
-                path.restart();
+                const MapPlace& klawf = TO_KLAWF[looked];
                 looked++;
-                on_top = false;
+                turn_to(info, stream, context, direction_to(here, klawf));
+                ride_to(stream, context, {0, +1}, time_to(here, klawf) + Milliseconds(500));
+                context.wait_for_all_requests();
+                here = klawf;
             }
         },
         nullptr,
@@ -335,13 +345,14 @@ void climb_to_klawf(const ProgramInfo& info, VideoStream& stream, ProControllerC
         if (titan){
             return;
         }
-        if (!is_near_path(here)){
+        const bool on_top = is_on_higher_ground(here);
+        if (!is_near_path(here) && !on_top){
             //  Behind the cliffs around it. From the last save there is a way.
             break;
         }
 
         const NarrowPath path(path_up_to_klawf());
-        if (path.away_from(here) > FALLEN || paldea_distance(here, foot_of_the_wall()) < FALLEN){
+        if (!on_top && (path.away_from(here) > FALLEN || paldea_distance(here, foot_of_the_wall()) < FALLEN)){
             stream.log("To the foot of the wall with Klawf.", COLOR_BLUE);
             if (ride_by_map(
                 info, stream, context,
@@ -371,7 +382,7 @@ void climb_to_klawf(const ProgramInfo& info, VideoStream& stream, ProControllerC
         }
 
         stream.log("Up the path to Klawf.", COLOR_BLUE);
-        if (climb_once(info, stream, context, here, climbs) == Climb::TITAN){
+        if (climb_once(info, stream, context, here) == Climb::TITAN){
             return;
         }
     }
@@ -624,6 +635,12 @@ public:
             if (!again.gave_up()){
                 return "It goes up again endlessly.";
             }
+        }
+        if (
+            !is_on_higher_ground(path_up_to_klawf().back()) ||
+            is_on_higher_ground(paldea_place(3385, 3557)) || is_on_higher_ground(paldea_place(3373, 3549))
+        ){
+            return "It does not know where the higher ground is.";
         }
         //  At the wall, 4 seconds to the north of its foot.
         if (!is_near_path(paldea_place(3373, 3549))){

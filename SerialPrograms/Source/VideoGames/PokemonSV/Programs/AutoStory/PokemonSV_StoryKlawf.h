@@ -5,13 +5,13 @@
  *  Klawf, the Stony Cliff Titan. It hangs on a wall in the east of South Province (Area Three), and runs
  *  up to higher ground when the player comes near. A narrow path leads up there: a wall on the left, and
  *  on the right a slope that the player falls off. Pokemon Automation's way goes up there without a look
- *  at the map, in fixed directions for fixed times. On a Switch that failed in 5 of 5 tries: the player
- *  started a few meters next to the place for it, fell off or stood against the wall, and once a wild
- *  Pokemon began a battle right in front of Klawf.
+ *  at the map, in fixed directions for fixed times. On a Switch that failed in 7 of 7 tries: the player
+ *  started a few meters next to the place for it, fell off or stood against the wall, and once the battle
+ *  with a wild Pokemon was taken for the one with Klawf.
  *
  *  This looks at the map after every few meters, wins the wild battles, and goes on to Klawf.
  *
- *  Where the path is, is from the map and from pictures of these tries. The rest is tried in a made-up
+ *  Where the path and Klawf are, is from the map and from pictures of these tries. The rest is tried in a made-up
  *  game only.
  *
  */
@@ -57,7 +57,7 @@ public:
 
     //  The last step was not walked to its end, so it says nothing about what is in the way.
     void forget_step(){ m_stepped = false; }
-    //  The player walked somewhere else, from the end of the path.
+    //  The player fell down into the valley after the end of the path.
     void restart(){
         m_farthest = 0;
         m_stuck = 0;

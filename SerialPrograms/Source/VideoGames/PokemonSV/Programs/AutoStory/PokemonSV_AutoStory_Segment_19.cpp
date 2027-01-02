@@ -270,7 +270,7 @@ void checkpoint_41(
         context.wait_for_all_requests();
 
         if (attempt_number % 2 == 0){
-            //  AIPlaysAll: along the map. On a Switch the way with markers failed 5 of 5 times.
+            //  AIPlaysAll: along the map. On a Switch the way with markers failed 7 of 7 times.
             walk_to_klawf(env.program_info(), env.console, context);
         }else{
             bool titan = false;
