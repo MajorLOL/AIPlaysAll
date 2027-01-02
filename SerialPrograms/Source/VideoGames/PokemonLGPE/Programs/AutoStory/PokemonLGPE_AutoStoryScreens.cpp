@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <numeric>
 #include <vector>
 #include "Common/Cpp/Color.h"
@@ -27,22 +28,31 @@ struct Shade{
 };
 
 //  How much of a box passes the test, 0 to 1. It looks at a dot every four
-//  pixels of a picture 1920 wide.
+//  pixels of a picture 1920 wide. With "least" it stops as soon as the share
+//  can't be that much anymore, and says 0.
 template <typename Test>
-double share(const ImageViewRGB32& frame, const ImageFloatBox& box, Test test){
+double share(const ImageViewRGB32& frame, const ImageFloatBox& box, Test test, double least = 0){
     constexpr double STEP_X = 1 / 480.;
     constexpr double STEP_Y = 1 / 270.;
     const size_t columns = std::max<size_t>(1, (size_t)(box.width / STEP_X));
     const size_t rows = std::max<size_t>(1, (size_t)(box.height / STEP_Y));
+    //  Where the dots of a row are: the same for each row.
+    std::array<size_t, 481> dots;
+    for (size_t c = 0; c < std::min(columns, dots.size()); c++){
+        const double x = box.x + box.width * ((double)c + 0.5) / (double)columns;
+        dots[c] = std::min((size_t)(x * (double)frame.width()), frame.width() - 1);
+    }
     size_t passed = 0;
     for (size_t r = 0; r < rows; r++){
         const double y = box.y + box.height * ((double)r + 0.5) / (double)rows;
         const size_t py = std::min((size_t)(y * (double)frame.height()), frame.height() - 1);
-        for (size_t c = 0; c < columns; c++){
-            const double x = box.x + box.width * ((double)c + 0.5) / (double)columns;
-            const size_t px = std::min((size_t)(x * (double)frame.width()), frame.width() - 1);
-            const Color pixel(frame.pixel(px, py));
+        for (size_t c = 0; c < std::min(columns, dots.size()); c++){
+            const Color pixel(frame.pixel(dots[c], py));
             passed += test(Shade{pixel.red(), pixel.green(), pixel.blue()}) ? 1 : 0;
+        }
+        if ((double)(passed + (rows - r - 1) * columns) < least * (double)(rows * columns)){
+            //  Too few of them, whatever the rest is.
+            return 0;
         }
     }
     return (double)passed / (double)(rows * columns);
@@ -759,9 +769,9 @@ StoryScreen read_story_screen(const ImageViewRGB32& frame){
         return ret;
     }
     const ImageFloatBox all{0.01, 0.01, 0.98, 0.98};
-    if (share(frame, all, is_black) >= 0.985){
+    if (share(frame, all, is_black, 0.985) >= 0.985){
         ret.shows = StoryShows::BLACK;
-    }else if (share(frame, all, [](const Shade& p){ return p.least() >= 215; }) >= 0.95){
+    }else if (share(frame, all, [](const Shade& p){ return p.least() >= 215; }, 0.95) >= 0.95){
         ret.shows = StoryShows::WHITE;
     }else if (keyboard(frame) || white_keyboard(frame)){
         ret.shows = StoryShows::KEYBOARD;
@@ -880,14 +890,17 @@ GroundPicture make_ground_picture(const ImageViewRGB32& frame){
     if (!frame){
         return ret;
     }
+    std::array<size_t, GroundPicture::WIDTH * DOTS> columns;
+    for (size_t c = 0; c < columns.size(); c++){
+        columns[c] = c * frame.width() / columns.size();
+    }
     for (size_t r = 0; r < GroundPicture::HEIGHT; r++){
         for (size_t c = 0; c < GroundPicture::WIDTH; c++){
             int sum = 0;
             for (size_t i = 0; i < DOTS; i++){
                 const size_t y = (r * DOTS + i) * frame.height() / (GroundPicture::HEIGHT * DOTS);
                 for (size_t j = 0; j < DOTS; j++){
-                    const size_t x = (c * DOTS + j) * frame.width() / (GroundPicture::WIDTH * DOTS);
-                    const Color pixel(frame.pixel(x, y));
+                    const Color pixel(frame.pixel(columns[c * DOTS + j], y));
                     sum += pixel.red() * 77 + pixel.green() * 150 + pixel.blue() * 29;
                 }
             }

@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <utility>
@@ -47,7 +48,7 @@ void paint_words(ImageRGB32& image, double x, double y, double width, Color colo
 }
 
 Color gray(double value, double red = 0.9, double green = 1.05, double blue = 0.6){
-    auto part = [&](double k){ return (uint8_t)std::lround(std::clamp(value * k, 0., 255.)); };
+    auto part = [&](double k){ return (uint8_t)(std::clamp(value * k, 0., 255.) + 0.5); };
     return Color(part(red), part(green), part(blue));
 }
 
@@ -1252,9 +1253,15 @@ ImageRGB32 MadeUpLetsGo::draw() const{
         }();
         const bool there = m_steps[std::min(m_step, m_steps.size() - 1)]->walk != nullptr;
         const Ground* here = there ? &ground() : nullptr;
+        const bool indoors = inside();
+        double row = 0;
         for (size_t i = 0; i < PLACES.size(); i++){
             const GroundPoint p = m_at + PLACES[i];
-            const double cell = inside() ? 2 * std::sin(1.7 * p.x) * std::sin(1.1 * p.y + 0.6)
+            if (i % SCREEN_WIDTH == 0){
+                //  All of a row is as far from the player.
+                row = indoors ? 2 * std::sin(1.1 * p.y + 0.6) : 0;
+            }
+            const double cell = indoors ? row * std::sin(1.7 * p.x)
                 : here ? here->at(p.x, p.y) : 0;
             ret.pixel(i % SCREEN_WIDTH, i / SCREEN_WIDTH) = (uint32_t)gray(115 + 26 * cell);
         }
@@ -1262,9 +1269,23 @@ ImageRGB32 MadeUpLetsGo::draw() const{
         paint(ret, 0.475, 0.42, 0.05, 0.20, Color(170, 60, 50));
     }else{
         const bool battle = card->battle;
+        //  One wave stands still, and the other goes from side to side.
+        static const std::vector<double> STILL = []{
+            std::vector<double> waves;
+            for (size_t r = 0; r < SCREEN_HEIGHT; r++){
+                for (size_t c = 0; c < SCREEN_WIDTH; c++){
+                    waves.push_back(std::sin((double)r / 11 + (double)c / 41));
+                }
+            }
+            return waves;
+        }();
+        std::array<double, SCREEN_WIDTH> moving;
+        for (size_t c = 0; c < SCREEN_WIDTH; c++){
+            moving[c] = std::sin((double)c / 23 + m_ms / 900);
+        }
         for (size_t r = 0; r < SCREEN_HEIGHT; r++){
             for (size_t c = 0; c < SCREEN_WIDTH; c++){
-                const double wave = std::sin((double)c / 23 + m_ms / 900) + std::sin((double)r / 11 + (double)c / 41);
+                const double wave = moving[c] + STILL[r * SCREEN_WIDTH + c];
                 ret.pixel(c, r) = (uint32_t)(battle ? gray(110 + 18 * wave) : gray(100 + 14 * wave, 0.3, 0.9, 1.0));
             }
         }
