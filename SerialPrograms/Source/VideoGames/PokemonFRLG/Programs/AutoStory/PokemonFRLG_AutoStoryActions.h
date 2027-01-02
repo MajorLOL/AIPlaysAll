@@ -168,6 +168,9 @@ bool story_take_item(StoryRuntime& rt, int party_slot, const std::string& label)
 //  evolve by a level into one the POKeDEX table still wants, the one with
 //  the fewest levels to go first.
 std::vector<AutoStoryBoxes::LevelTarget> story_level_targets(StoryRuntime& rt);
+//  The same with the ones that are left to the rounds of the Elite Four for
+//  experience (story_exp_targets()).
+std::vector<AutoStoryBoxes::LevelTarget> story_all_level_targets(StoryRuntime& rt);
 //  What a trip of StepType::LEVEL_OUT to LEVEL_IN is for (the step's p1).
 enum class LevelMode : int{
     LEVEL = 0,          //  Trained at Victory Road until its level (build 43).
@@ -407,6 +410,7 @@ bool story_boxes(StoryRuntime& rt, const std::string& label);
 //  evolved with a stone: the species the table does not have, whose earlier
 //  form lies in a box (StoryRuntime::boxes), without the stones known to be
 //  missing (StoryRuntime::stones_out).
+std::vector<AutoStoryBoxes::TableRow> story_evolve_table(const StoryCollectionTable& collection);
 std::vector<AutoStoryBoxes::TableRow> story_evolve_table(StoryRuntime& rt);
 std::vector<AutoStoryBoxes::StoneTarget> story_stone_targets(StoryRuntime& rt);
 //  A look in the bag for each stone they take that is not sold (MOON STONE,

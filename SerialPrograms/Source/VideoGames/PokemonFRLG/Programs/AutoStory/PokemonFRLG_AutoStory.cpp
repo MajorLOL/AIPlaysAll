@@ -1763,6 +1763,9 @@ void AutoStory::run_segment(
             return battles;
         };
 
+        if (story_opens_menu(step.type)){
+            story_battle_before_menu(rt, label);
+        }
         switch (step.type){
         case StepType::WALK:
             rt.walking_leg = step.leg;
@@ -3072,9 +3075,13 @@ void AutoStory::run_segment(
             story_roam(rt, script, step);
             break;
         case StepType::SKIP_IF_DEX:{
-            std::set<std::string> owned = story_species_list(step.text);
-            if (rt.short_team){
-                owned.erase("electrode");       //  VOLTORB is not trained to 30.
+            std::set<std::string> owned = story_dex_step_species(step, rt.legendary_left, rt.short_team);
+            //  The team evolved on the way: in the table as well, as a start
+            //  behind this step has it (story_caught_before()).
+            if (rt.collection != nullptr){
+                for (const std::string& slug : owned){
+                    rt.collection->at_least(slug, 1);
+                }
             }
             owned.insert(rt.caught.begin(), rt.caught.end());
             int count = (int)owned.size();
@@ -3536,6 +3543,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     );
                 }
             }
+            //  The way out of the Berry Forest and of Cerulean Cave.
+            if (words.size() == 4 && segment != (size_t)-1 && step >= 1){
+                const int moved = story_step_from_rope_data(words[3], script.segments[segment].id, step);
+                if (moved != step){
+                    env.log(
+                        "The program's last save, " + std::string(script.segments[segment].id) + " step " +
+                        std::to_string(step) + ", is step " + std::to_string(moved) + " in the story data of this build.",
+                        COLOR_ORANGE
+                    );
+                    step = moved;
+                }
+            }
             //  A start in the settings that is the place in the file is that
             //  save's: it is carried over with it, and nothing is asked.
             if (segment_in_file != (size_t)-1 && words[0] == starter_name(starter) &&
@@ -3752,6 +3771,56 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             start_segment = back;
             start_step = 0;
             story_played = false;
+        }
+    }
+    //  Nothing of that kind, but a Pokemon in the PC's boxes still evolves by a
+    //  level into a species the table does not have (an earlier run was stopped
+    //  behind the segments that train them): on from the segment that reads the
+    //  boxes. (Not from the trainings themselves: the list is the one of an
+    //  earlier run, and its box numbers count from the box the PC was on. Once
+    //  another box was looked at by hand, not one cell of it is right.)
+    if (story_played && start_is_save && !new_game){
+        //  The table as the last save has it, with this story's fossil.
+        COLLECTION.set_game(GAME_VERSION == GameVersion::LEAFGREEN ? 1 : 0, (int)starter, (int)fossil);
+        COLLECTION.restore(table_at_start);
+        const size_t boxes_segment = story_boxes_segment(script);
+        size_t train_first = (size_t)-1;
+        size_t train_last = (size_t)-1;
+        AutoStoryBoxes::BoxCensus census;
+        //  (A team of six has no place for one of them: no_sixth_place().)
+        const bool trains = story_last_level_block(script, train_first, train_last) && boxes_segment < train_first &&
+            team_for(starter).size() < 6;
+        const bool list = trains && read_boxes_file(census);
+        if (trains && !list && !census.pokemon.empty()){
+            //  The last reading did not come round to the box it began with
+            //  ("closed 0"): what there is to train is not known.
+            env.log(
+                "The game was saved at the end of the story's last segment, but the last list of the PC's boxes may "
+                "have a box twice or miss one. Starting with the segment that reads the boxes again, " +
+                std::string(script.segments[boxes_segment].id) + " (it starts with FLY, from where the game was "
+                "saved): what evolves by a level is trained after it.",
+                COLOR_BLUE
+            );
+            start_segment = boxes_segment;
+            start_step = 0;
+            story_played = false;
+        }
+        if (list){
+            const std::vector<AutoStoryBoxes::LevelTarget> targets =
+                AutoStoryBoxes::level_targets(AutoStoryBoxes::evolve_plan(story_evolve_table(COLLECTION), census));
+            if (!targets.empty()){
+                env.log(
+                    "The game was saved at the end of the story's last segment, but " + std::to_string(targets.size()) +
+                    " of the PC's boxes can still evolve by a level into a species the POKeDEX table does not have: " +
+                    AutoStoryBoxes::level_targets_text(targets) + ". Starting with the segment that reads the boxes again, " +
+                    script.segments[boxes_segment].id + " (it starts with FLY, from where the game was saved), then the "
+                    "trainings from " + script.segments[train_first].id + " on.",
+                    COLOR_BLUE
+                );
+                start_segment = boxes_segment;
+                start_step = 0;
+                story_played = false;
+            }
         }
     }
     if (story_played){
@@ -4102,8 +4171,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
     //  The rounds of the Elite Four for experience, when one was lost not long
-    //  ago. (A start at one of them plays it.)
-    if (!new_game && !exp_segment(script.segments[first].id)){
+    //  ago. (A start at one of them that was chosen by hand plays it. The
+    //  program's own save is at the start of one as well: behind the round that
+    //  was lost, and behind the last of the trainings.)
+    if (!new_game && (start_is_save || !exp_segment(script.segments[first].id))){
         std::string text;
         const int hours = read_text_file(round_file, text)
             ? story_round_lost_hours_left(text, starter_name(starter), seconds_now())
@@ -4112,8 +4183,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             rt.places.leave_out(story_exp_rounds_place());
             env.log(
                 "A round of the Elite Four for experience was lost in a run before this one: they are left out for " +
-                std::to_string(hours) + " hours more, as the same team would lose again. (To try one now: start at its "
-                "segment, or delete " + round_file + ".)",
+                std::to_string(hours) + " hours more, as the same team would lose again. (To try one now, delete " +
+                round_file + ".)",
                 COLOR_BLUE
             );
         }
@@ -4716,11 +4787,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t collect_first = (size_t)-1;
     size_t collect_last = (size_t)-1;
     std::set<std::string> collect_species;
-    //  The trainings at the end of a run that lost a round of the Elite Four
-    //  for experience (StoryRuntime::heavy_training).
+    //  The trainings at the end of the route (story_end_training(),
+    //  StoryRuntime::heavy_training).
     size_t heavy_first = (size_t)-1;
     size_t heavy_last = (size_t)-1;
     const bool heavy_block = story_last_level_block(script, heavy_first, heavy_last);
+    int end_passes = 0;
+    size_t end_registered = 0;
     //  The money trip of chapter 20 (the VS SEEKER, prize money, POKe
     //  BALLs): once in the order of the story, before the first town; and
     //  again from the end of a town's segment when a Safari Game was
@@ -4755,6 +4828,105 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
     int collect_rounds = 1;
+    //  A jump to another segment (the towns again, the money trip and back, the
+    //  trainings at the end). They all start with FLY, and the player stands
+    //  outdoors at a segment's end. The last save can be older: in front of the
+    //  nurse, with the walk out behind it, or in a segment that is not near this
+    //  one. Saved outdoors first then, so that a failure on the way goes back to
+    //  the start of this segment: FLY does not open at a nurse, and a round of
+    //  the towns or the segment that waits for the money would be lost.
+    auto jump_to = [&](size_t to){
+        const bool outdoors = resume_step == 0 && story_starts_outdoors(script, resume_segment);
+        const StorySegment& target = script.segments[to];
+        current_segment = to;
+        current_step = 0;
+        rt.resume_at = (size_t)-1;          //  (Of the segment that is through: taken already.)
+        if (!outdoors){
+            rt.trip_place.clear();
+            rt.segment_id = target.id;
+            rt.segment_steps = target.step_count;
+            rt.next_segment_id = to + 1 < script.segment_count ? script.segments[to + 1].id : "";
+            rt.has_dex = target.has_dex;
+            story_back_to_overworld(rt, std::string("before ") + target.id);
+            story_save_and_note(rt, 0, rt.has_dex);
+        }
+        resume_segment = to;
+        resume_step = 0;
+    };
+    //  The id of the segment the last save goes on with, for the log.
+    auto resume_id = [&]{
+        return std::string(resume_segment < script.segment_count ? script.segments[resume_segment].id : "the end of the story");
+    };
+    const size_t boxes_segment = story_boxes_segment(script);
+    //  The end of the route: is there a Pokemon in the PC's boxes that still
+    //  evolves by a level into a species the table does not have? Then on from
+    //  the first segment that trains one. (The run of 23 December 2026 lost a
+    //  round of the Elite Four for experience and ended with DRAGONAIR,
+    //  RHYHORN, SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
+    //  night to go; the one of 1 January 2027 was started again behind those
+    //  segments and never came by them.) Victory Road is slow for the ones with
+    //  a lot of experience to go, some 20000 points an hour, but nothing else
+    //  is left to do. False: the run ends.
+    bool boxes_again = false;
+    auto train_at_the_end = [&]{
+        if (!heavy_block || heavy_last >= collect_last || rt.collection == nullptr ||
+            no_sixth_place(rt, script, script.segments[heavy_first])
+        ){
+            return false;
+        }
+        const bool boxes_open = boxes_segment < heavy_first && !rt.places.place_out(story_boxes_place());
+        if (!boxes_list_known(env, rt, "The end of the route")){
+            //  Not read, or the reading did not come round to the box it began
+            //  with ("closed 0"): once more in a run.
+            if (boxes_again || !boxes_open){
+                return false;
+            }
+            env.log(
+                std::string("The route is through, and there is no good list of the PC's boxes: they are read again, on from ") +
+                script.segments[boxes_segment].id + ", to train what evolves by a level.",
+                COLOR_BLUE
+            );
+            jump_to(boxes_segment);
+            boxes_again = true;
+            return true;
+        }
+        const std::vector<AutoStoryBoxes::LevelTarget> left = story_all_level_targets(rt);
+        size_t registered, total, to_catch;
+        COLLECTION.counts_summary(registered, total, to_catch);
+        const bool rounds_out = rt.places.place_out(story_exp_rounds_place());
+        const StoryEndTraining next = story_end_training(
+            left.size(), !no_sixth_place(rt, script, script.segments[heavy_first]), rounds_out,
+            end_passes, rt.heavy_training, registered > end_registered
+        );
+        if (next == StoryEndTraining::NONE){
+            return false;
+        }
+        //  A list of an earlier run is read again first: see the start of a
+        //  story that was played.
+        const size_t train_from = rt.boxes_read || !boxes_open ? heavy_first : boxes_segment;
+        env.log(
+            "The route is through, and " + std::to_string(left.size()) + " of the PC's boxes can still evolve by a level "
+            "into a species the POKeDEX table does not have: " + AutoStoryBoxes::level_targets_text(left) + ". " +
+            (next == StoryEndTraining::ROUND
+                ? "They are trained now"
+                : std::string(rounds_out ? "The rounds of the Elite Four for experience are left out (one was lost): " :
+                    "The rounds of the Elite Four did not bring them: ") +
+                    "they are trained at Victory Road now, hours for the ones with the most to go") +
+            ", on from " + script.segments[train_from].id + ". The program can be stopped at any time: the game is "
+            "saved at every nurse.",
+            COLOR_BLUE
+        );
+        jump_to(train_from);
+        //  (Counted once the way there is open: a save that failed comes by
+        //  here again.)
+        end_registered = registered;
+        if (next == StoryEndTraining::ROUND){
+            end_passes++;
+        }else{
+            rt.heavy_training = true;
+        }
+        return true;
+    };
     //  What the table still wants at the places of the route where it is
     //  looked for: how many catches, and of which species.
     auto left_on_route = [&](std::string& names){
@@ -5219,18 +5391,19 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         script.segments[daycare_back_to].id + ".",
                         COLOR_BLUE
                     );
-                    current_segment = daycare_back_to;
+                    jump_to(daycare_back_to);
                     daycare_back_to = (size_t)-1;
                 }
             }else if (rt.daycare_waits && rt.daycare_trip_open){
-                daycare_trips++;
-                daycare_back_to = done_segment;
                 env.log(
                     std::string("The Day Care costs more than the money there is: the money trip (") +
                     script.segments[money_segment].id + ") now, then " + script.segments[done_segment].id + " again.",
                     COLOR_BLUE
                 );
-                current_segment = money_segment;
+                jump_to(money_segment);
+                //  (Counted once the way there is open, as the rounds below.)
+                daycare_trips++;
+                daycare_back_to = done_segment;
             }else if ((rt.short_of_money || rt.short_of_balls) && rt.money_trip_open &&
                 collect_first != (size_t)-1 && done_segment >= collect_first && done_segment <= collect_last
             ){
@@ -5244,7 +5417,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     script.segments[collect_first].id + ".",
                     COLOR_BLUE
                 );
-                current_segment = money_segment;
+                jump_to(money_segment);
                 //  The towns after it are a round of their own.
                 round_catches = rt.dex_catches;
                 round_visits = rt.dex_visits;
@@ -5254,18 +5427,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             ){
                 const std::set<std::string> still = COLLECTION.wanted(collect_species);
                 if (!still.empty()){
-                    collect_rounds++;
                     std::string names;
                     for (const std::string& slug : still){
                         names += (names.empty() ? "" : ", ") + slug;
                     }
                     env.log(
                         "Shiny only: " + std::to_string(still.size()) + " species of chapter 20's places still "
-                        "want shiny ones (" + names + "): round " + std::to_string(collect_rounds) + " from " +
+                        "want shiny ones (" + names + "): round " + std::to_string(collect_rounds + 1) + " from " +
                         script.segments[collect_first].id + ".",
                         COLOR_BLUE
                     );
-                    current_segment = collect_first;
+                    jump_to(collect_first);
+                    collect_rounds++;
                 }else{
                     env.log("Shiny only: every species of chapter 20's places has its shiny ones.", COLOR_BLUE);
                 }
@@ -5281,8 +5454,6 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     left, visited, caught > 0, start_round_used, collect_rounds,
                     rt.short_of_money || rt.short_of_balls
                 )){
-                    collect_rounds++;
-                    start_round_used = start_round_used || caught == 0;
                     env.log(
                         "The POKeDEX table still wants " + std::to_string(left) + (left == 1 ? " catch" : " catches") +
                         " at a place of the route (" + names + "), and " +
@@ -5290,10 +5461,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             ? "the round that ends here brought " + std::to_string(caught) + ": "
                             : "this run has not been to a place yet: ") +
                         "the towns again from " + script.segments[collect_first].id + " (round " +
-                        std::to_string(collect_rounds) + ").",
+                        std::to_string(collect_rounds + 1) + ").",
                         COLOR_BLUE
                     );
-                    current_segment = collect_first;
+                    jump_to(collect_first);
+                    collect_rounds++;
+                    start_round_used = start_round_used || caught == 0;
                     round_catches = rt.dex_catches;
                     round_visits = rt.dex_visits;
                 }else if (left > 0 && visited && caught == 0){
@@ -5304,38 +5477,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_BLUE
                     );
                 }
-                //  The run would end here. A round of the Elite Four for
-                //  experience was lost in it, so the ones with the most
-                //  experience to go were trained by nobody: the segments by
-                //  level leave them to the rounds, and those are left out. (The
-                //  run of 23 December 2026 ended with DRAGONAIR, RHYHORN,
-                //  SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
-                //  night to go.) Victory Road is slow for them, some 20000
-                //  points an hour, but nothing else is left to do.
-                if (current_segment == collect_last + 1 && heavy_block && heavy_last < collect_last &&
-                    !rt.heavy_training && rt.boxes_known && rt.places.place_out(story_exp_rounds_place())
-                ){
-                    const std::vector<AutoStoryBoxes::LevelTarget> heavy = story_exp_targets(rt);
-                    if (!heavy.empty()){
-                        rt.heavy_training = true;
-                        env.log(
-                            "The route is through, and the rounds of the Elite Four for experience are left out (one was "
-                            "lost). What was left to them is trained at Victory Road now, hours for each: " +
-                            AutoStoryBoxes::exp_targets_text(heavy) + ". On from " +
-                            script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
-                            "saved at every nurse.",
-                            COLOR_BLUE
-                        );
-                        current_segment = heavy_first;
-                        //  (Each of these segments starts with FLY: from any save outdoors.)
-                        resume_segment = current_segment;
-                        resume_step = 0;
-                    }
+                if (current_segment == collect_last + 1){
+                    train_at_the_end();
                 }
             }
             if (rt.heavy_training && current_segment == heavy_last + 1){
-                env.log("The trainings at the end of the run are through.", COLOR_BLUE);
-                current_segment = collect_last + 1;
+                if (!train_at_the_end()){
+                    env.log("The trainings at the end of the run are through.", COLOR_BLUE);
+                    current_segment = collect_last + 1;
+                }
             }
             //  Nothing but looks since the last save (a segment that is passed
             //  over, its option being off): that save is the start of the next
@@ -5383,7 +5533,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             bool reset = false;
             if (twitch && twitch->waiting()){
                 reset = play_waiting_detour(
-                    "(" + std::string(script.segments[resume_segment].id) + " step " + std::to_string(resume_step + 1) + ")",
+                    "(" + resume_id() + " step " + std::to_string(resume_step + 1) + ")",
                     story_where_for_claude(script, segment, now.step)
                 );
             }
@@ -5977,7 +6127,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             env.log(
                 "Segment " + segment_name(segment) + " failed. Soft resetting to the last save and "
-                "continuing from " + script.segments[resume_segment].id + " step " + std::to_string(resume_step + 1) + ".",
+                "continuing from " + resume_id() + " step " + std::to_string(resume_step + 1) + ".",
                 COLOR_RED
             );
             AIPlaysAll::story_progress_note(
@@ -6048,6 +6198,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         std::string missing;
         std::string missing_no_room;
         size_t missing_count = 0;
+        //  The ones that only come by evolving: nothing to catch for them.
+        std::string to_evolve;
+        size_t to_evolve_count = 0;
         //  What only segments bring that have no room in the party for it.
         std::set<std::string> no_room;
         std::set<std::string> with_room;
@@ -6068,7 +6221,22 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     if (no_room.count(info.slug) != 0){
                         missing_no_room += (missing_no_room.empty() ? "" : ", ") + std::string(info.name);
                     }
+                }else if (!rt.collect_shiny && COLLECTION.needed(info.slug) == 0 && COLLECTION.caught(info.slug) == 0 &&
+                    !story_fossil_excluded(info.slug, COLLECTION.fossil())
+                ){
+                    to_evolve += (to_evolve.empty() ? "" : ", ") + std::string(info.name);
+                    to_evolve_count++;
                 }
+            }
+        }
+        //  What the boxes still have for the trainings (also what was left out
+        //  in this run: a new one tries it again).
+        std::string to_train;
+        if (rt.boxes_known && rt.collection != nullptr && heavy_block && !no_sixth_place(rt, script, script.segments[heavy_first])){
+            for (const AutoStoryBoxes::LevelTarget& target :
+                AutoStoryBoxes::level_targets(AutoStoryBoxes::evolve_plan(story_evolve_table(rt), rt.boxes))
+            ){
+                to_train += (to_train.empty() ? "" : ", ") + target.name;
             }
         }
         env.log(
@@ -6085,17 +6253,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             ? 99 : rt.collection->caught(slug);     //  No table: none open.
                     },
                     rt.fossil, at_places,
-                    collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id
+                    collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id,
+                    to_train
                 )
                 : std::string("Segments that were done in an earlier run are skipped by the save they were done from, "
                     "so a start from this save ends here again (choose a later end segment to go on).")) +
             (missing_count == 0
-                ? std::string(" The POKeDEX table has everything it wants.")
+                ? std::string(to_evolve_count == 0 ? " The POKeDEX table has everything it wants." :
+                    " The POKeDEX table has everything that is to be caught.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
                     " species: " + missing + "." +
                     (missing_no_room.empty() ? std::string() :
                         " Not with this starter, as they need a free place in the party (an egg, a trade) and its "
-                        "team takes it: " + missing_no_room + ".")),
+                        "team takes it: " + missing_no_room + ".")) +
+            (to_evolve_count == 0 ? std::string() :
+                " " + std::to_string(to_evolve_count) + " more only come by evolving one that was caught: " + to_evolve + "."),
             COLOR_BLUE
         );
     }
