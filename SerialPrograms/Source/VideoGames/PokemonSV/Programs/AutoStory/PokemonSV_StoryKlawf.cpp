@@ -60,7 +60,9 @@ const std::vector<MapPlace>& path_up_to_klawf(){
         paldea_place(3411, 3555.5), //  Seen on a Switch: from (3408, 3556) the wall is straight to the north.
         paldea_place(3415, 3547.5), //  Around the corner of it.
         paldea_place(3412, 3537),
-        paldea_place(3405.5, 3520),
+        paldea_place(3407.3, 3525),
+        paldea_place(3406, 3519.5), //  From here on the left is the edge above the valley.
+        paldea_place(3401.5, 3514),
         paldea_place(3397, 3509),   //  The higher ground.
     };
     return PATH;
@@ -102,6 +104,9 @@ const double END_REACHED = 3;
 //  Further away than this from the path, the player has fallen off it.
 const double FALLEN = 12;
 const size_t MAX_STUCK = 8;
+//  So much further back on the path than before, the player has fallen down into the valley.
+const double FELL_BACK = 15;
+const size_t MAX_FALLS = 2;
 //  In meters.
 const double WALK_SPEED = 6;
 
@@ -144,7 +149,7 @@ NarrowPath::NarrowPath(std::vector<MapPlace> path)
 }
 
 bool NarrowPath::gave_up() const{
-    return m_stuck > MAX_STUCK;
+    return m_stuck > MAX_STUCK || m_falls > MAX_FALLS;
 }
 
 double NarrowPath::along(const MapPlace& place) const{
@@ -188,7 +193,12 @@ std::optional<NarrowPath::Step> NarrowPath::next(const MapPlace& place){
     if (here > m_length - END_REACHED && paldea_distance(place, m_path.back()) < 2 * END_REACHED){
         return std::nullopt;
     }
-    if (here > m_farthest + 2){
+    if (here < m_farthest - FELL_BACK){
+        m_falls++;
+        m_fell_at = m_farthest;
+        m_farthest = here;
+        m_stuck = 0;
+    }else if (here > m_farthest + 2){
         m_stuck = 0;
     }else if (m_stepped){
         m_stuck++;
@@ -201,7 +211,9 @@ std::optional<NarrowPath::Step> NarrowPath::next(const MapPlace& place){
         {LOOK_AHEAD, 0}, {2, 0}, {4, 1.5}, {4, 3}, {4, -2}, {LOOK_AHEAD, 4}, {2, 0}, {LOOK_AHEAD, 2}, {4, 0},
     };
     const auto& plan = TRIES[std::min<size_t>(m_stuck, std::size(TRIES) - 1)];
-    const MapPlace to = at(std::min(here + plan.ahead, m_length), plan.aside);
+    //  The valley is on the left. Where the player fell down into it, further to the right.
+    const double away = m_falls > 0 && here > m_fell_at - FELL_BACK ? 1.5 * m_falls : 0;
+    const MapPlace to = at(std::min(here + plan.ahead, m_length), plan.aside + away);
 
     m_stepped = true;
     return Step{direction_to(place, to), std::max(time_to(place, to), Milliseconds(300)), to};
@@ -289,7 +301,7 @@ Climb climb_once(
                 turn_to(info, stream, context, TO_KLAWF[(tries + looked) % std::size(TO_KLAWF)]);
                 ride_to(stream, context, {0, +1}, Milliseconds(25000));
                 context.wait_for_all_requests();
-                path.forget_step();
+                path.restart();
                 looked++;
                 on_top = false;
             }
@@ -600,6 +612,18 @@ public:
         //  Where the fifth try ended after it had fallen off, and where the fourth one did.
         if (path.away_from(paldea_place(3414, 3571)) < FALLEN || path.away_from(paldea_place(3343, 3605)) < FALLEN){
             return "It does not notice that the player fell off.";
+        }
+        {
+            //  From the top down into the valley: up again, but not endlessly.
+            NarrowPath again(path_up_to_klawf());
+            for (size_t c = 0; c < 3; c++){
+                if (again.gave_up() || !again.next(paldea_place(3406, 3521)) || !again.next(paldea_place(3377, 3556))){
+                    return "It does not go up again after a fall.";
+                }
+            }
+            if (!again.gave_up()){
+                return "It goes up again endlessly.";
+            }
         }
         //  At the wall, 4 seconds to the north of its foot.
         if (!is_near_path(paldea_place(3373, 3549))){

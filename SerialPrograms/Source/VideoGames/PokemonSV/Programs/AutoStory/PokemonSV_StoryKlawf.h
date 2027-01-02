@@ -57,6 +57,13 @@ public:
 
     //  The last step was not walked to its end, so it says nothing about what is in the way.
     void forget_step(){ m_stepped = false; }
+    //  The player walked somewhere else, from the end of the path.
+    void restart(){
+        m_farthest = 0;
+        m_stuck = 0;
+        m_falls = 0;
+        m_stepped = false;
+    }
     //  The player does not get ahead any more.
     bool gave_up() const;
 
@@ -73,6 +80,8 @@ private:
     double m_length = 0;
     double m_farthest = 0;
     size_t m_stuck = 0;         //  Steps since the player got ahead.
+    size_t m_falls = 0;         //  Times that the player was suddenly back in the valley.
+    double m_fell_at = 0;
     bool m_stepped = false;
 };
 
