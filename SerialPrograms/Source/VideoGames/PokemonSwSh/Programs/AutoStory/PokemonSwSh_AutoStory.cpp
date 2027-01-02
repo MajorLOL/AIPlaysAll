@@ -27,6 +27,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "PokemonSwSh_AutoStory.h"
 #include "PokemonSwSh_AutoStoryConsoleBackend.h"
+#include "PokemonSwSh_AutoStoryLairConsole.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
 #include "PokemonSwSh_AutoStoryPlaces.h"
 #include "PokemonSwSh_AutoStoryPlan.h"
@@ -44,7 +45,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         STRING_POKEMON + " SwSh", "Auto Story",
         "Programs/PokemonSwSh/AutoStory.html",
         "Play the story of Pokemon Sword or Shield, from a new game through the fifth badge (checkpoints 00.00 through 08.04), with Sobble. "
-        "From 01.20 on, after the first trip to the Wild Area, it needs the expansion The Crown Tundra, and after 01.25 you play a part yourself. "
+        "From 01.20 on, after the first trip to the Wild Area, it needs the expansion The Crown Tundra. "
         "Where nobody has a route it looks for the way itself, so a first run takes long. "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.00 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
@@ -252,9 +253,19 @@ std::string story_rescue_goal(const StoryCheckpoint& checkpoint, const std::stri
 AutoStory::AutoStory()
     : RANGE("Checkpoints", checkpoint_database())
     , OWN_PARTS(
-        "<b>What you play yourself:</b><br>After 01.25: Dynamax Adventures in the Max Lair, until you have three Pokemon of level 65. "
-        "The program stops there and says what to do. When that is done, press Start again. "
-        "From 01.20 on the game needs the expansion The Crown Tundra."
+        "<b>What the game needs:</b><br>The expansion The Crown Tundra, from 01.20 on: "
+        "there the program gets the strong Pokemon for the rest of the story."
+    )
+    , STRONG_THREE(
+        "<b>The three strong Pokemon:</b><br>From 02.01 on the story needs three Pokemon of level 65 from the Max Lair. "
+        "The program can play Dynamax Adventures for them, alone with three Trainers of the game (experimental, it takes some hours). "
+        "Or you catch them yourself: then it stops after 01.25, says what to do, and goes on at 02.01.",
+        {
+            {StoryStrongThree::PROGRAM, "program", "The program catches them"},
+            {StoryStrongThree::PLAYER, "player", "I catch them myself"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        StoryStrongThree::PROGRAM
     )
     , GAME_LANGUAGE(
         "<b>Game Language:</b><br>The language of the game. A new game gets it, and in the Wild Area the program reads the names "
@@ -325,6 +336,7 @@ AutoStory::AutoStory()
 {
     PA_ADD_OPTION(RANGE);
     PA_ADD_OPTION(OWN_PARTS);
+    PA_ADD_OPTION(STRONG_THREE);
     PA_ADD_OPTION(GAME_LANGUAGE);
     PA_ADD_OPTION(PLAYER_LOOK);
     PA_ADD_OPTION(PLAYER_NAME);
@@ -367,25 +379,44 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         .new_game = [&](SwShStoryBackend& story){
             return make_story_new_game_on_console(console, context, story, choices);
         },
+        .max_lair = [adventure = story_lair_adventure_on_console(env, console, context, language)](
+            SwShStoryBackend& story, const StoryLairCatch& lair
+        ){
+            return catch_in_max_lair(story, lair, adventure);
+        },
     };
     std::string failed_step;
     CheckpointGo go;
+    //  Without the ones that the player does.
+    const StoryStrongThree strong_three = STRONG_THREE;
     std::vector<StoryCheckpoint> checkpoints = load_swsh_story(hooks);
+    const size_t all_checkpoints = checkpoints.size();
+    //  Their places in the list of the options, which has all of them.
+    const std::vector<size_t> listed = keep_story_played(checkpoints, strong_three);
     tell_steps(checkpoints, failed_step, go);
 
     if (const std::string missing = RANGE.missing_checkpoint(); !missing.empty()){
         throw UserSetupError(console, std::format("There is no checkpoint {}. Choose the start and end checkpoints again.", missing));
     }
-    size_t first = RANGE.start_index();
-    if (RANGE.end_index() >= checkpoints.size() || first > RANGE.end_index()){
+    if (RANGE.end_index() >= all_checkpoints || RANGE.start_index() > RANGE.end_index()){
         throw UserSetupError(console, "The start checkpoint must not come after the end checkpoint.");
     }
+    size_t first = (size_t)(std::lower_bound(listed.begin(), listed.end(), RANGE.start_index()) - listed.begin());
+    if (listed[first] != RANGE.start_index()){
+        throw UserSetupError(console, std::format(
+            "The start checkpoint is one of the Max Lair, and you chose to catch the three strong Pokemon yourself. {} "
+            "After that, set the start checkpoint to {} and press Start.",
+            own_part_after(checkpoints[first - 1].id, strong_three), checkpoints[first].id
+        ));
+    }
+    //  The last one of the range.
+    const size_t end = (size_t)(std::upper_bound(listed.begin(), listed.end(), RANGE.end_index()) - listed.begin()) - 1;
     //  Not past a part that the player does.
     size_t last = first;
-    while (last < RANGE.end_index() && own_part_after(checkpoints[last].id).empty()){
+    while (last < end && own_part_after(checkpoints[last].id, strong_three).empty()){
         last++;
     }
-    const std::string own_part = own_part_after(checkpoints[last].id);
+    const std::string own_part = own_part_after(checkpoints[last].id, strong_three);
     const bool new_game = starts_new_game(checkpoints[first]);
     if (new_game){
         if (const std::optional<std::string> problem = new_game_problem(choices)){
@@ -437,7 +468,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const std::optional<StoryFailure> failure = save_story(backend, [&, index]{
             save_at = index + 1;
             if (index + 1 < checkpoints.size()){
-                RANGE.START_CHECKPOINT.set_by_index(index + 1);
+                RANGE.START_CHECKPOINT.set_by_index(listed[index + 1]);
                 request_panel_settings_save();
             }else{
                 env.log("This was the last checkpoint there is. Choose another start before you press Start again.", COLOR_ORANGE);
@@ -525,12 +556,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             ));
         }
         if (fits != chosen){
+            if (!played_by_story(fits, strong_three)){
+                throw UserSetupError(console, std::format(
+                    "The start checkpoint is {}, but the player is in {}. {} After that, press Start.",
+                    chosen, place, own_part_after(checkpoints[first - 1].id, strong_three)
+                ));
+            }
             first = index_of(fits);
             env.log(std::format("The player is in {}, so the run starts at {} instead of {}.", place, fits, chosen), COLOR_ORANGE);
             if (save_at){
                 save_at = first;
             }
-            RANGE.START_CHECKPOINT.set_by_index(first);
+            RANGE.START_CHECKPOINT.set_by_index(listed[first]);
             request_panel_settings_save();
         }
 
@@ -623,7 +660,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (!not_saved.empty()){
             //  The start checkpoint is still the one of the last save.
             add_to_message(std::format("After that, set the start checkpoint to {} and press Start.", next));
-        }else if (!own_part.empty() && last == RANGE.end_index()){
+        }else if (!own_part.empty() && last == end){
             add_to_message(std::format("After that, choose a later end checkpoint and press Start to go on from {}.", next));
         }else if (!own_part.empty()){
             add_to_message(std::format("After that, press Start to go on from {}.", next));

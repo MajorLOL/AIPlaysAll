@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonSwSh_MaxLair_StateMachine_H
 #define PokemonAutomation_PokemonSwSh_MaxLair_StateMachine_H
 
+#include <functional>
 #include "Common/Cpp/Concurrency/SpinLock.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "CommonFramework/Tools/VideoStream.h"
@@ -70,6 +71,17 @@ struct AdventureRuntime{
         EventNotificationOption& p_notification_shiny,
         Stats& p_session_stats
     );
+    //  AIPlaysAll: For a program with one Switch.
+    AdventureRuntime(
+        ConsoleHandle& console,
+        const Consoles& p_console_settings,
+        const EndBattleDecider& p_actions,
+        const OreLimits& p_ore_limits,
+        HostingSettings& p_hosting_settings,
+        EventNotificationOption& p_notification_status,
+        EventNotificationOption& p_notification_shiny,
+        Stats& p_session_stats
+    );
 
     const size_t host_index;
     const Consoles& console_settings;
@@ -86,6 +98,10 @@ struct AdventureRuntime{
     PathStats path_stats;
     std::string last_boss;
     ConsoleRuntime consoles[4];
+
+    //  AIPlaysAll: Plays the screen with the caught Pokemon instead of
+    //  run_caught_screen(). Empty: nothing else does.
+    std::function<StateMachineAction(ProControllerContext& context, GlobalStateTracker& state_tracker)> caught_screen;
 
     //  State lock to protect fields of this class.
     SpinLock m_lock;

@@ -70,6 +70,19 @@ std::string test_unreadable(){
     if (ore.on_ask_to_pay(-1) != Decision::STOP){ return "11 did not stop"; }
     return "";
 }
+std::string test_pay_always(){
+    OreLimits limits;
+    limits.pay_always = true;
+    OreKeeper ore;
+    ore.set_limits(limits);
+    if (ore.on_ask_to_pay(-1) != Decision::PAY){ return "Does not pay without knowing the ore"; }
+    if (!ore.last_seen().unknown){ return "Knows the ore without having read it"; }
+    for (int16_t quantity : {(int16_t)40, (int16_t)6, (int16_t)0}){
+        if (ore.on_ask_to_pay(quantity) != Decision::PAY){ return std::to_string(quantity) + " did not pay"; }
+        if (ore.last_seen().quantity != quantity){ return "Forgot that there is " + std::to_string(quantity); }
+    }
+    return "";
+}
 std::string test_earning(){
     OreLimits limits;
     limits.earn_below = 50;
@@ -205,6 +218,7 @@ void add_tests_MaxLairOre(UnitTestDatabase& database){
     database.add<Test_MaxLairOre>("default", test_default);
     database.add<Test_MaxLairOre>("keep", test_keep);
     database.add<Test_MaxLairOre>("unreadable", test_unreadable);
+    database.add<Test_MaxLairOre>("pay always", test_pay_always);
     database.add<Test_MaxLairOre>("earning", test_earning);
     database.add<Test_MaxLairOre>("validity", test_validity);
     database.add<Test_MaxLairOre>("game", test_game);

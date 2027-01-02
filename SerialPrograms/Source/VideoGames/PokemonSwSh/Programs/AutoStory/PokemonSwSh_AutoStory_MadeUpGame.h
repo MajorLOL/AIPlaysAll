@@ -118,7 +118,10 @@ public:
     std::string place;
     //  What A does in front of the player.
     std::function<void()> talk;
-    //  Of the first of the party, in the list that Pokemon of the X menu opens.
+
+    //  The first of the party, in the list that Pokemon of the X menu opens. The
+    //  level 0 cannot be read.
+    size_t lead_level = 0;
     double lead_hp = 1;
 
     size_t tile = 0;
@@ -184,6 +187,7 @@ public:
     virtual std::vector<std::string> read_map_places() override{
         return {};
     }
+    virtual std::optional<size_t> read_lead_level() override;
     virtual std::optional<StoryAreaBanner> read_area_banner() override;
     virtual std::string read_area_name() override;
     virtual WallClock now() override{

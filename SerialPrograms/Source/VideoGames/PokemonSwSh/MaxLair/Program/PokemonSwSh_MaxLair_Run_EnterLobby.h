@@ -22,11 +22,13 @@ namespace MaxLairInternal{
 
 //  Returns an empty image if it doesn't get to the lobby. "ore" has a stop
 //  message if that is because of the limit that the player has set.
+//  "save_entrance": writes the picture of the entrance to the working folder.
 std::shared_ptr<const ImageRGB32> enter_lobby(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     size_t boss_slot, bool connect_to_internet,
-    OreKeeper& ore
+    OreKeeper& ore,
+    bool save_entrance = true
 );
 
 

@@ -13,6 +13,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSwSh/Resources/PokemonSwSh_MaxLairDatabase.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
+#include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_BattleMenu.h"
 #include "VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI.h"
@@ -381,6 +382,27 @@ StateMachineAction throw_balls(
     std::string pokemon_ball;
 
     bool boss = inferred.wins == 4;
+
+    //  AIPlaysAll: "Don't Catch" is under "Catch", where the cursor is: nothing else
+    //  brings the program here. So down in any case, or an A can throw a ball.
+    if (!decider.wants_to_catch(state.caught, opponent, boss)){
+        stream.log("Not catching this " + STRING_POKEMON + ".", COLOR_PURPLE);
+        RaidCatchDetector on_catch(stream.overlay());
+        for (size_t c = 0; c < 4; c++){
+            pbf_press_dpad(context, DPAD_DOWN, 160ms, 600ms);
+            context.wait_for_all_requests();
+            if (!on_catch.detect(stream.video().snapshot())){
+                break;
+            }
+        }
+        //  Nothing knows the screen with the cursor on "Don't Catch", so no second try
+        //  would come for a press that got lost.
+        pbf_mash_button(context, BUTTON_A, 1000ms);
+        context.wait_for_all_requests();
+        return StateMachineAction::KEEP_GOING;
+    }
+    state.caught.emplace_back(opponent);
+
     if (boss){
         //  This will crash if `inferred.boss` is still empty after battle-screen
         //  and the fallback summary read (OCR misses).

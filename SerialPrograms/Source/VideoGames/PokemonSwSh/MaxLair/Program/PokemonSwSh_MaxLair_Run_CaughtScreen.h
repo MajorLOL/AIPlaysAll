@@ -26,6 +26,14 @@ StateMachineAction run_caught_screen(
     const ImageViewRGB32& entrance
 );
 
+//  AIPlaysAll: After the screen with the caught Pokemon, through the texts to the
+//  entrance (KEEP_GOING) or to the player who can walk (DONE_WITH_ADVENTURE).
+StateMachineAction process_entrance(
+    AdventureRuntime& runtime,
+    VideoStream& stream, ProControllerContext& context,
+    const ImageViewRGB32& entrance
+);
+
 
 
 }
