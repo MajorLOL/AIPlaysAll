@@ -272,7 +272,7 @@ void MissionWalk::find_in_city(PlzaBackend& backend, const MinimapView& view){
         m_looks_until_locate--;
         return;
     }
-    //  A look at the whole city takes some 50 ms.
+    //  A look at the whole city takes some 10 ms.
     constexpr size_t LOOKS_BETWEEN = 6;
     constexpr size_t LOOKS_BETWEEN_IN_CITY = 40;
     const bool in_city = m_map.in_city();

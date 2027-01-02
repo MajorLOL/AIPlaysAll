@@ -5,10 +5,12 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <format>
 #include <set>
 #include <string_view>
@@ -105,22 +107,50 @@ Kind kind_of(MinimapGround ground){
     return Kind::UNKNOWN;
 }
 
+//  One metre of the minimap: where the map fits it, and where the map does not
+//  tell, both from the metre on that it is over with the player in the corner.
 struct Sample{
-    int east;
-    int south;
-    Kind kind;
+    const uint8_t* fitting;
+    const uint8_t* unknown;
 };
 
-std::vector<Sample> samples_of(const MinimapView& view, int apart){
-    std::vector<Sample> samples;
-    for (int down = -MinimapView::RADIUS; down <= MinimapView::RADIUS; down += apart){
-        for (int right = -MinimapView::RADIUS; right <= MinimapView::RADIUS; right += apart){
-            if (const Kind kind = kind_of(view.at(right, down)); kind != Kind::UNKNOWN){
-                samples.emplace_back(Sample{right, down, kind});
+//  How well a look fits at 8 * WORDS places side by side, from `first` on. Eight
+//  places in one word: to count for each by itself takes many times as long.
+template <size_t WORDS>
+std::array<double, 8 * WORDS> fits_from(const std::vector<Sample>& samples, size_t first){
+    std::array<int, 8 * WORDS> same{};
+    std::array<int, 8 * WORDS> unknown{};
+    const auto add_bytes = [](std::array<int, 8 * WORDS>& sums, const std::array<uint64_t, WORDS>& words){
+        std::array<uint8_t, 8 * WORDS> bytes;
+        std::memcpy(bytes.data(), words.data(), bytes.size());
+        for (size_t c = 0; c < bytes.size(); c++){
+            sums[c] += bytes[c];
+        }
+    };
+    //  What a byte can count.
+    constexpr size_t MOST = 255;
+    for (size_t begin = 0; begin < samples.size(); begin += MOST){
+        std::array<uint64_t, WORDS> same_words{};
+        std::array<uint64_t, WORDS> unknown_words{};
+        for (size_t c = begin; c < std::min(begin + MOST, samples.size()); c++){
+            for (size_t w = 0; w < WORDS; w++){
+                uint64_t word;
+                std::memcpy(&word, samples[c].fitting + first + 8 * w, 8);
+                same_words[w] += word;
+                std::memcpy(&word, samples[c].unknown + first + 8 * w, 8);
+                unknown_words[w] += word;
             }
         }
+        add_bytes(same, same_words);
+        add_bytes(unknown, unknown_words);
     }
-    return samples;
+    std::array<double, 8 * WORDS> fits;
+    for (size_t c = 0; c < fits.size(); c++){
+        //  A line on the map says nothing: it is a metre wide, the samples are not.
+        const int compared = (int)samples.size() - unknown[c];
+        fits[c] = compared * 2 < (int)samples.size() ? 0.0 : (double)same[c] / compared;
+    }
+    return fits;
 }
 
 } // namespace
@@ -145,11 +175,17 @@ LumioseMap::LumioseMap(const std::string& json){
     for (const JsonValue& row : rows){
         unpack_row(row.to_string_throw(), (size_t)m_width, m_letters);
     }
-    m_kinds.assign((size_t)(m_width + 2 * MARGIN) * (size_t)(m_height + 2 * MARGIN), Kind::OUTSIDE);
+    for (size_t kind = 0; kind < m_fitting.size(); kind++){
+        m_fitting[kind].assign((size_t)(m_width + 2 * MARGIN) * (size_t)(m_height + 2 * MARGIN), (Kind)kind == Kind::OUTSIDE ? 1 : 0);
+    }
     for (int row = 0; row < m_height; row++){
         for (int column = 0; column < m_width; column++){
-            m_kinds[(size_t)(row + MARGIN) * (size_t)(m_width + 2 * MARGIN) + (size_t)(column + MARGIN)] =
-                kind_of(ground_of(m_letters[(size_t)row * (size_t)m_width + (size_t)column]));
+            const Kind here = kind_of(ground_of(m_letters[(size_t)row * (size_t)m_width + (size_t)column]));
+            const size_t metre = (size_t)(row + MARGIN) * (size_t)(m_width + 2 * MARGIN) + (size_t)(column + MARGIN);
+            m_fitting[(size_t)Kind::OUTSIDE][metre] = 0;
+            m_fitting[(size_t)here][metre] = 1;
+            //  A wild zone may not be there yet.
+            m_fitting[(size_t)Kind::OPEN][metre] |= here == Kind::ZONE ? 1 : 0;
         }
     }
     for (const JsonValue& ladder : map.get_array_throw("ladders")){
@@ -274,40 +310,48 @@ bool LumioseMap::Yard::has(const CityPoint& place) const{
 
 
 std::optional<LumioseMap::Located> LumioseMap::locate(const MinimapView& view) const{
-    const int width = m_width + 2 * MARGIN;
     struct Place{
         int column;
         int row;
         double fit;
     };
-    //  A line on the map says nothing: it is a metre wide, the samples are not.
-    const auto fit_at = [&](const std::vector<Sample>& samples, int column, int row){
-        const Kind* const middle = &m_kinds[(size_t)(row + MARGIN) * (size_t)width + (size_t)(column + MARGIN)];
-        int same = 0;
-        int lines = 0;
-        for (const Sample& sample : samples){
-            const Kind kind = middle[(ptrdiff_t)sample.south * width + sample.east];
-            //  A wild zone may not be there yet.
-            same += kind == sample.kind || (kind == Kind::ZONE && sample.kind == Kind::OPEN);
-            lines += kind == Kind::UNKNOWN;
+    const size_t width = (size_t)(m_width + 2 * MARGIN);
+    const auto metre = [&](int column, int row){
+        return (size_t)row * width + (size_t)column;
+    };
+    const auto samples_of = [&](int apart){
+        std::vector<Sample> samples;
+        for (int down = -MinimapView::RADIUS; down <= MinimapView::RADIUS; down += apart){
+            for (int right = -MinimapView::RADIUS; right <= MinimapView::RADIUS; right += apart){
+                if (const Kind kind = kind_of(view.at(right, down)); kind != Kind::UNKNOWN){
+                    const size_t under = metre(MARGIN + right, MARGIN + down);
+                    samples.emplace_back(Sample{&m_fitting[(size_t)kind][under], &m_fitting[(size_t)Kind::UNKNOWN][under]});
+                }
+            }
         }
-        const int compared = (int)samples.size() - lines;
-        return compared * 2 < (int)samples.size() ? 0.0 : (double)same / compared;
+        return samples;
     };
 
     //  Every third metre first, with every seventh of the look: the streets are
     //  wider than that.
     constexpr int COARSE = 3;
-    const std::vector<Sample> few = samples_of(view, /*apart=*/7);
-    const std::vector<Sample> many = samples_of(view, /*apart=*/2);
+    const std::vector<Sample> few = samples_of(/*apart=*/7);
+    const std::vector<Sample> many = samples_of(/*apart=*/2);
     //  A third of the minimap.
     if (many.size() < 900){
         return std::nullopt;
     }
     std::vector<Place> places;
     for (int row = 0; row < m_height; row += COARSE){
+        constexpr size_t WORDS = 6;
+        std::array<double, 8 * WORDS> fits{};
         for (int column = 0; column < m_width; column += COARSE){
-            places.emplace_back(Place{column, row, fit_at(few, column, row)});
+            const size_t beside = (size_t)column % fits.size();
+            if (beside == 0){
+                //  Past the last column it reads on in the next row: MARGIN has one to spare.
+                fits = fits_from<WORDS>(few, metre(column, row));
+            }
+            places.emplace_back(Place{column, row, fits[beside]});
         }
     }
     const auto better = [](const Place& a, const Place& b){
@@ -319,14 +363,16 @@ std::optional<LumioseMap::Located> LumioseMap::locate(const MinimapView& view) c
 
     //  The best of those, metre by metre.
     for (Place& place : places){
-        place.fit = fit_at(many, place.column, place.row);
+        place.fit = fits_from<1>(many, metre(place.column, place.row))[0];
         for (int step = COARSE - 1; step > 0; step--){
             const Place around = place;
+            const int first = std::max(around.column - step, 0);
             for (int down = -step; down <= step; down += step){
+                const int row = std::clamp(around.row + down, 0, m_height - 1);
+                const std::array<double, 8> fits = fits_from<1>(many, metre(first, row));
                 for (int right = -step; right <= step; right += step){
                     const int column = std::clamp(around.column + right, 0, m_width - 1);
-                    const int row = std::clamp(around.row + down, 0, m_height - 1);
-                    const double fit = fit_at(many, column, row);
+                    const double fit = fits[(size_t)(column - first)];
                     if (fit > place.fit){
                         place = {column, row, fit};
                     }

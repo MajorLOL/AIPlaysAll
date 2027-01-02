@@ -343,6 +343,12 @@ std::optional<CodeKeyboard> read_code_keyboard(const ImageViewRGB32& frame){
     return std::nullopt;
 }
 
+bool code_keyboard_shows(const ImageViewRGB32& frame){
+    return frame && std::any_of(GEOMETRIES.begin(), GEOMETRIES.end(), [&](const Geometry& geometry){
+        return read_layout(frame, geometry).has_value();
+    });
+}
+
 
 
 } // namespace PokemonLZA
