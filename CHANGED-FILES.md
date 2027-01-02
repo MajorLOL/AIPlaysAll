@@ -2132,6 +2132,13 @@ AIPlaysAll's own:
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `switch-friend-requests.json`, `swsh-berry-tree.json`, `swsh-day-skipper-map.json`, `swsh-den-seed.json`, `swsh-den-stars.json`, `swsh-max-lair-balls.json`, `swsh-max-lair-ore.json`, `swsh-raid-host.json`, `swsh-raid-item-farmer.json`
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `swsh-shiny-rng.json`
 
+## Ultra Sun and Ultra Moon: Record My Walk (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/UsumStory/` (all of it), `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/usum-record-my-walk.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DSMemory.cpp`, `AIPlaysAll_3DSMemory.h`, `AIPlaysAll_UsumGame.h`, `AIPlaysAll_UsumRngPrograms.cpp`, `AIPlaysAll_UsumRngPrograms.h`, `Resources/lang/*/3ds-usum-rng.json`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`, `docs/AUTO-STORY-TESTS.md`, `docs/FEATURES.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
+
 ## Ultra Sun and Ultra Moon: Shiny RNG and Trainer ID RNG, and a test of the 3DS with a report (28 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UsumRng.cpp`, `AIPlaysAll_UsumRng.h`, `AIPlaysAll_UsumGame.cpp`, `AIPlaysAll_UsumGame.h`, `AIPlaysAll_UsumRngPrograms.cpp`, `AIPlaysAll_UsumRngPrograms.h`, `AIPlaysAll_UsumRng_Tests.cpp`, `AIPlaysAll_3DSMemory.cpp`, `AIPlaysAll_3DSMemory.h`

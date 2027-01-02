@@ -149,6 +149,7 @@
 #include "AIPlaysAll/AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll/AIPlaysAll_UsumGame.h"
+#include "AIPlaysAll/UsumStory/UsumStory_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_AntiCheat.h"
 #include "AIPlaysAll/AIPlaysAll_PhonePlay.h"
@@ -418,6 +419,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ThreeDS::add_tests_ThreeDSPokemon(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSMemory(ret);
     AIPlaysAll::UsumRng::add_tests_UsumGame(ret);
+    AIPlaysAll::UsumStory::add_tests_UsumStory(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::add_tests_AntiCheat(ret);
     AIPlaysAll::Android::add_tests_PhonePlay(ret);

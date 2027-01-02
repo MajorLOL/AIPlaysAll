@@ -51,6 +51,8 @@ constexpr int ANSWER_MS = 5000;
 constexpr int PATIENT_MS = 20000;
 //  A reading that took longer says too little about when it was.
 constexpr double LATE_MS = 1500;
+//  Some megabytes of an older 3DS.
+constexpr int SEARCH_MS = 60000;
 
 }
 
@@ -538,6 +540,49 @@ bool Debugger::read(CancellableScope& scope, uint32_t address, size_t size, std:
     return ok;
 }
 
+bool Debugger::search(CancellableScope& scope, uint32_t address, uint32_t length, const QByteArray& what, uint32_t& found){
+    found = 0;
+    if (!m_attached){
+        fail("The program is not in a game on the 3DS.");
+        return false;
+    }
+    //  (Luma3DS takes the bytes as they come, also when they were escaped.)
+    for (const char byte : what){
+        if (byte == '#' || byte == '$' || byte == '}' || byte == '*'){
+            fail("Luma3DS cannot look for these bytes.");
+            return false;
+        }
+    }
+    if (m_holds && !hold(scope)){
+        return false;
+    }
+    QByteArray answer;
+    const bool ok = ask(
+        &scope, "qSearch:memory:" + QByteArray::number(address, 16) + ";" + QByteArray::number(length, 16) + ";" + what, answer, SEARCH_MS
+    );
+    if (!ok){
+        return false;
+    }
+    if (!m_attached){
+        fail("The game is not there any more.");
+        return false;
+    }
+    go_on();
+    if (answer == "0"){
+        return true;
+    }
+    bool number = false;
+    if (answer.startsWith("1,")){
+        found = answer.mid(2).toUInt(&number, 16);
+    }
+    if (!number){
+        found = 0;
+        fail("Luma3DS could not search the memory (\"" + answer.left(16).toStdString() + "\").");
+        return false;
+    }
+    return true;
+}
+
 double Debugger::game_ms() const{
     return (m_attached && !m_running ? m_held_since : steady_ms()) - m_held_ms;
 }
@@ -685,6 +730,24 @@ private:
                         bytes += (char)((address + c) & 0xff);
                     }
                     send(client, bytes.toHex());
+                }else if (text.startsWith("qSearch:memory:")){
+                    //  (What it looks for can have a ";" of its own.)
+                    const qsizetype first = text.indexOf(';');
+                    const qsizetype second = text.indexOf(';', first + 1);
+                    const uint32_t from = text.mid(15, first - 15).toUInt(nullptr, 16);
+                    const uint32_t length = text.mid(first + 1, second - first - 1).toUInt(nullptr, 16);
+                    const QByteArray what = text.mid(second + 1);
+                    QByteArray answer = attached && (!running || m_reads_running) ? "0" : "E0e";
+                    for (uint32_t at = from; answer == "0" && at < from + length; at++){
+                        bool same = true;
+                        for (qsizetype c = 0; c < what.size(); c++){
+                            same &= what[c] == (char)((at + (uint32_t)c) & 0xff);
+                        }
+                        if (same){
+                            answer = "1," + QByteArray::number(at, 16);
+                        }
+                    }
+                    send(client, answer);
                 }else if (text == "D"){
                     attached = false;
                     send(client, "OK");
@@ -753,6 +816,13 @@ public:
                 check(debugger.holds_the_game() == !running && (luma.held == 0) == running, "whether it holds the game" + which);
                 check(!debugger.read(scope, 0x10, 4, bytes, first) && debugger.attached(), "a place that cannot be read" + which);
                 check(debugger.read(scope, 0x33000000, 4, bytes, first), "goes on after that" + which);
+                uint32_t found = 0;
+                check(
+                    debugger.search(scope, 0x33000100, 0x1000, ":;<", found) && found == 0x3300013a,
+                    "looks for bytes" + which + ": " + debugger.error()
+                );
+                check(debugger.search(scope, 0x33000100, 0x1000, ";:", found) && found == 0, "bytes that are nowhere" + which);
+                check(!debugger.search(scope, 0x33000100, 0x1000, "#", found), "bytes that Luma3DS cannot look for" + which);
                 check(since_memory_read_ms() >= 0 && since_memory_read_ms() < 5000, "a moment ago" + which);
 
                 luma.reset_the_game(false);

@@ -86,6 +86,9 @@ struct Press{
     //  The lower screen, -1: not touched.
     int touch_x = -1;
     int touch_y = -1;
+    //  The circle pad to any side: -1 to 1, right and up are more.
+    double pad_x = 0;
+    double pad_y = 0;
 };
 
 class Console{
@@ -108,6 +111,16 @@ public:
     //  False: the game is gone (it was closed, or was reset). "ms": when it was
     //  read, on the clock of now(). Gives ConnectionLost when it cannot get back to it.
     virtual bool read(uint32_t address, size_t size, std::vector<uint8_t>& bytes, double& ms) = 0;
+    //  The first place with these bytes, from "address" on. False: it is nowhere in so
+    //  many bytes, or the 3DS cannot search. (That is done by the 3DS itself: for some
+    //  megabytes it takes a while.)
+    virtual bool search(uint32_t address, uint32_t length, const std::vector<uint8_t>& what, uint32_t& found){
+        (void)address;
+        (void)length;
+        (void)what;
+        (void)found;
+        return false;
+    }
 
     enum class Say{ PLAIN, STEP, GOOD, BAD };
     virtual void log(const std::string& text, Say how) = 0;

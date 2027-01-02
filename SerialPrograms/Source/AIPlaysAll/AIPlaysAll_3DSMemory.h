@@ -86,6 +86,10 @@ public:
     //  error() says why; when attached() is false after it, the process is gone.
     bool read(CancellableScope& scope, uint32_t address, size_t size, std::vector<uint8_t>& bytes, double& ms);
 
+    //  Lets Luma3DS look for "what" itself (qSearch:memory). "found": the first place, or 0
+    //  when it is not in there. False: it could not look.
+    bool search(CancellableScope& scope, uint32_t address, uint32_t length, const QByteArray& what, uint32_t& found);
+
     //  Milliseconds in which the game ran: a clock that stands still while it is
     //  held.
     double game_ms() const;
