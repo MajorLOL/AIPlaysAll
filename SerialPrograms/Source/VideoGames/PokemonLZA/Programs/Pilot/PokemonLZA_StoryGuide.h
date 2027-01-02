@@ -27,14 +27,18 @@ class StoryGuide{
 public:
     //  `plan` has to outlive this object. `mission`: the main mission that the
     //  story is at; 0 when nobody knows. How far that is the marker has to tell,
-    //  unless the mission has just begun.
-    explicit StoryGuide(const StoryPlan& plan, int mission = 0, bool just_begun = false);
+    //  unless the mission has just begun. `others_done`: StoryPlan::others_of()
+    //  are done.
+    explicit StoryGuide(const StoryPlan& plan, int mission = 0, bool just_begun = false, bool others_done = false);
 
     //  The game's marker stands at `marker`: the part of the story there, and
     //  the story is at it from now on. Null when the plan has none there.
     const PlanPart* marker_at(const CityPoint& marker);
     //  The same, but it only looks.
     const PlanPart* part_at(const CityPoint& marker) const;
+    //  The game wants so many points in the survey that is on, so the story is
+    //  at that one from now on. Null when the plan has none.
+    const PlanPart* survey_of(int points);
 
     //  The next part, when the marker does not lead to it. Null: follow the marker.
     const PlanPart* on_its_own() const;
@@ -76,6 +80,10 @@ public:
     //  story may be at another one where the marker stood last, to be reached in
     //  another way. marker_at() gives that one from now on.
     bool try_another(const PlanPart& part);
+    //  Ansha made the donut of `part`, or does not offer it, and still nothing
+    //  works there. Its mission may be done already, when it is one of those that
+    //  come in any order: true then, and the story is at the one after it now.
+    bool mission_was_done(const PlanPart& part);
     //  The game says so. Not every mission of the plan ends like that.
     void mission_complete();
     //  The last mission of the plan completed.
@@ -87,6 +95,24 @@ public:
     int mission_number() const{
         return m_mission;
     }
+    //  There are some in StoryPlan::others_of(), and they are done.
+    bool others_done() const;
+    //  What the game calls the mission `number`.
+    std::string name_of(int number) const{
+        const PlanMission* const mission = m_plan.mission(number);
+        return mission ? mission->name : std::string();
+    }
+    //  The part after `part` that a marker at this place leads to. Null when it
+    //  leads to none or to one before it.
+    const PlanPart* part_after_at(const PlanPart& part, const CityPoint& marker) const;
+    //  The last part before `part` that the marker leads to; null when there is
+    //  none.
+    const PlanPart* marker_before(const PlanPart& part) const;
+    //  The arena behind the door that `part`, a talk, leads through. Null when
+    //  there is none, or when it takes a special donut.
+    const PlanPart* arena_behind(const PlanPart& part) const;
+    //  The special donuts that the story asks for after `part`.
+    std::vector<std::string> donuts_to_come(const PlanPart& part) const;
     //  Null when it is not known, or not one of the plan.
     const PlanMission* mission() const{
         return m_plan.mission(m_mission);
@@ -111,7 +137,17 @@ private:
     //  While the mission is not known: of the parts `here` those that may be.
     std::vector<size_t> that_fit(std::vector<size_t> here, const CityPoint& marker) const;
     std::optional<size_t> find(const CityPoint& marker, bool& sure) const;
+    //  Of some portals the plan only knows the part of the city that they are
+    //  in: the one that the marker may stand at, where nothing else is near.
+    std::optional<size_t> portal_around(const CityPoint& marker) const;
+    bool is_portal_around(size_t part, const CityPoint& marker) const;
+    //  The same for the next part, when all before it in this mission is done and
+    //  nobody was in there. Then the marker does not stand for a later mission,
+    //  also when one has a part right there.
+    std::optional<size_t> next_portal(const CityPoint& marker) const;
 
+    //  The part of this mission that waits for other missions; not the first.
+    std::optional<size_t> halfway() const;
     //  The first part of this mission that is not done, when that is known.
     std::optional<size_t> next_part() const;
     //  Where the story is in the plan's order: the first turn that may be next.

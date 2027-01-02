@@ -1,0 +1,177 @@
+{
+ "missions": [
+  {
+   "mission": 1,
+   "name": "Side Mission 120",
+   "title": "Donuts of Unworldly Deliciousness!",
+   "before": [
+    "The main story is done up to Main Mission 42, and the game has the Mega Dimension expansion.",
+    "A party of level 70 or higher. Flying, Psychic or Fairy moves help against the five Mankey at the end.",
+    "At least three berries in the bag."
+   ],
+   "parts": [
+    {
+     "name": "to the roof of Hotel Z, to Ansha and Hoopa",
+     "at": [660.0, 872.0],
+     "rows": [2],
+     "marker": false,
+     "side": true,
+     "by_hand": "Take the elevator in Hotel Z to the roof and talk to Ansha. Then turn on the guidance of the side mission in the mission list.",
+     "guide": "This is Side Mission 120, which opens the expansion.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the stall of the baker in Magenta Sector 6, for the butter",
+     "at": [238.0, 489.0],
+     "marker": false,
+     "side": true,
+     "by_hand": "Follow the marker of Side Mission 120 to the bread stall west of Nouveau Café Truck No. 3, and win the double battle.",
+     "guide": "A double battle beside your rival, against Grisham and Tarragon, with Pokémon up to level 72.",
+     "sure": "low"
+    },
+    {
+     "name": "back to Hotel Z, for the first donut",
+     "kind": "donuts",
+     "donuts": {"count": 1, "berries": 3},
+     "at": [660.0, 872.0],
+     "marker": false,
+     "side": true,
+     "by_hand": "Talk to Ansha in the lobby of Hotel Z and make a donut with any three berries.",
+     "sure": "high"
+    },
+    {
+     "name": "to Ansha on the bank of the canal near Justice Dojo",
+     "at": [657.0, 539.0],
+     "marker": false,
+     "side": true,
+     "by_hand": "Follow the marker to Ansha on the bank of the canal, and go through the portal with Ansha.",
+     "sure": "low"
+    },
+    {
+     "name": "behind Ansha through Hyperspace",
+     "at": [657.0, 539.0],
+     "marker": false,
+     "side": true,
+     "by_hand": "Go straight on and to the right at the first corner, then forward and left at the wide place. Five Mankey attack there. Beat them and go on to Ansha.",
+     "guide": "Five wild Mankey of level 110 attack on the way.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 2,
+   "name": "Hyperspace Mission 1",
+   "title": "Hyperspace Lumiose Survey No. 1",
+   "before": [
+    "A Pokémon in the party that holds its own Mega Stone: the battle with Korrina only counts when you Mega Evolve.",
+    "Some 15 berries and 20 balls or more."
+   ],
+   "parts": [
+    {
+     "name": "to the Rust Syndicate Office, for what the last survey brought",
+     "at": [317.0, 623.0],
+     "sure": "high"
+    },
+    {
+     "name": "the survey: 7,000 points",
+     "kind": "survey",
+     "points": 7000,
+     "donuts": {"count": 3, "berries": 3},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "guide": "Only distortions of one star exist by now. A task gives its points when all of it is done; half of it gives nothing.",
+     "sure": "medium"
+    },
+    {
+     "name": "back to the office, for the battle with Korrina",
+     "at": [317.0, 623.0],
+     "guide": "Korrina fights with four Pokémon of level 85, the last one a Mega Lucario Z. It does not matter whom you choose to come along.",
+     "by_hand": "Mega Evolve at least once in the battle with Korrina, or it begins again.",
+     "sure": "high"
+    },
+    {
+     "name": "to the portal in Rouge Sector 1, near Wild Zone 3: Mega Absol Z",
+     "kind": "arena",
+     "donuts": {"count": 1, "stars": 1, "berries": 3},
+     "at": [443.0, 341.0],
+     "by_hand": "Follow the marker to Korrina and the portal, beat and catch the Rogue Mega Absol Z, and hit the golden ball after it.",
+     "guide": "Level 105. Fairy moves do the most.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 3,
+   "name": "Hyperspace Mission 2",
+   "title": "Lebanne Arrives with a Bang!",
+   "parts": [
+    {
+     "name": "to Lebanne and Gwynn at Hotel Z",
+     "at": [660.0, 872.0],
+     "guide": "A double battle beside Naveen, with Pokémon up to level 74.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 4,
+   "name": "Hyperspace Mission 3",
+   "title": "Hyperspace Lumiose Survey No. 2",
+   "before": [
+    "Several Hyper Berries, for the donut of two stars that the portal at the end asks for. Berries from the stalls give one star at most here. The blue Couriers in the battle zones, the red distortions, have Hyper Berries."
+   ],
+   "parts": [
+    {
+     "name": "to the Rust Syndicate Office, for what the last survey brought",
+     "at": [317.0, 623.0],
+     "sure": "high"
+    },
+    {
+     "name": "the survey: 10,000 points",
+     "kind": "survey",
+     "points": 10000,
+     "donuts": {"count": 3, "stars": 1, "berries": 4},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "sure": "medium"
+    },
+    {
+     "name": "over the roofs to the portal in Bleu Sector 4: Mega Staraptor",
+     "kind": "arena",
+     "donuts": {"count": 1, "stars": 2, "berries": 4},
+     "at": [252.0, 625.0],
+     "ways": [
+      [["lift", 226, 607], ["roof", 218, 610], ["roof", 206, 616], ["roof", 209, 626], ["roof", 213, 634], ["roof", 215, 641], ["climb", 221, 641, "east"], ["roof", 233, 637], ["climb", 235, 636, "east"], ["roof", 252, 625]],
+      [["climb", 186, 710, "south-east"], ["roof", 215, 698], ["roof", 246, 699], ["roof", 254, 692], ["roof", 257, 682], ["roof", 243, 670], ["roof", 228, 669], ["glide", 214, 645], ["climb", 221, 641, "east"], ["roof", 233, 637], ["climb", 235, 636, "east"], ["roof", 252, 625]]
+     ],
+     "by_hand": "Take the Holovator north west of the marker to the roof, go south along that side, and climb the ladders to the portal. Or climb the scaffold south west of the marker and glide to that block. Beat and catch the Rogue Mega Staraptor, and hit the golden ball after it.",
+     "guide": "Level 120. Electric and Ice moves do the most.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 5,
+   "name": "Hyperspace Mission 4",
+   "title": "Le Musée et le Café",
+   "parts": [
+    {
+     "name": "to the Lumiose Museum, and through it with Ansha and Korrina",
+     "at": [606.0, 27.0],
+     "by_hand": "Go with Ansha and Korrina from room to room in the museum: five stops, each with a talk.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Café Soleil",
+     "at": [132.0, 782.0],
+     "sure": "high"
+    },
+    {
+     "name": "back to Hotel Z",
+     "at": [660.0, 872.0],
+     "sure": "high"
+    }
+   ]
+  }
+ ]
+}

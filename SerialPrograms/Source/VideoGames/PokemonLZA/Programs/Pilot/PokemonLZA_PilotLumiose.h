@@ -37,12 +37,29 @@ struct PilotLumioseOptions{
     //  False: no Pokemon that walks around lets itself be caught. The story goes
     //  on without them.
     bool catches = true;
+    //  Mega Dimension: the bag has berries for so many donuts.
+    size_t berries = 1000;
     //  False: nor does one of the story. It is beaten, and the balls do nothing.
     bool balls = true;
     //  So many battles with a Pokemon of the story to catch are lost first.
     size_t losses = 0;
     //  So often a wild one behind a door looks caught and is not.
     size_t false_catches = 0;
+    //  So often an arena looks won and is not.
+    size_t false_arenas = 0;
+    //  Ansha makes the special donuts also when the story does not ask for them.
+    bool any_donut = false;
+    //  Before all others the bag has so many donuts that open no portal.
+    size_t other_donuts = 0;
+    //  Hoopa's list closes after one that is not good enough.
+    bool list_closes = false;
+    //  The first visit that leaves a survey unfinished seems to have filled it,
+    //  and its goal reads without the last digit.
+    bool goal_misread = false;
+    //  The arenas in the streets are up to so many metres from where the plan has them.
+    double arenas_off = 0;
+    //  One visit to Hyperspace brings up to so many percent of a survey.
+    int survey_percent = 40;
     //  Once all parts are done the city stays as it is, without a marker.
     //  Otherwise the game goes back to the HOME menu.
     bool goes_on_after = false;
@@ -81,6 +98,19 @@ public:
     CatchEnd catch_pokemon(bool wild);
     bool fly_to_center();
     bool fly_to_battle_zone();
+
+    //  Of Mega Dimension.
+    AnshaVisit make_donuts(const PlanDonuts& donuts);
+    //  So many of the special ones were made.
+    size_t specials_made() const{
+        return m_specials_made;
+    }
+    std::vector<PortalPlace> find_distortions();
+    bool in_hyperspace() const{
+        return m_hyperspace && m_scenes.empty();
+    }
+    SurveyVisit survey();
+    ArenaEnd arena();
 
     //  The part that is next; `options.end` when all are done.
     size_t part() const{
@@ -142,6 +172,24 @@ private:
     bool at_part() const;
     void time_passes(Milliseconds duration);
 
+    struct Distortion{
+        CityPoint place;
+        bool on_roof;
+    };
+    bool night() const;
+    //  Others come by day, by night, and after a visit to one.
+    void new_distortions();
+    //  A place in a street, up to `metres` from `place`.
+    CityPoint street_near(const CityPoint& place, double metres);
+    const Distortion* distortion_here() const;
+    //  For the portal or the arena that is next.
+    std::string donut_wanted() const;
+    bool has_donut_for(const PlanPart& part) const;
+    //  A part that is still to be played wants it.
+    bool is_offered(const PlanDonuts& donuts) const;
+    void into_portal();
+    void out_of_portal();
+
     const LumioseMap& m_city;
     const StoryPlan& m_plan;
     const PilotLumioseOptions m_options;
@@ -161,6 +209,7 @@ private:
     size_t m_falls = 0;
     size_t m_losses = 0;
     size_t m_false_catches = 0;
+    size_t m_false_arenas = 0;
 
     //  The numbers of the parts to play, one after the other.
     std::vector<size_t> m_order;
@@ -168,6 +217,8 @@ private:
     //  None: the minimap shows no mission.
     std::optional<CityPoint> m_marker;
     bool m_part_on_roof = false;
+    //  Where the part that is next really is.
+    std::optional<CityPoint> m_place;
     //  Behind the door of a Pokemon to catch: no minimap there.
     bool m_inside = false;
     //  The battle that is on is with the Pokemon of the story to catch.
@@ -183,6 +234,18 @@ private:
     std::vector<Ladder> m_roof_ladders;
     std::vector<CityPoint> m_lifts;
     std::vector<CityPoint> m_things;
+
+    std::vector<Distortion> m_distortions;
+    bool m_distortions_of_night = false;
+    size_t m_berries;
+    //  In the bag, by their recipes.
+    std::vector<std::string> m_donuts;
+    size_t m_specials_made = 0;
+    bool m_goal_misread = false;
+    //  Ansha made the donuts of the part, and says something at the hotel.
+    bool m_donut_talk = false;
+    bool m_hyperspace = false;
+    int m_points = 0;
 
     std::deque<PilotScene> m_scenes;
     //  The battle that is on is the one with the wild Pokemon of the part.

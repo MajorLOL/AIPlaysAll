@@ -110,6 +110,7 @@ struct PilotScene{
         LOSE_GUIDE, //  the minimap shows no mission until the guidance is on again
         SHOP,       //  A buys, B leaves
         TICKET,     //  the minimap shows no mission until `count` battles are won in the Battle Zone
+        LIST,       //  nothing in it reads; A `count` times goes on, B leaves
     };
     Kind kind;
     int count = 1;

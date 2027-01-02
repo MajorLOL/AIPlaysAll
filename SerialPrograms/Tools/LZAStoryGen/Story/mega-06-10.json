@@ -1,0 +1,139 @@
+{
+ "missions": [
+  {
+   "mission": 6,
+   "name": "Hyperspace Mission 5",
+   "title": "A Boom from the Strategy Room",
+   "parts": [
+    {
+     "name": "to the strategy meeting room of Hotel Z",
+     "at": [660.0, 872.0],
+     "guide": "It is the dining room beside the lobby.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 7,
+   "name": "Hyperspace Mission 6",
+   "title": "Hyperspace Lumiose Survey No. 3",
+   "before": [
+    "Several Hyper Berries, for the donut of three stars that the portal at the end asks for. Berries from the stalls give one star at most here. The blue Couriers in the battle zones, the red distortions, have Hyper Berries."
+   ],
+   "parts": [
+    {
+     "name": "to the Rust Syndicate Office, for what the last survey brought",
+     "at": [317.0, 623.0],
+     "sure": "high"
+    },
+    {
+     "name": "the survey: 15,000 points",
+     "kind": "survey",
+     "points": 15000,
+     "donuts": {"count": 3, "stars": 2, "berries": 5},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "guide": "From here on there are battle zones too, with a red triangle on the map.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the portal at the Sushi High Roller: Mega Tatsugiri",
+     "kind": "arena",
+     "donuts": {"count": 1, "stars": 3, "berries": 5},
+     "at": [515.0, 180.0],
+     "by_hand": "Beat and catch the Rogue Mega Tatsugiri at the portal beside the restaurant, and hit the golden ball after it.",
+     "guide": "Level 140. Fairy moves do the most. Below half of its HP it shoots more.",
+     "sure": "high"
+    }
+   ]
+  },
+  {
+   "mission": 8,
+   "name": "Hyperspace Mission 7",
+   "title": "Naveen's Not OK",
+   "parts": [
+    {
+     "name": "to room 203 of Hotel Z",
+     "at": [660.0, 872.0],
+     "rows": [1],
+     "by_hand": "Take the elevator in Hotel Z to 2F and talk to Lida at the door of room 203.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 9,
+   "name": "Hyperspace Mission 8",
+   "title": "Hyperspace Lumiose Survey No. 4",
+   "before": [
+    "Several Hyper Berries, for the donut of three stars that the portal at the end asks for. Berries from the stalls give one star at most here. The blue Couriers in the battle zones, the red distortions, have Hyper Berries."
+   ],
+   "parts": [
+    {
+     "name": "to the Rust Syndicate Office, for what the last survey brought",
+     "at": [317.0, 623.0],
+     "sure": "high"
+    },
+    {
+     "name": "the survey: 23,000 points",
+     "kind": "survey",
+     "points": 23000,
+     "donuts": {"count": 3, "stars": 3, "berries": 6},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Jacinthe and Griselle in Hotel Richissime",
+     "at": [753.0, 88.0],
+     "guide": "A double battle beside Lida, with Pokémon up to level 75.",
+     "sure": "high"
+    },
+    {
+     "name": "to the portal inside Hotel Richissime: Mega Meowstic",
+     "kind": "arena",
+     "donuts": {"count": 1, "stars": 3, "berries": 6},
+     "at": [753.0, 88.0],
+     "by_hand": "The portal is in the hotel, on the right. Beat and catch the Rogue Mega Meowstic. When it puts up a cage, hit the darker piece at the back of it a few times, go in and wait for the blast. Hit the golden ball after it.",
+     "guide": "Level 150. Bug, Ghost and Dark moves do the most.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 10,
+   "name": "Hyperspace Mission 9",
+   "title": "Hyperspace Lumiose Survey No. 5",
+   "before": [
+    "A Pokémon with a Ground or Fighting move in the first place, for the boulders in Wild Zone 9. Ground moves are the best against Mega Heatran too.",
+    "Several Hyper Berries, for the donut of four stars that the portal at the end asks for. Berries from the stalls give two stars at most here. The blue Couriers in the battle zones, the red distortions, have Hyper Berries."
+   ],
+   "parts": [
+    {
+     "name": "to the Rust Syndicate Office, for the battle with Canari and Ivor",
+     "at": [317.0, 623.0],
+     "guide": "A double battle, with Pokémon up to level 75.",
+     "sure": "high"
+    },
+    {
+     "name": "the survey: 28,000 points",
+     "kind": "survey",
+     "points": 28000,
+     "donuts": {"count": 3, "stars": 3, "berries": 7},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the portal behind the boulders in Wild Zone 9: Mega Heatran",
+     "kind": "arena",
+     "donuts": {"count": 1, "stars": 4, "berries": 7},
+     "at": [103.0, 570.0],
+     "by_hand": "Break the boulders in Wild Zone 9 with a Ground or Fighting move. Beat and catch the Rogue Mega Heatran behind them, and hit the golden ball after it.",
+     "guide": "Level 180. Ground moves do four times the damage.",
+     "sure": "low"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,183 @@
+{
+ "missions": [
+  {
+   "mission": 11,
+   "name": "Hyperspace Mission 10",
+   "title": "Mayhem at Midnight",
+   "parts": [
+    {
+     "name": "to room 204 of Hotel Z",
+     "at": [660.0, 872.0],
+     "rows": [1],
+     "by_hand": "Go to room 204 on 2F of Hotel Z, and then sleep in your own room.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 12,
+   "name": "Hyperspace Mission 11",
+   "title": "Hyperspace Lumiose Survey No. 6",
+   "before": [
+    "Strong Hyper Berries for the special donut, such as Hyper Tanga, Kasib, Chople and Shuca. They come from distortions of four and five stars: do not use them up."
+   ],
+   "parts": [
+    {
+     "name": "to the Rust Syndicate Office, and into Hyperspace with the others",
+     "at": [317.0, 623.0],
+     "sure": "high"
+    },
+    {
+     "name": "through Hyperspace to Corbeau, Philippe and Vinnie",
+     "at": [317.0, 623.0],
+     "marker": false,
+     "by_hand": "Go past Korrina and up the stairs behind her, past Ivor at the fountain, over the square and to the right. Climb the scaffold before Tarragon onto the roof, go on over the small bridge to the edge, and jump down to Corbeau in the courtyard.",
+     "guide": "There is no clock here, and no donut is needed.",
+     "sure": "low"
+    },
+    {
+     "name": "the survey: 50,000 points",
+     "kind": "survey",
+     "points": 50000,
+     "donuts": {"count": 3, "stars": 3, "berries": 8},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Hotel Z, for the Bad Dreams Cruller",
+     "kind": "donuts",
+     "donuts": {"special": "bad-dreams", "berries": 8},
+     "at": [660.0, 872.0],
+     "by_hand": "Have Ansha make the Bad Dreams Cruller: the special donut in the menu. It needs eight strong Hyper Berries, mostly sweet and sour ones.",
+     "guide": "Buy balls and medicine now: after the talk in Centrico Plaza there is no way back.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Corbeau in Centrico Plaza, and to Darkrai",
+     "kind": "arena",
+     "donuts": {"special": "bad-dreams", "berries": 8},
+     "at": [497.0, 566.0],
+     "by_hand": "Follow the road in Hyperspace past AZ and up the pale rocks to the clearing. Beat Darkrai and Mega Darkrai, and catch it.",
+     "guide": "Level 200. Fighting, Bug and Fairy moves do the most.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 13,
+   "name": "Hyperspace Mission 12",
+   "title": "The Greatest Gift",
+   "before": [
+    "Strong Hyper Berries for three special donuts. Distortions of four and five stars have them."
+   ],
+   "parts": [
+    {
+     "name": "from the lobby of Hotel Z to the Rust Syndicate Office",
+     "at": [317.0, 623.0],
+     "sure": "high"
+    },
+    {
+     "name": "the survey: 70,000 points",
+     "kind": "survey",
+     "points": 70000,
+     "donuts": {"count": 3, "stars": 4, "berries": 8},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Corbeau at Nouveau Café",
+     "at": [547.0, 585.0],
+     "sure": "medium"
+    },
+    {
+     "name": "to Hotel Z, with the salt for Ansha",
+     "at": [660.0, 872.0],
+     "sure": "high"
+    },
+    {
+     "name": "to Ansha in Hotel Z again",
+     "at": [660.0, 872.0],
+     "after": [14, 15],
+     "sure": "medium"
+    },
+    {
+     "name": "the survey: 100,000 points",
+     "kind": "survey",
+     "points": 100000,
+     "donuts": {"count": 3, "stars": 4, "berries": 8},
+     "marker": false,
+     "by_hand": "Make donuts at Ansha in Hotel Z, go into the distortions that the map shows, and finish tasks there until the bar at the top right is full.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Hotel Z, for the Delta Old-Fashioned Donut",
+     "kind": "donuts",
+     "donuts": {"special": "delta", "berries": 8},
+     "at": [660.0, 872.0],
+     "by_hand": "Have Ansha make the Delta Old-Fashioned Donut: the special donut in the menu. It needs eight strong Hyper Berries, mostly fresh and sour ones.",
+     "sure": "medium"
+    },
+    {
+     "name": "to Korrina on the roof of Hotel Z, and to Rayquaza",
+     "kind": "arena",
+     "donuts": {"special": "delta", "berries": 8},
+     "at": [660.0, 872.0],
+     "rows": [2],
+     "by_hand": "Take the elevator in Hotel Z to the roof, talk to Korrina, and beat and catch Rayquaza.",
+     "guide": "Level 200. Ice and Fairy moves do the most. A loss against Mega Rayquaza begins with Rayquaza again.",
+     "sure": "medium"
+    }
+   ]
+  },
+  {
+   "mission": 14,
+   "name": "Hyperspace Mission 13",
+   "title": "A Ruby-Red Legend",
+   "parts": [
+    {
+     "name": "to Hotel Z, for the Omega Old-Fashioned Donut",
+     "kind": "donuts",
+     "donuts": {"special": "omega", "berries": 8},
+     "at": [660.0, 872.0],
+     "by_hand": "Have Ansha make the Omega Old-Fashioned Donut: a special donut in the menu. It needs eight strong Hyper Berries, mostly sweet and fresh ones.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the portal in Jaune Sector 11, near Wild Zone 6: Groudon",
+     "kind": "arena",
+     "donuts": {"special": "omega", "berries": 8},
+     "at": [930.0, 530.0],
+     "by_hand": "Follow the marker to Korrina and the red portal, and beat and catch Groudon.",
+     "guide": "Level 200. Water moves do nothing to Primal Groudon while it is not stunned.",
+     "sure": "low"
+    }
+   ]
+  },
+  {
+   "mission": 15,
+   "name": "Hyperspace Mission 14",
+   "title": "A Sapphire-Blue Legend",
+   "parts": [
+    {
+     "name": "to Hotel Z, for the Alpha Old-Fashioned Donut",
+     "kind": "donuts",
+     "donuts": {"special": "alpha", "berries": 8},
+     "at": [660.0, 872.0],
+     "by_hand": "Have Ansha make the Alpha Old-Fashioned Donut: a special donut in the menu. It needs eight strong Hyper Berries, mostly fresh and sour ones.",
+     "sure": "medium"
+    },
+    {
+     "name": "to the portal in Wild Zone 5: Kyogre",
+     "kind": "arena",
+     "donuts": {"special": "alpha", "berries": 8},
+     "at": [385.0, 600.0],
+     "by_hand": "Follow the marker to the blue portal at the waterfall of Wild Zone 5, and beat and catch Kyogre.",
+     "guide": "Level 200. Electric and Grass moves do the most.",
+     "sure": "low"
+    }
+   ]
+  }
+ ]
+}

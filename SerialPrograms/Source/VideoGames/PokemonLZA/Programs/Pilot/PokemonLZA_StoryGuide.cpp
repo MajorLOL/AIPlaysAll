@@ -19,13 +19,15 @@ namespace{
 //  The marker stands within some 5 metres of the place in the plan. A door may
 //  be a bit farther from whoever is behind it.
 constexpr double AT_PLACE = 12;
+//  A portal of which the plan only knows roughly where it is.
+constexpr double AROUND_PORTAL = 200;
 //  To a wild Pokemon that may not have been the right one, or not be caught.
 constexpr size_t MOST_RETURNS = 2;
 
 } // namespace
 
 
-StoryGuide::StoryGuide(const StoryPlan& plan, int mission, bool just_begun)
+StoryGuide::StoryGuide(const StoryPlan& plan, int mission, bool just_begun, bool others_done)
     : m_plan(plan)
     , m_told(mission)
     , m_mission(mission)
@@ -36,6 +38,13 @@ StoryGuide::StoryGuide(const StoryPlan& plan, int mission, bool just_begun)
 {
     if (just_begun){
         no_marker();
+    }
+    if (others_done && this->mission()){
+        const std::vector<int> others = plan.others_of(mission);
+        m_complete.insert(others.begin(), others.end());
+        if (const std::optional<size_t> waits = halfway()){
+            m_next[mission] = *waits;
+        }
     }
 }
 
@@ -214,8 +223,17 @@ std::optional<size_t> StoryGuide::find(const CityPoint& marker, bool& sure) cons
             nearest = std::min(nearest, distance(*parts[c].place, marker));
         }
     }
-    if (here.empty()){
-        return std::nullopt;
+    const bool of_this_mission = std::any_of(here.begin(), here.end(), [&](size_t part){ return parts[part].mission == m_mission; });
+    if (const std::optional<size_t> portal = of_this_mission ? std::nullopt : next_portal(marker)){
+        here = {*portal};
+        nearest = distance(*parts[*portal].place, marker);
+    }else if (here.empty()){
+        const std::optional<size_t> around = portal_around(marker);
+        if (!around){
+            return std::nullopt;
+        }
+        here.push_back(*around);
+        nearest = distance(*parts[*around].place, marker);
     }
     if (m_mission == 0){
         here = that_fit(std::move(here), marker);
@@ -270,6 +288,66 @@ std::optional<size_t> StoryGuide::find(const CityPoint& marker, bool& sure) cons
     return best;
 }
 
+bool StoryGuide::is_portal_around(size_t part, const CityPoint& marker) const{
+    const PlanPart& there = m_plan.parts()[part];
+    return there.kind == PlanPart::Kind::ARENA && there.place && distance(*there.place, marker) <= AROUND_PORTAL;
+}
+
+std::optional<size_t> StoryGuide::next_portal(const CityPoint& marker) const{
+    std::optional<size_t> next = next_part();
+    if (next && m_happened == next){
+        ++*next;    //  Only the marker had to move on.
+    }
+    if (m_over || !next || !mission() || *next <= mission()->begin || *next >= mission()->end){
+        return std::nullopt;
+    }
+    const bool waits = (m_done[*next - 1] || m_happened == *next - 1) && !m_done[*next];
+    return waits && is_portal_around(*next, marker) ? next : std::nullopt;
+}
+
+std::optional<size_t> StoryGuide::portal_around(const CityPoint& marker) const{
+    const std::vector<PlanPart>& parts = m_plan.parts();
+    //  The next one, also when something else is nearer to the marker.
+    const std::optional<size_t> next = next_part();
+    if (next && !m_over && mission() && *next < mission()->end && is_portal_around(*next, marker)){
+        return next;
+    }
+    const auto nearest = [&](const auto& may_be){
+        std::optional<size_t> best;
+        for (size_t c = 0; c < parts.size() && !m_over; c++){
+            if (!parts[c].marker || !parts[c].place || distance(*parts[c].place, marker) > AROUND_PORTAL || !may_be(c)){
+                continue;
+            }
+            if (!best || distance(*parts[c].place, marker) < distance(*parts[*best].place, marker)){
+                best = c;
+            }
+        }
+        return best && is_portal_around(*best, marker) ? best : std::nullopt;
+    };
+    //  A start half way: the mission that was told comes before all others.
+    const std::optional<size_t> of_this_mission = nearest([&](size_t part){
+        return parts[part].mission == m_mission && !m_done[part];
+    });
+    const std::optional<int> after_this = mission_after_this();
+    return of_this_mission ? of_this_mission : nearest([&](size_t part){
+        const int mission = parts[part].mission;
+        return m_mission == 0 || mission == after_this || together(mission, m_mission);
+    });
+}
+
+const PlanPart* StoryGuide::survey_of(int points){
+    const std::vector<PlanPart>& parts = m_plan.parts();
+    const auto part = std::find_if(parts.begin(), parts.end(), [&](const PlanPart& there){
+        return there.kind == PlanPart::Kind::SURVEY && there.points == points;
+    });
+    if (part == parts.end()){
+        return nullptr;
+    }
+    go_to(index_of(*part));
+    not_past(index_of(*part));
+    return &*part;
+}
+
 const PlanPart* StoryGuide::part_at(const CityPoint& marker) const{
     bool sure = false;
     const std::optional<size_t> found = find(marker, sure);
@@ -320,6 +398,10 @@ const PlanPart* StoryGuide::marker_at(const CityPoint& marker){
                 return before.marker;
             });
         go_to(begins ? begin : *found);
+        //  The marker only gets to an arena once Ansha made the donut for it.
+        if (*found > begin && part.kind == PlanPart::Kind::ARENA && m_plan.parts()[*found - 1].kind == PlanPart::Kind::DONUTS){
+            m_done[*found - 1] = true;
+        }
         if (moved){
             m_points_passed.reset();
             not_past(begins ? begin : *found);
@@ -410,6 +492,77 @@ const PlanPart* StoryGuide::next() const{
 const PlanPart* StoryGuide::next_there(const PlanPart& part) const{
     const PlanPart* const after = m_done[index_of(part)] ? next() : nullptr;
     return after && same_place(part, index_of(*after)) ? after : nullptr;
+}
+
+const PlanPart* StoryGuide::part_after_at(const PlanPart& part, const CityPoint& marker) const{
+    const size_t turn_of_it = m_plan.turn_of(index_of(part));
+    const PlanPart* const there = part_at(marker);
+    if (there && m_plan.turn_of(index_of(*there)) > turn_of_it){
+        return there;
+    }
+    //  The story goes back to where it was before `part` now and then.
+    for (size_t turn = turn_of_it + 1; turn < m_plan.order().size(); turn++){
+        const PlanPart& after = m_plan.parts()[m_plan.order()[turn]];
+        if (after.marker && after.place){
+            return distance(*after.place, marker) <= AT_PLACE ? &after : nullptr;
+        }
+    }
+    return nullptr;
+}
+
+const PlanPart* StoryGuide::marker_before(const PlanPart& part) const{
+    for (size_t turn = m_plan.turn_of(index_of(part)); turn > 0; turn--){
+        const PlanPart& before = m_plan.parts()[m_plan.order()[turn - 1]];
+        if (before.marker && before.place){
+            return &before;
+        }
+    }
+    return nullptr;
+}
+
+const PlanPart* StoryGuide::arena_behind(const PlanPart& part) const{
+    const size_t after = index_of(part) + 1;
+    if (part.kind != PlanPart::Kind::TALK || !same_place(part, after)){
+        return nullptr;
+    }
+    const PlanPart& arena = m_plan.parts()[after];
+    return arena.kind == PlanPart::Kind::ARENA && arena.donuts->special.empty() ? &arena : nullptr;
+}
+
+std::vector<std::string> StoryGuide::donuts_to_come(const PlanPart& part) const{
+    std::vector<std::string> ret;
+    const size_t now = index_of(part);
+    for (const size_t later : m_plan.order()){
+        const PlanPart& there = m_plan.parts()[later];
+        if (there.kind != PlanPart::Kind::DONUTS || there.donuts->special.empty() || later == now || m_done[later] ||
+            m_complete.contains(there.mission)
+        ){
+            continue;
+        }
+        const std::optional<size_t> waits = part_after(there.mission);
+        const bool any_order = there.mission != part.mission && waits && waits == part_after(part.mission);
+        if (any_order || m_plan.turn_of(later) > m_plan.turn_of(now)){
+            ret.push_back(there.donuts->special);
+        }
+    }
+    return ret;
+}
+
+std::optional<size_t> StoryGuide::halfway() const{
+    const PlanMission* const known = mission();
+    for (size_t c = known ? known->begin + 1 : 0; known && c < known->end; c++){
+        if (!m_plan.parts()[c].after.empty()){
+            return c;
+        }
+    }
+    return std::nullopt;
+}
+
+bool StoryGuide::others_done() const{
+    const std::vector<int> others = mission() ? m_plan.others_of(m_mission) : std::vector<int>();
+    const std::optional<size_t> waits = halfway();
+    return !others.empty() && (!waits || next_part().value_or(0) >= *waits) &&
+        std::all_of(others.begin(), others.end(), [&](int other){ return m_complete.contains(other); });
 }
 
 const PlanPart* StoryGuide::on_its_own() const{
@@ -522,7 +675,14 @@ bool StoryGuide::go_back_from(const PlanPart& part){
     if (part.mission != m_mission){
         return false;
     }
-    const size_t begin = mission()->begin;
+    //  What a part waits for begins after the parts before it: those are done.
+    size_t begin = mission()->begin;
+    for (size_t c = begin; c <= index_of(part); c++){
+        const std::vector<int>& after = parts[c].after;
+        if (!after.empty() && std::all_of(after.begin(), after.end(), [&](int other){ return m_complete.contains(other); })){
+            begin = c;
+        }
+    }
     const auto without_marker = [&](size_t c){
         return !parts[c].marker && parts[c].kind != PlanPart::Kind::POINTS;
     };
@@ -593,6 +753,15 @@ bool StoryGuide::try_another(const PlanPart& part){
         }
         m_done[index_of(*other)] = true;
     }
+}
+
+bool StoryGuide::mission_was_done(const PlanPart& part){
+    const std::optional<size_t> waits = part_after(part.mission);
+    if (part.mission != m_mission || part.kind != PlanPart::Kind::DONUTS || !waits){
+        return false;
+    }
+    to_next_mission();
+    return true;
 }
 
 void StoryGuide::mission_complete(){
