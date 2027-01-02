@@ -110,7 +110,8 @@ std::shared_ptr<const ImageRGB32> enter_lobby(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     size_t boss_slot, bool connect_to_internet,
-    OreKeeper& ore
+    OreKeeper& ore,
+    bool save_entrance
 ){
     pbf_mash_button(context, BUTTON_B, 2000ms);
 
@@ -255,8 +256,10 @@ std::shared_ptr<const ImageRGB32> enter_lobby(
             stream.log("Detected save dialog.");
             context.wait_for_all_requests();
             entrance = stream.video().snapshot();
-            static int c = 0;
-            entrance->save("entrance-" + std::to_string(c++) + ".png");
+            if (save_entrance){
+                static int c = 0;
+                entrance->save("entrance-" + std::to_string(c++) + ".png");
+            }
             pbf_press_button(context, BUTTON_A, 160ms, 5000ms);
             continue;
         }

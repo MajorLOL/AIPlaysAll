@@ -63,6 +63,7 @@
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_PiTls.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
 #include "AIPlaysAll_PokemonGoCards.h"
@@ -344,7 +345,7 @@ struct MobileH264Shared{
     double newest_when = 0;
     QuietLimit quiet_limit;                         //  only the thread of run()
     std::atomic<bool> stop{false};
-    std::thread thread;
+    PoolThread thread;
 
     static std::mutex& all_lock(){
         static std::mutex lock;
@@ -390,7 +391,7 @@ struct MobileH264Shared{
         }
         if (start){
             MobileH264Shared* self = shared.get();
-            shared->thread = std::thread([self]{ self->run(); });
+            shared->thread = PoolThread([self]{ self->run(); });
         }
         return shared;
     }
@@ -704,7 +705,7 @@ void MobileVideo::start(){
         return;
     }
     m_stop = false;
-    m_thread = std::thread([this]{
+    m_thread = PoolThread([this]{
         run();
     });
 }
@@ -1054,7 +1055,7 @@ void MobileAudio::start(){
         return;
     }
     m_stop = false;
-    m_thread = std::thread([this]{
+    m_thread = PoolThread([this]{
         run();
     });
 }
@@ -2050,7 +2051,7 @@ public:
     {
         std::promise<int> port;
         std::future<int> listening = port.get_future();
-        m_thread = std::thread([this, &port]{ run(port); });
+        m_thread = PoolThread([this, &port]{ run(port); });
         m_port = listening.get();
     }
     ~StillPhone(){
@@ -2149,7 +2150,7 @@ private:
     int m_port = 0;
     std::atomic<int> m_connections{0};
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 //  The pixels of a picture are made when someone asks for them, once for each
@@ -3957,7 +3958,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         check(off.open(QIODevice::WriteOnly), "the phone does not answer for a moment");
                         off.close();
                         const qsizetype before_start = read_lines(adb_log).size();
-                        std::thread answers([&off_file]{
+                        PoolThread answers([&off_file]{
                             std::this_thread::sleep_for(std::chrono::milliseconds(400));
                             QFile::remove(off_file);
                         });
@@ -4022,7 +4023,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     using PokemonGo::Bot::Waits;
                     //  Takes the other window away as soon as the phone was asked for something `times` times.
                     const auto away_after = [&](const QString& asked_for, qsizetype times){
-                        return std::thread([&adb_log, &window_file, asked_for, times, from = read_lines(adb_log).size()]{
+                        return PoolThread([&adb_log, &window_file, asked_for, times, from = read_lines(adb_log).size()]{
                             for (int c = 0; c < 1500 && read_lines(adb_log).mid(from).filter(asked_for).size() < times; c++){
                                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
                             }
@@ -4041,7 +4042,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     check(looks(touches, lines).isEmpty() && lines.isEmpty(), "and it does not ask that at every look (" + lines.join(" | ") + ")");
                     watch(Waits{0, 1000, 0.2, 0.6, 60, 300});
                     say_front("NotificationShade");
-                    std::thread shade = away_after("shell input keyevent 4", 1);
+                    PoolThread shade = away_after("shell input keyevent 4", 1);
                     QString why = looks(touches, lines);
                     shade.join();
                     check(!why.isEmpty() && lines.contains("shell input keyevent 4") && touches == 1, "the notifications are closed with one BACK (" + why + ": " + lines.join(" | ") + ")");
@@ -4057,7 +4058,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                           "another app is not touched (" + why + ": " + lines.join(" | ") + ")");
                     watch(Waits{0, 1000, 1.5, 0.5, 60, 300});
                     say_front("com.android.chrome/.Main");
-                    std::thread in_front = away_after("com.nianticlabs.pokemongo", 1);
+                    PoolThread in_front = away_after("com.nianticlabs.pokemongo", 1);
                     why = looks(touches, lines);
                     in_front.join();
                     check(!why.isEmpty() && app_told == 1 && touches == 0, "a game that comes in front again is no reason to ask the person (" + why + ": " + lines.join(" | ") + ")");
@@ -4070,7 +4071,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         const double app_played = bot.play_clock();
                         const std::unique_ptr<PokemonGo::Loop::Tapper> tapper = bot.phone().make_tapper(PokemonGo::Loop::Point{500, 900}, 60);
                         tapper->go();
-                        std::thread app_closed = away_after("dumpsys window", 8);
+                        PoolThread app_closed = away_after("dumpsys window", 8);
                         why = looks(touches, lines);
                         app_closed.join();
                         tapper->close();
@@ -4085,7 +4086,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     say_front("com.samsung.android.incallui/.call.InCallActivity");
                     const double call_from = bot.monotonic();
                     const double played_from = bot.play_clock();
-                    std::thread hang_up = away_after("dumpsys window", 8);
+                    PoolThread hang_up = away_after("dumpsys window", 8);
                     why = looks(touches, lines);
                     hang_up.join();
                     check(why.contains("incallui") && app_told == 1 && touches == 0 && lines.size() >= 8 && lines.size() == lines.filter("dumpsys window").size(),
@@ -4100,7 +4101,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         };
                         const qsizetype back_before = back_again();
                         qsizetype back_meanwhile = -1;
-                        std::thread hiccup([&, from = read_lines(adb_log).size()]{
+                        PoolThread hiccup([&, from = read_lines(adb_log).size()]{
                             const auto wait_until_asked = [&](qsizetype times){
                                 for (int c = 0; c < 1500 && read_lines(adb_log).mid(from).filter("dumpsys window").size() < times; c++){
                                     std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -4273,7 +4274,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             wait_told << line;
                         }, [&]{ return stop_run.load(); });
                         const qsizetype adb_start = read_lines(adb_log).size();
-                        std::thread timer([&]{
+                        PoolThread timer([&]{
                             std::this_thread::sleep_for(std::chrono::milliseconds(1500));
                             stop_run = true;
                         });
@@ -4317,7 +4318,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         }, [&]{ return gone_stop.load(); });
                         QString gone_error;
                         {
-                            std::thread watchdog([&]{
+                            PoolThread watchdog([&]{
                                 const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(120);
                                 while (!gone_done.load() && std::chrono::steady_clock::now() < until){
                                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -4360,7 +4361,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             }
                         }, [&]{ return gone_stop.load(); });
                         QString gone_error;
-                        std::thread watchdog([&]{
+                        PoolThread watchdog([&]{
                             const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(90);
                             while (!gone_done.load() && std::chrono::steady_clock::now() < until){
                                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -4414,7 +4415,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             }
                         }, [&]{ return night_stop.load(); });
                         QString night_end = "it went on";
-                        std::thread night_timer([&]{
+                        PoolThread night_timer([&]{
                             //  (once the phone is off: a while in which it is asked and does not answer)
                             for (int i = 0; i < 600 && !night_done.load() && !QFile::exists(off_file); i++){
                                 std::this_thread::sleep_for(std::chrono::milliseconds(100));

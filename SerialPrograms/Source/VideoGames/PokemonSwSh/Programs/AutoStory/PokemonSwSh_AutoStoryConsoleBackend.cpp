@@ -236,6 +236,13 @@ StoryGoal SwShConsoleBackend::read_goal(){
     }
     return ret;
 }
+StoryParty SwShConsoleBackend::read_party(bool with_text){
+    const VideoSnapshot frame = read_frame();
+    return frame
+        ? read_story_party(m_console.logger(), frame, with_text ? std::optional<Language>(m_language) : std::nullopt)
+        : StoryParty{};
+}
+
 std::string SwShConsoleBackend::read_area_name(){
     const VideoSnapshot frame = read_frame();
     return frame && is_english() ? read_story_area_name(frame) : std::string();

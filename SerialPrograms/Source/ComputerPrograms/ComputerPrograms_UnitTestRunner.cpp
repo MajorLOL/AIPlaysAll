@@ -78,6 +78,7 @@
 #include "AIPlaysAll/AIPlaysAll_SwitchSaves.h"
 #include "AIPlaysAll/AIPlaysAll_HuntOverview.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
+#include "AIPlaysAll/AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyFilter.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
@@ -157,6 +158,7 @@
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_PcAlert.h"
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll/AIPlaysAll_ShortSounds.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
@@ -335,6 +337,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_SaveBackup(ret);
     AIPlaysAll::SwitchSaves::add_tests(ret);
     AIPlaysAll::add_tests_HuntPace(ret);
+    AIPlaysAll::TimeLeft::add_tests_TimeLeft(ret);
     AIPlaysAll::add_tests_ShinyFilter(ret);
     AIPlaysAll::add_tests_HuntOverview(ret);
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
@@ -419,6 +422,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
     AIPlaysAll::add_tests_PcAlert(ret);
+    AIPlaysAll::add_tests_PoolThread(ret);
     AIPlaysAll::add_tests_ShortSounds(ret);
     AIPlaysAll::DiscordLog::add_tests_DiscordLog(ret);
     AIPlaysAll::add_tests_SwitchPi(ret);

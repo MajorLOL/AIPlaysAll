@@ -30,6 +30,7 @@
 #include "PokemonSwSh_AutoStoryFighters.h"
 #include "PokemonSwSh_AutoStoryGoal.h"
 #include "PokemonSwSh_AutoStoryMotion.h"
+#include "PokemonSwSh_AutoStoryPartyScreen.h"
 #include "PokemonSwSh_AutoStoryPlaceNames.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
 
@@ -158,6 +159,10 @@ public:
     virtual StoryGoal read_goal(){
         return look(read_story_goal);
     }
+    //  The level of the first of the party, while its list is open. Slow (OCR).
+    virtual std::optional<size_t> read_lead_level(){
+        return look(read_story_lead_level);
+    }
 
     //  Where the player is, while the save screen asks its question, and the
     //  places that the Town Map names. Only in English. Slow (OCR).
@@ -176,6 +181,13 @@ public:
     }
     virtual void learn(const std::string& what, int64_t value){
         m_learned[what] = value;
+    }
+
+    //  The party, while its screen is open. "with_text": also the levels and the
+    //  names, which is slow (OCR).
+    virtual StoryParty read_party(bool with_text){
+        (void)with_text;
+        return {};
     }
 
     virtual WallClock now() = 0;

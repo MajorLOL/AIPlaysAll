@@ -10,6 +10,7 @@
 #include <chrono>
 #include <set>
 #include <string>
+#include <vector>
 #include "Common/Compiler.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Stats.h"
@@ -64,6 +65,15 @@ public:
     //  AIPlaysAll: The ball for this Pokemon that is not the boss. Empty if the
     //  player has not chosen one. "opponent" is every Pokemon that it can be.
     virtual std::string pokemon_ball(const std::set<std::string>& opponent) const = 0;
+
+    //  AIPlaysAll: Whether to throw a ball at all. "caught" is what this adventure
+    //  has already caught, as in GlobalState.
+    virtual bool wants_to_catch(
+        const std::vector<std::set<std::string>>& caught,
+        const std::set<std::string>& opponent, bool boss
+    ) const{
+        return true;
+    }
 
     virtual std::string boss_ball(
         size_t console_index, const std::string& boss_slug

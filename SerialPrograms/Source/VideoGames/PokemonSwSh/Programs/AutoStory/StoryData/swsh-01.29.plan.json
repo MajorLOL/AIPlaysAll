@@ -1,0 +1,25 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.29",
+    "title": "Order the party and leave the Max Lair",
+    "metadata": {
+      "notes": "Starts in front of the Scientist with Sobble, Slowpoke and three Pokemon of level 65. 03.01, 03.02 and 03.04 count on the order of the party. Then south to the entrance, through what Peony says there after the first adventure. Ends on Slippery Slope just outside the Max Lair with the cave behind, where 02.01 starts.",
+      "source": "AIPlaysAll. The way is the one of 01.24 back. Not played on a console yet."
+    },
+    "events": [
+      {
+        "id": "order_party",
+        "action": "order_party",
+        "why": "Bring the strong Pokemon into the first, third and fifth place of the party, the best one first, with Slowpoke second and Sobble fourth."
+      },
+      {
+        "id": "leave_max_lair",
+        "action": "leave_max_lair",
+        "why": "Walk south out of the Max Lair, through Peony's scene, and stop right outside with the cave behind."
+      }
+    ]
+  },
+  "execution": {}
+}

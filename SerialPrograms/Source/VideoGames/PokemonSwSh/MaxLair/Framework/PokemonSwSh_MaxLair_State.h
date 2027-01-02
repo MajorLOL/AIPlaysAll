@@ -177,6 +177,10 @@ struct GlobalState{
     std::set<std::string> seen;
     void add_seen(const std::string& mon);
 
+    //  AIPlaysAll: What a ball was thrown at, in order: each one with every
+    //  Pokemon that it can be. This is the copy of one Switch.
+    std::vector<std::set<std::string>> caught;
+
     //  Battle State
     std::set<std::string> opponent;
     TimestampedValue<double> opponent_hp = -1;
