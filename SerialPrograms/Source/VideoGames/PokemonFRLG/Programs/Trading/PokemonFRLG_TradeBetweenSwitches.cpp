@@ -54,8 +54,11 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "Pokemon/Pokemon_TradeGuide.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TradeScreenReader.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "AIPlaysAll/AIPlaysAll_InstancePaths.h"
+#include "AIPlaysAll/AIPlaysAll_TradeCollection.h"
 #include "PokemonFRLG_DirectCornerReader.h"
 #include "PokemonFRLG_TradePlan.h"
 #include "PokemonFRLG_TradeBetweenSwitches.h"
@@ -130,8 +133,8 @@ std::array<bool, 6> TradeBetweenSwitches::Slots::ticked() const{
     return {SLOT_1, SLOT_2, SLOT_3, SLOT_4, SLOT_5, SLOT_6};
 }
 void TradeBetweenSwitches::Slots::tick(int slot, bool on){
-    BooleanCheckBoxOption* const slots[6] = {&SLOT_1, &SLOT_2, &SLOT_3, &SLOT_4, &SLOT_5, &SLOT_6};
-    *slots[slot] = on;
+    BooleanCheckBoxOption* const options[6] = {&SLOT_1, &SLOT_2, &SLOT_3, &SLOT_4, &SLOT_5, &SLOT_6};
+    *options[slot] = on;
 }
 
 
@@ -146,6 +149,9 @@ TradeBetweenSwitches::TradeBetweenSwitches()
         "to the second floor of a " + STRING_POKEMON + " Center, and stand right in front of the lady of the DIRECT CORNER, "
         "on the right. Go there once by hand if the game has not explained that floor yet. Keep the Switches close together, and "
         "leave the HOME button alone: it breaks the connection.<br>"
+        "<b>What it trades:</b> with the first choice below, all in the two parties that the other game can only get by trading: "
+        "what evolves in a trade, what only one of the versions has, the other starters and the other fossil. It all comes back, "
+        "and stays in the Pokédex of both games. What the collection has for a game already is skipped, and what is new is added to it.<br>"
         "<b>The games save before and after every trade:</b> a trade for good cannot be undone. The happiness of a "
         "traded " + STRING_POKEMON + " starts at 70 again, also of one that comes back.<br>"
         "<b>One goes along:</b> for each that evolves, a " + STRING_POKEMON + " of the other party that does not evolve in a "
@@ -156,12 +162,13 @@ TradeBetweenSwitches::TradeBetweenSwitches()
     , MODE(
         "<b>What to Trade:</b>",
         {
+            {Mode::POKEDEX,         "pokedex",          "Find what the other game can only get by trading, trade it and trade back"},
             {Mode::EVOLVE,          "evolve",           "Find the ones that evolve by their names, trade them and trade back"},
             {Mode::BACK_AND_FORTH,  "back-and-forth",   "The ticked slots: trade them and trade back"},
             {Mode::FOR_GOOD,        "for-good",         "The ticked slots: trade them for good"},
         },
         LockMode::LOCK_WHILE_RUNNING,
-        Mode::EVOLVE
+        Mode::POKEDEX
     )
     , LANGUAGE_0(
         "<b>Game Language of Console 0:</b>",
@@ -182,6 +189,13 @@ TradeBetweenSwitches::TradeBetweenSwitches()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , NATIONAL_DEX(
+        "<b>Both Games Have the National Dex:</b><br>"
+        "Also trade " + STRING_POKEMON + " that are not from Kanto, such as Murkrow and Misdreavus. Without the National Dex in "
+        "both games they stay where they are: the game refuses them.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
         &NOTIFICATION_STATUS_UPDATE,
@@ -194,6 +208,7 @@ TradeBetweenSwitches::TradeBetweenSwitches()
     PA_ADD_OPTION(LANGUAGE_0);
     PA_ADD_OPTION(LANGUAGE_1);
     PA_ADD_OPTION(WITH_ITEMS);
+    PA_ADD_OPTION(NATIONAL_DEX);
     PA_ADD_OPTION(SLOTS);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -201,11 +216,11 @@ TradeBetweenSwitches::TradeBetweenSwitches()
     MODE.add_listener(*this);
 }
 void TradeBetweenSwitches::on_config_value_changed(void* object){
-    const bool by_name = MODE == Mode::EVOLVE;
-    const ConfigOptionState names = by_name ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN;
-    LANGUAGE_0.set_visibility(names);
-    LANGUAGE_1.set_visibility(names);
-    WITH_ITEMS.set_visibility(names);
+    //  (The languages in every mode: what is traded goes into the collection.)
+    const Mode mode = MODE;
+    const bool by_name = mode == Mode::POKEDEX || mode == Mode::EVOLVE;
+    WITH_ITEMS.set_visibility(by_name ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    NATIONAL_DEX.set_visibility(mode == Mode::POKEDEX ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     SLOTS.set_visibility(by_name ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
 }
 
@@ -914,7 +929,8 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
 
     const Mode mode = MODE;
     const std::array<bool, 6> ticked = SLOTS.ticked();
-    if (mode != Mode::EVOLVE && ticked == std::array<bool, 6>{}){
+    const bool by_name = mode == Mode::POKEDEX || mode == Mode::EVOLVE;
+    if (!by_name && ticked == std::array<bool, 6>{}){
         throw UserSetupError(env.logger(), "No slot to trade is ticked.");
     }
 
@@ -965,6 +981,19 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
                 throw UserSetupError(env.logger(), console_text(c) + ": " + e.message());
             }
         }
+
+        //  Whose Pokedex each of them fills.
+        AIPlaysAll::TradeCollection::TwoSaves collection(
+            env.logger(), "PokemonFRLG",
+            AIPlaysAll::TradeCollection::installations_of(
+                AIPlaysAll::current_instance(),
+                {
+                    AIPlaysAll::TradeCollection::board_port(env.console(0)),
+                    AIPlaysAll::TradeCollection::board_port(env.console(1))
+                },
+                AIPlaysAll::TradeCollection::installation_boards()
+            )
+        );
 
         //  Where are they? On the trade screen already, or at the counter.
         bool trading[2] = {false, false};
@@ -1026,7 +1055,7 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
             for (int slot = 0; slot < TRADE_PARTY_SIZE; slot++){
                 TradePlan::Member& member = parties[player.index()][(size_t)slot];
                 member.there = sides[player.index()].there[(size_t)slot];
-                if (member.there && mode == Mode::EVOLVE){
+                if (member.there){
                     member.slug = read_trade_species(player.console, language, screen, slot);
                     player.log(slot_text(slot) + ": " + (member.slug.empty() ? "(not a species' name)" : member.slug));
                 }
@@ -1036,7 +1065,22 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
             throw UserSetupError(env.logger(), "Each party needs two Pokemon or more.");
         }
         std::vector<TradePlan::Pair> plan;
-        if (mode == Mode::EVOLVE){
+        if (mode == Mode::POKEDEX){
+            TradePlan::PokedexPlan found = TradePlan::plan_pokedex(
+                parties[0], parties[1], collection.read(), WITH_ITEMS, NATIONAL_DEX
+            );
+            for (const std::string& line : found.lines){
+                env.log(line);
+            }
+            plan = std::move(found.pairs);
+            if (plan.empty()){
+                env.log(
+                    "Neither party has a Pokemon that the other game misses and can only get by trading. Is the game language "
+                    "right at both consoles? One with a nickname is not recognized: tick its slot and choose \"The ticked slots\".",
+                    COLOR_RED
+                );
+            }
+        }else if (mode == Mode::EVOLVE){
             plan = TradePlan::plan_evolutions(parties[0], parties[1], WITH_ITEMS);
             if (plan.empty()){
                 env.log(
@@ -1052,6 +1096,36 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
                 env.log("Not traded: " + slot_text(slot) + " is empty in one of the two games.", COLOR_ORANGE);
             }
         }
+
+        //  The species in the slots now.
+        std::array<std::string, TRADE_PARTY_SIZE> species[2];
+        for (size_t side = 0; side < 2; side++){
+            for (size_t slot = 0; slot < TRADE_PARTY_SIZE; slot++){
+                species[side][slot] = parties[side][slot].slug;
+            }
+        }
+        //  What stands in a slot after it evolved: read, and one of those that
+        //  it can become.
+        auto read_evolved = [&](size_t side, size_t slot, const std::string& from) -> std::string{
+            const Pokemon::TradeGuide::Game* game = Pokemon::TradeGuide::find_game("PokemonFRLG");
+            if (game == nullptr || from.empty()){
+                return "";
+            }
+            const std::vector<Pokemon::TradeGuide::Evolution> can = Pokemon::TradeGuide::evolutions_of(*game, from);
+            if (can.size() == 1){
+                return can[0].to;
+            }
+            std::string read;
+            only(side, [&](const Player& player){
+                read = read_trade_species(player.console, player.leader() ? LANGUAGE_0 : LANGUAGE_1, player.look(), (int)slot);
+            });
+            for (const Pokemon::TradeGuide::Evolution& evolution : can){
+                if (evolution.to == read){
+                    return read;
+                }
+            }
+            return "";
+        };
 
         const int rounds = mode == Mode::FOR_GOOD ? 1 : 2;
         std::string for_good;
@@ -1103,6 +1177,7 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
 
                 const Side before[2] = {sides[0], sides[1]};
                 read_sides("after the trade", "");
+                bool evolved[2] = {false, false};   //  what came to this side
 
                 //  What came is what the other one gave, or what it evolved into.
                 for (size_t own = 0; own < 2; own++){
@@ -1130,6 +1205,33 @@ void TradeBetweenSwitches::program(MultiSwitchProgramEnvironment& env, Cancellab
                     }else{
                         env.log(console_text(1 - own) + ", " + slot_text(pair.slot[1 - own]) + ", evolved.", COLOR_BLUE);
                         stats.evolved++;
+                        evolved[own] = true;
+                    }
+                }
+
+                //  Both trades of it are made: into the collection.
+                std::swap(species[0][(size_t)pair.slot[0]], species[1][(size_t)pair.slot[1]]);
+                for (size_t own = 0; own < 2; own++){
+                    std::string& here = species[own][(size_t)pair.slot[own]];
+                    const std::string came = here;
+                    collection.registered(own, came);
+                    if (mode == Mode::FOR_GOOD){
+                        collection.moved(1 - own, came);
+                    }
+                    if (evolved[own]){
+                        here = read_evolved(own, (size_t)pair.slot[own], came);
+                        collection.registered(own, here);
+                        if (mode == Mode::FOR_GOOD){
+                            collection.evolved(own, came, here);
+                        }
+                    }
+                    if (round == 1){
+                        //  Home again, as another species maybe.
+                        const std::string& left_as = parties[own][(size_t)pair.slot[own]].slug;
+                        if (here != left_as){
+                            collection.evolved(own, left_as, here);
+                            parties[own][(size_t)pair.slot[own]].slug = here;
+                        }
                     }
                 }
                 stats.trades++;

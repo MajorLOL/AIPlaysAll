@@ -5,7 +5,9 @@
  *  Trades between two Switches that are both connected to this computer,
  *  each with a board and a capture card of its own: for the Pokemon that
  *  evolve only when they are traded, and for those that only the other
- *  version has. It meets the other game at the DIRECT CORNER on the second
+ *  version has. It finds them by itself (Pokemon_TradeGuide.h), and looks in
+ *  the collection (AIPlaysAll_Collection.h) for what each save has already.
+ *  It meets the other game at the DIRECT CORNER on the second
  *  floor of a Pokemon Center, walks to the chairs of the TRADE CENTER and
  *  trades, and trades back.
  *
@@ -61,6 +63,7 @@ private:
     StaticTextOption SETUP_TEXT;
 
     enum class Mode{
+        POKEDEX,
         EVOLVE,
         BACK_AND_FORTH,
         FOR_GOOD,
@@ -70,6 +73,7 @@ private:
     OCR::LanguageOCROption LANGUAGE_0;
     OCR::LanguageOCROption LANGUAGE_1;
     BooleanCheckBoxOption WITH_ITEMS;
+    BooleanCheckBoxOption NATIONAL_DEX;
 
     class Slots : public GroupOption{
     public:

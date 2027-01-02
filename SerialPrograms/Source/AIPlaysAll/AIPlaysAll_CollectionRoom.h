@@ -229,7 +229,8 @@ public:
                 open(canvas, m_ways[way]);
             }
         }else if (id == "ctrade"){
-            canvas.go_room("trade");
+            //  (The list there says with what it is traded, and what to get first.)
+            canvas.go_room(m_entry < 0 ? QString("trade") : "trade:" + QString::fromStdString(m_entries[(size_t)m_entry].game->key));
         }
     }
     virtual bool key(Canvas& canvas, QKeyEvent& event) override{
