@@ -26,7 +26,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
@@ -37,6 +36,7 @@
 #include "AIPlaysAll_PokemonGoMinigame.h"
 #include "AIPlaysAll_PokemonGoNav.h"
 #include "AIPlaysAll_PokemonGoVision.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -156,7 +156,7 @@ private:
     bool m_own = false;                     //  ... and whether that was a touch the loop asked for (both: only with m_lock)
     std::atomic<int> m_taps{0};
     std::atomic<int> m_swipes{0};
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 //  Everything else the loop needs from the app.
@@ -311,7 +311,7 @@ private:
     std::mutex m_wake_lock;
     std::condition_variable m_wake;
     bool m_woken = false;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 //  The little game of one charged attack (see Minigame::Game): the loop gives it the pictures, the tapper asks it for the swipes.

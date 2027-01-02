@@ -9,7 +9,6 @@
 #include <cmath>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <QElapsedTimer>
 #include <QMouseEvent>
 #include <QPainter>
@@ -21,6 +20,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneView.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -188,7 +188,7 @@ private:
         const QSize picture = m_picture.size();
         std::shared_ptr<Touches> touches = m_touches;
         //  The agent waits for the phone: not on the thread of the window.
-        std::thread([=]{
+        PoolThread([=]{
             std::lock_guard<std::mutex> lock(touches->lock);
             try{
                 const MobileAgent agent(host, port, token, 5000);

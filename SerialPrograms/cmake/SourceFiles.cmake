@@ -2250,6 +2250,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PaperMario.h
     Source/AIPlaysAll/AIPlaysAll_PokemonSnap.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonSnap.h
+    Source/AIPlaysAll/AIPlaysAll_PoolThread.cpp
+    Source/AIPlaysAll/AIPlaysAll_PoolThread.h
+    Source/AIPlaysAll/AIPlaysAll_PoolThread_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_StillPicture.cpp
     Source/AIPlaysAll/AIPlaysAll_StillPicture.h
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
