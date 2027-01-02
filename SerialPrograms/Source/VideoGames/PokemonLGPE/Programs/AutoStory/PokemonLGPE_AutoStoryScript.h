@@ -63,6 +63,13 @@ enum class StepType{
     //  are caught. "text": the ones to catch ("oddish|bellsprout"), or "" for
     //  any. It ends somewhere on "walk".
     CATCH,
+    //  Up and down "walk" among the wild Pokemon, and catches up to "count" of
+    //  them, for the experience. Fewer are fine too: it does not fail.
+    TRAIN,
+    //  The player stands next to somebody who teaches the partner a move of the
+    //  type Electric. "degrees": where that is. "walk": the one that comes next.
+    //  It goes on without the move when there is none to get.
+    LESSON,
     //  The player has just come into a Pokemon Center: to the nurse, who heals
     //  the party, and out again. "walk": the one that starts at its door.
     HEAL,
@@ -75,6 +82,8 @@ struct StepData{
     const WalkData* walk;
     WalkEnd end;
     int16_t degrees;
+    //  CATCH: see there. WALK, SCENE: "fighting" where a move of that type is the
+    //  best start of a battle, and not one of the type Electric.
     const char* text;
     uint8_t count;
 };

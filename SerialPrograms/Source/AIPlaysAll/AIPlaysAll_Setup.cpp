@@ -91,6 +91,7 @@
 #include <QWheelEvent>
 #include <QWidget>
 #include <QWindow>
+#include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Cryptography/SecretSeal.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
@@ -99,6 +100,8 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
+#include "CommonFramework/Panels/PanelDescriptor.h"
+#include "CommonFramework/Panels/PanelSession.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -108,6 +111,7 @@
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
+#include "Integrations/ProgramTracker.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_ButtonWatch.h"
@@ -127,6 +131,7 @@
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Favorites.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
@@ -137,6 +142,7 @@
 #include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
+#include "AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_RunHealth.h"
@@ -883,6 +889,16 @@ public:
     virtual void stop_playing(Canvas& canvas){
         (void)canvas;
     }
+
+    //  ---- an AI agent (AIPlaysAll_PaMcpServer.h): AppView::picked_program()
+    //  and AppView::start_picked()
+    virtual QString picked_program() const{
+        return QString();
+    }
+    virtual StartPicked start_picked(Canvas& canvas){
+        (void)canvas;
+        return StartPicked::NOTHING;
+    }
 };
 
 struct Hit{
@@ -1317,6 +1333,21 @@ public:
     virtual void pick_program(int game, const QString& program) override;
     virtual void host(QWidget* content, int game, const QString& game_name, const QString& title) override;
     virtual void unhost(QWidget* content) override;
+    virtual QString picked_program() const override{
+        return m_page == nullptr || m_pending ? QString() : m_page->picked_program();
+    }
+    virtual StartPicked start_picked() override{
+        if (m_page == nullptr){
+            return StartPicked::NOTHING;
+        }
+        //  (What plays while another room is shown is closed from there.)
+        if (m_pending || (m_parked != nullptr && m_parked->plays())){
+            return StartPicked::BUSY;
+        }
+        const StartPicked done = m_page->start_picked(*this);
+        redraw();
+        return done;
+    }
     virtual bool hosting() const override{
         return m_hosting;
     }
@@ -7594,6 +7625,14 @@ QString board_lost_advice(const QString& error, bool by_itself = false){
     return by_itself ? cable : cable + " " + T("Press Start when the light Board is green again.");
 }
 
+//  What to do when the graphics card of this computer is gone
+//  (AIPlaysAll_GraphicsWatch.h); empty: "error" is another one.
+QString graphics_gone_advice(const QString& error){
+    return error.contains(GRAPHICS_GONE_TEXT)
+        ? T("Windows does not find the graphics card of this computer any more: its driver stopped, or the card came loose or got too hot. Restart the computer and press Start again. If it happens more often, install the newest driver, and check the fan and the power cable of the card.")
+        : QString();
+}
+
 //  A check that is done, one that is still waiting, or one that failed.
 enum class Light{
     OK,
@@ -8763,6 +8802,22 @@ protected:
             m_stop_wanted = true;       //  As soon as it runs.
         }
         stop_here(canvas);
+    }
+    //  The same as the button Start, for an AI agent (AppView::start_picked()).
+    virtual QString picked_program() const override{
+        const HomeProgram* program = selected_program();
+        return m_run == RunState::NONE && program != nullptr && program->runs
+            ? m_game_name + ": " + program->name : QString();
+    }
+    virtual StartPicked start_picked(Canvas& canvas) override{
+        if (m_run != RunState::NONE && m_run != RunState::PLAYING){
+            return StartPicked::BUSY;
+        }
+        if (m_run == RunState::NONE && picked_program().isEmpty()){
+            return StartPicked::NOTHING;
+        }
+        activate(canvas, "start");
+        return m_run == RunState::STARTING ? StartPicked::STARTED : StartPicked::REFUSED;
     }
     void stop_here(Canvas& canvas){
         if (m_run != RunState::RUNNING){
@@ -12004,6 +12059,10 @@ public:
         if (!board_lost.isEmpty()){
             return board_lost;
         }
+        const QString graphics_gone = graphics_gone_advice(error);
+        if (!graphics_gone.isEmpty()){
+            return graphics_gone;
+        }
         if (e.contains("home menu")){
             //  Of a game that also runs in an emulator: the card shows only the
             //  first two lines of the error, not what it says of that.
@@ -12075,7 +12134,7 @@ protected:
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
         const QString error = phone ? QString(m_error_card).remove(phone_permission_advice()).trimmed()
-            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
+            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty() && graphics_gone_advice(m_error_card).isEmpty()
             ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
             : m_error_card.simplified().section(". ", 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
@@ -25533,6 +25592,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             int claude_width = 0;
             int started = 0;
             int stopped = 0;
+            std::function<void()> on_start;
             int open_game = -1;
             QString open_program;
             QString console;
@@ -25578,7 +25638,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             screen->show_claude(show);
         };
         actions.claude_width_changed = [&](int width){ record.claude_width = width; };
-        actions.start_program = [&]{ record.started++; };
+        actions.start_program = [&]{
+            record.started++;
+            if (record.on_start){
+                record.on_start();
+            }
+        };
         actions.stop_program = [&]{ record.stopped++; };
         actions.program_keyboard = [&](bool on){
             if (on){
@@ -25642,6 +25707,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         save(window_screen, folder, "setup-60-window-games");
         save_preview(window_screen, folder, "preview-window-games");
         checker.check(has_content(window_screen.picture()), "the games are drawn");
+        checker.check(window_screen.picked_program().isEmpty() && window_screen.start_picked() == StartPicked::NOTHING && record.opened == 0,
+            "an AI agent finds no program to start on the games");
 
         //  The programs, and Start opens one in the window.
         window_screen.click("game:0");
@@ -25753,6 +25820,144 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.6);
         checker.check(record.opened == 1 && record.started == 1 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
             "and nothing opens them out of sight (the page keeps the card)");
+        checker.check(window_screen.picked_program().isEmpty() && window_screen.start_picked() == StartPicked::NOTHING && record.opened == 1,
+            "nor does an AI agent start them");
+
+        //  An AI agent presses Start (start_program of the MCP server).
+        {
+            const int opened = record.opened;
+            const int started = record.started;
+            const int closed = record.closed;
+            window_screen.click("prog:3");
+            window_screen.wait(0.2);
+            checker.check(window_screen.picked_program().endsWith(": Push Joy Sticks"),
+                "an AI agent sees which program is picked: " + window_screen.picked_program());
+            checker.check(window_screen.start_picked() == StartPicked::STARTED
+                && record.opened == opened + 1 && record.open_program == "Push Joy Sticks" && record.started == started + 1
+                && window_screen.hosting() && window_screen.page_state().contains(";run=starting;running=Push Joy Sticks"),
+                "its Start opens and starts that program, as the button does");
+            checker.check(window_screen.picked_program().isEmpty() && window_screen.start_picked() == StartPicked::BUSY && record.started == started + 1,
+                "a second Start does nothing");
+            window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+            window_screen.wait(0.6);
+            const int stopped = record.stopped;
+            checker.check(window_screen.start_picked() == StartPicked::BUSY && record.stopped == stopped && window_screen.page_state().contains(";run=running;"),
+                "nor while it runs: that button is Stop then");
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            checker.check(record.closed == closed + 1 && !window_screen.hosting() && window_screen.picked_program().endsWith(": Push Joy Sticks"),
+                "when it has stopped, the program is picked for the next start");
+
+            //  The same from the thread of the server, which asks the window.
+            class OpenPanel final : public PanelDescriptor{
+            public:
+                OpenPanel() : PanelDescriptor("Test:PushJoySticks", "Test", "Push Joy Sticks", "", "", PanelQualityStanding::DEVELOPER, false) {}
+                virtual std::unique_ptr<PanelSession> make_panel() const override{
+                    return nullptr;
+                }
+            };
+            class OpenProgram final : public TrackableProgram{
+            public:
+                std::atomic<ProgramState> state{ProgramState::STOPPED};
+                virtual const std::string& identifier() const override{
+                    return m_identifier;
+                }
+                virtual WallClock last_state_change() const override{
+                    return WallClock();
+                }
+                virtual ProgramState current_state() const override{
+                    return state.load();
+                }
+                virtual std::string current_stats() const override{
+                    return std::string();
+                }
+                virtual std::string async_start() override{
+                    return "not through the window";
+                }
+                virtual std::string async_stop() override{
+                    return std::string();
+                }
+            private:
+                std::string m_identifier = "Test:PushJoySticks";
+            };
+            const OpenPanel open_panel;
+            OpenProgram open_program;
+            ProgramTracker& tracker = ProgramTracker::instance();
+            const uint64_t panel_id = tracker.new_panel_id();
+            bool open = false;
+            //  What the main window does: the program is open when Start is done.
+            record.on_start = [&]{
+                if (!open){
+                    open = true;
+                    tracker.add_panel(panel_id, open_panel, &open_program);
+                }
+            };
+            const auto from_server = [&](const std::function<std::string(CancellableScope&)>& ask){
+                std::string answer;
+                std::atomic<bool> done{false};
+                std::thread server([&]{
+                    CancellableHolder<CancellableScope> server_scope;
+                    try{
+                        answer = ask(server_scope);
+                    }catch (const std::exception& e){
+                        answer = std::string("Refused: ") + e.what();
+                    }
+                    done.store(true);
+                });
+                while (!done.load()){
+                    //  (wait() only moves the clock of the page: the question of
+                    //  the server comes as an event.)
+                    QCoreApplication::processEvents();
+                    QThread::msleep(5);
+                    window_screen.wait(0.016);
+                    if (open){
+                        open_program.state.store(ProgramState::RUNNING);
+                    }
+                }
+                server.join();
+                return QString::fromStdString(answer);
+            };
+            const auto start_program = [](CancellableScope& server_scope){
+                return std::string(pa_mcp_start_program(ProgramTracker::MAX_ID, server_scope) ? "started" : "not in the window");
+            };
+            set_pa_mcp_window(&window_screen);
+            QString answer = from_server([](CancellableScope& server_scope){
+                return pa_mcp_picked_program(server_scope);
+            });
+            checker.check(answer.endsWith(": Push Joy Sticks"), "the MCP server sees which program is picked: " + answer);
+            window_screen.click("prog:9");
+            window_screen.wait(0.2);
+            answer = from_server(start_program);
+            checker.check(answer.startsWith("Refused: No program is picked.") && record.started == started + 1,
+                "its start_program says so when there is none: " + answer);
+            window_screen.click("prog:3");
+            window_screen.wait(0.2);
+            answer = from_server(start_program);
+            checker.check(answer == "started" && record.started == started + 2 && window_screen.hosting(),
+                "its start_program presses Start, and waits until the program runs: " + answer);
+            answer = from_server(start_program);
+            checker.check(answer.startsWith("Refused: The program \"Test:PushJoySticks\" already runs.") && record.started == started + 2,
+                "it does not start a program that runs: " + answer);
+            record.on_start = nullptr;
+            if (open){
+                tracker.remove_panel(panel_id);
+            }
+            window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+            window_screen.wait(0.3);
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            set_pa_mcp_window(nullptr);
+            answer = from_server([](CancellableScope& server_scope){
+                return pa_mcp_picked_program(server_scope);
+            });
+            checker.check(answer.isEmpty() && !window_screen.hosting(), "and without a window there is no program");
+
+            record.opened = opened;
+            record.started = started;
+            record.closed = closed;
+            window_screen.click("prog:9");
+            window_screen.wait(0.2);
+        }
 
         //  The keyboard plays the console (MajorLOL, 10 December 2026: on the
         //  big picture of FireRed W, A, S and D did not walk: the page took
@@ -26430,6 +26635,13 @@ int run_setup_test(QApplication& application, const QString& folder){
                 ProgramsPage::error_advice(lost).startsWith("The USB cable between the board and this computer came loose") &&
                     ProgramsPage::error_advice(lost).contains("Press Start") && !board_lost_advice(lost, true).contains("Press Start"),
                 "a lost board: the card says which cable, and to press Start when it does not start again by itself"
+            );
+            const QString no_graphics = QString::fromStdString(graphics_gone_error("NVIDIA GeForce RTX 3060"));
+            checker.check(
+                ProgramsPage::error_advice(no_graphics).startsWith("Windows does not find the graphics card") &&
+                    ProgramsPage::error_advice(no_graphics.simplified()) == ProgramsPage::error_advice(no_graphics) &&
+                    graphics_gone_advice(lost).isEmpty() && board_lost_advice(no_graphics).isEmpty() && no_buttons_advice(no_graphics).isEmpty(),
+                "a graphics card that is gone: the card says to restart the computer"
             );
             preview_language(before);
         }

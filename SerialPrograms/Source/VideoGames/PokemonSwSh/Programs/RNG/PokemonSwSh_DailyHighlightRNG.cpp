@@ -468,6 +468,20 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
     uint8_t year = MAX_YEAR;
     uint16_t state_errors = 0;
 
+    //  Called while the exception is handled: the third time in a row it goes on.
+    const auto on_state_lost = [&](OperationFailedExceptionWithScreenshot& e){
+        stats.errors++;
+        env.update_stats();
+
+        state_errors++;
+        if (state_errors >= 3){
+            throw;
+        }
+        env.log("The RNG state was not found again. It will be read from scratch.", COLOR_RED);
+        e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
+        assumed_successful_iterations = 0;
+    };
+
     while (bought_highlights < NUM_HIGHLIGHTS || NUM_HIGHLIGHTS <= 0){
         iterations++;
         stats.iterations++;
@@ -511,16 +525,7 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
             try{
                 rng = Xoroshiro128Plus(refind_rng_state(env.console, context, rng.get_state(), 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES));
             }catch (OperationFailedExceptionWithScreenshot& e){
-                stats.errors++;
-                env.update_stats();
-
-                state_errors++;
-                if (state_errors >= 3){
-                    throw;
-                }
-                env.log("The RNG state was not found again. It will be read from scratch.", COLOR_RED);
-                e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
-                assumed_successful_iterations = 0;
+                on_state_lost(e);
                 continue;
             }
             stats.reads++;
@@ -570,9 +575,23 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
         }
 
         // Do required advances
-        size_t target_advances = calculate_target(env, rng.get_state(), num_npcs, HIGHLIGHT_SELECTION.all_slugs());
-        env.console.log("Needed advances: " + std::to_string(target_advances));
-        do_rng_advances(env.console, context, rng, target_advances, ADVANCE_PRESS_DURATION, ADVANCE_RELEASE_DURATION);
+        try{
+            do_rng_advances_to_target(
+                env.console, context,
+                rng,
+                [&](Xoroshiro128PlusState state){
+                    const size_t target_advances = calculate_target(env, state, num_npcs, wanted_highlights);
+                    env.console.log("Needed advances: " + std::to_string(target_advances));
+                    return target_advances;
+                },
+                ADVANCE_PRESS_DURATION,
+                ADVANCE_RELEASE_DURATION,
+                SAVE_SCREENSHOTS, LOG_VALUES
+            );
+        }catch (OperationFailedExceptionWithScreenshot& e){
+            on_state_lost(e);
+            continue;
+        }
 
         // Talk to NPC and buy highlight
         return_to_overworld(env, context, false);

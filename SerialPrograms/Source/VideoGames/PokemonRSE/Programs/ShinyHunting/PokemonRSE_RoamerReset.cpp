@@ -26,6 +26,8 @@
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.h"
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryWalk.h"
 #include "PokemonRSE_RoamerLogic.h"
+#include "PokemonRSE_RoamerMapsData.h"
+#include "PokemonRSE_RoamerMapsDataRS.h"
 #include "PokemonRSE_RoamerReset.h"
 
 namespace PokemonAutomation{
@@ -79,8 +81,8 @@ std::unique_ptr<StatsTracker> RoamerReset_Descriptor::make_stats() const{
 RoamerReset::RoamerReset()
     : HOW_TO(
         "<b>For games in English.</b> The Latios or Latias that roams is made once, when you watch the TV at home "
-        "after the Hall of Fame. So the program resets to a save before that, watches the TV, flies to Slateport "
-        "City and looks for it in the grass of Route 110.<br><br>"
+        "after the Hall of Fame. So the program resets to a save before that, watches the TV, flies to Mauville "
+        "City and looks for it in the grass of Route 118.<br><br>"
         "<b>Where to save:</b><br>"
         "Emerald: in your bedroom, on the tile below the stairs, before you go down for the first time after the "
         "Hall of Fame.<br>"
@@ -88,10 +90,12 @@ RoamerReset::RoamerReset()
         "you watch it.<br><br>"
         "<b>What you need:</b><br>"
         "- Text speed Fast and the game's sound on (a shiny is heard).<br>"
-        "- A first Pokémon of level 14 to 40. With the ability Illuminate, or in Emerald Arena Trap, a search is "
-        "shorter.<br>"
-        "- A Pokémon with Fly, and Slateport City visited.<br>"
-        "- Max Repels as the first item of the bag. They keep the other wild Pokémon away.<br>"
+        "- A first Pokémon of level 36 to 40: the Repels then keep all other wild Pokémon away. With the ability "
+        "Illuminate, or in Emerald Arena Trap, a search is shorter.<br>"
+        "- A Pokémon with Fly, and Mauville City and Slateport City visited.<br>"
+        "- For Route 118: a Pokémon with Surf, and the trainers between Mauville City and the Berry Master's house "
+        "on Route 123 beaten.<br>"
+        "- Max Repels as the first item of the bag, 10 or more.<br>"
         "- A Master Ball. It flees in its first turn, so the program stops at a shiny before that: throw the ball "
         "yourself.<br><br>"
         "<b>This is a very long hunt.</b> One try takes about 10 minutes, because the program has to find it first. "
@@ -120,6 +124,17 @@ RoamerReset::RoamerReset()
         },
         LockMode::LOCK_WHILE_RUNNING,
         Player::BOY
+    )
+    , PLACE(
+        "<b>Where to look:</b><br>"
+        "On Route 118 a search takes about a minute less. If that does not work with your save, the program "
+        "continues on Route 110 by itself.",
+        {
+            {Place::ROUTE_118,  "route-118",    "Route 118, with Surf"},
+            {Place::ROUTE_110,  "route-110",    "Route 110, without Surf"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        Place::ROUTE_118
     )
     , FLY_SLOT(
         "<b>" + STRING_POKEMON + " with Fly:</b><br>"
@@ -156,6 +171,7 @@ RoamerReset::RoamerReset()
     PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(PLAYER);
+    PA_ADD_OPTION(PLACE);
     PA_ADD_OPTION(FLY_SLOT);
     PA_ADD_OPTION(MOVES_ABOVE_FLY);
     PA_ADD_OPTION(MAX_REPELS);
@@ -180,7 +196,13 @@ struct RoamerSetup{
     int fly_slot = 1;
     int moves_above_fly = 0;
     int max_repels = 0;
+    //  On Route 118, else on Route 110. Changed when that does not work.
+    bool route_118 = true;
 };
+
+//  A Max Repel works for 250 steps. A few more, as the game does not count every
+//  step: it refuses the next one while one works.
+constexpr int REPEL_STEPS = 253;
 
 enum class RoamerEnd{
     NOT_SHINY,
@@ -200,7 +222,7 @@ class RoamerTry{
 public:
     RoamerTry(
         SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-        const RoamerSetup& setup, AIPlaysAll::ResetPictures& pictures, std::atomic<uint64_t>& others
+        RoamerSetup& setup, AIPlaysAll::ResetPictures& pictures, std::atomic<uint64_t>& others
     )
         : m_env(env)
         , m_context(context)
@@ -209,6 +231,7 @@ public:
         , m_others(others)
         , m_story{env.console, context, RoamerRoute::script(), AutoStory::Starter::TREECKO, 50, 0}
     {
+        m_story.game = setup.emerald ? StoryGame::EMERALD : StoryGame::RUBY_SAPPHIRE;
         m_story.fight = [this](const std::string&, bool){
             battle();
         };
@@ -234,16 +257,30 @@ private:
     void watch_tv_ruby_sapphire();
     void answer_tv(int cursor);
     void leave_home();
-    void fly_to_slateport();
+    void walk(RoamerRoute::Leg leg);
+    //  "cursor": from where the player is now on the map of Hoenn.
+    struct CursorMove{
+        DpadPosition direction;
+        int count;
+    };
+    void fly_to(const std::string& city, const std::vector<CursorMove>& cursor);
+    //  From Littleroot Town to the grass.
+    void go_to_route_110(const std::vector<CursorMove>& cursor);
+    //  False: no Surf.
+    bool go_to_route_118();
+    bool start_surf();
     void use_repel();
-    //  In and out of the gate: it goes to another route both times.
+    //  In and out of the gate, or of the Berry Master's house: it goes to
+    //  another route both times.
     void visit_gate();
+    void visit_house();
+    void through_building(const std::string& building);
     void battle();
 
 private:
     SingleSwitchProgramEnvironment& m_env;
     ProControllerContext& m_context;
-    const RoamerSetup m_setup;
+    RoamerSetup& m_setup;
     AIPlaysAll::ResetPictures& m_pictures;
     std::atomic<uint64_t>& m_others;
     Story m_story;
@@ -251,6 +288,7 @@ private:
     std::optional<PartyMon> m_known;
     int m_repels = 0;
     bool m_needs_repel = true;
+    int m_repel_steps = 0;
     bool m_leftright = true;
 };
 
@@ -435,7 +473,15 @@ void RoamerTry::leave_home(){
     }
 }
 
-void RoamerTry::fly_to_slateport(){
+void RoamerTry::walk(RoamerRoute::Leg leg){
+    walk_leg(m_story, leg);
+    m_repel_steps += RoamerRoute::steps(leg);
+    if (m_repel_steps >= REPEL_STEPS){
+        m_needs_repel = true;
+    }
+}
+
+void RoamerTry::fly_to(const std::string& city, const std::vector<CursorMove>& cursor){
     //  Emerald has SUMMARY on top, Ruby and Sapphire have it below the moves.
     const int line = m_setup.moves_above_fly + (m_setup.emerald ? 1 : 0);
     for (int tries = 0; tries < 3; tries++){
@@ -452,16 +498,16 @@ void RoamerTry::fly_to_slateport(){
         m_story.press(BUTTON_A, 100ms, 0ms);
         if (wait_fade(m_story, 3000ms)){
             m_story.wait(1000ms);
-            //  The map of Hoenn: Slateport City is four to the right.
-            for (int c = 0; c < 4; c++){
-                m_story.dpad(DPAD_RIGHT, 50ms, 250ms);
+            for (const CursorMove& move : cursor){
+                for (int c = 0; c < move.count; c++){
+                    m_story.dpad(move.direction, 50ms, 250ms);
+                }
             }
             m_story.press(BUTTON_A, 100ms, 0ms);
             if (wait_fade(m_story, 5000ms)){
                 if (!wait_until_free(m_env.console, m_context, StartMenuState::FULL, 40000ms)){
-                    m_story.fail("The flight to Slateport City did not end.");
+                    m_story.fail("The flight to " + city + " did not end.");
                 }
-                stands_at(RoamerRoute::SLATEPORT_TO_GRASS, DPAD_DOWN);
                 return;
             }
         }
@@ -470,9 +516,83 @@ void RoamerTry::fly_to_slateport(){
         m_context.wait_for_all_requests();
     }
     m_story.fail(
-        "The program could not fly to Slateport City. Are the place of the " + STRING_POKEMON +
+        "The program could not fly to " + city + ". Are the place of the " + STRING_POKEMON +
         " with Fly and the number of field moves above it right?"
     );
+}
+
+void RoamerTry::go_to_route_110(const std::vector<CursorMove>& cursor){
+    fly_to("Slateport City", cursor);
+    m_story.maps = nullptr;
+    if (m_needs_repel){
+        use_repel();
+    }
+    stands_at(RoamerRoute::SLATEPORT_TO_GRASS, DPAD_DOWN);
+    walk(RoamerRoute::SLATEPORT_TO_GRASS);
+}
+
+bool RoamerTry::go_to_route_118(){
+    fly_to("Mauville City", {{DPAD_RIGHT, 4}, {DPAD_UP, 5}});
+    m_story.maps = m_setup.emerald ? &RoamerMapsData::MAP_SET : &RoamerMapsDataRS::MAP_SET;
+    use_repel();
+    stands_at(RoamerRoute::MAUVILLE_TO_SHORE, DPAD_DOWN);
+    walk(RoamerRoute::MAUVILLE_TO_SHORE);
+    if (!start_surf()){
+        return false;
+    }
+    stands_at(RoamerRoute::SHORE_TO_GRASS, DPAD_RIGHT);
+    m_story.just_seen = false;
+    walk(RoamerRoute::SHORE_TO_GRASS);
+    return true;
+}
+
+bool RoamerTry::start_surf(){
+    //  The shore is on the right. Without a Pokemon that knows Surf, or without
+    //  the badge for it, A does nothing there.
+    for (int tries = 0; tries < 3; tries++){
+        m_story.dpad(DPAD_RIGHT, 80ms, 300ms);
+        m_story.press(BUTTON_A, 100ms, 0ms);
+        bool words = false;
+        bool asked = false;
+        const WallClock deadline = current_time() + 8000ms;
+        WallClock last_words = current_time();
+        while (current_time() < deadline && !asked && current_time() - last_words < 1500ms){
+            const VideoSnapshot frame = m_story.snapshot();
+            if (frame && words_shown(*frame.frame, m_story.game)){
+                words = true;
+                last_words = current_time();
+                asked = question_shown(*frame.frame, m_story.game);
+            }
+            if (!asked){
+                m_story.wait(100ms);
+            }
+        }
+        if (!asked){
+            if (words){
+                pbf_mash_button(m_context, BUTTON_B, 2000ms);
+                m_context.wait_for_all_requests();
+            }
+            continue;
+        }
+        answer_question(m_story, true);
+        //  "... used SURF!", the Pokemon over the whole screen, and onto the
+        //  water.
+        const WallClock on_water = current_time() + 20000ms;
+        while (current_time() < on_water){
+            const VideoSnapshot frame = m_story.snapshot();
+            if (frame && words_shown(*frame.frame, m_story.game)){
+                m_story.press(BUTTON_B, 100ms, 250ms);
+                last_words = current_time();
+                continue;
+            }
+            if (current_time() - last_words >= 2000ms && is_free()){
+                return true;
+            }
+            m_story.wait(100ms);
+        }
+        m_story.fail("The player did not get onto the water.");
+    }
+    return false;
 }
 
 void RoamerTry::use_repel(){
@@ -481,6 +601,7 @@ void RoamerTry::use_repel(){
         return;
     }
     m_repels++;
+    m_repel_steps = 0;
     m_env.log("Max Repel " + std::to_string(m_repels) + ".");
     if (!open_start_menu(m_env.console, m_context, StartMenuState::FULL, StartMenuSlot::BAG)){
         return;
@@ -497,19 +618,30 @@ void RoamerTry::use_repel(){
     }
 }
 
-void RoamerTry::visit_gate(){
-    walk_leg(m_story, RoamerRoute::GRASS_TO_GATE);
+void RoamerTry::through_building(const std::string& building){
     if (!through_door(DPAD_UP, 450ms)){
-        m_story.fail("The gate of the Cycling Road was not entered.");
+        m_story.fail("The player did not go into " + building + ".");
     }
     m_story.wait(500ms);
     if (!through_door(DPAD_DOWN, 800ms)){
-        m_story.fail("The player did not come out of the gate of the Cycling Road.");
+        m_story.fail("The player did not come out of " + building + ".");
     }
     //  The game walks the player out of the door.
     m_story.wait(1200ms);
+}
+
+void RoamerTry::visit_gate(){
+    walk(RoamerRoute::GRASS_TO_GATE);
+    through_building("the gate of the Cycling Road");
     stands_at(RoamerRoute::GATE_TO_GRASS, DPAD_DOWN);
-    walk_leg(m_story, RoamerRoute::GATE_TO_GRASS);
+    walk(RoamerRoute::GATE_TO_GRASS);
+}
+
+void RoamerTry::visit_house(){
+    walk(RoamerRoute::GRASS_TO_HOUSE);
+    through_building("the Berry Master's house");
+    stands_at(RoamerRoute::HOUSE_TO_GRASS, DPAD_DOWN);
+    walk(RoamerRoute::HOUSE_TO_GRASS);
 }
 
 
@@ -545,6 +677,10 @@ void RoamerTry::battle(){
         //  To count it could be wrong, and to go on could mean to look at the
         //  same one twice.
         m_story.fail("The name of the wild " + STRING_POKEMON + " could not be read. The game has to be in English.");
+    case RoamerWild::TRAINER:
+        //  No way to run from that.
+        m_setup.route_118 = false;
+        m_story.fail("A trainer on the way wants to battle. Beat the trainers there first, and save again.");
     case RoamerWild::OTHER:
         break;
     }
@@ -560,12 +696,23 @@ void RoamerTry::battle(){
 RoamerEnd RoamerTry::find_it(){
     try{
         leave_home();
-        fly_to_slateport();
-        use_repel();
-        stands_at(RoamerRoute::SLATEPORT_TO_GRASS, DPAD_DOWN);
-
         const WallClock start = current_time();
-        walk_leg(m_story, RoamerRoute::SLATEPORT_TO_GRASS);
+        //  One that is known to be shiny is looked for only once, and a trainer on
+        //  the way would lose it: then where nobody is.
+        bool route_118 = m_setup.route_118 && !known_shiny();
+        if (!route_118){
+            go_to_route_110({{DPAD_RIGHT, 4}});
+        }else if (!go_to_route_118()){
+            m_env.log(
+                "No Surf: does a " + STRING_POKEMON + " of the party know it? Looking on Route 110 from now on.",
+                COLOR_RED
+            );
+            m_setup.route_118 = false;
+            route_118 = false;
+            go_to_route_110({{DPAD_LEFT, 2}, {DPAD_DOWN, 4}});
+        }
+        //  Longer where the way to the door is longer.
+        const Milliseconds turning = route_118 ? 11000ms : 8000ms;
         for (int visit = 1;; visit++){
             //  A second time after a battle: that one was no look at the route.
             for (int spin = 0; spin < 2; spin++){
@@ -579,8 +726,8 @@ RoamerEnd RoamerTry::find_it(){
                 m_leftright = !m_leftright;
                 const int ret = run_until<ProControllerContext>(
                     m_env.console, m_context,
-                    [leftright](ProControllerContext& ctx){
-                        AIPlaysAll::turn_in_place(ctx, leftright, 8000ms);
+                    [leftright, turning](ProControllerContext& ctx){
+                        AIPlaysAll::turn_in_place(ctx, leftright, turning);
                     },
                     {battle_triggered, battle_entered}
                 );
@@ -596,8 +743,15 @@ RoamerEnd RoamerTry::find_it(){
                 m_env.log("Not found in 40 minutes.", COLOR_RED);
                 return RoamerEnd::NOT_FOUND;
             }
-            m_env.log("Not here, visit " + std::to_string(visit) + ". Through the gate and back.");
-            visit_gate();
+            m_env.log(
+                "Not here, visit " + std::to_string(visit) + ". " +
+                (route_118 ? "Through the house on Route 123 and back." : "Through the gate and back.")
+            );
+            if (route_118){
+                visit_house();
+            }else{
+                visit_gate();
+            }
         }
     }catch (RoamerMet& met){
         return met.end;
@@ -618,6 +772,7 @@ void RoamerReset::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     setup.emerald = target == Target::EMERALD_LATIAS || target == Target::EMERALD_LATIOS;
     setup.latios = target == Target::EMERALD_LATIOS || target == Target::RUBY;
     setup.girl = PLAYER == Player::GIRL;
+    setup.route_118 = PLACE == Place::ROUTE_118;
     setup.fly_slot = (uint8_t)FLY_SLOT;
     setup.moves_above_fly = (uint8_t)MOVES_ABOVE_FLY;
     setup.max_repels = (uint8_t)MAX_REPELS;
@@ -629,6 +784,7 @@ void RoamerReset::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
     int failures = 0;
     int not_found = 0;
+    bool found_on_118 = false;
     bool shiny = false;
     bool other = false;
     while (!shiny){
@@ -637,12 +793,14 @@ void RoamerReset::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         stats.resets++;
         env.update_stats();
 
+        const bool route_118 = setup.route_118;
         RoamerTry one(env, context, setup, pictures, stats.others);
         RoamerEnd end = RoamerEnd::NOT_SHINY;
         try{
             one.make_it_roam();
             if (!one.known() || one.known_shiny()){
                 end = one.find_it();
+                found_on_118 = found_on_118 || (setup.route_118 && end != RoamerEnd::NOT_FOUND);
             }
             failures = 0;
         }catch (OperationFailedException& e){
@@ -663,7 +821,13 @@ void RoamerReset::program(SingleSwitchProgramEnvironment& env, ProControllerCont
                 throw;
             }
             //  Nothing was saved: a reset puts everything right, unless it goes wrong each time.
-            if (++failures >= 3){
+            failures++;
+            if (route_118 && !found_on_118 && (failures >= 2 || !setup.route_118)){
+                env.log("The way to Route 118 does not work. Looking on Route 110 from now on.", COLOR_RED);
+                setup.route_118 = false;
+                failures = 0;
+            }
+            if (failures >= 3){
                 throw;
             }
             send_program_recoverable_error_notification(env, NOTIFICATION_ERROR_RECOVERABLE, e.message());
@@ -676,7 +840,7 @@ void RoamerReset::program(SingleSwitchProgramEnvironment& env, ProControllerCont
             if (++not_found >= 2){
                 OperationFailedExceptionWithScreenshot::fire(
                     ErrorReportMode::SEND_ERROR_REPORT,
-                    "Nothing roams on Route 110, twice in a row. Is the save from before the news on the TV, and is "
+                    "Not found in 40 minutes, twice in a row. Is the save from before the news on the TV, and is "
                     "the first " + STRING_POKEMON + " of the party at level 40 or lower?",
                     env.console
                 );

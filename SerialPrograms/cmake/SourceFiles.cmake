@@ -404,6 +404,7 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_ProController.h
     Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_WiredController.cpp
     Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_WiredController.h
+    Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_Joycon.h
     Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_OemController.cpp
     Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_OemController.h
     Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_ProController.h
@@ -2024,6 +2025,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
+    Source/AIPlaysAll/AIPlaysAll_FileHolders.cpp
+    Source/AIPlaysAll/AIPlaysAll_FileHolders.h
     Source/AIPlaysAll/AIPlaysAll_FightRecap.cpp
     Source/AIPlaysAll/AIPlaysAll_FightRecap.h
     Source/AIPlaysAll/AIPlaysAll_FightTalk.cpp
@@ -2279,6 +2282,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
+    Source/AIPlaysAll/AIPlaysAll_GraphicsWatch.cpp
+    Source/AIPlaysAll/AIPlaysAll_GraphicsWatch.h
     Source/AIPlaysAll/AIPlaysAll_WiredFallback.cpp
     Source/AIPlaysAll/AIPlaysAll_WiredFallback.h
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp
@@ -4553,6 +4558,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsData.h
+    Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsDataRS.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.cpp
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.h
     Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.cpp

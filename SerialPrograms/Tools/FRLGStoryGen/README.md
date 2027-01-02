@@ -27,6 +27,7 @@ removed.
 | `PokemonRSE_AutoStoryMapsData.h` | `gen-maps --game emerald` | The same brightness table for the maps of the Emerald story |
 | `PokemonRSE_LevelTrainerDataRS.h` | `generate --game ruby` | The training places of the Level Trainer in Ruby and Sapphire: from the nurse to the grass and back |
 | `PokemonRSE_LevelTrainerMapsDataRS.h` | `gen-maps --game ruby` | The same brightness table for the maps of those walks |
+| `PokemonRSE_RoamerMapsData.h`, `PokemonRSE_RoamerMapsDataRS.h` | `gen-maps --maps` | The same for three maps, for the program "Shiny Hunt - Latios / Latias" |
 | `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
 | `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` (Charmander), `-BULBASAUR.md`, `-SQUIRTLE.md` and their pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
 
@@ -197,6 +198,17 @@ build-storygen/frlg_storygen gen-maps --game ruby --decomp /path/to/pokeruby \
 ```
 
 The places are in `Source/Spec_Ruby.cpp`.
+
+## The maps of one program
+
+A program with walks of its own, outside the stories, names its maps:
+
+```
+build-storygen/frlg_storygen gen-maps --game emerald --decomp /path/to/pokeemerald \
+    --maps MAP_MAUVILLE_CITY,MAP_ROUTE118,MAP_ROUTE123 --program Roamer --out PokemonRSE_RoamerMapsData.h
+build-storygen/frlg_storygen gen-maps --game ruby --decomp /path/to/pokeruby \
+    --maps MAP_MAUVILLE_CITY,MAP_ROUTE118,MAP_ROUTE123 --program Roamer --out PokemonRSE_RoamerMapsDataRS.h
+```
 
 ## The battle simulations and other tools
 

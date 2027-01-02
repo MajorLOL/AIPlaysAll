@@ -944,6 +944,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_HuntRouteCheck.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsData.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsDataRS.h` (generated)
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerReset.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.cpp`
@@ -1134,6 +1136,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A graphics card that goes away in the middle of a run (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::GraphicsWatch`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`
@@ -1218,6 +1225,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## NS2: Wired Pro Controller without developer mode, experimental (12 December 2026)
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
+
+## The Joy-Cons of the Switch 2 (1 January 2027)
+
+- Pokémon Automation's #2316, #2320, #2328, #2329 and #2332: A `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_Joycon.h`, M `NintendoSwitch_PABotBase2_Joycon.h` there, `SerialPrograms/Source/NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.h`, `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp`
 
 ## A virtual controller on this computer, instead of a board (23 December 2026)
 
@@ -1306,6 +1318,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
+
+## An AI agent starts and stops the program (1 January 2027)
+
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
+- M `SerialPrograms/Source/Integrations/ProgramTracker.cpp`, `ProgramTracker.h` (#2235 and #2263 on this fork's tracker; no buttons from outside while AI Plays runs)
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the window for `AIPlaysAll_PaMcpServer`)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the text of `MCP_SERVER`)
 
 ## An own JPEG encoder (23 December 2026)
 

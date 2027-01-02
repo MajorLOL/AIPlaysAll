@@ -35,6 +35,25 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"PewterGym_FromBrock", {{1133.2, 1138.6}}},
     {"Pewter_ToRoute4", {{1160.2, 1162.6}, {1034.3, 1030.5}, {1165.5, 1168.3}, {1197.8, 1207.9}, {1211.0, 1219.9}, {1256.0, 1257.9}, {1261.8, 1262.4}, {1332.7, 1346.7}}},
     {"Route4_ToMtMoon", {{1367.8, 1370.3}}},
+    {"MtMoon_Entrance", {{1372.1, 1372.7}, {1381.7, 1382.5}}},
+    {"MtMoon1F", {{1399.0, 1401.7}, {1438.4, 1441.3}, {1450.0, 1456.4, 4.4, 2.2}, {1464.1, 1464.7, -1.7, -4.0}, {1493.8, 1495.2}, {1677.4, 1680.4}, {1717.8, 1718.4}, {1731.6, 1733.0}}},
+    {"MtMoon1F_Room", {{1731.6, 1737.0}}},
+    {"MtMoon1F_ToLadder", {{1731.6, 1738.0}, {1800.2, 1802.8}}},
+    {"MtMoonB1F", {{1805.0, 1808.0}, {1818.6, 1822.8, 3.6, -2.8}}},
+    {"MtMoonB2F", {{1824.4, 1826.4}, {1827.4, 1828.5, 1.0, -1.3}, {1857.4, 1862.0}, {1866.4, 1881.1}, {1915.6, 1919.7}}},
+    {"MtMoonB2F_Fossil", {{1970.4, 1971.3}}},
+    {"MtMoonB2F_FromFossil", {{1976.2, 1978.1}}},
+    {"MtMoonB2F_ToLadder", {{2043.6, 2046.9}}},
+    {"MtMoonB1F_ToRoute4", {{2048.4, 2050.2}}},
+    {"Route4East_ToGrass", {{2052.0, 2064.0}}},
+    {"Route4East_Grass", {{2062.6, 2069.0}}},
+    {"Route4East_ToCerulean", {{2062.6, 2071.3}, {2074.8, 2090.2, -0.7, -0.1}}},
+    {"CeruleanCenter_ToTutor", {{2091.8, 2093.0}}},
+    {"CeruleanCenter_FromTutor", {{2104.2, 2105.2}}},
+    {"Cerulean_ToGym", {{2107.9, 2110.5}}},
+    {"CeruleanGym_ToMisty", {{2125.6, 2130.2}, {2158.6, 2165.5}}},
+    {"CeruleanGym_FromMisty", {{2232.8, 2238.0}}},
+    {"Cerulean_FromGym", {{2240.0, 2250.0}}},
 };
 
 namespace{
@@ -61,6 +80,19 @@ Step heal(const std::string& outside, const std::string& label){
 }
 Step catch_wild(const std::string& grass, const std::string& label, const std::string& names, int count){
     return {.type = "CATCH", .label = label, .walk = grass, .text = names, .count = count};
+}
+Step train(const std::string& place, const std::string& label, int count){
+    return {.type = "TRAIN", .label = label, .walk = place, .count = count};
+}
+//  "next": the walk from where the player talks to the teacher. "degrees": the
+//  way to the teacher.
+Step lesson(const std::string& next, const std::string& label, int degrees){
+    return {.type = "LESSON", .label = label, .walk = next, .degrees = degrees};
+}
+//  The opponents are of the type Rock.
+Step rocks(Step step){
+    step.text = "fighting";
+    return step;
 }
 
 }
@@ -120,8 +152,8 @@ const std::vector<Chapter> STORY = {
         {"01.06", "Brock", "Pewter City, near the Pokemon Center", {
             walk("Pewter_ToGym", "DOOR", "To the gym", 0),
             scene("PewterGym_ToBrock", "The check at the entrance"),
-            walk("PewterGym_ToBrock", "SCENE", "Past the trainers to Brock"),
-            scene("PewterGym_FromBrock", "The battle with Brock"),
+            rocks(walk("PewterGym_ToBrock", "SCENE", "Past the trainers to Brock")),
+            rocks(scene("PewterGym_FromBrock", "The battle with Brock")),
             walk("PewterGym_FromBrock", "DOOR", "Out of the gym", 180),
             scene("Pewter_ToRoute4", "Blue, before the gym"),
         }, "Boulder"},
@@ -131,6 +163,48 @@ const std::vector<Chapter> STORY = {
             walk("Pewter_ToRoute4", "DOOR", "Through Pewter City and over Route 3 to the Pokemon Center at Mt. Moon", 0),
             heal("Route4_ToMtMoon", "The nurse heals the party"),
         }},
+        {"02.02", "Into Mt. Moon", "Route 4, before the Pokemon Center", {
+            walk("Route4_ToMtMoon", "DOOR", "Into the cave"),
+            walk("MtMoon_Entrance", "SCENE", "To Team Rocket"),
+            scene("MtMoon1F", "Team Rocket talks about fossils"),
+            walk("MtMoon1F", "STAND", "Past the trainers of the first floor"),
+        }},
+        {"02.03", "Training in Mt. Moon", "the first floor, in the wide part with the wild Pokemon", {
+            train("MtMoon1F_Room", "Catches up to six, for the experience", 6),
+            walk("MtMoon1F_ToLadder", "DOOR", "To the ladder"),
+            walk("MtMoonB1F", "DOOR", "Past Meowth to the next ladder"),
+        }},
+        {"02.04", "Team Rocket and Miguel", "the lowest floor, at the ladder", {
+            walk("MtMoonB2F", "SCENE", "Past two of Team Rocket to Miguel"),
+            scene("MtMoonB2F_Fossil", "The battle with Miguel"),
+        }},
+        {"02.05", "The fossil", "the lowest floor, before the two fossils", {
+            walk("MtMoonB2F_Fossil", "TALK", "To the Helix Fossil"),
+            scene("MtMoonB2F_FromFossil", "Takes it"),
+            walk("MtMoonB2F_FromFossil", "SCENE", "On to the way out"),
+            scene("MtMoonB2F_ToLadder", "The double battle with Jessie and James"),
+            walk("MtMoonB2F_ToLadder", "DOOR", "To the ladder"),
+            walk("MtMoonB1F_ToRoute4", "DOOR", "Out of the cave"),
+        }},
+    }},
+    {"Cerulean City", {
+        {"03.01", "To Cerulean City", "Route 4, at the east end of Mt. Moon", {
+            walk("Route4East_ToGrass", "STAND", "Down to the tall grass"),
+            train("Route4East_Grass", "Catches up to six, for the experience", 6),
+            walk("Route4East_ToCerulean", "DOOR", "Into Cerulean City and its Pokemon Center", 0),
+            walk("CeruleanCenter_ToTutor", "STAND", "To the man in the red jacket"),
+            lesson("CeruleanCenter_FromTutor", "He teaches the partner Zippy Zap or Buzzy Buzz, for Misty", 70),
+            walk("CeruleanCenter_FromTutor", "STAND", "Back to the door"),
+            heal("Cerulean_ToGym", "The nurse heals the party"),
+        }},
+        {"03.02", "Misty", "Cerulean City, before the Pokemon Center", {
+            walk("Cerulean_ToGym", "DOOR", "To the gym", 0),
+            scene("CeruleanGym_ToMisty", "The check at the entrance: a Pokemon of level 15"),
+            walk("CeruleanGym_ToMisty", "SCENE", "Past the trainer to Misty"),
+            scene("CeruleanGym_FromMisty", "The battle with Misty"),
+            walk("CeruleanGym_FromMisty", "DOOR", "Out of the gym", 180),
+            scene("Cerulean_FromGym", "Back in the city"),
+        }, "Cascade"},
     }},
 };
 

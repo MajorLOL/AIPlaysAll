@@ -30,6 +30,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace PokemonAutomation{
@@ -178,6 +179,34 @@ public:
     }
 
     float cell(size_t i) const{ return m_cells[i]; }
+
+    //  The view of a place of which there is no picture, from those of places
+    //  near it. "from": where each is, seen from this place.
+    static GroundView put_together(std::vector<std::pair<GroundPoint, const GroundView*>> from){
+        std::stable_sort(from.begin(), from.end(), [](const auto& a, const auto& b){
+            return a.first.length() < b.first.length();
+        });
+        const std::array<bool, CELLS>& seen = cells_seen();
+        GroundView ret;
+        for (size_t r = 0; r < HEIGHT; r++){
+            for (size_t c = 0; c < WIDTH; c++){
+                if (!seen[r * WIDTH + c]){
+                    continue;
+                }
+                for (const auto& [at, view] : from){
+                    const long x = (long)c - std::lround(at.x / CELL);
+                    const long y = (long)r + std::lround(at.y / CELL);
+                    if (x < 0 || y < 0 || x >= (long)WIDTH || y >= (long)HEIGHT || !seen[(size_t)y * WIDTH + (size_t)x]){
+                        continue;
+                    }
+                    ret.m_cells[r * WIDTH + c] = view->m_cells[(size_t)y * WIDTH + (size_t)x];
+                    break;
+                }
+            }
+        }
+        ret.m_contrast = 255;
+        return ret;
+    }
 
 
     struct Match{

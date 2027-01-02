@@ -5,21 +5,27 @@
  *
  */
 
+#include <atomic>
 #include <chrono>
+#include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <QCoreApplication>
 #include <QMetaObject>
+#include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Options/ConfigOption.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "Integrations/ProgramTracker.h"
 #include "Integrations/McpServer/McpServerHost.h"
 #include "Tests/TestUtils.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll_Scrub.h"
+#include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_PaMcpServer.h"
 
@@ -147,6 +153,139 @@ void stop_pa_mcp_server(){
     pa_mcp_switch().reset();
 }
 
+
+//  Starting the program that is picked in the window.
+
+namespace{
+
+using namespace std::chrono_literals;
+
+//  How long the window gets to answer: it can be busy, closing a program say.
+const Milliseconds WINDOW_TIMEOUT = 5s;
+//  How long a program gets to run after Start was pressed: one that is still
+//  getting ready is tried for 10 seconds (MainWindow::start_open_program()).
+const Milliseconds START_TIMEOUT = 12s;
+const Milliseconds LOOK_AGAIN = 50ms;
+
+//  In the thread of the interface only.
+AppView*& pa_mcp_window(){
+    static AppView* window = nullptr;
+    return window;
+}
+
+//  One question to the window. Nobody waits in the thread of the interface, and
+//  that thread can be waiting for the server to stop: so no blocking call, and
+//  a question that is given up is not carried out later.
+struct WindowCall{
+    enum State{ WAITING, TAKEN, DONE, GIVEN_UP };
+    std::atomic<int> state{WAITING};
+    QString text;
+    StartPicked started = StartPicked::NOTHING;
+};
+
+template <typename Ask>
+std::shared_ptr<WindowCall> ask_window(CancellableScope& scope, Ask ask){
+    std::shared_ptr<WindowCall> call = std::make_shared<WindowCall>();
+    QMetaObject::invokeMethod(QCoreApplication::instance(), [call, ask = std::move(ask)]{
+        int expected = WindowCall::WAITING;
+        if (!call->state.compare_exchange_strong(expected, WindowCall::TAKEN)){
+            return;
+        }
+        if (pa_mcp_window() != nullptr){
+            ask(*pa_mcp_window(), *call);
+        }
+        call->state.store(WindowCall::DONE);
+    }, Qt::QueuedConnection);
+
+    struct GiveUp{
+        WindowCall& call;
+        ~GiveUp(){
+            int expected = WindowCall::WAITING;
+            call.state.compare_exchange_strong(expected, WindowCall::GIVEN_UP);
+        }
+    } give_up{*call};
+    const WallClock deadline = current_time() + WINDOW_TIMEOUT;
+    while (call->state.load() != WindowCall::DONE){
+        if (current_time() >= deadline){
+            return nullptr;
+        }
+        scope.wait_for(10ms);
+    }
+    return call;
+}
+
+}
+
+
+void set_pa_mcp_window(AppView* window){
+    pa_mcp_window() = window;
+}
+
+std::string pa_mcp_picked_program(CancellableScope& scope){
+    const std::shared_ptr<WindowCall> call = ask_window(scope, [](AppView& window, WindowCall& answer){
+        answer.text = window.picked_program();
+    });
+    return call == nullptr ? std::string() : call->text.toStdString();
+}
+
+bool pa_mcp_start_program(uint64_t panel_id, CancellableScope& scope){
+    ProgramTracker& tracker = ProgramTracker::instance();
+    WallClock deadline = current_time() + START_TIMEOUT;
+    while (true){
+        const std::map<uint64_t, ProgramTrackingState> programs = tracker.all_programs();
+        if (panel_id != ProgramTracker::MAX_ID && !programs.contains(panel_id)){
+            return false;   //  That one says that there is no such panel.
+        }
+        for (const auto& item : programs){
+            if (item.second.state == ProgramState::RUNNING || item.second.state == ProgramState::STOPPING){
+                throw std::runtime_error("The program \"" + item.second.name + "\" already runs. Call stop_program first.");
+            }
+        }
+        const std::shared_ptr<WindowCall> call = ask_window(scope, [](AppView& window, WindowCall& answer){
+            answer.started = window.start_picked();
+        });
+        if (call == nullptr){
+            throw std::runtime_error("The window does not answer. Ask the user to look at it.");
+        }
+        if (call->started == StartPicked::STARTED){
+            global_logger_tagged().log("MCP server: an agent pressed Start.", COLOR_BLUE);
+            break;
+        }
+        if (call->started == StartPicked::REFUSED){
+            throw std::runtime_error("The program could not be opened. Call get_logs to see why.");
+        }
+        if (call->started == StartPicked::NOTHING){
+            if (!programs.empty()){
+                return false;
+            }
+            throw std::runtime_error(
+                "No program is picked. Ask the user to open a game in the window and to click the program that you should start."
+            );
+        }
+        //  The program that ran there is still being closed.
+        if (current_time() >= deadline){
+            throw std::runtime_error("The window is still busy with the last program. Try again in a moment.");
+        }
+        scope.wait_for(LOOK_AGAIN);
+    }
+
+    deadline = current_time() + START_TIMEOUT;
+    while (true){
+        const std::map<uint64_t, ProgramTrackingState> programs = tracker.all_programs();
+        for (const auto& item : programs){
+            if (item.second.state == ProgramState::RUNNING || item.second.state == ProgramState::STOPPING){
+                return true;
+            }
+        }
+        if (programs.empty() || current_time() >= deadline){
+            throw std::runtime_error("The program did not start, or it stopped right away. Call get_logs to see why.");
+        }
+        scope.wait_for(LOOK_AGAIN);
+    }
+}
+
+
+//  What get_status says about a run.
 
 std::string pa_mcp_run_text(
     const ProgramRun& run, const StoryProgress& story,
