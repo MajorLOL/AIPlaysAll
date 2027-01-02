@@ -1,6 +1,6 @@
 # The AI in AIPlaysAll
 
-The button "AI Assistant" along the top of the window opens a panel at the right of it: a conversation with an AI (Claude, the AI model of Anthropic, GPT with a key of OpenAI or on your ChatGPT plan, nearly every other AI through OpenRouter, or a model on your own computer). It answers questions about the programs, and it builds or fixes a program in the source of this repository. Its changes never go to the branch the builds are made from: they go to a branch of their own, which you turn into a pull request. In the program "AI Plays", the AI plays the game itself.
+The AI Assistant is a panel at the right of the window. To open it, type what you want to know in "Say what you want" (at the left, or Ctrl+K) and choose "Let an AI do it: ...". It is a conversation with an AI (Claude, the AI model of Anthropic, GPT with a key of OpenAI or on your ChatGPT plan, nearly every other AI through OpenRouter, or a model on your own computer). It answers questions about the programs, and it builds or fixes a program in the source of this repository. Its changes never go to the branch the builds are made from: they go to a branch of their own, which you turn into a pull request. In the program "AI Plays", the AI plays the game itself.
 
 **Status: experimental.** The connection follows Anthropic's and GitHub's documentation as of November 2026. Every build tests it against made-up answers (see "How it is tested" below), but the build machine has no key, so what the real services do shows only when someone with a key uses it. The AI has played FireRed on a real Switch with a Claude key, in the detours of the Twitch chat; most other games and consoles have not been tried with it yet, nor has a commit from the panel. If something does not work, the panel (or the program's log) shows what the API answered: that text is what to report.
 
@@ -51,7 +51,7 @@ What the program holds to, whatever the AI asks for:
 
 - Commits go only to branches named `claude/...`, never to `main` or any other branch, and never with force. The AI cannot merge and cannot create the pull request.
 - Nothing is committed without your click on **Commit**.
-- It does not change the workflows (`.github/`), third-party code, the resources (`Packages/`), pictures and other files that are not text, or the generated data of the FRLG AutoStory.
+- It does not change the workflows (`.github/`), third-party code, the resources (`Packages/`), pictures and other files that are not text, or the generated data of the FRLG Auto Story.
 - A file that changed on GitHub after the AI read it is not overwritten: the AI is told to read it again.
 - If the base branch has moved on, it is merged into the `claude/...` branch first; if that conflicts, nothing is committed and the AI says so.
 - At most 40 files in a commit, and a new source file has to be in `SerialPrograms/cmake/SourceFiles.cmake`.
@@ -81,33 +81,35 @@ An AI that is stuck tends to do the same again. So the program remembers which a
 
 What the AI says with a call ("The door is locked, so I look for the key.") is in the program's log and over the video. Sonnet, Opus and Fable give their longer remarks as a note between two calls; Anthropic's API sends a short summary of it, because the program asks for that. Their thinking itself is not shown.
 
-In **FireRed and LeafGreen** the tools are those of the AutoStory instead, and every result says what its detectors find on the screen: a text box and its text, a YES/NO question, a battle, the start menu.
+In **FireRed and LeafGreen** the tools are those of the Auto Story instead (the table below), and every result says what its detectors find on the screen: a text box and its text, a YES/NO question, a battle, the start menu.
 
-In **Legends: Z-A, Sword and Shield, Brilliant Diamond and Shining Pearl, Legends: Arceus, and Scarlet and Violet** the program's own detectors for the screen also have a say: when they recognize a menu, a dialog box, a battle or another screen that they know, the result says so after the Screen line: "Screen: still now. The program sees: the main menu." The AI is told what that is worth. It is a hint beside the picture, not instead of it: a result without it does not say that nothing of the kind is on the screen, and a detector can be wrong. The other games are not covered yet. Which screens of each game: [the roadmap, section 8](../../../docs/roadmap/08-claude-in-the-program.md).
+In **Legends: Z-A, Sword and Shield, Brilliant Diamond and Shining Pearl, Legends: Arceus, and Scarlet and Violet** the program's own detectors for the screen also have a say: when they recognize a menu, a dialog box, a battle or another screen that they know, the result says so after the Screen line: "Screen: still now. The program sees: the main menu." The AI is told what that is worth. It is a hint beside the picture, not instead of it: a result without it does not say that nothing of the kind is on the screen, and a detector can be wrong. Ruby, Sapphire and Emerald have such readers too, but those were held to drawn screens only. The other games are not covered yet. Which screens of each game: [the roadmap, section 8](../../../docs/roadmap/08-claude-in-the-program.md).
 
 | Tool | What the program does |
 |---|---|
 | `look` | Sends a picture of the game. |
 | `press` | Presses buttons (A, B, START, SELECT, L, R and the four directions), up to 20 in one call. |
 | `walk` | Walks up to 20 steps one way, each step checked on the video. A battle that starts on the way is fought to its end. |
-| `battle` | Fights the battle on the screen to its end the way the AutoStory does (the move that does the most damage, new moves learned when they are better), or runs from a wild one. |
+| `battle` | Fights the battle on the screen to its end the way the Auto Story does (the move that does the most damage, new moves learned when they are better), or runs from a wild one. |
 | `advance_text` | Gets through text and scenes until the player can move again. |
 | `close_menus` | Closes menus and text until the player stands free. |
 | `heal_at_nurse` | In a Pokémon Center: up to the nurse, and the party healed. |
 | `use_hm` | Uses CUT, SURF, STRENGTH, ROCK SMASH or WATERFALL on what is in the way next to the player, or FLASH in a dark cave: faces it, reads the question and says YES. When it does not work out, the result says what the game said and which badge the move needs. |
-| `teach_hm` | Teaches an HM from the TM Case. A Pokémon that knows four moves keeps them until the AI names the one to replace. In a detour of the Twitch chat and a rescue of the AutoStory no Pokémon learns a move. |
+| `teach_hm` | Teaches an HM from the TM Case. A Pokémon that knows four moves keeps them until the AI names the one to replace. In a detour of the Twitch chat and a rescue of the Auto Story no Pokémon learns a move. |
 | `fly_to` | Flies to a place of Kanto the player has been to. |
 | `elevator` | Rides an elevator to a floor and walks out: Silph Co., the Rocket Hideout, the Celadon Department Store, the Trainer Tower (down only: the game does nothing on its ROOFTOP). |
 | `push_boulder` | Pushes a boulder tile by tile, with STRENGTH first where it is not on yet. Stops when it does not go any further or falls into a hole, and says where the player stands. |
 | `save_game` | Saves the game. Only there when you allow saving. |
 | `wait`, `note`, `done` | Waits; writes a note down for itself; ends the session. |
 
+Other games have tools of their own on top of the first table: Sword and Shield, Brilliant Diamond and Shining Pearl, Legends: Arceus, Scarlet and Violet, Legends: Z-A, and Ruby, Sapphire and Emerald (`fight`, `catch_pokemon`, `next_text`, `close_menus`, and each game its own way to heal and to get somewhere), the Game Boy games that the program reads from the memory of the built-in mGBA, Suika Game (`drop_at`) and Balatro (`score_hand`). The files of each are under [For developers](#for-developers).
+
 What each list's AI Plays tells the AI: the name of its game and its main controls, as far as they are certain (the AI is told to go by the buttons the screen shows). Let's Go, Pikachu! and Let's Go, Eevee! are played with their single right Joy-Con; catching there takes a throwing motion, which the program cannot make. In Other Games, the AI is told that the program does not know the game, unless you pick one under "Game": games without programs of their own, such as Octopath Traveler 0 and Mario Kart 8 Deluxe, have no tile on the page with the games and are a choice there.
 
 What keeps a session cheap:
 
 - Text instead of pictures: the line about the screen after every action, and `read_text` for dialogs and menus. A picture of the whole screen is 640 x 360 unless you choose another size (about 299 tokens), packed as a JPEG. In FireRed and LeafGreen it is the game's own 240 x 160 pixels doubled (about 216 tokens), and the program's own reading of the screen comes with every result.
-- One call for many presses, a held stick, a mashed button, a wait for the end of a loading screen. In FireRed and LeafGreen the AutoStory's routines do a whole battle or scene for one call, without a token in between.
+- One call for many presses, a held stick, a mashed button, a wait for the end of a loading screen. In FireRed and LeafGreen the Auto Story's routines do a whole battle or scene for one call, without a token in between.
 - The smallest model, Claude Haiku 5.5, is the default.
 - A conversation that has grown to 40,000 tokens, or to 3 MB of pictures, is started over with the AI's own notes, the last six actions and what was tried on this screen without a change, so that the AI does not read the whole past of a long session again with every request.
 
@@ -115,11 +117,11 @@ What keeps the wait short: Anthropic's API keeps the conversation for a few minu
 
 What keeps it from going in circles: the program tells the AI when an action changed nothing for the third time, when it makes the same round for the third time (in and out of a door, a menu open and shut), and, in FireRed and LeafGreen, when it walks up to the same place for the third time without anything new in between. It says what the AI did from there and what it did not try yet. In FireRed and LeafGreen it also says when it is time to heal: it reads the HP bar in every battle and counts the attacks that are left. And one call gets the AI everything a person says there, page by page.
 
-When the AI says that the goal is reached, the program asks it to check that first: it gets the goal word for word and a picture of the screen, and says it once more or goes on (three times at most in a session; it costs one more request). A session that ends without its goal is not "Done" in the panel **Runs** but "Goal not reached", with the reason, and the message to Discord says so too.
+When the AI says that the goal is reached, the program asks it to check that first: it gets the goal word for word and a picture of the screen, and says it once more or goes on (three times at most in a session; it costs one more request). A session that ends without its goal is not "Done" under **Runs** but "Goal not reached", with the reason, and the message to Discord says so too.
 
 It ends when the AI says it is done, after the number of actions you set (100 unless you change it), at the estimated cost you set ($0.50 unless you change it), or when you stop the program. By the prices below, a hundred actions come to a few cents with the smallest model and to some tens of cents with Sonnet 5.6. That is arithmetic, not a measurement.
 
-What to expect: it is slow next to a program made for one task, since every decision is a request to the AI, and it can lose its way. From a picture a model does not always tell where things are, and in a 3D game walking somewhere with held sticks takes many small steps and looks; the smallest model is the weakest at that. What the program reads from the screen can be wrong too, which is why the AI can ask for the picture. The text reader (the tool `read_text`) reads English unless you set "Language of the text" (Japanese, Spanish, French, German, Italian, Korean and Chinese are there), and the AI is told which language the game is in; the routines of the AutoStory for FireRed and LeafGreen read English and Spanish.
+What to expect: it is slow next to a program made for one task, since every decision is a request to the AI, and it can lose its way. From a picture a model does not always tell where things are, and in a 3D game walking somewhere with held sticks takes many small steps and looks; the smallest model is the weakest at that. What the program reads from the screen can be wrong too, which is why the AI can ask for the picture. The text reader (the tool `read_text`) reads English unless you set "Language of the text" (Japanese, Spanish, French, German, Italian, Korean and Chinese are there), and the AI is told which language the game is in; the routines of the Auto Story for FireRed and LeafGreen read English and Spanish.
 
 Saving is off unless you allow it: the AI is told not to save and has no tool for it, and in FireRed and LeafGreen the program does not press A while the game asks whether to save. The AI still presses the buttons, so this cannot rule a save out altogether, and **many games save by themselves** (Scarlet and Violet, Legends: Arceus and Tears of the Kingdom among them): what the AI does there can be final. Save the game yourself before you start the program, or back it up, where that matters. HOME, which leaves the game for the console's menu, is not pressed unless you allow that.
 
@@ -190,7 +192,7 @@ A program that runs for hours can go on pressing buttons at a screen that is no 
 - checks that a goal that is reached is checked first, with the goal and a picture in the request, and that what the AI says last is what counts;
 - checks the server that an AI program of your own plays through: the protocol (the handshake, the tools, a call with a picture, errors, batches, a call that takes time), the HTTP side (what is read from a socket, and what is refused: another host, a web page's origin, a missing or wrong token, another path or method), and the token and the file that tells how to connect; and plays a session of the game of the test through a real socket of this computer, with a client that is made up (the refusals first, then the handshake, a look as a JPEG, a press, a hold, done, and the port closed afterwards).
 
-It uses no key and sends nothing. The pictures `night-blue-claude-*.png` of a release show the panel and the pages of AI Plays (of FireRed and LeafGreen, and of Other Games) as that build draws them.
+It uses no key and sends nothing. The pictures `night-blue-claude-*.png` of the run (in its artifact on GitHub) show the panel and the pages of AI Plays (of FireRed and LeafGreen, and of Other Games) as that build draws them.
 
 ## For developers
 
@@ -200,6 +202,7 @@ The code is in [Assistant](Assistant):
 |---|---|
 | `Assistant_Http` | A request and its answer, behind an interface that the tests replace. |
 | `Assistant_Claude` | The Messages API: the request, the stream of the answer, retries, prices. |
+| `Assistant_Models` | The Claude models that the program knows: their ids, names and prices. A new model goes here. |
 | `Assistant_AiService`, `Assistant_OpenAi`, `Assistant_OpenRouter` | The other AI services: what is known of a model, a request and an answer of OpenAI's Responses API as the Messages API has them, OpenRouter's list and signing in. |
 | `Assistant_ChatGpt`, `Assistant_BrowserLogin` | GPT on the user's ChatGPT plan: signing in, the tokens (each lasts an hour, and each renews once), what the plan does not take in a request; and what signing in with the browser has in common. What viewers start (`AiUse::VIEWERS`) does not go there. |
 | `Assistant_Tools`, `Assistant_Agent` | A tool, and the loop of a conversation: the AI asks for tools, they run, their results go back. |
@@ -209,6 +212,8 @@ The code is in [Assistant](Assistant):
 | `Assistant_Settings` | The file with the keys and the settings of the panel. |
 | `Assistant_Panel` | The panel. |
 | `Assistant_Play` | For a program in which the AI plays: the program waits in its own thread for the AI's next call, runs it, and hands back what came of it. No Qt in its header. |
+| `Assistant_Mcp`, `Assistant_McpServer` | The server that an AI program of your own plays through, and what lies between it and the program that plays. |
+| `Assistant_Place` | Where what the program asks of its AI goes (Anthropic, your own network, elsewhere), for the texts that say so. |
 | `Assistant_SelfTest` | The made-up AI and GitHub, and the checks of every build. |
 | `Assistant_Budget` | The limits per day and per month: the ledger of what each day cost, and the refusal. |
 | `Assistant_Watch` | The AI's watch over a running program: the look, the AI's answer, the second look and the report. |
@@ -221,10 +226,20 @@ AI Plays is in [ClaudePlays](ClaudePlays), on top of `Assistant_Play`:
 | `ClaudePlays_AnyGame` | The tools for a game without routines of its own (look, read_text, press, hold, mash, wait), on a console behind an interface (`PlayConsole`), so that they run in a test without one. How two pictures are told apart is here too. |
 | `ClaudePlays_Tries` | What was tried and changed nothing: when the AI is told, and which screens it is remembered of. |
 | `ClaudePlays_Rounds` | What works every time and leads nowhere: the same round of actions, and the same place again and again. |
-| `ClaudePlays_Ending` | A session that ended without its goal, for the panel Runs and the notification. |
+| `ClaudePlays_Ending` | A session that ended without its goal, for Runs and the notification. |
 | `ClaudePlays_Games` | What each list's AI Plays tells the AI about its game. A new game is one more entry. |
 | `ClaudePlays_Program` | The program itself, the console with a Pro Controller and with a Joy-Con, the games' own save routines, and the list Other Games. |
+| `ClaudePlays_Consoles`, `ClaudePlays_Calibrate`, `ClaudePlays_Measure` | What differs from console to console (buttons, timing, touch), and measuring the timing of one. |
+| `ClaudePlays_External` | "Who plays": an AI program of your own instead of the program's AI. |
+| `ClaudePlays_Sees` | What the program's own readers see on the screen of a game. |
+| `ClaudePlays_KnownGames` | What the AI is told of well-known games of the other consoles. |
+| `ClaudePlays_GameRules`, `ClaudePlays_Challenge` | What the AI may not do in a game, checked on the screen before it presses A, and challenge rules such as a Nuzlocke. |
+| `ClaudePlays_Orders`, `ClaudePlays_Takeover`, `ClaudePlays_KeyboardTakeover` | Playing along: telling the AI something, and taking over the controller or the keyboard. |
+| `ClaudePlays_Emulator`, `ClaudePlays_EasyStart`, `ClaudePlays_DualScreen` | A console that is an emulator, the button that starts a Game Boy game, and a game with two screens in a window. |
+| `ClaudePlays_Expert`, `ClaudePlays_ScreenExperts` | What the program knows of one game by itself: of the games it reads from memory ([GameBoy](ClaudePlays/GameBoy)), and of those it only sees (`ClaudePlays_Suika`, `ClaudePlays_BalatroScore`). |
+| `ClaudePlays_SwordShield`, `_BrilliantDiamond`, `_LegendsArceus`, `_ScarletViolet`, `_LegendsZA`, `_RubySapphireEmerald`, `_LetsGo` | The tools of that game, or what the AI is told of it. What they share: `ClaudePlays_RoutineHelp`, `ClaudePlays_TilePath`, `ClaudePlays_BattleBrain`. |
+| `ClaudePlays_Trials`, `ClaudePlays_TrialsTable` | AI Comparison: several AIs play the same tasks ([how](../../../mGBA/README.md#ai-comparison-which-ai-plays-best)). |
 
-`VideoGames/PokemonFRLG/Programs/ClaudePlays` is the AI Plays of FireRed and LeafGreen: the same session, with the AutoStory's routines as its tools. `PokemonFRLG_ClaudeRoutines` has those for HMs, Fly, elevators and boulders, which look at the screen for where they are instead of following the AutoStory's route (in the English and the Spanish game; the elevator in every language); `PokemonFRLG_ClaudeElevator.h` reads an elevator (where the player stands, the list of floors) from the picture. `PokemonFRLG_ClaudeAdvice` there says when to heal and knows the texts that were heard before; `PokemonFRLG_AutoStorySceneText` makes one text of the pages of a conversation.
+`VideoGames/PokemonFRLG/Programs/ClaudePlays` is the AI Plays of FireRed and LeafGreen: the same session, with the Auto Story's routines as its tools. `PokemonFRLG_ClaudeRoutines` has those for HMs, Fly, elevators and boulders, which look at the screen for where they are instead of following the Auto Story's route (in the English and the Spanish game; the elevator in every language); `PokemonFRLG_ClaudeElevator.h` reads an elevator (where the player stands, the list of floors) from the picture. `PokemonFRLG_ClaudeAdvice` there says when to heal and knows the texts that were heard before, `PokemonFRLG_ClaudeBattle` works out the best move on mGBA, `PokemonFRLG_ClaudeRules` and `PokemonFRLG_ClaudeChallenge` keep the rules, and `PokemonFRLG_AiComparison` and `PokemonFRLG_AiTrials` are the program AI Comparison; `PokemonFRLG_AutoStorySceneText` makes one text of the pages of a conversation.
 
 Everything runs in the thread of the interface, on Qt's event loop: a request never blocks it. (A program in which the AI plays runs in its own thread, like every program, and reaches the conversation through `Assistant_Play`.) The instructions and the list of tools stay the same for a whole conversation and its earlier messages are never changed, which keeps Anthropic's cache valid and is what the API asks for when the model thinks between tool calls.

@@ -57,7 +57,7 @@ A lost battle costs nothing but time: the program trains two levels more and tri
 | "There are no Poke Balls for what comes next" | Make or buy some, save, and press Start. |
 | "No way through here", many times in the log | Send the log and the picture: the map says the ground is open there and it is not. |
 
-With *Start again by itself after an error* the programs page presses Start again after a minute, at most 3 times an hour.
+With *Start again by itself after an error* AIPlaysAll presses Start again after a minute, at most 3 times an hour.
 
 ## Not the same as FireRed
 

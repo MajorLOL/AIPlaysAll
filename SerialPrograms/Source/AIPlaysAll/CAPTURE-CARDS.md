@@ -1,6 +1,6 @@
 # Capture cards: which ones work, and what is best for each
 
-**Experimental: AIPlaysAll is used with an Elgato HD60 X; the other cards have not been tried with it yet.** The facts come from the makers' pages listed at the end; where something is a guess, it says so.
+**Experimental: AIPlaysAll has run with an Elgato HD60 X and with two cheap dongles ("USB3 Video" and "USB Video", see the [hardware status board](../../../docs/HARDWARE-STATUS.md)); the other cards have not been tried with it yet.** The facts come from the makers' pages listed at the end; where something is a guess, it says so.
 
 ## How a card reaches AIPlaysAll
 
@@ -18,7 +18,7 @@ What `AIPlaysAll_CaptureCards.cpp` adds:
    - Of the formats of that resolution, the most frames a second; at the same rate NV12 or YUYV (no decoding), then MJPEG, then P010. P010 is the 10 bits of an HDR picture, whose colors are not the ones the readers of the programs expect; the HD60 X offers it next to NV12, and it came first before.
    - What you choose under the video still goes first, and is remembered.
 4. **The sound of the card in the setup** is the audio input of the same USB device (Windows: the *container id* that the video and the sound of one card share), whatever its name; only when that is not known, the input whose name shares a word with the card's. The name alone did not find the sound of an Elgato HD60 X ("Audio: no input found for this card").
-5. **The advice on the page of the programs** (4 December 2026): the button *i* after the name of the card under the live picture opens what the log says (the card, its best choice, its note, the format without a choice), plus two lines of its own: above 1080p (the programs read 1080p, a larger picture is only work) and above 60 fps (no console sends more; *At most 60 fps from the capture card* is on by default since 5 December 2026, so this shows only when it was turned off or 120 was chosen under the video), the same as the advice of the wait times. The button is amber when there is something to look at (under 50 fps, above 60 fps or 1080p, MJPEG, HDR). With no card at all it names the cards that need a driver. "Copy for AI" has the same advice in English.
+5. **The advice in "Copy for AI"** (4 December 2026; the button *i* after the name of the card, which opened it on the page of the programs, is not in the window of 29 December 2026): what the log says (the card, its best choice, its note, the format without a choice), plus two lines of its own: above 1080p (the programs read 1080p, a larger picture is only work) and above 60 fps (no console sends more; *At most 60 fps from the capture card* is on by default since 5 December 2026, so this shows only when it was turned off or 120 was chosen under the video), the same as the advice of the wait times.
 6. **The live picture there takes the programs' format** (`build_format_set`, the same function as the programs, so also *At most 60 fps*). Before, the page took the largest picture up to 1080p by a rule of its own, which could differ from what the program then asked of the card: a card with 4K at 60 got 1080p on the page and 4K in the program, and at the same rate the page could take HDR (P010) or MJPEG where the program takes NV12. The formats in the advice and the self-test follow *At most 60 fps* too (`limit_to_60_fps`).
 
 ## The cards
@@ -52,7 +52,7 @@ The names Windows gives a card are a guess for some of these (they can differ pe
 
 ## Not done yet
 
-- Only the Elgato HD60 X has run with AIPlaysAll. To try another card: plug it in, open a program, and check that the log names the card and the format in the table above, and that the bar under the video says 60 fps.
+- Only the Elgato HD60 X and the two dongles above have run with AIPlaysAll. To try another card: plug it in, open a program, and check that the log names the card and the format in the table above, and that the page *Now* says "Picture 60 a second".
 
 ## Sources
 

@@ -10,7 +10,7 @@ The wired ESP32-S3 is the steadiest: no radio in between. Which of the two react
 
 ## What it does
 
-- **Pairing.** On the Switch 2: *Controllers* on the HOME Menu, then *Change Grip/Order*. The board is found by itself and presses L + R. It keeps the console in its flash memory, also without power. Forget it with Shift + click on *Reset Ctrl.* in a program, or put the firmware on it again.
+- **Pairing.** On the Switch 2: *Controllers* on the HOME Menu, then *Change Grip/Order*. The board is found by itself and presses L + R. It keeps the console in its flash memory, also without power. Forget it with Shift + click on *Reset Ctrl.* (on **Everything on one page** of a program), or put the firmware on it again.
 - **Buttons, sticks, GL, GR and C.** The report is that of a real Pro Controller 2, one for each time that the console asks: every 5 ms after pairing. Motion, NFC, sound and rumble are left out.
 - **Colors of your own.** The program gives the board four colors: body, buttons, accent and grips. The console reads them from the memory of the controller when it connects, so a connected console is let go for that. The board keeps them, also without power. Nothing else in that memory can be changed.
 - **Every press arrives.** A command of the program is over when its time is over *and* a report with it went out. The time of the next one counts from the moment that the last one had to end, so many short presses do not get later and later.

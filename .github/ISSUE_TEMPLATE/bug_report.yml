@@ -14,7 +14,7 @@ body:
     id: build
     attributes:
       label: Build
-      description: The build you ran. It is in **About**, and on the first line of the debug report ("Build:").
+      description: The build you ran. It is in **Settings**, under Updates, and on the first line of the debug report ("Build:").
       placeholder: "0.3.23.6"
     validations:
       required: true
@@ -85,7 +85,7 @@ body:
     attributes:
       label: Debug report
       description: |
-        After an error, **Report on GitHub** on the error card fills in this form and copies the test log zip: press Ctrl+V in here. Otherwise, on the page with the programs, **Copy for AI** (also while the program runs): the folder `Debug` opens with a test log zip (`AIPlaysAll-testlog-....zip`), drag that in here. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
+        After an error, **Report on GitHub** on the error card fills in this form and copies the test log zip: press Ctrl+V in here. Otherwise, **Copy for AI** at the right of the program that runs: the folder `Debug` opens with a test log zip (`AIPlaysAll-testlog-....zip`), drag that in here. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
       placeholder: "Drag the test log zip in here, or paste a short report."
     validations:
       required: true
@@ -104,7 +104,7 @@ body:
     id: self_test
     attributes:
       label: Self-test (for problems with the picture, the board or the sound)
-      description: "**About**, **Run the self-test**, then **Copy the report**, and paste it here."
+      description: "**Settings**, **About AIPlaysAll**, **Run the self-test**, then **Copy the report**, and paste it here."
     validations:
       required: false
 
