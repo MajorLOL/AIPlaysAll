@@ -1,6 +1,6 @@
 # Let's Go, Pikachu! and Let's Go, Eevee! Auto Story
 
-*Experimental.* Plays the story of Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! from a new game through **Misty, the second badge**, in the game's own tile under **Story**. It stops there: the rest of the story has no route yet. It was tested on recordings of the game and in a made-up game, and has not run on a console yet: [items 2.230a to 2.230h of the test list](HARDWARE-TESTS.md).
+*Experimental.* Plays the story of Pokémon: Let's Go, Pikachu! or Let's Go, Eevee! from a new game through **Misty, the second badge, Nugget Bridge and Bill**, in the game's own tile under **Story**. It stops there: the rest of the story has no route yet. It was tested on recordings of the game and in a made-up game, and has not run on a console yet: [items 2.230a to 2.230j of the test list](HARDWARE-TESTS.md).
 
 It is made like [FireRed's Auto Story](FRLG-AUTOSTORY.md), with one big difference: see [how it plays](#how-it-plays).
 
@@ -32,7 +32,7 @@ The program cannot see from a save which checkpoint it is. When you choose the s
 
 ## What it cannot do yet
 
-- **After Misty** there is no route: it stops in Cerulean City, before the Pokémon Center.
+- **After Bill** there is no route: it stops in Cerulean City, before the Pokémon Center, with the tickets for the S.S. Anne.
 - **Healing** on the way. It goes to a Pokémon Center only where the table below says so, and uses no Potions. When the whole team faints, the game puts the player in front of one, and the checkpoint is played again from the save.
 - **The AI rescue** of FireRed's Auto Story is not there: AI Plays holds a Pro Controller in its rescue, and this game takes none.
 - **Throwing a ball** was never tried on a console. The program has eight ways to swing the Joy-Con, goes through them until a ball flies, and then keeps to that one.
@@ -47,6 +47,7 @@ The program cannot see from a save which checkpoint it is. When you choose the s
 - **Training.** The battles of the story alone leave the partner at about level 14 in Mt. Moon, and the gym of Misty only lets in who has a Pokémon of level 15. So the program catches up to six wild Pokémon in Mt. Moon and up to six on Route 4: a catch gives the whole party experience. With no balls left, it goes on with what it has.
 - **The teacher.** A man in the Pokémon Center of Cerulean City teaches the partner a move that only it can learn: Zippy Zap for Pikachu, Buzzy Buzz for Eevee. It takes the place of the second move. Nothing works better against Misty.
 - **The fossil** is always the Helix Fossil.
+- **Bill** gets his own look back at his computer: the program walks there, turns to it and presses A until it answers.
 - **Wild Pokémon** walk around in this game. When one comes in the way, the program runs from it, except where it needs one: Pewter's gym only lets in who has a Pokémon of the type Grass or Water. It catches an Oddish (Let's Go, Pikachu!) or a Bellsprout (Let's Go, Eevee!) on Route 2, by the name on the screen, and two more for the experience.
 
 The walks and the checkpoints are made by [LGPEStoryGen](../SerialPrograms/Tools/LGPEStoryGen/README.md), and so is this page.

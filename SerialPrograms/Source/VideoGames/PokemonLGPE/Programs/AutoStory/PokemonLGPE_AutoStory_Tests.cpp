@@ -234,7 +234,9 @@ constexpr Part PARTS[] = {
     {"into Mt. Moon",               "02.02", "02.03", "02.04", 7},
     {"two against two",             "02.04", "02.05", "03.01", 8},
     {"to Cerulean City",            "03.01", "03.01", "03.02", 9},
-    {"Misty",                       "03.02", "03.02", "",      10},
+    {"Misty",                       "03.02", "03.02", "04.01", 10},
+    {"the rival and Nugget Bridge", "04.01", "04.02", "04.03", 11},
+    {"Bill",                        "04.03", "04.04", "",      12},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;

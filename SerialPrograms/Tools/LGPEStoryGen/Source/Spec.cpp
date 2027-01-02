@@ -53,7 +53,14 @@ const std::vector<WalkSource> WALK_SOURCES = {
     {"Cerulean_ToGym", {{2107.9, 2110.5}}},
     {"CeruleanGym_ToMisty", {{2125.6, 2130.2}, {2158.6, 2165.5}}},
     {"CeruleanGym_FromMisty", {{2232.8, 2238.0}}},
-    {"Cerulean_FromGym", {{2240.0, 2250.0}}},
+    {"Cerulean_GymToCenter", {{2110.1, 2107.9}}},
+    {"Cerulean_CenterToRival", {{2107.9, 2108.1}, {2241.8, 2250.4}}},
+    {"Cerulean_RivalToCenter", {{2250.4, 2241.8}, {2108.1, 2107.9}}},
+    {"NuggetBridge", {{2107.9, 2108.1}, {2241.8, 2250.2}, {2330.8, 2333.0, 1.9, 4.0}, {2361.8, 2363.4, 0, 0.1}, {2392.2, 2393.8, 0, 0.1}, {2422.4, 2424.0, 0, 0.1}, {2457.2, 2458.8, 0, 0.1}, {2489.6, 2491.4, 0, 0.1}, {2546.6, 2548.4, 0, 0.1}}},
+    {"Route24_ToBill", {{2548.0, 2566.4}, {2570.4, 2572.2}, {2613.8, 2617.0}}},
+    {"BillHouse_ToPc", {{2654.0, 2655.6}}},
+    {"BillHouse_ToDoor", {{2674.0, 2676.0}}},
+    {"Route25_ToCerulean", {{2678.2, 2704.0}, {2249.4, 2241.8, -5.7, -1.5}, {2108.1, 2107.9}}},
 };
 
 namespace{
@@ -203,8 +210,32 @@ const std::vector<Chapter> STORY = {
             walk("CeruleanGym_ToMisty", "SCENE", "Past the trainer to Misty"),
             scene("CeruleanGym_FromMisty", "The battle with Misty"),
             walk("CeruleanGym_FromMisty", "DOOR", "Out of the gym", 180),
-            scene("Cerulean_FromGym", "Back in the city"),
+            scene("Cerulean_GymToCenter", "Back in the city"),
         }, "Cascade"},
+    }},
+    {"Nugget Bridge and Bill", {
+        {"04.01", "The rival at the bridge", "Cerulean City, before the gym", {
+            walk("Cerulean_GymToCenter", "DOOR", "To the Pokemon Center", 0),
+            heal("Cerulean_CenterToRival", "The nurse heals the party"),
+            walk("Cerulean_CenterToRival", "SCENE", "North through the city"),
+            scene("Cerulean_RivalToCenter", "The battle with the rival"),
+            walk("Cerulean_RivalToCenter", "DOOR", "Back to the Pokemon Center", 0),
+            heal("NuggetBridge", "The nurse heals the party"),
+        }},
+        {"04.02", "Nugget Bridge", "Cerulean City, before the Pokemon Center", {
+            walk("NuggetBridge", "STAND", "Past the five trainers of the bridge and the man of Team Rocket behind it"),
+        }},
+        {"04.03", "Bill", "Route 24, north of the bridge", {
+            walk("Route24_ToBill", "DOOR", "Over Route 25 to the house of Bill", 0),
+            scene("BillHouse_ToPc", "Bill, who looks like a Pokemon"),
+            walk("BillHouse_ToPc", "TALK", "To his computer", 340),
+            scene("BillHouse_ToDoor", "Starts it: he is himself again, and gives two tickets for the S.S. Anne"),
+            walk("BillHouse_ToDoor", "DOOR", "Out of the house", 180),
+        }},
+        {"04.04", "Back to Cerulean City", "Route 25, before the house of Bill", {
+            walk("Route25_ToCerulean", "DOOR", "Down the ledges along the water, and to the Pokemon Center", 0),
+            heal("Cerulean_CenterToRival", "The nurse heals the party"),
+        }},
     }},
 };
 
