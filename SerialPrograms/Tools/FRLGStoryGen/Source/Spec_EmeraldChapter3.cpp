@@ -216,7 +216,7 @@ Json CHAPTER3(){
             //  Route111_OldLadysRestStop_EventScript_OldLady heals the team:
             //  YES to a rest, NO to another one.
             talk("MAP_ROUTE111_OLD_LADYS_REST_STOP", {.xy = xy(6, 3), .mode = "plain", .label = "OldLady"}),
-            cutscene(15000, 60000, "A rest at the old lady's", {.answer = "YES,NO"}),
+            cutscene(15000, 60000, "A rest at the old lady's", {.answer = "YES,NO", .heals = true}),
             //  Route111_EventScript_SecretPowerMan (13,20), "Do you want it?"
             //  YES: TM43, then he walks away.
             only(strings({"TREECKO", "TORCHIC"}), L(

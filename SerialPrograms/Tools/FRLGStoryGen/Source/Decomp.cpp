@@ -58,6 +58,56 @@ std::vector<std::string> list_dir(const std::string& path){
     return out;
 }
 
+std::string script_text(const Decomp& decomp, const std::string& path){
+    return script_text(decomp, path, decomp.sapphire());
+}
+std::string script_text(const Decomp& decomp, const std::string& path, bool sapphire){
+    std::string text = read_file(path);
+    return decomp.ruby() ? ruby_script_text(text, sapphire) : text;
+}
+std::string ruby_script_text(const std::string& text, bool sapphire){
+    std::string out;
+    //  Of each .ifdef that is open: whether its lines are there.
+    std::vector<bool> open;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);){
+        bool quoted = false;
+        for (size_t c = 0; c < line.size(); c++){
+            if (line[c] == '\\' && quoted){
+                c++;                    //  \" in a text
+            }else if (line[c] == '"'){
+                quoted = !quoted;
+            }else if (line[c] == '@' && !quoted){
+                line.erase(c);
+                break;
+            }
+        }
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\t' || line.back() == '\r')){
+            line.pop_back();
+        }
+        const size_t first = line.find_first_not_of(" \t");
+        const std::string word = first == std::string::npos ? "" : line.substr(first, line.find_first_of(" \t", first) - first);
+        if (word == ".ifdef" || word == ".ifndef"){
+            const std::string name = line.substr(line.find_last_of(" \t") + 1);
+            const bool defined = name == (sapphire ? "SAPPHIRE" : "RUBY") || name == "ENGLISH";
+            open.push_back(defined == (word == ".ifdef"));
+            continue;
+        }
+        if (word == ".else" && !open.empty()){
+            open.back() = !open.back();
+            continue;
+        }
+        if ((word == ".endif" || word == ".endc") && !open.empty()){
+            open.pop_back();
+            continue;
+        }
+        if (std::find(open.begin(), open.end(), false) == open.end()){
+            out += line;
+            out += '\n';
+        }
+    }
+    return out;
+}
 std::map<std::string, std::string> ruby_tileset_folders(const std::string& root, const std::string& part){
     const std::string dir = join_path(root, "data/tilesets");
     //  gTilesetTiles_X:: @ 82166E0
@@ -302,9 +352,10 @@ int MapData::warp_at(int x, int y) const{
 
 
 //  ------------------------------------------------------------------ decomp
-Decomp::Decomp(const std::string& root, Game game)
+Decomp::Decomp(const std::string& root, Game game, bool sapphire)
     : m_root(root)
     , m_game(game)
+    , m_sapphire(sapphire)
     , m_behaviors(root, game)
 {
     if (game == Game::RUBY){
@@ -452,6 +503,7 @@ Decomp::Decomp(const std::string& root, Game game)
         m->layout = lt->second.get();
         m->width = m->layout->width;
         m->height = m->layout->height;
+        m->weather = json_str(info, "weather");
         const Json* conns = info.get("connections");
         if (conns != nullptr && conns->is_array()){
             for (const Json& c : conns->items()){

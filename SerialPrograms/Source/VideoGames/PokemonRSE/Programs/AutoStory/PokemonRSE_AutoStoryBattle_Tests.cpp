@@ -7,17 +7,24 @@
 
 #include <cctype>
 #include <cmath>
+#include <initializer_list>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
+#include "PokemonRSE_AutoStory.h"
 #include "PokemonRSE_AutoStoryBattle.h"
 #include "PokemonRSE_AutoStoryBattle_Tests.h"
+#include "PokemonRSE_AutoStoryMenus.h"
 #include "PokemonRSE_AutoStoryRuntime.h"
 
 namespace PokemonAutomation{
@@ -46,9 +53,10 @@ const uint32_t HEALTH_BOX = combine_rgb(255, 255, 222);
 const uint32_t HEALTH_BOX_LETTER = combine_rgb(66, 66, 66);
 const uint32_t HEALTH_BOX_FRAME = combine_rgb(33, 57, 0);
 
-//  Windows with a frame that has a color on all of its 8 pixels, as half of the
-//  20 frames have.
-thread_local bool wide_frames = false;
+//  The pixels of the frame around a window that have a color. 8: all of them,
+//  as half of the 20 frames have. In Ruby and Sapphire each of the 20 frames has
+//  at least one row and column of white next to the letters: 7.
+thread_local size_t frame_edge = 6;
 
 class BattleScreen{
 public:
@@ -86,8 +94,10 @@ public:
     void window(size_t x0, size_t y0, size_t x1, size_t y1){
         rect(x0 * 8, y0 * 8, (x1 - x0 + 1) * 8, (y1 - y0 + 1) * 8, combine_rgb(41, 49, 49));
         rect(x0 * 8 + 2, y0 * 8 + 2, (x1 - x0 + 1) * 8 - 4, (y1 - y0 + 1) * 8 - 4, WINDOW_FRAME);
-        const size_t edge = wide_frames ? 8 : 6;
-        rect(x0 * 8 + edge, y0 * 8 + edge, (x1 - x0 + 1) * 8 - 2 * edge, (y1 - y0 + 1) * 8 - 2 * edge, WHITE);
+        rect(
+            x0 * 8 + frame_edge, y0 * 8 + frame_edge,
+            (x1 - x0 + 1) * 8 - 2 * frame_edge, (y1 - y0 + 1) * 8 - 2 * frame_edge, WHITE
+        );
     }
     //  "bob": the arrow goes down by up to two pixels and up again.
     void text_box(const std::string& first, const std::string& second, bool arrow, size_t bob = 0){
@@ -464,6 +474,147 @@ BattleScreen ruby_start_menu(size_t lines, int cursor){
 }
 
 
+//  PROF. BIRCH's speech, src/main_menu.c: the window at tiles (2, 13) to (27, 18)
+//  and a list of "lines" from (2, "top") on, as wide as "width" pixels inside.
+BattleScreen ruby_birch(bool arrow){
+    BattleScreen ret(combine_rgb(0, 0, 0));
+    ret.rect(0, 0, 240, 160, combine_rgb(0, 0, 0));
+    ret.rect(80, 60, 100, 24, combine_rgb(255, 255, 156));
+    ret.window(2, 13, 27, 18);
+    ret.text(24, 112, "Welcome to the world", LETTER, LETTER_SHADOW);
+    ret.text(24, 128, "of this game", LETTER, LETTER_SHADOW);
+    if (arrow){
+        ret.rect(98, 133, 7, 2, ARROW_RED);
+        ret.rect(100, 135, 3, 2, ARROW_RED);
+    }
+    return ret;
+}
+BattleScreen ruby_birch_list(size_t top, size_t width, size_t lines, int cursor){
+    static const char* NAMES[] = {"ONE", "TWO", "THREE", "FOUR", "FIVE"};
+    BattleScreen ret = ruby_birch(false);
+    ret.window(2, top, 3 + width / 8, top + 2 * lines + 1);
+    for (size_t c = 0; c < lines; c++){
+        ret.text(24, 8 * top + 8 + 16 * c, NAMES[c], LETTER, LETTER_SHADOW);
+    }
+    ret.outline(24, 8 * top + 8 + 16 * (size_t)cursor, width);
+    return ret;
+}
+//  The party menu, src/party_menu.c: DisplayPartyMenuMessage() draws a window at
+//  tiles (3, 14) to (26, 19), its YES/NO is at (23, 8), and "Teach which
+//  POKeMON?" is at (0, 16) to (23, 19). "cursor" -2: no question.
+BattleScreen ruby_party(int cursor, bool arrow){
+    BattleScreen ret(combine_rgb(66, 107, 82));
+    ret.rect(0, 0, 240, 160, combine_rgb(66, 107, 82));
+    ret.window(3, 14, 26, 19);
+    ret.text(32, 121, "Should a move be deleted", LETTER, LETTER_SHADOW);
+    ret.text(32, 137, "and replaced with THIS", LETTER, LETTER_SHADOW);
+    if (arrow){
+        ret.rect(168, 142, 7, 2, ARROW_RED);
+        ret.rect(170, 144, 3, 2, ARROW_RED);
+    }
+    if (cursor >= 0){
+        ret.window(23, 8, 29, 13);
+        ret.text(192, 73, "YES", LETTER, LETTER_SHADOW);
+        ret.text(192, 89, "NO", LETTER, LETTER_SHADOW);
+        ret.outline(192, cursor == 0 ? 72 : 88, 40);
+    }
+    return ret;
+}
+BattleScreen ruby_party_prompt(){
+    BattleScreen ret(combine_rgb(66, 107, 82));
+    ret.rect(0, 0, 240, 160, combine_rgb(66, 107, 82));
+    ret.window(0, 16, 23, 19);
+    ret.text(8, 137, "Teach which MONSTER", LETTER, LETTER_SHADOW);
+    return ret;
+}
+//  The bag, src/item_menu.c: the dots of the five pockets from (40, 72) on, the
+//  list from (112, 16) on. A TM has a dark "No" before its number, an HM a
+//  black box (sub_80A4548()).
+BattleScreen ruby_bag(int pocket, int cursor, bool girl = false){
+    const uint32_t orange = combine_rgb(255, 197, 90);
+    BattleScreen ret(combine_rgb(57, 106, 139));
+    ret.rect(0, 0, 240, 160, combine_rgb(57, 106, 139));
+    ret.rect(109, 4, 126, 152, combine_rgb(41, 57, 65));
+    ret.rect(111, 6, 122, 148, orange);
+    ret.rect(112, 16, 120, 128, combine_rgb(255, 230, 172));
+    for (size_t c = 0; c < 8; c++){
+        const size_t y = 16 + 16 * c;
+        if (c < 7){
+            ret.rect(112, y + 5, 2, 7, LETTER);
+            ret.rect(115, y + 5, 2, 7, LETTER);
+        }else{
+            ret.rect(112, y, 16, 15, combine_rgb(0, 0, 0));
+        }
+        ret.text(c < 7 ? 120 : 129, y, c < 7 ? "12" : "6", LETTER, LETTER_SHADOW);
+        ret.text(136, y, "MOVE NAME", LETTER, LETTER_SHADOW);
+        if (c < 7){
+            ret.text(214, y, "x", LETTER, LETTER_SHADOW);
+            ret.text(226, y, "1", LETTER, LETTER_SHADOW);
+        }
+    }
+    //  The dots, on the lines that the tiles around them have.
+    ret.rect(8, 72, 96, 8, girl ? combine_rgb(230, 123, 139) : combine_rgb(106, 180, 213));
+    ret.rect(8, 73, 96, 2, girl ? combine_rgb(164, 49, 115) : combine_rgb(41, 123, 164));
+    ret.rect(8, 77, 96, 2, girl ? combine_rgb(164, 49, 115) : combine_rgb(41, 123, 164));
+    for (int c = 0; c < 5; c++){
+        const size_t x = 40 + 8 * (size_t)c;
+        if (c == pocket){
+            ret.rect(x + 2, 75, 4, 4, girl ? combine_rgb(106, 180, 213) : combine_rgb(255, 0, 0));
+        }else{
+            ret.rect(x + 3, 76, 2, 2, orange);
+        }
+    }
+    ret.rect(0, 104, 108, 48, WHITE);
+    ret.text(4, 104, "What the machine", LETTER, LETTER_SHADOW);
+    ret.outline(112, 16 + 16 * (size_t)cursor, 120);
+    return ret;
+}
+//  "Teach ROCK SMASH to a POKeMON?" on it: DisplayYesNoMenu(7, 7, 1), and the
+//  text box of the field.
+BattleScreen ruby_teach_question(int cursor){
+    BattleScreen ret = ruby_bag(2, 7);
+    ret.rect(0, 112, 240, 48, combine_rgb(0, 0, 0));
+    ret.rect(3, 115, 234, 42, combine_rgb(156, 206, 255));
+    ret.rect(7, 117, 226, 38, WHITE);
+    ret.text(16, 121, "Teach a move to a", LETTER, LETTER_SHADOW);
+    ret.text(16, 137, "MONSTER", LETTER, LETTER_SHADOW);
+    ret.window(7, 7, 13, 12);
+    ret.text(64, 64, "YES", LETTER, LETTER_SHADOW);
+    ret.text(64, 80, "NO", LETTER, LETTER_SHADOW);
+    ret.outline(64, cursor == 0 ? 64 : 80, 40);
+    return ret;
+}
+//  The OPTION menu of every game, src/option_menu.c: the row of the cursor on
+//  white, the others darker. The brown shadow of what is not chosen is a little
+//  redder than in the game, as in a sharp picture.
+BattleScreen option_menu(int row, int choice){
+    static const std::vector<std::pair<size_t, const char*>> CHOICES[3] = {
+        {{120, "SLOW"}, {155, "MID"}, {184, "FAST"}}, {{120, "ON"}, {0, ""}, {190, "OFF"}}, {{120, "SHIFT"}, {0, ""}, {190, "SET"}},
+    };
+    BattleScreen ret(combine_rgb(0, 0, 0));
+    ret.rect(0, 0, 240, 160, combine_rgb(0, 0, 0));
+    ret.rect(24, 40, 192, 112, combine_rgb(143, 143, 143));
+    ret.rect(24, 40 + 16 * (size_t)row, 192, 16, WHITE);
+    for (int c = 0; c < 3; c++){
+        const size_t y = 40 + 16 * (size_t)c;
+        ret.text(32, y, "BATTLE SCENE", LETTER, LETTER_SHADOW);
+        for (int k = 0; k < 3; k++){
+            const auto& item = CHOICES[c][(size_t)k];
+            const bool chosen = k == (c == row ? choice : 0);
+            const int part = c == row ? 16 : 9;
+            auto color = [&](int r, int g, int b){
+                return combine_rgb((uint8_t)(r * part / 16), (uint8_t)(g * part / 16), (uint8_t)(b * part / 16));
+            };
+            ret.text(
+                item.first, y, item.second,
+                chosen ? color(255, 139, 131) : color(255, 180, 82), chosen ? color(255, 49, 24) : color(205, 118, 0)
+            );
+        }
+    }
+    return ret;
+}
+
+
 class Test_StoryBattleScreens : public UnitTest{
 public:
     Test_StoryBattleScreens()
@@ -473,7 +624,7 @@ public:
         std::string error;
         auto check = [&](const std::string& what, const BattleScreen& game, Screen expected, int cursor, bool arrow){
             for (size_t height : {480u, 720u, 1080u}){
-                const Picture seen = read_picture(game.screen(height));
+                const Picture seen = read_picture(game.screen(height), StoryGame::EMERALD);
                 if (error.empty() && (seen.screen != expected || seen.cursor != cursor || seen.arrow != arrow)){
                     error = what + " at " + std::to_string(height) + "p was read as " + screen_name(seen.screen) +
                         ", cursor " + std::to_string(seen.cursor) + (seen.arrow ? ", with" : ", without") + " the arrow.";
@@ -486,10 +637,10 @@ public:
         //  The arrow moves: the text is the same one all the same.
         for (size_t height : {480u, 720u, 1080u}){
             text.text_box("Wild FOE", "appeared", false);
-            const std::vector<uint8_t> look = letters_look(text.screen(height), Letters::BATTLE_TEXT);
+            const std::vector<uint8_t> look = letters_look(text.screen(height), Letters::BATTLE_TEXT, StoryGame::EMERALD);
             for (size_t bob = 0; bob <= 2; bob++){
                 text.text_box("Wild FOE", "appeared", true, bob);
-                if (error.empty() && letters_look(text.screen(height), Letters::BATTLE_TEXT) != look){
+                if (error.empty() && letters_look(text.screen(height), Letters::BATTLE_TEXT, StoryGame::EMERALD) != look){
                     error = "The arrow counts as a letter at " + std::to_string(height) + "p.";
                 }
             }
@@ -499,14 +650,14 @@ public:
         text.text_box("", "", false);
         check("an empty text box", text, Screen::TEXT, -1, false);
         //  The frame that the player chose, up to the inside of the window.
-        wide_frames = true;
+        frame_edge = 8;
         for (int c = 0; c < 4; c++){
             check("the menu in a wide frame on " + std::to_string(c), action_menu(c), Screen::ACTION_MENU, c, false);
             check("the FIGHT menu in a wide frame on " + std::to_string(c), fight_menu(c, LETTER), Screen::FIGHT_MENU, c, false);
             check("YES/NO in a wide frame on " + std::to_string(c / 2), yes_no(c / 2), Screen::YES_NO, c / 2, false);
         }
         check("the stats in a wide frame", stats(), Screen::STATS, -1, false);
-        wide_frames = false;
+        frame_edge = 6;
         for (int c = 0; c < 4; c++){
             check("the menu on " + std::to_string(c), action_menu(c), Screen::ACTION_MENU, c, false);
             check("the FIGHT menu on " + std::to_string(c), fight_menu(c, LETTER), Screen::FIGHT_MENU, c, false);
@@ -531,7 +682,7 @@ public:
             check("an evolution", evolution, Screen::TEXT, -1, false);
             for (size_t height : {480u, 720u, 1080u}){
                 const ImageRGB32 screen = evolution.screen(height);
-                if (error.empty() && (read_own_hp(screen) >= 0 || read_foe_hp(screen) >= 0 || read_own_level(screen) != 0)){
+                if (error.empty() && (read_own_hp(screen) >= 0 || read_foe_hp(screen) >= 0 || read_own_level(screen, StoryGame::EMERALD) != 0)){
                     error = "An evolution at " + std::to_string(height) + "p has a health box.";
                 }
             }
@@ -547,7 +698,7 @@ public:
         }
         BattleScreen white(WHITE);
         white.rect(0, 0, 240, 160, WHITE);
-        if (error.empty() && read_picture(white.screen(1080)).screen == Screen::FIGHT_MENU){
+        if (error.empty() && read_picture(white.screen(1080), StoryGame::EMERALD).screen == Screen::FIGHT_MENU){
             error = "A white screen was read as the FIGHT menu.";
         }
         if (!error.empty()){
@@ -594,9 +745,9 @@ public:
                 game.level(76, 21, level);
                 game.level(198, 79 + (size_t)level % 3, 101 - level);
                 const ImageRGB32 screen = game.screen(height);
-                if (read_foe_level(screen) != level || read_own_level(screen) != 101 - level){
+                if (read_foe_level(screen, StoryGame::EMERALD) != level || read_own_level(screen, StoryGame::EMERALD) != 101 - level){
                     return "The levels " + std::to_string(level) + " and " + std::to_string(101 - level) + " were read as " +
-                        std::to_string(read_foe_level(screen)) + " and " + std::to_string(read_own_level(screen)) + ".";
+                        std::to_string(read_foe_level(screen, StoryGame::EMERALD)) + " and " + std::to_string(read_own_level(screen, StoryGame::EMERALD)) + ".";
                 }
             }
             if (read_foe_hp(BattleScreen(FIELD).screen(height)) >= 0){
@@ -798,6 +949,360 @@ public:
 };
 
 
+class Test_StoryRubyMenus : public UnitTest{
+public:
+    Test_StoryRubyMenus()
+        : UnitTest("PokemonRSE::RubyMenus - drawn menus of Ruby and Sapphire")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (size_t edge : {6u, 7u}){
+            for (size_t height : {480u, 720u, 1080u}){
+                frame_edge = edge;
+                const std::string error = failure(height);
+                frame_edge = 6;
+                if (!error.empty()){
+                    return error + " (At " + std::to_string(height) + "p, " + std::to_string(edge) + " pixels of frame.)";
+                }
+            }
+        }
+        return true;
+    }
+
+private:
+    static std::string failure(size_t height){
+        using namespace RubyMenus;
+        const StoryGame GAME = StoryGame::RUBY_SAPPHIRE;
+
+        //  PROF. BIRCH.
+        auto birch = [&](const BattleScreen& game, BirchScreen expected, int expected_line){
+            int line = -1;
+            const ImageRGB32 screen = game.screen(height);
+            return read_birch(screen, line) == expected && line == expected_line && !words_shown(screen, GAME) &&
+                !battle_shown(screen, GAME) && !start_menu_shown(screen, GAME);
+        };
+        if (!birch(ruby_birch(false), BirchScreen::WORDS, -1) || !birch(ruby_birch(true), BirchScreen::WORDS_WAIT, -1)){
+            return "The words of PROF. BIRCH were not read.";
+        }
+        for (int c = 0; c < 5; c++){
+            if (c < 2 && !birch(ruby_birch_list(4, 40, 2, c), BirchScreen::BOY_GIRL, c)){
+                return "Line " + std::to_string(c) + " of BOY / GIRL was not read.";
+            }
+            if (c < 2 && !birch(ruby_birch_list(1, 40, 2, c), BirchScreen::YES_NO, c)){
+                return "Line " + std::to_string(c) + " of his YES / NO was not read.";
+            }
+            if (!birch(ruby_birch_list(1, 72, 5, c), BirchScreen::NAMES, c)){
+                return "Line " + std::to_string(c) + " of the names was not read.";
+            }
+        }
+
+        //  The party menu.
+        auto party = [&](const BattleScreen& game, Screen expected, int cursor, bool arrow){
+            const ImageRGB32 screen = game.screen(height);
+            const Picture seen = read_picture(screen, GAME);
+            return seen.screen == expected && seen.cursor == cursor && seen.arrow == arrow && seen.party &&
+                !words_shown(screen, GAME) && !battle_shown(screen, GAME) && !teach_whom_shown(screen);
+        };
+        if (!party(ruby_party(-2, true), Screen::WHITE_TEXT, -1, true) || !party(ruby_party(-2, false), Screen::WHITE_TEXT, -1, false)){
+            return "The words of the party menu were not read.";
+        }
+        for (int c = 0; c < 2; c++){
+            if (!party(ruby_party(c, false), Screen::WHITE_YES_NO, c, false)){
+                return "Line " + std::to_string(c) + " of the party menu's YES / NO was not read.";
+            }
+        }
+        if (!teach_whom_shown(ruby_party_prompt().screen(height))){
+            return "The question for the Pokemon was not seen.";
+        }
+
+        //  The bag.
+        for (bool girl : {false, true}){
+            for (int c = 0; c < 8; c++){
+                const ImageRGB32 screen = ruby_bag(c % 5, c, girl).screen(height);
+                if (read_bag_pocket(screen) != c % 5 || read_bag_line(screen) != c){
+                    return "Pocket " + std::to_string(c % 5) + ", line " + std::to_string(c) + " of the " +
+                        (girl ? "girl's" : "boy's") + " bag were read as " +
+                        std::to_string(read_bag_pocket(screen)) + " and " + std::to_string(read_bag_line(screen)) + ".";
+                }
+                if (dark_part(screen, bag_machine_name(c)) < 0.05 || read_teach_question(screen) >= 0 || teach_whom_shown(screen)){
+                    return "The bag was read as something else too.";
+                }
+            }
+        }
+        for (int c = 0; c < 2; c++){
+            const ImageRGB32 screen = ruby_teach_question(c).screen(height);
+            if (read_teach_question(screen) != c || teach_whom_shown(screen) || !words_shown(screen, GAME)){
+                return "Line " + std::to_string(c) + " of the question to teach a move was read as " +
+                    std::to_string(read_teach_question(screen)) + ".";
+            }
+        }
+
+        //  No menu at all.
+        int line = -1;
+        const std::pair<const char*, BattleScreen> OTHERS[] = {
+            {"a battle", battle()}, {"the FIGHT menu", ruby_fight_menu(1, 8, 35)}, {"words of the field", ruby_white_box(0, false)},
+            {"the start menu", ruby_start_menu(8, 2)}, {"a list of moves", ruby_move_list(1)},
+        };
+        for (const auto& item : OTHERS){
+            const ImageRGB32 screen = item.second.screen(height);
+            if (read_birch(screen, line) != BirchScreen::NONE || read_bag_pocket(screen) >= 0 || read_bag_line(screen) >= 0 ||
+                read_teach_question(screen) >= 0 || read_picture(screen, GAME).party
+            ){
+                return std::string("A menu was seen in ") + item.first + ".";
+            }
+        }
+        for (int grey : {0, 8, 110, 190, 255}){
+            BattleScreen plain(combine_rgb(0, 0, 0));
+            plain.rect(0, 0, 240, 160, combine_rgb((uint8_t)grey, (uint8_t)grey, (uint8_t)grey));
+            const ImageRGB32 screen = plain.screen(height);
+            if (read_birch(screen, line) != BirchScreen::NONE || read_bag_pocket(screen) >= 0 || read_teach_question(screen) >= 0 ||
+                teach_whom_shown(screen) || read_picture(screen, GAME).party
+            ){
+                return "A menu was seen in one color: " + std::to_string(grey) + ".";
+            }
+        }
+        return "";
+    }
+};
+
+
+class Test_StoryOptionMenu : public UnitTest{
+public:
+    Test_StoryOptionMenu()
+        : UnitTest("PokemonRSE::AutoStory - the choices of the OPTION menu")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (size_t height : {480u, 720u, 1080u}){
+            for (int row = 0; row < 3; row++){
+                for (int choice = 0; choice < 3; choice++){
+                    if (row > 0 && choice == 1){
+                        continue;       //  Only TEXT SPEED has three.
+                    }
+                    const int seen = read_option_choice(option_menu(row, choice).screen(height), row);
+                    if (seen != choice){
+                        return "Choice " + std::to_string(choice) + " of row " + std::to_string(row) + " was read as " +
+                            std::to_string(seen) + " at " + std::to_string(height) + "p.";
+                    }
+                }
+                if (read_option_choice(battle().screen(height), row) >= 0){
+                    return std::string("A choice was read where there is no OPTION menu.");
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
+//  The options "Start at segment" and "End after segment" of a game have one list
+//  for its three starters, and the settings name a part by its id.
+class Test_StorySegments : public UnitTest{
+public:
+    Test_StorySegments()
+        : UnitTest("PokemonRSE::AutoStory - the parts of each game")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        using Game = AutoStory::Game;
+        using Starter = AutoStory::Starter;
+        for (Game game : {Game::EMERALD, Game::RUBY, Game::SAPPHIRE}){
+            const PokemonFRLG::StoryScript& first = autostory_routes(game, Starter::TREECKO);
+            std::set<std::string> ids;
+            for (size_t c = 0; c < first.segment_count; c++){
+                ids.insert(first.segments[c].id);
+            }
+            if (ids.size() != first.segment_count){
+                return std::string("Two parts have the same id.");
+            }
+            for (Starter starter : {Starter::TORCHIC, Starter::MUDKIP}){
+                const PokemonFRLG::StoryScript& script = autostory_routes(game, starter);
+                if (script.segment_count != first.segment_count){
+                    return "A story has " + std::to_string(script.segment_count) + " parts, not " +
+                        std::to_string(first.segment_count) + ".";
+                }
+                for (size_t c = 0; c < script.segment_count; c++){
+                    if (std::string(script.segments[c].id) != first.segments[c].id){
+                        return std::string("Part ") + script.segments[c].id + " is " + first.segments[c].id +
+                            " with another starter.";
+                    }
+                    if (std::string(script.segments[c].title) != first.segments[c].title){
+                        return std::string("Part ") + script.segments[c].id + " has another title with another starter.";
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
+//  Each game has its own place to go on from, and only the options of the chosen
+//  game are shown. A file of before Ruby and Sapphire is Emerald's.
+class Test_StorySettings : public UnitTest{
+public:
+    Test_StorySettings()
+        : UnitTest("PokemonRSE::AutoStory - the settings of each game")
+    {}
+
+    //  As a build with only Emerald wrote it.
+    static constexpr const char* OLDER = R"json({
+        "BATTLE_TRIES": 7,
+        "END_SEGMENT": "c3_05_wattson",
+        "EXTRA_LEVELS": 2,
+        "GO_HOME_WHEN_DONE": true,
+        "NEW_GAME": true,
+        "NOTIFICATIONS": {
+            "Enabled": true,
+            "m_table": [
+                {
+                    "Enabled": true,
+                    "Ping": false,
+                    "RateLimitSeconds": 3600,
+                    "Tags": "Notifs",
+                    "slug": "Status Update"
+                },
+                {
+                    "Enabled": true,
+                    "Ping": true,
+                    "RateLimitSeconds": 0,
+                    "Screenshot0": "jpg",
+                    "Tags": "Notifs",
+                    "slug": "Program Finished"
+                },
+                {
+                    "Enabled": true,
+                    "Ping": true,
+                    "RateLimitSeconds": 0,
+                    "Screenshot0": "png",
+                    "Tags": "Notifs",
+                    "slug": "Program Error (Fatal)"
+                }
+            ]
+        },
+        "RESTART_AFTER_ERROR": true,
+        "RETRIES": 4,
+        "STARTER": "torchic",
+        "STARTER_LEVEL": 23,
+        "START_SEGMENT": "c2_06_brawly",
+        "START_STEP": 5
+    })json";
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        using Game = AutoStory::Game;
+        using Starter = AutoStory::Starter;
+        const JsonValue older = parse_json(OLDER);
+
+        AutoStory program;
+        std::string wrong = shown(program, Game::EMERALD);
+        if (!wrong.empty()){
+            return "Before the settings are loaded: " + wrong;
+        }
+        program.load_json(older);
+        wrong = shown(program, Game::EMERALD);
+        if (!wrong.empty()){
+            return "With an older file: " + wrong;
+        }
+        const AutoStory::Place& emerald = program.place(Game::EMERALD);
+        if ((Starter)emerald.STARTER != Starter::TORCHIC || !emerald.NEW_GAME ||
+            at(Game::EMERALD, emerald.START_SEGMENT) != "C2_06_BRAWLY" || emerald.START_STEP != 5 ||
+            at(Game::EMERALD, emerald.END_SEGMENT) != "C3_05_WATTSON" || emerald.STARTER_LEVEL != 23
+        ){
+            return std::string("The place in an older file is not Emerald's place.");
+        }
+        for (Game game : {Game::RUBY, Game::SAPPHIRE}){
+            const AutoStory::Place& other = program.place(game);
+            if ((Starter)other.STARTER != Starter::MUDKIP || other.NEW_GAME || other.START_SEGMENT.current_value() != 0 ||
+                other.START_STEP != 1 || other.STARTER_LEVEL != 5 ||
+                other.END_SEGMENT.current_value() + 1 != autostory_routes(game, Starter::MUDKIP).segment_count
+            ){
+                return std::string("An older file changed the place of another game.");
+            }
+        }
+
+        //  Every option of the older file is written under the same name.
+        JsonValue now = program.to_json();
+        for (const auto& item : older.to_object_throw()){
+            const JsonValue* value = now.to_object_throw().get_value(item.first);
+            if (value == nullptr || value->dump() != item.second.dump()){
+                return "The setting " + item.first + " of an older file is not written back.";
+            }
+        }
+
+        //  Ruby's place, and then Emerald's again.
+        JsonObject& settings = now.to_object_throw();
+        settings["GAME"] = "ruby";
+        settings["RUBY_STARTER"] = "treecko";
+        settings["RUBY_START_SEGMENT"] = "c1_06_roxanne";
+        settings["RUBY_START_STEP"] = 3;
+        settings["RUBY_STARTER_LEVEL"] = 14;
+        AutoStory again;
+        again.load_json(now);
+        wrong = shown(again, Game::RUBY);
+        if (!wrong.empty()){
+            return "With Ruby in the file: " + wrong;
+        }
+        const AutoStory::Place& ruby = again.place(Game::RUBY);
+        if ((Starter)ruby.STARTER != Starter::TREECKO || at(Game::RUBY, ruby.START_SEGMENT) != "C1_06_ROXANNE" ||
+            ruby.START_STEP != 3 || ruby.STARTER_LEVEL != 14
+        ){
+            return std::string("Ruby's place is not read.");
+        }
+        if (at(Game::EMERALD, again.place(Game::EMERALD).START_SEGMENT) != "C2_06_BRAWLY" ||
+            again.place(Game::SAPPHIRE).START_SEGMENT.current_value() != 0
+        ){
+            return std::string("Ruby's place changed the one of another game.");
+        }
+        settings["GAME"] = "sapphire";
+        again.load_json(now);
+        wrong = shown(again, Game::SAPPHIRE);
+        if (!wrong.empty()){
+            return "With Sapphire chosen after Ruby: " + wrong;
+        }
+        again.restore_defaults();
+        wrong = shown(again, Game::EMERALD);
+        if (!wrong.empty()){
+            return "With the defaults restored: " + wrong;
+        }
+
+        //  A story that got longer.
+        const PokemonFRLG::StoryScript& script = autostory_routes(Game::EMERALD, Starter::MUDKIP);
+        const size_t last = script.segment_count - 1;
+        const std::string before = script.segments[last - 2].id;
+        if (end_in_longer_story(script, last - 2, before) != last || end_in_longer_story(script, last - 3, before) != last - 3 ||
+            end_in_longer_story(script, last - 2, script.segments[last].id) != last - 2 ||
+            end_in_longer_story(script, last, before) != last
+        ){
+            return std::string("The end of a story that got longer.");
+        }
+        return true;
+    }
+
+private:
+    static std::string at(AutoStory::Game game, const IntegerEnumDropdownOption& segment){
+        return autostory_routes(game, AutoStory::Starter::TREECKO).segments[segment.current_value()].id;
+    }
+    //  What is wrong with the options on the page, "" if nothing is.
+    static std::string shown(const AutoStory& program, AutoStory::Game chosen){
+        using Game = AutoStory::Game;
+        for (Game game : {Game::EMERALD, Game::RUBY, Game::SAPPHIRE}){
+            const AutoStory::Place& place = program.place(game);
+            const ConfigOptionState expected = game == chosen ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN;
+            for (const ConfigOption* option : std::initializer_list<const ConfigOption*>{
+                &place.STARTER, &place.NEW_GAME, &place.START_SEGMENT, &place.START_STEP, &place.END_SEGMENT, &place.STARTER_LEVEL
+            }){
+                if (option->visibility() != expected){
+                    return game == chosen
+                        ? "an option of the chosen game is hidden."
+                        : "an option of a game that is not chosen is shown.";
+                }
+            }
+            if (place.STORY_END.visibility() != ConfigOptionState::HIDDEN){
+                return "the end of the story is shown.";
+            }
+        }
+        return "";
+    }
+};
+
+
 class Test_StoryBattleText : public UnitTest{
 public:
     Test_StoryBattleText()
@@ -839,6 +1344,8 @@ public:
             {"wild trapinch prevents escape with arena trap!", Kind::TRAPPED, Who::FOE, "", 0},
             {"mudkip can't escape!", Kind::TRAPPED, Who::OWN, "", 0},
             {"prof. birch: don't leave me like this!", Kind::TRAPPED, Who::UNKNOWN, "", 0},
+            {"prof. birch: d-don't leave me here like this!", Kind::TRAPPED, Who::UNKNOWN, "", 0},
+            {"prof. birch: d-dont leave me here iike thls!", Kind::TRAPPED, Who::UNKNOWN, "", 0},
             {"no! there's no running from a trainer battle!", Kind::TRAINER_NO_RUN, Who::UNKNOWN, "", 0},
             {"got away safely!", Kind::ESCAPED, Who::UNKNOWN, "", 0},
             {"wild abra fled!", Kind::ESCAPED, Who::FOE, "", 0},
@@ -970,6 +1477,10 @@ void add_tests_auto_story_battle(UnitTestDatabase& database){
     database.add<Test_StoryBattleScreens>();
     database.add<Test_StoryBattleBars>();
     database.add<Test_StoryBattleRuby>();
+    database.add<Test_StoryRubyMenus>();
+    database.add<Test_StoryOptionMenu>();
+    database.add<Test_StorySegments>();
+    database.add<Test_StorySettings>();
     database.add<Test_StoryBattleText>();
 }
 

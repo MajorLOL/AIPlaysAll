@@ -160,7 +160,7 @@ public:
     virtual void make_overlays(VideoOverlaySet&) const override{}
     using VisualInferenceCallback::process_frame;
     virtual bool process_frame(const ImageViewRGB32& frame, WallClock) override{
-        return words_shown(frame) || battle_shown(frame) || faded(sample_game(frame));
+        return words_shown(frame, StoryGame::EMERALD) || battle_shown(frame, StoryGame::EMERALD) || faded(sample_game(frame));
     }
 };
 
@@ -212,7 +212,7 @@ public:
         , m_pace(pace)
         , m_place(program.PLACE)
         //  (The starter is for the battles of the AutoStory, not fought here.)
-        , m_story{env.console, context, egg_hunt_script(), AutoStory::Starter::MUDKIP, 5, 0}
+        , m_story{env.console, context, StoryGame::EMERALD, egg_hunt_script(), AutoStory::Starter::MUDKIP, 5, 0}
         , m_pictures(env.console, "RSE-EggHunt", program.RESET_PICTURES)
     {
         //  There are no wild Pokemon and no trainers on these walks: what looks
@@ -346,10 +346,10 @@ void EggHunt::GameIO::hatching(){
             continue;
         }
         BattleMenuDetector menu(COLOR_RED);
-        if (menu.detect(*frame.frame) && battle_shown(*frame.frame)){
+        if (menu.detect(*frame.frame) && battle_shown(*frame.frame, StoryGame::EMERALD)){
             fail("This is a battle and not an egg that hatches.");
         }
-        if (battle_shown(*frame.frame)){
+        if (battle_shown(*frame.frame, StoryGame::EMERALD)){
             last_seen = current_time();
             m_story.press(BUTTON_B, 100ms, 400ms);
             continue;
@@ -466,7 +466,7 @@ EggHuntTalk EggHunt::GameIO::talk(std::string& text){
     text.clear();
     //  A call on the PokeNav is not the one to talk to.
     if (VideoSnapshot before = m_story.snapshot()){
-        if (words_shown(*before.frame)){
+        if (words_shown(*before.frame, StoryGame::EMERALD)){
             through_scene();
         }
     }
@@ -478,7 +478,7 @@ EggHuntTalk EggHunt::GameIO::talk(std::string& text){
         const WallClock until = current_time() + 1300ms;
         while (!shown && current_time() < until){
             VideoSnapshot frame = m_story.snapshot();
-            shown = frame && words_shown(*frame.frame);
+            shown = frame && words_shown(*frame.frame, StoryGame::EMERALD);
             m_story.wait(50ms);
         }
     }
@@ -505,14 +505,14 @@ EggHuntTalk EggHunt::GameIO::talk(std::string& text){
             m_story.wait(100ms);
             continue;
         }
-        if (question_shown(*frame.frame)){
+        if (question_shown(*frame.frame, StoryGame::EMERALD)){
             log("The question of the egg: YES.", EggHuntLog::INFO);
             answer_question(m_story, true);
             yes = true;
             last_words = current_time();
             continue;
         }
-        if (words_shown(*frame.frame)){
+        if (words_shown(*frame.frame, StoryGame::EMERALD)){
             if (words_wait(m_story)){
                 if (m_place == EggHuntPlace::DAY_CARE && !yes){
                     if (VideoSnapshot page = m_story.snapshot()){

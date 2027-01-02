@@ -49,9 +49,16 @@ add_executable(frlg_storygen
     Source/Spec_EmeraldChapter5.cpp
     Source/Spec_EmeraldHelpers.cpp
     Source/Spec_Ruby.cpp
+    Source/Spec_RubyChapter2.cpp
+    Source/Spec_RubyChapter3.cpp
+    Source/Spec_RubyChapter4.cpp
+    Source/Spec_RubyChapter5.cpp
+    Source/Spec_RubyHelpers.cpp
+    Source/Spec_RubyStory.cpp
     Source/SpecEmeraldHelpers.h
     Source/SpecEmerald.h
     Source/SpecRuby.h
+    Source/SpecRubyHelpers.h
     Source/SpecOakChallenge.h
     Source/Spec_OakChallenge.cpp
     Source/Spec_Chapters00to02.cpp
@@ -83,6 +90,7 @@ add_executable(frlg_storygen
     Source/Sim_MoveAudit.cpp
     Source/Sim_NuggetBridge.cpp
     Source/Sim_Rse.cpp
+    Source/Sim_RubyData.cpp
     Source/Sim_RseAI.cpp
     Source/Sim_RseAI.h
     Source/Sim_RseBattle.cpp

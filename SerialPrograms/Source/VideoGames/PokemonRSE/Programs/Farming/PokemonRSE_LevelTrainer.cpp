@@ -264,9 +264,11 @@ public:
         , m_context(context)
         , m_stats(stats)
         //  (Its starter is for the first battles of the story, not played here.)
-        , m_story{env.console, context, places_script(story_game(options.GAME)), AutoStory::Starter::MUDKIP, 5, 0}
+        , m_story{
+            env.console, context, story_game(options.GAME),
+            places_script(story_game(options.GAME)), AutoStory::Starter::MUDKIP, 5, 0
+        }
     {
-        m_story.game = story_game(options.GAME);
         if (m_story.game == StoryGame::RUBY_SAPPHIRE){
             m_story.maps = &LevelTrainerMapsDataRS::MAP_SET;
         }
@@ -299,12 +301,11 @@ private:
         if (m_options.STOP_AT_SHINY){
             look_for_shiny();
         }
-        StoryBattleSettings settings;
+        StoryBattleSettings settings(m_story.game);
         settings.label = where;
         settings.level = m_story.level;
         settings.run_from_wild = !train;
         settings.lead = m_lead;
-        settings.game = m_story.game;
         const StoryBattleReport report = run_story_battle(
             m_env.console, m_context, settings, m_memory,
             [this](int level){ m_story.level = level; }

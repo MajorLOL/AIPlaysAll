@@ -1,12 +1,12 @@
-/*  FRLG Story Generator: battles of Pokemon Emerald
+/*  FRLG Story Generator: battles of Pokemon Emerald, Ruby and Sapphire
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The battles of the Emerald story (rse-sim, Sim_Rse.cpp): one Pokemon of
- *  the player, the starter, against the trainers and the wild Pokemon of
- *  pret/pokeemerald. An engine of its own next to the one of Sim.cpp, which
- *  the FRLG tables are made with and which keeps giving the same numbers.
- *  What this one has more:
+ *  The battles of the Emerald story and of the one of Ruby and Sapphire
+ *  (rse-sim, Sim_Rse.cpp): one Pokemon of the player, the starter, against the
+ *  trainers and the wild Pokemon of pret/pokeemerald or pret/pokeruby. An
+ *  engine of its own next to the one of Sim.cpp, which the FRLG tables are made
+ *  with and which keeps giving the same numbers. What this one has more:
  *
  *   - The trainers choose as the game does: the scripts of
  *     data/battle_ai_scripts.s are read and played (Sim_RseAI.cpp), with the
@@ -19,6 +19,19 @@
  *     of a battle; HP, PP and status stay from battle to battle.
  *   - The effects the battles up to Norman use: TRUANT, YAWN, ENCORE,
  *     ATTRACT, FOCUS PUNCH, COUNTER, BULK UP, FACADE, ROLLOUT, the weather...
+ *
+ *  The rules of pokeruby's src/battle_*.c and src/calculate_base_damage.c are
+ *  the same but for what World::ruby is asked for:
+ *
+ *   - The badges raise the stats of the damage only in battles with trainers
+ *     (CalculateBaseDamage()), the SPEED in all, as in Emerald.
+ *   - The extra effect of a hit comes in one percent more of the hits
+ *     (atk15_seteffectwithchance: "Random() % 100 <= percentChance").
+ *   - Which of the best moves the AI takes (ai_move(), Sim_RseAI.cpp), and what
+ *     it thinks of moves it saw (BattleAICmd_if_move_effect(), Sim_RubyData.cpp).
+ *   - X ATTACK, DIRE HIT, GUARD SPEC. and the like of the trainers: used in the
+ *     first turn (battle_ai_switch_items.c). Emerald's trainers do so too, but
+ *     that simulation was made without them.
  *
  *  The lead plays by PokemonRSE_AutoStoryFight.h, the same code as the
  *  program's.
@@ -126,6 +139,7 @@ public:
     const std::vector<std::pair<int, int>>& chart(int type) const{ return m_chart[(size_t)type]; }
     const AiScripts& ai() const{ return *m_ai; }
     const Data& data;
+    const bool ruby;                    //  the rules of Ruby and Sapphire
 
 private:
     std::map<std::string, MoveData> m_moves;
@@ -299,6 +313,7 @@ private:
     bool hits(const Mon& a, const Mon& d, const MoveData& move);
     bool give_status(Mon& d, Status s, Mon* by);
     bool confuse(Mon& d);
+    bool happens(int percent);          //  the extra effect of a hit
     bool change_stage(Mon& m, int stage, int n, bool by_other);
     void hurt(Mon& m, int damage);
     void after_move(Mon& a);

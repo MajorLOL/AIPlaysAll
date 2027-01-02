@@ -94,6 +94,15 @@ struct Trainer{
     std::vector<std::string> ai;        //  "AI_SCRIPT_CHECK_BAD_MOVE", ...
 };
 
+//  A file of the decompilation "root", as pokefirered and pokeemerald have it:
+//  pokeruby's own tables have other names and forms (Sim_RubyData.cpp).
+std::string read_decomp(const std::string& root, const std::string& path);
+bool is_pokeruby(const std::string& root);
+//  constants/version.inc of pokeruby: the names of its scripts that mean
+//  something else in Ruby than in Sapphire ("TRAINER_PETALBURG_WOODS_GRUNT":
+//  "TRAINER_GRUNT_36"). Empty for other decompilations.
+std::map<std::string, std::string> version_names(const std::string& root, bool sapphire);
+
 class Data{
 public:
     explicit Data(const std::string& root);

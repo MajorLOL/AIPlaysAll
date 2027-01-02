@@ -113,8 +113,12 @@ void Builder::run_step(const Json& step, Steps& out){
                     ch = (char)(ch - 'a' + 'A');
                 }
             }
-            out.push_back(obj({{"type", "CUTSCENE"}, {"label", label_or(step, "Cutscene")},
-                               {"p0", c->items()[0]}, {"p1", c->items()[1]}, {"text", text}}));
+            Json scene = obj({{"type", "CUTSCENE"}, {"label", label_or(step, "Cutscene")},
+                              {"p0", c->items()[0]}, {"p1", c->items()[1]}, {"text", text}});
+            if (truthy(step, "heals")){
+                scene["p4"] = 2;
+            }
+            out.push_back(scene);
             return;
         }
         run_step_frlg(step, out);
@@ -1056,9 +1060,13 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
             if (mc != maybe_came.end() && mc->second.count(target_key)){
                 warnings.push_back(segment_id + ": " + label + " may have come to the player earlier on this map");
             }
+            if (emerald){
+                goals = unseen_sides(goals, gf, m, target_key, label);
+            }
         }
         //  Route to the adjacent tile, then face the target.
         walk_to(Target(goals), label, out, "STOP", NO_DIR, &gf, true);
+        engine.approached = {-1, ""};
         std::optional<Approach> approach;
         if (mode == "battle" && has_target){
             if (!was_defeated && state.is_defeated(m, target_key)){
@@ -1118,8 +1126,9 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
         if (truthy(step, "battles")){
             cs["p2"] = at(step, "battles");
         }
-        if (truthy(step, "gift")){
-            cs["p4"] = 1;
+        const int flags = (truthy(step, "gift") ? 1 : 0) | (truthy(step, "heals") ? 2 : 0);
+        if (flags){
+            cs["p4"] = flags;
         }
         out.push_back(cs);
         return true;

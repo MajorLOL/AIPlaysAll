@@ -1,14 +1,16 @@
-/*  FRLG Story Generator: the overworld of Pokemon Emerald, its data
+/*  FRLG Story Generator: the overworld of the Hoenn games, its data
  *
  *  From: https://github.com/PokemonAutomation/
  *
  *  Maps (data/maps/<Map>/map.json), layouts (data/layouts/), the metatile
  *  behaviors of the tilesets and the small tables of the C code the world
- *  needs. All of it is read when it is needed first.
+ *  needs. All of it is read when it is needed first. pokeruby has the same
+ *  tables, some in another form: read_metatile_files() to read_lists().
  *
  */
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <stdexcept>
 #include "EmeraldWorld.h"
@@ -42,6 +44,23 @@ std::string table_text(const std::string& code, const std::string& name){
         at = code.find(name + "[", at + 1);
     }
     throw std::runtime_error("The decompilation has no table " + name);
+}
+
+//  The whole words of a text ("TILE_ATTRIBUTES(TRUE, FALSE)" -> 3 of them).
+std::vector<std::string> words_of(const std::string& text){
+    std::vector<std::string> out;
+    bool inside = false;
+    for (char c : text){
+        const bool letter = std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_';
+        if (letter && !inside){
+            out.emplace_back();
+        }
+        if (letter){
+            out.back() += c;
+        }
+        inside = letter;
+    }
+    return out;
 }
 
 //  Its pairs [KEY] = VALUE.
@@ -96,66 +115,35 @@ void EmeraldWorld::read_tables(){
         m_heal_places.push_back({number(place.get("map")->as_string().c_str()), -1, json_int(place, "x"), json_int(place, "y")});
     }
 
-    //  gTileset_X -> its metatile_attributes.bin.
-    std::map<std::string, std::string> files;
-    std::string metatiles = read_file(m_root + "/src/data/tilesets/metatiles.h");
-    for (size_t at = metatiles.find("gMetatileAttributes_"); at != std::string::npos; at = metatiles.find("gMetatileAttributes_", at + 1)){
-        size_t open = metatiles.find('"', at);
-        size_t close = metatiles.find('"', open + 1);
-        files[metatiles.substr(at, metatiles.find('[', at) - at)] = metatiles.substr(open + 1, close - open - 1);
-    }
-    std::string headers = read_file(m_root + "/src/data/tilesets/headers.h");
-    for (size_t at = headers.find("struct Tileset "); at != std::string::npos; at = headers.find("struct Tileset ", at + 1)){
-        size_t name = at + 15;
-        size_t attributes = headers.find("gMetatileAttributes_", name);
-        size_t end = headers.find("};", name);
-        if (attributes == std::string::npos || attributes > end){
-            continue;
-        }
-        m_tileset_attributes[headers.substr(name, headers.find(' ', name) - name)] =
-            files[headers.substr(attributes, headers.find_first_of(",\n", attributes) - attributes)];
-    }
+    read_metatile_files();
 
     //  src/event_object_movement.c
     std::string movement = read_file(m_root + "/src/event_object_movement.c");
-    m_first_facing.assign(static_cast<size_t>(number("NUM_MOVEMENT_TYPES")), SOUTH);
+    //  (MOVEMENT_TYPE_INVISIBLE is the last one of pokeruby.)
+    m_first_facing.assign(static_cast<size_t>(ruby() ? number("MOVEMENT_TYPE_INVISIBLE") + 1 : number("NUM_MOVEMENT_TYPES")), SOUTH);
     m_has_range.assign(m_first_facing.size(), 0);
     for (const auto& [type, direction] : table_entries(table_text(movement, "gInitialMovementTypeFacingDirections"))){
         m_first_facing.at(static_cast<size_t>(number(type.c_str()))) = number(direction.c_str());
     }
-    for (const auto& [type, yes] : table_entries(table_text(movement, "sMovementTypeHasRange"))){
-        m_has_range.at(static_cast<size_t>(number(type.c_str()))) = yes == "TRUE" ? 1 : 0;
+    for (const auto& [type, yes] : table_entries(table_text(movement, ruby() ? "gRangedMovementTypes" : "sMovementTypeHasRange"))){
+        m_has_range.at(static_cast<size_t>(number(type.c_str()))) = yes == "TRUE" || yes == "1" ? 1 : 0;
     }
+    read_tile_flags();
 
-    //  src/metatile_behavior.c sTileBitAttributes
-    m_surfable.assign(256, 0);
-    m_wild.assign(256, 0);
-    for (const auto& [behavior, flags] : table_entries(table_text(read_file(m_root + "/src/metatile_behavior.c"), "sTileBitAttributes"))){
-        if (flags.find("TILE_FLAG_SURFABLE") != std::string::npos){
-            m_surfable.at(static_cast<size_t>(number(behavior.c_str()))) = 1;
-        }
-        if (flags.find("TILE_FLAG_HAS_ENCOUNTERS") != std::string::npos){
-            m_wild.at(static_cast<size_t>(number(behavior.c_str()))) = 1;
-        }
-    }
-
-    //  Maps whose header in gWildMonHeaders has landMonsInfo.
+    //  Maps whose header in gWildMonHeaders has landMonsInfo. In pokeruby a map
+    //  has one for Ruby and one for Sapphire (src/data/wild_encounters.json.txt
+    //  puts each in its #if).
+    const std::string other_version = game() == HoennGame::RUBY ? "_Sapphire" : "_Ruby";
     Json wild = Json::parse(read_file(m_root + "/src/data/wild_encounters.json"));
     for (const Json& encounters : wild.get("wild_encounter_groups")->items()[0].get("encounters")->items()){
-        if (encounters.get("land_mons") != nullptr){
-            m_wild_maps.insert(number(encounters.get("map")->as_string().c_str()));
+        const std::string label = json_text(encounters, "base_label");
+        const bool other = ruby() && label.size() >= other_version.size() &&
+            label.compare(label.size() - other_version.size(), other_version.size(), other_version) == 0;
+        if (encounters.get("land_mons") != nullptr && !other){
+            m_wild_maps.emplace(number(encounters.get("map")->as_string().c_str()), json_int(*encounters.get("land_mons"), "encounter_rate"));
         }
     }
-
-    //  How many lines each list has: src/data/script_menu.h sMultichoiceLists.
-    std::string lists = read_file(m_root + "/src/data/script_menu.h");
-    for (const auto& [id, what] : table_entries(table_text(lists, "sMultichoiceLists"))){
-        size_t open = what.find('(');
-        std::string lines = table_text(lists, what.substr(open + 1, what.find(')') - open - 1));
-        size_t index = static_cast<size_t>(number(id.c_str()));
-        m_list_sizes.resize(std::max(m_list_sizes.size(), index + 1), 0);
-        m_list_sizes[index] = static_cast<int>(std::count(lines.begin(), lines.end(), '{'));
-    }
+    read_lists();
 
     //  What the movement actions do to a place (gMovementActionFuncs_*): which
     //  way they turn and how far they go.
@@ -174,7 +162,26 @@ void EmeraldWorld::read_tables(){
         {"ACRO_POP_WHEELIE_MOVE", 1, 8}, {"ACRO_WHEELIE_MOVE", 1, 8}, {"ACRO_END_WHEELIE_MOVE", 1, 8},
     };
     static const std::pair<const char*, int> DIRECTIONS[] = {{"DOWN", SOUTH}, {"UP", NORTH}, {"LEFT", WEST}, {"RIGHT", EAST}};
-    auto set = [this](const std::string& name, Action action){
+    //  pokeruby's names for some of them.
+    static const std::map<std::string, std::string> RUBY_NAMES = {
+        {"WALK_IN_PLACE_FASTER", "WALK_IN_PLACE_FASTEST"}, {"WALK_FASTER", "WALK_FASTEST"}, {"WALK_DOWN_AFFINE", "WALK_DOWN_AFFINE_1"},
+    };
+    //  And those that only Emerald has.
+    static const std::set<std::string> EMERALD_ONLY = {
+        "WALK_LEFT_AFFINE", "WALK_RIGHT_AFFINE", "WALK_NORMAL_DIAGONAL_UP_LEFT", "WALK_NORMAL_DIAGONAL_UP_RIGHT",
+        "WALK_NORMAL_DIAGONAL_DOWN_LEFT", "WALK_NORMAL_DIAGONAL_DOWN_RIGHT", "WALK_SLOW_DIAGONAL_UP_LEFT", "WALK_SLOW_DIAGONAL_UP_RIGHT",
+        "WALK_SLOW_DIAGONAL_DOWN_LEFT", "WALK_SLOW_DIAGONAL_DOWN_RIGHT",
+    };
+    auto set = [this](std::string name, Action action){
+        if (ruby()){
+            if (EMERALD_ONLY.count(name) != 0){
+                return;
+            }
+            const size_t direction = name.rfind('_');
+            auto it = RUBY_NAMES.find(name);
+            auto in = RUBY_NAMES.find(name.substr(0, direction));
+            name = it != RUBY_NAMES.end() ? it->second : in != RUBY_NAMES.end() ? in->second + name.substr(direction) : name;
+        }
         m_actions.at(static_cast<size_t>(number(("MOVEMENT_ACTION_" + name).c_str()))) = action;
     };
     for (const Kind& kind : KINDS){
@@ -207,6 +214,102 @@ void EmeraldWorld::read_tables(){
 }
 
 
+//  gTileset_X -> its metatile_attributes.bin.
+void EmeraldWorld::read_metatile_files(){
+    std::map<std::string, std::string> files;
+    if (ruby()){
+        //  data/tilesets/metatiles.inc: "gMetatileAttributes_X::" and then an
+        //  .incbin; headers.inc: "gTileset_X::" and ".4byte gMetatileAttributes_X".
+        std::string metatiles = read_file(m_root + "/data/tilesets/metatiles.inc");
+        for (size_t at = metatiles.find("gMetatileAttributes_"); at != std::string::npos; at = metatiles.find("gMetatileAttributes_", at + 1)){
+            size_t open = metatiles.find('"', at);
+            size_t close = metatiles.find('"', open + 1);
+            files[metatiles.substr(at, metatiles.find(':', at) - at)] = metatiles.substr(open + 1, close - open - 1);
+        }
+        std::string headers = read_file(m_root + "/data/tilesets/headers.inc");
+        for (size_t at = headers.find("\ngTileset_"); at != std::string::npos; at = headers.find("\ngTileset_", at + 1)){
+            size_t end = headers.find("\ngTileset_", at + 1);
+            size_t attributes = headers.find("gMetatileAttributes_", at);
+            if (attributes == std::string::npos || attributes > end){
+                continue;
+            }
+            m_tileset_attributes[headers.substr(at + 1, headers.find(':', at) - at - 1)] =
+                files[headers.substr(attributes, headers.find_first_of(" \t\r\n", attributes) - attributes)];
+        }
+        return;
+    }
+    std::string metatiles = read_file(m_root + "/src/data/tilesets/metatiles.h");
+    for (size_t at = metatiles.find("gMetatileAttributes_"); at != std::string::npos; at = metatiles.find("gMetatileAttributes_", at + 1)){
+        size_t open = metatiles.find('"', at);
+        size_t close = metatiles.find('"', open + 1);
+        files[metatiles.substr(at, metatiles.find('[', at) - at)] = metatiles.substr(open + 1, close - open - 1);
+    }
+    std::string headers = read_file(m_root + "/src/data/tilesets/headers.h");
+    for (size_t at = headers.find("struct Tileset "); at != std::string::npos; at = headers.find("struct Tileset ", at + 1)){
+        size_t name = at + 15;
+        size_t attributes = headers.find("gMetatileAttributes_", name);
+        size_t end = headers.find("};", name);
+        if (attributes == std::string::npos || attributes > end){
+            continue;
+        }
+        m_tileset_attributes[headers.substr(name, headers.find(' ', name) - name)] =
+            files[headers.substr(attributes, headers.find_first_of(",\n", attributes) - attributes)];
+    }
+}
+
+//  src/metatile_behavior.c sTileBitAttributes
+void EmeraldWorld::read_tile_flags(){
+    m_surfable.assign(256, 0);
+    m_wild.assign(256, 0);
+    const std::string table = table_text(read_file(m_root + "/src/metatile_behavior.c"), "sTileBitAttributes");
+    if (ruby()){
+        //  By place: "TILE_ATTRIBUTES(unused, surfable, wildEncounter)".
+        size_t behavior = 0;
+        for (size_t at = table.find("TILE_ATTRIBUTES("); at != std::string::npos; at = table.find("TILE_ATTRIBUTES(", at + 1)){
+            const std::vector<std::string> values = words_of(table.substr(at, table.find(')', at) - at));
+            m_surfable.at(behavior) = values.at(2) == "TRUE" ? 1 : 0;
+            m_wild.at(behavior) = values.at(3) == "TRUE" ? 1 : 0;
+            behavior++;
+        }
+        if (behavior != static_cast<size_t>(number("MB_BLUEPRINT")) + 10){
+            throw std::runtime_error("sTileBitAttributes is not one line for each behavior");
+        }
+        return;
+    }
+    for (const auto& [behavior, flags] : table_entries(table)){
+        if (flags.find("TILE_FLAG_SURFABLE") != std::string::npos){
+            m_surfable.at(static_cast<size_t>(number(behavior.c_str()))) = 1;
+        }
+        if (flags.find("TILE_FLAG_HAS_ENCOUNTERS") != std::string::npos){
+            m_wild.at(static_cast<size_t>(number(behavior.c_str()))) = 1;
+        }
+    }
+}
+
+//  How many lines each list has: sMultichoiceLists (src/data/script_menu.h),
+//  or pokeruby's gMultichoiceLists (src/script_menu.c), whose lists have no
+//  names: {MultichoiceList_14, ARRAY_COUNT(MultichoiceList_14)}, by place.
+void EmeraldWorld::read_lists(){
+    if (ruby()){
+        std::string lists = read_file(m_root + "/src/script_menu.c");
+        const std::string table = table_text(lists, "gMultichoiceLists");
+        for (size_t at = table.find('{'); at != std::string::npos; at = table.find('{', at + 1)){
+            std::string lines = table_text(lists, words_of(table.substr(at, table.find('}', at) - at)).at(0));
+            m_list_sizes.push_back(static_cast<int>(std::count(lines.begin(), lines.end(), '{')));
+        }
+        return;
+    }
+    std::string lists = read_file(m_root + "/src/data/script_menu.h");
+    for (const auto& [id, what] : table_entries(table_text(lists, "sMultichoiceLists"))){
+        size_t open = what.find('(');
+        std::string lines = table_text(lists, what.substr(open + 1, what.find(')') - open - 1));
+        size_t index = static_cast<size_t>(number(id.c_str()));
+        m_list_sizes.resize(std::max(m_list_sizes.size(), index + 1), 0);
+        m_list_sizes[index] = static_cast<int>(std::count(lines.begin(), lines.end(), '{'));
+    }
+}
+
+
 const std::string& EmeraldWorld::map_name(int id){
     auto it = m_folder_of.find(id);
     if (it == m_folder_of.end()){
@@ -226,6 +329,12 @@ EmeraldWorld::Map& EmeraldWorld::map(int id){
     data->id = json_text(json, "id");
     data->layout = number(json_text(json, "layout").c_str());
     data->type = number(json_text(json, "map_type").c_str());
+    auto yes = [&json](const char* key, bool fallback){
+        const Json* x = json.get(key);
+        return x != nullptr && x->is_bool() ? x->as_bool() : fallback;
+    };
+    data->dark = yes("requires_flash", false);
+    data->running = yes("allow_running", true);
 
     //  A map can use the events and the scripts of another one.
     std::string scripts = json_text(json, "shared_scripts_map");
@@ -298,6 +407,64 @@ EmeraldWorld::Map& EmeraldWorld::map(int id){
     return *m_maps.emplace(id, std::move(data)).first->second;
 }
 
+EmeraldWorld::MapFiles EmeraldWorld::map_files(const std::string& map_id){
+    const int id = number(map_id.c_str());
+    const Map& data = map(id);
+    const Layout& place = layout(data.layout);
+    MapFiles out;
+    out.folder = "data/maps/" + data.folder;
+    out.width = place.width;
+    out.height = place.height;
+    out.blocks = place.blocks;
+    out.border = read_halfwords(m_root + "/" + m_border_files.at(data.layout));
+    auto folder_of = [this](const std::string& tileset){
+        auto file = m_tileset_attributes.find(tileset);
+        return file == m_tileset_attributes.end() ? std::string() : file->second.substr(0, file->second.rfind('/'));
+    };
+    out.primary = folder_of(place.primary);
+    out.secondary = folder_of(place.secondary);
+    for (const Link& link : data.links){
+        if (link.direction != NO_DIRECTION){
+            out.sides.push_back({static_cast<Direction>(link.direction), map(link.map).id, link.offset});
+        }
+    }
+    out.outdoors = outdoors(data.type);
+    out.dark = data.dark;
+    auto wild = m_wild_maps.find(id);
+    out.wild_rate = wild == m_wild_maps.end() ? 0 : wild->second;
+    return out;
+}
+
+std::string EmeraldWorld::graphics_of(const Object& object) const{
+    static const std::string VARIABLE = "OBJ_EVENT_GFX_VAR_";
+    if (object.graphics.compare(0, VARIABLE.size(), VARIABLE) != 0){
+        return object.graphics;
+    }
+    //  (The last ones are letters: VAR_A to VAR_F.)
+    const int place = number(object.graphics.c_str()) - number("OBJ_EVENT_GFX_VAR_0");
+    return m_code.name_of("OBJ_EVENT_GFX_", var(number("VAR_OBJ_GFX_ID_0") + place));
+}
+
+std::string EmeraldWorld::with_names(std::string words) const{
+    const bool magma = game() == HoennGame::RUBY;       //  who the evil team is
+    const std::pair<const char*, std::string> NAMES[] = {
+        {"{PLAYER}", player_name}, {"{RIVAL}", m_female ? "BRENDAN" : "MAY"}, {"{KUN}", ""},
+        {"{VERSION}", !ruby() ? "EMERALD" : magma ? "RUBY" : "SAPPHIRE"},
+        {"{EVIL_TEAM}", magma ? "MAGMA" : "AQUA"}, {"{GOOD_TEAM}", magma ? "AQUA" : "MAGMA"},
+        {"{EVIL_LEADER}", magma ? "MAXIE" : "ARCHIE"}, {"{GOOD_LEADER}", magma ? "ARCHIE" : "MAXIE"},
+        {"{EVIL_LEGENDARY}", magma ? "GROUDON" : "KYOGRE"}, {"{GOOD_LEGENDARY}", magma ? "KYOGRE" : "GROUDON"},
+        {"{AQUA}", "AQUA"}, {"{MAGMA}", "MAGMA"}, {"{ARCHIE}", "ARCHIE"}, {"{MAXIE}", "MAXIE"},
+        {"{KYOGRE}", "KYOGRE"}, {"{GROUDON}", "GROUDON"},
+    };
+    for (const auto& [key, name] : NAMES){
+        const std::string mark = key;
+        for (size_t at = words.find(mark); at != std::string::npos; at = words.find(mark, at + name.size())){
+            words.replace(at, mark.size(), name);
+        }
+    }
+    return words;
+}
+
 const EmeraldWorld::Layout& EmeraldWorld::layout(int id){
     if (m_layouts.empty()){
         Json layouts = Json::parse(read_file(m_root + "/data/layouts/layouts.json"));
@@ -313,6 +480,7 @@ const EmeraldWorld::Layout& EmeraldWorld::layout(int id){
             data->primary = json_text(item, "primary_tileset");
             data->secondary = json_text(item, "secondary_tileset");
             m_layout_files[index] = json_text(item, "blockdata_filepath");
+            m_border_files[index] = json_text(item, "border_filepath");
             m_layouts.emplace(index, std::move(data));
         }
     }

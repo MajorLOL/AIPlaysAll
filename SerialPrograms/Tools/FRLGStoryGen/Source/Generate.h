@@ -57,10 +57,13 @@ int generate(const std::string& decomp_root, const std::string& out_dir, const s
 std::string emerald_header_text(const std::vector<VariantStory>& results, const Decomp& decomp);
 int generate_emerald(const std::string& decomp_root, const std::string& out_dir, const std::string& variants);
 
-//  The training places of the Level Trainer in Ruby and Sapphire: the same
-//  builder on pret/pokeruby with SpecRuby.h.
+//  Ruby and Sapphire: the same builder on pret/pokeruby with SpecRuby.h.
+//  Variants: RUBY_TREECKO, SAPPHIRE_MUDKIP, ...
+//  Writes PokemonRSE_AutoStoryDataRS.h, story.json and STORY.md.
+int generate_ruby(const std::string& decomp_root, const std::string& out_dir, const std::string& variants);
+//  The training places of the Level Trainer in the two games.
 //  Writes PokemonRSE_LevelTrainerDataRS.h and story.json.
-int generate_ruby(const std::string& decomp_root, const std::string& out_dir);
+int generate_ruby_places(const std::string& decomp_root, const std::string& out_dir);
 
 //  The ways of the program "Professor Oak Challenge" (SpecOakChallenge.h):
 //  a header of its own, "out_file", with story_PART1() (the same for the three

@@ -19,8 +19,10 @@ namespace NintendoSwitch{
 namespace PokemonRSE{
 
 LoadMenuDetector::LoadMenuDetector(Color color)
-    : m_right_box(0.975, 0.02, 0.015, 0.96)
-    , m_left_box(0.01, 0.02, 0.015, 0.96)
+    //  Well clear of the windows' frames: a capture card that compresses the
+    //  picture smears their colour over 16 pixels.
+    : m_right_box(0.982, 0.02, 0.008, 0.96)
+    , m_left_box(0.01, 0.02, 0.011, 0.96)
     , m_save_box(0.751685, 0.053648, 0.167558, 0.05736)
 {}
 void LoadMenuDetector::make_overlays(VideoOverlaySet& items) const{

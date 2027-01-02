@@ -24,6 +24,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsDataRS.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsData.h'
@@ -42,6 +44,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsDataRS.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerMapsData.h'
@@ -58,7 +62,7 @@ env:
   POKEFIRERED_SHA: ce6406d8c2eaf46d543c8a2606de0c3cb1951982
   #  pret/pokeemerald, for the Emerald generator.
   POKEEMERALD_SHA: 6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516
-  #  pret/pokeruby, for the training places in Ruby and Sapphire.
+  #  pret/pokeruby, for the story and the training places in Ruby and Sapphire.
   POKERUBY_SHA: 5784633ce4ef7ade1a7f2d2d0c288e3d5e6cdd7f
 
 jobs:
@@ -177,10 +181,10 @@ jobs:
         run: |
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
-          "$exe" generate --game ruby --decomp pokeruby --out out-rs
-          cmp out-rs/PokemonRSE_LevelTrainerDataRS.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h
-          "$exe" gen-maps --game ruby --decomp pokeruby --story out-rs/story.json --out maps-rs.h
-          cmp maps-rs.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h
+          "$exe" generate --game ruby --places --decomp pokeruby --out out-rs-places
+          cmp out-rs-places/PokemonRSE_LevelTrainerDataRS.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h
+          "$exe" gen-maps --game ruby --places --decomp pokeruby --story out-rs-places/story.json --out maps-rs-places.h
+          cmp maps-rs-places.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerMapsDataRS.h
 
       - name: The maps of the hunt for the roaming Latios and Latias
         shell: bash
@@ -200,6 +204,17 @@ jobs:
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" replay --game emerald --decomp pokeemerald --story out-rse/story.json
+
+      - name: Ruby and Sapphire
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" generate --game ruby --decomp pokeruby --out out-rs
+          cmp out-rs/PokemonRSE_AutoStoryDataRS.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h
+          "$exe" gen-maps --game ruby --decomp pokeruby --story out-rs/story.json --out maps-rs.h
+          cmp maps-rs.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsDataRS.h
+          "$exe" replay --game ruby --decomp pokeruby --story out-rs/story.json
 
       - name: The battle simulations and tools, once each
         shell: bash
@@ -222,3 +237,4 @@ jobs:
           for n in 3 6 10; do
             "$exe" rse-sim --decomp pokeemerald --story out-rse/story.json --runs 5 --extra-levels $n | tail -1
           done
+          "$exe" rse-sim --game ruby --decomp pokeruby --story out-rs/story.json --runs 5 | tail -5

@@ -195,7 +195,8 @@ std::string closest_foe_species(Language language, const std::string& read){
 }
 
 std::string read_foe_species(Language language, const ImageViewRGB32& screen){
-    const ImageRGB32 letters = StoryBattleScreen::letters_picture(screen, StoryBattleScreen::Letters::FOE_NAME);
+    //  (The name is at the same place in all three games.)
+    const ImageRGB32 letters = StoryBattleScreen::letters_picture(screen, StoryBattleScreen::Letters::FOE_NAME, StoryGame::EMERALD);
     if (!letters){
         return std::string();
     }
