@@ -328,7 +328,7 @@ MessagesOption::MessagesOption()
     )
     , UPDATES(
         "<b>A newer build of AIPlaysAll is out:</b><br>Once per build, with what is new in it and how to get it "
-        "(the green Update button in the top bar, or About). Only when the program checks for updates. "
+        "(Update in the side bar, or the settings). Only when the program checks for updates. "
         "Tags: Updates, Notifs.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
@@ -1728,16 +1728,16 @@ std::string story_last_save_text(const StoryProgress& story, int64_t stopped){
 std::string story_next_text(const RestartDecision& decision){
     if (decision.restart && !decision.board.empty()){
         return "Starts again by itself from the last save when the board (" + decision.board + ") is connected to the computer again (" +
-            decision.why + "). To prevent that, close the error card on the programs page.";
+            decision.why + "). To prevent that, close the error card in AIPlaysAll.";
     }
     if (decision.restart){
         return "Starts again by itself from the last save in " + std::to_string(RESTART_WAIT_MS / 1000) + " seconds (" + decision.why +
-            "). To prevent that, close the error card on the programs page.";
+            "). To prevent that, close the error card in AIPlaysAll.";
     }
     if (!decision.why.empty()){
-        return "Not started again: " + decision.why + " Press Start on the programs page to go on from the last save.";
+        return "Not started again: " + decision.why + " Press Start in AIPlaysAll to go on from the last save.";
     }
-    return "Press Start on the programs page to go on from the last save. (\"Start again by itself after an error\" "
+    return "Press Start in AIPlaysAll to go on from the last save. (\"Start again by itself after an error\" "
         "in the program's options does that for you, at most " + std::to_string(RESTARTS_PER_HOUR) + " times an hour.)";
 }
 
@@ -1770,7 +1770,7 @@ void story_stop_test_log(const QString& path){
     }
     //  Not the whole path: it has the name of the Windows account.
     send_pending_stop(0, "Debug/" + QFileInfo(path).fileName().toStdString() +
-        " in the folder of AIPlaysAll (Copy for AI on the programs page gives the same)");
+        " in the folder of AIPlaysAll (Copy for AI gives the same)");
 }
 
 void program_started(const std::string& title){
@@ -1875,7 +1875,7 @@ std::vector<std::pair<std::string, std::string>> new_build_fields(const NewBuild
         {"You have:", build.current},
         {"What's new:", news},
         {"How to get it:",
-            "Click the green Update " + build.build + " button in the top bar of AIPlaysAll, or About > Check for updates. "
+            "Click Update " + build.build + " at the bottom left in AIPlaysAll, or Check for updates under Settings. "
             "Nothing is installed until you click Install."},
         {"Page:", build.page_url.empty() ? std::string() : "[GitHub](" + build.page_url + ")"},
     };

@@ -673,15 +673,7 @@ void MainWindow::show_window_panel(WindowPanel panel){
         const QString console = AIPlaysAll::current_console_code();
         options.wide = true;
         options.own = true;
-        //  "Show the tour" puts the panel away first: the tour is on the screen under it.
-        QWidget* guide = AIPlaysAll::make_console_guide(m_panel, console, &AIPlaysAll::open_setup, [this]{
-            QTimer::singleShot(0, this, [this]{
-                show_window_panel(WindowPanel::NONE);
-                if (m_app != nullptr){
-                    m_app->show_tour();
-                }
-            });
-        });
+        QWidget* guide = AIPlaysAll::make_console_guide(m_panel, console, &AIPlaysAll::open_setup);
         m_panel->show_panel(AIPlaysAll::tr_ui("Consoles"), guide, options);
         break;
     }
@@ -1392,7 +1384,7 @@ void MainWindow::make_app_view(bool test){
             AIPlaysAll::Twitch::save_global_twitch_settings();
             global_logger_tagged().log(
                 std::string("Twitch: the chat that may deviate is ") + (on ? "on" : "off") +
-                " (the Twitch logo); a program that runs takes it at the start of its next part.",
+                " (the page Together); a program that runs takes it at the start of its next part.",
                 COLOR_BLUE
             );
             return true;
@@ -1406,7 +1398,7 @@ void MainWindow::make_app_view(bool test){
             presence.ON = on;
             AIPlaysAll::Discord::save_discord_settings();
             global_logger_tagged().log(
-                std::string("Discord: the status is ") + (on ? "on" : "off") + " (the Discord logo).",
+                std::string("Discord: the status is ") + (on ? "on" : "off") + " (the page Together).",
                 COLOR_BLUE
             );
             return true;

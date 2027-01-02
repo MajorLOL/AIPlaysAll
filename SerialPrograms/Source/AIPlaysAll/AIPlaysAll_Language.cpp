@@ -1224,7 +1224,7 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
         }
     }
     if (!result.open_panel.isEmpty()){
-        global_logger_tagged().log("Setup: " + result.open_panel.toStdString() + " was pressed in the top bar; the main window opens it.");
+        global_logger_tagged().log("Setup: " + result.open_panel.toStdString() + " was pressed; the main window opens it.");
         if (g_panel_opener){
             g_panel_opener(result.open_panel);
         }else{

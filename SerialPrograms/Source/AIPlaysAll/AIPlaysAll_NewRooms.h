@@ -2212,6 +2212,12 @@ protected:
         }
         kit.head(program->name, 666, y, 36, ai ? NEW_AI : s.tx, room);
         y = kit.para(program->description.simplified(), 666, y + 24, 614, 16, s.mut, 22, 3);
+        //  The picture is too small for words: what is wrong with it is said here.
+        //  (Without a picture it is said in its place.)
+        const QString notice = m_input.has_picture() ? m_input.card_notice() : QString();
+        if (!notice.isEmpty()){
+            y = kit.para(notice, 666, y + 8, 614, 15, NEW_WARN, 20, 4);
+        }
         m_options_top = y + 10;
 
         if (is_trade()){
@@ -2294,6 +2300,8 @@ protected:
         paint_picture(canvas, kit, STAGE, 18);
         if (!m_error_card.isEmpty()){
             paint_wrong(kit);
+        }else if (!m_video_full){
+            paint_card_notice(kit.p, STAGE, 1, 16);
         }
         paint_controls(canvas, kit, ai);
         paint_low(canvas, kit);
@@ -4004,11 +4012,11 @@ private:
     void paint_news(Canvas& canvas, Kit& kit, const QRectF& r){
         const Skin& s = kit.s;
         double y = r.top() + 70;
-        row(kit, r, y, "news-discord", QString("Discord"), T("badges, shinies and errors"), canvas.app().discord_on && canvas.app().discord_on() > 0);
+        row(kit, r, y, "news-discord", QString("Discord"), T("what plays, as your status"), canvas.app().discord_on && canvas.app().discord_on() > 0);
         const QRectF box(r.left() + 22, y + 14, r.width() - 44, 190);
         kit.box(box, 16, s.bg);
         kit.text(T("On your phone"), box.left() + 18, box.top() + 26, 17, 600, s.tx);
-        kit.para(T("The same news, without Discord, and the log and Stop in your phone's browser: at the bottom of the settings of Discord."),
+        kit.para(T("The same news, without Discord: in the settings of the news. The log and Stop in your phone's browser: turn on \"Watch in the browser\" in the settings."),
             box.left() + 18, box.top() + 44, box.width() - 36, 16, s.mut, 22, 6);
         kit.button("all-discord", T("All settings of the news"), QRectF(r.left() + 22, r.bottom() - 70, r.width() - 44, 48), Press::PLAIN, "gear");
     }
@@ -6413,6 +6421,9 @@ void Canvas::fill_say(){
     }
     if (m_app.output){
         known.push_back({"more", T("The whole log"), "log output", "app:log"});
+    }
+    if (m_app.claude || m_test_mode){
+        known.push_back({"star", T("AI Assistant"), "assistant ai claude gpt key", "app:claude"});
     }
     auto known_fits = [&](const Known& one){
         return fits(one.words + " " + one.also + " " + T(one.also));

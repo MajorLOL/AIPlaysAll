@@ -14,7 +14,7 @@ Only test what you have. One item done well helps more than ten done in a hurry.
   - *Video Input*, the type of the controller with its port, *Reset Ctrl.* and the menu *Overlays*: on the page of the program, **Everything on one page**;
   - the setup: **Devices**, **New console**; to change the console of this installation, click on *For ...* next to the title of **Games**;
   - every setting: **Settings**, **All settings** (only when nothing plays); the keys of the keyboard: **Devices**, **Buttons**;
-  - the *AI Assistant*: press Ctrl+K, type something and choose *Let an AI do it*.
+  - the *AI Assistant*: press Ctrl+K, type *AI Assistant* and press Enter.
 - **How to report:** in the program, the button **Copy for AI** copies the log (a long one becomes a file) and makes a zip with the log and the pictures in the folder `Debug`: attach that zip. Open an issue on GitHub with the form **Bug report (testers)** ([new issue](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=bug_report.yml)), with: the item's number below, what you saw, the build number, for a Switch its system version (*System Settings > System*), and the log or the self-test report. A short screen recording helps a lot when something moves wrong.
 - **It worked?** Tell us that too, with the form **Hardware report** ([new hardware report](https://github.com/MajorLOL/AIPlaysAll/issues/new?template=hardware_report.yml)): your run goes on the [hardware status board](HARDWARE-STATUS.md), and the next build's release notes thank you by name.
 - Nothing here changes your game's save, except where an item says so (marked **deletes the save**).

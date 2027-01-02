@@ -384,7 +384,7 @@ AutoStory::AutoStory(const Family& family)
     )
     , RESTART_AFTER_ERROR(
         "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
-        "went wrong, the programs page presses Start again after a minute and the story goes on from the save. "
+        "went wrong, AIPlaysAll presses Start again after a minute and the story goes on from the save. "
         "At most 3 times an hour. Never after Stop, or in a new game before its first save.",
         LockMode::LOCK_WHILE_RUNNING,
         false

@@ -58,7 +58,7 @@ struct PartText{
 };
 const PartText PART_TEXTS[PARTS] = {
     {"window",          "Drawing the window",                       "drawing"},
-    {"page_picture",    "The picture on the programs page",         "page picture"},
+    {"page_picture",    "The picture on the page of a game",        "page picture"},
     {"program_picture", "Card frames made ready for the program",   "frames for the program"},
     {"checks",          "The program's checks on the picture",      "picture checks"},
     {"text",            "Reading text (OCR)",                       "reading text"},

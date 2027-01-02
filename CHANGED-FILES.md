@@ -1338,6 +1338,13 @@ Not counted in the table above.
 - M the texts of the guides that a generator writes: `Mobile/tools/autoplay_guide.py`, `SerialPrograms/Tools/GBStoryGen/Source/Write.cpp`, `SerialPrograms/Tools/LGPEStoryGen/Data/guide.md`, `SerialPrograms/Tools/SinnohStoryGen/Source/Guide.cpp`
 - D what nothing used any more: six recordings of the removed Python bot (`Mobile/tests/fixtures/battle_screens.json`, `battle_party_screens.json`, `fight/features*.json`), `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-running-refused.json`, `pi-agent-new-card.json`
 
+## The program's own texts follow the window with the cross (2 January 2027)
+
+- What is wrong with the picture is said again in the window (the card is open in another installation, colour bars, the console does not take the keyboard), and *Say what you want* finds the AI Assistant: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp` (its tests)
+- No button *Show the tour* in the guide to the consoles, as the tour is gone: M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- Texts that named the old window: M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FastCodeEntry.cpp`, the `*_AutoStory.cpp` of the Pokémon games, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`, and in `SerialPrograms/Source/AIPlaysAll/` the files `AIPlaysAll_CardFeed.cpp`, `AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_Discord.cpp`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_PartCounts.cpp`, `AIPlaysAll_StreamPanel.cpp`, `AIPlaysAll_UpdateDialog.cpp`, `AIPlaysAll_Usage.cpp`, `Assistant/Assistant_Play.cpp`, `GameBoyStory/GameBoyStory_Program.cpp` and four files of `ClaudePlays/`
+- M the translations of those texts in `SerialPrograms/Source/AIPlaysAll/Resources/lang/`; A `frlg-gift-reset-party.json` in `ja/` and `zh/`
+
 ## An AI agent starts and stops the program (1 January 2027)
 
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
