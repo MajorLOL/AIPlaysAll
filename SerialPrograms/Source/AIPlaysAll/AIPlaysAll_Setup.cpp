@@ -15508,11 +15508,11 @@ const NetSpec& net_spec(const QString& route, const QString& console){
         "On the 3DS",
         {
             {"The 3DS or 2DS needs Luma3DS. Skip this page for the games of the DS, or if boards are built in.", nullptr},
-            {"Open the Rosalina menu (L, DOWN and SELECT together), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu.", nullptr},
+            {"Open the Rosalina menu (L, DOWN and SELECT together), choose Miscellaneous options, \"Start InputRedirection\", and note the address at the top right of the menu. Then close the menu with B: no picture comes while it is open.", nullptr},
             {"For the picture: on a New 3DS or New 2DS start NTR-HR with BootNTR Selector. On an older 3DS or 2DS start ChirunoMod, open the game, and do step 2 again. Only Shiny RNG or Trainer ID RNG? Skip this step: they need no picture.", nullptr},
             {"Type the address here (numbers, like 192.168.1.70) and test the connection. When Windows asks, allow AIPlaysAll on the network: the pictures come in on UDP port 8001.", nullptr},
         },
-        "Keep the 3DS near the router. A press takes a few milliseconds. A New 3DS or New 2DS sends 40 to 60 pictures a second, an older one only a few.",
+        "Keep the 3DS near the router. An older 3DS or 2DS sends only 1 to 2 pictures a second of each screen (measured on a 2DS with ChirunoMod). A New 3DS or New 2DS sends 40 to 60, says the maker of NTR-HR. A press takes a few milliseconds, but shows only in the next picture.",
         false,
     };
     //  A Switch with custom firmware and sys-botbase 3: no board, the
