@@ -1484,10 +1484,9 @@ public:
         MgbaBuiltIn::Options options;
         options.rom_bytes = make_test_rom_gb(true, true);
         options.listen = false;
-        //  (Shorter than the time between two "GRANT 0" would let go of it: here
-        //  only a client that says nothing at all is let go of. Not too short: somebody thinks
-        //  for 700 ms below, which takes longer on a busy computer.)
-        options.stall_limit = std::chrono::seconds(3);
+        //  (The limit on a stall stays what it is in the program. One that is
+        //  shorter than the 5 seconds between two "GRANT 0" lets go of the game
+        //  on a busy computer, where the 700 ms below take longer than that.)
         MgbaBuiltIn emulator(logger, thread_pool, std::move(options));
         if (!emulator.ok() || !emulator.attach_local_client()){
             return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
@@ -1576,16 +1575,21 @@ public:
         std::filesystem::remove(state, ec);
 
         //  A client that says nothing any more does not hold the game for ever.
-        if (emulator.attach_local_client()){
-            emulator.command("GRANT 0");
-            const uint64_t from = emulator.frames_run();
-            const WallClock deadline = current_time() + std::chrono::seconds(10);
-            while (emulator.frames_run() < from + 5 && current_time() < deadline){
+        MgbaBuiltIn::Options short_options;
+        short_options.rom_bytes = make_test_rom_gb(true, true);
+        short_options.listen = false;
+        short_options.stall_limit = std::chrono::seconds(1);
+        MgbaBuiltIn left_alone(logger, thread_pool, std::move(short_options));
+        if (left_alone.ok() && left_alone.attach_local_client()){
+            left_alone.command("GRANT 0");
+            const uint64_t from = left_alone.frames_run();
+            const WallClock deadline = current_time() + std::chrono::seconds(30);
+            while (left_alone.frames_run() < from + 5 && current_time() < deadline){
                 std::this_thread::sleep_for(std::chrono::milliseconds(20));
             }
-            check(emulator.frames_run() >= from + 5, "the limit on a stall lets it go");
+            check(left_alone.frames_run() >= from + 5, "the limit on a stall lets it go");
         }else{
-            check(false, "the connection was closed");
+            check(false, "the built-in mGBA that is left alone did not start: " + left_alone.error());
         }
         return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
     }
