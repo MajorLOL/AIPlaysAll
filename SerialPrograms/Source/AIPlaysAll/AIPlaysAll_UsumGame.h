@@ -83,12 +83,12 @@ struct Press{
     std::vector<std::string> buttons;
     //  The circle pad up.
     bool up = false;
-    //  Or to any side: -1 to 1, right and up are more.
-    double pad_x = 0;
-    double pad_y = 0;
     //  The lower screen, -1: not touched.
     int touch_x = -1;
     int touch_y = -1;
+    //  The circle pad to any side: -1 to 1, right and up are more.
+    double pad_x = 0;
+    double pad_y = 0;
 };
 
 class Console{
