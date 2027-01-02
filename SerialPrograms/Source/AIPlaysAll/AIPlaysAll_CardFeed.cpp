@@ -149,7 +149,7 @@ QString status_text(bool* ok){
     if (has_card()){
         return tr_ui("Waiting for the capture card...");
     }
-    return tr_ui("AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).");
+    return tr_ui("AIPlaysAll has no picture of the capture card now: open a page with the card (the page of a game or a program).");
 }
 
 }

@@ -9,6 +9,6 @@
  "<b>Start at segment:</b><br>By itself the program finds the first part that is not done.": "<b>開始する区間：</b><br>まだ終わっていない最初の区間は、プログラムが自分で見つけます。",
  "<b>Lost battles per segment:</b><br>After a lost battle the first Pokemon of the team trains some levels and the program tries again, this many times before stopping.": "<b>区間ごとの負けてよいバトルの数：</b><br>バトルに負けると、チームの先頭のポケモンのレベルをいくつか上げて、もう一度挑戦します。停止する前に、この回数まで繰り返します。",
  "<b>Also save after healing:</b><br>In every Pokemon Center, not only after each segment.": "<b>回復のあとにもセーブする：</b><br>区間のあとだけでなく、ポケモンセンターに寄るたびにセーブします。",
- "<b>Start again by itself after an error:</b><br>When the program stops because something in the game went wrong, the programs page presses Start again after a minute and the story goes on from the save. At most 3 times an hour. Never after Stop, or in a new game before its first save.": "<b>エラーのあと自動で再開する：</b><br>ゲーム内で問題が起きてプログラムが停止すると、1分後にプログラムページがもう一度「開始」を押し、セーブからストーリーを続けます。1時間に最大3回までです。「停止」を押したときや、新しいゲームで最初のセーブより前のときは再開しません。",
+ "<b>Start again by itself after an error:</b><br>When the program stops because something in the game went wrong, AIPlaysAll presses Start again after a minute and the story goes on from the save. At most 3 times an hour. Never after Stop, or in a new game before its first save.": "<b>エラーのあと自動で再開する：</b><br>ゲーム内で問題が起きてプログラムが停止すると、1分後にAIPlaysAllがもう一度「開始」を押し、セーブからストーリーを続けます。1時間に最大3回までです。「停止」を押したときや、新しいゲームで最初のセーブより前のときは再開しません。",
  "<b>Speed:</b><br>How fast the game runs. As fast as it goes takes one core of the processor.": "<b>速度：</b><br>ゲームの速さ。最高速にすると、プロセッサーのコアを1つ使います。"
 }

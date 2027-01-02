@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 2 January 2027: 5802 added, 1144 changed and 65 removed, 7011 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 2 January 2027: 5834 added, 1146 changed and 65 removed, 7045 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -22,8 +22,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `Common` | 0 | 1 | 0 |
 | `Common/Cpp` | 31 | 76 | 2 |
 | `Common/PABotBase2` | 0 | 1 | 0 |
-| `Common/Qt` | 2 | 7 | 0 |
-| `docs` | 112 | 0 | 0 |
+| `Common/Qt` | 2 | 9 | 0 |
+| `docs` | 113 | 0 | 0 |
 | `IconResource` | 3 | 6 | 0 |
 | `mGBA` | 4 | 0 | 0 |
 | `Mobile` | 104 | 0 | 0 |
@@ -33,8 +33,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/FrameReplay` | 5 | 0 | 0 |
 | `SerialPrograms/Scripts` | 88 | 5 | 0 |
 | `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
-| `SerialPrograms/Source/AIPlaysAll` | 917 | 0 | 0 |
-| `SerialPrograms/Source/AIPlaysAll/Resources` | 2214 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll` | 927 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll/Resources` | 2198 | 0 | 0 |
 | `SerialPrograms/Source/CommonFramework` | 38 | 164 | 6 |
 | `SerialPrograms/Source/CommonTools` | 9 | 44 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 3 | 0 |
@@ -46,7 +46,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/ML` | 15 | 14 | 4 |
 | `SerialPrograms/Source/NintendoSwitch` | 57 | 40 | 2 |
 | `SerialPrograms/Source/Pokemon` | 195 | 16 | 0 |
-| `SerialPrograms/Source/PokemonBDSP` | 619 | 40 | 20 |
+| `SerialPrograms/Source/PokemonBDSP` | 623 | 40 | 20 |
 | `SerialPrograms/Source/PythonBindings` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 5 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonChampions` | 10 | 0 | 0 |
@@ -58,7 +58,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 2 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 125 | 22 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 70 | 158 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 239 | 111 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 272 | 111 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 2 | 3 | 0 |
 | `SerialPrograms/TesterPictures` | 10 | 0 | 0 |
 | `SerialPrograms/Tools` | 230 | 0 | 0 |
@@ -1344,6 +1344,14 @@ Not counted in the table above.
 - M the documents of this fork: `README.md`, `ROADMAP.md`, `MILESTONES.md`, `docs/` with `docs/roadmap/`, and the README files next to the code; `.github/ISSUE_TEMPLATE/bug_report.yml`, `hardware_report.yml`
 - M the texts of the guides that a generator writes: `Mobile/tools/autoplay_guide.py`, `SerialPrograms/Tools/GBStoryGen/Source/Write.cpp`, `SerialPrograms/Tools/LGPEStoryGen/Data/guide.md`, `SerialPrograms/Tools/SinnohStoryGen/Source/Guide.cpp`
 - D what nothing used any more: six recordings of the removed Python bot (`Mobile/tests/fixtures/battle_screens.json`, `battle_party_screens.json`, `fight/features*.json`), `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-running-refused.json`, `pi-agent-new-card.json`
+
+## The program's own texts follow the window with the cross (2 January 2027)
+
+- What is wrong with the picture is said again in the window (the card is open in another installation, colour bars, the console does not take the keyboard), and *Say what you want* finds the AI Assistant: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp` (its tests)
+- No button *Show the tour* in the guide to the consoles, as the tour is gone: M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- Texts that named the old window: M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FastCodeEntry.cpp`, the `*_AutoStory.cpp` of the Pokémon games, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`, and in `SerialPrograms/Source/AIPlaysAll/` the files `AIPlaysAll_CardFeed.cpp`, `AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_Discord.cpp`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_PartCounts.cpp`, `AIPlaysAll_StreamPanel.cpp`, `AIPlaysAll_UpdateDialog.cpp`, `AIPlaysAll_Usage.cpp`, `Assistant/Assistant_Play.cpp`, `GameBoyStory/GameBoyStory_Program.cpp` and four files of `ClaudePlays/`
+- The errors and their help say where the controller, the sound and the size of the picture are chosen now (*Everything on one page*): M `SerialPrograms/Source/Controllers/Controller.cpp`, `ControllerSession.cpp`, `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `StartProgramChecks.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_WakeOrRestart.cpp`
+- M the translations of those texts in `SerialPrograms/Source/AIPlaysAll/Resources/lang/`; A `frlg-gift-reset-party.json` in `ja/` and `zh/`
 
 ## An AI agent starts and stops the program (1 January 2027)
 

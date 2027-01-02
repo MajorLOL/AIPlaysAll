@@ -189,7 +189,7 @@ DirectStreamOption::DirectStreamOption()
         true
     )
     , ASK_BEFORE_STOP(
-        "<b>Ask before the stream stops:</b><br>A click on the live button in the top bar asks first.",
+        "<b>Ask before the stream stops:</b><br>A click on the live button in the side bar asks first.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )

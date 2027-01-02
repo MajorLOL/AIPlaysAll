@@ -1,7 +1,7 @@
 {
  "The capture card is shown.": "正在显示采集卡画面。",
  "Waiting for the capture card...": "正在等待采集卡…",
- "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "AIPlaysAll 目前没有采集卡画面：请打开一个使用采集卡的页面（程序页面或某个程序）。",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the page of a game or a program).": "AIPlaysAll 目前没有采集卡画面：请打开一个使用采集卡的页面（某个游戏或程序的页面）。",
  "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "OBS 的“%1”会释放采集卡，以便 AIPlaysAll 继续占用它：该来源在此处已隐藏，并且只在可见时才会启用。",
  "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBS 在另一台电脑上：只有 OBS 在此电脑上时，才能使用通过 AIPlaysAll 传输的采集卡。",
  "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "游戏：通过 AIPlaysAll 传输的采集卡（%1）。声音：请在 OBS 中添加采集卡的音频设备（“音频输入采集”，Audio Input Capture）。",

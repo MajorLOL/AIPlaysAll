@@ -9,6 +9,6 @@
  "<b>Start at segment:</b><br>By itself the program finds the first part that is not done.": "<b>从此段落开始：</b><br>程序会自己找到第一个尚未完成的段落。",
  "<b>Lost battles per segment:</b><br>After a lost battle the first Pokemon of the team trains some levels and the program tries again, this many times before stopping.": "<b>每个段落可输掉的对战次数：</b><br>输掉对战后，队伍中的第一只宝可梦会训练几级，然后程序重试；达到这个次数后停止。",
  "<b>Also save after healing:</b><br>In every Pokemon Center, not only after each segment.": "<b>恢复后也存档：</b><br>在每个宝可梦中心都存档，而不只是在每个段落之后。",
- "<b>Start again by itself after an error:</b><br>When the program stops because something in the game went wrong, the programs page presses Start again after a minute and the story goes on from the save. At most 3 times an hour. Never after Stop, or in a new game before its first save.": "<b>出错后自动重新开始：</b><br>程序因游戏中出了问题而停止时，程序页面会在一分钟后再次点击“开始”，剧情从存档继续。每小时最多 3 次。点击“停止”之后，或新游戏第一次存档之前，绝不会自动重新开始。",
+ "<b>Start again by itself after an error:</b><br>When the program stops because something in the game went wrong, AIPlaysAll presses Start again after a minute and the story goes on from the save. At most 3 times an hour. Never after Stop, or in a new game before its first save.": "<b>出错后自动重新开始：</b><br>程序因游戏中出了问题而停止时，AIPlaysAll 会在一分钟后再次点击“开始”，剧情从存档继续。每小时最多 3 次。点击“停止”之后，或新游戏第一次存档之前，绝不会自动重新开始。",
  "<b>Speed:</b><br>How fast the game runs. As fast as it goes takes one core of the processor.": "<b>速度：</b><br>游戏的运行速度。最快速度会占用处理器的一个核心。"
 }

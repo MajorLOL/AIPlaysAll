@@ -516,7 +516,7 @@ std::string dual_screen_setup_text(){
         "<b>3. The buttons:</b> run \"Set the Emulator's Buttons\" of this list once. It presses them one after the "
         "other, for you to assign them (in melonDS: Config, Input and hotkeys). Let the emulator go on, and take the "
         "controller, while another window is in front.<br>"
-        "<b>4. An AI:</b> connect it in the panel \"AI Assistant\" (along the top of the window), or let another AI "
+        "<b>4. An AI:</b> connect it in the panel \"AI Assistant\" (find it with \"Say what you want\"), or let another AI "
         "program of your own play (see \"Who plays\"). The pictures go to the AI that you chose, and its service bills "
         "you for each request.<br>"
         "<b>The mouse:</b> a touch takes the mouse of this computer for a moment and puts it back. It waits until you "

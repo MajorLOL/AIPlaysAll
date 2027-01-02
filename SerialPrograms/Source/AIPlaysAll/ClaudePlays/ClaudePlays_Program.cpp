@@ -1240,7 +1240,7 @@ std::string setup_text(const GameProfile& profile){
         //  For who has never seen a video input or a controller here.
         return
             "<b>Three steps:</b> choose your game file with the button above, connect an AI in the panel \"AI "
-            "Assistant\" (along the top of the window, only once), and press Start.<br>"
+            "Assistant\" (find it with \"Say what you want\", only once), and press Start.<br>"
             "<b>What it does:</b> the game runs in the emulator mGBA, which is built into this program. The AI looks at "
             "the picture, reads the text and presses the buttons, toward the goal below.<br>"
             "<b>To keep what it reaches:</b> turn on \"The AI may save the game\" below, or save by hand: the game ends "
@@ -1262,7 +1262,7 @@ std::string setup_text(const GameProfile& profile){
         "every action the program tells it how much of the picture changed, which costs next to nothing. "
         "It is slow next to a program made for one task (every decision is a request to the AI), and it can "
         "get lost: it is for things no program exists for.<br>"
-        "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
+        "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (find it with \"Say what you want\"): Claude "
         "with an API key of your own, another AI (GPT, Gemini and more) at OpenAI or OpenRouter, or a model on your own "
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "

@@ -540,7 +540,7 @@ AutoStory::AutoStory()
     )
     , RESTART_AFTER_ERROR(
         "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
-        "went wrong (after its attempts), the programs page presses Start again after a minute: the story goes on "
+        "went wrong (after its attempts), AIPlaysAll presses Start again after a minute: the story goes on "
         "from the latest save. At most 3 times an hour, and not again when a restart from a save stops again "
         "before it saves. Never after Stop, a setup error (board, capture card, the start), in a new game before "
         "its first save, or with \"Load the save first\" off. When the board comes loose from this computer in the "
