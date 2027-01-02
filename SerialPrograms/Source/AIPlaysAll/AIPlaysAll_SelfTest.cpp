@@ -172,6 +172,7 @@
 #include "AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_PhoneGame.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_SelfTest.h"
 #include "AIPlaysAll_TestLog.h"
@@ -4335,7 +4336,8 @@ int check_video_display(Logger& logger){
 //  is closed and opened on the thread of the interface (the CameraWidgetQt6 files),
 //  which is busy closing the program. Until 2 January 2027 the one waited for the
 //  other, and the window stood still for good. This card waits 10 seconds at most,
-//  and tells when nobody came.
+//  and tells when nobody came. Another thread than the watchdog was not waited for
+//  at all: the program closed under it.
 struct ClosingCard{
     std::atomic<bool> waiting{false};
     std::atomic<bool> nobody_came{false};
@@ -4429,6 +4431,37 @@ int check_video_close(Logger& logger){
     }
     check(!card.nobody_came, "closing the program meanwhile does not make the window stand still");
     check(card.opened == 2 && card.closed == 2, "and no video stays open");
+
+    //  Not the watchdog but another thread opens it again.
+    seconds.set(0);
+    ClosingCard other;
+    PoolThread opens;
+    {
+        VideoSourceOption option;
+        option.set_descriptor(std::make_shared<const ClosingVideoDescriptor>(other));
+        VideoSession session(logger, option);
+        opens = PoolThread([&session]{ session.reset(); });
+        for (int c = 0; c < 1000 && !other.waiting; c++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        check(other.waiting, "another thread can open it again too");
+    }
+    const bool waited = other.opened == 2 && other.closed == 2;
+    opens.join();
+    check(!other.nobody_came, "closing the program meanwhile does not stand still either");
+    check(waited, "and the program only closes when that thread is done");
+
+    //  Once it closes, nothing opens the video again.
+    ClosingCard last;
+    {
+        VideoSourceOption option;
+        option.set_descriptor(std::make_shared<const ClosingVideoDescriptor>(last));
+        VideoSession session(logger, option);
+        check(session.try_shutdown(), "a session that nobody uses closes at once");
+        session.reset();
+        check(last.opened == 1, "and its video is not opened again after that");
+    }
+    check(last.closed == 1, "it is closed once");
 
     seconds.set(seconds_before);
 

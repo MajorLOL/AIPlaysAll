@@ -2398,6 +2398,7 @@ Pokémon Automation's #2266 and #2275, with tests.
 
 - M `Common/Qt/Redispatch.cpp`, `Redispatch.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h` (Pokémon Automation's #2317: no command is taken once it closes)
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
 
 ## Taken from Pokémon Automation: drawing less, the type Water in HOME (1 January 2027)

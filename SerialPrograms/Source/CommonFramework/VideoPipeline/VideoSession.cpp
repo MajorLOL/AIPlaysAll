@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <set>
 #include "Common/Cpp/EarlyShutdown.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
@@ -172,12 +173,25 @@ void VideoSession::remove_frame_listener(VideoFrameListener& listener){
 
 
 bool VideoSession::try_shutdown() noexcept{
-    //  AIPlaysAll: the watchdog first. It may be opening the video again at this
-    //  moment (no picture came in), and "m_video_source" is its own until then.
-    //  A capture card is closed and opened on the main thread, which is the one
-    //  that waits here: without its help each waits for the other, and the
-    //  window stands still for good.
-    if (!global_watchdog().try_remove(*this)){
+    //  AIPlaysAll: no command is taken from here on (Pokemon Automation's #2317),
+    //  and one that is running is waited for. Here a command runs on the thread
+    //  that gives it, not on a task of its own.
+    bool busy = false;
+    {
+        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
+        m_shutting_down = true;
+        m_queued_commands.clear();
+        for (const std::thread::id& caller : m_callers){
+            //  (Closed from inside a command of its own: waiting would never end.)
+            busy |= caller != std::this_thread::get_id();
+        }
+    }
+    //  The watchdog, or whoever gave that command, may be opening the video again
+    //  at this moment, and "m_video_source" is its own until then. A capture card
+    //  is closed and opened on the main thread, which is the one that waits here:
+    //  without its help each waits for the other, and the window stands still for
+    //  good.
+    if (!global_watchdog().try_remove(*this) || busy){
         run_waiting_on_main_thread();
         return false;
     }
@@ -297,21 +311,13 @@ void VideoSession::load(const VideoSourceOption& option){
 }
 
 void VideoSession::reset(){
-    auto scope = m_sanitizer.check_scope();
-    {
-        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
-//        cout << "VideoSession::reset(): " << m_queued_commands.size() << endl;
-        m_queued_commands.emplace_back(
-            Command{
-                CommandType::RESET,
-                nullptr,
-                Resolution{},
-                VideoFormat::OTHER,
-                0
-            }
-        );
-    }
-    run_commands();
+    enqueue_command(Command{
+        CommandType::RESET,
+        nullptr,
+        Resolution{},
+        VideoFormat::OTHER,
+        0
+    });
 }
 void VideoSession::set_source(
     const std::shared_ptr<const VideoSourceDescriptor>& device,
@@ -328,22 +334,14 @@ void VideoSession::queue_source(
     size_t fps,
     bool setup_page
 ){
-    auto scope = m_sanitizer.check_scope();
-    {
-        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
-//        cout << "VideoSession::set_source(): " << resolution.to_string() << endl;
-        m_queued_commands.emplace_back(
-            Command{
-                CommandType::SET_SOURCE,
-                device,
-                resolution,
-                format,
-                fps,
-                setup_page
-            }
-        );
-    }
-    run_commands();
+    enqueue_command(Command{
+        CommandType::SET_SOURCE,
+        device,
+        resolution,
+        format,
+        fps,
+        setup_page
+    });
 }
 void VideoSession::choose_source(const std::shared_ptr<const VideoSourceDescriptor>& device){
     auto scope = m_sanitizer.check_scope();
@@ -358,38 +356,22 @@ void VideoSession::choose_source(const std::shared_ptr<const VideoSourceDescript
     set_source(device);
 }
 void VideoSession::set_resolution(Resolution resolution){
-    auto scope = m_sanitizer.check_scope();
-    {
-        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
-//        cout << "VideoSession::set_resolution(): " << m_queued_commands.size() << endl;
-        m_queued_commands.emplace_back(
-            Command{
-                CommandType::SET_RESOLUTION,
-                nullptr,
-                resolution,
-                VideoFormat::OTHER,
-                0
-            }
-        );
-    }
-    run_commands();
+    enqueue_command(Command{
+        CommandType::SET_RESOLUTION,
+        nullptr,
+        resolution,
+        VideoFormat::OTHER,
+        0
+    });
 }
 void VideoSession::set_format(VideoFormat format, size_t fps){
-    auto scope = m_sanitizer.check_scope();
-    {
-        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
-//        cout << "VideoSession::set_resolution(): " << m_queued_commands.size() << endl;
-        m_queued_commands.emplace_back(
-            Command{
-                CommandType::SET_FORMAT,
-                nullptr,
-                {},
-                format,
-                fps
-            }
-        );
-    }
-    run_commands();
+    enqueue_command(Command{
+        CommandType::SET_FORMAT,
+        nullptr,
+        {},
+        format,
+        fps
+    });
 }
 
 void VideoSession::internal_reset(){
@@ -610,6 +592,31 @@ void VideoSession::internal_set_format(VideoFormat format, FramesPerSecond fps){
     );
 }
 
+void VideoSession::enqueue_command(Command command){
+    //  (No check_scope(): it would look at this session after "leave", when it can
+    //  be gone.)
+    m_sanitizer.check_usage();
+    {
+        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
+        if (m_shutting_down){
+            return;
+        }
+        m_queued_commands.emplace_back(std::move(command));
+        m_callers.emplace_back(std::this_thread::get_id());
+    }
+    //  The last thing that is done with this session: try_shutdown() waits for it.
+    const auto leave = [this]{
+        WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
+        m_callers.erase(std::find(m_callers.begin(), m_callers.end(), std::this_thread::get_id()));
+    };
+    try{
+        run_commands();
+    }catch (...){
+        leave();
+        throw;
+    }
+    leave();
+}
 void VideoSession::run_commands(){
     auto scope = m_sanitizer.check_scope();
     if (!m_reset_lock.try_acquire_write()){
