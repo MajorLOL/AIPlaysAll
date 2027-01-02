@@ -988,7 +988,7 @@ int check_reward_catch(QStringList& report){
 //  The same screens on a phone, for the bot itself: what it remembers of such a reward, and what the person is told of the full storage.
 class RewardPhone : public Phone::AgentHost{
 public:
-    explicit RewardPhone(Reward& game)
+    explicit RewardPhone(Pretend::Game& game)
         : Phone::AgentHost("127.0.0.1", 1, "", options(), [&game](const QString& line){ game.told << line; })
         , m_game(game)
     {}
@@ -1015,7 +1015,7 @@ private:
         out.league = "Great League";
         return out;
     }
-    Reward& m_game;
+    Pretend::Game& m_game;
 };
 
 //  28 December 2026: the teams on the phone hold a Pokémon that was misread.  The first daily run after the update makes them again from the last scan,
@@ -1116,6 +1116,149 @@ int check_reward_bot(QStringList& report){
     return wrong;
 }
 
+
+//  ---- the shinies and the 100% Pokémon of the last day (1 January 2027)
+
+//  The main menu, and the Pokémon storage with what its search finds.
+class FindsGame : public Pretend::Game{
+public:
+    std::vector<std::pair<const char*, int>> shinies;
+    std::vector<std::pair<const char*, int>> perfect;
+    QStringList searches;
+    bool opens = true;                          //  the storage opens
+    cv::Mat picture() override{ return cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
+    Nav::Lines lines() override{
+        if (m_menu){
+            return {line_at("POKÉMON", 500, 1500), line_at("ITEMS", 1250, 1500)};
+        }
+        Nav::Lines out{line_at("POKÉMON", 600, 150), line_at("812/1000", 1100, 150), line_at("SEARCH", 800, 330)};
+        int place = 0;
+        const auto show = [&](const std::vector<std::pair<const char*, int>>& mons){
+            for (const std::pair<const char*, int>& mon : mons){
+                const int x = 320 + 560 * (place % 3);
+                const int y = 560 + 480 * (place / 3);
+                place++;
+                out.push_back(line_at(("CP" + std::to_string(mon.second)).c_str(), x, y));
+                out.push_back(line_at(mon.first, x, y + 240));
+            }
+        };
+        if (m_search.contains("shiny")){
+            show(shinies);
+        }
+        if (m_search.contains("4*")){
+            show(perfect);
+        }
+        return out;
+    }
+    void touch(int x, int y) override{
+        if (std::abs(x - Bag::MENU_BTN.x) < 60 && std::abs(y - Bag::MENU_BTN.y) < 60){
+            m_menu = map;
+            map = !map;
+        }else if (!map && m_menu && x < 884 && opens){
+            m_menu = false;
+            m_search.clear();
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{ map = true; }
+    void search(const QString& text){
+        m_search = text;
+        searches << text;
+    }
+
+private:
+    bool m_menu = false;
+    QString m_search;
+};
+
+//  The bot with the keyboard of that phone.
+class FindsBot : public Bot::PhoneBot{
+public:
+    FindsBot(FindsGame& game, Phone::AgentHost& phone) : Bot::PhoneBot(phone, Bot::Switches{}), m_game(game) {}
+    QString shell(const QStringList& args) override{
+        const QString line = args.join(' ');
+        if (line.startsWith("shell input text '")){
+            m_game.search(line.mid(18).chopped(1));
+        }
+        return QString();
+    }
+
+private:
+    FindsGame& m_game;
+};
+
+int check_finds_bot(QStringList& report){
+    int wrong = 0;
+    FindsGame game;
+    game.map = true;
+    game.t = 100000;
+    RewardPhone phone(game);
+    FindsBot bot(game, phone);
+    const auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            wrong++;
+            report << "FAILED: the shinies and the 100% Pokémon: " + what + " (searched " + game.searches.join("; ") + ") - " + game.told.join(" / ");
+        }
+    };
+    const auto caught = [&]{ bot.count("caught"); };
+    QStringList news;
+    using Find = Bot::PhoneBot::Find;
+    const QString both = "shiny,4*&age0";
+    const QStringList all{both, "shiny&age0", "4*&age0"};
+    //  The game is closed: what was searched, and what was told of it.
+    const auto close = [&]{
+        game.searches.clear();
+        news.clear();
+        game.map = true;
+        bot.close_game_completely();
+    };
+    caught();
+    close();
+    check(game.searches.isEmpty(), "they are looked for when nobody is told of them");
+    const auto tell = [&](Find find, const QString&, const std::vector<std::pair<QString, int>>& fresh, int found, const QString&){
+        QStringList names;
+        for (const std::pair<QString, int>& f : fresh){
+            names << f.first + " " + QString::number(f.second);
+        }
+        news << QString(find == Find::SHINY ? "shiny: " : find == Find::PERFECT ? "100%: " : "XXL: ") + names.join(", ") + QString(" of %1").arg(found);
+    };
+    bot.set_find_report({Find::SHINY, Find::PERFECT}, tell);
+    close();
+    check(game.searches == QStringList{both} && news.isEmpty(), "without one in the storage: " + news.join("; "));
+    close();
+    check(game.searches.isEmpty(), "they are looked for again without a catch");
+    game.perfect = {{"PIDGEY", 312}};
+    caught();
+    close();
+    check(game.searches == all && news == QStringList{"100%: PIDGEY 312 of 1"}, "a 100% one is told: " + news.join("; "));
+    caught();
+    close();
+    check(game.searches == QStringList{both} && news.isEmpty(), "it is told once: " + news.join("; "));
+    game.perfect = {{"MACHOP", 1045}, {"PIDGEY", 312}};
+    game.shinies = {{"MACHOP", 1045}, {"SWABLU", 457}};
+    caught();
+    close();
+    check(news == QStringList({"shiny: MACHOP 1045, SWABLU 457 of 2", "100%: MACHOP 1045 of 2"}), "one that is both is told as both: " + news.join("; "));
+    //  The storage does not open: looked at after the next catch.
+    game.shinies.emplace_back("ABRA", 99);
+    game.opens = false;
+    caught();
+    close();
+    check(game.searches.isEmpty() && news.isEmpty(), "a storage that does not open");
+    game.opens = true;
+    caught();
+    close();
+    check(news == QStringList{"shiny: ABRA 99 of 3"}, "after a storage that did not open: " + news.join("; "));
+    //  Only one kind is asked for: one look.  And all of them.
+    game.perfect.emplace_back("EEVEE", 501);
+    bot.set_find_report({Find::PERFECT}, tell);
+    caught();
+    close();
+    check(game.searches == QStringList{"4*&age0"} && news == QStringList{"100%: EEVEE 501 of 3"}, "only the 100% ones: " + news.join("; "));
+    check(Bot::PhoneBot::find_search({Find::SHINY, Find::PERFECT, Find::XXL, Find::XXS}) == "shiny,4*,xxl,xxs&age0", "the search for all of them");
+    return wrong;
+}
+
 }
 
 
@@ -1163,6 +1306,7 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
     wrong += check_reward(report);
     wrong += check_reward_catch(report);
     wrong += check_reward_bot(report);
+    wrong += check_finds_bot(report);
     wrong += check_teams_bot(report);
 
     const double start = root.value("start").toDouble();

@@ -13,9 +13,13 @@
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h"
+#include "PokemonSwSh_AutoStoryBike.h"
 #include "PokemonSwSh_AutoStoryBoxes.h"
+#include "PokemonSwSh_AutoStoryExplore.h"
 #include "PokemonSwSh_AutoStoryGyms.h"
+#include "PokemonSwSh_AutoStoryJourney.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
+#include "PokemonSwSh_AutoStoryPlaces.h"
 #include "PokemonSwSh_AutoStoryPlan.h"
 #include "PokemonSwSh_AutoStoryTravel.h"
 #include "PokemonSwSh_AutoStoryWild.h"
@@ -108,6 +112,11 @@ std::vector<double> read_headings(const JsonObject& args, const char* key){
         throw ParseException(std::format("\"{}\" needs a direction", key));
     }
     return ret;
+}
+
+//  "": the step has no way around its failures.
+std::string read_or_skip_to(const JsonObject& args){
+    return has(args, "or_skip_to") ? args.get_string_throw("or_skip_to") : std::string();
 }
 
 StoryWalkLeg read_leg(const JsonValue& value){
@@ -286,6 +295,11 @@ void add_walks(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
         return [=](SwShStoryBackend& backend){ return turn_story_camera(backend, degrees); };
     });
     actions["toggle_bike"] = plain(hooks, toggle_story_bike);
+    actions["get_on_bike"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"toward"});
+        const double toward = read_heading(args.get_value_throw("toward"));
+        return [=](SwShStoryBackend& backend){ return get_on_story_bike(backend, toward); };
+    });
 }
 
 void add_talks(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
@@ -315,6 +329,28 @@ void add_talks(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
         Pokemon::reject_unknown_keys(args, {"what"});
         return [what = args.get_string_throw("what")](SwShStoryBackend& backend){
             return expect_new_story_goal(backend, backend.noted_goal, what);
+        };
+    });
+    //  For a scene that goes on into a battle or not. If it did, the steps before
+    //  the next one with this action are left out: they only lead to the battle.
+    actions["skip_if_battled"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"to"});
+        return [to = args.get_string_throw("to")](SwShStoryBackend& backend) -> StoryResult{
+            if (backend.battle_end == StoryBattleEnd::NO_BATTLE){
+                return std::nullopt;
+            }
+            if (backend.battle_end != StoryBattleEnd::WON){
+                //  The goal that the steps after this one look at can have changed before
+                //  the battle already.
+                return Pokemon::StoryFailure{
+                    .code = "battle_not_won", .detail = "nothing on the screen said that the battle was won"
+                };
+            }
+            return Pokemon::StoryFailure{
+                .code = "already_battled",
+                .detail = "the scene went on into the battle by itself",
+                .resume_at_action = to,
+            };
         };
     });
     actions["battle_style"] = with_args(hooks, [](const JsonObject& args) -> Play{
@@ -347,6 +383,63 @@ void add_talks(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
             return std::nullopt;
         };
     });
+}
+
+//  For the places that nobody has a route for.
+void add_places(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
+    actions["explore"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        return [explore = read_story_explore(args)](SwShStoryBackend& backend){ return explore_story(backend, explore); };
+    });
+    actions["expect_place"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"place"});
+        const std::string place = args.get_string_throw("place");
+        if (!is_story_place(place)){
+            throw ParseException(std::format("the game has no place \"{}\"", place));
+        }
+        return [place](SwShStoryBackend& backend){
+            return expect_story_place(backend, place);
+        };
+    });
+    actions["heal_at_center"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"or_skip_to"});
+        return [to = read_or_skip_to(args)](SwShStoryBackend& backend){
+            return or_skip_story(heal_at_story_center(backend), to);
+        };
+    });
+    actions["fly_to"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        Pokemon::reject_unknown_keys(args, {"place", "stop", "or_skip_to"});
+        const size_t stop = has(args, "stop") ? read_size(args, "stop", 1, 4) : 1;
+        const std::string place = args.get_string_throw("place");
+        if (!story_taxi_goes_to(place, stop)){
+            throw ParseException(std::format("no taxi place {} of \"{}\" is known", stop, place));
+        }
+        return [place, stop, to = read_or_skip_to(args)](SwShStoryBackend& backend){
+            return or_skip_story(fly_story_taxi_to(backend, place, stop), to);
+        };
+    });
+    actions["watch_credits"] = plain(hooks, watch_story_credits);
+}
+
+//  Ways with scenes that nobody counted.
+void add_journeys(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
+    actions["go_on"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        return [way = read_story_go_on(args)](SwShStoryBackend& backend){
+            return go_on_story(backend, way, story_guide(backend));
+        };
+    });
+    actions["explore_to_place"] = with_args(hooks, [](const JsonObject& args) -> Play{
+        return [search = read_story_place_search(args)](SwShStoryBackend& backend){
+            return search_story_place(backend, search, story_guide(backend));
+        };
+    });
+    for (const bool there : {true, false}){
+        actions[there ? "skip_if_in" : "skip_unless_in"] = with_args(hooks, [there](const JsonObject& args) -> Play{
+            Pokemon::reject_unknown_keys(args, {"place", "to"});
+            return [there, place = args.get_string_throw("place"), to = args.get_string_throw("to")](SwShStoryBackend& backend){
+                return skip_by_story_place(place, there, to, story_guide(backend));
+            };
+        });
+    }
 }
 
 void add_wild(Pokemon::StoryActions& actions, const SwShStoryHooks& hooks){
@@ -444,6 +537,21 @@ bool is_lost_battle_before(const StoryResult& result, bool maybe_lost){
     return maybe_lost && result && (result->code == "same_goal" || result->code == "wrong_place");
 }
 
+//  What a step says when the door before it was not the right one.
+bool is_wrong_door(const StoryResult& result, const SwShStoryBackend& backend){
+    if (!result || backend.battle_end == StoryBattleEnd::LOST){
+        return false;
+    }
+    if (result->code == "same_goal"){
+        //  The goal says nothing about which door it was: the last one can be the way
+        //  out after a scene that was missed. Nor is a house wrong that had a battle.
+        return backend.unsure_doors == 1 && backend.battle_end == StoryBattleEnd::NO_BATTLE;
+    }
+    //  No leader comes behind a fall that was taken for the end of a field.
+    return result->code == "wrong_place" || result->code == "no_nurse" || result->code == "talk_no_text" ||
+        result->code == "not_healed" || result->code == "battle_not_started";
+}
+
 //  Each checkpoint can be the first one of a run, so none counts on the battles
 //  of the one before it. What it lost itself does count: the same battle again in
 //  the same way can only be lost again.
@@ -462,10 +570,25 @@ void start_with_battle_plan(Pokemon::StoryCheckpoint& checkpoint, const SwShStor
                 game.battle_end = StoryBattleEnd::NO_BATTLE;
                 game.maybe_lost = false;
                 game.unread_battles = 0;
+                game.last_door = {};
+                game.unsure_doors = 0;
+                if (game.last_checkpoint != id){
+                    game.last_checkpoint = id;
+                    game.last_taxi.clear();
+                }
             }
+            const std::string door_before = game.last_door.id;
             StoryResult result = run(backend, state);
+            if (game.last_door.id.empty()){
+                game.unsure_doors = 0;
+            }else if (game.last_door.id != door_before){
+                game.unsure_doors++;
+            }
             if (is_lost_battle(result, game.battle_end) || is_lost_battle_before(result, game.maybe_lost)){
                 game.battles_lost[id]++;
+            }
+            if (is_wrong_door(result, game) && remember_wrong_story_door(game)){
+                result->learned = true;
             }
             return result;
         };
@@ -489,13 +612,14 @@ StoryBattlePlan story_battle_plan(const std::string& checkpoint_id, size_t lost)
 
 StoryWalk read_story_walk(const JsonObject& args, bool clear_battles){
     Pokemon::reject_unknown_keys(args, {
-        "legs", "end", "stall_check", "free_camera", "wait_first_ms", "earliest_end_ms", "area"
+        "legs", "end", "stall_check", "free_camera", "by_clock", "wait_first_ms", "earliest_end_ms", "area"
     });
     StoryWalk ret;
     ret.clear_battles = clear_battles;
     ret.end = read_walk_end(args.get_string_throw("end"));
     ret.stall_check = read_flag(args, "stall_check", ret.stall_check);
     ret.free_camera = read_flag(args, "free_camera", ret.free_camera);
+    ret.by_clock = read_flag(args, "by_clock", ret.by_clock);
     ret.wait_first = read_ms(args, "wait_first_ms", ret.wait_first);
     ret.earliest_end = read_ms(args, "earliest_end_ms", ret.earliest_end);
     if (has(args, "area")){
@@ -536,6 +660,8 @@ Pokemon::StoryActions swsh_story_actions(const SwShStoryHooks& hooks){
     add_talks(actions, hooks);
     add_wild(actions, hooks);
     add_travel(actions, hooks);
+    add_places(actions, hooks);
+    add_journeys(actions, hooks);
     add_gyms(actions, hooks);
     return actions;
 }
@@ -560,11 +686,6 @@ std::string own_part_after(const std::string& checkpoint_id){
             "be the whole party. Keep Box 1 empty. "
             "Then walk out of the Max Lair and save right there, with the cave behind you.";
     }
-    if (checkpoint_id == "07.09"){
-        return
-            "Now go up the stairs through Hammerlocke's gate, play what the story asks for in Hammerlocke, and go over "
-            "Route 6 to Stow-on-Side. Heal in its Pokemon Center and save right there, at the counter.";
-    }
     return "";
 }
 
@@ -587,6 +708,17 @@ std::string badge_of(const std::string& checkpoint_id){
     return std::find(std::begin(GYM_LEADERS), std::end(GYM_LEADERS), checkpoint_id) == std::end(GYM_LEADERS)
         ? std::string()
         : swsh_story_badges()[badges_before(checkpoint_id)];
+}
+
+std::string story_start_by_place(const std::string& checkpoint_id, const std::function<std::string()>& place){
+    if (checkpoint_id == "07.10"){
+        const std::string read = place();
+        if (match_story_place(read, "Wild Area") == StoryPlaceMatch::SAME){
+            return "07.09a";
+        }
+        return is_story_place(read) && read != "Stow-on-Side" ? "" : checkpoint_id;
+    }
+    return checkpoint_id;
 }
 
 bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint){

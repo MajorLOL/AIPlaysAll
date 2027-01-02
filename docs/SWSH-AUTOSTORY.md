@@ -1,6 +1,6 @@
 # Sword and Shield Auto Story
 
-*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. Twice it stops for [a part that you play yourself](#what-you-play-yourself), and after the first trip to the Wild Area it needs the expansion The Crown Tundra. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Here they are written anew in C++, and this version has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
+*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. Once it stops for [a part that you play yourself](#what-you-play-yourself), and after the first trip to the Wild Area it needs the expansion The Crown Tundra. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Nobody has played `07.09a` to `07.09m` with a program yet: there the program [looks for the way itself](#the-parts-without-a-route). All of it is written anew in C++. A tester played this version on a Switch on 31 December 2026, up to Hop's house in `01.03`; what comes after that has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
 
 - [Before you start](#before-you-start)
 - [What you play yourself](#what-you-play-yourself)
@@ -8,6 +8,7 @@
 - [The AI rescues when stuck](#the-ai-rescues-when-stuck)
 - [The checkpoints](#the-checkpoints)
 - [How it plays](#how-it-plays)
+- [The parts without a route](#the-parts-without-a-route)
 
 ## Before you start
 
@@ -26,9 +27,8 @@ The story is won with three Pokémon of level 65 that are caught in the Crown Tu
 
 - **From `01.20` on** the game needs the expansion **The Crown Tundra**. Without it the story ends at `01.19`.
 - **After `01.25`** you play **Dynamax Adventures** in the Max Lair until you have caught **three strong Pokémon** (they are level 65). Nobody has a route for that yet. They have to be the first, third and fifth of the party, with Slowpoke second and Sobble fourth: when they came in behind Sobble and Slowpoke, swap the first and the fourth. Take no sixth one along: these five have to be the whole party, because the next checkpoints put all but Slowpoke in Box 1. Keep Box 1 empty. The first of the party fights all battles, so make that one with four strong attacks. Then walk out of the Max Lair and save right there, with the cave behind you.
-- **After `07.09`** you go up the stairs through Hammerlocke's gate, play what the story asks for in Hammerlocke, and go over Route 6 to Stow-on-Side. Heal in its Pokémon Center and save right there, at the counter.
 
-The program stops at both places, says this in the log and in its message, and has set the start checkpoint to the next one. When your part is done, press Start again: it loads your save and goes on.
+The program stops there, says this in the log and in its message, and has set the start checkpoint to the next one. When your part is done, press Start again: it loads your save and goes on.
 
 In **Sword** some people are others: Klara instead of Avery, and Bea instead of Allister in Stow-on-Side. Their scenes were not played by anyone with this route. The names of the areas in the Wild Area are only read in English; in another language any new name counts.
 
@@ -174,7 +174,17 @@ It plays with what is set in the *AI Assistant*, *Settings*, *AI services*:
 | `07.07` | Wild Area: across Dusty Bowl and up its slope to a big rock |
 | `07.08` | Wild Area: by Rotom Bike from Dusty Bowl's big rock past den 1 to the rock in front of den 2 |
 | `07.09` | Wild Area: by Rotom Bike from Dusty Bowl's den 2 to the grass short of Hammerlocke's gate |
-| | **You play:** through Hammerlocke to Stow-on-Side, see [What you play yourself](#what-you-play-yourself) |
+| `07.09a` | Hammerlocke: the badge check at the gate, and into the city |
+| `07.09b` | Hammerlocke Stadium: Chairman Rose's power plant |
+| `07.09c` | Hammerlocke: Leon in the street |
+| `07.09d` | Hammerlocke: taxi to the west Pokémon Center, and a heal |
+| `07.09f` | Hammerlocke Vault: Raihan at the door, and up to Sonia at the tapestries |
+| `07.09g` | Hammerlocke: over the west drawbridge to Route 6 |
+| `07.09h` | Route 6: Team Yell and the sleeping Silicobra |
+| `07.09i` | Route 6: Beauty Anita |
+| `07.09k` | Route 6: up two ladders and north to the stone arch |
+| `07.09l` | Route 6: past the Diglett carvings to Stow-on-Side |
+| `07.09m` | Stow-on-Side: heal in the Pokémon Center |
 | `07.10` | Stow-on-Side: out of the Pokémon Center onto the street |
 | `07.11` | Stow-on-Side: through the market to the stadium stairs and Hop's battle |
 | `07.12` | Stow-on-Side Stadium: up the stairs, in and registered for the Gym mission |
@@ -199,12 +209,22 @@ Each one starts from the save at the end of the one before it. After `08.04` the
 
 ## How it plays
 
-- **Walks** are a list of directions and times. The program watches how the ground moves on the screen: a player who stands still is seen within half a second, and it walks around what is in the way. The time of a leg only counts while the player really walks. 103 of the 303 walks, all of them from `04.06` on, only go by the clock, as in GamePilot: there the game turns the camera or holds it still, or a scene comes in between, so the ground does not show whether the player walks.
+- **Walks** are a list of directions and times. The program watches how the ground moves on the screen: a player who stands still is seen within half a second, and it walks around what is in the way. The time of a leg only counts while the player really walks. Some legs are longer than the way, to end in a corner where the next one starts (past the door of Hop's house, for one): when the player stands against something there and the time of the leg is up, the next leg begins. 103 of the 303 walks, all of them from `04.06` on, only go by the clock, as in GamePilot: there the game turns the camera or holds it still, or a scene comes in between, so the ground does not show whether the player walks.
 - **Texts** are read on with A (or B where A would start the talk again) until the player can walk: then X opens the menu.
 - **The goal** at the bottom of the X menu ("+ Check map") says whether a part of the story is done. The program compares how it looks, not what it says, so this works in every language.
 - **Battles** use Sobble's third move up to `01.25`. After that your own strong Pokémon leads: its first move, the next one after four turns, and the next one too when a move has no PP. Wild battles on the way are run from. No Pokémon learns a new move: the program turns it down.
-- **After a lost battle** the program fights the next attempt another way (experimental: tried in a made-up game and on a few pictures, not on a console). It reads who stands in front of it, in every language of the game, and chooses each move by its type, its power and the PP that are left. The attempt after a loss Dynamaxes at once, the one after that when the last Pokémon of the other side comes out. The moves of a Pokémon from the Max Lair are in a table; for any other one the program goes by the words that the game puts on the moves (in English) and by what did damage. Double battles are always fought by pressing.
+- **After a lost battle** the program fights the next attempt another way (experimental: tried in a made-up game and on a few pictures, not on a console). It reads who stands in front of it, in every language of the game, and chooses each move by its type, its power and the PP that are left. The attempt after a loss Dynamaxes at once, the one after that when the last Pokémon of the other side comes out. In the [parts without a route](#the-parts-without-a-route) it fights like this from the first attempt. The moves of a Pokémon from the Max Lair are in a table; for any other one the program goes by the words that the game puts on the moves (in English) and by what did damage. Double battles are always fought by pressing.
 - **The Wild Area** is walked by the names of its areas, which slide in at the bottom right, and with the camera turned back after each battle.
 - **The Gym missions**: in Turffield it sees how the Wooloo stand in the pen and how many are on the mat, and in Stow-on-Side in which lane the teacup is. In Hulbury it walks to each water switch and presses A until the switch answers, and in Motostoke it catches one Pokémon in each patch of grass. In Ballonlea it only walks and presses A, so Opal's questions get the first answer, right or wrong.
+
+## The parts without a route
+
+*Experimental: tried in a made-up game only.* The [Auto Story of FireRed](FRLG-AUTOSTORY.md) knows every tile of its maps, because the game's maps are public, and works out each route before it walks. For Sword and Shield there are no such maps. What comes closest is this: a checkpoint has **hints** in the order in which public guides tell the way ("north to the wall, then east, up the ladder") and an **end** that the program can see on the screen: a door, a scene, a battle, the name of an area.
+
+- **The search.** The program walks along the hints and draws a map of where it could walk and where it stood still. When a hint does not work, it goes round what is in the way, tries the openings nearest to the hint first, and goes back when a way ends. It presses A at a wall, for a ladder or a person, and goes on after wild battles, trainers and texts.
+- **It learns.** The map and the way that worked are kept in `PokemonSwSh-AutoStory-Ways.json` in the settings folder. The next time it walks that way at once. An attempt that found out something new does not count as one of the *Attempts per Checkpoint*, at most eight times. To make it start over, close the program and delete that file.
+- **It takes time.** The first run through such a part can take many minutes and several attempts, and it will get stuck in places. When a search works, the detail log has the way as a line "Search ...: the way that worked": send that line, and everybody gets the way as a fixed route.
+- **Where it is.** The program reads the place on the save screen (without saving) and the names of the areas that slide in. It only knows these names in English; in another language it can see that a name is new, not which one it is.
+- **The Flying Taxi, the nurse and the Rotom Bike** have steps of their own. Which stop of the taxi is which is learned too (`PokemonSwSh-AutoStory-Learned.json`).
 
 The checkpoints are JSON files in [StoryData](../SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/StoryData), built into the program.

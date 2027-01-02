@@ -406,12 +406,23 @@ public:
     //  The team of the league that is fought in becomes battle_team.json in the folder of the bot, when this game is the one that fights.
     bool write_battle_team(const QJsonObject& teams) override;
     void set_pvpoke(Teams::PvPoke* pvpoke){ m_pvpoke = pvpoke; }
-    //  The shinies of the last day (gamebot.shiny_check(): the search Nav::SHINY_SEARCH of the storage), looked at when a game is closed
-    //  after a catch (close_game_completely()).  Set: the new ones are told to it (the app, the new ones as (name, cp), how many there are
-    //  in the last day, the picture of the result in the folder of the bot); empty (the standard): no look.  (The program sets it when a
-    //  Discord channel takes them, gamebot's setting 'shiny_check'.)
-    typedef std::function<void(const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture)> ShinyReport;
-    void set_shiny_report(ShinyReport report){ m_shiny_report = std::move(report); }
+    //  The special Pokémon of the last day in the storage, each by its own word in the search of the game (the same in every language): looked at
+    //  when a game is closed after a catch (close_game_completely()).  Set: the new ones of the kinds in `kinds` are told to it (which kind, the
+    //  app, the new ones as (name, cp), how many there are in the last day, the picture of the result in the folder of the bot); no kinds (the
+    //  standard): no look.  (The program sets it when a Discord channel takes them, gamebot's setting 'shiny_check'.)
+    enum class Find{
+        SHINY,
+        PERFECT,                                        //  4 stars: 15/15/15, 100%
+        XXL,
+        XXS,
+    };
+    typedef std::function<void(Find find, const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture)> FindReport;
+    void set_find_report(std::vector<Find> kinds, FindReport report){
+        m_find_kinds = std::move(kinds);
+        m_find_report = std::move(report);
+    }
+    //  The search for these kinds of the last day: "shiny,4*&age0" (a comma is "or").
+    static QString find_search(const std::vector<Find>& kinds);
     //  The Pokémon storage of an app is full, or almost (AIPlaysAll_PokemonGoStorage.h): only the person can make room, so it is told.
     typedef std::function<void(const QString& package, const Storage::News& news)> StorageReport;
     void set_storage_report(StorageReport report){ m_storage_report = std::move(report); }
@@ -426,7 +437,8 @@ public:
     //  the bot's web page, now the Runs panel of AIPlaysAll).
     void set_on_count(std::function<void(const QString&)> on_count){ m_on_count = std::move(on_count); }
     //  The look itself: the new ones (the report is told of them).
-    std::vector<std::pair<QString, int>> shiny_check();
+    //  One look at the storage for all kinds together; only with something new in it a look for each of them.
+    void check_finds();
 
 private:
     //  How the parts of the bot go, for "What failed" (AIPlaysAll_PartCounts.h, AIPlaysAll_PokemonGoParts.h).  on_line(): every line of the log;
@@ -551,7 +563,11 @@ private:
     double m_encounter_s = 0;                           //  the time on the catch screen of this Pokémon, without the look at it that goes on:
     std::optional<double> m_encounter_from;             //  since when that goes on
     bool m_ran_away = false;                            //  the bot itself left it, after its last ball
-    ShinyReport m_shiny_report;
+    FindReport m_find_report;
+    std::vector<Find> m_find_kinds;
+    std::optional<Teams::StorageLook> search_finds(const std::vector<Find>& kinds);     //  none: the storage was not searched
+    bool tell_new(Find find);                           //  false: the storage was not searched
+    std::vector<std::pair<QString, int>> new_finds(const std::vector<std::pair<QString, int>>& found, const QString& memory, bool keep);
     StorageReport m_storage_report;
     PersonReport m_person_report;
     bool m_locked_told = false;                         //  the person was told of the lock screen that is there now
@@ -576,7 +592,7 @@ private:
     std::string m_room_part = Storage::PART;            //  that part, with the app that the last line about the storage was of
     int m_caught_before = 0;                            //  the catches of this run before this app
     std::function<void(const QString&)> m_on_count;
-    int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)
+    int m_finds_checked = -1;                           //  m_caught at the last look at the special ones (gamebot.SHINY_STATE)
 };
 
 

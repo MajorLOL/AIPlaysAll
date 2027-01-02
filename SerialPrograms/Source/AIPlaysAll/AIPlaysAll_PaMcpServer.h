@@ -5,7 +5,9 @@
  *
  *  Pokemon Automation's MCP server (Integrations/McpServer, their PR #2032)
  *  lets an AI agent on this computer (Claude Code, Codex, ...) see the
- *  consoles of the open page and press their buttons while no program runs.
+ *  consoles of the open page, start and stop its program (their #2263) and
+ *  press the buttons while no program runs, or while one runs that leaves the
+ *  controller to others too (their #2235, AllowCommandsWhenRunning).
  *  Pokemon Automation turns it on with "--mcp" or a checkbox in their sidebar,
  *  which AIPlaysAll's window does not have: here it is the option "MCP server
  *  for AI agents" in the settings, and "--mcp" still works.
@@ -13,7 +15,12 @@
  *  Not AIPlaysAll's own MCP server (Assistant/Assistant_McpServer.h), which
  *  belongs to the program AI Plays while it runs, with a token and the limits
  *  of that program. The two do not get in each other's way: this one refuses
- *  buttons while a program runs.
+ *  buttons while AI Plays runs (ProgramTracker.cpp).
+ *
+ *  Starting: in Pokemon Automation the program that is picked is open, so
+ *  their start_program only has to start it. AIPlaysAll opens a program when
+ *  Start is pressed and closes it when it stops. So start_program presses the
+ *  Start of the page with the programs here.
  *
  *  Off (the default) it is not listening and takes no thread and no memory.
  *
@@ -27,9 +34,11 @@
 #include <string>
 
 namespace PokemonAutomation{
+    class CancellableScope;
     class UnitTestDatabase;
 namespace AIPlaysAll{
 
+class AppView;
 struct ProgramRun;
 struct RunResets;
 struct StoryProgress;
@@ -51,6 +60,21 @@ void start_pa_mcp_server(bool command_line_on, std::optional<uint16_t> command_l
 //  Before the main window and its pages go away: no agent reaches a console
 //  that is closing. Safe to call twice.
 void stop_pa_mcp_server();
+
+//  The screen of the main window, in the thread of the interface; null before
+//  it goes away. The functions below may be called from any thread.
+void set_pa_mcp_window(AppView* window);
+
+//  For get_status: the program that start_program starts now, such as
+//  "Pokemon FRLG: Auto Story". Empty: none (or the window does not answer).
+std::string pa_mcp_picked_program(CancellableScope& scope);
+
+//  For start_program: presses Start on the page with the programs and waits
+//  until the program runs. Returns false when that page is not shown, but a
+//  program is open on a page of its own (for ProgramTracker::start_program()).
+//  Throws std::runtime_error, for the agent, when it cannot be started.
+//  "panel_id": what the agent asked for, ProgramTracker::MAX_ID for none.
+bool pa_mcp_start_program(uint64_t panel_id, CancellableScope& scope);
 
 //  What its get_status adds about the program that runs, or the last one: the
 //  part of the story, the badges and the last save (the AutoStories), the

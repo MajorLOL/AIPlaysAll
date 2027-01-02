@@ -1,4 +1,0 @@
-{
- "@what": "AIPlaysAll: la tarjeta gráfica del ordenador desapareció durante una ejecución, en este idioma.",
- "Windows does not find the graphics card of this computer any more: its driver stopped, or the card came loose or got too hot. Restart the computer and press Start again. If it happens more often, install the newest driver, and check the fan and the power cable of the card.": "Windows ya no encuentra la tarjeta gráfica de este ordenador: su controlador se detuvo, o la tarjeta se soltó o se calentó demasiado. Reinicia el ordenador y vuelve a pulsar Start. Si ocurre más a menudo, instala el controlador más reciente y comprueba el ventilador y el cable de alimentación de la tarjeta."
-}

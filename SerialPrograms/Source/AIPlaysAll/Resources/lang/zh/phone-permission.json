@@ -2,7 +2,6 @@
  "@what": "AIPlaysAll：提示手机尚未允许这台电脑的消息。",
  "Look at your phone": "请查看手机",
  "Unlock the phone and look at its screen. After a restart of this computer it can ask for your permission again: tap Allow, and tick 'Always allow from this computer' if it is there. Does it ask nothing? Unplug the phone, plug it in again, and check that USB debugging is on.": "解锁手机并查看它的屏幕。这台电脑重新启动后，手机可能会再次请求你的许可：点按“允许（Allow）”，如果有“始终允许使用这台计算机进行调试（Always allow from this computer）”，请勾选。手机什么都没问？请拔下手机后重新插入，并检查 USB 调试（USB debugging）是否已开启。",
- "Then press Start again.": "然后再次按“开始”。",
  "Starts by itself as soon as the phone lets this computer in. Close this message to prevent it.": "手机允许这台电脑后会自动开始。如果不希望这样，请关闭此消息。",
  "The phone is there. Starts by itself in %1 s. Close this message to prevent it.": "手机已连接。将在 %1 秒后自动开始。如果不希望这样，请关闭此消息。"
 }

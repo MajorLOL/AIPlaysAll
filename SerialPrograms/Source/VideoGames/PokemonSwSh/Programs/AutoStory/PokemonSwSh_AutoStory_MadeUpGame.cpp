@@ -144,6 +144,12 @@ BattleView MadeUpGame::read_battle(){
     case Showing::TEXT:
         ret.scene = BattleScene::TEXT;
         break;
+    case Showing::PAGE:
+        if (tile == X_MENU_POKEMON){
+            ret.scene = BattleScene::PARTY;
+            ret.party_hp[0] = lead_hp;
+        }
+        return ret;
     default:
         return ret;
     }
@@ -173,9 +179,26 @@ StoryGoal MadeUpGame::read_goal(){
 }
 std::optional<StoryAreaBanner> MadeUpGame::read_area_banner(){
     const Milliseconds since = m_now - m_area_since;
-    return !m_area.empty() && showing == Showing::WORLD && 500ms <= since && since <= 4500ms
-        ? banner_of_area(m_area)
-        : std::nullopt;
+    if (m_area.empty() || showing != Showing::WORLD || since < 500ms || since > 4500ms){
+        return std::nullopt;
+    }
+    if (std::optional<StoryAreaBanner> known = banner_of_area(m_area)){
+        return known;
+    }
+    //  Of an area whose banner the program does not know.
+    StoryAreaBanner ret{.width = 0.02 * (double)m_area.size(), .profile = {}};
+    for (size_t c = 0; c < ret.profile.size(); c++){
+        ret.profile[c] = 0.4 + (double)((size_t)m_area[c % m_area.size()] * (c + 3) % 13) / 10;
+    }
+    return ret;
+}
+std::string MadeUpGame::read_area_name(){
+    return is_english() && read_area_banner() ? m_area : "";
+}
+
+double MadeUpGame::random(){
+    seed = seed * 1664525 + 1013904223;
+    return (double)(seed >> 8) / (1 << 24);
 }
 
 bool MadeUpGame::hold_stick(
@@ -184,18 +207,30 @@ bool MadeUpGame::hold_stick(
 ){
     const int64_t gap = frame_gap.count();
     std::vector<GroundMotion> motions;
+    //  A walk starts a bit late, and is not always as fast.
+    double late_start = noise == 0 ? 0 : noise * 80 * random();
+    const double pace = noise == 0 ? 1 : 1 + noise * 0.05 * (2 * random() - 1);
     for (int64_t ms = 0; ms < duration.count(); ms += gap){
         m_scope.throw_if_cancelled();
         const int64_t step_ms = std::min(gap, duration.count() - ms);
         const double old_x = x;
         const double old_y = y;
-        step(degrees, (double)step_ms);
+        const double lost = std::min(late_start, (double)step_ms);
+        late_start -= lost;
+        step(degrees, ((double)step_ms - lost) * pace);
         m_now += Milliseconds(step_ms);
 
         GroundMotion motion{.response = 0.9, .speed = std::hypot(x - old_x, y - old_y) / (double)step_ms * 0.2};
         if (motion.speed > 0){
             const double heading = std::atan2(x - old_x, y - old_y) * 180 / std::numbers::pi;
             motion.heading = std::fmod(heading - camera + 1080, 360);
+        }
+        if (noise > 0){
+            motion.speed *= 1 + noise * 0.4 * (2 * random() - 1);
+            if (motion.heading){
+                motion.heading = std::fmod(*motion.heading + noise * 12 * (2 * random() - 1) + 360, 360);
+            }
+            motion.response = random() < 0.05 * noise ? 0.1 : motion.response;
         }
         motions.push_back(motion);
         if (ms + step_ms > duration.count() - unseen_end.count()){
@@ -206,6 +241,27 @@ bool MadeUpGame::hold_stick(
         if (stop(StoryWalkFrame{
             .at_ms = (double)m_now.count(),
             .motion = motions.size() > late ? motions[motions.size() - 1 - late] : GroundMotion{.response = 0.9},
+            .left_overworld = screen.dialog_or_fade() || screen.battle_slot,
+            .area = read_area_banner(),
+        })){
+            return true;
+        }
+    }
+    return false;
+}
+bool MadeUpGame::watch(Milliseconds duration, const std::function<bool(const StoryWalkFrame& frame)>& stop){
+    for (Milliseconds passed = 0ms; passed < duration; passed += frame_gap){
+        m_scope.throw_if_cancelled();
+        pass(frame_gap);
+        GroundMotion motion{.response = 0.9, .speed = 0};
+        if (m_now < climbs_until){
+            motion.speed = 0.2;
+            motion.heading = 0;
+        }
+        const StoryScreen screen = read_screen();
+        if (stop(StoryWalkFrame{
+            .at_ms = (double)m_now.count(),
+            .motion = motion,
             .left_overworld = screen.dialog_or_fade() || screen.battle_slot,
             .area = read_area_banner(),
         })){
@@ -232,6 +288,7 @@ void MadeUpGame::pass(Milliseconds duration){
     if (showing == Showing::SAVING && m_now - m_shown_at > 3000ms){
         showing = Showing::WORLD;
         saves++;
+        m_deaf_until = m_shown_at + 3000ms + deaf_after_save;
     }
 }
 
@@ -241,12 +298,13 @@ bool MadeUpGame::blocked(double at_x, double at_y) const{
     });
 }
 void MadeUpGame::step(double degrees, double ms){
-    if (showing != Showing::WORLD){
+    if (showing != Showing::WORLD || m_now < climbs_until){
         return;
     }
     facing = std::fmod(camera + degrees + 720, 360);
     const double radians = facing * std::numbers::pi / 180;
-    walk(std::sin(radians) * ms, std::cos(radians) * ms);
+    const double distance = on_bike ? ms * bike_speed : ms;
+    walk(std::sin(radians) * distance, std::cos(radians) * distance);
 }
 void MadeUpGame::load(){
     m_area.clear();
@@ -280,9 +338,15 @@ void MadeUpGame::walk(double dx, double dy){
             return;
         }
     }
+    if (on_step){
+        on_step();
+    }
 }
 
 void MadeUpGame::on_button(Button button){
+    if (m_now < m_deaf_until){
+        return;
+    }
     switch (showing){
     case Showing::TITLE:
         //  It takes a button from its fourth press on.
@@ -319,6 +383,8 @@ void MadeUpGame::on_button(Button button){
         if (button == BUTTON_A){
             showing = Showing::SAVING;
             m_shown_at = m_now;
+        }else if (button == BUTTON_B){
+            showing = Showing::X_MENU;
         }
         break;
     case Showing::TEXT:

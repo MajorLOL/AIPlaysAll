@@ -21,7 +21,8 @@ namespace NintendoSwitch{
 namespace PokemonSwSh{
 
 
-StoryResult open_story_menu(SwShStoryBackend& backend);
+//  Presses X again when it did nothing, at most "presses" times in all.
+StoryResult open_story_menu(SwShStoryBackend& backend, size_t presses = 3);
 StoryResult close_story_menu(SwShStoryBackend& backend);
 
 //  Opens the X menu if it is not open and puts its cursor on a tile. The game
@@ -30,7 +31,7 @@ StoryResult go_to_story_menu_tile(SwShStoryBackend& backend, size_t tile);
 
 //  The player can walk: the Y-Comm icon shows, or the X menu opens (and is
 //  closed again).
-StoryResult confirm_story_control(SwShStoryBackend& backend);
+StoryResult confirm_story_control(SwShStoryBackend& backend, size_t presses = 3);
 
 //  The goal of the story, from the overworld and back to it. It can be empty: the
 //  menu shows none, or it did not open.
