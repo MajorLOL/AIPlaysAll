@@ -13,6 +13,8 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
+#include "PokemonSV_PaldeaMap.h"
+#include "PokemonSV_StoryTrainingTrip.h"
 #include "PokemonSV_AutoStory_Segment_29.h"
 
 //#include <iostream>
@@ -238,6 +240,11 @@ void checkpoint_74(SingleSwitchProgramEnvironment& env, ProControllerContext& co
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::KEEP_ZOOM, -1, 0, 600ms});
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::KEEP_ZOOM, +1, 0, 600ms});
         
+
+        //  AIPlaysAll: the training of the starter can have been there.
+        if (fly_if_been_there(env, context, stats, montenevera_pokecenter(), glaseado_gym_pokecenter())){
+            return;
+        }
 
         move_from_montenevera_to_glaseado_gym(env, context);
 

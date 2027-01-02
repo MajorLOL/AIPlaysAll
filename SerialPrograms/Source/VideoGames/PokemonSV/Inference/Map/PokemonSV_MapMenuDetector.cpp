@@ -10,6 +10,7 @@
 #include "CommonTools/Images/SolidColorTest.h"
 #include "Tests/ImageUnitTest.h"
 #include "Tests/TestUtils.h"
+#include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_GradientArrowDetector.h"
 #include "PokemonSV_MapMenuDetector.h"
 
 //#include <iostream>
@@ -102,6 +103,11 @@ bool MapDestinationMenuWatcher::process_frame(const ImageViewRGB32& screen, Wall
 }
 
 
+bool is_map_menu_open(const ImageViewRGB32& screen){
+    return GradientArrowDetector(COLOR_YELLOW, GradientArrowType::RIGHT, {0.469, 0.500, 0.215, 0.150}).detect(screen);
+}
+
+
 class Test_MapFlyMenuDetector : public ImageUnitTest{
 public:
     Test_MapFlyMenuDetector(const std::string& image, bool expected)
@@ -118,11 +124,36 @@ public:
         const ImageRGB32& image = images[0];
         TEST_RESULT_EQUAL_STR(fly_menu.detect(image), m_expected);
         TEST_RESULT_EQUAL_STR(dest_menu.detect(image), !m_expected);
+        TEST_RESULT_EQUAL_STR(is_map_menu_open(image), true);
         return true;
     }
 
 private:
     bool m_expected;
+};
+
+class Test_MapWithoutMenu : public ImageUnitTest{
+public:
+    Test_MapWithoutMenu(const std::string& image)
+        : ImageUnitTest("PokemonSV::MapMenuDetector - no menu in " + image, {image})
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        TEST_RESULT_EQUAL_STR(is_map_menu_open(images[0]), false);
+        //  Made up: snow where the menu would be.
+        ImageRGB32 snow = images[0].copy();
+        for (size_t y = snow.height() * 45 / 100; y < snow.height() * 72 / 100; y++){
+            for (size_t x = snow.width() * 46 / 100; x < snow.width() * 70 / 100; x++){
+                snow.pixel(x, y) = 0xffe2e8ec;
+            }
+        }
+        TEST_RESULT_EQUAL_STR(MapDestinationMenuDetector(COLOR_RED).detect(snow), true);
+        TEST_RESULT_EQUAL_STR(is_map_menu_open(snow), false);
+        return true;
+    }
 };
 
 
@@ -134,6 +165,9 @@ void add_tests_MapMenuDetector(UnitTestDatabase& database){
     database.add<Test_MapFlyMenuDetector>("PokemonSV/MapFlyMenuDetector/SouthGate_False.png", false);
     database.add<Test_MapFlyMenuDetector>("PokemonSV/MapFlyMenuDetector/SouthGate_True.png", true);
     database.add<Test_MapFlyMenuDetector>("PokemonSV/MapFlyMenuDetector/WestOfSouthGate_False.png", false);
+    for (const char* name : {"CursorOnMesagoza_7.png", "FraMesagozaSouthGate_7.png", "PortoMarinada_1.png", "ZeroGate_2.png"}){
+        database.add<Test_MapWithoutMenu>("PokemonSV/MapPokeCenterIconDetector/" + std::string(name));
+    }
 }
 
 

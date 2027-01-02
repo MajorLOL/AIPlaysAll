@@ -34,7 +34,7 @@ namespace PokemonSV{
 
 
 //  The player sits on the ride. Goes along these places, until about 12 meters from the last one.
-//  Wins the wild battles on the way, and heals the lead with items after every second one.
+//  Wins the wild battles on the way, and heals the lead with items after each one.
 //  `on_dialog`: after a dialog on the way is over, with where the player is then.
 //  Throws an OperationFailedException if it does not get there, or if a battle is lost.
 void ride_by_map(
@@ -55,6 +55,14 @@ bool is_kofu_near(const MapPlace& place);
 //  Starts at the north Pokemon Center of Cascarrafa, sees Kofu on the way, and ends at the Pokemon Center
 //  of Porto Marinada after a flight to it.
 void ride_to_porto_marinada(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
+
+
+//  From the Pokemon Center of Porto Marinada to the west one of Medali: the road, with its two bridges.
+const std::vector<MapPlace>& route_from_porto_marinada_to_medali();
+
+//  Another way than move_from_porto_marinada_to_medali(), with the same start and end: along the map, and
+//  with items for the lead.
+void ride_to_medali_by_map(const ProgramInfo& info, VideoStream& stream, ProControllerContext& context);
 
 
 //  A dialog has come up near a Titan. True if it was Arven on the phone: then the player is in the

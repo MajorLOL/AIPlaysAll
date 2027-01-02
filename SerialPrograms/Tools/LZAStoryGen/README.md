@@ -1,7 +1,7 @@
 # Legends: Z-A Story Generator
 
-Writes what the program knows beforehand about the story of Pokémon Legends: Z-A: the map of
-Lumiose City, and per main mission where to go, the ways that the minimap does not show (over the
+Writes what the program knows beforehand about the story of Pokémon Legends: Z-A and of its expansion
+Mega Dimension: the map of Lumiose City, and per main mission where to go, the ways that the minimap does not show (over the
 roofs, up ladders, by lift, in a glide), and what the menus there want. It is to Legends: Z-A what
 [FRLGStoryGen](../FRLGStoryGen/README.md) is to FireRed and LeafGreen.
 
@@ -18,6 +18,7 @@ A command line tool of its own, plain C++20 without Qt, for Windows, Linux and m
 |---|---|---|
 | `lza_storygen city --map <plza> --passages Story/passages.json --out <lumiose-city.json>` | [tuchandra/plza](https://github.com/tuchandra/plza) (MIT), commit `43ce6c1138a77629bf4159991db6896fcb938772`: the picture of the map, and its lists of ladders, Holovators and Wild Zones | `Source/VideoGames/PokemonLZA/Programs/Pilot/CityData/lumiose-city.json` |
 | `lza_storygen story --city <lumiose-city.json> --story Story --out <main-story.json> --guide docs/LZA-AUTOSTORY.md` | The city, and the story in `Story/*.json` | `Source/VideoGames/PokemonLZA/Programs/Pilot/StoryPlan/main-story.json`, and the chapters in the guide |
+| The same with `--prefix mega`, `--out <mega-dimension.json>` and `--guide docs/LZA-MEGA-DIMENSION.md` | The city, and the story of Mega Dimension in `Story/mega-*.json` | `StoryPlan/mega-dimension.json`, and the missions in its guide |
 | `lza_storygen check --city … --story …` | The same | Nothing: lists what is wrong with the story |
 
 `.github/workflows/lza-storygen.yml` writes all of it again and compares: a change to the story that
@@ -29,7 +30,7 @@ In metres from a corner north west of the city, `[east, south]`, as the program 
 itself counts x to the west and z to the north and has the city below 0, so a place of the game's data
 is `[-x, -z]`.
 
-## The story: `Story/main-*.json`
+## The story: `Story/main-*.json` and `Story/mega-*.json`
 
 Written by hand. What the game wants at each place was looked up in guides and in what others found
 out about the game; nothing of the game itself is in this repository. Texts are ours, in plain English.
@@ -60,6 +61,8 @@ out about the game; nothing of the game itself is in this repository. Texts are 
 
 A **mission** has its number, its title, its parts in order, and:
 
+- `name`: what the game calls it. Left out: "Main Mission" and its number. In Mega Dimension the first
+  one is "Side Mission 120", and number 2 is "Hyperspace Mission 1".
 - `level`: the highest level among the opponents. After some losses the program trains in a Wild Zone
   that fits it.
 - `before`: what the program does not do by itself, such as giving a Mega Stone.
@@ -74,6 +77,13 @@ A **part** is one place where the story goes on: somebody to talk to, a door, a 
   - `"points"`: win battles in the Z-A Royale at night until the minimap shows the mission again.
   - `"catch"`: the Pokémon there is to be beaten and then caught.
   - `"beat"`: the wild Pokémon there is to be beaten.
+  - `"donuts"`: Ansha makes the `donuts` in Hotel Z.
+  - `"survey"`: go into distortions, with `donuts`, until the survey has its `points`. It has no `at`.
+  - `"arena"`: a portal is there that takes one of the `donuts`, and the Rogue Mega Pokémon behind it is to
+    be beaten and caught.
+- `donuts`: `count`, `berries` (the most that the story allows in one by then), `stars` (at least), and
+  `special` for the recipe of one that the story asks for: `"bad-dreams"`, `"omega"`, `"alpha"` or `"delta"`.
+- `points`: of a survey.
 - `marker`: `false` when the game's marker does not lead there. The program then goes there by itself,
   after the part before it and before it looks at the marker again. Left out: the marker leads there. If
   no marker shows at all, the program goes to the next part anyway.

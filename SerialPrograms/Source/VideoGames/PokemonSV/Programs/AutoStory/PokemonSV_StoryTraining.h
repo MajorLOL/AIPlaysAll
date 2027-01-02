@@ -119,6 +119,13 @@ struct StoryTrainingSettings{
     WallDuration time_limit = std::chrono::hours(12);           //  In all. Zero: no limit.
     size_t unread_limit = 5;        //  So often in a row the level could not be read.
     size_t reset_limit = 6;         //  Back to the last save, without a new level in between.
+    //  After an hour: with fewer knock-outs and battles won per hour than this. 0: never.
+    double least_wins_per_hour = 0;
+
+    //  The place is one of several: when the training has to stop, it goes back to where the story goes
+    //  on, saves there and returns false, instead of the error. And when nobody answers at the desk
+    //  there, it heals where the story goes on.
+    bool can_go_elsewhere = false;
 
     //  Win the battles that start by themselves (with a wild Pokemon that ran into the player) with
     //  the first move. False: run away. A shiny is only heard, so without the sound of the game the
@@ -350,8 +357,9 @@ private:
 //  could not be read.
 //
 //  Throws a FatalProgramException if the training has to stop, see StoryTrainingSettings: another
-//  try would not help. The last save is at the Pokemon Center then.
-void train_lead_to_level(
+//  try would not help. The last save is at the Pokemon Center then. With `can_go_elsewhere` it
+//  returns false instead.
+[[nodiscard]] bool train_lead_to_level(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AutoStoryStats& stats,
     int level,

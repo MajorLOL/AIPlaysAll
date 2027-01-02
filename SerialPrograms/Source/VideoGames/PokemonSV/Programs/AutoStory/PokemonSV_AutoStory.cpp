@@ -557,7 +557,8 @@ AutoStory::AutoStory()
         "Your starter has to be the first " + STRING_POKEMON + " of your party, and the right one has to be chosen at \"Starter " + STRING_POKEMON + "\". "
         "The bases of Team Star let you in with three " + STRING_POKEMON + " or more: if the party has fewer, the program catches wild ones first, so keep some Poké Balls. "
         "The program trains it at eight places in the story, heals it at the " + STRING_POKEMON + " Centers and sets its moves. "
-        "The training takes an estimated 15 to 40 hours in all, on top of the story. "
+        "From level 37 on it flies to better places for that, at Medali and in the North Province, and rides there the first time. "
+        "The training takes an estimated 40 to 65 hours in all, on top of the story. "
         "Sprigatito needs the most."
     }
     , SETUP_NOTE{
