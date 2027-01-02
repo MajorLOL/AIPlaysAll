@@ -1291,7 +1291,7 @@ private:
             json["updated"] = now;
             json["pid"] = (qint64)QCoreApplication::applicationPid();
             json["input"] = presence_input_json(gather());
-            m_share_file.write(own_file, QJsonDocument(json).toJson(QJsonDocument::Compact));
+            m_share_file.write_json(own_file, json);
         }else{
             m_share_file.close();
             QFile::remove(own_file);
