@@ -37,7 +37,8 @@ namespace{
 
 //  The lead of a run from a new game is about as strong as the wild Pokemon on the way.
 const size_t BATTLES_PER_HEAL = 1;
-const size_t MAX_BATTLES = 20;
+//  The road to Medali had one about every 60 meters, and is 2 kilometers long.
+const size_t MAX_BATTLES = 60;
 const size_t MAX_DIALOGS = 5;
 
 //  How often the player is looked at, to see if it stands still.

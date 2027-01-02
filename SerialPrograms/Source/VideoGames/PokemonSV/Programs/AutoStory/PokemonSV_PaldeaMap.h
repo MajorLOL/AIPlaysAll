@@ -73,8 +73,8 @@ std::optional<MapPlace> locate_player(
     const PaldeaGuess& guess
 );
 //  The same right after a flight. The player stands with its back to the desk then, and the camera looks
-//  it in the face. The game turns the player to where the camera looks when the map opens, and then
-//  heal_at_pokecenter() walks away from the desk. So this turns the camera behind the player first.
+//  it in the face. The map turns the player: on a Switch to about 47 degrees from where the camera looks.
+//  heal_at_pokecenter() walks past the desk then. So after the map this turns the player back.
 std::optional<MapPlace> locate_after_flight(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const PaldeaGuess& guess
@@ -99,6 +99,15 @@ void fly_to_pokecenter_at(
 void fly_to_pokecenter_with_retries(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const MapPlace& pokecenter, PaldeaGuess from, bool check_landing = true
+);
+
+//  Flies to this Pokemon Center and heals at its desk, without a look at the map in between: on a Switch
+//  that went well 227 of 228 times, and with the look 2 of 23 times. So nobody has looked yet if it is the
+//  right one. The player stands at the desk after it.
+//  Throws an OperationFailedException if nobody answers there, or an UnexpectedBattleException.
+void fly_to_pokecenter_and_heal(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, PaldeaGuess from
 );
 
 

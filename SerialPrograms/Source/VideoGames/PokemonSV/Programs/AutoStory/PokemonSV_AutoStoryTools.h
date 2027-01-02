@@ -293,6 +293,7 @@ void do_action_and_monitor_for_overworld(
 // throw exception if fails to complete `action` within a certain amount of time (minutes_timeout).
 // NOTE: if using this function to wrap overworld_navigation(), keep in mind that 
 // confirm_marker_present() will keep the player still for 5 seconds before moving. Therefore, seconds_stationary should be greater than 5 seconds in this case.
+// AIPlaysAll: the wild battles on the way count for minutes_timeout too. On a Switch six of them used up the 5 minutes that it was.
 void handle_when_stationary_in_overworld(
     const ProgramInfo& info, 
     VideoStream& stream,
@@ -308,7 +309,7 @@ void handle_when_stationary_in_overworld(
         ProControllerContext& context)
     >&& recovery_action,
     size_t seconds_stationary = 6,
-    uint16_t minutes_timeout = 5,
+    uint16_t minutes_timeout = 20,
     size_t max_attempts = 2
 );
 

@@ -17,6 +17,7 @@
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 #include "PokemonSV_AutoStoryTools.h"
 #include "PokemonSV_PaldeaMap.h"
+#include "PokemonSV_StoryRide.h"
 #include "PokemonSV_StoryTrainingTrip.h"
 #include "PokemonSV_AutoStory_Segment_25.h"
 
@@ -351,6 +352,11 @@ void checkpoint_60(
             return;
         }
 
+        if (attempt_number % 2 == 1){
+            //  AIPlaysAll: along the map, and with items for the lead after each battle.
+            ride_to_medali_by_map(env.program_info(), env.console, context);
+            return;
+        }
         move_from_porto_marinada_to_medali(env, context);
     });    
 

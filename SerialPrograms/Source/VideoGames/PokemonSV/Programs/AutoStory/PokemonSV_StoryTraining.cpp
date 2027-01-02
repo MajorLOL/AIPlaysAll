@@ -700,6 +700,9 @@ private:
     OverworldSensors m_sensors;
     OverworldBattleTracker m_battles;
 
+    //  False: the next flight ends without a look at the map. See fly_to_pokecenter_and_heal().
+    bool m_look_after_flight = true;
+
     //  Not known: it flies to the closest one on the map.
     bool m_looked_for_pokecenters = false;
     bool m_go_elsewhere = false;
@@ -1009,10 +1012,11 @@ void Training::fly_back(ProControllerContext& context, bool to_story){
         return;
     }
     //  A save at another one would be a wrong place for the story.
-    const bool check_landing = m_check_landing || to_story || save_is_due();
+    const bool check_landing = m_look_after_flight && (m_check_landing || to_story || save_is_due());
     fly_to_pokecenter_with_retries(m_env.program_info(), m_console, context, *target, m_here, check_landing);
     m_here = {target, AT_POKECENTER};
-    m_check_landing = false;
+    //  If it did not look this time, it does after the next flight.
+    m_check_landing = !m_look_after_flight;
 }
 
 
@@ -1284,6 +1288,10 @@ void Training::win_by_mashing(){
     const WallClock deadline = current_time() + std::chrono::minutes(5);
     int ret = -1;
     size_t lists_closed = 0;
+    //  How often A was pressed in the list of moves since the battle menu was there. The first one
+    //  without PP stays in that list, and a battle did not end in 5 minutes.
+    const size_t MAX_MOVE_PRESSES = 4;
+    size_t move_presses = 0;
     while (true){
         SwapMenuWatcher fainted(COLOR_PURPLE);
         OverworldWatcher overworld(m_console.logger(), COLOR_CYAN);
@@ -1301,6 +1309,13 @@ void Training::win_by_mashing(){
                         continue;
                     }
                     choose_battle(context);
+                    if (screen && NormalBattleMenuDetector(COLOR_RED).detect(screen)){
+                        move_presses = 0;
+                    }else if (screen && MoveSelectDetector(COLOR_RED).detect(screen) && ++move_presses > MAX_MOVE_PRESSES){
+                        tell("the move cannot be chosen, maybe it has no PP left. Trying the next one.", COLOR_ORANGE);
+                        pbf_press_dpad(context, DPAD_DOWN, 160ms, 320ms);
+                        move_presses = 0;
+                    }
                     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
                     context.wait_for_all_requests();
                 }
@@ -1630,6 +1645,7 @@ void Training::heal(){
     if (m_heal_at_story){
         round(nullptr, true);
     }
+    bool looked = true;     //  After the last flight.
     for (size_t tries = 1;; tries++){
         try{
             heal_at_pokecenter(m_env.program_info(), m_console, m_context);
@@ -1637,8 +1653,17 @@ void Training::heal(){
         }catch (OperationFailedException& e){
             tell("that failed. " + e.message(), COLOR_ORANGE);
             press_Bs_to_back_to_overworld(m_env.program_info(), m_console, m_context);
-            if (tries == 1){
-                round(nullptr, m_heal_at_story);
+            looked = tries % 2 == 0;
+            if (!looked){
+                //  Once more at the same desk.
+                m_look_after_flight = false;
+                try{
+                    round(nullptr, m_heal_at_story);
+                }catch (...){
+                    m_look_after_flight = true;
+                    throw;
+                }
+                m_look_after_flight = true;
             }else if (tries > 2 || !train_at_next_pokecenter()){
                 throw;
             }
@@ -1647,7 +1672,7 @@ void Training::heal(){
     //  Back from the desk.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
     m_context.wait_for_all_requests();
-    if (m_heal_at_story){
+    if (m_heal_at_story || !looked){
         round(nullptr);
     }
     m_hp.clear();

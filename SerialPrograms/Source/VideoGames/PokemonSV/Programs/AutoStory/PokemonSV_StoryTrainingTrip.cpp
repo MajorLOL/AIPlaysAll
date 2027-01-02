@@ -34,8 +34,8 @@ namespace PokemonSV{
 
 namespace{
 
-//  A ride takes 5 to 15 minutes, and the training some hours more without it.
-const size_t MAX_TRIES_PER_RIDE = 3;
+//  A ride takes 5 to 30 minutes, and the training an hour or more longer without it.
+const size_t MAX_TRIES_PER_RIDE = 2;
 
 StoryTrainingPlace make_place(
     std::string name, size_t checkpoint, int lowest_level,
@@ -58,10 +58,11 @@ TrainingTrip to_medali(size_t checkpoint){
         make_place("Medali (West)", checkpoint, 37, medali_west_pokecenter(), {{{2.36, 12}}, nullptr}, true),
         {
             {porto_marinada_pokecenter(), medali_west_pokecenter(), {
-                move_from_porto_marinada_to_medali,
+                //  With a wild battle about every minute. This one heals after each of them.
                 [](SingleSwitchProgramEnvironment& env, ProControllerContext& context){
                     ride_to_medali_by_map(env.program_info(), env.console, context);
                 },
+                move_from_porto_marinada_to_medali,
             }},
         }
     };
@@ -180,19 +181,14 @@ void TrainingTrips::failed(){
     m_on_the_way = nullptr;
 }
 
-void TrainingTrips::heal(const MapPlace& here){
-    try{
-        heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
-    }catch (UnexpectedBattleException&){
-        throw;
-    }catch (OperationFailedException& e){
-        m_env.log("Healing before the ride failed. " + e.message(), COLOR_ORANGE);
-        press_Bs_to_back_to_overworld(m_env.program_info(), m_env.console, m_context);
-    }
+//  Flies to where the ride starts, and heals there. Without that there is no ride: on a Switch the lead
+//  had no PP left for its first move, and lost a battle on the way.
+void TrainingTrips::heal(const MapPlace& pokecenter, const MapPlace& here){
+    fly_to_pokecenter_and_heal(m_env.program_info(), m_env.console, m_context, pokecenter, {here, 80});
     //  Back from the desk, and then to where the ride starts.
     pbf_move_left_joystick(m_context, {0, -1}, 800ms, 400ms);
     m_context.wait_for_all_requests();
-    fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, here, {here, 80});
+    fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, pokecenter, {pokecenter, 80});
 }
 
 void TrainingTrips::open(const TrainingTrip& trip, const MapPlace& story){
@@ -215,8 +211,7 @@ void TrainingTrips::open(const TrainingTrip& trip, const MapPlace& story){
     MapPlace here = first > 0 ? trip.legs[first].from : story;
     for (size_t c = first; c < trip.legs.size(); c++){
         const TrainingTripLeg& leg = trip.legs[c];
-        fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, leg.from, {here, 80});
-        heal(leg.from);
+        heal(leg.from, here);
 
         m_env.log(
             "Ride " + std::to_string(c + 1) + " of " + std::to_string(trip.legs.size()) + " to " + trip.place.name +

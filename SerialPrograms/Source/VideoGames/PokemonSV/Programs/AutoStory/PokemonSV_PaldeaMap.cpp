@@ -242,8 +242,14 @@ std::optional<MapPlace> locate_after_flight(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
     const PaldeaGuess& guess
 ){
+    //  The camera behind the player. The map does not move the camera.
     pbf_press_button(context, BUTTON_L, 400ms, 600ms);
-    return locate_player(info, stream, context, guess);
+    const std::optional<MapPlace> place = locate_player(info, stream, context, guess);
+    //  A short push ahead turns the player to where the camera looks.
+    pbf_wait(context, 500ms);
+    pbf_move_left_joystick(context, {0, +1}, 80ms, 400ms);
+    context.wait_for_all_requests();
+    return place;
 }
 
 
@@ -378,6 +384,29 @@ void fly_to_pokecenter_with_retries(
         press_Bs_to_back_to_overworld(info, stream, context);
         //  It can be somewhere else now, but not far.
         from = {from.place ? from.place : pokecenter, 700, from.anywhere};
+    }
+}
+
+void fly_to_pokecenter_and_heal(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, PaldeaGuess from
+){
+    const size_t MAX_TRIES = 2;
+    for (size_t tries = 1;; tries++){
+        fly_to_pokecenter_with_retries(info, stream, context, pokecenter, from, false);
+        try{
+            heal_at_pokecenter(info, stream, context);
+            return;
+        }catch (UnexpectedBattleException&){
+            throw;
+        }catch (OperationFailedException& e){
+            if (tries >= MAX_TRIES){
+                throw;
+            }
+            stream.log("Healing failed. Flying there again. " + e.message(), COLOR_ORANGE);
+        }
+        press_Bs_to_back_to_overworld(info, stream, context);
+        from = {pokecenter, 700};
     }
 }
 
