@@ -7,7 +7,7 @@ the frame the program meant. It makes it possible to try the programs of FireRed
 of Ruby, Sapphire and Emerald, and AI Plays, without a console, a capture card or a board.
 
 **Experimental.** The code comes from dayfine's fork of Pokémon Automation (MIT, see below), where
-it ran the FRLG AutoStory on mGBA. In AIPlaysAll a separate mGBA with `bridge.lua` is only checked by
+it ran the FRLG Auto Story on mGBA. In AIPlaysAll a separate mGBA with `bridge.lua` is only checked by
 the unit tests (a made-up bridge, no mGBA). The built-in mGBA is tested further: see below.
 
 ## The easy way: mGBA built into AIPlaysAll
@@ -16,11 +16,12 @@ AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
 Color and the Game Boy Advance (libmgba 0.11, see [CREDITS.md](../CREDITS.md)). Nothing else to
 install, no script to load:
 
-1. Under **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba`,
-   `.gbc` or `.gb` file of your own; AIPlaysAll does not include or download one). Pick it again to
-   choose another game.
-2. As the controller, **TCP: mGBA Link** with its default address (`127.0.0.1:47801`): the
-   built-in mGBA answers there for this program.
+1. Under **Games**, open the game, choose the program and press **Everything on one page**. Under
+   **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba`, `.gbc` or
+   `.gb` file of your own; AIPlaysAll does not include or download one). Pick it again to choose
+   another game.
+2. On the same page, as the controller, **TCP: mGBA Link** with its default address
+   (`127.0.0.1:47801`): the built-in mGBA answers there for this program.
 3. For FireRed and LeafGreen, and for Ruby, Sapphire and Emerald: the game's own Game Settings,
    **Device: GBA Emulator (mGBA, experimental)**.
 
@@ -41,12 +42,12 @@ same file mGBA uses, so you can go on in either. The built-in mGBA speaks the sa
 `bridge.lua` (below) on `127.0.0.1:47811` (or the next free port), so another program could use it
 too. A Game Boy picture (160x144) is shown 7.5 times as large, over the whole height; a game for the
 Super Game Boy has its colors, without the border. Experimental: tested with tiny games written for
-the tests, one for each of the three consoles, and with FireRed itself (the AutoStory, below), not yet
+the tests, one for each of the three consoles, and with FireRed itself (the Auto Story, below), not yet
 with Red.
 
-### The AutoStory on its own, to find what goes wrong
+### The Auto Story on its own, to find what goes wrong
 
-`AIPlaysAll --play-story <folder>` plays the AutoStory of FireRed or LeafGreen in the built-in mGBA
+`AIPlaysAll --play-story <folder>` plays the Auto Story of FireRed or LeafGreen in the built-in mGBA
 with nobody there: no window, no console. The program sees only the picture and presses only
 buttons, as on a Switch, but the time in which it only waits is skipped, so the hours of the game pass
 faster. It stops at the first place where the program cannot go on, and keeps what is needed to
@@ -62,9 +63,9 @@ repair it. One file goes in the folder, `run.json`:
 
 | Name | What |
 |---|---|
-| `game` | Your own game file (needed). English FireRed is what the AutoStory was made on. |
+| `game` | Your own game file (needed). English FireRed is what the Auto Story was made on. |
 | `start` | `"new"` for a new game, `"last"` (when left out) to go on from the newest checkpoint, or a checkpoint by its name or number |
-| `options` | Options of the AutoStory, by their names in the settings file. A wrong name is refused, with the list of the right ones. FireRed or LeafGreen comes from the game file |
+| `options` | Options of the Auto Story, by their names in the settings file. A wrong name is refused, with the list of the right ones. FireRed or LeafGreen comes from the game file |
 | `stop_after_minutes`, `stop_after_game_hours` | A limit, in real minutes or in hours of the game |
 | `stop_without_save_hours` | So many hours of the game without a save count as stuck (8 when left out, 0 for never) |
 | `real_time` | `true` plays as slowly as a console |
@@ -100,8 +101,9 @@ The rest of this page is about the separate mGBA with `bridge.lua`, which stays 
 2. Tools > Scripting, then File > Load script, and pick `bridge.lua` from this folder (in the
    release: the folder `mGBA` next to `AIPlaysAll.exe`). The scripting window prints
    `[mgba-link] MgbaLink v1 ... listening on 127.0.0.1:47801` (or the next free port).
-3. In AIPlaysAll, choose **mGBA Link** as the video input and **TCP: mGBA Link** as the controller,
-   both with the address the script printed (`127.0.0.1:47801` by default).
+3. In AIPlaysAll, on **Everything on one page** of the program, choose **mGBA Link** as the video
+   input and **TCP: mGBA Link** as the controller, both with the address the script printed
+   (`127.0.0.1:47801` by default).
 4. For the programs of FireRed and LeafGreen, and of Ruby, Sapphire and Emerald: the game's own Game
    Settings, **Device: GBA Emulator (mGBA, experimental)**. The programs then skip the Switch's HOME
    menu and black border check.
@@ -175,7 +177,7 @@ Experimental: tried with a game and AIs made for the test, not with a real FireR
 ## Not yet
 
 - The FRLG programs that restart the game through the HOME menu (the RNG programs' hard reset) do not
-  work on mGBA: HOME does nothing there. They say so and stop at the start. The AutoStory restarts with the game's own soft reset, which
+  work on mGBA: HOME does nothing there. They say so and stop at the start. The Auto Story restarts with the game's own soft reset, which
   works. No program of Ruby, Sapphire and Emerald restarts through HOME.
 - The built-in mGBA gives no sound. The hunts of FireRed and LeafGreen know a shiny there by its
   colors (experimental). Those of Ruby, Sapphire and Emerald that listen for the shiny sound say so and

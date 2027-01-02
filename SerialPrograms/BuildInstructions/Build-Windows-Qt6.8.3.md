@@ -57,29 +57,25 @@ SDL support is disabled by default. Enable it with `-DPA_SDL=ON` when configurin
 ## Setup:
 
 1. Clone this repo.
-2. Clone the [Packages Repo](https://github.com/PokemonAutomation/Packages).
-3. In the `Packages` repo, copy the `SerialPrograms/Resources` folder into the root of the `Arduino-Source` repo.
-
-![](Images/Directory.png)
-
-4. Open Qt Creator.
-5. Click on `File` -> `Open File or Project`.
-6. Navigate to `SerialPrograms` and select `CMakeLists.txt`.
-7. It will then ask you to configure the project. Ensure `Desktop Qt 6.8.3 MSVC2022 64bit` and `Release with Debug Information` are selected.
+2. The resources come by themselves: CMake clones the [Packages Repo](https://github.com/PokemonAutomation/Packages) into the folder `Packages` of this repo when it configures and that folder is not there yet.
+3. Open Qt Creator.
+4. Click on `File` -> `Open File or Project`.
+5. Navigate to `SerialPrograms` and select `CMakeLists.txt`.
+6. It will then ask you to configure the project. Ensure `Desktop Qt 6.8.3 MSVC2022 64bit` and `Release with Debug Information` are selected.
    - Ensure the build directory for `Desktop_Qt_6_8_3_MSVC2022_64bit-RelWithDebInfo` is located in the root of the `Arduino-Source` repo, and not buried in subfolders (e.g. `build` or `SerialPrograms`).
    - Click `Configure Project`.
 
 ![](Images/Windows-configure-project-qt-creator-13.png)
 
-8. At the bottom left corner, click on the little monitor and select `Release with Debug Information`.
+7. At the bottom left corner, click on the little monitor and select `Release with Debug Information`.
 
 ![](Images/Windows-Configuration-Qt6.png)
 
-9. Still in the bottom left corner, click the upper green arrow to compile and launch the program.
+8. Still in the bottom left corner, click the upper green arrow to compile and launch the program.
 
 ## Troubleshooting
 
-### Failed to open '../3rdPartyBinaries/opencv_world460d.zip', or file missing
+### Failed to open '../3rdPartyBinaries/opencv_world4120d.zip', or file missing
 
 - Click `Projects` on the left sidebar.
 - In `Build directory`, ensure the build directory for `Desktop_Qt_6_8_3_MSVC2022_64bit-RelWithDebInfo` is located in the root of the `Arduino-Source` repo, and not buried in subfolders (e.g. `build` or `SerialPrograms`).
