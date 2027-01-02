@@ -230,6 +230,8 @@ private:
     //  The five cards: enough of them are known.
     bool card_screen() const;
     void turn();
+    //  Is the number of the wave still the one of m_wave_picture?
+    bool same_wave(const Sight& sight, const Area& area) const;
     void see_wave();
     void see_servants();
     void see_danger();
@@ -285,6 +287,7 @@ private:
     int m_turn = -1;
     cv::Mat m_wave_picture;
     bool m_same_wave = false;           //  whatever its picture is like
+    bool m_wait_said = false;           //  that the command waits for the next wave: once is enough
     int m_danger = -1;                  //  the enemy that is aimed at
     bool m_same_turn = false;           //  the cards of this turn were not played yet
     bool m_from_start = false;          //  a battle that this program did not begin is taken for a new one
