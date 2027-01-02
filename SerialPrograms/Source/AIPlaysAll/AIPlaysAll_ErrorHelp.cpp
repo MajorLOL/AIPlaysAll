@@ -241,6 +241,7 @@ const std::vector<Entry>& entries(){
                 tr_later("Press the small reset button on the board (RST or EN)."),
                 REPLUG_BOARD, START_BOARD,
                 tr_later("Does it happen again? Put the firmware on the board again in the setup."),
+                tr_later("A Pico on a USB-to-serial adapter: solder its pins, and check the wires: GP4 to RXD, GP5 to TXD, GND to GND."),
             },
             "The board does not answer (COM4):\n\nConnecting..."
         },

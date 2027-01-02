@@ -1159,6 +1159,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-help.json`; D `console-refuses-board.json`, `error-card-emulator.json`, `error-card-sound-port.json`, `frlg-rng-dec26.json` and `graphics-card.json` there (their texts are in the help now)
 - M `.github/scripts/check_translations.py` (`tr_later()`), `docs/QUICKSTART.md`, `docs/HARDWARE-TESTS.md`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A Pico on a USB-to-serial adapter: solder its pins. M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_ConsoleGuide.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pico-solder.json`
 
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 

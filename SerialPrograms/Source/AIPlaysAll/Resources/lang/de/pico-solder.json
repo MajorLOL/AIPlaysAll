@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: ein Pico an einem USB-Seriell-Adapter, der nicht antwortet (Fehlerkarte und Anleitung je Konsole), in dieser Sprache.",
+ "A Pico on a USB-to-serial adapter: solder its pins, and check the wires: GP4 to RXD, GP5 to TXD, GND to GND.": "Ein Pico an einem USB-Seriell-Adapter: Löte die Stifte fest und prüfe die Kabel: GP4 an RXD, GP5 an TXD, GND an GND.",
+ "A Pico on a USB-to-serial adapter does not answer, although its firmware is right: solder its pins. Pins that are only pushed through the holes make no good contact. Then check the wires: GP4 to RXD, GP5 to TXD and GND to GND. VCC stays loose.": "Ein Pico an einem USB-Seriell-Adapter antwortet nicht, obwohl die Firmware stimmt: Löte die Stifte fest. Stifte, die nur durch die Löcher gesteckt sind, haben keinen guten Kontakt. Prüfe danach die Kabel: GP4 an RXD, GP5 an TXD und GND an GND. VCC bleibt frei."
+}
