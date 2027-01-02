@@ -31,6 +31,8 @@
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "Pokemon/Navigation/Pokemon_Navigation_Tests.h"
+#include "Pokemon/Pokemon_TradeGuide.h"
+#include "Pokemon/Pokemon_TradePlanner.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen.h"
@@ -154,6 +156,7 @@
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchPi.h"
+#include "AIPlaysAll/AIPlaysAll_TradeCollection.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchRaidVote.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
@@ -279,6 +282,9 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Kernels::add_tests(ret);
     Pokemon::add_tests_Navigation(ret);
     Pokemon::add_tests_AutoStory(ret);
+    Pokemon::TradeGuide::add_tests(ret);
+    Pokemon::TradePlanner::add_tests(ret);
+    AIPlaysAll::TradeCollection::add_tests(ret);
     add_tests_ScreenEvents(ret);
     AIPlaysAll::ClaudePlays::BattleBrain::add_tests_BattleBrain(ret);
     AIPlaysAll::ClaudePlays::add_tests_Challenge(ret);

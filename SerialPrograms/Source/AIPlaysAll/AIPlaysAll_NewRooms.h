@@ -4001,6 +4001,8 @@ private:
 //  Link trade: two Switches with FireRed / LeafGreen next to each other. The
 //  trading is the program "Trade Between Two Switches"; this is its screen.
 //  Which Pokemon, whether they come back, and what happens at this moment.
+//  Its list shows, for every game with a trade, what one of the two saves of the
+//  player can only get from the other.
 class TradeRoom : public GameRoom{
 public:
     TradeRoom(Canvas& canvas, int game)
@@ -4009,6 +4011,7 @@ public:
     {
         m_look = false;
         read_choices();
+        read_lists();
     }
 
     virtual const char* arm() const override{
@@ -4054,8 +4057,23 @@ public:
                 m_mode = id.mid(5);
                 write_choices();
             }
+        }else if (id == "list:open"){
+            read_lists();
+            m_list_open = true;
+            m_list_scroll = 0;
+        }else if (id == "list:close"){
+            m_list_open = false;
+        }else if (id == "list:go"){
+            m_list_open = false;
+            if (const HomeProgram* program = list_program(); program != nullptr && program->name != TRADE_PROGRAM && !running_here()){
+                write_choices();
+                canvas.open_program_page(program->game, program->name, false);
+            }
+        }else if (id.startsWith("list:")){
+            m_list = (size_t)std::max(0, id.mid(5).toInt());
+            m_list_scroll = 0;
         }else if (id.startsWith("slot:")){
-            if (!running_here() && m_mode != "evolve"){
+            if (!running_here() && taps()){
                 const int slot = id.mid(5, 1).toInt();
                 if (slot >= 0 && slot < 6){
                     m_ticked[slot] = !m_ticked[slot];
@@ -4082,6 +4100,8 @@ public:
     virtual void escape_pressed(Canvas& canvas) override{
         if (!m_error_card.isEmpty()){
             activate(canvas, "errcard:close");
+        }else if (m_list_open){
+            activate(canvas, "list:close");
         }else{
             canvas.go_room("together");
         }
@@ -4089,11 +4109,14 @@ public:
     virtual bool wheel(Canvas& canvas, const QPointF& at, int delta) override{
         (void)canvas;
         (void)at;
-        (void)delta;
-        return false;
+        if (!m_list_open || !m_error_card.isEmpty()){
+            return false;
+        }
+        m_list_scroll = std::clamp(m_list_scroll - delta * 0.9, 0.0, m_list_most);
+        return true;
     }
     virtual QString state() const override{
-        return "mode=" + m_mode + ";stage=" + QString::number(m_stage) + ";trades=" + QString::number(m_trades) + ";evolved=" + QString::number(m_evolved.size());
+        return "mode=" + m_mode + (m_list_open ? ";list=" + QString::number(m_list) : QString()) + ";stage=" + QString::number(m_stage) + ";trades=" + QString::number(m_trades) + ";evolved=" + QString::number(m_evolved.size());
     }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
@@ -4101,6 +4124,10 @@ public:
         relayout();
         Kit kit(canvas, painter);
         const double head_end = together_head(kit, true);
+        if (m_list_open && m_error_card.isEmpty()){
+            paint_list(kit);
+            return;
+        }
         if (!running_here()){
             kit.para(T("Put both players before the lady of the DIRECT CORNER, upstairs in a Pokémon Center, with two or more Pokémon each."),
                 head_end + 28, 30, 1290 - head_end - 28, 15.5, kit.s.mut, 21, 2);
@@ -4126,6 +4153,172 @@ protected:
         GameRoom::relayout();
         m_video_rect = Kit::on_canvas(LEFT);
         set_width();
+    }
+
+    //  ---- what can only come by trading
+
+    //  The player taps which ones go.
+    bool taps() const{
+        return m_mode == "back-and-forth" || m_mode == "for-good";
+    }
+    void read_lists(){
+        m_lists.clear();
+        const std::vector<Collection::Save> saves = m_test ? sample_saves() : Collection::saves();
+        for (const Pokemon::TradeGuide::Game& game : Pokemon::TradeGuide::games()){
+            m_lists.emplace_back(TradeCollection::game_list(saves, game));
+        }
+    }
+    //  For the pictures of the tests.
+    static std::vector<Collection::Save> sample_saves(){
+        std::vector<Collection::Save> saves(2);
+        saves[0].id = {"1", "PokemonFRLG", "firered"};
+        for (const char* slug : {"ekans", "oddish", "mankey", "growlithe", "haunter", "kadabra", "scyther", "elekid"}){
+            saves[0].species[slug].boxes = 1;
+        }
+        saves[1].id = {"2", "PokemonFRLG", "leafgreen"};
+        for (const char* slug : {"sandshrew", "vulpix", "bellsprout", "machoke", "pinsir", "magby"}){
+            saves[1].species[slug].boxes = 1;
+        }
+        return saves;
+    }
+    static QString species_name(const std::string& slug){
+        const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(slug);
+        if (names != nullptr){
+            return QString::fromStdString(names->display_name());
+        }
+        QString name = QString::fromStdString(slug);
+        if (!name.isEmpty()){
+            name[0] = name[0].toUpper();
+        }
+        return name;
+    }
+    static QString game_name(const Pokemon::TradeGuide::Game& game){
+        const QString name = QString::fromStdString(game.versions[0].name);
+        return game.two_versions() ? name + " / " + QString::fromStdString(game.versions[1].name) : name;
+    }
+    //  "LeafGreen", or "Switch 2" in a game without versions.
+    static QString side_name(const TradeCollection::GameList& list, int side){
+        const int version = Pokemon::TradeGuide::version_index(*list.game, list.saves[(size_t)side].version);
+        if (!list.game->two_versions() || version < 0 || list.saves[0].version == list.saves[1].version){
+            return side == 0 ? T("Switch 1") : T("Switch 2");
+        }
+        return QString::fromStdString(list.game->versions[(size_t)version].name);
+    }
+    //  The program that trades in the game of the list. nullptr: there is none.
+    const HomeProgram* list_program() const{
+        if (m_list >= m_lists.size() || !m_lists[m_list].game->has_program){
+            return nullptr;
+        }
+        const std::string& game = m_lists[m_list].game->id;
+        for (const HomeProgram& program : m_canvas->request().programs){
+            if (game == "PokemonFRLG" ? program.name == TRADE_PROGRAM : program.id.toStdString() == game + ":TradeHelper"){
+                return &program;
+            }
+        }
+        return nullptr;
+    }
+    static QString how(const TradeCollection::GameList& list, const Pokemon::TradeGuide::Wish& wish){
+        if (!wish.ready()){
+            return wish.first.empty() ? T("Neither game has it yet") : T("First get %1 in %2").arg(species_name(wish.first), side_name(list, wish.first_side));
+        }
+        const QString from = side_name(list, wish.from);
+        if (wish.give == wish.slug){
+            return T("Trade the one of %1, and back").arg(from);
+        }
+        if (!wish.partner.empty()){
+            return T("%1 of %2 evolves when it is traded for %3").arg(species_name(wish.give), from, species_name(wish.partner));
+        }
+        if (!wish.item.empty()){
+            return T("%1 of %2 evolves in a trade when it holds a %3").arg(species_name(wish.give), from, QString::fromStdString(wish.item));
+        }
+        return T("%1 of %2 evolves in a trade").arg(species_name(wish.give), from);
+    }
+
+    void paint_list(Kit& kit){
+        const Skin& s = kit.s;
+        const QRectF r(36, 100, 1260, 768);
+        kit.box(r, 18, s.panel);
+        const double x = r.left() + 26;
+        kit.text(T("What you can still get by trading"), x, r.top() + 34, 22, 600, s.tx, Qt::AlignLeft, r.width() - 130);
+        kit.button("list:close", QString(), QRectF(r.right() - 22 - 46, r.top() + 12, 46, 46), Press::PLAIN, "close");
+        if (m_lists.empty()){
+            return;
+        }
+        m_list = std::min(m_list, m_lists.size() - 1);
+        const TradeCollection::GameList& list = m_lists[m_list];
+        double tab = x;
+        for (size_t c = 0; c < m_lists.size(); c++){
+            const QString name = game_name(*m_lists[c].game);
+            const double w = text_width(ui_font(16, 600), name) + 28;
+            const QRectF place(tab, r.top() + 68, w, 40);
+            const QString id = "list:" + QString::number(c);
+            const bool over = kit.hit(id, place);
+            if (c == m_list || over){
+                kit.box(place, 11, c == m_list ? s.ctl : with_alpha(s.ctl, 0.45));
+            }
+            kit.text(name, place.center().x(), place.center().y(), 16, 600, c == m_list ? s.tx : s.mut, Qt::AlignHCenter);
+            kit.focus(id, place, 11);
+            tab += w + 6;
+        }
+        QString about;
+        if (!list.known()){
+            about = T("The collection knows nothing of these games yet, so this is everything that needs a trade.");
+        }else if (list.installations[0].empty() || list.installations[1].empty()){
+            about = T("The collection knows only %1. For the other one, this is everything that needs a trade.").arg(side_name(list, list.installations[0].empty() ? 1 : 0));
+        }else{
+            about = T("From your collection. Everything can go there and back: then both games have it, and nobody loses anything.");
+        }
+        kit.text(about, x, r.top() + 132, 16, 500, s.mut, Qt::AlignLeft, r.width() - 52);
+
+        //  One column for each of the two.
+        const QRectF area(r.left() + 12, r.top() + 188, r.width() - 24, r.height() - 188 - 84);
+        const double width = (r.width() - 52 - 24) / 2;
+        constexpr double STEP = 54;
+        int most = 0;
+        for (int side = 0; side < 2; side++){
+            int count = 0;
+            int now = 0;
+            for (const Pokemon::TradeGuide::Wish& wish : list.wishes){
+                count += wish.side == side;
+                now += wish.side == side && wish.ready();
+            }
+            most = std::max(most, count);
+            const double left = x + side * (width + 24);
+            const double w = kit.text(side_name(list, side), left, r.top() + 166, 19, 600, s.tx);
+            kit.text(count == 0 ? T("has everything") : T("%1 to go, %2 can be traded now").arg(count).arg(now), left + w + 12, r.top() + 167, 15.5, 500, s.mut, Qt::AlignLeft, width - w - 20);
+        }
+        m_list_most = std::max(0.0, most * STEP - area.height());
+        m_list_scroll = std::clamp(m_list_scroll, 0.0, m_list_most);
+        kit.p.save();
+        kit.p.setClipRect(area, Qt::IntersectClip);
+        double y[2] = {area.top() - m_list_scroll, area.top() - m_list_scroll};
+        for (const Pokemon::TradeGuide::Wish& wish : list.wishes){
+            double& top = y[wish.side];
+            if (top + STEP > area.top() && top < area.bottom()){
+                const double left = x + wish.side * (width + 24);
+                paint_ball(kit, QPointF(left + 15, top + STEP / 2), 11, wish.ready(), s);
+                kit.text(species_name(wish.slug), left + 40, top + STEP / 2 - 10, 17, 600, wish.ready() ? s.tx : s.mut, Qt::AlignLeft, width - 60);
+                kit.text(how(list, wish), left + 40, top + STEP / 2 + 12, 14.5, 500, s.mut, Qt::AlignLeft, width - 60);
+            }
+            top += STEP;
+        }
+        kit.p.restore();
+        if (m_list_most > 1){
+            const double part = area.height() / (area.height() + m_list_most);
+            kit.box(QRectF(r.right() - 14, area.top() + area.height() * (1 - part) * m_list_scroll / m_list_most, 5, area.height() * part), 2.5, s.dim);
+        }
+
+        //  Who does the trading.
+        const double by = r.bottom() - 68;
+        if (list.game->id == "PokemonFRLG"){
+            const double w = kit.button_at("list:close", T("To the trading"), x, by, 50, Press::BLUE, "swap");
+            kit.para(T("Put them in the parties of the two games. AIPlaysAll trades what this list says, there and back."), x + w + 20, by + 2, r.width() - w - 90, 16, s.mut, 22, 2);
+        }else if (const HomeProgram* program = list_program(); program != nullptr){
+            const double w = kit.button_at("list:go", T("Open the Trade Helper"), x, by, 50, Press::BLUE, "swap", !running_here());
+            kit.para(T("Put them in the boxes of the two games. This program finds them there and trades them, there and back (experimental)."), x + w + 20, by + 2, r.width() - w - 90, 16, s.mut, 22, 2);
+        }else{
+            kit.para(T("AIPlaysAll cannot trade in this game by itself yet: trade these by hand, with this list next to you."), x, by + 2, r.width() - 52, 16, s.mut, 22, 2);
+        }
     }
 
     //  ---- the choices: the settings of the program itself
@@ -4222,8 +4415,11 @@ protected:
         if (runs && !m_ran){
             forget_run();
         }
-        if (!runs && m_ran && m_stage != DONE){
-            m_stage = WAITING;
+        if (!runs && m_ran){
+            read_lists();
+            if (m_stage != DONE){
+                m_stage = WAITING;
+            }
         }
         m_ran = runs;
     }
@@ -4267,6 +4463,9 @@ protected:
             }
             m_stage = DONE;
             m_now[0] = m_now[1] = -1;
+        }else if (text.contains("Neither party has a Pokemon that the other game misses")){
+            m_result = T("Neither party has a Pokémon that the other game misses and can only get by trading. Put other ones in the parties: the list says which.");
+            m_stage = DONE;
         }else if (text.contains("No Pokemon was found that evolves") || text.contains("Nothing was traded")){
             m_result = T("No Pokémon was found that evolves in a trade. One with a nickname is not recognized: tap it and choose \"There and back\".");
             m_stage = DONE;
@@ -4304,8 +4503,8 @@ protected:
         //  The party: six places. (Which Pokemon it is, is known once the program has read it.)
         for (int c = 0; c < 6; c++){
             const QRectF place(r.left() + c * 91, 514, 85, 72);
-            const bool choose = m_mode != "evolve" && !runs;
-            const bool ticked = m_mode != "evolve" && m_ticked[c];
+            const bool choose = taps() && !runs;
+            const bool ticked = taps() && m_ticked[c];
             const bool now = m_now[side] == c;
             const bool evolved = m_evolved.count({side, c}) != 0;
             const QString id = "slot:" + QString::number(c) + (side == 0 ? "a" : "b");
@@ -4385,16 +4584,17 @@ protected:
         const Skin& s = kit.s;
         const QRectF r(36, 606, 760, 262);
         kit.box(r, 18, s.panel);
-        kit.text(T("What do you want?"), r.left() + 26, r.top() + 30, 20, 600, s.tx);
+        kit.text(T("What do you want?"), r.left() + 26, r.top() + 26, 20, 600, s.tx);
         const bool runs = running_here();
         const std::vector<std::array<QString, 3>> wishes{
+            {QString("pokedex"), T("Fill both Pokédexes"), T("Finds what the other game can only get by trading. Everything comes back.")},
             {QString("evolve"), T("Let them evolve, then give them back"), T("Finds the ones that only evolve by trading.")},
             {QString("back-and-forth"), T("There and back"), T("Trades the Pokémon you tap, and back again.")},
             {QString("for-good"), T("For good"), T("What you tap stays on the other Switch.")},
         };
-        double y = r.top() + 54;
+        double y = r.top() + 46;
         for (const auto& [mode, name, more] : wishes){
-            const QRectF row(r.left() + 14, y, r.width() - 28, 62);
+            const QRectF row(r.left() + 14, y, r.width() - 28, 50);
             const bool on = m_mode == mode;
             const QString id = "mode:" + mode;
             const bool over = !runs && kit.hit(id, row);
@@ -4405,10 +4605,49 @@ protected:
             kit.p.setBrush(Qt::NoBrush);
             kit.p.setPen(QPen(on ? NEW_BLUE : s.dim, on ? 7 : 2));
             kit.p.drawEllipse(dot, on ? 8.5 : 11, on ? 8.5 : 11);
-            kit.text(name, row.left() + 54, row.center().y() - 11, 18, 600, runs && !on ? s.dim : s.tx, Qt::AlignLeft, row.width() - 70);
-            kit.text(more, row.left() + 54, row.center().y() + 13, 15.5, 500, s.mut, Qt::AlignLeft, row.width() - 70);
+            kit.text(name, row.left() + 54, row.center().y() - 10, 17, 600, runs && !on ? s.dim : s.tx, Qt::AlignLeft, row.width() - 70);
+            kit.text(more, row.left() + 54, row.center().y() + 12, 14.5, 500, s.mut, Qt::AlignLeft, row.width() - 70);
             kit.focus(id, row, 14);
-            y += 66;
+            y += 53;
+        }
+    }
+
+    //  What could be traded now in this game, and the way to the whole list.
+    void paint_ready(Kit& kit, const QRectF& r){
+        const Skin& s = kit.s;
+        const double x = r.left() + 24;
+        const double button = Kit::button_w(T("The list"), false, 16);
+        kit.button("list:open", T("The list"), QRectF(r.right() - 20 - button, r.top() + 12, button, 38), Press::PLAIN, QString(), true, 16);
+        const TradeCollection::GameList* list = nullptr;
+        for (const TradeCollection::GameList& found : m_lists){
+            if (found.game->id == "PokemonFRLG"){
+                list = &found;
+            }
+        }
+        std::vector<const Pokemon::TradeGuide::Wish*> now;
+        if (list != nullptr){
+            for (const Pokemon::TradeGuide::Wish& wish : list->wishes){
+                if (wish.ready()){
+                    now.emplace_back(&wish);
+                }
+            }
+        }
+        const double room = r.width() - 44 - button - 12;
+        if (now.empty()){
+            kit.text(T("Only by trading"), x, r.top() + 30, 20, 600, s.tx, Qt::AlignLeft, room);
+            kit.para(list != nullptr && list->known()
+                    ? T("Your collection has nothing now that the other game needs. The list says what to catch first.")
+                    : T("What evolves in a trade, what only the other version has, and the other starters. The program reads both parties; the list has all of them."),
+                x, r.top() + 60, r.width() - 48, 16, s.mut, 22, 5);
+            return;
+        }
+        kit.text(now.size() == 1 ? T("1 to trade now") : T("%1 to trade now").arg(now.size()), x, r.top() + 30, 20, 600, s.tx, Qt::AlignLeft, room);
+        double y = r.top() + 72;
+        for (size_t c = 0; c < now.size() && c < 4; c++){
+            const QString name = species_name(now[c]->slug);
+            const double w = kit.text(name, x, y, 16.5, 600, s.tx);
+            kit.text(T("for %1").arg(side_name(*list, now[c]->side)), x + w + 10, y, 15, 500, s.mut, Qt::AlignLeft, r.width() - 58 - w);
+            y += 28;
         }
     }
 
@@ -4422,6 +4661,8 @@ protected:
         if (!m_result.isEmpty()){
             kit.text(T("Nothing was traded"), x, r.top() + 30, 20, 600, NEW_WARN);
             kit.para(m_result, x, r.top() + 48, r.width() - 48, 16, s.tx, 22, 6);
+        }else if (m_mode == "pokedex"){
+            paint_ready(kit, r);
         }else if (m_mode == "evolve"){
             kit.text(T("Only evolves by trading"), x, r.top() + 30, 20, 600, s.tx);
             static const std::vector<std::pair<QString, QString>> PAIRS{
@@ -4482,8 +4723,13 @@ protected:
     }
 
     const bool m_test;
-    QString m_mode = "evolve";
+    QString m_mode = "pokedex";
     bool m_ticked[6] = {};
+    std::vector<TradeCollection::GameList> m_lists;
+    bool m_list_open = false;
+    size_t m_list = 0;
+    double m_list_scroll = 0;
+    double m_list_most = 0;
     bool m_board_chosen[2] = {};
     bool m_picture_chosen[2] = {};
     QImage m_other;

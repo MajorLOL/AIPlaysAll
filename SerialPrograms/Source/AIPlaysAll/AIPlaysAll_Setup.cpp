@@ -108,6 +108,7 @@
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
+#include "Pokemon/Resources/Pokemon_PokemonNames.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_ButtonWatch.h"
@@ -157,6 +158,7 @@
 #include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_TradeCollection.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Update.h"
@@ -21305,6 +21307,21 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.go_room("trade");
     canvas.wait(1.5);
     shot(canvas, "-10-trade");
+    checker.check(canvas.has_hit("list:open"), "the trade page leads to the list of what only comes by trading");
+    canvas.click("list:open");
+    canvas.wait(0.6);
+    shot(canvas, "-10-trade-list");
+    for (int c = 0; c < 6; c++){
+        checker.check(canvas.has_hit("list:" + QString::number(c)), "the list has game " + QString::number(c));
+    }
+    if (full){
+        canvas.click("list:4");
+        canvas.wait(0.6);
+        shot(canvas, "-10-trade-list-sv");
+    }
+    canvas.click("list:close");
+    canvas.wait(0.6);
+    checker.check(canvas.has_hit("mode:pokedex") && !canvas.has_hit("list:0"), "the list closes again");
     canvas.go_room("devices");
     canvas.wait(1.0);
     shot(canvas, "-11-devices");

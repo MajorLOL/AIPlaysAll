@@ -64,6 +64,7 @@
 #include "Programs/ShinyHunting/PokemonSV_ShinyHunt-MassOutbreak.h"
 #include "Programs/TeraRaids/PokemonSV_AutoHostMultiGame.h"
 #include "Programs/TeraRaids/PokemonSV_TeraHostRoll.h"
+#include "Programs/Trading/PokemonSV_TradeHelper.h"
 #include "PokemonSV_Tests.h"
 
 namespace PokemonAutomation{
@@ -75,6 +76,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxInfoDetector(database);
     add_tests_BoxEggDetector(database);
     add_tests_BoxInfoReader(database);
+    add_tests_TradeHelper(database);
     add_tests_BoxSortPlan(database);
     add_tests_CandyRoutines(database);
     add_tests_RememberMove(database);

@@ -2312,3 +2312,16 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## The trade helper (2 January 2027)
+
+- A `SerialPrograms/Source/Pokemon/Pokemon_TradeGuide.cpp`, `Pokemon_TradeGuide.h`, `Pokemon_TradePlanner.cpp`, `Pokemon_TradePlanner.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TradeCollection.cpp`, `AIPlaysAll_TradeCollection.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_TradeHelperProgram.cpp`, `NintendoSwitch_TradeHelperProgram.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeHelper.cpp`, `PokemonSV_TradeHelper.h`, M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`, `PokemonSV_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeHelper.cpp`, `PokemonLZA_TradeHelper.h`, M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/trade-helper.json`, M `frlg-trade-two-switches.json` there
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`

@@ -6,6 +6,7 @@
 
 #include <map>
 #include "Common/Cpp/TestRunners/UnitTest.h"
+#include "Pokemon/Pokemon_TradePlanner.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
 #include "PokemonFRLG_TradePlan.h"
 
@@ -36,25 +37,29 @@ TradeEvolution trade_evolution(const std::string& slug){
 
 namespace{
 
-//  How well a Pokemon can go along with one that evolves. A game refuses one
-//  that is not from Kanto while the other one has no National Dex. A name
-//  that is not a species' is a nickname, or an Egg, which is refused too.
-//  (Mew needs an event of its own.)
-int fit_to_go_along(const Member& member){
-    if (trade_evolution(member.slug) != TradeEvolution::NONE){
-        return 1;
-    }
-    if (member.slug.empty()){
-        return 3;
-    }
+//  The first 151. (Mew goes only with an event of its own.)
+bool is_from_kanto(const std::string& slug){
     const size_t KANTO_WITHOUT_MEW = 150;
     const std::vector<std::string>& slugs = Pokemon::NATIONAL_DEX_SLUGS();
     for (size_t c = 0; c < KANTO_WITHOUT_MEW && c < slugs.size(); c++){
-        if (slugs[c] == member.slug){
-            return 4;
+        if (slugs[c] == slug){
+            return true;
         }
     }
-    return 2;
+    return false;
+}
+
+//  How well a Pokemon can go along with one that evolves. A game refuses one
+//  that is not from Kanto while the other one has no National Dex. A name
+//  that is not a species' is a nickname, or an Egg, which is refused too.
+int fit_to_go_along(const std::string& slug){
+    if (trade_evolution(slug) != TradeEvolution::NONE){
+        return 1;
+    }
+    if (slug.empty()){
+        return 3;
+    }
+    return is_from_kanto(slug) ? 4 : 2;
 }
 
 }
@@ -85,7 +90,7 @@ std::vector<Pair> plan_evolutions(const Party& party0, const Party& party1, bool
             }
             //  Who goes along with the other side's: the last one of those
             //  that do it best.
-            const int fit = fit_to_go_along(member);
+            const int fit = fit_to_go_along(member.slug);
             if (fit >= score){
                 score = fit;
                 companion[side] = slot;
@@ -106,6 +111,58 @@ std::vector<Pair> plan_evolutions(const Party& party0, const Party& party1, bool
         plan.push_back(pair);
     }
     return plan;
+}
+
+PokedexPlan plan_pokedex(
+    const Party& party0, const Party& party1,
+    const std::array<Pokemon::TradeGuide::Save, 2>& saves,
+    bool with_items, bool national_dex
+){
+    namespace TradePlanner = Pokemon::TradePlanner;
+    PokedexPlan ret;
+    const Pokemon::TradeGuide::Game* game = Pokemon::TradeGuide::find_game("PokemonFRLG");
+    if (game == nullptr){
+        return ret;
+    }
+
+    std::array<TradePlanner::Offers, 2> offers;
+    const Party* parties[2] = {&party0, &party1};
+    for (size_t side = 0; side < 2; side++){
+        for (const Member& member : *parties[side]){
+            offers[side].emplace_back(TradePlanner::Offer{member.there, member.slug});
+        }
+    }
+    TradePlanner::Rules rules;
+    rules.with_items = with_items;
+    rules.goes_along = fit_to_go_along;
+    if (!national_dex){
+        rules.allowed = is_from_kanto;
+    }
+
+    auto place = [](int side, int slot){
+        return "Console " + std::to_string(side) + ", slot " + std::to_string(slot + 1);
+    };
+    const TradePlanner::Plan plan = TradePlanner::plan(*game, offers, saves, rules);
+    for (const TradePlanner::Exchange& exchange : plan.exchanges){
+        Pair pair;
+        for (size_t side = 0; side < 2; side++){
+            const std::string& slug = offers[side][(size_t)exchange.slot[side]].slug;
+            pair.slot[side] = exchange.slot[side];
+            pair.evolves[side] = exchange.why[side] == Pokemon::TradeGuide::Why::EVOLUTION &&
+                trade_evolution(slug) != TradeEvolution::NONE;
+            if (exchange.why[side] != Pokemon::TradeGuide::Why::NO_TRADE){
+                ret.lines.emplace_back(
+                    place((int)side, exchange.slot[side]) + " goes: " + slug + ", " +
+                    TradePlanner::reason(*game, slug, exchange.why[side]) + "."
+                );
+            }
+        }
+        ret.pairs.emplace_back(pair);
+    }
+    for (const TradePlanner::Plan::Stays& stays : plan.stays){
+        ret.lines.emplace_back(place(stays.side, stays.slot) + " stays: " + stays.why + ".");
+    }
+    return ret;
 }
 
 std::vector<Pair> plan_slots(
@@ -286,6 +343,26 @@ public:
         );
         if (plan != std::vector<Pair>{pair(0, 0, false, false)} || left_out != std::vector<int>{2, 5}){
             return "The ticked slots were planned wrong.";
+        }
+
+        //  For the Pokedex: the other version's, and what evolves. Murkrow
+        //  waits for the National Dex, and so does the one that goes along.
+        const Party fire = party({"ekans", "haunter", "murkrow", "pidgey"});
+        const Party leaf = party({"togepi", "vulpix", "rattata", "?"});
+        PokedexPlan pokedex = plan_pokedex(fire, leaf, {}, false, false);
+        if (pokedex.pairs != std::vector<Pair>{pair(0, 1, false, false), pair(1, 2, true, false)} || pokedex.lines.size() != 4){
+            return "Without the National Dex the Pokedex was planned wrong.";
+        }
+        pokedex = plan_pokedex(fire, leaf, {}, false, true);
+        if (pokedex.pairs.size() != 3 || pokedex.pairs[2] != pair(2, 2, false, false)){
+            return "With the National Dex the Pokedex was planned wrong.";
+        }
+        pokedex = plan_pokedex(fire, leaf, {
+            Pokemon::TradeGuide::Save{"firered", {"vulpix", "gengar"}, {}},
+            Pokemon::TradeGuide::Save{"leafgreen", {"ekans", "gengar"}, {}}
+        }, false, false);
+        if (!pokedex.pairs.empty()){
+            return "What both have already was planned.";
         }
         return true;
     }

@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "Pokemon/Pokemon_TradeGuide.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -70,6 +71,19 @@ std::vector<Pair> plan_slots(
 );
 
 int members(const Party& party);
+
+//  What fills the Pokedex of both: those that evolve in a trade and those that
+//  the other save cannot get without one, as far as it misses them
+//  (Pokemon_TradePlanner.h). "lines": what goes and why, for the log.
+struct PokedexPlan{
+    std::vector<Pair> pairs;
+    std::vector<std::string> lines;
+};
+PokedexPlan plan_pokedex(
+    const Party& party0, const Party& party1,
+    const std::array<Pokemon::TradeGuide::Save, 2>& saves,
+    bool with_items, bool national_dex
+);
 
 
 //  ---- The cursor of the trade screen ---------------------------------------
