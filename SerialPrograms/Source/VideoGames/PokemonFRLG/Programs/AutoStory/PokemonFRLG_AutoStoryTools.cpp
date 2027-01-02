@@ -318,7 +318,10 @@ void take_warp_push(
 
 //  The last step landed on a warp tile (ladder, hole, warp pad, cave), or
 //  a spinner carries the player onto one.
-void wait_warp_step(StoryRuntime& rt, bool dark, MapPreview preview, const char* leg_name){
+//  "text": set when no warp came because a text box held the player up (a
+//  Pokemon that poison wore out, a sign): it is closed, and the player still
+//  stands in front of the warp.
+void wait_warp_step(StoryRuntime& rt, bool dark, MapPreview preview, const char* leg_name, bool* text = nullptr){
     BlackScreenOverWatcher warp_finished(COLOR_RED);
     int ret = wait_until(rt.console, rt.context, 10000ms, { warp_finished });
     if (ret < 0 && !dark){
@@ -327,6 +330,12 @@ void wait_warp_step(StoryRuntime& rt, bool dark, MapPreview preview, const char*
         //  black was gone (a short fade, a gate). Then the new map is up.
         VideoSnapshot frame = rt.console.video().snapshot();
         BlackScreenDetector black(COLOR_RED);
+        WhiteDialogDetector text_box(COLOR_RED);
+        if (text != nullptr && frame && text_box.detect(frame) && story_close_text_on_the_way(rt)){
+            rt.console.log(std::string("It was a text box, not the warp: ") + leg_name, COLOR_ORANGE);
+            *text = true;
+            return;
+        }
         if (frame && !black.detect(frame)){
             rt.console.log(std::string("The fade was over before it was watched: ") + leg_name, COLOR_ORANGE);
             ret = 0;
@@ -489,6 +498,7 @@ struct RunAttempt{
     bool lost_early = false;    //  ... so early that no step can have been made then.
     bool on_turn = false;       //  ... on the turn in place before the step.
     bool gap = false;       //  The video missed a part of the run (video_gap()).
+    bool black = false;     //  The video lost the map, and then went black.
     RunEvent event = RunEvent::NONE;
     std::string video;      //  What the video tracker saw.
     //  The screen before the run (with the video check), to measure later
@@ -509,11 +519,13 @@ size_t letters_in(const std::string& text){
 //  trainer may see the player.
 //  "on_stairs": how many of the moves are walking steps on rock stairs,
 //  23 frames each (see AutoStorySlowSteps).
+//  "at_a_door": the last move ends in front of a door. When the video lost the
+//  map on the way, a text box is waited for, or the black of the door.
 RunAttempt attempt_moves(
     StoryRuntime& rt, DpadPosition direction, int moves,
     double frames, int tiles_per_move, bool surf, bool dark, bool track,
     bool battles = false, Milliseconds trainer_watch = Milliseconds(0),
-    bool run = false, int on_stairs = 0
+    bool run = false, int on_stairs = 0, bool at_a_door = false
 ){
     //  Running: B held with the d-pad, 8-frame steps. Single moves walk
     //  (their presses are timed for walking).
@@ -741,9 +753,27 @@ RunAttempt attempt_moves(
         //  which was up into the house beside the player, and there it
         //  talked to someone for the nurse and saved the game: no way on
         //  from that save.)
-        VideoSnapshot screen = rt.console.video().snapshot();
-        if (screen && dialog_detector.detect(screen) && letters_in(story_read_page(rt)) >= 4){
-            result.event = RunEvent::DIALOG;
+        bool box = false;
+        if (at_a_door && t.lost()){
+            //  On the last tile the input is over before the box is there.
+            BlackScreenWatcher black(COLOR_RED);
+            WhiteDialogWatcher words(COLOR_RED);
+            const int ret_box = wait_until(rt.console, rt.context, 600ms, { words, black });
+            box = ret_box == 0;
+            result.black = ret_box == 1;
+        }else{
+            VideoSnapshot screen = rt.console.video().snapshot();
+            box = screen && dialog_detector.detect(screen);
+        }
+        for (int looks = 0; box && looks < 3; looks++){
+            if (looks > 0){
+                //  The first letters are still to come.
+                rt.context.wait_for(150ms);
+            }
+            if (letters_in(story_read_page(rt)) >= 4){
+                result.event = RunEvent::DIALOG;
+                break;
+            }
         }
     }
     result.video = t.summary();
@@ -995,6 +1025,20 @@ void tell_fight(
         fight.balls = memory.legendary_balls > 0 ? (size_t)memory.legendary_balls : 0;
     }
     AIPlaysAll::Commentary::fight_over(fight);
+}
+
+//  The whole party fainted: the player is back at the last Pokemon Center,
+//  healed.
+void back_at_the_nurse(StoryRuntime& rt){
+    rt.lead_fainted = false;
+    rt.memory.pp_restored();
+    rt.memory.team_down.clear();
+    for (double& hp : rt.memory.team_hp){
+        hp = -1;
+    }
+    story_flee_over(rt);
+    rt.facing = DPAD_UP;
+    rt.whited_out = true;
 }
 
 //  Worn out on the way (low on HP, the lead fainted, or no move that
@@ -1272,16 +1316,7 @@ StoryBattleResult story_battle(
         rt.lead_fainted = true;
         break;
     case StoryBattleResult::LOST:
-        //  The player is back at the last Pokemon Center, healed.
-        rt.lead_fainted = false;
-        rt.memory.pp_restored();
-        rt.memory.team_down.clear();
-        for (double& hp : rt.memory.team_hp){
-            hp = -1;
-        }
-        story_flee_over(rt);
-        rt.facing = DPAD_UP;
-        rt.whited_out = true;
+        back_at_the_nurse(rt);
         if (rt.battle.catch_legendary){
             //  The team fainted against the legendary Pokemon: one more try
             //  at it (the save is in front of it), not an error of the
@@ -2239,7 +2274,8 @@ bool walk_run(
             : AutoStorySlowSteps::slow_steps(run.slow, std::max(0, (int)first + ((int)count - remaining)), moves);
         RunAttempt a = attempt_moves(
             rt, run.direction, moves, frames, tiles_per_move, surf, leg.dark, track, encounters,
-            trainer ? rt.trainer_check : Milliseconds(0), running, on_stairs
+            trainer ? rt.trainer_check : Milliseconds(0), running, on_stairs,
+            warp_at_end && moves == remaining
         );
         if (track){
             rt.console.log(
@@ -2360,14 +2396,17 @@ bool walk_run(
             }
             return false;
         }
-        if (warp_at_end && remaining == 0 && a.lost && a.gap && a.event == RunEvent::NONE &&
-            look_at_place() != Looked::UNCLEAR
-        ){
-            //  The video missed the run, and the map of before is still there:
-            //  no warp yet.
+        //  Lost without a battle, a text or the black of the warp.
+        const bool lost_at_door = warp_at_end && remaining == 0 && a.lost && !a.black && a.event == RunEvent::NONE;
+        if (lost_at_door && (a.gap || !encounters) && look_at_place() != Looked::UNCLEAR){
+            //  The video missed the run, or the picture changed on the way (a
+            //  poisoned Pokemon), and the map of before is still there: no
+            //  warp yet. (Until 2 January 2027 only after a part without a
+            //  picture. All 15 warps "started" at the end of a run in the
+            //  logs of five stories were none, and took 10 seconds each.)
             continue;
         }
-        if (warp_at_end && remaining == 0 &&
+        if (warp_at_end && remaining == 0 && a.event != RunEvent::DIALOG &&
             (a.event == RunEvent::BATTLE_START || a.lost)
         ){
             if (encounters){
@@ -2379,6 +2418,9 @@ bool walk_run(
                     rt.console.log("A battle on the last step before the warp.", COLOR_ORANGE);
                     story_battle(rt, battle_kind, label);
                     return false;
+                }
+                if (lost_at_door && !a.gap && look_at_place() != Looked::UNCLEAR){
+                    continue;
                 }
             }
             rt.console.log("The warp started at the end of the run.");
@@ -2471,6 +2513,13 @@ bool walk_run(
             if (story_close_text_on_the_way(rt)){
                 sign_closed = true;
                 break;
+            }
+            if (scene_at_end && a.lost && !a.measured && remaining == 1){
+                //  The picture changed on the last step onto the trigger: a
+                //  few pixels of it were not seen any more.
+                rt.console.log("On the trigger: the scene starts.");
+                rt.steps += (uint64_t)tiles_per_move;
+                return false;
             }
             //  A trainer saw the player (or a sign or person talks). In
             //  FRLG the player does not turn to the trainer
@@ -3420,10 +3469,11 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             }
             if (onto_warp && warped_early){
                 //  The run already went onto the warp (see walk_run()).
-                wait_warp_step(rt, leg.dark || leg.dest_dark, leg.preview, leg.name);
+                bool text = false;
+                wait_warp_step(rt, leg.dark || leg.dest_dark, leg.preview, leg.name, &text);
                 warped_early = false;
                 warped = true;
-                if (!battle_instead_of_warp(rt, leg.dark || leg.dest_dark, leg.name)){
+                if (!text && !battle_instead_of_warp(rt, leg.dark || leg.dest_dark, leg.name)){
                     break;
                 }
                 //  It was a battle after all: the step onto the warp again.
@@ -3551,12 +3601,13 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
         break;
     case LegEnd::WARP_PUSH:
         if (warped_early){
-            wait_warp_step(rt, leg.dark || leg.dest_dark, leg.preview, leg.name);
+            bool text = false;
+            wait_warp_step(rt, leg.dark || leg.dest_dark, leg.preview, leg.name, &text);
             //  The change of screen at the end of the run was a battle whose
             //  text came late (Victory Road's way out: a Marowak, and the
             //  route went on as if on Route 23). The player still stands
             //  at the warp: push again.
-            if (battle_instead_of_warp(rt, leg.dark || leg.dest_dark, leg.name)){
+            if (text || battle_instead_of_warp(rt, leg.dark || leg.dest_dark, leg.name)){
                 take_warp_push(rt, leg.push, leg.dark || leg.dest_dark, leg.preview, leg.name);
             }
         }else{
@@ -5326,6 +5377,21 @@ bool close_sign_text(StoryRuntime& rt){
     return true;
 }
 
+//  "RED is out of usable POKeMON!" on the way: poison took the last one. Past
+//  the texts, to where the nurse has healed the party, and then as after a
+//  lost battle: the last save.
+[[noreturn]] void poisoned_out(StoryRuntime& rt, const std::string& text){
+    rt.console.log("The party fainted from poison on the way: " + text, COLOR_RED);
+    (void)story_cutscene(rt, 8000ms, 60s, false, "The party fainted from poison");
+    back_at_the_nurse(rt);
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::NO_ERROR_REPORT,
+        "The party fainted (from poison, on the way). Reloading the last save. "
+        "Train the team more (\"Extra levels\") if this keeps happening.",
+        rt.console
+    );
+}
+
 //  "FLAREON fainted...": poison took the last HP of a Pokemon on the way, one
 //  text for each that it did. Closed. False when it is another text.
 bool close_faint_text(StoryRuntime& rt, std::string text){
@@ -5334,8 +5400,7 @@ bool close_faint_text(StoryRuntime& rt, std::string text){
         return false;
     }
     for (int texts = 0; texts < 6; texts++){
-        //  Which one: the species last seen in front, or a member of the
-        //  team by its place in the party. One that is neither counts as the
+        //  Which member of the team it was. One that is none counts as the
         //  lead: that is who fights, and who is poisoned then.
         int member = -1;
         for (size_t i = 0; i < rt.team.size() && member < 0; i++){
@@ -5347,8 +5412,14 @@ bool close_faint_text(StoryRuntime& rt, std::string text){
                 }
             }
         }
-        const bool lead = member <= 0 ||
-            (rt.lead_species != nullptr && story_same_name(name, rt.lead_species->slug));
+        bool lead = member <= 0 || (rt.lead_species != nullptr && story_same_name(name, rt.lead_species->slug));
+        if (rt.battle.lead_species != nullptr){
+            //  A member of the team trains in front, or what it became there.
+            lead = story_same_name(name, rt.battle.lead_species->slug);
+            for (const std::string& slug : rt.battle.share_members){
+                lead = lead || story_same_name(name, slug);
+            }
+        }
         if (member >= 0){
             rt.memory.team_down.insert(member);
         }
@@ -5362,7 +5433,11 @@ bool close_faint_text(StoryRuntime& rt, std::string text){
             break;
         }
         story_wait_for_page(rt, 2500ms, false);
-        if (!story_says_fainted_walking(story_read_dialog(rt), &name)){
+        const std::string next = story_read_dialog(rt);
+        if (story_says_lost(next)){
+            poisoned_out(rt, next);
+        }
+        if (!story_says_fainted_walking(next, &name)){
             break;
         }
     }
@@ -5401,6 +5476,9 @@ bool story_close_text_on_the_way(StoryRuntime& rt, bool* sign){
     }
     if (close_faint_text(rt, text)){
         return true;
+    }
+    if (story_says(text, "usable")){
+        poisoned_out(rt, text);
     }
     if (!wore_off(text)){
         return false;

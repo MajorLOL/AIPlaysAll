@@ -423,6 +423,7 @@ std::vector<std::string> test_places_on_runs(size_t& runs){
         Spot{"Fuchsia City House 1", 3, 2, false},
         Spot{"Fuchsia City Pokemon Center 2F", 7, 4, false},
         Spot{"SS Anne 1F Corridor", 13, 15, false},
+        Spot{"Trainer Tower Lobby", 4, 11, true},
         Spot{"Trainer Tower Lobby", 9, 11, false},
     }){
         stands.map = spot.map;

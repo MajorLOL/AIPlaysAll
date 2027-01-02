@@ -279,7 +279,8 @@ double nurse_fit(const AutoStoryScroll::Screen& screen){
     for (const NurseSpot& spot : NURSE_SPOTS){
         best = std::max(best, find_place(screen, spot.map, spot.x, spot.y, 0).best);
     }
-    return best;
+    //  She heals there as well, but a loss does not end in front of her.
+    return std::max(best, find_place(screen, "Trainer Tower Lobby", 4, 11, 0).best);
 }
 
 Nurse nurse_after_loss(const AutoStoryScroll::Screen& screen, Place* place){
