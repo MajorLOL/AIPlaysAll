@@ -98,8 +98,14 @@ bool StoryPlayer::act(const StoryLook& look){
     case StoryShows::MOVES:
         choose_move(look);
         return true;
+    case StoryShows::TARGETS:
+        choose_target();
+        return true;
     case StoryShows::CATCH_MENU:
         run_away(look);
+        return true;
+    case StoryShows::LESSON:
+        choose_lesson();
         return true;
     case StoryShows::LEARN:
         learn_move(look);
@@ -149,7 +155,26 @@ void StoryPlayer::answer(const StoryLook& look){
 void StoryPlayer::start_turn(const StoryLook& look){
     Battle& battle = m_battle;
     battle.on = true;
-    if (look.opponent_hp){
+    if (look.screen.second){
+        battle.two = true;
+        battle.choice = std::nullopt;
+        battle.presses = 0;
+        battle.targets = 0;
+        if (battle.from_back){
+            m_backend.flick(90, 200ms);
+        }
+        battle.second_menu = m_now;
+        m_backend.tap(BUTTON_A, 500ms);
+        return;
+    }
+    if (battle.two && m_now - battle.second_menu < 2.5 * SECOND){
+        //  The second menu only went back to this one.
+        battle.from_back = !battle.from_back;
+    }else{
+        battle.turns++;
+    }
+    battle.targets = 0;
+    if (look.opponent_hp && !battle.two){
         const double hp = *look.opponent_hp;
         if (battle.slot && battle.hp){
             if (hp > *battle.hp + 0.04){
@@ -178,14 +203,24 @@ void StoryPlayer::choose_move(const StoryLook& look){
     const size_t rows = std::min<size_t>(look.screen.rows, 4);
     if (!battle.choice){
         //  A move that takes a quarter wins the battle. Otherwise the next one is
-        //  tried: a double kick first (nothing beats the first gym better), and
-        //  then the ones that attack in the starter's list.
+        //  tried: a double kick first where the opponents are rocks, the partner's
+        //  electric move elsewhere, and then the ones that attack in the starter's
+        //  list.
         std::vector<size_t> order;
-        if (look.screen.fighting){
-            order.emplace_back(*look.screen.fighting);
+        const std::optional<size_t>& fighting = look.screen.fighting;
+        const std::optional<size_t>& electric = look.screen.electric;
+        if (fighting && (m_fighting_first || !electric)){
+            order.emplace_back(*fighting);
+        }
+        if (electric && !m_fighting_first){
+            order.emplace_back(*electric);
         }
         if (battle.best){
             order.emplace_back(*battle.best);
+        }
+        if (fighting && electric && *electric < 4 && battle.took[*electric] && *battle.took[*electric] < 0.03){
+            //  Ground: nothing electric does anything to it.
+            order.emplace_back(*fighting);
         }
         for (size_t slot : {0, 3, 2, 1}){
             order.emplace_back(slot);
@@ -208,6 +243,9 @@ void StoryPlayer::choose_move(const StoryLook& look){
         }
         if (!strongest){
             strongest = order.empty() ? 0 : order.front();
+        }
+        if (battle.two){
+            strongest = move_for_two(look, order);
         }
         battle.choice = strongest;
         battle.presses = 0;
@@ -233,9 +271,60 @@ void StoryPlayer::choose_move(const StoryLook& look){
     battle.hp = look.opponent_hp ? look.opponent_hp : battle.hp;
 }
 
+size_t StoryPlayer::move_for_two(const StoryLook& look, const std::vector<size_t>& order) const{
+    const std::optional<size_t>& electric = look.screen.electric;
+    if (order.empty()){
+        return 0;
+    }
+    if (electric && std::find(order.begin(), order.end(), *electric) != order.end()){
+        return *electric;
+    }
+    //  What a move does is not known: every third turn another one.
+    return order[(m_battle.turns / 3) % order.size()];
+}
+
+void StoryPlayer::choose_target(){
+    Battle& battle = m_battle;
+    battle.on = true;
+    battle.two = true;
+    battle.targets++;
+    if (battle.targets % 4 == 0){
+        //  Not that one.
+        m_backend.flick(90, 200ms);
+    }
+    m_backend.tap(BUTTON_A, 600ms);
+}
+
+void StoryPlayer::choose_lesson(){
+    if (!m_lesson.on || m_lesson.refused || m_lesson.presses >= 4){
+        m_backend.tap(BUTTON_B, 1000ms);
+        return;
+    }
+    if (m_lesson.presses == 0){
+        m_backend.wait(500ms);
+        for (size_t c = 0; c < m_lesson.row; c++){
+            m_backend.flick(180, 300ms);
+        }
+    }
+    m_lesson.presses++;
+    m_backend.tap(BUTTON_A, 1000ms);
+}
+
 void StoryPlayer::learn_move(const StoryLook& look){
     m_learn_pages++;
-    if (look.screen.fighting && m_learn_pages <= 2){
+    if (m_lesson.on && look.screen.electric && m_learn_pages <= 4){
+        //  Instead of the second move, Growl.
+        if (m_learn_pages == 1){
+            tell("learns the electric move, instead of the second one");
+            m_backend.wait(500ms);
+            m_backend.flick(180, 300ms);
+        }
+        m_lesson.learnt = true;
+        m_backend.tap(BUTTON_A, 1500ms);
+        return;
+    }
+    m_lesson.refused = true;
+    if (look.screen.fighting && m_learn_pages <= 2 && !m_lesson.on){
         //  Double Kick, for the first gym. The partner forgets its third move:
         //  Tail Whip.
         tell("learns the move, instead of the third one");
@@ -250,6 +339,11 @@ void StoryPlayer::learn_move(const StoryLook& look){
 }
 
 void StoryPlayer::leave_page(const StoryLook&){
+    if (m_now - m_shown_since < 500){
+        //  The bar at the bottom is there before the rest of a page that is known.
+        m_backend.wait(100ms);
+        return;
+    }
     if (m_battle.on && m_now - m_closed_page < 6 * SECOND){
         //  B does not close it: the party, after a Pokemon fainted.
         m_battle.next_pokemon = m_battle.next_pokemon % 5 + 1;
@@ -465,12 +559,20 @@ StoryResult StoryPlayer::talk(const Route& route, double degrees){
     ));
 }
 
+void StoryPlayer::step_aside(double way, size_t times_lost){
+    static constexpr double ASIDE[] = {180, 0, 90, 270};
+    m_backend.steer(std::fmod(way + ASIDE[(times_lost - 1) % 4], 360.), 1);
+}
+
 StoryResult StoryPlayer::walk(
     const Route& route, WalkEnd end,
     std::optional<double> degrees, const Route* next
 ){
     //  Without coming forward, and without anything on the screen.
     constexpr double PATIENCE = 75 * SECOND;
+    //  Without coming forward, and without a battle: somebody who stands in the
+    //  way and says the same each time.
+    constexpr double ENOUGH = 4 * MINUTE;
     const bool stop_at_end = end == WalkEnd::STAND || end == WalkEnd::TALK;
 
     if (route.empty()){
@@ -479,12 +581,12 @@ StoryResult StoryPlayer::walk(
     std::optional<RouteFollower> follower;
     look();
     double alive = m_now;           //  The last time it came forward, or something was on the screen.
+    double forward = m_now;         //  The same, and of what was on the screen only battles.
     double farthest = -1;
     double near_end = -1e9;         //  The last time the player was near the end.
     double at_end_since = -1;
     std::optional<double> about;    //  Where the player was last seen on the walk.
     std::string status = "not found on the walk";
-    //  Not found again on the same spot: a bit aside there is more to see.
     size_t times_lost = 0;
     double way = degrees ? *degrees : 0;
     double looks_since = m_now;
@@ -496,6 +598,9 @@ StoryResult StoryPlayer::walk(
         if (shows != StoryShows::OTHER){
             m_backend.let_go();
             alive = m_now;
+            if (m_battle.on || shows == StoryShows::CATCH_MENU){
+                forward = m_now;
+            }
             follower.reset();
             const bool here = m_now - near_end < 3 * SECOND;
             if (here && end == WalkEnd::SCENE){
@@ -526,6 +631,7 @@ StoryResult StoryPlayer::walk(
             if (position->along > farthest + 0.5 || position->along < farthest - 3){
                 farthest = position->along;
                 alive = m_now;
+                forward = m_now;
             }
             if (route.length() - position->along < 3){
                 near_end = m_now;
@@ -535,12 +641,15 @@ StoryResult StoryPlayer::walk(
             m_backend.let_go();
             return failed("player_does_not_move", status);
         }
+        if (m_now - forward > ENOUGH){
+            m_backend.let_go();
+            return failed("somebody_in_the_way", status);
+        }
 
         switch (order.state){
         case RouteFollower::State::LOOKING:
             if (times_lost > 0 && m_now - looks_since < 0.5 * SECOND){
-                static constexpr double ASIDE[] = {180, 0, 90, 270};
-                m_backend.steer(std::fmod(way + ASIDE[(times_lost - 1) % 4], 360.), 1);
+                step_aside(way, times_lost);
             }else{
                 m_backend.let_go();
             }
@@ -599,7 +708,19 @@ StoryResult StoryPlayer::walk(
 
 
 StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::string>& slugs, size_t count){
-    constexpr double ENOUGH = 25 * MINUTE;
+    return catch_some(grass, slugs, count, /*must=*/true);
+}
+StoryResult StoryPlayer::train(const Route& place, size_t count){
+    return catch_some(place, {}, count, /*must=*/false);
+}
+
+StoryResult StoryPlayer::catch_some(
+    const Route& grass, const std::vector<std::string>& slugs, size_t count, bool must
+){
+    const double ENOUGH = (must ? 25 : 10) * MINUTE;
+    //  For the experience alone, one that breaks out again and again is not worth
+    //  the balls.
+    constexpr size_t THROWS_FOR_ONE = 8;
     std::vector<RoutePlace> places = grass.places();
     std::reverse(places.begin(), places.end());
     const Route back(std::move(places));
@@ -611,10 +732,19 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
     m_caught = false;
     m_throws = 0;
     std::optional<bool> wanted;     //  The wild Pokemon on the screen.
+    size_t times_lost = 0;
+    double way = 0;
+    double looks_since = m_now;
+    size_t left_alone = 0;
+    bool done = false;              //  Only back to the world.
     std::string status;
     while (true){
         const StoryLook now = look();
-        if (m_now - started > ENOUGH){
+        if (!must && !done && m_now - started > ENOUGH){
+            tell(std::format("{} fewer than planned: that is enough", count));
+            done = true;
+        }
+        if (m_now - started > ENOUGH + (must ? 0 : 3 * MINUTE)){
             m_backend.let_go();
             return failed("nothing_caught", std::format("{} still to catch after 25 minutes. {}", count, status));
         }
@@ -627,9 +757,19 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
                     wanted = slugs.empty() || m_backend.wild_is_one_of(slugs);
                     tell(*wanted ? "this one" : "not this one");
                 }
-                if (*wanted){
-                    if (StoryResult failure = throw_ball(now)){
+                if (!must && *wanted && m_throw_known && m_throws >= THROWS_FOR_ONE){
+                    wanted = false;
+                    left_alone++;
+                    done |= left_alone >= 2;
+                }
+                if (*wanted && !done){
+                    StoryResult failure = throw_ball(now);
+                    if (failure && must){
                         return failure;
+                    }
+                    if (failure){
+                        tell(failure->code + ": " + failure->detail);
+                        done = true;
                     }
                     continue;
                 }
@@ -639,10 +779,12 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
         }
         if (!follower){
             follower.emplace(forward ? grass : back, true);
+            looks_since = m_now;
         }
         const RouteFollower::Order order = follower->update(now.ground, m_now);
         if (follower->position() && follower->position()->score > 0){
             in_the_world();
+            times_lost = 0;
             status = follower->status();
             wanted = std::nullopt;
             m_throws = 0;
@@ -651,7 +793,7 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
                 count--;
                 m_backend.log(std::format("Caught one, {} to go.", count));
             }
-            if (count == 0){
+            if (count == 0 || done){
                 m_backend.let_go();
                 return std::nullopt;
             }
@@ -659,12 +801,20 @@ StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::s
         switch (order.state){
         case RouteFollower::State::GOING:
             m_backend.steer(order.degrees, order.tilt);
+            if (order.tilt > 0){
+                way = order.degrees;
+            }
             break;
         case RouteFollower::State::LOOKING:
-            m_backend.let_go();
+            if (times_lost > 0 && m_now - looks_since < 0.5 * SECOND){
+                step_aside(way, times_lost);
+            }else{
+                m_backend.let_go();
+            }
             break;
         case RouteFollower::State::LOST:
             m_backend.let_go();
+            times_lost++;
             follower.reset();
             poke_when_quiet(now);
             break;
@@ -753,6 +903,37 @@ StoryResult StoryPlayer::heal(const Route& outside){
     }
     m_backend.let_go();
     return failed("not_outside", "the player did not come out of the Pokemon Center");
+}
+
+
+StoryResult StoryPlayer::lesson(double degrees){
+    constexpr size_t MOVES = 3;
+    constexpr double SILENCE = 4 * SECOND;
+    m_backend.let_go();
+    for (size_t row = 0; row < MOVES && !m_lesson.learnt; row++){
+        m_lesson = Lesson{.on = true, .row = row};
+        m_learn_pages = 0;
+        m_answers = 0;
+        bool answers = false;
+        for (size_t c = 0; c < 6 && !answers; c++){
+            m_backend.stick(degrees, Milliseconds(80 + 40 * c), 250ms, Pokemon::StoryPace::RUN);
+            answers = somebody_answers();
+        }
+        if (!answers){
+            tell("nobody teaches anything here");
+            break;
+        }
+        look();
+        const double talked = m_now;
+        m_busy = m_now;
+        while (m_now - m_busy < SILENCE && m_now - talked < 3 * MINUTE){
+            act(look());
+        }
+    }
+    tell(m_lesson.learnt ? "the partner knows the move" : "goes on without the move");
+    m_lesson = Lesson();
+    in_the_world();
+    return std::nullopt;
 }
 
 

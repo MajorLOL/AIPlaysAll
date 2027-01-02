@@ -1,0 +1,180 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.11",
+    "title": "Floaroma's old couple",
+    "start": {
+      "facing": "north",
+      "map": "FloaromaTown",
+      "tiles": [
+        [
+          11,
+          27
+        ],
+        [
+          11,
+          28
+        ],
+        [
+          11,
+          29
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "west_to_the_field_edge",
+        "action": "legs",
+        "why": "not planned: until the field's edge stops us",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 13
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "west",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                0,
+                27
+              ],
+              [
+                0,
+                28
+              ],
+              [
+                0,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_her_column",
+        "action": "legs",
+        "why": "not planned: 4 taps east to her column (westedge batch 2026-11-08)",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 4
+            }
+          ]
+        }
+      },
+      {
+        "id": "up_to_the_old_woman",
+        "action": "legs",
+        "why": "not planned: north until she stops us",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 5
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                4,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "old_woman",
+        "action": "talk",
+        "why": "she gives Mew when a Let's Go save is on the console"
+      },
+      {
+        "id": "old_woman_talks",
+        "action": "scene",
+        "why": "her lines",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                4,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_old_man",
+        "action": "legs",
+        "why": "not planned: a tile west",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 1
+            }
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                3,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "old_man",
+        "action": "talk",
+        "why": "he gives Jirachi with a Sword/Shield save"
+      },
+      {
+        "id": "old_man_talks",
+        "action": "scene",
+        "why": "his lines",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "FloaromaTown",
+            "tiles": [
+              [
+                3,
+                26
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "save_here",
+        "action": "save",
+        "why": "the next checkpoint starts here"
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Floaroma Town"
+  }
+}

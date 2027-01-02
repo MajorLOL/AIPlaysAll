@@ -1,0 +1,354 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "07.02",
+    "title": "Lake Verity: Commander Mars",
+    "start": {
+      "facing": "east",
+      "map": "ValorLakefront",
+      "tiles": [
+        [
+          45,
+          25
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "fly_to_twinleaf_town_01",
+        "action": "fly",
+        "why": "fly to TWINLEAF_TOWN",
+        "args": {
+          "to": "TwinleafTown",
+          "pose_after": {
+            "facing": "south",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "turn_02",
+        "action": "route",
+        "why": "go to TWINLEAF_TOWN_PLAYER_HOUSE_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_player_house_1f_03",
+        "action": "step",
+        "why": "go to TWINLEAF_TOWN_PLAYER_HOUSE_1F",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_player_house_1f_04",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                8
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_mom_0_05",
+        "action": "talk",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "scene_06",
+        "action": "scene",
+        "why": "talk to object 0"
+      },
+      {
+        "id": "to_player_house_1f_07",
+        "action": "route",
+        "why": "go to TWINLEAF_TOWN",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "PlayerHouse1F",
+            "tiles": [
+              [
+                6,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_twinleaf_town_08",
+        "action": "step",
+        "why": "go to TWINLEAF_TOWN",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "TwinleafTown",
+            "tiles": [
+              [
+                20,
+                22
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_201_09",
+        "action": "route",
+        "why": "go to VERITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route201",
+            "tiles": [
+              [
+                14,
+                24
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_201_10",
+        "action": "route",
+        "why": "go to VERITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "west",
+            "map": "Route201",
+            "tiles": [
+              [
+                14,
+                16
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_verity_lakefront_11",
+        "action": "route",
+        "why": "go to LAKE_VERITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                18,
+                23
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_verity_lakefront_12",
+        "action": "route",
+        "why": "go to LAKE_VERITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                17,
+                12
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_lake_verity_later_13",
+        "action": "step",
+        "why": "go to LAKE_VERITY",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "LakeVerityLater",
+            "tiles": [
+              [
+                47,
+                54
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "scene_14",
+        "action": "scene",
+        "why": "go to LAKE_VERITY"
+      },
+      {
+        "id": "to_lake_verity_later_15",
+        "action": "route",
+        "why": "talk to object 7",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "LakeVerityLater",
+            "tiles": [
+              [
+                45,
+                46
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_16",
+        "action": "field_move",
+        "why": "talk to object 7",
+        "args": {
+          "move": "surf",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "LakeVerityLater",
+            "tiles": [
+              [
+                45,
+                45
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_lake_verity_later_17",
+        "action": "route",
+        "why": "talk to object 7",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "LakeVerityLater",
+            "tiles": [
+              [
+                55,
+                39
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "talk_to_mars_7_18",
+        "action": "talk",
+        "why": "talk to object 7"
+      },
+      {
+        "id": "fight_405_19",
+        "action": "battle",
+        "why": "talk to object 7",
+        "args": {
+          "foe": "trainer:405",
+          "pose_after": {
+            "facing": "west",
+            "map": "LakeVerityLater",
+            "tiles": [
+              [
+                55,
+                39
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_lake_verity_later_20",
+        "action": "route",
+        "why": "go to VERITY_LAKEFRONT",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "LakeVerityLater",
+            "tiles": [
+              [
+                47,
+                53
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_verity_lakefront_21",
+        "action": "step",
+        "why": "go to VERITY_LAKEFRONT",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                17,
+                11
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Valor Lakefront"
+  }
+}

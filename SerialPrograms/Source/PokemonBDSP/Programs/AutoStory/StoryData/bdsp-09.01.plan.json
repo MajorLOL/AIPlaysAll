@@ -1,0 +1,421 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "09.01",
+    "title": "Route 223 to the Pokemon League",
+    "start": {
+      "facing": "south",
+      "map": "SunyshoreCity",
+      "tiles": [
+        [
+          28,
+          49
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_sunyshore_city_01",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY_MART",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                21,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_mart_02",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY_MART",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCityMart",
+            "tiles": [
+              [
+                3,
+                11
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_mart_03",
+        "action": "route",
+        "why": "talk to object 0",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCityMart",
+            "tiles": [
+              [
+                3,
+                7
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "buy_04",
+        "action": "buy",
+        "why": "talk to object 0",
+        "args": {
+          "items": [
+            {
+              "item": "full-restore",
+              "quantity": 16
+            }
+          ]
+        }
+      },
+      {
+        "id": "to_sunyshore_city_mart_05",
+        "action": "route",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "SunyshoreCityMart",
+            "tiles": [
+              [
+                3,
+                10
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_sunyshore_city_06",
+        "action": "step",
+        "why": "go to SUNYSHORE_CITY",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                21,
+                33
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_07",
+        "action": "route",
+        "why": "go to ROUTE_223",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                21,
+                20
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_sunyshore_city_08",
+        "action": "route",
+        "why": "go to ROUTE_223",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                23,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_09",
+        "action": "field_move",
+        "why": "go to ROUTE_223",
+        "args": {
+          "move": "surf",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "SunyshoreCity",
+            "tiles": [
+              [
+                23,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_10",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route223",
+            "tiles": [
+              [
+                17,
+                104
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_11",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route223",
+            "tiles": [
+              [
+                23,
+                82
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_12",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route223",
+            "tiles": [
+              [
+                17,
+                59
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_13",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "Route223",
+            "tiles": [
+              [
+                9,
+                49
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_14",
+        "action": "field_move",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "move": "surf",
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "Route223",
+            "tiles": [
+              [
+                9,
+                50
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_15",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route223",
+            "tiles": [
+              [
+                5,
+                40
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "surf_16",
+        "action": "field_move",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "move": "surf",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "Route223",
+            "tiles": [
+              [
+                5,
+                39
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_17",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "Route223",
+            "tiles": [
+              [
+                11,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_route_223_18",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "Route223",
+            "tiles": [
+              [
+                13,
+                6
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_19",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                61
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "waterfall_20",
+        "action": "field_move",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "move": "waterfall",
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                59
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_pokemon_league_21",
+        "action": "route",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                55
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_22",
+        "action": "heal",
+        "why": "go to POKEMON_LEAGUE_SOUTH_POKECENTER_1F",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "PokemonLeague",
+            "tiles": [
+              [
+                10,
+                55
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "testing"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Sunyshore City"
+  }
+}

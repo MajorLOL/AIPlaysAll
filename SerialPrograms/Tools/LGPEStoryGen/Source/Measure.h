@@ -15,9 +15,9 @@
 
 #include <map>
 #include <string>
-#include <utility>
 #include <vector>
 #include "VideoGames/PokemonLGPE/Programs/AutoStory/PokemonLGPE_AutoStoryGround.h"
+#include "Spec.h"
 
 namespace PokemonAutomation{
 namespace LGPEStoryGen{
@@ -65,7 +65,7 @@ private:
 //  "report": a line for each spot that is hard to follow.
 MeasuredWalk measure(
     const std::string& name, Frames& frames,
-    const std::vector<std::pair<double, double>>& seconds,
+    const std::vector<Stretch>& seconds,
     std::vector<std::string>& report
 );
 

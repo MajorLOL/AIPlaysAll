@@ -100,6 +100,15 @@ public:
     virtual void start_calling() override{ calling = true; calls++; }
     virtual void stop_calling() override{ calling = false; }
     virtual void forget_console() override{ paired = false; connected = false; streaming = false; }
+    virtual Design design() const override{
+        std::lock_guard<Mutex> lg(m_lock);
+        return m_design;
+    }
+    virtual void set_design(const Design& design) override{
+        std::lock_guard<Mutex> lg(m_lock);
+        m_design = design;
+        designs++;
+    }
 
     void connect(bool on){
         connected = on;
@@ -144,9 +153,11 @@ public:
     std::atomic<bool> calling = false;
     std::atomic<int> calls = 0;
     std::atomic<uint32_t> reports = 0;
+    std::atomic<int> designs = 0;
 
 private:
     mutable Mutex m_lock;
+    Design m_design = make_design(0x232323, 0xa0a0a0, 0xe6e6e6, 0x323232);
     State m_state = neutral_state();
     std::vector<std::string> m_seen;
 };
@@ -556,6 +567,52 @@ public:
 
 
 
+//  The colors, in the part of the memory that the console asks for.
+class Test_Design : public UnitTest{
+public:
+    Test_Design()
+        : UnitTest("AIPlaysAll::Switch2Wireless - the colors of the controller")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks checks;
+        const Design design = make_design(0x112233, 0x445566, 0x778899, 0xaabbcc);
+        const uint8_t EXPECTED[13] = {
+            0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc
+        };
+        checks.check(memcmp(design.bytes, EXPECTED, 13) == 0, "the format, and then the four colors");
+        checks.check(
+            std::all_of(design.bytes + 13, design.bytes + sizeof(design.bytes), [](uint8_t x){ return x == 0; }),
+            "the rest is empty"
+        );
+        checks.check(design.is_pro_controller(), "it is that of a Pro Controller 2");
+        Design joycon = design;
+        joycon.bytes[0] = 0x02;
+        checks.check(!joycon.is_pro_controller(), "that of a Joy-Con 2 is not");
+
+        //  Each part of the memory that touches it, against the whole.
+        constexpr uint32_t START = DESIGN_ADDRESS - 0x18;
+        std::vector<uint8_t> whole(0x60, 0xee);
+        std::copy(design.bytes, design.bytes + sizeof(design.bytes), whole.begin() + 0x18);
+        for (size_t from = 0; from < whole.size(); from++){
+            for (size_t bytes = 0; from + bytes <= whole.size(); bytes++){
+                std::vector<uint8_t> part(bytes, 0xee);
+                const bool touches = put_design(design, START + (uint32_t)from, part.data(), bytes);
+                if (!std::equal(part.begin(), part.end(), whole.begin() + from) ||
+                    touches != (from < 0x18 + sizeof(design.bytes) && from + bytes > 0x18 && bytes > 0)
+                ){
+                    return "Wrong: " + std::to_string(bytes) + " bytes from " + std::to_string(from) + ".";
+                }
+            }
+        }
+        uint8_t last[4] = {1, 2, 3, 4};
+        checks.check(!put_design(design, 0xfffffffe, last, 4) && last[3] == 4, "the end of the memory");
+        return checks.result();
+    }
+};
+
+
+
 //  The board on a cable: a thread that does what app_main() does, and one that
 //  brings its answers to the program, as the thread of the serial port does.
 class CableAndBoard{
@@ -786,6 +843,17 @@ public:
             );
             checks.check(controller.get_player_number(scope) == ControllerPlayerNumber::PLAYER1, "the player number");
 
+            //  The colors. The board keeps them, so the second time they are
+            //  there already, and the console does not have to be let go.
+            const Design design = make_design(0xff0000, 0xffffff, 0x00ff00, 0x0000ff);
+            checks.check(put_design_on_board(connection.device(), design), "the board takes the colors");
+            checks.check(board.radio().design() == design, "and they are the right ones");
+            checks.check(board.radio().designs == 1, "once");
+            Design joycon = design;
+            joycon.bytes[0] = 0x02;
+            checks.check(!put_design_on_board(connection.device(), joycon), "not those of another controller");
+            checks.check(board.radio().design() == design && board.radio().designs == 1, "that changes nothing");
+
             board.radio().forget_seen();
             checks.check(wait_until_true([&]{ return board.radio().seen() == "-"; }), "no button at first");
             controller.issue_buttons(&scope, 100ms, 50ms, 50ms, BUTTON_A);
@@ -886,6 +954,7 @@ public:
 void add_tests_Switch2Wireless(UnitTestDatabase& database){
     database.add<Test_Controller>();
     database.add<Test_Console>();
+    database.add<Test_Design>();
     database.add<Test_Program>();
     database.add<Test_Firmware>();
 }

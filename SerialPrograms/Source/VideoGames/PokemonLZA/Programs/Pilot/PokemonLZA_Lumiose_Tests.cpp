@@ -40,6 +40,22 @@ using namespace std::chrono_literals;
 
 namespace{
 
+PilotHooks hooks_of(PilotLumioseGame& game){
+    return PilotHooks{
+        .minimap = [&](const ScreenObservation&){ return game.minimap(); },
+        .marker = [](const ScreenObservation&){ return std::optional<double>(); },
+        .attack = [&]{ return game.attack(); },
+        .turn_on_guidance = []{ return Guidance::IS_ON; },
+        .fly_to_center = [&](bool){ return game.fly_to_center(); },
+        .fly_to_battle_zone = [&]{ return game.fly_to_battle_zone(); },
+        .catch_pokemon = [&](bool wild){ return game.catch_pokemon(wild); },
+        .ways = {
+            .glide = [&](double degrees, Milliseconds duration){ game.glide(degrees, duration); },
+            .strike = [&]{ game.strike(); },
+        },
+    };
+}
+
 struct Chapter{
     int mission;
     //  What there is to it.
@@ -83,19 +99,11 @@ public:
             .scaffolds = m_chapter.scaffolds,
             .limit = 2h,
         }, scope);
-        StoryPilot pilot(PilotHooks{
-            .minimap = [&](const ScreenObservation&){ return game.minimap(); },
-            .marker = [](const ScreenObservation&){ return std::optional<double>(); },
-            .attack = [&]{ return game.attack(); },
-            .turn_on_guidance = []{ return Guidance::IS_ON; },
-            .fly_to_center = [&](bool){ return game.fly_to_center(); },
-            .fly_to_battle_zone = [&]{ return game.fly_to_battle_zone(); },
-            .catch_pokemon = [&](bool wild){ return game.catch_pokemon(wild); },
-            .ways = {
-                .glide = [&](double degrees, Milliseconds duration){ game.glide(degrees, duration); },
-                .strike = [&]{ game.strike(); },
-            },
-        }, PilotStory{.city = &city, .plan = &plan, .mission = m_chapter.mission, .just_begun = m_chapter.from.empty() && !m_chapter.nothing_left});
+        StoryPilot pilot(hooks_of(game), PilotStory{
+            .city = &city, .plan = &plan, .mission = m_chapter.mission,
+            .just_begun = m_chapter.from.empty() && !m_chapter.nothing_left,
+            .loads_save = true,
+        });
         const Pokemon::StoryFailure ended = pilot.play(game);
         if (m_chapter.nothing_left){
             return ended.code == "no_mission_left" ? UnitTestResult(true) : UnitTestResult(std::format("with nothing left it ends with {}", ended));
@@ -116,6 +124,35 @@ public:
     }
 private:
     const Chapter m_chapter;
+};
+
+//  The city shows no marker, and nothing of the plan is there. The save is loaded
+//  before the night that the plan waits for after it. But not when the program
+//  was started without the number of the mission: the story may wait for points.
+class NoMarkerTest : public UnitTest{
+public:
+    NoMarkerTest(int mission, bool waits)
+        : UnitTest(std::format("PokemonLZA::Lumiose - no marker, {}", mission == 0 ? "the mission not told" : std::format("in Main Mission {}", mission)))
+        , m_mission(mission)
+        , m_waits(waits)
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
+        constexpr Milliseconds DAY = 16min;
+        const LumioseMap& city = LumioseMap::instance();
+        const StoryPlan& plan = StoryPlan::instance();
+        PilotLumioseGame game(city, plan, {
+            .begin = 0, .end = 0, .goes_on_after = true, .start = CityPoint{666, 881}, .limit = 4h,
+        }, scope);
+        StoryPilot pilot(hooks_of(game), PilotStory{.city = &city, .plan = &plan, .mission = m_mission, .loads_save = true});
+        const Pokemon::StoryFailure ended = pilot.play(game);
+        if (ended.code != "no_mission_marker" || ended.repeats || (game.time() > DAY) != m_waits){
+            return std::format("after {} minutes: {}{}", game.time() / 1min, ended, ended.repeats ? ", which a load does not help" : "");
+        }
+        return true;
+    }
+private:
+    const int m_mission;
+    const bool m_waits;
 };
 
 class LumioseTest : public UnitTest{
@@ -737,6 +774,9 @@ void add_tests_Lumiose(UnitTestDatabase& database){
     database.add<ChapterTest>(Chapter{.mission = 40, .name = "one to catch, after three losses", .from = "Xerneas", .losses = 3});
     database.add<ChapterTest>(Chapter{.mission = 40, .name = "one to catch without balls", .from = "Xerneas", .balls = false});
     database.add<ChapterTest>(Chapter{.mission = 42, .name = "nothing left", .nothing_left = true});
+    database.add<NoMarkerTest>(3, /*waits=*/false);
+    database.add<NoMarkerTest>(4, /*waits=*/false);
+    database.add<NoMarkerTest>(0, /*waits=*/true);
 }
 
 

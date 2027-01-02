@@ -32,7 +32,8 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **Auto Story** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
 | ⬜ | Pokémon Emerald **Auto Story**: from the moving truck to the fifth badge (Norman) |
-| ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Brock, the first badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
+| ⬜ | Pokémon Brilliant Diamond and Shining Pearl **Auto Story**: from a new game to the Hall of Fame ([how](docs/BDSP-AUTOSTORY.md); up to Floaroma Town played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch, the rest only in a model of the game; not with AIPlaysAll yet) |
+| ⬜ | Pokémon: Let's Go, Pikachu! and Eevee! **Auto Story**: from a new game through Misty, the second badge ([how](docs/LGPE-AUTOSTORY.md)). It needs a board that plays as a right Joy-Con, and has not run on a Switch yet |
 | ⬜ | Pokémon Legends: Z-A **Auto Story**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on, Main Missions 4 to 42 (never tried on a Switch) |
 | ⬜ | Pokémon Sword and Shield **Auto Story**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | ⬜ | Pokémon Red, Blue, Yellow, Gold, Silver and Crystal **Auto Story**: from a new game to the Hall of Fame (Gold, Silver and Crystal: on to Red on Mt. Silver), in the built-in mGBA emulator with your own game file, only tried on a model of the games ([Red, Blue, Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver, Crystal](docs/GSC-AUTOSTORY.md)) |
@@ -58,7 +59,7 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 
 ## Known limitations
 
-- **Auto Story** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. The other stories (Emerald, Sword / Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet.
+- **Auto Story** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. The other stories (Emerald, Brilliant Diamond / Shining Pearl, Sword / Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. The stream's **commentary** is in test too. **Co-op** has not been tried on a real Switch over the internet yet.
 - **Pokémon GO Auto play** has only run on a Galaxy Z Fold3 for long, and using it is against Niantic's Terms of Service.
@@ -85,6 +86,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md), [Let's Go](docs/LGPE-AUTOSTORY.md), [Red, Blue and Yellow](docs/RBY-AUTOSTORY.md), [Gold, Silver and Crystal](docs/GSC-AUTOSTORY.md), [XD and Colosseum](docs/ORRE-AUTOSTORY.md) | Where each Auto Story goes, chapter by chapter, and what you do yourself |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item; [what ran where](docs/HARDWARE-STATUS.md) |
+| [The story of Brilliant Diamond and Shining Pearl](docs/BDSP-AUTOSTORY.md) | Its Auto Story: the 59 checkpoints, a small map where each starts, and what you do yourself |
 | [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
 | [Credits](CREDITS.md) | Whose work is in AIPlaysAll, with the licenses |
 | [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
@@ -129,7 +131,7 @@ AIPlaysAll stands on the work of others. Thank you:
 | | |
 |---|---|
 | [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source) | The project this is a fork of: the programs for the Switch games, the image reading and the firmware of the boards |
-| [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStories of Legends: Z-A and of Sword and Shield |
+| [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStories of Legends: Z-A, of Sword and Shield, and of Brilliant Diamond and Shining Pearl as far as Floaroma Town |
 | [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for LeafGreen |
 | [Fate/Grand Automata](https://github.com/Fate-Grand-Automata/FGA) | How the programs for Fate/Grand Order find their way through the game |
 | [island-finder](https://github.com/loopwic/island-finder), [sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), [IEVR Helper](https://github.com/veerack/ievr-automatch), [ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), [arknights-macro](https://github.com/aynh/arknights-macro) and [Pokecon-BDSPRNG](https://github.com/niart120/Pokecon-BDSPRNG) | What the programs for Animal Crossing, Monster Hunter Rise, Inazuma Eleven, Arknights and Brilliant Diamond are based on |

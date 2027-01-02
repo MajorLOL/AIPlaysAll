@@ -1,0 +1,61 @@
+{
+    "format": "pokesim-runtime-map/2",
+    "name": "ContestHallLobby",
+    "source": {
+        "decomp_file": "pret/pokediamond: files/fielddata/land_data/land_data_release/narc_0240.bin; zone_event narc_0116; decomp only, not checked on the console",
+        "revision": "b623abef1b4dfe204ca50aab42447ac00c134290",
+        "date": "2026-12-29"
+    },
+    "tiles": [
+        "################################",
+        "################################",
+        "#######.##########.####D####.###",
+        "####.....#.##.#.....#....#....##",
+        "#..#.....#....#.....#....#....##",
+        "#..######S....#######....#######",
+        "#..............................#",
+        "#..............................#",
+        "#.............................##",
+        "############..................##",
+        "############...........##......#",
+        "##S#S#S#S#S#...........##.....##",
+        "#.............................##",
+        "#...............D..............#",
+        "################################",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+    ],
+    "points": {
+        "warp_0": [16, 13],
+        "warp_1": [23, 2]
+    },
+    "coord_events": [
+        {"name": "coord_event_0", "coord": [5, 6], "width": 1, "length": 1, "var": "VAR_UNUSED_0x40EB(0x40EB)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0116.bin coord_events[0] (5, 6), script 2"},
+        {"name": "coord_event_1", "coord": [16, 6], "width": 1, "length": 1, "var": "VAR_UNUSED_0x40EB(0x40EB)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0116.bin coord_events[1] (16, 6), script 2"},
+        {"name": "coord_event_2", "coord": [27, 6], "width": 1, "length": 1, "var": "VAR_UNUSED_0x40EB(0x40EB)", "value": 0, "source": "pret/pokediamond files/fielddata/eventdata/zone_event_release/narc_0116.bin coord_events[2] (27, 6), script 2"}
+    ],
+    "npcs": [
+        {"name": "pokecenter_nurse_0", "coord": [16, 4], "facing": "south"},
+        {"name": "pokecenter_nurse_1", "coord": [5, 4], "facing": "south"},
+        {"name": "pokecenter_nurse_2", "coord": [27, 4], "facing": "south"},
+        {"name": "ace_trainer_f_3", "coord": [28, 9]},
+        {"name": "clown_4", "coord": [25, 10]},
+        {"name": "school_kid_f_8", "coord": [4, 13], "wander": {"min": [2, 13], "max": [6, 13]}},
+        {"name": "rich_boy_9", "coord": [16, 6]}
+    ]
+}

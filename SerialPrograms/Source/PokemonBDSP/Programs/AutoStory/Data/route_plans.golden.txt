@@ -1,0 +1,496 @@
+BDSP AutoStory: the legs each ROUTE step of the story table plans.
+Planned as the console's RouteWalker plans them: plan_recovered_route() on
+story_plan_world(), from the tiles the row's steps before it leave the
+player on, with the step's costs, then the default costs if those find none.
+Written by the StoryTable test "every ROUTE step plans as
+Data/route_plans.golden.txt says". After a planner or table change, run
+that test with PA_UPDATE_ROUTE_PLANS=1 to rewrite this file
+(PA_ROUTE_PLANS_GOLDEN=<path> reads or writes another copy), and review
+its diff.
+turns: direction changes between legs. open: legs that stop in the open
+(tapped, not held to a wall). localization: the wall holds at the start
+that only bring several start tiles to one (plan_recovered_route()'s
+anchor); 0 from one start tile.
+
+== 00.01 below_the_flute (costs: route)
+  from: PlayerHouse2F (4, 6) facing north (tile)
+  target: PlayerHouse2F (7, 5) facing north (tile)
+  start candidates: PlayerHouse2F (4, 6)
+  1. north 1 (to wall) -> PlayerHouse2F (4, 5)
+  2. east 3 (open) -> PlayerHouse2F (7, 5)
+  totals: 2 legs, 1 turns, 1 open, 0 localization
+
+== 00.01 above_the_door (costs: route)
+  from: PlayerHouse1F (10, 3) (10, 4) (set)
+  target: PlayerHouse1F (6, 9) facing south (tile)
+  start candidates: PlayerHouse1F (10, 3), PlayerHouse1F (10, 4)
+  1. south 7 (to wall) -> PlayerHouse1F (10, 10)
+  2. north 1 (open) -> PlayerHouse1F (10, 9)
+  3. west 4 (open) -> PlayerHouse1F (6, 9)
+  totals: 3 legs, 2 turns, 2 open, 1 localization
+
+== 00.01 short_of_barrys_door (costs: route)
+  from: TwinleafTown (20, 22) facing south (tile)
+  target: TwinleafTown (10, 12) facing west (tile)
+  start candidates: Twinleaf Town (20, 22)
+  1. west 7 (open) -> Twinleaf Town (13, 22)
+  2. north 10 (to wall) -> Twinleaf Town (13, 12)
+  3. west 3 (open) -> Twinleaf Town (10, 12)
+  totals: 3 legs, 2 turns, 2 open, 0 localization
+
+== 00.01 below_barrys_stairs (costs: route)
+  from: unknown
+  target: RivalHouse1F (2, 3) facing east (tile)
+  not planned: the start is unknown (a LEGS or STEP step before it does not say where it ends)
+
+== 00.01 above_barrys_door (costs: route)
+  from: RivalHouse1F (2, 3) (tile)
+  target: RivalHouse1F (6, 9) facing south (tile)
+  start candidates: RivalHouse1F (2, 3)
+  1. south 7 (to wall) -> RivalHouse1F (2, 10)
+  2. north 1 (open) -> RivalHouse1F (2, 9)
+  3. east 4 (open) -> RivalHouse1F (6, 9)
+  totals: 3 legs, 2 turns, 2 open, 0 localization
+
+== 00.01 below_the_lake_entrance (costs: route)
+  from: unknown
+  target: VerityLakefront (17, 14) facing north (tile)
+  not planned: the start is unknown (a LEGS or STEP step before it does not say where it ends)
+
+== 00.02 to_the_lake_entrance (costs: route)
+  from: VerityLakefront (17, 14) facing north (tile)
+  target: VerityLakefront (17, 13) facing north (tile)
+  start candidates: Verity Lakefront (17, 14)
+  1. north 1 (open) -> Verity Lakefront (17, 13)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.03 into_rowans_scene (costs: into_scene)
+  from: VerityLakefront (17, 14) (17, 15) (set)
+  target: VerityLakefront (17, 21) (tile)
+  start candidates: Verity Lakefront (17, 14), Verity Lakefront (17, 15)
+  1. south 7 (to wall) -> Verity Lakefront (17, 21)
+  totals: 1 legs, 0 turns, 0 open, 1 localization
+
+== 00.03 into_dawns_scene (costs: into_scene)
+  from: TwinleafTown (20, 22) facing south (tile)
+  target: Route201 (63, 5) facing east (tile)
+  start candidates: Twinleaf Town (20, 22)
+  1. west 3 (open) -> Twinleaf Town (17, 22)
+  2. north 34 (to wall) -> Route 201 (17, 13)
+  3. east 40 (to wall) -> Route 201 (57, 13)
+  4. west 7 (open) -> Route 201 (50, 13)
+  5. north 10 (to wall) -> Route 201 (50, 3)
+  6. east 13 (to wall) -> Route 201 (63, 3)
+  7. south 2 (open) -> Route 201 (63, 5)
+  totals: 7 legs, 6 turns, 3 open, 0 localization
+
+== 00.04 onto_the_path (costs: town)
+  from: SandgemTown (26, 11) (27, 11) (28, 11) (26, 12) (27, 12) (28, 12) facing north (set)
+  target: SandgemTown (29, 12) facing west (tile)
+  start candidates: Sandgem Town (26, 11), Sandgem Town (27, 11), Sandgem Town (28, 11), Sandgem Town (26, 12), Sandgem Town (27, 12), Sandgem Town (28, 12)
+  1. east 3 (to wall) -> Sandgem Town (29, 11), Sandgem Town (29, 12)
+  2. north 1 (to wall) -> Sandgem Town (29, 11)
+  3. south 1 (open) -> Sandgem Town (29, 12)
+  totals: 3 legs, 2 turns, 1 open, 2 localization
+
+== 00.04 to_ledge_column (costs: line)
+  from: Route201 (57, 4) (58, 4) (59, 4) (60, 4) (61, 4) (62, 4) (63, 4) facing north (set)
+  target: Route201 (55, 5) facing west (tile)
+  start candidates: Route 201 (57, 4), Route 201 (58, 4), Route 201 (59, 4), Route 201 (60, 4), Route 201 (61, 4), Route 201 (62, 4), Route 201 (63, 4)
+  1. west 7 (to wall) -> Route 201 (56, 4)
+  2. south 1 (open) -> Route 201 (56, 5)
+  3. west 1 (open) -> Route 201 (55, 5)
+  totals: 3 legs, 2 turns, 2 open, 1 localization
+
+== 00.04 over_the_ledge (costs: route)
+  from: Route201 (55, 5) facing west (tile)
+  target: Route201 (55, 14) facing south (tile)
+  start candidates: Route 201 (55, 5)
+  1. south 8 (open) -> Route 201 (55, 14)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.04 along_route_201_road (costs: route)
+  from: Route201 (55, 14) facing south (tile)
+  target: Route201 (15, 14) facing west (tile)
+  start candidates: Route 201 (55, 14)
+  1. west 16 (open) -> Route 201 (39, 14)
+  2. north 5 (to wall) -> Route 201 (39, 9)
+  3. west 25 (to wall) -> Route 201 (14, 9)
+  4. east 1 (open) -> Route 201 (15, 9)
+  5. south 4 (open) -> Route 201 (15, 14)
+  totals: 5 legs, 4 turns, 3 open, 0 localization
+
+== 00.04 into_twinleaf (costs: line)
+  from: Route201 (15, 14) facing west (tile)
+  target: TwinleafTown (15, 22) facing south (tile)
+  start candidates: Route 201 (15, 14)
+  1. south 37 (to wall) -> Twinleaf Town (15, 26)
+  2. north 4 (open) -> Twinleaf Town (15, 22)
+  totals: 2 legs, 1 turns, 1 open, 0 localization
+
+== 00.04 to_moms_doorstep (costs: line)
+  from: TwinleafTown (15, 22) facing south (tile)
+  target: TwinleafTown (20, 22) facing north (tile)
+  start candidates: Twinleaf Town (15, 22)
+  1. east 5 (open) -> Twinleaf Town (20, 22)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.04 beside_mom (costs: route)
+  from: PlayerHouse1F (6, 9) facing north (tile)
+  target: PlayerHouse1F (6, 7) facing east (tile)
+  start candidates: PlayerHouse1F (6, 9)
+  1. north 2 (open) -> PlayerHouse1F (6, 7)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.04 into_moms_call (costs: trigger)
+  from: PlayerHouse1F (11, 8) facing south (tile)
+  target: PlayerHouse1F (6, 9) facing west (tile)
+  start candidates: PlayerHouse1F (11, 8)
+  1. west 1 (open) -> PlayerHouse1F (10, 8)
+  2. south 1 (open) -> PlayerHouse1F (10, 9)
+  3. west 4 (to wall) -> PlayerHouse1F (6, 9)
+  totals: 3 legs, 2 turns, 2 open, 0 localization
+
+== 00.04 short_of_the_catch_tutorial (costs: route)
+  from: TwinleafTown (6, 22) (6, 23) facing west (set)
+  target: Route202 (22, 27) facing west (tile)
+  start candidates: Twinleaf Town (6, 22), Twinleaf Town (6, 23)
+  1. north 19 (to wall) -> Twinleaf Town (6, 4)
+  2. east 8 (open) -> Twinleaf Town (14, 4)
+  3. north 16 (to wall) -> Route 201 (14, 13)
+  4. east 43 (to wall) -> Route 201 (57, 13)
+  5. west 7 (open) -> Route 201 (50, 13)
+  6. north 7 (open) -> Route 201 (50, 6)
+  7. east 43 (to wall) -> Sandgem Town (29, 13)
+  8. west 5 (open) -> Sandgem Town (24, 13)
+  9. north 21 (to wall) -> Route 202 (25, 24)
+  10. west 3 (to wall) -> Route 202 (22, 24)
+  11. south 3 (open) -> Route 202 (22, 27)
+  totals: 11 legs, 10 turns, 5 open, 1 localization
+
+== 00.04b to_catch_grass (costs: route)
+  from: Route202 (15, 25) (16, 25) (17, 25) (18, 25) (19, 25) (20, 25) (21, 25) (15, 26) (16, 26) (17, 26) (18, 26) (19, 26) (20, 26) (21, 26) (15, 27) (16, 27) (17, 27) (18, 27) (19, 27) (20, 27) (21, 27) (21, 28) (21, 29) (set)
+  target: Route202 (18, 25) (19, 25) (20, 25) (18, 26) (19, 26) (20, 26) (18, 27) (19, 27) (20, 27) (set)
+  start candidates: Route 202 (15, 25), Route 202 (16, 25), Route 202 (17, 25), Route 202 (18, 25), Route 202 (19, 25), Route 202 (20, 25), Route 202 (21, 25), Route 202 (15, 26), Route 202 (16, 26), Route 202 (17, 26), Route 202 (18, 26), Route 202 (19, 26), Route 202 (20, 26), Route 202 (21, 26), Route 202 (15, 27), Route 202 (16, 27), Route 202 (17, 27), Route 202 (18, 27), Route 202 (19, 27), Route 202 (20, 27), Route 202 (21, 27), Route 202 (21, 28), Route 202 (21, 29)
+  1. north 4 (to wall) -> Route 202 (15, 25), Route 202 (16, 25), Route 202 (17, 25), Route 202 (18, 25), Route 202 (19, 25), Route 202 (20, 25), Route 202 (21, 25)
+  2. east 8 (to wall) -> Route 202 (23, 25)
+  3. west 3 (open) -> Route 202 (20, 25)
+  totals: 3 legs, 2 turns, 1 open, 2 localization
+
+== 00.04b into_sandgem (costs: robust)
+  from: Route202 (18, 25) (19, 25) (20, 25) (18, 26) (19, 26) (20, 26) (18, 27) (19, 27) (20, 27) (set)
+  target: SandgemTown (29, 5) (tile)
+  start candidates: Route 202 (18, 25), Route 202 (19, 25), Route 202 (20, 25), Route 202 (18, 26), Route 202 (19, 26), Route 202 (20, 26), Route 202 (18, 27), Route 202 (19, 27), Route 202 (20, 27)
+  1. south 2 (to wall) -> Route 202 (18, 27), Route 202 (19, 27), Route 202 (20, 27)
+  2. east 12 (to wall) -> Route 202 (30, 27)
+  3. south 10 (to wall) -> Sandgem Town (29, 5)
+  totals: 3 legs, 2 turns, 0 open, 2 localization
+
+== 00.04d north_to_jubilife (costs: route)
+  from: Route202 (30, 24) (tile)
+  target: Route202 (11, 0) (12, 0) (13, 0) (14, 0) (15, 0) (16, 0) (17, 0) (18, 0) (11, 1) (12, 1) (13, 1) (14, 1) (15, 1) (16, 1) (17, 1) (18, 1) (11, 2) (12, 2) (13, 2) (14, 2) (15, 2) (16, 2) (17, 2) (18, 2) (11, 3) (12, 3) (13, 3) (14, 3) (15, 3) (16, 3) (17, 3) (18, 3) (set)
+  start candidates: Route 202 (30, 24)
+  1. south 2 (open) -> Route 202 (30, 26)
+  2. west 27 (to wall) -> Route 202 (3, 26)
+  3. north 12 (to wall) -> Route 202 (3, 14)
+  4. east 14 (to wall) -> Route 202 (17, 14)
+  5. south 8 (to wall) -> Route 202 (17, 22)
+  6. east 13 (to wall) -> Route 202 (30, 22)
+  7. north 18 (to wall) -> Route 202 (30, 4)
+  8. south 1 (open) -> Route 202 (30, 5)
+  9. west 5 (open) -> Route 202 (25, 5)
+  10. north 1 (to wall) -> Route 202 (25, 4)
+  11. west 7 (to wall) -> Route 202 (18, 4)
+  12. north 1 (open) -> Route 202 (18, 3)
+  totals: 12 legs, 11 turns, 4 open, 0 localization
+
+== 00.05 to_the_center (costs: town)
+  from: JubilifeCity (45, 59) (46, 59) (47, 59) (45, 60) (46, 60) (47, 60) (set)
+  target: JubilifeCity (52, 41) facing north (tile)
+  start candidates: Jubilife City (45, 59), Jubilife City (46, 59), Jubilife City (47, 59), Jubilife City (45, 60), Jubilife City (46, 60), Jubilife City (47, 60)
+  1. east 4 (to wall) -> Jubilife City (49, 59), Jubilife City (49, 60)
+  2. north 6 (to wall) -> Jubilife City (49, 54)
+  3. east 1 (open) -> Jubilife City (50, 54)
+  4. north 13 (to wall) -> Jubilife City (50, 41)
+  5. east 2 (open) -> Jubilife City (52, 41)
+  totals: 5 legs, 4 turns, 2 open, 2 localization
+
+== 00.05 to_the_school (costs: town)
+  from: JubilifeCity (52, 41) facing north (tile)
+  target: JubilifeCity (40, 41) facing north (tile)
+  start candidates: Jubilife City (52, 41)
+  1. west 12 (open) -> Jubilife City (40, 41)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.05b below_the_presidents_trigger (costs: town)
+  from: JubilifeCity (40, 41) facing south (tile)
+  target: JubilifeCity (46, 41) facing north (tile)
+  start candidates: Jubilife City (40, 41)
+  1. east 6 (open) -> Jubilife City (46, 41)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.05b past_the_president (costs: route)
+  from: JubilifeCity (46, 40) facing north (tile)
+  target: JubilifeCity (48, 40) facing east (tile)
+  start candidates: Jubilife City (46, 40)
+  1. east 2 (open) -> Jubilife City (48, 40)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.05b below_the_mart_clown (costs: town)
+  from: JubilifeCity (48, 40) facing east (tile)
+  target: JubilifeCity (55, 34) facing north (tile)
+  start candidates: Jubilife City (48, 40)
+  1. north 6 (open) -> Jubilife City (48, 34)
+  2. east 8 (to wall) -> Jubilife City (56, 34)
+  3. west 1 (open) -> Jubilife City (55, 34)
+  totals: 3 legs, 2 turns, 2 open, 0 localization
+
+== 00.05b below_the_tv_clown (costs: town)
+  from: JubilifeCity (55, 34) facing north (tile)
+  target: JubilifeCity (36, 17) facing north (tile)
+  start candidates: Jubilife City (55, 34)
+  1. west 23 (to wall) -> Jubilife City (32, 34)
+  2. north 10 (open) -> Jubilife City (32, 24)
+  3. east 4 (open) -> Jubilife City (36, 24)
+  4. north 7 (open) -> Jubilife City (36, 17)
+  totals: 4 legs, 3 turns, 3 open, 0 localization
+
+== 00.05b below_the_company_clown (costs: town)
+  from: JubilifeCity (36, 17) facing north (tile)
+  target: JubilifeCity (15, 19) facing north (tile)
+  start candidates: Jubilife City (36, 17)
+  1. south 4 (open) -> Jubilife City (36, 21)
+  2. west 21 (open) -> Jubilife City (15, 21)
+  3. north 2 (open) -> Jubilife City (15, 19)
+  totals: 3 legs, 2 turns, 3 open, 0 localization
+
+== 00.05c to_main_boulevard (costs: line)
+  from: JubilifeCity (15, 19) facing north (tile)
+  target: JubilifeCity (15, 22) facing south (tile)
+  start candidates: Jubilife City (15, 19)
+  1. south 3 (open) -> Jubilife City (15, 22)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.05c along_main_boulevard (costs: line)
+  from: JubilifeCity (15, 22) facing south (tile)
+  target: JubilifeCity (45, 22) facing south (tile)
+  start candidates: Jubilife City (15, 22)
+  1. east 30 (open) -> Jubilife City (45, 22)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.05c beside_the_president (costs: line)
+  from: JubilifeCity (45, 22) facing south (tile)
+  target: JubilifeCity (45, 35) facing east (tile)
+  start candidates: Jubilife City (45, 22)
+  1. south 13 (open) -> Jubilife City (45, 35)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 00.05c below_the_route_203_street (costs: line)
+  from: JubilifeCity (45, 35) facing east (tile)
+  target: JubilifeCity (56, 24) facing east (tile)
+  start candidates: Jubilife City (45, 35)
+  1. north 11 (open) -> Jubilife City (45, 24)
+  2. east 11 (open) -> Jubilife City (56, 24)
+  totals: 2 legs, 1 turns, 2 open, 0 localization
+
+== 01.01 west_of_barrys_trigger (costs: town)
+  from: JubilifeCity (58, 22) facing east (tile)
+  target: Route203 (4, 18) facing east (tile)
+  start candidates: Jubilife City (58, 22)
+  1. east 9 (open) -> Route 203 (4, 18)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 01.02 south_to_the_cliff (costs: route)
+  from: Route203 (5, 17) (5, 18) (5, 19) (5, 20) facing east (set)
+  target: Route203 (5, 20) facing south (tile)
+  start candidates: Route 203 (5, 17), Route 203 (5, 18), Route 203 (5, 19), Route 203 (5, 20)
+  1. south 3 (to wall) -> Route 203 (5, 20)
+  totals: 1 legs, 0 turns, 0 open, 1 localization
+
+== 01.02 by_the_gate (costs: route)
+  from: Route203 (5, 20) facing south (tile)
+  target: Route203 (55, 9) facing east (tile)
+  start candidates: Route 203 (5, 20)
+  1. north 2 (open) -> Route 203 (5, 18)
+  2. east 50 (to wall) -> Route 203 (55, 18)
+  3. north 12 (to wall) -> Route 203 (55, 6)
+  4. south 3 (open) -> Route 203 (55, 9)
+  totals: 4 legs, 3 turns, 2 open, 0 localization
+
+== 01.02 west_of_the_hikers_trigger (costs: route)
+  from: OreburghGate (4, 22) (5, 22) facing east (set)
+  target: OreburghGate (6, 22) facing east (tile)
+  start candidates: OreburghGate (4, 22), OreburghGate (5, 22)
+  1. south 1 (to wall) -> OreburghGate (4, 23), OreburghGate (5, 23)
+  2. east 2 (to wall) -> OreburghGate (6, 23)
+  3. north 1 (open) -> OreburghGate (6, 22)
+  totals: 3 legs, 2 turns, 1 open, 2 localization
+
+== 01.02 past_curtis (costs: route)
+  from: OreburghGate (7, 22) facing east (tile)
+  target: OreburghGate (20, 22) facing east (tile)
+  start candidates: OreburghGate (7, 22)
+  1. east 13 (open) -> OreburghGate (20, 22)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 01.02 by_the_east_mouth (costs: route)
+  from: OreburghGate (20, 22) facing east (tile)
+  target: OreburghGate (26, 22) facing east (tile)
+  start candidates: OreburghGate (20, 22)
+  1. east 6 (open) -> OreburghGate (26, 22)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 01.02 west_of_the_welcome (costs: route)
+  from: OreburghCity (2, 13) (3, 13) facing east (set)
+  target: OreburghCity (9, 13) facing east (tile)
+  start candidates: Oreburgh City (2, 13), Oreburgh City (3, 13)
+  1. north 3 (to wall) -> Oreburgh City (2, 10), Oreburgh City (3, 10)
+  2. east 4 (to wall) -> Oreburgh City (6, 10)
+  3. south 3 (open) -> Oreburgh City (6, 13)
+  4. east 3 (open) -> Oreburgh City (9, 13)
+  totals: 4 legs, 3 turns, 2 open, 2 localization
+
+== 01.02b below_the_centers_door (costs: town)
+  from: OreburghCity (26, 22) facing north (tile)
+  target: OreburghCity (47, 21) facing north (tile)
+  start candidates: Oreburgh City (26, 22)
+  1. east 22 (to wall) -> Oreburgh City (48, 22)
+  2. north 1 (to wall) -> Oreburgh City (48, 21)
+  3. west 1 (open) -> Oreburgh City (47, 21)
+  totals: 3 legs, 2 turns, 1 open, 0 localization
+
+== 01.03 above_the_mine (costs: town)
+  from: OreburghCity (47, 21) (46, 21) facing south (set)
+  target: OreburghCity (46, 57) facing south (tile)
+  start candidates: Oreburgh City (47, 21), Oreburgh City (46, 21)
+  1. east 2 (to wall) -> Oreburgh City (48, 21)
+  2. west 4 (open) -> Oreburgh City (44, 21)
+  3. south 20 (to wall) -> Oreburgh City (44, 41)
+  4. west 1 (open) -> Oreburgh City (43, 41)
+  5. south 16 (to wall) -> Oreburgh City (43, 57)
+  6. east 3 (open) -> Oreburgh City (46, 57)
+  totals: 6 legs, 5 turns, 3 open, 1 localization
+
+== 01.05 east_of_barrys_trigger (costs: town)
+  from: OreburghCity (26, 21) (26, 22) facing south (set)
+  target: OreburghCity (7, 13) facing west (tile)
+  start candidates: Oreburgh City (26, 21), Oreburgh City (26, 22)
+  1. south 5 (to wall) -> Oreburgh City (26, 26)
+  2. west 2 (to wall) -> Oreburgh City (24, 26)
+  3. north 5 (to wall) -> Oreburgh City (24, 21)
+  4. west 9 (open) -> Oreburgh City (15, 21)
+  5. north 8 (open) -> Oreburgh City (15, 13)
+  6. west 8 (open) -> Oreburgh City (7, 13)
+  totals: 6 legs, 5 turns, 3 open, 1 localization
+
+== 01.05 through_the_gate (costs: route)
+  from: OreburghGate (27, 22) (26, 22) facing west (set)
+  target: OreburghGate (5, 22) facing west (tile)
+  start candidates: OreburghGate (27, 22), OreburghGate (26, 22)
+  1. north 2 (to wall) -> OreburghGate (27, 20), OreburghGate (26, 21)
+  2. east 1 (to wall) -> OreburghGate (27, 20), OreburghGate (27, 21)
+  3. south 3 (to wall) -> OreburghGate (27, 23)
+  4. west 19 (to wall) -> OreburghGate (8, 23)
+  5. north 1 (to wall) -> OreburghGate (8, 22)
+  6. west 3 (open) -> OreburghGate (5, 22)
+  totals: 6 legs, 5 turns, 1 open, 3 localization
+
+== 01.06 up_jubilifes_road (costs: town)
+  from: Route203 (55, 9) facing west (tile)
+  target: JubilifeCity (41, 8) facing north (tile)
+  start candidates: Route 203 (55, 9)
+  1. south 10 (to wall) -> Route 203 (55, 19)
+  2. west 17 (to wall) -> Route 203 (38, 19)
+  3. north 1 (open) -> Route 203 (38, 18)
+  4. west 60 (open) -> Jubilife City (41, 22)
+  5. north 14 (to wall) -> Jubilife City (41, 8)
+  totals: 5 legs, 4 turns, 2 open, 0 localization
+
+== 01.06 below_rowans_trigger (costs: town)
+  from: JubilifeCity (41, 8) facing north (tile)
+  target: JubilifeCity (47, 8) facing north (tile)
+  start candidates: Jubilife City (41, 8)
+  1. east 6 (to wall) -> Jubilife City (47, 8)
+  totals: 1 legs, 0 turns, 0 open, 0 localization
+
+== 01.08 west_to_the_wall (costs: route)
+  from: JubilifeCity (46, 5) (47, 5) (set)
+  target: JubilifeCity (44, 5) facing west (tile)
+  start candidates: Jubilife City (46, 5), Jubilife City (47, 5)
+  1. west 3 (to wall) -> Jubilife City (44, 5)
+  totals: 1 legs, 0 turns, 0 open, 1 localization
+
+== 01.08 below_the_ravaged_path (costs: town)
+  from: JubilifeCity (44, 5) facing west (tile)
+  target: Route204South (11, 2) facing north (tile)
+  start candidates: Jubilife City (44, 5)
+  1. east 2 (open) -> Jubilife City (46, 5)
+  2. north 19 (to wall) -> Route 204 (14, 18)
+  3. west 2 (open) -> Route 204 (12, 18)
+  4. north 16 (to wall) -> Route 204 (12, 2)
+  5. west 1 (to wall) -> Route 204 (11, 2)
+  totals: 5 legs, 4 turns, 2 open, 0 localization
+
+== 01.09 west_of_the_rock (costs: route)
+  from: RavagedPath (19, 50) facing north (tile)
+  target: RavagedPath (21, 43) facing east (tile)
+  start candidates: RavagedPath (19, 50)
+  1. north 10 (to wall) -> RavagedPath (19, 40)
+  2. south 3 (open) -> RavagedPath (19, 43)
+  3. east 2 (open) -> RavagedPath (21, 43)
+  totals: 3 legs, 2 turns, 2 open, 0 localization
+
+== 01.09 above_the_way_out (costs: route)
+  from: RavagedPath (21, 43) facing east (tile)
+  target: RavagedPath (28, 44) facing south (tile)
+  start candidates: RavagedPath (21, 43)
+  1. east 8 (to wall) -> RavagedPath (29, 43)
+  2. south 1 (to wall) -> RavagedPath (29, 44)
+  3. west 1 (open) -> RavagedPath (28, 44)
+  totals: 3 legs, 2 turns, 1 open, 0 localization
+
+== 01.10 line_1 (costs: line)
+  from: Route204North (20, 26) facing south (tile)
+  target: Route204North (20, 27) (tile)
+  start candidates: Route 204 (20, 26)
+  1. south 1 (open) -> Route 204 (20, 27)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 01.10 line_2 (costs: line)
+  from: Route204North (20, 27) (tile)
+  target: Route204North (11, 27) (tile)
+  start candidates: Route 204 (20, 27)
+  1. west 10 (to wall) -> Route 204 (10, 27)
+  2. east 1 (open) -> Route 204 (11, 27)
+  totals: 2 legs, 1 turns, 1 open, 0 localization
+
+== 01.10 line_3 (costs: line)
+  from: Route204North (11, 27) (tile)
+  target: Route204North (11, 22) (tile)
+  start candidates: Route 204 (11, 27)
+  1. north 5 (open) -> Route 204 (11, 22)
+  totals: 1 legs, 0 turns, 1 open, 0 localization
+
+== 01.10 line_4 (costs: line)
+  from: Route204North (11, 22) (tile)
+  target: Route204North (19, 22) (tile)
+  start candidates: Route 204 (11, 22)
+  1. east 10 (to wall) -> Route 204 (21, 22)
+  2. west 2 (open) -> Route 204 (19, 22)
+  totals: 2 legs, 1 turns, 1 open, 0 localization
+
+== 01.10 line_5 (costs: line)
+  from: Route204North (19, 22) (tile)
+  target: Route204North (19, 12) (tile)
+  start candidates: Route 204 (19, 22)
+  1. north 15 (to wall) -> Route 204 (19, 7)
+  2. south 5 (open) -> Route 204 (19, 12)
+  totals: 2 legs, 1 turns, 1 open, 0 localization
+
+== 01.10 line_6 (costs: line)
+  from: Route204North (19, 12) (tile)
+  target: Route204North (11, 12) (tile)
+  start candidates: Route 204 (19, 12)
+  1. west 9 (to wall) -> Route 204 (10, 12)
+  2. east 1 (open) -> Route 204 (11, 12)
+  totals: 2 legs, 1 turns, 1 open, 0 localization

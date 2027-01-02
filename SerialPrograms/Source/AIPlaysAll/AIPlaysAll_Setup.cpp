@@ -108,6 +108,7 @@
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
+#include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -126,6 +127,7 @@
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_Favorites.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
@@ -938,6 +940,8 @@ public:
     bool player_can_stop() const;
     void stop_player();
     void go_room(const QString& name);
+    bool lacks_games() const;
+    void go_main_window(const QString& room);
     void go_stage();
     void go_on();
     void go_resume_page();
@@ -1009,6 +1013,7 @@ public:
     }
     //  Explorer, with this file selected in its folder (elsewhere: the folder).
     void show_in_folder(const QString& path){
+        m_last_shown = path;
         m_last_folder = QFileInfo(path).absolutePath();
         if (m_test_mode){
             return;
@@ -1037,10 +1042,9 @@ public:
     bool test_log_due(const QString& error) const{
         return !error.isEmpty() && error != m_test_log_error && !phone_waits_for_person(error);
     }
-    //  Makes it in the folder Debug and, when "show", Explorer shows it there.
-    //  "since": the start of the run (ms since the epoch); 0: the start of the
-    //  last run of the window, or the last two hours.
-    TestLogResult make_test_log(const QString& report, const QStringList& log_lines, const QString& error, qint64 since, bool show){
+    //  What to make it of. "since": the start of the run (ms since the epoch);
+    //  0: the start of the last run of the window, or the last two hours.
+    TestLogRequest test_log_request(const QString& report, const QStringList& log_lines, const QString& error, qint64 since) const{
         TestLogRequest request;
         request.report = report;
         request.log_lines = log_lines;
@@ -1052,10 +1056,14 @@ public:
             request.base_folder = m_app_folder.isEmpty() ? request.out_folder : m_app_folder;
             request.log_file = m_app_folder.isEmpty() ? QString("-") : QDir(m_app_folder).filePath("AIPlaysAll.log");
         }
+        return request;
+    }
+    //  Makes it in the folder Debug and, when "show", Explorer shows it there.
+    TestLogResult make_test_log(const QString& report, const QStringList& log_lines, const QString& error, qint64 since, bool show){
         if (!error.isEmpty()){
             m_test_log_error = error;
         }
-        TestLogResult result = AIPlaysAll::make_test_log(request);
+        TestLogResult result = AIPlaysAll::make_test_log(test_log_request(report, log_lines, error, since));
         m_last_test_log = result.path;
         //  The message about a story program that stopped waits for it
         //  (nothing when none waits).
@@ -1069,6 +1077,10 @@ public:
     }
     const QString& last_test_log() const{
         return m_last_test_log;
+    }
+    //  The zip that was made for this error, when it is still there.
+    QString test_log_of(const QString& error) const{
+        return !error.isEmpty() && error == m_test_log_error && QFile::exists(m_last_test_log) ? m_last_test_log : QString();
     }
     void open_device_manager(){
         m_device_manager_opened = true;
@@ -1511,6 +1523,10 @@ public:
     }
     const QString& last_folder() const{
         return m_last_folder;
+    }
+    //  The file that Explorer was asked to show.
+    const QString& last_shown() const{
+        return m_last_shown;
     }
     const QString& copied() const{
         return m_copied;
@@ -2050,6 +2066,7 @@ private:
     bool m_pretend = false;
     QString m_last_url;
     QString m_last_folder;
+    QString m_last_shown;
     QString m_copied;
     QString m_copied_file;
     bool m_device_manager_opened = false;
@@ -6226,11 +6243,16 @@ public:
     //  starts on a card that no other installation has open.
     //  "no_card": a console that needs none (the Game Boy, in the built-in
     //  emulator): no card is looked for, and no webcam is opened instead.
-    explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false, bool no_card = false)
+    //  "network": neither does one that sends its picture itself (the 3DS, the
+    //  Vita, the Wii U): its page showed the card of the Switch (1 January 2027).
+    explicit LiveInput(
+        bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false, bool no_card = false, bool network = false
+    )
         : m_synthetic(synthetic)
         , m_phone_mode(phone.active)
         , m_choosing(choosing)
-        , m_no_card(no_card)
+        , m_no_card(no_card || network)
+        , m_network(network)
     {
         m_clock.start();
         if (m_choosing){
@@ -6408,6 +6430,20 @@ public:
     bool no_card() const{
         return m_no_card;
     }
+    //  ... because it sends its picture to the program that plays.
+    bool network() const{
+        return m_network;
+    }
+    //  For a console without a card: why there is no picture, and what it
+    //  comes from.
+    QString no_card_text() const{
+        return m_network
+            ? T("This console needs no capture card: a program takes its picture over the network.")
+            : T("Choose your game file with the button in the options of AI Plays.");
+    }
+    QString no_card_source() const{
+        return m_network ? T("No capture card needed") : T("Built-in emulator");
+    }
     void select_video(int index, bool remember = true){
         if (m_phone_mode){
             return;
@@ -6456,7 +6492,18 @@ public:
     //  layout picked, full screen). The picture is made that wide: before,
     //  it was always 640, which was blurry when it was drawn bigger.
     void set_preview_width(int width){
-        m_preview_w = std::clamp(width, 320, 3840);
+        m_preview_w = std::clamp(m_whole_wanted ? std::max(width, WHOLE_W) : width, 320, 3840);
+    }
+    //  For a screenshot: as large as the card gives it, whatever the page draws.
+    static constexpr int WHOLE_W = 1920;
+    void want_whole(bool on){
+        m_whole_wanted = on;
+        if (on){
+            m_preview_w = std::max(m_preview_w, WHOLE_W);
+        }
+    }
+    bool is_whole() const{
+        return !m_picture.isNull() && m_picture.width() >= std::min(WHOLE_W, m_size.width());
     }
     //  A picture as wide as it is drawn, no wider than it came. Smoothed when
     //  it is large (the text of the game stays sharp), fast when it is small.
@@ -6482,7 +6529,7 @@ public:
     //  warning for as long as the program ran (build 145). The phone's picture
     //  comes from its agent to both: it is kept.
     void borrow(std::function<QImage(double& fps, int width, QSize& full)> source){
-        if (m_phone_mode || m_synthetic || !source){
+        if (m_phone_mode || (m_synthetic && !m_network) || !source){
             return;
         }
         if (m_borrowed){
@@ -6576,12 +6623,14 @@ public:
     //  (Until 22 December 2026 the picture went dark after two still seconds,
     //  with "No signal", and could not be touched.)
     bool live() const{
-        if (m_synthetic){
+        if (m_synthetic && !m_network){
             return m_video_index >= 0;
         }
         //  (Not on the screen, a program's picture is asked for once a second:
         //  see step_borrowed().)
-        const double patience = (m_borrowed || waits_for_program()) && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
+        //  (An older 3DS sends one or two a second, and fewer on a slow Wi-Fi.)
+        const double patience = m_network ? 6.0
+            : (m_borrowed || waits_for_program()) && !g_window_on_screen.load(std::memory_order_relaxed) ? 4.0 : 2.0;
         return m_has_picture && (
             (double)m_clock.elapsed() / 1000.0 - m_last_frame < patience ||
             (m_phone_mode && m_phone_video != nullptr && m_phone_video->follows_screen())
@@ -6642,7 +6691,7 @@ public:
             step_phone(dt);
             return;
         }
-        if (m_synthetic){
+        if (m_synthetic && !m_network){
             m_synthetic_time += dt;
             if (m_video_index >= 0){
                 const double wave = 0.5 + 0.5 * std::sin(m_synthetic_time * 3.1) * std::sin(m_synthetic_time * 0.9 + 1.0);
@@ -6758,8 +6807,15 @@ private:
         //  the whole frame, 8 MB at 1080p, and then made smaller, 15 times
         //  a second on the window's thread).
         const QImage image = m_borrowed(fps, seen ? m_preview_w : std::min(m_preview_w, 640), full);
-        m_fps = fps;
+        m_fps = std::max(fps, 0.0);
         if (image.isNull()){
+            if (fps < 0 && m_has_picture){
+                //  The program has a picture of its own, and none came yet: the
+                //  last one of a card would be that of another console.
+                m_picture = QImage();
+                m_has_picture = false;
+                m_picture_serial++;
+            }
             return;
         }
         m_last_frame = (double)m_clock.elapsed() / 1000.0;
@@ -7341,6 +7397,7 @@ private:
     bool m_choosing = false;
     //  The console needs no card (see the constructor).
     bool m_no_card = false;
+    bool m_network = false;
     bool m_suspended = false;
     std::unique_ptr<MobileVideo> m_phone_video;
     std::shared_ptr<MobileAudio> m_phone_audio;
@@ -7392,6 +7449,7 @@ private:
     uint64_t m_let_go = 0;
     QImage m_picture;
     int m_preview_w = 640;
+    bool m_whole_wanted = false;    //  want_whole()
     QSize m_size;
     std::atomic<bool> m_has_picture{false};
     quint64 m_picture_serial = 0;
@@ -7523,6 +7581,14 @@ QString board_lost_advice(const QString& error, bool by_itself = false){
     return by_itself ? cable : cable + " " + T("Press Start when the light Board is green again.");
 }
 
+//  What to do when the graphics card of this computer is gone
+//  (AIPlaysAll_GraphicsWatch.h); empty: "error" is another one.
+QString graphics_gone_advice(const QString& error){
+    return error.contains(GRAPHICS_GONE_TEXT)
+        ? T("Windows does not find the graphics card of this computer any more: its driver stopped, or the card came loose or got too hot. Restart the computer and press Start again. If it happens more often, install the newest driver, and check the fan and the power cable of the card.")
+        : QString();
+}
+
 //  A check that is done, one that is still waiting, or one that failed.
 enum class Light{
     OK,
@@ -7584,7 +7650,7 @@ public:
         , m_game_info(&canvas.request().games[(size_t)game])
         , m_game_name(canvas.request().games[(size_t)game].name)
         , m_build(canvas.request().build)
-        , m_input(canvas.test_mode(), phone_source(canvas), false, canvas.console_code() == "mgba")
+        , m_input(canvas.test_mode(), phone_source(canvas), false, canvas.console_code() == "mgba", is_net_console(canvas.console_code()))
         , m_probe(canvas.app_folder(), canvas.scan_override())
         , m_test_probe(canvas.test_mode())
     {
@@ -7686,7 +7752,7 @@ public:
         auto still = [](const Smooth& smooth){
             return smooth.value == smooth.target;
         };
-        return t > 2.0 && m_toast_left <= 0 &&
+        return t > 2.0 && m_toast_left <= 0 && !m_zip_wanted && m_zip == nullptr &&
             still(m_scroll) && still(m_open) && still(m_wide) && still(m_shift) && still(m_away) &&
             still(m_log_over) && still(m_lanes_over) && still(m_full) && still(m_chrome);
     }
@@ -7765,6 +7831,7 @@ public:
             m_toast_left -= dt;
         }
         m_probe.step(dt, m_test_probe);
+        step_zip(dt);
         step_run(dt);
         step_refused(dt);
         step_options(dt);
@@ -7879,7 +7946,7 @@ public:
             m_level = id.mid(4).toInt();
             m_log_offset = 0;
         }else if (id == "copy-claude" || id == "errcard:copy"){
-            copy_for_claude(canvas);
+            want_zip(canvas, copy_for_claude(canvas));
         }else if (id == "errcard:report"){
             report_on_github(canvas);
         }else if (id == "errcard:close"){
@@ -8585,7 +8652,7 @@ protected:
     //  in its panel). Escape gives the keyboard back (and closes what was only
     //  opened for it); Start starts the program that is open.
     bool keys_offered(Canvas& canvas) const{
-        if (!canvas.app_mode() || !canvas.app().program_key || m_input.phone() || !m_input.has_picture()){
+        if (!canvas.app_mode() || !canvas.app().program_key || m_input.phone() || m_input.network() || !m_input.has_picture()){
             return false;
         }
         if (m_run == RunState::NONE){
@@ -9005,7 +9072,7 @@ protected:
     //  The debug report, the error pictures of the last run and the end of
     //  the log in one zip in the folder Debug, after an error. (The buttons
     //  "Copy log", "Save .txt" and "Save .zip" are gone, 7 December 2026:
-    //  "Copy for Claude" is enough, and the zip still comes by itself.)
+    //  "Copy for AI" is enough. It makes this zip too: want_zip().)
     TestLogResult save_test_log(Canvas& canvas, const QString& error, bool show = true){
         poll_log();
         QStringList lines;
@@ -9515,6 +9582,8 @@ protected:
         }else if (m_input.phone()){
             const QString why = m_input.phone_sound_error();
             out << "Audio: the phone's sound has not come in" + (why.isEmpty() ? QString(" (yet; Android 11 or newer sends it while this window is on the screen)") : " (" + why + ")");
+        }else if (m_input.network()){
+            out << QString("Audio: none (this console sends no sound)");
         }else{
             out << "Audio: " + (m_input.audio_name().isEmpty() ? QString("no input found for this card") : m_input.audio_name() + ", cannot be read");
         }
@@ -9532,6 +9601,7 @@ protected:
             out << QString("Phone (USB): the agent of this computer did not answer since the start (or was not asked)");
         }
         out << "Board: " + (m_input.phone() ? QString("not needed (a phone gets its taps over USB)")
+            : m_input.network() ? QString("not needed (this console is played over the network)")
             : m_board_ok || !m_board_name.isEmpty() ? m_board_name : QString("not found"));
         out << "Serial ports: " + (m_ports.isEmpty() ? QString("none") : m_ports.join(", "));
         out << "Video inputs: " + (m_input.video_names().isEmpty() ? QString("none") : m_input.video_names().join(", "));
@@ -9632,25 +9702,118 @@ protected:
     //  message is too long" with ~60,000 characters) and Anthropic gives no
     //  exact number, so the line is drawn well below that. A longer report
     //  becomes a .md file that is on the clipboard as a file: Ctrl+V in the
-    //  chat attaches it, and the folder opens to drag it in from there.
+    //  chat attaches it, and the folder opens (with the zip, see want_zip())
+    //  to drag it in from there.
     static constexpr int CHAT_TEXT_LIMIT = 20000;
-    void copy_for_claude(Canvas& canvas){
+    //  (Returns the report.)
+    QString copy_for_claude(Canvas& canvas){
         const QString text = report();
         if (text.size() <= CHAT_TEXT_LIMIT){
             canvas.copy_text(text);
             toast(T("Copied. Paste it into your AI chat."));
-            return;
+            return text;
         }
         const QString path = write_report(canvas, text, ".md");
         if (path.isEmpty()){
             //  Better too long than nothing: the chat may still take it as a file.
             canvas.copy_text(text);
             toast(T("Could not save the file."));
-            return;
+            return text;
         }
         canvas.copy_file(path);
-        canvas.open_folder(QFileInfo(path).absolutePath());
         toast(T("Too long for a chat message: copied as a file. Paste it into your AI chat."));
+        return text;
+    }
+
+    //  ---- the zip of "Copy for AI"
+    //
+    //  The report goes to an AI chat. Somebody who looks into a fault wants the
+    //  end of the log file and a picture with it: the test log zip, which came
+    //  only when an error had stopped the program. So the button makes it too,
+    //  at any moment, next to the report in the folder Debug, and Explorer
+    //  shows it there. Not on this thread: the program plays on, and its
+    //  picture goes over this one.
+
+    //  (The report as it was copied.)
+    void want_zip(Canvas& canvas, const QString& text){
+        const QString made = canvas.test_log_of(m_error_card);
+        if (!made.isEmpty()){
+            //  This error has one already.
+            zip_is_there(canvas, made);
+            return;
+        }
+        if (m_zip != nullptr){
+            return;     //  (one is being made)
+        }
+        m_zip_wanted = true;
+        m_zip_report = text;
+        m_zip_wait = 0;
+        m_input.want_whole(!m_input.phone());
+    }
+    void zip_is_there(Canvas& canvas, const QString& path){
+        canvas.show_in_folder(path);
+        toast(T("Copied for AI. For a bug report, send the zip in the folder Debug."), 7.0);
+    }
+    void step_zip(double dt){
+        if (m_canvas == nullptr){
+            return;
+        }
+        if (m_zip != nullptr){
+            if (!m_zip->done.load(std::memory_order_acquire)){
+                return;
+            }
+            const TestLogResult result = m_zip->result;
+            m_zip.reset();
+            if (!result.path.isEmpty()){
+                zip_is_there(*m_canvas, result.path);
+                return;
+            }
+            global_logger_tagged().log("The test log zip could not be made: " + result.problem.toStdString(), COLOR_RED);
+            toast(T("Could not save the file."));
+            m_canvas->open_folder(m_canvas->debug_folder());
+            return;
+        }
+        if (!m_zip_wanted){
+            return;
+        }
+        m_zip_wait += dt;
+        const bool picture = !m_input.phone() && m_input.has_picture();
+        if (picture && !m_input.is_whole() && m_zip_wait < 1.5){
+            return;     //  (the next one is as large as the card gives it)
+        }
+        m_zip_wanted = false;
+        m_input.want_whole(false);
+        QStringList lines;
+        for (const LogEntry& entry : m_log){
+            lines << entry.text;
+        }
+        TestLogRequest request = m_canvas->test_log_request(m_zip_report, lines, m_error_card, m_run_started_msec);
+        m_zip_report.clear();
+        if (running_here() && m_run != RunState::PLAYING){
+            request.running = m_run_program;
+        }
+        if (picture){
+            request.screenshot = m_input.picture();
+        }
+        request.no_screenshot = m_input.phone()
+            ? "the screen of a phone can show names of players and messages; the pictures that the program kept are in here"
+            : "there was no picture";
+        m_zip = std::make_shared<ZipWork>();
+        const auto work = [zip = m_zip, request = std::move(request)]{
+            try{
+                zip->result = AIPlaysAll::make_test_log(request);
+            }catch (const std::exception& e){
+                zip->result.problem = e.what();
+            }catch (...){
+                zip->result.problem = "unknown error";
+            }
+            zip->done.store(true, std::memory_order_release);
+        };
+        if (m_canvas->test_mode()){
+            work();
+        }else{
+            std::thread(work).detach();
+        }
     }
     void toast(const QString& text, double seconds = 3.0){
         m_toast = text;
@@ -10562,7 +10725,7 @@ protected:
         painter.drawRect(box);
         if (m_input.has_picture() && !m_input.picture().isNull()){
             const QImage& image = m_input.picture();
-            const double scale = m_input.phone() ? std::min(box.width() / image.width(), box.height() / image.height())
+            const double scale = m_input.phone() || m_input.network() ? std::min(box.width() / image.width(), box.height() / image.height())
                 : std::max(box.width() / image.width(), box.height() / image.height());
             const double w = image.width() * scale;
             const double h = image.height() * scale;
@@ -10587,7 +10750,7 @@ protected:
             QString sub = m_input.phone()
                 ? (m_input.error().isEmpty() ? T("Waiting for the phone.") : m_input.error())
                 : m_input.card_missing() ? m_input.card_notice()
-                : m_input.no_card() ? T("Choose your game file with the button in the options of AI Plays.")
+                : m_input.no_card() ? m_input.no_card_text()
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.") : (m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error());
             draw_text_cy(painter, title, box.center().x(), box.center().y() - 18, ui_font(34, 600), white(0.75 * a), Qt::AlignHCenter);
             int line = 0;
@@ -10607,7 +10770,7 @@ protected:
         panel(painter, box, 24, QColor(), white(0.26 * a), 1.6);
 
         //  "Live", and the size of the picture.
-        if (m_input.video_index() >= 0 || m_shows_game){
+        if (m_input.video_index() >= 0 || m_shows_game || (m_input.network() && m_input.has_picture())){
             const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") : T("No signal");
             const QFont font = ui_font(21, 600);
@@ -10664,7 +10827,8 @@ protected:
         }
 
         //  The name of the card (a list when there are more), and the sound.
-        const QString source = m_shows_game || m_input.no_card() ? T("Built-in emulator")
+        const QString source = m_shows_game ? T("Built-in emulator")
+            : m_input.no_card() ? m_input.no_card_source()
             : m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()]
             : m_input.card_missing() ? m_input.missing_card() : T("No capture card");
         const QFont font = ui_font(25, 600);
@@ -11535,7 +11699,15 @@ protected:
         return m_input.phone() && m_input.live() && std::lround(m_input.fps()) <= 0;
     }
     //  Over the live picture: "1080p, 60 fps".
+    QString picture_rate() const{
+        //  (One or two a second of an older 3DS: "1.7" says more than "2".)
+        const double fps = m_input.fps();
+        return tr_ui("%1 fps").arg(m_input.network() && fps < 9.95 ? QString::number(fps, 'f', 1) : QString::number((int)std::lround(fps)));
+    }
     QString picture_note() const{
+        if (m_input.network()){
+            return picture_rate();
+        }
         const QString size = QString::number(m_input.picture_size().height()) + "p";
         return phone_stands_still() ? size : size + ", " + QString::number((int)std::lround(m_input.fps())) + " fps";
     }
@@ -11546,12 +11718,15 @@ protected:
             if (phone_stands_still()){
                 return T("the screen stands still");
             }
-            return m_input.live() ? tr_ui("%1 fps").arg((int)std::lround(m_input.fps())) : T("no picture");
+            return m_input.live() ? picture_rate() : T("no picture");
         case Lane::AUDIO:
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");
         case Lane::BOARD:
             if (m_input.phone()){
                 return T("a phone needs no board");
+            }
+            if (m_input.network()){
+                return T("this console needs no board");
             }
             if (m_shows_game || m_input.no_card()){
                 return T("the emulator needs no board");
@@ -11813,6 +11988,10 @@ public:
         if (!board_lost.isEmpty()){
             return board_lost;
         }
+        const QString graphics_gone = graphics_gone_advice(error);
+        if (!graphics_gone.isEmpty()){
+            return graphics_gone;
+        }
         if (e.contains("home menu")){
             //  Of a game that also runs in an emulator: the card shows only the
             //  first two lines of the error, not what it says of that.
@@ -11884,7 +12063,7 @@ protected:
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
         const QString error = phone ? QString(m_error_card).remove(phone_permission_advice()).trimmed()
-            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
+            : no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty() && graphics_gone_advice(m_error_card).isEmpty()
             ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
             : m_error_card.simplified().section(". ", 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
@@ -12104,6 +12283,17 @@ protected:
     QString m_toast;
     double m_toast_left = 0;
     QString m_saved_path;
+
+    //  The zip of "Copy for AI" (step_zip()): it waits for a picture, then a
+    //  thread makes it.
+    struct ZipWork{
+        std::atomic<bool> done{false};
+        TestLogResult result;
+    };
+    bool m_zip_wanted = false;
+    QString m_zip_report;
+    double m_zip_wait = 0;
+    std::shared_ptr<ZipWork> m_zip;
     bool m_source_open = false;
     bool m_advice_open = false;     //  What AIPlaysAll knows of the card (the button "i").
 
@@ -15145,9 +15335,10 @@ public:
         if (out.on && m_canvas->app().program_picture){
             QSize full;
             const QImage image = m_canvas->app().program_picture(out.fps, 640, full);
-            if (!image.isNull()){
+            if (!image.isNull() || out.fps < 0){
                 m_last_picture = image;
             }
+            out.fps = std::max(out.fps, 0.0);
             out.picture = m_last_picture;
         }
         return out;
@@ -17144,6 +17335,10 @@ void Canvas::go_done_phone(){
     });
 }
 void Canvas::go_games(int selected){
+    if (m_new && lacks_games()){
+        go_main_window("games");
+        return;
+    }
     fill_games();
     queue_page([this, selected]{
         return m_new ? std::unique_ptr<Page>(new GamesRoom(*this, selected)) : std::unique_ptr<Page>(new GamesPage(*this, selected));
@@ -18483,7 +18678,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"start", "Start",
             "Starts the program. While it runs, the same button stops it."},
         {"copy-claude", "When something goes wrong",
-            "Copy for AI makes a report with the build, the program, its options and the log. Paste it into an AI chat, or add it to a bug report."},
+            "Copy for AI makes a report with the build, the program, its options and the log, to paste into an AI chat. It also makes a zip for a bug report, with the log and the pictures, in the folder Debug."},
     };
     if (m_tour_page == "programs"){
         return PROGRAMS;
@@ -20745,6 +20940,96 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         checker.check(canvas.page_name() == "console", "then the console, not " + canvas.page_name());
         shot(canvas, "-20-first-console");
     }
+    //  The setup has no games of its own (the main window lists them): the
+    //  cross next to its first step leads there, never to an empty list.
+    for (const char* room : {"games", "together", "settings"}){
+        SetupRequest request = given;
+        request.games.clear();
+        request.programs.clear();
+        request.list_games = nullptr;
+        request.ask_console = true;
+        request.ask_board = true;
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.set_scan([]{ return HardwareState(); });
+        QEventLoop loop;
+        canvas.start(&loop);
+        canvas.show();
+        canvas.wait(2.5);
+        for (int c = 0; c < CONSOLE_COUNT; c++){
+            if (QString(CONSOLES[c].code) == "3ds"){
+                canvas.click("console:" + QString::number(c));
+            }
+        }
+        canvas.wait(0.3);
+        canvas.click("continue");
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() != "console" && canvas.click("back"), "the steps of the 3DS follow: " + canvas.page_name());
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() == "console" && canvas.click(QString("arm:") + room),
+            "the setup is at the choice of a console, with the cross next to it: " + canvas.page_name());
+        canvas.wait(1.5);
+        checker.check(canvas.finished() && canvas.result().console_code == "3ds" && canvas.result().open_panel == QString("room ") + room,
+            QString(room) + " in the setup ends it, and the main window shows it: " + canvas.page_name() + ", " + canvas.page_state()
+            + ", " + canvas.result().console_code + ", " + canvas.result().open_panel);
+    }
+    //  The window around the consoles has no games either.
+    {
+        SetupRequest request = given;
+        request.games.clear();
+        request.programs.clear();
+        request.list_games = nullptr;
+        request.overview = true;
+        request.host = true;
+        request.instance_list = []{ return sample_consoles(); };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        canvas.go_on();
+        canvas.wait(1.0);
+        checker.check(canvas.page_name() == "now" && canvas.last_url().startsWith("console:") && canvas.last_url().endsWith("/games"),
+            "the overview asks the window of a console for its games: " + canvas.page_name() + ", " + canvas.last_url());
+    }
+    //  Another console for this installation: the page says that this one
+    //  changes, and has the way to a second one. And a console is closed from
+    //  its own window too.
+    {
+        SetupRequest request = given;
+        request.ask_game = true;
+        request.console_code = "3ds";
+        request.instance_list = []{ return sample_consoles(); };
+        Canvas canvas(request, true);
+        canvas.set_new_look(true);
+        canvas.resize(1920, 1080);
+        canvas.set_scan([]{ return HardwareState(); });
+        canvas.start(nullptr);
+        canvas.show();
+        canvas.wait(2.0);
+        canvas.click("console");
+        canvas.wait(1.5);
+        shot(canvas, "-26-another-console");
+        const QString own = instance_name_text(sample_consoles().front());
+        checker.check(canvas.page_name() == "console" && !own.isEmpty() && words.join(" ").contains(own) && canvas.has_hit("console-new"),
+            name + ": another console says which installation changes (" + own + ")");
+        canvas.click("console-new");
+        canvas.wait(1.5);
+        checker.check(canvas.page_name() == "games" && canvas.console_code() == "3ds", name + ": a new console leaves this one as it was: " + canvas.console_code());
+        canvas.go_room("devices");
+        canvas.wait(1.5);
+        for (const InstanceInfo& info : sample_consoles()){
+            if (info.running && !info.main){
+                canvas.click("dev-close:" + info.id);
+                break;
+            }
+        }
+        canvas.wait(0.3);
+        shot(canvas, "-27-close-a-console");
+        checker.check(canvas.has_hit("dev-close:" + canvas.own_id()), name + ": a console can be closed in its own window");
+    }
     if (full){
         SetupRequest request = given;
         request.ask_game = true;
@@ -20992,6 +21277,22 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.press_key(Qt::Key_Return);
         canvas.wait(0.6);
         shot(canvas, "-17-ai-told");
+        {
+            //  Copy for AI makes the test log zip too, while it plays.
+            canvas.click("copy-claude");
+            canvas.wait(1.2);
+            const QString zip = canvas.last_shown();
+            QStringList names;
+            QString text;
+            checker.check(read_zip(zip, names, "report.md", text) && names.contains("Screenshot.png") &&
+                text.contains("Why it stopped: it did not: " + ai_program + " was running"),
+                name + ": Copy for AI makes a zip with the report and a picture while a program plays: \"" + zip + "\" with " + names.join(", "));
+            checker.check(stopped == 0, "and the program goes on");
+            if (pictures){
+                //  (Not with shot(): the message lies over the page for a moment.)
+                save(canvas, folder, name + "-28-ai-copied");
+            }
+        }
         ClaudePlays::set_ai_now(ClaudePlays::AiNow());
         canvas.set_state(false, QString());
         canvas.wait(0.6);
@@ -21075,6 +21376,130 @@ void test_other_consoles(Checker& checker, const QString& folder, const SetupReq
     list[1].running = false;
     canvas.come_on_screen();
     checker.check(canvas.live_elsewhere() == nullptr, "a console that was closed does not stream");
+}
+
+//  A console that sends its picture over the network (an older 2DS showed the game
+//  of the Switch, from its capture card, 1 January 2027): its page opens no card,
+//  says so, and shows the two screens of the console while a program plays it.
+void test_network_page(Checker& checker, const QString& folder, const SetupRequest& given, bool new_look){
+    const QString name = new_look ? "network-page" : "setup-64k-network-page";
+    enum class Comes{ NOTHING_YET, SCREENS };
+    Comes comes = Comes::NOTHING_YET;
+    Canvas* screen = nullptr;
+    QPointer<QWidget> content;
+    int asked = 0;
+    AppActions actions;
+    actions.open_program = [&](int game, const QString& program){
+        QLabel* label = new QLabel("The page of " + program);
+        content = label;
+        screen->host(label, game, screen->request().games[(size_t)game].name, program);
+        return true;
+    };
+    actions.close_program = [&]{
+        if (content != nullptr){
+            QWidget* widget = content.data();
+            screen->unhost(widget);
+            delete widget;
+        }
+        return true;
+    };
+    actions.start_program = []{};
+    actions.stop_program = []{};
+    actions.program_picture = [&](double& fps, int, QSize& size) -> QImage{
+        asked++;
+        fps = comes == Comes::SCREENS ? 1.7 : -1;
+        if (comes == Comes::NOTHING_YET){
+            return QImage();
+        }
+        QImage top(400, 240, QImage::Format_ARGB32);
+        QImage bottom(320, 240, QImage::Format_ARGB32);
+        top.fill(QColor(20, 160, 60));
+        bottom.fill(QColor(30, 60, 200));
+        const QImage both = ThreeDS::both_screens(top, bottom);
+        size = both.size();
+        return both;
+    };
+    SetupRequest request = given;
+    request.console_code = "3ds";
+    int game = -1;
+    for (size_t c = 0; c < request.games.size(); c++){
+        if (request.games[c].consoles.contains("3ds") && request.games[c].name.contains("Ultra Sun")){
+            game = (int)c;
+        }
+    }
+    checker.check(game >= 0, "Ultra Sun and Ultra Moon is one of the games");
+    if (game < 0){
+        return;
+    }
+    const QString before = current_language_code();
+    Canvas canvas(request, true, nullptr, &actions);
+    screen = &canvas;
+    canvas.set_new_look(new_look);
+    canvas.resize(1920, 1080);
+    canvas.set_scan([]{ return HardwareState(); });
+    canvas.start(nullptr);
+    canvas.show();
+    canvas.wait(2.0);
+    canvas.pick_program(game, "Shiny Hunt - Soft Reset");
+    canvas.wait(1.5);
+    QImage picture;
+    const auto words = [&]{
+        Ink ink;
+        g_ink = &ink;
+        picture = canvas.picture();
+        g_ink = nullptr;
+        QString out;
+        for (const Ink::Item& item : ink.items){
+            out += item.words;
+        }
+        checker.check(ink.over.isEmpty(), name + ": texts over each other: " + ink.over.join("; "));
+        return out.remove(' ');
+    };
+    //  How much of the page has the color of a screen of the console.
+    const auto part = [&](const QColor& color){
+        int seen = 0;
+        int all = 0;
+        for (int y = 0; y < picture.height(); y += 6){
+            for (int x = 0; x < picture.width(); x += 6){
+                seen += picture.pixelColor(x, y) == color ? 1 : 0;
+                all++;
+            }
+        }
+        return all == 0 ? 0.0 : (double)seen / all;
+    };
+    const auto shows = [&]{
+        return part(QColor(20, 160, 60)) > 0.01 && part(QColor(30, 60, 200)) > 0.01;
+    };
+    for (const char* code : {"nl", "de", "fr", "es", "ja", "zh", "en"}){
+        preview_language(code);
+        canvas.wait(0.3);
+        const QString says = words();
+        checker.check(says.contains(T("This console needs no capture card: a program takes its picture over the network.").remove(' ')),
+            name + ": why there is no picture, in " + code + ": " + says.left(400));
+        save(canvas, folder, name + "-" + code);
+    }
+    checker.check(asked == 0 && !shows(), name + ": no picture before a program plays");
+    checker.check(!canvas.has_hit("source"), name + ": there is no list of capture cards to pick from");
+
+    canvas.click("start");
+    canvas.wait(0.5);
+    canvas.set_state(true, "Running Shiny Hunt - Soft Reset 0:00:04");
+    canvas.wait(1.0);
+    (void)words();
+    checker.check(asked > 0 && !shows(), name + ": the console sent nothing yet, and the page shows nothing");
+    comes = Comes::SCREENS;
+    canvas.wait(1.0);
+    const QString plays = words();
+    checker.check(shows(), name + ": both screens of the console are on the page: " + QString::number(part(QColor(20, 160, 60))) + ", " + QString::number(part(QColor(30, 60, 200))));
+    checker.check(plays.contains("1.7"), name + ": and how many pictures come in a second: " + plays.left(400));
+    save(canvas, folder, name + "-plays");
+    comes = Comes::NOTHING_YET;
+    canvas.wait(0.6);
+    (void)words();
+    checker.check(!shows(), name + ": the next program starts without the last picture of the one before");
+    canvas.set_state(false, "Ready");
+    canvas.wait(0.6);
+    preview_language(before);
 }
 
 //  The phone does not let this computer in (after a restart of the computer it
@@ -21347,6 +21772,7 @@ int run_new_design_pictures(QApplication& application, const QString& folder, co
     test_other_consoles(checker, folder, request);
     test_settings_update(checker, folder, request);
     test_phone_permission(checker, folder, request, true);
+    test_network_page(checker, folder, request, true);
     look(before);
     QFile report(QDir(folder).filePath("report.txt"));
     if (report.open(QIODevice::WriteOnly)){
@@ -23860,6 +24286,23 @@ int run_setup_test(QApplication& application, const QString& folder){
         test_phone_permission(checker, folder, phone_request, false);
     }
 
+    //  ---- a 3DS: its page shows its own picture, and no capture card
+    {
+        SetupRequest n3ds_request;
+        n3ds_request.games = test_games_with_consoles();
+        HomeGame usum;
+        usum.name = "Ultra Sun and Ultra Moon";
+        usum.consoles = QStringList{"3ds"};
+        usum.programs = 1;
+        n3ds_request.games.push_back(usum);
+        HomeProgram hunt;
+        hunt.game = (int)n3ds_request.games.size() - 1;
+        hunt.name = "Shiny Hunt - Soft Reset";
+        hunt.description = "Resets for a shiny.";
+        n3ds_request.programs.push_back(hunt);
+        test_network_page(checker, folder, n3ds_request, false);
+    }
+
     //  ---- the phone, picked again from the games
     {
         SetupRequest again_request;
@@ -24347,7 +24790,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.click("copy-claude");
         const QString long_file = programs_canvas.copied_file();
         checker.check(long_file.endsWith(".md") && QFile::exists(long_file) && QFileInfo(long_file).size() > 20000, "Copy for AI makes a .md file when the report is too long for a chat message");
+        programs_canvas.wait(0.3);
         checker.check(programs_canvas.copied().isEmpty() && programs_canvas.last_folder().endsWith("Debug"), "it copies the file, not the text, and shows where it is");
+        checker.check(!programs_canvas.last_test_log().isEmpty(), "the zip of the error before it is still known");
 
         //  The cards.
         checker.check(programs_canvas.has_hit("source"), "there is a list of cards to pick from");
@@ -25718,6 +26163,23 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(1.0);
         window_screen.set_state(true, "Running Push Joy Sticks 0:01");
         window_screen.wait(0.3);
+        //  Copy for AI makes the test log zip too, while the program runs: the
+        //  log and a picture of that moment.
+        QString zip_of_run;
+        {
+            const QString before = window_screen.last_shown();
+            window_screen.click("copy-claude");
+            window_screen.wait(2.0);
+            zip_of_run = window_screen.last_shown();
+            checker.check(zip_of_run != before && zip_of_run.endsWith(".zip"), "Copy for AI makes a test log zip while a program runs, and shows it");
+            QStringList names;
+            QString text;
+            const bool read = read_zip(zip_of_run, names, "report.md", text);
+            checker.check(read && names.contains("Screenshot.png") && text.contains("# AIPlaysAll debug report"), "with the report and a picture of the game");
+            checker.check(text.contains("Why it stopped: it did not: Push Joy Sticks was running"), "and it says that the program goes on");
+            checker.check(window_screen.page_state().contains(";run=running;"), "which it does");
+            save(window_screen, folder, "setup-64b-programs-copied-zip");
+        }
         window_screen.set_error("Unable to detect the overworld.");
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.6);
@@ -25742,6 +26204,11 @@ int run_setup_test(QApplication& application, const QString& folder){
                 AIPlaysAll::bug_report_clean("see https://github.com/MajorLOL/AIPlaysAll/issues") == "see https://github.com/MajorLOL/AIPlaysAll/issues" &&
                 AIPlaysAll::bug_report_clean("channel 1234567890123456789 and /home/someone/x.log") == "channel <id> and x.log",
                 "the report keeps no folder, account name or Discord id");
+        }
+        {
+            window_screen.click("errcard:copy");
+            window_screen.wait(2.0);
+            checker.check(window_screen.last_shown() == window_screen.last_test_log() && window_screen.last_shown() != zip_of_run, "Copy for AI on the card shows the zip of that error, it makes no second one");
         }
         window_screen.set_error(QString());
         window_screen.click("errcard:close");
@@ -25873,6 +26340,13 @@ int run_setup_test(QApplication& application, const QString& folder){
                 ProgramsPage::error_advice(lost).startsWith("The USB cable between the board and this computer came loose") &&
                     ProgramsPage::error_advice(lost).contains("Press Start") && !board_lost_advice(lost, true).contains("Press Start"),
                 "a lost board: the card says which cable, and to press Start when it does not start again by itself"
+            );
+            const QString no_graphics = QString::fromStdString(graphics_gone_error("NVIDIA GeForce RTX 3060"));
+            checker.check(
+                ProgramsPage::error_advice(no_graphics).startsWith("Windows does not find the graphics card") &&
+                    ProgramsPage::error_advice(no_graphics.simplified()) == ProgramsPage::error_advice(no_graphics) &&
+                    graphics_gone_advice(lost).isEmpty() && board_lost_advice(no_graphics).isEmpty() && no_buttons_advice(no_graphics).isEmpty(),
+                "a graphics card that is gone: the card says to restart the computer"
             );
             preview_language(before);
         }

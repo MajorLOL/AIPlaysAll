@@ -142,8 +142,8 @@ void checkpoint_36(
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_IN, -0.219, +1, 640ms});
 
         //  AIPlaysAll: along the map. The way below leads against a large rock: on a Switch it failed
-        //  20 of 20 times. It is still taken now and then, in case something is in the way of the other one.
-        if (attempt_number % 3 != 2){
+        //  21 of 21 times. It is still taken now and then, in case something is in the way of the other one.
+        if (attempt_number % 5 != 4){
             ride_to_porto_marinada(env.program_info(), env.console, context);
             return;
         }

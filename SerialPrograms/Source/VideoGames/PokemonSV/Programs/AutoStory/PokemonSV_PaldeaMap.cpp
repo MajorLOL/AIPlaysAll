@@ -218,9 +218,9 @@ std::optional<MapPlace> locate_player(
 }
 
 
-void fly_to_pokecenter_at(
+bool try_to_fly_to_pokecenter_at(
     const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
-    const MapPlace& pokecenter, const PaldeaGuess& from, bool check_landing
+    const MapPlace& pokecenter, const PaldeaGuess& from
 ){
     //  On the screen, in pixels of 1080p.
     const double ON_ICON = 10;
@@ -237,7 +237,7 @@ void fly_to_pokecenter_at(
     if (!here){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
-            "fly_to_pokecenter_at(): The map does not show where the player is.",
+            "try_to_fly_to_pokecenter_at(): The map does not show where the player is.",
             stream
         );
     }
@@ -265,7 +265,7 @@ void fly_to_pokecenter_at(
         if (pushes >= MAX_PUSHES || not_seen >= 4){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
-                "fly_to_pokecenter_at(): Unable to move the cursor of the map to " + text_of(pokecenter) + ".",
+                "try_to_fly_to_pokecenter_at(): Unable to move the cursor of the map to " + text_of(pokecenter) + ".",
                 stream
             );
         }
@@ -285,7 +285,14 @@ void fly_to_pokecenter_at(
             here = expected;
         }
     }
-    if (!fly_to_overworld_from_map(info, stream, context, true)){
+    return fly_to_overworld_from_map(info, stream, context, true);
+}
+
+void fly_to_pokecenter_at(
+    const ProgramInfo& info, VideoStream& stream, ProControllerContext& context,
+    const MapPlace& pokecenter, const PaldeaGuess& from, bool check_landing
+){
+    if (!try_to_fly_to_pokecenter_at(info, stream, context, pokecenter, from)){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "fly_to_pokecenter_at(): The map does not let the player fly to " + text_of(pokecenter) + ".",

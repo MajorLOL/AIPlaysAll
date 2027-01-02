@@ -1028,14 +1028,14 @@ jobs:
             "my second installation" | Out-File "$old/Installations/2/installation.json" -Encoding ascii
             return (Resolve-Path $old).Path
           }
-          function Apply($old, $program = 0) {
+          function Apply($old, $program = 0, $language = "en") {
             #  Where the program puts a download: Updates/<version>/package/AIPlaysAll.
             $new = Join-Path $old "Updates/0.0.0.1/package/AIPlaysAll"
             Remove-Item -Recurse -Force (Join-Path $old "Updates") -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
             Copy-Item -Recurse "package/AIPlaysAll" $new
             $p = Start-Process -FilePath "$new/AIPlaysAll.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
-              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "$program", "--build", "0.0.0.1", "--no-restart"
+              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "$program", "--build", "0.0.0.1", "--language", $language, "--no-restart"
             )
             if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }
             Write-Host "---- Updates/update.log ----"
@@ -1075,12 +1075,14 @@ jobs:
           $outcome = Outcome $old
           if ($null -eq $outcome -or -not $outcome.ok -or $outcome.build -ne "0.0.0.1") { Fail "the note for the next start does not say that it worked." }
 
-          #  2. A file of the old copy is in use: everything is put back.
+          #  2. A file of the old copy is in use: everything is put back, and the
+          #  note names the program that has it (this one, PowerShell), in the
+          #  language of the program that was updated.
           $old = New-Copy "update-test-2"
           $before = (Get-FileHash "$old/AIPlaysAll.exe").Hash
           $held = [System.IO.File]::Open("$old/version.txt", "Open", "Read", "None")
           try {
-            $code = Apply $old
+            $code = Apply $old 0 "nl"
           } finally {
             $held.Close()
           }
@@ -1091,6 +1093,8 @@ jobs:
           if ((Get-FileHash "$old/AIPlaysAll.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
           $outcome = Outcome $old
           if ($null -eq $outcome -or $outcome.ok) { Fail "the note for the next start does not say that it failed." } else { Write-Host "What the program will say: $($outcome.message)" }
+          if ("$($outcome.message)" -notmatch "pwsh") { Fail "the note does not name the program that has the file in use." }
+          if ("$($outcome.message)" -notmatch "in gebruik door") { Fail "the note is not in the language that was asked for." }
 
           #  3. A process that is left of the old copy (its main window, another
           #  installation) hangs, with its lock: it is ended after half a minute.
@@ -1578,7 +1582,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: '3a9f1dcef2e45a2e334f611f15fd17c31b2ef4d7'  # main on 26 December 2026 (#86 to #94: which capture card took which picture, for the Linux build's --augment-color-distortions); move it on purpose
+          ref: '722f32ffe8baa437e598289506a4a6b21e5f86f0'  # v2.1.0 (#86 to #103: which capture card took which picture, for the Linux build's --augment-color-distortions, and Pokemon HOME's Water type); move it on purpose
           path: 'CommandLineTests'
 
       #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon
@@ -1680,12 +1684,64 @@ jobs:
           }
           Move-Item "dayfine-GamePilot/src/games/pokemon/swsh/readers/test/images/board" "CommandLineTests/PokemonSwSh/AutoStoryScreens"
 
+      #  And of the Auto Story of Brilliant Diamond and Shining Pearl, from two more
+      #  branches of dayfine's CommandLineTests: the tile that is selected on the HOME
+      #  screen, the X menu in French, and the moves in a battle.
+      - name: Checkout dayfine's BDSP test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: '248d24fc7d1803c5187aae680d37ad1c5c0f13e7'  # bdsp/menu-french-cursor on 15 November 2026
+          path: 'dayfine-CommandLineTests-BDSP'
+          sparse-checkout: |
+            /NintendoSwitch/HomeTileReader/
+            /NintendoSwitch/SystemKeyboardDetector/BDSP-Dialog.png
+            /NintendoSwitch/SystemKeyboardDetector/HomeMenu.png
+            /NintendoSwitch/SystemKeyboardDetector/HomeMenu-OnlineLicensePopup.png
+            /NintendoSwitch/SystemKeyboardDetector/UserSelect.png
+            /PokemonBDSP/MenuDetector/FrenchCursorOnMap_True.png
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout dayfine's BDSP battle test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: '4452dd6b2d46891dca46fd0b97058cadeb9fa8ab'  # bdsp/autostory-move-menus on 9 November 2026
+          path: 'dayfine-CommandLineTests-BDSP-battle'
+          sparse-checkout: |
+            /PokemonBDSP/AutoStory/
+          sparse-checkout-cone-mode: false
+
+      - name: Add dayfine's BDSP test pictures
+        shell: pwsh
+        run: |
+          foreach ($from in "dayfine-CommandLineTests-BDSP", "dayfine-CommandLineTests-BDSP-battle") {
+            foreach ($file in Get-ChildItem $from -Directory | Get-ChildItem -File -Recurse) {
+              $to = "CommandLineTests/" + [IO.Path]::GetRelativePath((Resolve-Path $from).Path, $file.FullName).Replace("\", "/")
+              if (Test-Path $to) { throw "$to is already in the upstream test repository" }
+              New-Item -ItemType Directory (Split-Path $to) -Force | Out-Null
+              Move-Item $file.FullName $to
+              Write-Host "Added $to"
+            }
+          }
+
       - name: Pokemon Automation's tests
         id: pokemon_tests
         continue-on-error: true
         shell: pwsh
         run: |
           $bin = (Resolve-Path "Arduino-Source/SerialPrograms/bin").Path
+          #  The tests that read numbers and names need Tesseract's English
+          #  data, which Packages has in a zip: without it they are skipped.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $tesseract = "$bin/DownloadedResources/Tesseract"
+          New-Item -ItemType Directory $tesseract -Force | Out-Null
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "Arduino-Source/Packages/DownloadedResources/Tesseract.zip").Path)
+          try {
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("eng.traineddata"), "$tesseract/eng.traineddata", $true)
+          } finally {
+            $zip.Dispose()
+          }
           $process = Start-Process -FilePath "$bin/RelWithDebInfo/AIPlaysAll.exe" -WorkingDirectory $bin -ArgumentList "--command-line-test-mode" -NoNewWindow -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(1200000)) {

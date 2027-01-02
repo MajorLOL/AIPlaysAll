@@ -599,6 +599,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_PcScreenReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_PcScreenReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_ItemListReader.cpp`
@@ -1133,6 +1134,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A graphics card that goes away in the middle of a run (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::GraphicsWatch`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`
@@ -1389,6 +1395,12 @@ Not counted in the table above.
 - M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Your own colors on the wireless Pro Controller 2 (1 January 2027)
+
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp`, `AIPlaysAll_Switch2Wireless.h`, `AIPlaysAll_Switch2Wireless_Tests.cpp`
+- M `Switch2Wireless/main/BoardCore.h`, `main.cpp`, `CMakeLists.txt`, `Switch2Wireless/CMakeLists.txt`, `README.md`, `Switch2Wireless/bin/switch2-wireless-esp32s3.bin`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/switch2-colors.json`, M `switch2-wireless.json` there
 
 ## A Raspberry Pi as the controller of a Switch 1 (27 December 2026)
 
@@ -1948,6 +1960,10 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (one picture of the window without an update, not one for each reset)
 - M `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-auto-story-services.json`
 
+## Up to the desk of the Pokémon Center of Porto Marinada, in the Auto Story of Scarlet and Violet (1 January 2027)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp` (with a test), `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory_Segment_16.cpp`
+
 ## Around a rock on the way to a marker, in the Auto Story of Scarlet and Violet (1 January 2027)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp`, `PokemonSV_StoryRide.cpp`, `PokemonSV_StoryRide.h` (with a test)
@@ -2220,6 +2236,21 @@ Not counted in the table above.
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/STREAMING.md`
 
+## The Auto Story of Brilliant Diamond and Shining Pearl (29 December 2026)
+
+- A `SerialPrograms/Source/PokemonBDSP/Programs/AutoStory/` (the program, its checkpoints in `StoryData/`, its maps in `MapData/`, its simulation in `Simulation/`, with their tests)
+- A `SerialPrograms/Source/Pokemon/Navigation/` (walks on a map of tiles, with their tests)
+- A new files in `SerialPrograms/Source/Pokemon/AutoStory/` (what this story shares with the others)
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_HomeScreenObserver.*`, `NintendoSwitch_HomeTileReader.*`, `SerialPrograms/Source/NintendoSwitch/Programs/MenuCursor/`
+- A `SerialPrograms/Source/Pokemon/Options/Pokemon_GameLanguages.*`, `SerialPrograms/Source/PokemonBDSP/Inference/PokemonBDSP_NameListDetector.*`, `PokemonBDSP_TransitionWatchers.*`, `SerialPrograms/Source/PokemonBDSP/Options/PokemonBDSP_PlayerModelOption.*`
+- A `SerialPrograms/Tools/SinnohStoryGen/` (the generator of the story from 02.01 on, its maps and its guide)
+- A `docs/BDSP-AUTOSTORY.md`, `docs/images/bdsp-autostory/`, `.github/workflows/sinnoh-storygen.yml`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-auto-story.json`
+- M `SerialPrograms/Source/PokemonBDSP/Inference/PokemonBDSP_MenuDetector.cpp`, `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp`, `NintendoSwitch_SystemKeyboardDetector.h`, `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStory_Tests.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp`
+- M `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/aiplaysall-windows.yml`, `.github/workflows/aiplaysall-linux-mac.yml`
+
 ## The window with the cross (29 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h` (the pages Now, Games, a game, Together, the link trade, Devices, a console, Runs and Settings, the side bar, and *Say what you want*; read by `AIPlaysAll_Setup.cpp`)
@@ -2247,6 +2278,14 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.cpp`, `ClaudePlays_BattleBrain_Tests.cpp`, `ClaudePlays_Games.cpp`, `ClaudePlays_Program.cpp` (the program in the two lists), `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`, `SerialPrograms/CMakeLists.txt` (`AIPLAYSALL_GB_PLAY`, off by default)
 
+## Brilliant Diamond and Shining Pearl: the RNG state from fewer blinks (1 January 2027)
+
+Pokémon Automation's #2266 and #2275, with tests.
+
+- M `SerialPrograms/Source/Pokemon/Pokemon_BdspRng.cpp`, `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery.h`
+- M `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.cpp`, `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StaticSpots_Tests.cpp`
+- M `CHANGES.md`, `CHANGED-FILES.md`, `docs/HARDWARE-TESTS.md`
+
 ## Every game under its own console (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast as consoles), `SerialPrograms/Source/PanelLists.cpp` (the consoles of a program)
@@ -2254,6 +2293,15 @@ Not counted in the table above.
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`, `ClaudePlays_Consoles.h`, `ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `ClaudePlays_Calibrate.cpp`, `ClaudePlays_KnownGames.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/consoles-by-maker.json`, M `*.json`, `3ds-pokemon.json` and `3ds-usum-rng.json` there
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
+- No empty list of games next to the first step of the setup, and the page with the consoles says which installation changes: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/change-console.json`
+
+## Taken from Pokémon Automation: drawing less, the type Water in HOME (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoOverlayWidget.cpp`, `VideoOverlayWidget.h`, `VideoOverlayDrawer.cpp`, `VideoOverlayDrawer.h`, `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayTypes.h` (#2271)
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioPipelineOptions.h`, `UI/AudioDisplayWidget.cpp`, `UI/AudioDisplayWidget.h` (#2287), and with this fork's own fix also `Spectrum/AudioSpectrumHolder.cpp`, `Spectrum/AudioSpectrumHolder.h`
+- M `SerialPrograms/Source/Pokemon/Inference/Pokemon_TypeReader.cpp`, `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`, `PokemonHome_SummaryReader.h`, `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxNavigation.cpp`, and three new test pictures in the other readers of `SerialPrograms/Source/VideoGames/PokemonHome/Inference/` (#2252)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/upstream-sync-jan1.json`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the test pictures at v2.1.0)
 
 ## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
 
@@ -2262,3 +2310,10 @@ Not counted in the table above.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
+
+## The page with the programs shows the console that is played over the network (1 January 2027)
+
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
+- M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`

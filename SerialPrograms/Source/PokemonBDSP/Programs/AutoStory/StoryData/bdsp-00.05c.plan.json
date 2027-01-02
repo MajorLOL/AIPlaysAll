@@ -1,0 +1,143 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.05c",
+    "title": "Jubilife: the Poketch, up to the street east to Route 203",
+    "start": {
+      "facing": "north",
+      "map": "JubilifeCity",
+      "tiles": [
+        [
+          15,
+          19
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_main_boulevard",
+        "action": "route",
+        "why": "south to the main boulevard",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                15,
+                22
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "along_main_boulevard",
+        "action": "route",
+        "why": "east along the main boulevard",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                45,
+                22
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "beside_the_president",
+        "action": "route",
+        "why": "south down column 45 to the Poketch president",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                45,
+                35
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "president",
+        "action": "talk",
+        "why": "the Poketch Company's president at (46, 36)"
+      },
+      {
+        "id": "the_poketch",
+        "action": "scene",
+        "why": "the coupons for the Poketch; he walks off north",
+        "args": {
+          "pose_after": {
+            "facing": "east",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                45,
+                35
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_route_203_street",
+        "action": "route",
+        "why": "up the main road to row 24 and east along it, two rows below the street: at night ace_trainer_m_1 stands on the street at (48, 22), off his DS range (45..47, 21), and stopped the walk east along row 22 three times out of three (lab-B 2026-11-22)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "east",
+            "map": "JubilifeCity",
+            "tiles": [
+              [
+                56,
+                24
+              ]
+            ]
+          },
+          "variant": "line"
+        }
+      },
+      {
+        "id": "to_the_route_203_street",
+        "action": "legs",
+        "why": "not planned: up onto the street east of him, then east to (58, 22), facing east for 01.01",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 2
+            },
+            {
+              "direction": "east",
+              "tiles": 2
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Jubilife City"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "00.02",
+    "title": "Lake Verity: the starter and the Starly battle",
+    "start": {
+      "facing": "north",
+      "map": "VerityLakefront",
+      "tiles": [
+        [
+          17,
+          14
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "to_the_lake_entrance",
+        "action": "route",
+        "why": "a tile short of the trigger",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "north",
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                17,
+                13
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "lake_entrance",
+        "action": "step",
+        "why": "the trigger (16..17, 12): Barry hears Rowan and the two walk in",
+        "args": {
+          "direction": "north"
+        }
+      },
+      {
+        "id": "starter_briefcase",
+        "action": "starter_briefcase",
+        "why": "the lake's scene, to the open briefcase"
+      },
+      {
+        "id": "choose_starter",
+        "action": "choose_starter",
+        "why": "the starter from the program's option"
+      },
+      {
+        "id": "starly",
+        "action": "battle",
+        "why": "the Starly battle, with the starter alone",
+        "args": {
+          "may_lose": true,
+          "variant": "starter"
+        }
+      },
+      {
+        "id": "after_starly",
+        "action": "scene",
+        "why": "Rowan's lines and the walk out of the lake",
+        "args": {
+          "pose_after": {
+            "map": "VerityLakefront",
+            "tiles": [
+              [
+                17,
+                14
+              ],
+              [
+                17,
+                15
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Verity Lakefront"
+  }
+}

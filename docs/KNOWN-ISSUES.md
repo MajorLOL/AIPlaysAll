@@ -12,7 +12,7 @@ How to keep this list:
 ## Known issues
 
 - **FireRed / LeafGreen Auto Story** has played the whole story and part of the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places; the [chapter guide](FRLG-AUTOSTORY.md) shows where it goes.
-- **The other stories** (Emerald, Sword and Shield, Legends: Z-A, Legends: Arceus) have not run on a Switch with AIPlaysAll yet: expect them to stop.
+- **The other stories** (Emerald, Legends: Arceus) have not run on a Switch with AIPlaysAll yet: expect them to stop. That of Sword and Shield stopped on one Switch on the way to Hop's house (checkpoint 01.03). That of Legends: Z-A played up to Main Mission 3 on one Switch; what comes after that has not been played through yet.
 - **Pokémon GO Auto play** has only run on a Galaxy Z Fold3 for long, and some screens of the game are not known yet: it can stop on one of those and start the app again.
 - **Arknights and Azur Lane** have not run on a phone yet. They know only the English version, and Arknights only with its normal home screen (not another theme). *Battle Script* was compared with pictures of real battles, but has not played one. *Operator List* leaves the Elite phase empty where the level does not prove it.
 - **Arknights on a PC**: the PC version probably comes with an anti-cheat, and then AIPlaysAll does not play it. Google Play Games was not tried. **Arknights: Endfield** has an anti-cheat on the PC for certain: on a phone only.

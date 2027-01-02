@@ -269,9 +269,10 @@ struct Played{
     size_t bought = 0;
     size_t guest_talks = 0;
     Milliseconds time = Milliseconds(0);
+    Milliseconds longest_room = Milliseconds(0);
 };
 
-Played play(const PilotCityOptions& options, CancellableScope& scope){
+Played play(const PilotCityOptions& options, CancellableScope& scope, const PilotStory& story = {}){
     Played played;
     PilotCityGame game(options, scope);
     StoryPilot pilot(PilotHooks{
@@ -291,7 +292,7 @@ Played play(const PilotCityOptions& options, CancellableScope& scope){
             played.flights++;
             return game.fly_to_battle_zone();
         },
-    });
+    }, story);
     played.end = pilot.play(game);
     played.progress = pilot.progress();
     played.places = game.missions_done();
@@ -299,6 +300,7 @@ Played play(const PilotCityOptions& options, CancellableScope& scope){
     played.bought = game.bought();
     played.guest_talks = game.guest_talks();
     played.time = game.time();
+    played.longest_room = game.longest_room();
     return played;
 }
 
@@ -357,6 +359,44 @@ UnitTestResult story_inside(CancellableScope& scope){
         }
     }
     return true;
+}
+
+UnitTestResult story_around_a_desk(CancellableScope& scope){
+    for (const double marker : {1.0, 0.75}){
+        const Played played = play({
+            .seed = 2, .clutter = 0.1, .missions = 6,
+            .scenes = {
+                {{Scene::FADE, 12}, {Scene::ROOM, 9}, {Scene::TEXT, 4}, {Scene::FADE, 12}, {Scene::COMPLETE, 1}},
+                {{Scene::FADE, 12}, {Scene::ROOM, 14}, {Scene::TEXT, 4}, {Scene::FADE, 12}, {Scene::COMPLETE, 1}},
+            },
+            .far = 30, .room_marker = marker, .desk = true,
+        }, scope);
+        if (played.longest_room > 60s){
+            return std::format("{} seconds in a room, with the marker in {:.0f}% of the looks", played.longest_room / 1s, 100 * marker);
+        }
+        if (UnitTestResult result = check_story(played, 6, 6); result.result != UnitTestResult::PASSED){
+            return std::format("the marker in {:.0f}% of the looks: {}", 100 * marker, result.message);
+        }
+    }
+    return true;
+}
+
+//  Longer inside than it may look for the way through one room.
+UnitTestResult story_through_many_rooms(CancellableScope& scope){
+    std::vector<Scene> building;
+    for (int room = 0; room < 16; room++){
+        building.push_back({Scene::FADE, 12});
+        building.push_back({Scene::ROOM, 14});
+        building.push_back({Scene::TEXT, 2});
+    }
+    building.push_back({Scene::COMPLETE, 1});
+    const Played played = play({
+        .seed = 5, .clutter = 0.1, .missions = 1, .scenes = {building}, .far = 30, .room_marker = 0,
+    }, scope, PilotStory{.loads_save = true});
+    if (played.progress.recoveries > 0){
+        return "it gave up on the way through the building";
+    }
+    return check_story(played, 1, 1);
 }
 
 UnitTestResult story_past_other_guests(CancellableScope& scope){
@@ -418,6 +458,33 @@ UnitTestResult story_given_up(const PilotCityOptions& options, const std::string
         return std::format("{} after {} minutes: {}", played.end.code, played.time / 1min, played.end.detail);
     }
     return true;
+}
+
+//  The latest save is loaded after the first failure: that comes before all that
+//  takes long, and after it everything else is tried.
+UnitTestResult story_to_load_again(const PilotCityOptions& options, const std::string& code, CancellableScope& scope){
+    const Played first = play(options, scope, PilotStory{.loads_save = true});
+    if (first.end.code != code || first.end.repeats || first.flights > 0 || first.time > 30min){
+        return std::format(
+            "{} after {} minutes and {} flights to a Battle Zone{}",
+            first.end.code, first.time / 1min, first.flights, first.end.repeats ? ", which a load does not help" : ""
+        );
+    }
+    const Played second = play(options, scope, PilotStory{.loads_save = true, .loaded = true});
+    if (second.end.code != code || second.time < first.time + 10min){
+        return std::format("{} minutes, and {} after only {} minutes after the load", first.time / 1min, second.end.code, second.time / 1min);
+    }
+    return true;
+}
+
+UnitTestResult story_loaded_on_a_roof(CancellableScope& scope){
+    return story_to_load_again({.seed = 4, .clutter = 0.2, .far = 80, .out_of_reach = true}, "nothing_at_mission", scope);
+}
+
+UnitTestResult story_loaded_without_marker(CancellableScope& scope){
+    return story_to_load_again({
+        .seed = 4, .clutter = 0.2, .missions = 2, .scenes = {{{Scene::TICKET, 4}}}, .far = 80, .always_day = true,
+    }, "no_mission_marker", scope);
 }
 
 UnitTestResult story_on_a_roof(CancellableScope& scope){
@@ -544,8 +611,12 @@ void add_tests_Pilot(UnitTestDatabase& database){
     database.add<PilotTest>("a story of battles, one of them lost", story_with_battles);
     database.add<PilotTest>("a story inside a building", story_inside);
     database.add<PilotTest>("a story inside with somebody in the way", story_past_other_guests);
+    database.add<PilotTest>("a story inside around a desk", story_around_a_desk);
+    database.add<PilotTest>("a story inside through many rooms", story_through_many_rooms);
     database.add<PilotTest>("a story that waits for the Z-A Royale", story_with_royale);
     database.add<PilotTest>("a story with a seller beside each mission", story_with_a_seller);
+    database.add<PilotTest>("a story with its mission on a roof loads the save first", story_loaded_on_a_roof);
+    database.add<PilotTest>("a story without a marker loads the save first", story_loaded_without_marker);
     database.add<PilotTest>("a story with its mission on a roof stops", story_on_a_roof);
     database.add<PilotTest>("a story that waits for a night that does not come stops", story_without_night);
     database.add<PilotTest>("menu: first row first", menu_first_row_first);

@@ -1,0 +1,408 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "bdsp",
+  "checkpoint": {
+    "id": "01.03",
+    "title": "Oreburgh Mine to Roark",
+    "start": {
+      "facing": "south",
+      "map": "OreburghCity",
+      "tiles": [
+        [
+          47,
+          21
+        ],
+        [
+          46,
+          21
+        ]
+      ]
+    },
+    "events": [
+      {
+        "id": "above_the_mine",
+        "action": "route",
+        "why": "down the door's column to two above the mine's warp tiles (44..48, 59)",
+        "args": {
+          "fight_wild": false,
+          "target": {
+            "facing": "south",
+            "map": "OreburghCity",
+            "tiles": [
+              [
+                46,
+                57
+              ]
+            ]
+          },
+          "variant": "town"
+        }
+      },
+      {
+        "id": "into_the_mine",
+        "action": "step",
+        "why": "the warp tile (46, 59)",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "OreburghMineB1F",
+            "tiles": [
+              [
+                12,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "into_the_coal_room",
+        "action": "step",
+        "why": "down the entrance hall through the cave mouth",
+        "args": {
+          "direction": "south",
+          "pose_after": {
+            "facing": "south",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                15,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "south_to_the_rock",
+        "action": "legs",
+        "why": "not planned: south against the corridor rock (15, 11)",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "south",
+              "tiles": 8
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "south",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                15,
+                9
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "to_roarks_corner",
+        "action": "legs",
+        "why": "not planned: east around the rock, across the room, down column 29, west to Roark's rock",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 1
+            },
+            {
+              "direction": "south",
+              "tiles": 2
+            },
+            {
+              "direction": "west",
+              "tiles": 1
+            },
+            {
+              "direction": "south",
+              "tiles": 5
+            },
+            {
+              "direction": "east",
+              "tiles": 14
+            },
+            {
+              "direction": "south",
+              "tiles": 10
+            },
+            {
+              "direction": "west",
+              "tiles": 2
+            },
+            {
+              "direction": "south",
+              "tiles": 2
+            },
+            {
+              "direction": "west",
+              "tiles": 7
+            }
+          ],
+          "pose_after": {
+            "facing": "west",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                20,
+                28
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "beside_roarks_rock",
+        "action": "legs",
+        "why": "not planned: south against the room's wall",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "south",
+              "tiles": 1
+            }
+          ],
+          "variant": "to_wall",
+          "pose_after": {
+            "facing": "south",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                20,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_roark",
+        "action": "legs",
+        "why": "not planned: west 2 to below Roark",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "west",
+              "tiles": 2
+            }
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                18,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "roark",
+        "action": "talk",
+        "why": "Roark, north of us between his rocks"
+      },
+      {
+        "id": "roark_smashes_the_rock",
+        "action": "scene",
+        "why": "his lines, Rock Smash on the rock east of him, and he walks off",
+        "args": {
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                18,
+                29
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "below_the_coal_rooms_warp",
+        "action": "legs",
+        "why": "not planned: east around crate, up column 29, west across row 17, and up corridor to warp doorstep",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 9
+            },
+            {
+              "direction": "north",
+              "tiles": 3
+            },
+            {
+              "direction": "east",
+              "tiles": 2
+            },
+            {
+              "direction": "north",
+              "tiles": 10
+            },
+            {
+              "direction": "west",
+              "tiles": 14
+            },
+            {
+              "direction": "north",
+              "tiles": 5
+            },
+            {
+              "direction": "east",
+              "tiles": 1
+            },
+            {
+              "direction": "north",
+              "tiles": 2
+            },
+            {
+              "direction": "west",
+              "tiles": 1
+            },
+            {
+              "direction": "north",
+              "tiles": 7
+            }
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghMine",
+            "tiles": [
+              [
+                15,
+                2
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "up_to_the_hall",
+        "action": "step",
+        "why": "the warp tile (15, 1)",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghMineB1F",
+            "tiles": [
+              [
+                12,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "out_of_the_mine",
+        "action": "step",
+        "why": "up the entrance hall and out to the city",
+        "args": {
+          "direction": "north",
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghCity",
+            "tiles": [
+              [
+                46,
+                59
+              ],
+              [
+                46,
+                58
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "north_to_the_centers_wall",
+        "action": "legs",
+        "why": "not planned: north up column 46 to the wall west of the Center's door",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "north",
+              "tiles": 37
+            }
+          ],
+          "variant": "counted_wall",
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghCity",
+            "tiles": [
+              [
+                46,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "east_below_the_centers_door",
+        "action": "legs",
+        "why": "not planned: a tap east below the door",
+        "args": {
+          "fight_wild": false,
+          "legs": [
+            {
+              "direction": "east",
+              "tiles": 1
+            }
+          ],
+          "pose_after": {
+            "facing": "north",
+            "map": "OreburghCity",
+            "tiles": [
+              [
+                47,
+                21
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "id": "heal_oreburgh",
+        "action": "heal",
+        "why": "the nurse; out onto the doorstep, where 01.04 starts",
+        "args": {
+          "pose_after": {
+            "facing": "south",
+            "map": "OreburghCity",
+            "tiles": [
+              [
+                47,
+                21
+              ],
+              [
+                46,
+                21
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "phase": "reproduction"
+    }
+  },
+  "execution": {
+    "on_failure": "reload_and_retry",
+    "saves_in": "Oreburgh City"
+  }
+}
