@@ -4,8 +4,8 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The list of the bag in Ruby, Sapphire and Emerald with the berries in it: eight rows of 16 pixels from (112, 16).
- *  Emerald writes dark letters on light yellow with a black arrow as the cursor, Ruby and Sapphire white letters on
- *  orange with a red frame. Not for the Japanese games.
+ *  Both write dark letters on a light ground. Emerald's cursor is a black arrow, that of Ruby and Sapphire a red frame
+ *  around the row; each of their rows starts with a small dark "No". Not for the Japanese games.
  *
  *  Experimental: not tried on a console yet.
  *

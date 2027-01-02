@@ -9,6 +9,8 @@
 #include <atomic>
 #include <cmath>
 #include <map>
+#include <string>
+#include <utility>
 #include <QFile>
 #include <QRegularExpression>
 #include <QString>
@@ -26,6 +28,7 @@
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Globals.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
@@ -41,7 +44,8 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Pokemon_Strings.h"
-#include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h"
+#include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
+#include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.h"
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.h"
 #include "AIPlaysAll_PokemonWishmaker.h"
 #include "AIPlaysAll_PokemonWishmakerPrograms.h"
@@ -86,6 +90,17 @@ double letters(const ImageViewRGB32& frame, double x, double y, double width, do
 
 }
 
+//  start_menu.c: a window with a line for each entry, and the red outline of the
+//  cursor around one of them. SAVE is the third from below, with and without the
+//  PokeNav: OPTION and EXIT come after it.
+WishmakerMenu wishmaker_menu(const ImageViewRGB32& frame){
+    const int lines = PokemonRSE::StoryBattleScreen::read_start_menu_lines(frame);
+    const int row = lines > 0 ? PokemonRSE::StoryBattleScreen::read_start_menu_row(frame) : -1;
+    if (row < 0){
+        return WishmakerMenu::CLOSED;
+    }
+    return row == lines - 3 ? WishmakerMenu::ON_SAVE : WishmakerMenu::OPEN;
+}
 //  save_menu_util.c: the window from tile (0, 0) to (13, 11), with a line of
 //  letters on every other tile. White between BADGES and its number, and between
 //  PLAY TIME and the time.
@@ -639,7 +654,7 @@ public:
             if (!frame){
                 throw UserSetupError(m_env.logger(), "There is no picture of the console: check the capture card.");
             }
-            if (!PokemonRSE::start_menu_shown(*frame.frame, PokemonRSE::StoryGame::RUBY_SAPPHIRE)){
+            if (wishmaker_menu(*frame.frame) == WishmakerMenu::CLOSED){
                 press(tries == 0 ? BUTTON_PLUS : m_b, 1000ms);
                 if (tries > 0){
                     press(m_b, 1000ms);
@@ -647,9 +662,13 @@ public:
                 }
                 frame = look();
             }
-            for (int c = 0; c < 9 && frame && PokemonRSE::start_menu_shown(*frame.frame, PokemonRSE::StoryGame::RUBY_SAPPHIRE); c++){
-                if (on_save(*frame.frame)){
+            for (int c = 0; c < 9 && frame; c++){
+                const WishmakerMenu menu = wishmaker_menu(*frame.frame);
+                if (menu == WishmakerMenu::ON_SAVE){
                     return;
+                }
+                if (menu == WishmakerMenu::CLOSED){
+                    break;
                 }
                 pbf_press_dpad(m_context, DPAD_DOWN, 100ms, 400ms);
                 frame = look();
@@ -716,13 +735,6 @@ private:
     void press(Button button, Milliseconds wait){
         pbf_press_button(m_context, button, 100ms, wait);
         m_context.wait_for_all_requests();
-    }
-    static bool on_save(const ImageViewRGB32& frame){
-        //  With or without the PokeNav: the menu is a line longer then.
-        using namespace PokemonRSE;
-        const StartMenuState state = StartMenuDetector(COLOR_RED, StartMenuState::FULL).detect(frame)
-            ? StartMenuState::FULL : StartMenuState::PRE_POKENAV;
-        return StartMenuSlotDetector(COLOR_RED, StartMenuSlot::SAVE, state).detect(frame);
     }
 
 private:
@@ -1092,10 +1104,86 @@ public:
     }
 };
 
+
+//  The menu of START, drawn here: five to eight lines in the window from tile
+//  (22, 0) on, its frame in "border". No picture of the game is in this file.
+ImageRGB32 drawn_start_menu(size_t height, int lines, int cursor, uint32_t border){
+    const size_t width = height * 16 / 9;
+    const ImageFloatBox game = PokemonRSE::GameSettings::instance().GAME_BOX;
+    ImageRGB32 ret(width, height);
+    ret.fill(0xff101010);
+    auto box = [&](double x, double y, double box_width, double box_height, uint32_t color){
+        auto column = [&](double place){
+            return std::min((size_t)((game.x + game.width * place / 240) * (double)width + 0.5), width);
+        };
+        auto row = [&](double place){
+            return std::min((size_t)((game.y + game.height * place / 160) * (double)height + 0.5), height);
+        };
+        for (size_t r = row(y); r < row(y + box_height); r++){
+            for (size_t c = column(x); c < column(x + box_width); c++){
+                ret.pixel(c, r) = color;
+            }
+        }
+    };
+    box(0, 0, 240, 160, 0xff73c6a5);
+    if (lines == 0){
+        return ret;
+    }
+    box(176, 0, 64, 16 * lines + 32, border);
+    box(184, 8, 48, 16 * lines + 16, 0xffffffff);
+    for (int line = 0; line < lines; line++){
+        //  Something like letters, with their shadow.
+        for (int letter = 0; letter < 4 + line % 4; letter++){
+            const double x = 184 + 6 * letter;
+            const double y = 18 + 16 * line;
+            box(x + 1, y + 1, 5, 11, 0xffd0d0c8);
+            box(x, y, 1, 11, 0xff4a4a4a);
+            box(x + 4, y, 1, 11, 0xff4a4a4a);
+            box(x, y + 5, 5, 1, 0xff4a4a4a);
+        }
+    }
+    const double top = 16 + 16 * cursor;
+    box(184, top, 48, 1, 0xffff635a);
+    box(184, top + 15, 48, 1, 0xffff635a);
+    box(183, top + 1, 1, 14, 0xffff635a);
+    box(232, top + 1, 1, 14, 0xffff635a);
+    return ret;
+}
+
+class Test_PokemonWishmaker_StartMenu : public UnitTest{
+public:
+    Test_PokemonWishmaker_StartMenu()
+        : UnitTest("AIPlaysAll::PokemonWishmaker - SAVE in the menu of START")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (size_t height : {480u, 720u, 1080u}){
+            if (wishmaker_menu(drawn_start_menu(height, 0, 0, 0)) != WishmakerMenu::CLOSED){
+                return "A menu was seen where there is none, at " + std::to_string(height) + "p.";
+            }
+            //  A frame of the windows can be as red as the cursor.
+            for (uint32_t border : {0xff6b84bdu, 0xffe6524au}){
+                for (int lines = 5; lines <= 8; lines++){
+                    for (int cursor = 0; cursor < lines; cursor++){
+                        //  SAVE, OPTION, EXIT.
+                        const WishmakerMenu expected = cursor == lines - 3 ? WishmakerMenu::ON_SAVE : WishmakerMenu::OPEN;
+                        const WishmakerMenu read = wishmaker_menu(drawn_start_menu(height, lines, cursor, border));
+                        if (read != expected){
+                            return "Line " + std::to_string(cursor + 1) + " of " + std::to_string(lines) + " at " + std::to_string(height) +
+                                "p was read as " + (read == WishmakerMenu::CLOSED ? "no menu" : read == WishmakerMenu::OPEN ? "not SAVE" : "SAVE") + ".";
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
 }
 
 void add_tests_PokemonWishmakerPrograms(UnitTestDatabase& database){
     database.add<Test_PokemonWishmaker_Window>();
+    database.add<Test_PokemonWishmaker_StartMenu>();
 }
 
 
