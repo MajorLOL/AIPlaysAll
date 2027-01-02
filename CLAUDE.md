@@ -6,7 +6,7 @@ documents only for the part you need.
 ## What this is
 
 AIPlaysAll (MajorLOL/AIPlaysAll) is a fork of Pokémon Automation's "SerialPrograms"
-(C++23, Qt 6.10.2, Windows release). Goal: automatic controller input for every console
+(C++23, Qt 6.12.1, Windows release). Goal: automatic controller input for every console
 and for a phone. The repository starts as a snapshot of the fork at build 102, so it
 shares no git history with Pokémon Automation.
 
@@ -28,7 +28,7 @@ shares no git history with Pokémon Automation.
 
 | Path | What |
 |---|---|
-| `SerialPrograms/Source/AIPlaysAll/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, the panel AI Assistant (`Assistant/`), AI Plays (`ClaudePlays/`), phone/Pokémon GO port (`AIPlaysAll_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
+| `SerialPrograms/Source/AIPlaysAll/` | All of AIPlaysAll's own C++: interface (`AIPlaysAll_NewRooms.h` = the pages of the window since 29 December 2026; Setup, Home, Panel, Theme, Intro; the older pages in `AIPlaysAll_Setup.cpp` are only still opened by `--setup-test`), installations, languages, firmware, the panel AI Assistant (`Assistant/`), AI Plays (`ClaudePlays/`), phone/Pokémon GO port (`AIPlaysAll_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
 | `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json`, `ja.json` (Japanese), `zh.json` (Simplified Chinese) (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`, `ja/`, `zh/`. `GLOSSARY.md` there: the words to use in Japanese and Chinese. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route generator (C++, also Emerald's): `SerialPrograms/Tools/FRLGStoryGen/`. That of Legends: Z-A: `SerialPrograms/Tools/LZAStoryGen/`. |
 | `SerialPrograms/Source/AIPlaysAll/GameBoyStory/` | The Auto Story of Pokémon Red, Blue, Yellow, Gold, Silver and Crystal in the built-in mGBA. Its stories, their generator and a model of the games to play them on without a game file: `SerialPrograms/Tools/GBStoryGen/`. |
@@ -42,18 +42,20 @@ shares no git history with Pokémon Automation.
 | `mGBA/` | The separate mGBA's `bridge.lua`, and the guide to the built-in mGBA, `--play-story` and AI Comparison. |
 | `SerialPrograms/TesterPictures/`, `SerialPrograms/FrameReplay/` | Pictures and frames of testers' faults, kept as tests. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `aiplaysall-linux-release.yml` (puts the Linux, and a beta's macOS, files on the release), `aiplaysall-go-models.yml` (the Pokémon GO models on the release `go-models-1`), `frlg-storygen.yml`, `lgpe-storygen.yml`, `lza-storygen.yml` and `gb-storygen.yml` (the AutoStory headers, data and guides are what the generators write), `switch-wake.yml` and `switch2-wireless.yml` (the two firmwares), `switch-pi.yml` (the tests of `SwitchPi/`), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes), `codeql.yml` (code scanning, see below). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `aiplaysall-linux-release.yml` (puts the Linux, and a beta's macOS, files on the release), `aiplaysall-go-models.yml` (the Pokémon GO models on the release `go-models-1`), `frlg-storygen.yml`, `lgpe-storygen.yml`, `lza-storygen.yml`, `gb-storygen.yml` and `sinnoh-storygen.yml` (the Auto Story headers, data and guides are what the generators write), `switch-wake.yml` and `switch2-wireless.yml` (the two firmwares), `switch-pi.yml` (the tests of `SwitchPi/`), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes), `codeql.yml` (code scanning, see below). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
-There is no Windows machine or Qt 6.10 here. The real build and the tests run in CI.
+There is no Windows machine or Qt 6.12 here. The real build and the tests run in CI.
 
 - **CI on every PR into `main`:** `aiplaysall-windows.yml` builds with MSVC/Ninja/ccache,
   then runs the program's own tests (`--setup-test`, `--language-test`, `--intro-test`,
   `--tutorial-test`, `--installation-test`, `--installations-hub-test`, `--window-test`,
-  `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test`, `--self-test`) and
-  upstream's `--command-line-test-mode`. A run takes about 20 minutes: the build ~2 minutes
-  with a warm ccache (~35 minutes from an empty cache), the tests ~15. A new push to the same branch cancels the running build.
+  `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test`, `--self-test`,
+  and `--ui-screenshots` and `--new-design-pictures`, which draw every page) and upstream's
+  `--command-line-test-mode`. A run takes about an hour, and may wait for a free runner first: the
+  build 2 to 15 minutes with a warm ccache (~35 from an empty cache), the tests ~45.
+  A new push to the same branch cancels the running build.
 - **Linux and macOS:** `aiplaysall-linux-mac.yml` builds Linux on every PR and every push to
   `main`. macOS is built only for a beta or a stable build (the owner, 27 December 2026): the
   workflow "AIPlaysAll - Beta" builds it once the build is marked and adds it to that release.

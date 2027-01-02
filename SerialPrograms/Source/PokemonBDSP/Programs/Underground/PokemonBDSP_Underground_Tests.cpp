@@ -6,6 +6,9 @@
  *  real Switch. The walls are its simulated ones, with the same random numbers, and most cases are
  *  those of its own tests.
  *
+ *  The walls that are worked out in advance are compared with the one that xorokuro recorded on a
+ *  Switch, and with the walls that their page works out around it.
+ *
  */
 
 #include <stddef.h>
@@ -13,7 +16,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
+#include <random>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
@@ -24,10 +30,13 @@
 #include "PokemonBDSP/Inference/Underground/PokemonBDSP_DiglettMeter.h"
 #include "PokemonBDSP/Inference/Underground/PokemonBDSP_MiningGrid.h"
 #include "PokemonBDSP/Inference/Underground/PokemonBDSP_UndergroundReader.h"
+#include "PokemonBDSP/Rng/PokemonBDSP_RngDatabases.h"
+#include "PokemonBDSP/Rng/PokemonBDSP_StateSolver.h"
 #include "PokemonBDSP_DiglettFarmer.h"
 #include "PokemonBDSP_MiningPlay.h"
 #include "PokemonBDSP_MiningSolver.h"
 #include "PokemonBDSP_UndergroundRoute.h"
+#include "PokemonBDSP_WallForecast.h"
 #include "PokemonBDSP_Underground_Tests.h"
 
 namespace PokemonAutomation{
@@ -57,6 +66,23 @@ public:
         if (m_content[row][col] == NOTHING && m_content[row][col + 1] == NOTHING){
             m_content[row][col] = IRON;
             m_content[row][col + 1] = IRON;
+        }
+    }
+    //  As the program reads such a wall: 1, 2 or 4 layers.
+    explicit SimulatedWall(const WallForecast& wall)
+        : m_rng(1)
+    {
+        for (int row = 0; row < MINING_ROWS; row++){
+            for (int col = 0; col < MINING_COLS; col++){
+                const int layers = wall.layers[row][col];
+                m_dirt[row][col] = layers == 2 ? 1 : layers == 4 ? 2 : 4;
+            }
+        }
+        for (const KnownItem& item : wall.items){
+            for (const MiningTile& tile : item.tiles){
+                m_content[tile.row][tile.col] = (int)m_items.size();
+            }
+            m_items.push_back(Buried{item.kind, item.tiles});
         }
     }
 
@@ -205,8 +231,9 @@ void play_with_full_view(SimulatedWall& wall, MiningGoal goal){
 
 //  What the program does: the size of a shard is not known, the cursor hides 4 tiles, and which
 //  tiles are one item has to be worked out.
-void play_as_program(SimulatedWall& wall, MiningGoal goal){
+void play_as_program(SimulatedWall& wall, MiningGoal goal, const std::vector<KnownItem>& known_items = {}){
     MiningMemory memory(goal, (int)wall.items());
+    memory.known_items = known_items;
     for (size_t c = 0; c < 65 && !wall.finished(); c++){
         MiningCells cells = wall.cells();
         for (int row = 0; row < MINING_ROWS; row++){
@@ -470,6 +497,16 @@ public:
             !(route.stops[1].tile == RingTile{14, 1}) || !route.stops[1].legs.back().to_wall
         ){
             return "The corners should be reached against a wall.";
+        }
+
+        //  Through the whole tunnel first, and dig on the way back.
+        for (const RingTile& door : {RING_SOUTH_DOOR, RING_NORTH_DOOR}){
+            const RingTile end = far_end_of_ring(door);
+            route = plan_ring_route(end, {{RingTunnel::EastVertical, 2}, {RingTunnel::EastVertical, 5}});
+            const bool right_order = (route.stops[0].tile.y > route.stops[1].tile.y) == (door == RING_NORTH_DOOR);
+            if (end == door || end == RING_SOUTH_DOOR || end == RING_NORTH_DOOR || !right_order){
+                return "The way back through the whole tunnel is wrong.";
+            }
         }
 
         if (ring_walls_at({14, 20}) != Walls{MapDirection::East} ||
@@ -914,6 +951,368 @@ public:
 };
 
 
+//  The random numbers of xorokuro's recording. The player takes every second one.
+const Pokemon::Xorshift128State RECORDED_STATE(0xAE0A5C2C, 0xEAF14A5A, 0x77A22F8D, 0x31A201D4);
+//  The wall that the game made there: pressed after the 668th number of the player.
+const uint64_t RECORDED_PRESS = 2 * 668;
+const uint64_t RECORDED_WALL = 1340;
+
+WallForecast recorded_forecast(uint64_t advance, BdspGameVersion version = BdspGameVersion::ShiningPearl){
+    Pokemon::Xorshift128 rng(RECORDED_STATE);
+    rng.advance(advance);
+    return forecast_wall(rng, version);
+}
+
+
+class Test_WallForecast : public UnitTest{
+public:
+    Test_WallForecast() : UnitTest("BdspUnderground::WallForecast"){}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        struct Case{
+            uint64_t advance;
+            const char* layers;
+        };
+        const Case CASES[] = {
+            {1337,
+                "6666422222222" "6666422222222" "6664422222222" "6444444444422" "6444444444442"
+                "4444444444422" "4424444444422" "6424444444422" "6666644444422" "6666664666442"},
+            {1338,
+                "6644422222244" "4444422222224" "4444422222222" "4444442224444" "2444422244444"
+                "2222222444446" "2222222446666" "4222222466666" "2222222466666" "2222222266666"},
+            {1339,
+                "6666422222222" "6666422222222" "6664422222222" "4444444444422" "4444444444442"
+                "2444444444422" "2224444444422" "2224444444422" "2224444444422" "2224444666442"},
+            {1340,
+                "6644422222244" "4444422222224" "4444422222222" "4444442224444" "2444422244444"
+                "2222222444444" "2222222446664" "2222222466666" "2222222466666" "2222222266666"},
+            {1341,
+                "6666444422222" "6666444422222" "6664666422222" "4446666644422" "4446666644442"
+                "2446666644422" "2224666444422" "2224444444422" "2224444444422" "2224444666442"},
+            {1342,
+                "6644422222244" "4444422222224" "4444422222222" "4444442224444" "2444422244444"
+                "2222222444444" "2222222446664" "2222222466666" "2222222466666" "2222222266666"},
+        };
+        for (const Case& item : CASES){
+            const WallForecast wall = recorded_forecast(item.advance);
+            std::string layers;
+            for (const auto& row : wall.layers){
+                for (int tile : row){
+                    layers += (char)('0' + tile);
+                }
+            }
+            if (layers != item.layers){
+                return "The surface of wall " + std::to_string(item.advance) + " is wrong: " + layers;
+            }
+        }
+
+        const WallForecast wall = recorded_forecast(RECORDED_WALL);
+        if (wall.to_string() != "Pretty Box, Mysterious Shard S, Blue Sphere S, Water Stone"){
+            return "The recorded wall holds: " + wall.to_string();
+        }
+        std::string map((size_t)(MINING_ROWS * MINING_COLS), '.');
+        for (size_t c = 0; c < wall.items.size(); c++){
+            for (const MiningTile& tile : wall.items[c].tiles){
+                map[(size_t)(tile.row * MINING_COLS + tile.col)] = (char)('1' + c);
+            }
+        }
+        const std::string MAP =
+            ".33.........." ".3322........" "...22..111..." ".......111444" ".......111444"
+            "..........44." "............." "............." "............." ".............";
+        if (map != MAP){
+            return "The items of the recorded wall lie in other places: " + map;
+        }
+
+        //  About 1 wall in 10 has a shard, and no item hangs over the edge or over another one.
+        for (BdspGameVersion version : {BdspGameVersion::BrilliantDiamond, BdspGameVersion::ShiningPearl}){
+            Pokemon::Xorshift128 rng(RECORDED_STATE);
+            const int WALLS = 5000;
+            int with_shard = 0;
+            for (int c = 0; c < WALLS; c++){
+                const WallForecast any = forecast_wall(rng, version);
+                rng.next();
+                with_shard += shard_value(any) > 0 ? 1 : 0;
+                std::array<std::array<bool, MINING_COLS>, MINING_ROWS> taken{};
+                for (const KnownItem& item : any.items){
+                    for (const MiningTile& tile : item.tiles){
+                        if (!on_mining_wall(tile.col, tile.row) || taken[tile.row][tile.col]){
+                            return "An item does not fit: " + any.to_string();
+                        }
+                        taken[tile.row][tile.col] = true;
+                    }
+                }
+                if (any.items.size() < 2 || any.items.size() > 4){
+                    return "A wall with " + std::to_string(any.items.size()) + " items.";
+                }
+            }
+            logger.log("Walls with a shard: " + std::to_string(with_shard) + " of " + std::to_string(WALLS));
+            if (with_shard < WALLS * 9 / 100 || with_shard > WALLS * 12 / 100){
+                return "Of " + std::to_string(WALLS) + " walls, " + std::to_string(with_shard) + " have a shard.";
+            }
+        }
+        return true;
+    }
+};
+
+
+//  From the blinks in the recording to the state, with the solver of the RNG programs.
+class Test_RecordedBlinks : public UnitTest{
+public:
+    Test_RecordedBlinks() : UnitTest("BdspUnderground::RecordedBlinks"){}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        struct Seen{
+            double seconds;
+            BlinkType type;
+        };
+        const BlinkType ONE = BlinkType::Single;
+        const BlinkType TWO = BlinkType::Double;
+        const Seen BLINKS[] = {
+            {16.88, ONE}, {27.05, TWO}, {28.08, ONE}, {34.18, TWO}, {38.28, ONE}, {43.42, ONE}, {50.48, ONE},
+            {57.62, TWO}, {60.65, ONE}, {70.82, TWO}, {89.25, TWO}, {96.42, TWO}, {103.58, ONE}, {106.65, TWO},
+            {109.68, TWO}, {114.75, TWO}, {117.81, ONE}, {131.08, TWO}, {132.08, TWO}, {138.21, TWO}, {145.35, ONE},
+            {150.48, TWO}, {151.48, ONE}, {154.55, ONE}, {160.65, TWO}, {161.65, TWO}, {168.85, ONE}, {171.85, ONE},
+            {173.88, ONE}, {185.08, TWO}, {186.11, TWO}, {202.45, TWO}, {218.71, ONE}, {228.88, TWO}, {238.01, TWO},
+            {253.31, ONE},
+        };
+        //  The player and one other character: every second number is the player's.
+        std::vector<BlinkSample> samples;
+        uint64_t tick = 0;
+        for (const Seen& seen : BLINKS){
+            const uint64_t at = (uint64_t)std::llround((seen.seconds - BLINKS[0].seconds) / BDSP_HUMANOID_TICK_SECONDS);
+            for (; tick < at; tick++){
+                samples.emplace_back(BlinkSample{2 * tick, false, std::nullopt});
+            }
+            samples.emplace_back(BlinkSample{2 * tick, true, seen.type});
+            tick++;
+        }
+        const BlinkSolveResult solved = solve_state_from_samples(samples, &logger);
+        if (!solved.success){
+            return "No state from the recorded blinks: " + solved.failure_reason;
+        }
+        if (solved.state != RECORDED_STATE){
+            return "Another state than the recorded one: " + solved.state.to_string();
+        }
+        return true;
+    }
+};
+
+
+class Test_WallChoice : public UnitTest{
+public:
+    Test_WallChoice() : UnitTest("BdspUnderground::WallChoice"){}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        const BdspGameVersion PEARL = BdspGameVersion::ShiningPearl;
+
+        //  xorokuro's page: of the presses after number 233 to 700 of the player, 5 give a shard in
+        //  both walls that it can be. 255, 258 and 668 are three of them.
+        std::vector<uint64_t> sure;
+        for (uint64_t c = 233; c <= 700; c++){
+            if (shard_value(recorded_forecast(2 * c + 3)) > 0 && shard_value(recorded_forecast(2 * c + 4)) > 0){
+                sure.push_back(c);
+            }
+        }
+        const auto is_sure = [&](uint64_t number){
+            return std::find(sure.begin(), sure.end(), number) != sure.end();
+        };
+        if (sure.size() != 5 || !is_sure(255) || !is_sure(258) || !is_sure(RECORDED_PRESS / 2)){
+            return "There are " + std::to_string(sure.size()) + " presses with a shard in both walls.";
+        }
+
+        for (WallTurn turn : {WallTurn::Unknown, WallTurn::FirstInArea, WallTurn::AfterDig}){
+            for (uint8_t characters = 1; characters <= 3; characters++){
+                WallChances chances;
+                const auto most_likely = [&]{
+                    uint64_t past = 0;
+                    double most = 0;
+                    double total = 0;
+                    for (const WallChance& chance : chances.get(characters, turn)){
+                        total += chance.weight;
+                        if (chance.weight > most){
+                            most = chance.weight;
+                            past = chance.past;
+                        }
+                    }
+                    return std::abs(total - 1) < 0.0001 ? past : 0;
+                };
+                if (characters == 2 && turn != WallTurn::Unknown){
+                    const uint64_t expected = turn == WallTurn::FirstInArea ? 4 : 3;
+                    if (most_likely() != expected){
+                        return "The most likely wall is " + std::to_string(most_likely());
+                    }
+                }
+                //  A game that does it differently.
+                for (size_t c = 0; c < 7; c++){
+                    chances.add(characters, turn, 2);
+                }
+                if (most_likely() != 2){
+                    return "It did not learn from the walls of the run.";
+                }
+            }
+        }
+
+        //  With one wall possible: the first one with a shard, if everything else takes no time.
+        const std::vector<WallChance> ONE{{4, 1.0}};
+        const uint64_t FROM = 1300;
+        std::optional<WallChoice> choice = choose_wall(RECORDED_STATE, 2, FROM, 200, 1.019, 0.01, ONE, PEARL);
+        uint64_t first = FROM;
+        while (shard_value(recorded_forecast(first + 4)) == 0){
+            first += 2;
+        }
+        if (!choice || choice->advance != first || shard_value(choice->wall) != choice->expected){
+            return "The first wall with a shard was not chosen.";
+        }
+        //  If it takes long: the best one.
+        choice = choose_wall(RECORDED_STATE, 2, FROM - 1, 200, 1.019, 1000000, ONE, PEARL);
+        int most = 0;
+        for (uint64_t c = 0; c < 200; c++){
+            most = std::max(most, shard_value(recorded_forecast(FROM + 2 * c + 4)));
+        }
+        if (!choice || choice->expected != most || choice->advance % 2 != 0){
+            return "The best wall was not chosen.";
+        }
+        if (choose_wall(RECORDED_STATE, 2, first + 2, 1, 1.019, 10, {{5, 1.0}}, PEARL)
+            && shard_value(recorded_forecast(first + 7)) == 0
+        ){
+            return "A wall without a shard was chosen.";
+        }
+
+        //  The wall on the screen, with some tiles read wrong. 1342 looks just the same, and only
+        //  the chances and the number of items tell them apart.
+        const MiningTile CURSOR{6, 4};
+        MiningCells cells = SimulatedWall(recorded_forecast(RECORDED_WALL)).cells();
+        for (int col = 0; col < MINING_COLS; col++){
+            cells[1][col] = MiningCell::covered(2);
+        }
+        cells[9][9] = MiningCell::iron();
+        Pokemon::Xorshift128 rng(RECORDED_STATE);
+        rng.advance(RECORDED_PRESS);
+        const std::vector<WallChance> FIRST = WallChances().get(2, WallTurn::FirstInArea);
+        std::optional<WallMatch> match = recognize_wall(rng.state(), PEARL, cells, CURSOR, 0, FIRST);
+        if (!match || match->past != RECORDED_WALL - RECORDED_PRESS || match->agreement > 0.99){
+            return "The recorded wall was not recognized.";
+        }
+        const std::vector<WallChance> EVEN{{2, 0.2}, {3, 0.2}, {4, 0.2}, {5, 0.2}, {6, 0.2}};
+        if (recognize_wall(rng.state(), PEARL, cells, CURSOR, 0, EVEN)){
+            return "Two walls with the same surface were told apart.";
+        }
+        match = recognize_wall(rng.state(), PEARL, cells, CURSOR, 4, EVEN);
+        if (!match || match->past != RECORDED_WALL - RECORDED_PRESS){
+            return "The number of items did not tell two walls apart.";
+        }
+        match = recognize_wall(rng.state(), PEARL, cells, CURSOR, 2, EVEN);
+        if (!match || match->past != 1342 - RECORDED_PRESS){
+            return "The number of items did not tell two walls apart.";
+        }
+
+        //  Many walls, with 1 tile in 20 read wrong.
+        const WallChances CHANCES;
+        const int WALLS = 1000;
+        std::mt19937 dice(1);
+        int known = 0;
+        int mistaken = 0;
+        for (int c = 0; c < WALLS; c++){
+            const WallTurn turn = c % 2 == 0 ? WallTurn::FirstInArea : WallTurn::AfterDig;
+            const std::vector<WallChance> chances = CHANCES.get(2, turn);
+            double roll = (double)(dice() % 10000) / 10000;
+            uint64_t past = 0;
+            for (const WallChance& chance : chances){
+                past = chance.past;
+                roll -= chance.weight;
+                if (roll < 0){
+                    break;
+                }
+            }
+            Pokemon::Xorshift128 after = rng;
+            after.advance(past);
+            const WallForecast wall = forecast_wall(after, PEARL);
+            MiningCells read = SimulatedWall(wall).cells();
+            for (auto& row : read){
+                for (MiningCell& cell : row){
+                    if (dice() % 20 == 0){
+                        cell = MiningCell::covered(cell.dirt == 1 ? 2 : 1);
+                    }
+                }
+            }
+            match = recognize_wall(rng.state(), PEARL, read, CURSOR, 0, chances);
+            if (match){
+                known++;
+                mistaken += match->past != past && match->wall.to_string() != wall.to_string() ? 1 : 0;
+            }
+            rng.advance(2 * (uint64_t)(1 + dice() % 50));
+        }
+        logger.log(
+            "Walls recognized: " + std::to_string(known) + " of " + std::to_string(WALLS) +
+            ", wrong: " + std::to_string(mistaken)
+        );
+        if (known < WALLS * 95 / 100 || mistaken > WALLS * 3 / 100){
+            return "Walls recognized: " + std::to_string(known) + ", wrong: " + std::to_string(mistaken);
+        }
+        return true;
+    }
+};
+
+
+class Test_KnownWalls : public UnitTest{
+public:
+    Test_KnownWalls() : UnitTest("BdspUnderground::KnownWalls"){}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        //  With the items known, every shard comes out. Without, one in a few is missed.
+        int shards = 0;
+        int found = 0;
+        int found_blind = 0;
+        int items = 0;
+        int items_found = 0;
+        int found_mistaken = 0;
+        Pokemon::Xorshift128 rng(RECORDED_STATE);
+        for (size_t c = 0; c < 3000; c++){
+            scope.throw_if_cancelled();
+            const WallForecast wall = forecast_wall(rng, BdspGameVersion::ShiningPearl);
+            rng.next();
+            const WallForecast another = forecast_wall(rng, BdspGameVersion::ShiningPearl);
+            if (shard_value(wall) == 0){
+                continue;
+            }
+            SimulatedWall known(wall);
+            play_as_program(known, MiningGoal::ShardsOnly, wall.items);
+            SimulatedWall blind(wall);
+            play_as_program(blind, MiningGoal::ShardsOnly);
+            //  If it is another wall than it thinks, it finds out.
+            SimulatedWall mistaken(wall);
+            play_as_program(mistaken, MiningGoal::ShardsOnly, another.items);
+            for (size_t i = 0; i < wall.items.size(); i++){
+                items++;
+                items_found += known.is_uncovered(i) ? 1 : 0;
+                if (wall.items[i].kind != MiningItem::Other){
+                    shards++;
+                    found += known.is_uncovered(i) ? 1 : 0;
+                    found_blind += blind.is_uncovered(i) ? 1 : 0;
+                    found_mistaken += mistaken.is_uncovered(i) ? 1 : 0;
+                }
+            }
+        }
+        logger.log(
+            "Shards dug up: " + std::to_string(found) + " of " + std::to_string(shards) +
+            ", without knowing the wall " + std::to_string(found_blind) +
+            ", with another wall in mind " + std::to_string(found_mistaken) +
+            ". All items: " + std::to_string(items_found) + " of " + std::to_string(items)
+        );
+        if (shards < 200 || found != shards){
+            return "Shards dug up: " + std::to_string(found) + " of " + std::to_string(shards);
+        }
+        if (found_mistaken * 100 < shards * 60){
+            return "With another wall in mind: " + std::to_string(found_mistaken) + " of " + std::to_string(shards);
+        }
+        if (items_found * 100 < items * 95){
+            return "Items dug up: " + std::to_string(items_found) + " of " + std::to_string(items);
+        }
+        return true;
+    }
+};
+
+
 }  //  namespace
 
 
@@ -929,6 +1328,10 @@ void add_tests_Underground(UnitTestDatabase& database){
     database.add<Test_MiningGrid>();
     database.add<Test_Screens>();
     database.add<Test_Counter>();
+    database.add<Test_WallForecast>();
+    database.add<Test_RecordedBlinks>();
+    database.add<Test_WallChoice>();
+    database.add<Test_KnownWalls>();
 }
 
 

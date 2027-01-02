@@ -1,8 +1,8 @@
 # FRLG Story Generator
 
-`frlg_storygen` writes the data of the FireRed/LeafGreen AutoStory program
+`frlg_storygen` writes the data of the FireRed/LeafGreen Auto Story program
 (`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`) and of
-the Emerald AutoStory, the walks of the Level Trainer in Ruby and Sapphire, and
+the Emerald Auto Story, the walks of the Level Trainer in Ruby and Sapphire, and
 the guides for users. It reads a checkout of
 [pret/pokefirered](https://github.com/pret/pokefirered) (revision `ce6406d`)
 or [pret/pokeemerald](https://github.com/pret/pokeemerald) (revision
@@ -246,7 +246,7 @@ build-storygen/frlg_storygen log-time AIPlaysAll.log [more logs ...] [--top 25]
   order; see "The Emerald simulation" below.
 - `move-audit`: for every training spot, the wild Pokemon there, the move
   the program picks against each, and the one that does the most damage.
-- `nugget-bridge-walk`: not for the AutoStory: the Nugget Bridge Farmer's
+- `nugget-bridge-walk`: not for the Auto Story: the Nugget Bridge Farmer's
   walk, frame by frame on the game's map, and how much each of its holds may
   be off.
 - `log-video-check`: reads logs of runs: whether the picture falls behind

@@ -8,7 +8,7 @@ Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 - [RetroRGB: a Pokémon Crystal tool-assisted run verified on a console with Game Boy Interface](https://retrorgb.com/pokemon-tas-gbi.html)
 - [Doug Brown: tool-assisted playback on a Wii U with an RP2040, wired and wireless](https://www.downtowndougbrown.com/2024/10/are-wireless-gamepads-terrible-mario-maker-tas-playback-with-an-rp2040)
 - [Pokémon Automation: FRLG RNG manipulation guide](https://pokemonautomation.github.io/Programs/PokemonFRLG/RngManipulationGuide.html)
-- [Pokémon Automation: request tracker](https://github.com/PokemonAutomation/ComputerControl/issues) and [the plan for its own FRLG AutoStory](https://github.com/PokemonAutomation/Arduino-Source/issues/1827)
+- [Pokémon Automation: request tracker](https://github.com/PokemonAutomation/ComputerControl/issues) and [the plan for its own FRLG Auto Story](https://github.com/PokemonAutomation/Arduino-Source/issues/1827)
 - [Pokémon Automation: the scrolled-bag fix this fork's test run needed](https://github.com/PokemonAutomation/Arduino-Source/pull/1771)
 - [speedrun.com: Any% (Glitchless), JP_Xinnam](https://www.speedrun.com/pkmnfrlg/guide/rps95) and [Any% (Glitchless) with Charmander, Exarion](https://www.speedrun.com/pkmnfrlg/guides/wardh)
 - [GamesRadar, 20 March 2026: the fanfare skip in the Switch versions](https://www.gamesradar.com/games/pokemon/the-biggest-time-save-in-nearly-a-decade-of-pokemon-speedrunning-has-been-discovered-thanks-to-the-new-firered-and-leafgreen-switch-ports-and-all-it-takes-is-the-press-of-a-button/)

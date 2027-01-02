@@ -13,7 +13,7 @@ read yet. Corrections are welcome; when a word of the list changes, change it he
   commands (`!join`), codes (`C2_02_MT_MOON`), units (ms, fps, GB) and the names of keys and of the
   buttons of a console (Ctrl, WASD, A, ZL, HOME, START).
 - Names of products (AIPlaysAll, Pokémon Automation, Claude, Twitch, Discord, OBS, Raspberry Pi, Pico, ESP32,
-  Joy-Con, Pro Controller...) and of programs and modes (AutoStory, AI Plays, Auto play, Co-op, Macro).
+  Joy-Con, Pro Controller...) and of programs and modes (Auto Story, AI Plays, Auto play, Co-op, Macro).
 - An English word that the reader has to find on an English screen ("SEND GIFT" in Pokémon GO). For a setting of
   Android or Windows: the local name with the English in brackets, `USBデバッグ（USB debugging）`,
   `USB 调试（USB debugging）`. The same for the values of a list that show in English: `フシギダネ（Bulbasaur）`,
@@ -69,7 +69,7 @@ read yet. Corrections are welcome; when a word of the list changes, change it he
 | option (of a program) | オプション | 选项 |
 | save (in the game), to save | セーブ, セーブする | 存档 |
 | to save (settings, a file) | 保存する | 保存 |
-| checkpoint, segment (of AutoStory) | チェックポイント, 区間 | 检查点, 段落 |
+| checkpoint, segment (of Auto Story) | チェックポイント, 区間 | 检查点, 段落 |
 | reset (soft reset the game) | リセット | 重置 |
 | log | ログ | 日志 |
 | test log | テストログ | 测试日志 |

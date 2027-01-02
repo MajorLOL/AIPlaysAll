@@ -1168,15 +1168,14 @@ private:
 
     //  ------------------------------------------------------------------- bag
     std::string bag_line(const ImageViewRGB32& frame, int row) const{
-        const bool emerald = m_story.game == StoryGame::EMERALD;
-        //  Dark letters in Emerald, white ones in Ruby and Sapphire. The number
-        //  of them is right of the name.
+        //  Dark letters in all three games. Emerald has its arrow before the
+        //  name, and the number of them is right of it.
         const ImageViewRGB32 part = game_part(
-            frame, emerald ? gba_box(119, 16 + 16 * row, 88, 16) : gba_box(114, 16 + 16 * row, 94, 16)
+            frame, m_story.game == StoryGame::EMERALD
+                ? gba_box(119, 16 + 16 * row, 88, 16)
+                : gba_box(112, 16 + 16 * row, 100, 16)
         );
-        const ImageRGB32 letters = emerald
-            ? to_blackwhite_rgb32_range(part, true, combine_rgb(0, 0, 0), combine_rgb(150, 150, 150))
-            : to_blackwhite_rgb32_range(part, true, combine_rgb(225, 225, 214), combine_rgb(255, 255, 255));
+        const ImageRGB32 letters = to_blackwhite_rgb32_range(part, true, combine_rgb(0, 0, 0), combine_rgb(150, 150, 150));
         return on_one_line(OCR::ocr_read(Language::English, letters, OCR::PageSegMode::SINGLE_LINE));
     }
     bool wait_for_bag(bool open, Milliseconds longest){

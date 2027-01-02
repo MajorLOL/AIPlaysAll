@@ -98,6 +98,8 @@ UnitTestResult check_walks(CancellableScope&){
 }
 
 //  The player is found at the place where the picture is from, or not at all.
+//  Where the walk looks alike in two places, such as in a tunnel, it is found by
+//  who knows about where it was.
 UnitTestResult check_places(CancellableScope&){
     for (const WalkData* walk : all_walks()){
         const Route& route = route_of(*walk);
@@ -105,10 +107,17 @@ UnitTestResult check_places(CancellableScope&){
         size_t found = 0;
         for (size_t c = 0; c < route.places().size(); c += 4){
             const RoutePlace& place = route.places()[c];
-            const std::optional<RoutePosition> position = find_on_route(route, place.view);
+            std::optional<RoutePosition> position = find_on_route(route, place.view);
+            if (!position && c == 0){
+                return std::string(walk->name) + ": its start is not found";
+            }
+            if (!position){
+                RouteTracker tracker(route, route.along(c));
+                tracker.update(place.view, {});
+                position = tracker.position();
+            }
             tried++;
             if (!position){
-                //  It looks like another place.
                 continue;
             }
             found++;
@@ -117,9 +126,46 @@ UnitTestResult check_places(CancellableScope&){
                 return std::format("{}: {:.1f} tiles off at {:.1f}", walk->name, off, route.along(c));
             }
         }
-        if (found * 10 < tried * 7){
+        if (found < tried){
             return std::format("{}: {} of {} places found", walk->name, found, tried);
         }
+    }
+    return true;
+}
+
+
+//  After a battle the player stands between two places that were measured, also in
+//  a tunnel that looks alike every few tiles. So each place is looked for on a
+//  walk that does not have it. It may be not found, as the player then looks
+//  around, but seldom; and it must not be taken for another place.
+UnitTestResult check_between_places(CancellableScope&){
+    size_t tried = 0;
+    size_t lost = 0;
+    for (const WalkData* walk : all_walks()){
+        const Route& route = route_of(*walk);
+        for (size_t c = 2; c + 1 < route.places().size(); c++){
+            if (route.along(c + 1) - route.along(c - 1) > 1.6){
+                continue;
+            }
+            const RoutePlace& place = route.places()[c];
+            std::vector<RoutePlace> others = route.places();
+            others.erase(others.begin() + (ptrdiff_t)c);
+            const Route without(std::move(others));
+            RouteTracker tracker(without, without.nearest(place.at, route.along(c) - 1, route.along(c) + 1));
+            tracker.update(place.view, {});
+            tried++;
+            if (!tracker.position()){
+                lost++;
+                continue;
+            }
+            const double off = (tracker.position()->at - place.at).length();
+            if (off > 1.5){
+                return std::format("{}: {:.1f} tiles off at {:.1f}", walk->name, off, route.along(c));
+            }
+        }
+    }
+    if (tried < 100 || lost * 7 > tried){
+        return std::format("{} of {} places lost", lost, tried);
     }
     return true;
 }
@@ -204,7 +250,15 @@ Played play(MadeUpLetsGo& game, const std::string& from, const std::string& to, 
     };
     story.reload = [&](Pokemon::StoryBackend&, const Pokemon::StoryCheckpoint&) -> std::optional<std::string>{
         ret.reloads++;
-        return game.load_save() ? std::optional<std::string>(game.checkpoint()) : std::nullopt;
+        if (!game.load_save()){
+            return std::nullopt;
+        }
+        const std::string next = checkpoint_after_load(game.checkpoint(), player.lost_battle());
+        if (next != game.checkpoint()){
+            //  The same place, and another way from there.
+            game.start_at(next);
+        }
+        return next;
     };
     Pokemon::RunState state;
     ret.failure = run_checkpoints(
@@ -234,7 +288,14 @@ constexpr Part PARTS[] = {
     {"into Mt. Moon",               "02.02", "02.03", "02.04", 7},
     {"two against two",             "02.04", "02.05", "03.01", 8},
     {"to Cerulean City",            "03.01", "03.01", "03.02", 9},
-    {"Misty",                       "03.02", "03.02", "",      10},
+    {"Misty",                       "03.02", "03.02", "04.01", 10},
+    {"the rival and Nugget Bridge", "04.01", "04.02", "04.03", 11},
+    {"Bill",                        "04.03", "04.04", "05.01", 12},
+    {"the Underground Path",        "05.01", "05.01", "05.02", 13},
+    {"to Vermilion City",           "05.02", "05.02", "05.03", 14},
+    {"the S.S. Anne",               "05.03", "05.04", "06.01", 15},
+    {"Lt. Surge",                   "06.01", "06.02", "06.03", 16},
+    {"Diglett's Cave",              "06.03", "06.03", "",      17},
 };
 UnitTestResult check_part(const Part& part, CancellableScope& scope){
     MadeUpLetsGo::Settings settings;
@@ -363,7 +424,10 @@ public:
         }
     }
     LightScreen& box(double x, double y, double width, double height, Color color){
-        const ImageFloatBox place(x, y, width, height);
+        if (y >= 1){
+            return *this;
+        }
+        const ImageFloatBox place(x, y, width, std::min(height, 1 - y));
         const ImagePixelBox dots = floatbox_to_pixelbox(m_image.width(), m_image.height(), place);
         for (size_t r = dots.min_y; r < dots.max_y; r++){
             for (size_t c = dots.min_x; c < dots.max_x; c++){
@@ -401,6 +465,19 @@ public:
             .box(0.460, 0.825, 0.290, 0.070, Color(206, 244, 210))
             .words(0.010, 0.870);
     }
+    //  The pavement of Vermilion City along the water: bricks, and stones with a
+    //  wall below them and a white strip at the foot of that.
+    LightScreen& quay(double down){
+        return box(0, 0.740 + down, 1, 0.090, Color(205, 130, 82))
+            .box(0, 0.830 + down, 1, 0.065, Color(225, 227, 228))
+            .box(0, 0.895 + down, 1, 0.025, Color(130, 135, 142))
+            .box(0, 0.920 + down, 1, 0.026, Color(251, 252, 253))
+            .box(0, 0.946 + down, 1, 0.054, Color(60, 120, 190));
+    }
+    LightScreen& opponents(){
+        return box(0.776, 0.745, 0.088, 0.095, Color(235, 120, 60)).box(0.889, 0.745, 0.088, 0.095, Color(235, 120, 60))
+            .box(0.874, 0.780, 0.012, 0.035, Color(250, 250, 250));
+    }
     StoryScreen read() const{ return read_story_screen(m_image); }
 private:
     ImageRGB32 m_image;
@@ -426,6 +503,10 @@ UnitTestResult check_light_floor(CancellableScope&){
         {"a battle", LightScreen(206, 206).battle().read(), StoryShows::TEXT, true},
         {"a battle on dark ground", LightScreen(110, 110).battle().read(), StoryShows::TEXT, true},
         {"a text on dark ground", LightScreen(110, 110).talk().read(), StoryShows::TEXT, false},
+        {"the quay of a harbor", LightScreen(130, 130).quay(0).read(), StoryShows::OTHER, false},
+        {"the quay, lower in the picture", LightScreen(130, 130).quay(0.030).read(), StoryShows::OTHER, false},
+        {"the quay, lower still", LightScreen(130, 130).quay(0.045).read(), StoryShows::OTHER, false},
+        {"two opponents to choose from", LightScreen(110, 110).opponents().read(), StoryShows::TARGETS, false},
         {"a page", LightScreen(110, 110).box(0, 0.955, 1, 0.045, Color(252, 252, 252)).read(), StoryShows::PAGE, false},
     };
     for (const Case& c : cases){
@@ -435,6 +516,42 @@ UnitTestResult check_light_floor(CancellableScope&){
                 name_of(c.screen.shows), c.screen.battle ? " of a battle" : "",
                 name_of(c.shows), c.battle ? " of a battle" : ""
             );
+        }
+    }
+    return true;
+}
+
+//  After a lost battle the training comes first, and then the battle again.
+UnitTestResult check_lost(CancellableScope& scope){
+    const SegmentData& gym = *std::find_if(
+        std::begin(AutoStoryData::SEGMENTS), std::end(AutoStoryData::SEGMENTS),
+        [](const SegmentData& segment){ return std::string(segment.badge) == "Thunder"; }
+    );
+    //  The last scene is the battle.
+    size_t scenes = 0;
+    for (size_t c = 0; c < gym.count; c++){
+        scenes += gym.steps[c].type == StepType::SCENE ? 1 : 0;
+    }
+    for (size_t loses : {1, 0}){
+        MadeUpLetsGo::Settings settings;
+        settings.picture_ms = 150;
+        settings.loses = loses;
+        MadeUpLetsGo game(scope, settings);
+        game.start_at_step(gym.id, StepType::SCENE, scenes - 1);
+        StoryPlayer player(game);
+        const StoryResult failure = player.scene(route_of(AutoStoryData::VermilionGym_ToDoor));
+        if (loses > 0 ? !failure || failure->code != "battle_lost" : failure.has_value()){
+            return std::format("lost {}: {}", loses, failure ? failure->code : "it went on");
+        }
+        if (player.lost_battle() != (loses > 0)){
+            return std::format("lost {}: it takes it for {}", loses, player.lost_battle() ? "lost" : "won");
+        }
+    }
+    for (const auto& [failed, next] : {
+        std::pair<const char*, const char*>{"06.02", "06.01"}, {"06.01", "06.01"}, {"03.02", "03.02"}, {"00.01", "00.01"},
+    }){
+        if (checkpoint_after_load(failed, true) != next || checkpoint_after_load(failed, false) != failed){
+            return std::format("after {}: {}", failed, checkpoint_after_load(failed, true));
         }
     }
     return true;
@@ -461,6 +578,7 @@ UnitTestResult check_frozen(CancellableScope& scope){
 void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("the walks", check_walks);
     database.add<Test>("each place of the walks", check_places);
+    database.add<Test>("a player between two places of the walks", check_between_places);
     database.add<Test>("the plan", check_plan);
     database.add<Test>("names", check_names);
     database.add<Test>("texts on a light floor", check_light_floor);
@@ -474,6 +592,7 @@ void add_tests_AutoStory(UnitTestDatabase& database){
     database.add<Test>("made-up game: the teacher", check_lesson);
     database.add<Test>("made-up game: a user with a save", check_has_save);
     database.add<Test>("made-up game: a player that does not move", check_frozen);
+    database.add<Test>("made-up game: a lost battle", check_lost);
 }
 
 

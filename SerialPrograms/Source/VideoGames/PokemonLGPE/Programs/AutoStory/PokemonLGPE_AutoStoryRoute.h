@@ -93,6 +93,10 @@ public:
 
 private:
     std::optional<RoutePosition> find(const GroundView& view) const;
+    //  The same next to where the player should be by now, "reach" cells around it.
+    std::optional<RoutePosition> find_around(
+        const GroundView& view, const GroundPoint& expected, double about, int reach
+    ) const;
 
 private:
     const Route& m_route;

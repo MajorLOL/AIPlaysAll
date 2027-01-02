@@ -684,7 +684,7 @@ void write_instance_report(const QString& state, const QString& title, const QIm
     if (!own_play().isEmpty()){
         status["play"] = own_play();
     }
-    own_status().write(folder + "status.json", QJsonDocument(status).toJson(QJsonDocument::Compact));
+    own_status().write_json(folder + "status.json", status);
     if (!picture.isNull()){
         own_miniature().write(folder + "miniature.jpg", jpeg_of(picture, 80));
     }

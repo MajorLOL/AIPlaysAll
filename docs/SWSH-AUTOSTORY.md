@@ -36,7 +36,7 @@ In **Sword** some people are others: Klara instead of Avery, and Bea instead of 
 
 A checkpoint that fails loads the save before it and is played again, as often as *Attempts per Checkpoint* says. A new game that fails before its first save starts over from HOME. A **lost battle** is such a failure too, except where the story goes on after a loss (Peony in `01.22` and the Onix in `03.03`): the program sees it from the HP bars, from what the game says to the loser (in English), and after a Gym Leader from the goal at the bottom of the X menu, which is another one once you have the badge. So the save from before the battle stays, and the next attempt [chooses its moves](#how-it-plays) instead of pressing one. When it loses the same battle on every attempt, make the team stronger, save in the same place and press Start again. When it stops for good, the program takes a picture of the screen, goes to HOME and says at which checkpoint and step it was.
 
-With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
+With *Start again by itself after an error* AIPlaysAll then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
 
 ## The AI rescues when stuck
 

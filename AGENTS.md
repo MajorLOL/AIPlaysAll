@@ -120,8 +120,8 @@ migrate a file to the wrappers when you're already touching it and it's straight
 - CMake >= 3.24, C++23. Dependencies: Qt 6.12.1 (with `qtmultimedia` + `qtserialport`),
   OpenCV 4, ONNX Runtime, Tesseract. Linux CI builds with Ninja; Windows with MSVC.
 - Configure/build from `SerialPrograms/` with the CMake presets in
-  `SerialPrograms/CMakePresets.json` (Ninja, C++23, automoc on), e.g. `cmake --preset default`
-  then `cmake --build --preset default`; platform-specific setup is documented in
+  `SerialPrograms/CMakePresets.json` (Ninja, C++23, automoc on), e.g. `cmake --preset RelWithDebInfo`
+  then `cmake --build --preset RelWithDebInfo`; platform-specific setup is documented in
   `SerialPrograms/BuildInstructions/`.
 - `-DPA_CORE_ONLY=ON` builds only the GUI-free core (no Qt/OpenCV) — a quick way to
   compile-check `Common/Cpp` changes.

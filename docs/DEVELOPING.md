@@ -8,7 +8,7 @@ AIPlaysAll builds like Pokémon Automation's SerialPrograms: see [SerialPrograms
 
 ## Tests
 
-`AIPlaysAll --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--window-test`, `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test` and `--self-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request.
+`AIPlaysAll --ui-screenshots <folder>` starts the program, saves a picture of each page and exits; nothing is pressed on a console and no setting is saved. Its exit code is 0 when every picture was taken and every check passed. The other tests are `--language-test`, `--setup-test <folder>`, `--intro-test`, `--tutorial-test`, `--installation <name> --installation-test`, `--installations-hub-test <folder>`, `--new-design-pictures <folder>` (the rooms of the window), `--window-test`, `--embed-test`, `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test` and `--self-test`, and Pokémon Automation's `--command-line-test-mode`; the Windows workflow runs them all on every pull request.
 
 With `--augment-color-distortions` next to `--command-line-test-mode` every picture test runs again in the colors of three other capture cards: a dark one, one with a high contrast and one with a green shift. The Linux workflow does that on every pull request. A failure names the card, for example `[Win-MYPIN]`. Two things decide whether a test takes part: its picture has a label that says which card took it (Pokémon Automation's are in `CommandLineTests/CaptureCardCalibration/test_image_labels.json`, the others in `AIPlaysAll_TestImageColors.cpp`), and a test that is not an `ImageUnitTest` loads its pictures with `load_test_image()` inside `run_with_test_image_distortions()`. A color limit that was read off one picture fails here soon: measure it on the picture in all four colors, on the right picture and on the nearest wrong one.
 
@@ -16,7 +16,7 @@ The phone's agent in `Mobile/agent` has its own tests (`python3 -m unittest disc
 
 ## Where the code is
 
-AIPlaysAll's own code is in [SerialPrograms/Source/AIPlaysAll](../SerialPrograms/Source/AIPlaysAll): the themes, the frame of the main window, the Games page, the setup, the installations, the consoles, the phone and the tests of the interface. The AI Assistant is in the folder [Assistant](../SerialPrograms/Source/AIPlaysAll/Assistant), AI Plays in [ClaudePlays](../SerialPrograms/Source/AIPlaysAll/ClaudePlays). The rest of the tree is Pokémon Automation's, with the changes this fork needs. Pokémon Automation's commits are taken over one by one (`git cherry-pick -x`), and what was taken is recorded in [CHANGES.md](../CHANGES.md), section 1.
+AIPlaysAll's own code is in [SerialPrograms/Source/AIPlaysAll](../SerialPrograms/Source/AIPlaysAll): the themes, the frame of the main window, its rooms (Now, Games, Devices, Together, Runs and Settings: `AIPlaysAll_NewRooms.h`), the setup, the installations, the consoles, the phone and the tests of the interface. The AI Assistant is in the folder [Assistant](../SerialPrograms/Source/AIPlaysAll/Assistant), AI Plays in [ClaudePlays](../SerialPrograms/Source/AIPlaysAll/ClaudePlays). The rest of the tree is Pokémon Automation's, with the changes this fork needs. Pokémon Automation's commits are taken over one by one (`git cherry-pick -x`), and what was taken is recorded in [CHANGES.md](../CHANGES.md), section 1.
 
 **Keeping up with upstream.** About once a week (and when a fix there matters here), Pokémon Automation's new commits are read one by one against this fork's own code and taken over only where upstream's is better or new: in order, with `git cherry-pick -x`, from a fresh `main`, stopping at the first conflict. CHANGES.md section 1 lists per date what was taken, what this fork already had (and how) and what was left out and why. Left out on purpose so far: upstream's own CI workflows (`cpp-ci-*`), its socket tests, its new icons and backgrounds (AIPlaysAll has its own), and anything a following PR there has not yet put to use. Pull requests and issues go to Pokémon Automation only from a person, never from an agent (their policy).
 
@@ -29,7 +29,7 @@ flowchart LR
     console[Console] -- HDMI --> card[Capture card]
     card -- frames --> video[Video source<br>VideoFrameConversion]
     video --> read[Reading the screen<br>detectors, OCR, YOLO]
-    read --> program[Program<br>AutoStory, hunts, AI Plays]
+    read --> program[Program<br>Auto Story, hunts, AI Plays]
     program -- wait_until x WaitTimes factor --> read
     program -- presses --> board[Board<br>ESP32 / Pico W, serial]
     board -- controller --> console

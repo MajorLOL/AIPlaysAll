@@ -213,6 +213,7 @@ If you find your Clang version is too low, check this [tutorial](https://github.
 ### Download SerialPrograms Source Code
 
 Go to **SerialPrograms** Github [webpage](https://github.com/PokemonAutomation/Arduino-Source).
+For AIPlaysAll, go to [its own page](https://github.com/MajorLOL/AIPlaysAll) instead: its versions are under "Tags" in the dropdown menu, and its folder is called "AIPlaysAll" where this guide says "Arduino-Source".
 
 #### Option 1 - Use Git:
 If you know how to use Git to download code from Github, you can use Git and pick a release version based on Git branch names. Otherwise, use Option 2

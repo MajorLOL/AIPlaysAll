@@ -62,6 +62,9 @@ struct Segment{
     std::vector<Step> steps;
     //  The badge that it wins.
     std::string badge = "";
+    //  It only trains, and ends where it starts: it is played again when the
+    //  checkpoint after it loses a battle.
+    bool training = false;
 };
 struct Chapter{
     std::string name;
