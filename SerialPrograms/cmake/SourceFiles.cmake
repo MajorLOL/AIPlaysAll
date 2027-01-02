@@ -1940,6 +1940,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h
     Source/AIPlaysAll/AIPlaysAll_Endfield.cpp
     Source/AIPlaysAll/AIPlaysAll_Endfield.h
+    Source/AIPlaysAll/AIPlaysAll_Ftp.cpp
+    Source/AIPlaysAll/AIPlaysAll_Ftp.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_OpenH264.cpp
@@ -1989,6 +1991,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RunStats.h
     Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp
     Source/AIPlaysAll/AIPlaysAll_SaveBackup.h
+    Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp
@@ -2279,6 +2283,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchSaves.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchSaves.h
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
     Source/AIPlaysAll/AIPlaysAll_GraphicsWatch.cpp

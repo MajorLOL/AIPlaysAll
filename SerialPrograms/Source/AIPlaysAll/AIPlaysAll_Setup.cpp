@@ -142,6 +142,7 @@
 #include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
+#include "AIPlaysAll_SaveBackupPanel.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
@@ -25282,6 +25283,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString macro_share_log;
         const int macro_share_failed = run_macro_share_panel_check(folder, macro_share_log);
         checker.check(macro_share_failed == 0, "macros to a file and back (the panels of Macro):\n" + macro_share_log);
+
+        QString saves_log;
+        const int saves_failed = run_save_copies_panel_check(folder, saves_log);
+        checker.check(saves_failed == 0, "the copies of the saves (the panel in the settings):\n" + saves_log);
 
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);
