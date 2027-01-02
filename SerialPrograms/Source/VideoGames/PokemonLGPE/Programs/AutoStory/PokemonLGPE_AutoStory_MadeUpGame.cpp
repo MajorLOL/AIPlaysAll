@@ -73,15 +73,39 @@ void paint_words(ImageRGB32& image, double x, double y, double width, Color colo
     }
 }
 
-Color gray(double value, double red = 0.9, double green = 1.05, double blue = 0.6){
+Color gray(double value, double red, double green, double blue){
     auto part = [&](double k){ return (uint8_t)(std::clamp(value * k, 0., 255.) + 0.5); };
     return Color(part(red), part(green), part(blue));
 }
 
+//  The colors of gray() for every eighth of a shade: the whole screen is made of
+//  them, many times a second.
+class Grays{
+public:
+    Grays(double red, double green, double blue){
+        for (size_t c = 0; c < m_colors.size(); c++){
+            m_colors[c] = (uint32_t)gray(((double)c + 0.5) / PARTS, red, green, blue);
+        }
+    }
+    uint32_t operator()(double value) const{
+        return m_colors[(size_t)std::clamp((int)(value * PARTS), 0, (int)m_colors.size() - 1)];
+    }
+
+private:
+    static constexpr int PARTS = 8;
+    //  Brighter than 255 too: the 0.6 of a blue needs it.
+    std::array<uint32_t, 512 * PARTS> m_colors;
+};
+
+//  std::floor(), which is slow without the newest instructions.
+int floor_of(double value){
+    constexpr int UP = 1 << 20;
+    return (int)(value + UP) - UP;
+}
+
 //  The waves of the sea: they look different each half second.
-double waves(const GroundPoint& p, double ms){
-    auto part = [](double value, double size){ return (uint32_t)(int32_t)std::floor(value / size); };
-    uint32_t mix = part(p.x, 0.4) * 73856093u ^ part(p.y, 0.4) * 19349663u ^ part(ms, 500) * 83492791u;
+double waves(const GroundPoint& p, uint32_t now){
+    uint32_t mix = (uint32_t)floor_of(p.x / 0.4) * 73856093u ^ (uint32_t)floor_of(p.y / 0.4) * 19349663u ^ now * 83492791u;
     mix ^= mix >> 13;
     mix *= 1274126177u;
     mix ^= mix >> 16;
@@ -132,9 +156,9 @@ std::string MadeUpLetsGo::checkpoint() const{
 //  The world
 //
 
-float MadeUpLetsGo::Ground::at(double x, double y) const{
-    const int column = (int)std::floor(x / GroundView::CELL) - left;
-    const int row = (int)std::floor(y / GroundView::CELL) - bottom;
+inline float MadeUpLetsGo::Ground::at(double x, double y) const{
+    const int column = floor_of(x / GroundView::CELL) - left;
+    const int row = floor_of(y / GroundView::CELL) - bottom;
     if (column < 0 || column >= width || row < 0 || row >= height){
         return 0;
     }
@@ -1926,6 +1950,21 @@ ImageRGB32 MadeUpLetsGo::draw() const{
             }
             return places;
         }();
+        static const Grays GRAYS(0.9, 1.05, 0.6);
+        //  The sines of a floor, from those of where the player is and of each place.
+        struct Sine{
+            float sine;
+            float cosine;
+        };
+        auto sines = [](double times){
+            std::vector<Sine> values;
+            for (const GroundPoint& place : PLACES){
+                values.push_back({(float)std::sin(times * place.x), (float)std::cos(times * place.x)});
+            }
+            return values;
+        };
+        static const std::vector<Sine> INDOORS = sines(1.7);
+        static const std::vector<Sine> OUTDOORS = sines(1.2);
         const bool there = m_steps[std::min(m_step, m_steps.size() - 1)]->walk != nullptr;
         const Ground* here = there ? &ground() : nullptr;
         //  Out of a door: no walk starts there.
@@ -1945,19 +1984,43 @@ ImageRGB32 MadeUpLetsGo::draw() const{
             return std::abs(at.x - middle.x) < 0.5 + more
                 && at.y - middle.y > foot - more && at.y - middle.y < std::max(foot, 0.) * 6 + 2.2 + more;
         };
-        double row = 0;
-        for (size_t i = 0; i < PLACES.size(); i++){
-            const GroundPoint p = m_at + PLACES[i];
-            if (i % SCREEN_WIDTH == 0){
-                //  All of a row is as far from the player.
-                row = indoors ? 2 * std::sin(1.1 * p.y + 0.6) : outdoors ? 2 * std::sin(1.9 * p.y) : 0;
+        const uint32_t now = (uint32_t)(m_ms / 500);
+        const std::vector<Sine>& floor = indoors ? INDOORS : OUTDOORS;
+        const double turn = indoors ? 1.7 * m_at.x : 1.2 * m_at.x + 0.4;
+        const float floor_sine = (float)std::sin(turn);
+        const float floor_cosine = (float)std::cos(turn);
+        for (size_t r = 0; r < SCREEN_HEIGHT; r++){
+            const size_t first = r * SCREEN_WIDTH;
+            const GroundPoint* places = &PLACES[first];
+            uint32_t* pixels = &ret.pixel(0, r);
+            //  All of a row is as far from the player.
+            const double y = m_at.y + places[0].y;
+            if (indoors || outdoors){
+                const float row = (float)(indoors ? 2 * std::sin(1.1 * y + 0.6) : 2 * std::sin(1.9 * y));
+                for (size_t c = 0; c < SCREEN_WIDTH; c++){
+                    const Sine& place = floor[first + c];
+                    pixels[c] = GRAYS(115 + 26 * row * (floor_sine * place.cosine + floor_cosine * place.sine));
+                }
+            }else if (here && sea){
+                for (size_t c = 0; c < SCREEN_WIDTH; c++){
+                    const GroundPoint p{m_at.x + places[c].x, y};
+                    pixels[c] = GRAYS(115 + 26 * (here->at(p.x, p.y) + waves(p, now)));
+                }
+            }else if (here){
+                for (size_t c = 0; c < SCREEN_WIDTH; c++){
+                    pixels[c] = GRAYS(115 + 26 * here->at(m_at.x + places[c].x, y));
+                }
+            }else{
+                std::fill_n(pixels, SCREEN_WIDTH, GRAYS(115));
             }
-            const double cell = pushes && is_block(p, m_block, 0) ? 4
-                : pushes && is_block(p, pushed, 0.4) ? 0
-                : indoors ? row * std::sin(1.7 * p.x)
-                : outdoors ? row * std::sin(1.2 * p.x + 0.4)
-                : here ? here->at(p.x, p.y) + (sea ? waves(p, m_ms) : 0) : 0;
-            ret.pixel(i % SCREEN_WIDTH, i / SCREEN_WIDTH) = (uint32_t)gray(115 + 26 * cell);
+            for (size_t c = 0; pushes && c < SCREEN_WIDTH; c++){
+                const GroundPoint p{m_at.x + places[c].x, y};
+                if (is_block(p, m_block, 0)){
+                    pixels[c] = GRAYS(115 + 26 * 4);
+                }else if (is_block(p, pushed, 0.4)){
+                    pixels[c] = GRAYS(115);
+                }
+            }
         }
         //  The player.
         paint(ret, 0.475, 0.42, 0.05, 0.20, Color(170, 60, 50));
@@ -1974,16 +2037,21 @@ ImageRGB32 MadeUpLetsGo::draw() const{
             }
             return waves;
         }();
+        static const Grays LIGHT(1, 1, 1);
+        static const Grays BATTLE(0.9, 1.05, 0.6);
+        static const Grays OTHER(0.3, 0.9, 1.0);
+        const Grays& grays = light ? LIGHT : battle ? BATTLE : OTHER;
+        const double middle = light ? 225 : battle ? 110 : 100;
+        const double height = light ? 4 : battle ? 18 : 14;
         std::array<double, SCREEN_WIDTH> moving;
         for (size_t c = 0; c < SCREEN_WIDTH; c++){
             moving[c] = std::sin((double)c / 23 + m_ms / 900);
         }
         for (size_t r = 0; r < SCREEN_HEIGHT; r++){
+            uint32_t* pixels = &ret.pixel(0, r);
+            const double* still = &STILL[r * SCREEN_WIDTH];
             for (size_t c = 0; c < SCREEN_WIDTH; c++){
-                const double wave = moving[c] + STILL[r * SCREEN_WIDTH + c];
-                ret.pixel(c, r) = (uint32_t)(
-                    light ? gray(225 + 4 * wave, 1, 1, 1) : battle ? gray(110 + 18 * wave) : gray(100 + 14 * wave, 0.3, 0.9, 1.0)
-                );
+                pixels[c] = grays(middle + height * (moving[c] + still[c]));
             }
         }
     }

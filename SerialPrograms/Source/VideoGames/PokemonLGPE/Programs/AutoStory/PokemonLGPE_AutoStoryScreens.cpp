@@ -1322,15 +1322,27 @@ GroundPicture make_ground_picture(const ImageViewRGB32& frame){
         columns[c] = c * frame.width() / columns.size();
     }
     for (size_t r = 0; r < GroundPicture::HEIGHT; r++){
-        for (size_t c = 0; c < GroundPicture::WIDTH; c++){
-            int sum = 0;
-            for (size_t i = 0; i < DOTS; i++){
-                const size_t y = (r * DOTS + i) * frame.height() / (GroundPicture::HEIGHT * DOTS);
+        //  Red and blue in one number, side by side: 25 dots fit in its 16 bits.
+        std::array<uint32_t, GroundPicture::WIDTH> red_blue{};
+        std::array<uint32_t, GroundPicture::WIDTH> green{};
+        for (size_t i = 0; i < DOTS; i++){
+            const size_t y = (r * DOTS + i) * frame.height() / (GroundPicture::HEIGHT * DOTS);
+            const uint32_t* row = (const uint32_t*)((const char*)frame.data() + y * frame.bytes_per_row());
+            const size_t* column = columns.data();
+            for (size_t c = 0; c < GroundPicture::WIDTH; c++){
+                uint32_t rb = 0;
+                uint32_t g = 0;
                 for (size_t j = 0; j < DOTS; j++){
-                    const Color pixel(frame.pixel(columns[c * DOTS + j], y));
-                    sum += pixel.red() * 77 + pixel.green() * 150 + pixel.blue() * 29;
+                    const uint32_t pixel = row[*column++];
+                    rb += pixel & 0x00ff00ff;
+                    g += pixel & 0x0000ff00;
                 }
+                red_blue[c] += rb;
+                green[c] += g >> 8;
             }
+        }
+        for (size_t c = 0; c < GroundPicture::WIDTH; c++){
+            const uint32_t sum = (red_blue[c] >> 16) * 77 + green[c] * 150 + (red_blue[c] & 0xffff) * 29;
             ret.brightness[r * GroundPicture::WIDTH + c] = (float)sum / (256.f * DOTS * DOTS);
         }
     }

@@ -33,6 +33,12 @@
 #include <utility>
 #include <vector>
 
+//  Every x64 processor has these instructions.
+#if defined(__SSE2__) || defined(_M_X64)
+#define PA_LGPE_GROUND_SSE2
+#include <emmintrin.h>
+#endif
+
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonLGPE{
@@ -345,26 +351,23 @@ public:
         for (int r = std::max(0, -dy); r < std::min(height, height - dy); r++){
             const int row_here = r * width;
             const int row_now = (r + dy) * width - dx;
-            float saa = 0, sbb = 0, sab = 0;
             //  This runs thousands of times a second: only over the cells that
             //  are in both pictures, without a question at each.
+            Products sums;
             for (const Span& here : seen[(size_t)r]){
                 for (const Span& there : seen[(size_t)(r + dy)]){
                     const int first = std::max(here.first, there.first + dx);
                     const int end = std::min(here.end, there.end + dx);
-                    for (int c = first; c < end; c++){
-                        const float a = m_cells[(size_t)(row_here + c)];
-                        const float b = now.m_cells[(size_t)(row_now + c)];
-                        saa += a * a;
-                        sbb += b * b;
-                        sab += a * b;
+                    if (first >= end){
+                        continue;
                     }
-                    count += std::max(0, end - first);
+                    sums.add(m_cells.data() + (row_here + first), now.m_cells.data() + (row_now + first), end - first);
+                    count += end - first;
                 }
             }
-            aa += saa;
-            bb += sbb;
-            ab += sab;
+            aa += sums.aa;
+            bb += sums.bb;
+            ab += sums.ab;
         }
         return count < 200 ? -1. : ab / (std::sqrt(aa * bb) + 1e-6);
     }
@@ -395,6 +398,46 @@ private:
         }
         return cells_on < 8 || cells_off < 8 ? -1 : on / (double)cells_on - off / (double)cells_off;
     }
+
+    //  The sums of a * a, b * b and a * b over the cells of a row.
+    struct Products{
+        float aa = 0;
+        float bb = 0;
+        float ab = 0;
+
+        void add(const float* a, const float* b, int count){
+            int c = 0;
+#ifdef PA_LGPE_GROUND_SSE2
+            //  Four cells at a time.
+            __m128 sum_aa = _mm_setzero_ps();
+            __m128 sum_bb = _mm_setzero_ps();
+            __m128 sum_ab = _mm_setzero_ps();
+            for (; c + 4 <= count; c += 4){
+                const __m128 pa = _mm_loadu_ps(a + c);
+                const __m128 pb = _mm_loadu_ps(b + c);
+                sum_aa = _mm_add_ps(sum_aa, _mm_mul_ps(pa, pa));
+                sum_bb = _mm_add_ps(sum_bb, _mm_mul_ps(pb, pb));
+                sum_ab = _mm_add_ps(sum_ab, _mm_mul_ps(pa, pb));
+            }
+            aa += sum_of(sum_aa);
+            bb += sum_of(sum_bb);
+            ab += sum_of(sum_ab);
+#endif
+            for (; c < count; c++){
+                aa += a[c] * a[c];
+                bb += b[c] * b[c];
+                ab += a[c] * b[c];
+            }
+        }
+
+#ifdef PA_LGPE_GROUND_SSE2
+    private:
+        static float sum_of(__m128 parts){
+            const __m128 halves = _mm_add_ps(parts, _mm_movehl_ps(parts, parts));
+            return _mm_cvtss_f32(_mm_add_ss(halves, _mm_shuffle_ps(halves, halves, 1)));
+        }
+#endif
+    };
 
     //  The cells of a row that are in the picture: to the left and to the right
     //  of the player, or all in the first one.
