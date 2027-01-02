@@ -29,11 +29,11 @@
 #include <map>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <vector>
 #include <QByteArray>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll_PoolThread.h"
 
 class QFile;
 class QNetworkAccessManager;
@@ -186,7 +186,7 @@ private:
     std::atomic<bool> m_done{false};
     mutable std::mutex m_lock;
     QString m_error;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 

@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include "Common/CRC32/pabb_CRC32.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_SteadyFile.h"
 
 namespace PokemonAutomation{
@@ -297,7 +298,7 @@ int steady_file_tests(QStringList& report){
         check(stopped.write(where, new_text.first(40) + old_text.sliced(40)), "half of a text is written");
         bool found = true;
         check(read_steady_json(where, &found, std::chrono::milliseconds(5)).isEmpty() && !found, "half of a text is none");
-        std::thread writer([&]{
+        PoolThread writer([&]{
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
             stopped.write(where, new_text);
         });
@@ -319,7 +320,7 @@ int steady_file_tests(QStringList& report){
         int nothing = 0;
         int mixed = 0;
         QJsonObject example;
-        std::thread reader([&]{
+        PoolThread reader([&]{
             while (!stop.load()){
                 bool found = false;
                 const QJsonObject got = read_steady_json(path, &found, std::chrono::seconds(20));

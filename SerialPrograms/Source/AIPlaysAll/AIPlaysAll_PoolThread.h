@@ -27,8 +27,8 @@
  *    - the virtual clock (Common/Cpp/Concurrency/VirtualClock.h) waits for its
  *      threads, and these mostly wait for a socket.
  *
- *  .github/scripts/check_threads.py keeps std::thread out of the files that
- *  use this.
+ *  .github/scripts/check_threads.py keeps std::thread and std::async out of the
+ *  rest of the program.
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_PoolThread_H

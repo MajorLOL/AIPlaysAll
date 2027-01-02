@@ -39,8 +39,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <vector>
+#include "AIPlaysAll_PoolThread.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
@@ -274,7 +274,7 @@ private:
     bool m_reset_clock = true;
 
     std::unique_ptr<AbstractServerSocket> m_server;
-    std::thread m_thread;
+    PoolThread m_thread;
 
     //  A Drive runs the frames (m_lock).
     bool m_driven = false;

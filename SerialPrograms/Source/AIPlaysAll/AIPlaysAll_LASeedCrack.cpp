@@ -22,6 +22,7 @@
 #include <QString>
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll_LASeedCrack.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -767,13 +768,13 @@ std::vector<uint64_t> find_fixed_seeds(const SeenPokemon& seen, const SearchCont
         std::lock_guard<std::mutex> lg(lock);
         ret.insert(ret.end(), found.begin(), found.end());
     };
-    std::vector<std::thread> threads;
+    std::vector<PoolThread> threads;
     const size_t thread_total = thread_count(control);
     for (size_t c = 1; c < thread_total; c++){
         threads.emplace_back(work);
     }
     work();
-    for (std::thread& thread : threads){
+    for (PoolThread& thread : threads){
         thread.join();
     }
     if (complete != nullptr && cut.load()){
@@ -835,13 +836,13 @@ GroupSeedSearch find_group_seed(
         std::lock_guard<std::mutex> lg(lock);
         ret.group_seeds.insert(ret.group_seeds.end(), found.begin(), found.end());
     };
-    std::vector<std::thread> threads;
+    std::vector<PoolThread> threads;
     const size_t thread_total = thread_count(control);
     for (size_t c = 1; c < thread_total; c++){
         threads.emplace_back(work);
     }
     work();
-    for (std::thread& thread : threads){
+    for (PoolThread& thread : threads){
         thread.join();
     }
     ret.complete = !cut.load();

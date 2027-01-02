@@ -14,11 +14,11 @@
 #include <functional>
 #include <mutex>
 #include <set>
-#include <thread>
 #include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
 #include <QWidget>
+#include "Common/Cpp/Concurrency/Thread.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
@@ -1098,12 +1098,12 @@ int usage_tests(QStringList& report){
 #if defined(_WIN32) || defined(__linux__)
     {
         //  On a thread of its own: the self-test runs on the window's thread,
-        //  which keeps its own name.
+        //  which keeps its own name. (Not a PoolThread: this one has to end.)
         bool read = false;
         bool named = false;
         bool worked = false;
         uint64_t id = 0;
-        std::thread thread([&]{
+        Thread thread([&]{
             usage_name_thread("Usage test");
             const uint64_t self = current_thread_id();
             id = self;

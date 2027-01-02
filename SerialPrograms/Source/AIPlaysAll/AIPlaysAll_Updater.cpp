@@ -25,6 +25,7 @@
 #include "AIPlaysAll_FileHolders.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_UpdateSignature.h"
@@ -1139,7 +1140,7 @@ void UpdateDownload::unpack(const QString& zip){
         m_progress(Stage::UNPACKING, m_received, m_size);
     }
     const QString folder = m_folder + "package/";
-    m_worker = std::thread([this, zip, folder]{
+    m_worker = PoolThread([this, zip, folder]{
         QString unpack_error;
         const bool unpacked = unpack_zip(zip, folder, unpack_error, &m_cancel);
         QMetaObject::invokeMethod(&m_context, [this, unpacked, unpack_error, zip, folder]{

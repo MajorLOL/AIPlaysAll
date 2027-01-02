@@ -65,6 +65,7 @@
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RemotePlayAudio.h"
 #include "AIPlaysAll_RemotePlayChat.h"
@@ -958,7 +959,7 @@ int64_t g_swap_frame_ms = 0;        //  under g_swap_frame_lock
 std::mutex g_swap_thread_lock;
 //  (Joined when the program ends, so a swap never outlives it.)
 struct SwapThread{
-    std::thread thread;
+    PoolThread thread;
     ~SwapThread(){
         g_swap_cancel.store(true);
         if (thread.joinable()){
@@ -992,7 +993,11 @@ bool pressed_by_picture(double change, double calm){
 }
 
 void run_board_swap(){
-    t_swap_sender = true;
+    //  (The thread is used again after this: PoolThread.)
+    struct Sender{
+        Sender(){ t_swap_sender = true; }
+        ~Sender(){ t_swap_sender = false; }
+    } sender;
     auto stage = [](SwapStage value){ g_swap_stage.store((int)value); };
     auto wait = [](int ms){
         for (int waited = 0; waited < ms; waited += 20){
@@ -1153,7 +1158,7 @@ bool start_board_swap(){
     }
     g_swap_cancel.store(false);
     g_swapping.store(true);
-    g_swap_thread.thread = std::thread(run_board_swap);
+    g_swap_thread.thread = PoolThread(run_board_swap);
     return true;
 }
 void stop_board_swap(){
@@ -1247,7 +1252,7 @@ public:
             return;
         }
         m_stop = false;
-        m_thread = std::thread([this]{
+        m_thread = PoolThread([this]{
             std::unique_lock<std::mutex> lock(m_lock);
             while (!m_stop){
                 m_cv.wait_for(lock, std::chrono::milliseconds(20));
@@ -1277,7 +1282,7 @@ private:
     std::mutex m_lock;
     std::condition_variable m_cv;
     bool m_stop = false;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 Watchdog& watchdog(){
     static Watchdog instance;
@@ -1752,7 +1757,7 @@ public:
             return;
         }
         m_stop = false;
-        m_thread = std::thread([this]{ run(); });
+        m_thread = PoolThread([this]{ run(); });
     }
     void stop(){
         {
@@ -1896,7 +1901,7 @@ private:
 
     mutable std::mutex m_lock;
     std::condition_variable m_cv;
-    std::thread m_thread;
+    PoolThread m_thread;
     bool m_stop = false;
     bool m_has = false;
     int64_t m_last_ms = 0;

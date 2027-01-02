@@ -92,8 +92,7 @@ There is no Windows machine or Qt 6.12 here. The real build and the tests run in
   QTBUG-131892). Start background work on a pool of `GlobalThreadPools.h`, or, where a thread of
   its own is needed (a socket, the stream), as a `PoolThread` (`AIPlaysAll_PoolThread.h`: used as
   `std::thread`, never ends). `.github/scripts/check_threads.py`, in the same job, keeps
-  `std::thread` and `std::async` out of the code of the phone and the stream; the rest of
-  AIPlaysAll's own code still has some.
+  `std::thread` and `std::async` out of the whole program.
 - **Translations:** user-facing text stays English in the source (`tr_ui("...")`, or the
   filter on labels/buttons). New or changed text in the interface goes in a small file
   of its own per change, with the same name in each language:

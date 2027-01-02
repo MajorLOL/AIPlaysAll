@@ -27,11 +27,11 @@
 #include <stdint.h>
 #include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 #include <QDir>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll_PoolThread.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
@@ -138,7 +138,7 @@ private:
     Mutex m_lock;
     ConditionVariable m_cv;
     bool m_stopping = false;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 

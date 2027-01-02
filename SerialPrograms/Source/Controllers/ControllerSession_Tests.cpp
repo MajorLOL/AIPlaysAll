@@ -15,6 +15,7 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Json/JsonValue.h"
@@ -69,7 +70,7 @@ public:
 
 private:
     std::atomic<bool> m_stop{false};
-    std::thread m_thread;
+    AIPlaysAll::PoolThread m_thread;
 };
 
 class SlowDescriptor final : public UiState<SlowDescriptor, ControllerDescriptor>{
@@ -147,7 +148,7 @@ public:
             std::string error;
         };
         std::shared_ptr<State> state = std::make_shared<State>();
-        std::thread thread([state, &logger]{
+        AIPlaysAll::PoolThread thread([state, &logger]{
             ControllerOption option(true);
             option.set_descriptor(std::make_shared<SlowDescriptor>(
                 std::chrono::milliseconds(0), true, ControllerType::None

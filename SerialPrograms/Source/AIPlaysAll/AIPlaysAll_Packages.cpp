@@ -45,6 +45,7 @@
 #include "CommonFramework/Tools/FileHash.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Packages.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -397,11 +398,11 @@ size_t fetch_all(
             std::this_thread::sleep_for(AFTER_REFUSAL);
         }
     };
-    std::vector<std::thread> threads;
+    std::vector<PoolThread> threads;
     for (size_t c = 0; c < std::min(PARALLEL_DOWNLOADS, files.size()); c++){
         threads.emplace_back(work);
     }
-    for (std::thread& thread : threads){
+    for (PoolThread& thread : threads){
         thread.join();
     }
     std::lock_guard<std::mutex> lg(progress.lock);
@@ -418,7 +419,7 @@ size_t fetch_all(
 //  The download in the background, from the start of the program.
 struct Background{
     std::mutex lock;
-    std::thread thread;
+    PoolThread thread;
     std::unique_ptr<PackagesScope> scope;
     Progress progress;
     std::atomic<bool> running{false};
@@ -582,7 +583,7 @@ void start_packages_download(Logger& logger){
     state.stopped = false;
     state.running.store(true);
     //  The logger of the whole program: it outlives the thread.
-    state.thread = std::thread([&state]{
+    state.thread = PoolThread([&state]{
         try{
             run_in_background(global_logger_tagged(), state);
         }catch (...){

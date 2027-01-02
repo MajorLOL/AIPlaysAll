@@ -40,7 +40,7 @@ public:
         if (pictures == nullptr){
             pictures = std::make_shared<SpeciesPictures>();
             kept = pictures;
-            std::thread([pictures]{
+            PoolThread([pictures]{
                 try{
                     pictures->read();
                 }catch (...){

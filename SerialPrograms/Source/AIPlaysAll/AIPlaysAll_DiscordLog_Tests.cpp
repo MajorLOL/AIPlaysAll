@@ -6,7 +6,6 @@
  */
 
 #include <map>
-#include <thread>
 #include <QDateTime>
 #include <QEventLoop>
 #include <QHostAddress>
@@ -24,6 +23,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DiscordLog.h"
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -223,7 +223,7 @@ public:
         if (!log.take(now + MINUTE).empty()){
             return "switched off";
         }
-        std::vector<std::thread> threads;
+        std::vector<PoolThread> threads;
         for (int t = 0; t < 4; t++){
             threads.emplace_back([&log]{
                 for (int c = 0; c < 2000; c++){
@@ -231,7 +231,7 @@ public:
                 }
             });
         }
-        for (std::thread& thread : threads){
+        for (PoolThread& thread : threads){
             thread.join();
         }
         size_t sent = 0;

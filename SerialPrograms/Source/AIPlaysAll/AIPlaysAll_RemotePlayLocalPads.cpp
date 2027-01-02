@@ -9,6 +9,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_RemotePlayLocalPads.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController_from_Gamepad.h"
@@ -69,7 +70,7 @@ struct Pads{
     std::vector<LocalPad> seen;
     bool switch2 = false;
     LocalSend send;
-    std::thread thread;
+    PoolThread thread;
     std::atomic<bool> stopping{false};
     bool running = false;   //  under lock
     ~Pads(){
@@ -212,7 +213,7 @@ std::vector<LocalPad> local_pads(){
         std::lock_guard<std::mutex> lg(p.lock);
         if (!p.running){
             p.stopping.store(false);
-            p.thread = std::thread(pad_loop);
+            p.thread = PoolThread(pad_loop);
             p.running = true;
         }
     }
@@ -249,7 +250,7 @@ void set_local_pad(int seat, const std::string& key){
 #ifdef PA_SDL
     if (!key.empty() && !p.running){
         p.stopping.store(false);
-        p.thread = std::thread(pad_loop);
+        p.thread = PoolThread(pad_loop);
         p.running = true;
     }
 #endif
@@ -273,7 +274,7 @@ bool local_pad_connected(int seat){
 
 void stop_local_pads(){
     Pads& p = pads();
-    std::thread thread;
+    PoolThread thread;
     {
         std::lock_guard<std::mutex> lg(p.lock);
         if (!p.running){
