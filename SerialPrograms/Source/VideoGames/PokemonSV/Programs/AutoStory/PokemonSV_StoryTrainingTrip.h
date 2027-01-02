@@ -81,7 +81,7 @@ public:
     void failed();
 
 private:
-    void heal(const MapPlace& here);
+    void heal(const MapPlace& pokecenter, const MapPlace& here);
 
 private:
     SingleSwitchProgramEnvironment& m_env;

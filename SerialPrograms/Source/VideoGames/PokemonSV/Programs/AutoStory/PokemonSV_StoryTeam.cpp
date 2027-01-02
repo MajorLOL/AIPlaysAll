@@ -338,7 +338,8 @@ void StoryTeamKeeper::heal(size_t checkpoint){
     m_env.log("Healing at the Pokemon Center.");
     const StoryTrainingPlace* place = story_training_place(checkpoint);
     if (place != nullptr && place->pokecenter && place->story_pokecenter){
-        heal_at_other_pokecenter(*place->story_pokecenter, {*place->pokecenter});
+        m_env.log("Healing at another Pokemon Center: here the player lands behind the building, where nobody answers.", COLOR_BLUE);
+        fly_and_heal(*place->story_pokecenter, {*place->pokecenter});
         return;
     }
     try{
@@ -351,7 +352,8 @@ void StoryTeamKeeper::heal(size_t checkpoint){
             throw;
         }
         const MapPlace pokecenter = closest_pokecenter(*here);
-        heal_at_other_pokecenter(pokecenter, {next_pokecenter(pokecenter), next_pokecenter(pokecenter, 1)});
+        //  First here again: in the save the player can stand in another way than after a flight.
+        fly_and_heal(pokecenter, {pokecenter, next_pokecenter(pokecenter), next_pokecenter(pokecenter, 1)});
         return;
     }
     //  Back from the desk. The checkpoints start where a flight ends.
@@ -372,17 +374,15 @@ void StoryTeamKeeper::heal(size_t checkpoint){
     reset_to_pokecenter(m_env.program_info(), m_env.console, m_context);
 }
 
-void StoryTeamKeeper::heal_at_other_pokecenter(const MapPlace& story, const std::vector<MapPlace>& others){
-    m_env.log("Healing at another Pokemon Center: here the player lands behind the building, where nobody answers.", COLOR_BLUE);
+void StoryTeamKeeper::fly_and_heal(const MapPlace& story, const std::vector<MapPlace>& pokecenters){
     for (size_t c = 0;; c++){
         try{
-            fly_to_pokecenter_with_retries(m_env.program_info(), m_env.console, m_context, others[c], {story, 700});
-            heal_at_pokecenter(m_env.program_info(), m_env.console, m_context);
+            fly_to_pokecenter_and_heal(m_env.program_info(), m_env.console, m_context, pokecenters[c], {story, 700});
             break;
         }catch (UnexpectedBattleException&){
             throw;
         }catch (OperationFailedException& e){
-            if (c + 1 >= others.size()){
+            if (c + 1 >= pokecenters.size()){
                 throw;
             }
             m_env.log("That failed too. " + e.message(), COLOR_ORANGE);

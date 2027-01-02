@@ -81,8 +81,8 @@ private:
     //  True if it caught some: then the player is healed too.
     bool fill_party(size_t checkpoint);
     void heal(size_t checkpoint);
-    //  `story`: where the story goes on. `others`: where to heal, the next one if that fails.
-    void heal_at_other_pokecenter(const MapPlace& story, const std::vector<MapPlace>& others);
+    //  `story`: where the story goes on. `pokecenters`: where to heal, the next one if that fails.
+    void fly_and_heal(const MapPlace& story, const std::vector<MapPlace>& pokecenters);
 
 private:
     SingleSwitchProgramEnvironment& m_env;
