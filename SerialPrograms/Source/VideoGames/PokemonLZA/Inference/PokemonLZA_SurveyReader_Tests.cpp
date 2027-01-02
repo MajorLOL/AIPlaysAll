@@ -394,7 +394,10 @@ const std::vector<PaintedCase>& PAINTED_CASES(){
             .name = "an empty bar",
             .paint = [](ImageRGB32& screen){
                 fill(screen, {1549, 97, 1887, 132}, DARK);
-                fill(screen, {1549, 97, 1560, 132}, 0xff7f8f7d);
+                //  The gray of its left end: on a dark capture card it is darker, like the icon next to it.
+                const Color icon(screen.pixel(1509, 115));
+                const double bright = std::max({icon.red(), icon.green(), icon.blue()}) / 250.0;
+                fill(screen, {1549, 97, 1560, 132}, mixed(COLOR_BLACK, Color(127, 143, 125), std::min(bright, 1.0)));
             },
             .wrong = [](const std::optional<SurveyStatus>& status) -> std::string{
                 return status && status->bar && status->share == 0 && !status->have ? "" : describe(status);
