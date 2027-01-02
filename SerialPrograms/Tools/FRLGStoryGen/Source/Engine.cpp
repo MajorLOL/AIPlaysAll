@@ -102,14 +102,16 @@ GameData::GameData(const Decomp& decomp)
     if (decomp.emerald()){
         //  The object scripts that start a double battle (trainerbattle_double):
         //  part 1 (one Pokemon) walks past them (src/trainer_see.c,
-        //  CheckTrainer(): GetMonsStateToDoubles_2()).
+        //  CheckTrainer(): GetMonsStateToDoubles_2()). In Ruby and Sapphire
+        //  CheckTrainer() does not ask that, but there all of them have a
+        //  sight of 0 in map.json: they only fight when they are talked to.
         for (const auto& mp : decomp.maps()){
             std::string p = join_path(join_path(join_path(root, "data/maps"), mp->folder), "scripts.inc");
             if (!file_exists(p)){
                 continue;
             }
             std::string label;
-            for (const std::string& raw : lines_of(read_file(p))){
+            for (const std::string& raw : lines_of(script_text(decomp, p))){
                 std::string t = rstrip(before_at(raw));
                 if (ends_with(t, "::")){
                     label = t.substr(0, t.size() - 2);
@@ -311,7 +313,7 @@ GameData::GameData(const Decomp& decomp)
             std::string label;
             bool has_label = false;
             bool ok = true;
-            for (const std::string& raw : lines_of(read_file(p))){
+            for (const std::string& raw : lines_of(script_text(decomp, p))){
                 std::string line = rstrip(before_at(raw));
                 std::string stripped = strip(line);
                 if (stripped.empty()){
@@ -405,7 +407,8 @@ GameData::GameData(const Decomp& decomp)
 
 //  Emerald's src/data/wild_encounters.json (rse_engine.GameData): groups
 //  that are not for maps (the Battle Pyramid...) and encounters without a
-//  map are left out. Emerald is one game: both shares are Emerald's.
+//  map are left out. Emerald is one game: both shares are Emerald's. (Ruby and
+//  Sapphire: both are those of the version of the decomp.)
 void GameData::load_emerald_wild(){
     Json wild = Json::parse(read_file(join_path(d.root(), "src/data/wild_encounters.json")));
     auto for_maps = [](const Json& g){
@@ -443,6 +446,10 @@ void GameData::load_emerald_wild(){
         }
         for (const Json& e : g.get("encounters")->items()){
             if (e.get("map") == nullptr){
+                continue;
+            }
+            //  pret/pokeruby has each map twice: gRoute101_Ruby, gRoute101_Sapphire.
+            if (d.ruby() && !ends_with(json_str(e, "base_label", ""), d.sapphire() ? "_Sapphire" : "_Ruby")){
                 continue;
             }
             std::string map = e.get("map")->as_string();
@@ -489,7 +496,7 @@ void GameData::parse_setmetatile(const std::string& path){
     static const std::regex re(R"(setmetatile\s+(\d+),\s*(\d+),\s*(\w+),\s*(\w+))");
     std::string label;
     bool has_label = false;
-    for (const std::string& raw : lines_of(read_file(path))){
+    for (const std::string& raw : lines_of(script_text(d, path))){
         std::string t = strip(before_at(raw));
         if (ends_with(t, "::")){
             label = t.substr(0, t.size() - 2);
@@ -514,10 +521,14 @@ MetatileTiles GameData::metatile_tiles(const MapData& m, const std::string& labe
     }
     for (const SetMetatile& s : it->second){
         auto id = metatile_ids.find(s.name);
-        if (id == metatile_ids.end()){
+        int64_t number = 0;
+        if (id != metatile_ids.end()){
+            number = id->second;
+        }else if (!d.ruby() || !python_int0(s.name, number)){
+            //  (pret/pokeruby has some as a number: 858 on Route 110.)
             throw EngineError("No metatile " + s.name);
         }
-        int beh = (int)(d.metatile_attributes(*m.layout, id->second) & 0x1FF);
+        int beh = (int)(d.metatile_attributes(*m.layout, (int)number) & 0x1FF);
         out[XY(s.x, s.y)] = MetatileChange{s.impassable ? 1 : 0, beh};
     }
     return out;
@@ -728,6 +739,14 @@ WorldState WorldState::from_json(const Json& j){
     return st;
 }
 
+std::string object_key(const MapData& m, size_t index){
+    //  o.get("local_id") or str(index)
+    const Json& o = m.objects.items()[index];
+    const Json* lid = o.get("local_id");
+    return (lid != nullptr && lid->truthy()) ? json_str(o, "local_id", "")
+        : std::to_string(index);
+}
+
 std::vector<MapObject> state_objects(const WorldState& st, const MapData& m){
     std::vector<MapObject> out;
     static const Json EMPTY = Json::object();
@@ -742,9 +761,7 @@ std::vector<MapObject> state_objects(const WorldState& st, const MapData& m){
         if (o.get("x") == nullptr || o.get("graphics_id") == nullptr){
             continue;
         }
-        //  o.get("local_id") or str(index)
-        const Json* lid = o.get("local_id");
-        std::string key = (lid != nullptr && lid->truthy()) ? json_str(o, "local_id", "") : std::to_string(i);
+        std::string key = object_key(m, i);
         const Json* ov = &EMPTY;
         if (overrides != nullptr){
             auto it = overrides->find(key);
@@ -983,6 +1000,9 @@ MapView::MapView(const Engine& engine, const MapData& map)
     };
 
     objs = state_objects(st, m);
+    const bool ruby = m.decomp().ruby();
+    //  Ruby, Sapphire: whose eyes to look through, once everything is in place.
+    std::vector<std::pair<const MapObject*, std::map<XY, std::set<int>>>> looking;
     for (const MapObject& o : objs){
         const std::string& g = o.graphics;
         XY xy(o.x, o.y);
@@ -1068,7 +1088,9 @@ MapView::MapView(const Engine& engine, const MapData& map)
                     add_soft(kv.first.first, kv.first.second, COST_TRAINER_AREA);
                 }
             }
-            if (!st.is_defeated(m, o.key)){
+            if (!st.is_defeated(m, o.key) && ruby){
+                looking.emplace_back(&o, std::move(walk_area));
+            }else if (!st.is_defeated(m, o.key)){
                 std::set<std::tuple<int, int, int, int>> seen;
                 for (const auto& kv : walk_area){
                     for (int d : kv.second){
@@ -1089,6 +1111,8 @@ MapView::MapView(const Engine& engine, const MapData& map)
                     }
                 }
             }
+        }else if (o.trainer && o.sight > 0 && !st.is_defeated(m, o.key) && ruby){
+            looking.emplace_back(&o, std::map<XY, std::set<int>>{});
         }else if (o.trainer && o.sight > 0 && !st.is_defeated(m, o.key)){
             const bool sure = o.buried || fixed_facing(mv) != NO_DIR;
             for (int d : o.buried ? std::vector<int>{UP, DOWN, LEFT, RIGHT} : trainer_directions(mv)){
@@ -1108,6 +1132,16 @@ MapView::MapView(const Engine& engine, const MapData& map)
     }
     for (const XY& xy : set_of(st.extra_blocked)){
         set(m_blocked, xy.first, xy.second);
+    }
+    for (const auto& look : looking){
+        const MapObject& o = *look.first;
+        if (!look.second.empty()){
+            ruby_sight(st, o, look.second, false);
+            continue;
+        }
+        const std::vector<int> dirs = o.buried ? std::vector<int>{UP, DOWN, LEFT, RIGHT} : trainer_directions(o.movement);
+        ruby_sight(st, o, {{XY(o.x, o.y), std::set<int>(dirs.begin(), dirs.end())}},
+                   o.buried || fixed_facing(o.movement) != NO_DIR);
     }
 
     //  Coordinate triggers active under the current vars.
@@ -1216,6 +1250,68 @@ const std::string* MapView::item(int x, int y) const{
     auto it = m_items.find(XY(x, y));
     return it == m_items.end() ? nullptr : &it->second;
 }
+//  Ruby and Sapphire: where a trainer sees the player from "area" (its tiles,
+//  and the ways it looks there). Their src/trainer_see.c has two rules for the
+//  way in between, CheckPathBetweenTrainerAndPlayer(). The English games ask
+//  only if the trainer's own movement range goes that far (COLLISION_MASK 1):
+//  it sees, and walks, through walls and people, and one with a range of 1
+//  looks no further than 2 tiles. The European ones (BUGFIX_TRAINERAPPROACH)
+//  ask what Emerald asks. Both want the player on the trainer's own height.
+//  A battle is sure only where both rules see the player.
+void MapView::ruby_sight(const WorldState& st, const MapObject& o, const std::map<XY, std::set<int>>& area, bool sure){
+    static const std::map<XY, Json> NO_TILES;
+    const auto ot = st.tile_overrides.find(m.id);
+    const std::map<XY, Json>& open_tiles = ot == st.tile_overrides.end() ? NO_TILES : ot->second;
+    auto wall = [&](int x, int y){
+        return m.tile(x, y).collision != 0 && open_tiles.count(XY(x, y)) == 0;
+    };
+    //  InitObjectEventStateFromTemplate(): one that walks has a range of 1 at least.
+    const std::string& mv = o.movement;
+    const bool ranged = contains(mv, "WANDER") || contains(mv, "WALK_SEQUENCE_") || contains(mv, "COPY_PLAYER")
+        || (contains(mv, "WALK_") && contains(mv, "_AND_"));
+    const int rx = o.rx == 0 && ranged ? 1 : o.rx;
+    const int ry = o.ry == 0 && ranged ? 1 : o.ry;
+    auto in_range = [&](int x, int y){
+        return (rx == 0 || std::abs(x - o.x) <= rx) && (ry == 0 || std::abs(y - o.y) <= ry);
+    };
+    const Json* own = o.raw->get("elevation");
+    std::set<std::tuple<int, int, int, int>> seen;
+    for (const auto& kv : area){
+        int x0 = kv.first.first;
+        int y0 = kv.first.second;
+        //  ObjectEventUpdateZCoord(): the height of its tile, but not of a bridge.
+        int height = m.tile(x0, y0).elevation;
+        if (height == 15){
+            height = own == nullptr ? 0 : (int)own->as_int();
+        }
+        for (int d : kv.second){
+            bool english = true;
+            bool european = true;
+            for (int k = 1; k <= o.sight; k++){
+                const int tx = x0 + DX[d] * k;
+                const int ty = y0 + DY[d] * k;
+                if (!m.in_bounds(tx, ty)){
+                    break;
+                }
+                english = english && in_range(tx - DX[d], ty - DY[d]);
+                if (wall(tx, ty)){
+                    european = false;
+                    continue;
+                }
+                const int h = m.tile(tx, ty).elevation;
+                const bool same_height = height == 0 || h == 0 || h == 15 || h == height;
+                if (same_height && (english || european) && seen.emplace(tx, ty, d, k).second){
+                    m_sight[XY(tx, ty)].push_back(SightEntry{o.key, sure && english && european, d, k, h == 15 ? height : 0});
+                }
+                //  Nor does the European one look past a height that is not its
+                //  own, or past somebody.
+                european = european && same_height && !blocked(tx, ty) && !cut_tree(tx, ty) && !smash_rock(tx, ty)
+                    && !boulder(tx, ty) && item(tx, ty) == nullptr;
+            }
+        }
+    }
+}
+
 double MapView::soft(int x, int y) const{
     return m.in_bounds(x, y) ? m_soft[(size_t)y * m.width + x] : 0;
 }
@@ -1624,6 +1720,13 @@ void Engine::edges(const Node& node, const Goals& goals, std::vector<std::pair<N
             if (lt.collision || lv.blocked(lx, ly)){
                 continue;
             }
+            //  The landing counts as a step (src/field_control_avatar.c,
+            //  tookStep): a hole or geyser there takes the player along at
+            //  once, a scene starts. The way goes past it.
+            if ((lm->warp_at(lx, ly) >= 0 && in_vec(step_on_warps, lt.behavior))
+                || (lv.trigger(lx, ly) && !goals.contains(lm->index, lx, ly))){
+                continue;
+            }
             Edge e;
             e.kind = EdgeKind::JUMP;
             e.dir = dir;
@@ -1805,11 +1908,11 @@ void Engine::edges(const Node& node, const Goals& goals, std::vector<std::pair<N
             continue;
         }
         int new_elev = (telev == 15 || cur_elev_tile == 15) ? elev : telev;
-        Edge e = walk_edge(tv, nx, ny, dir, false, goal);
+        Edge e = walk_edge(tv, nx, ny, dir, false, goal, new_elev);
         if (!goal && tm->index == m.index){
             if (const std::vector<SightEntry>* sight = v.sight(x, y)){
                 for (const SightEntry& s : *sight){
-                    if (!s.predictable && s.dist >= 2 && dir == opposite(s.dir)){
+                    if (!s.predictable && s.sees(elev) && s.dist >= 2 && dir == opposite(s.dir) && !(approached.first == m.index && approached.second == s.key)){
                         e.cost += COST_TOWARD_TRAINER;
                         break;
                     }
@@ -1820,17 +1923,20 @@ void Engine::edges(const Node& node, const Goals& goals, std::vector<std::pair<N
     }
 }
 
-Edge Engine::walk_edge(const MapView& tv, int x, int y, int dir, bool surfing, bool) const{
+Edge Engine::walk_edge(const MapView& tv, int x, int y, int dir, bool surfing, bool, int elevation) const{
     Edge e;
     e.kind = surfing ? EdgeKind::SURF : EdgeKind::WALK;
     e.dir = dir;
     double cost = COST_STEP + tv.soft(x, y);
-    uint8_t risk = tile_risk(tv, x, y, surfing);
+    uint8_t risk = tile_risk(tv, x, y, surfing, -1, elevation);
     if (risk & RISK_ENCOUNTER){
         cost += surfing ? COST_WATER_ENCOUNTER : COST_LAND_ENCOUNTER;
     }
     if (risk & RISK_TRAINER){
-        cost += COST_TRAINER_SIGHT;
+        const std::vector<SightEntry>* sight = approached.first == tv.m.index ? tv.sight(x, y) : nullptr;
+        if (sight == nullptr || std::any_of(sight->begin(), sight->end(), [&](const SightEntry& s){ return s.sees(elevation) && s.key != approached.second; })){
+            cost += COST_TRAINER_SIGHT;
+        }
     }
     e.cost = cost;
     e.has_risk = true;
@@ -1838,7 +1944,7 @@ Edge Engine::walk_edge(const MapView& tv, int x, int y, int dir, bool surfing, b
     return e;
 }
 
-uint8_t Engine::tile_risk(const MapView& tv, int x, int y, bool surfing, int repel) const{
+uint8_t Engine::tile_risk(const MapView& tv, int x, int y, bool surfing, int repel, int elevation) const{
     uint8_t risk = 0;
     int enc = tv.tile(x, y).encounter;
     bool on = repel < 0 ? state->repel_left > REPEL_MARGIN : repel != 0;
@@ -1852,7 +1958,8 @@ uint8_t Engine::tile_risk(const MapView& tv, int x, int y, bool surfing, int rep
             risk |= RISK_ENCOUNTER;
         }
     }
-    if (tv.sight(x, y) != nullptr){
+    const std::vector<SightEntry>* sight = tv.sight(x, y);
+    if (sight != nullptr && std::any_of(sight->begin(), sight->end(), [&](const SightEntry& s){ return s.sees(elevation); })){
         risk |= RISK_TRAINER;
     }
     return risk;

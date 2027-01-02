@@ -11,6 +11,7 @@
 #include "VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h"
 #include "VideoGames/PokemonRSE/Inference/PokemonRSE_StatsReader.h"
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.h"
+#include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.h"
 #include "VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggCore.h"
 #include "VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_EggTiming.h"
 #include "VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender_Tests.h"
@@ -39,8 +40,9 @@ void add_tests(UnitTestDatabase& database){
     add_tests_StartMenuSlotDetector(database);
     //  AIPlaysAll: fishing, and the message of a dry battery.
     add_tests_drawn_screens(database);
-    //  AIPlaysAll: the battles of the Emerald story.
+    //  AIPlaysAll: the battles and the pictures of the story.
     add_tests_auto_story_battle(database);
+    add_tests_auto_story_picture(database);
     //  AIPlaysAll: the RNG programs.
     add_tests_rng(database);
     add_tests_DigitReader(database);

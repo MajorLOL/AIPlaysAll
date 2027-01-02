@@ -3,12 +3,13 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Walks the legs of the Emerald story (PokemonRSE_AutoStoryData.h).
+ *  Walks the legs of the story (PokemonRSE_AutoStoryData.h of Emerald,
+ *  PokemonRSE_AutoStoryDataRS.h of Ruby and Sapphire).
  *
  *  Each straight run is one held input. After it, the program looks at the
  *  picture to see on which tile the player really stands
- *  (PokemonFRLG_AutoStoryPlace.h, with the brightness of Emerald's maps from
- *  PokemonRSE_AutoStoryMapsData.h), and walks what is missing, back what was
+ *  (PokemonFRLG_AutoStoryPlace.h, with the brightness of the game's maps from
+ *  PokemonRSE_AutoStoryMapsData.h or ...DataRS.h), and walks what is missing, back what was
  *  too much, or around someone in the way. Where the picture does not tell
  *  (ground that looks the same everywhere, ash or sand in the air), the
  *  scrolling of the map counts the tiles, as the FRLG AutoStory does.

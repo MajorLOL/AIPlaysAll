@@ -82,14 +82,13 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
     {DPAD_RIGHT, 2, RunKind::WALK},
-    {DPAD_RIGHT, 2, RunKind::WALK},
     {DPAD_DOWN, 6, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::JUMP},
     {DPAD_DOWN, 5, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::JUMP},
-    {DPAD_DOWN, 6, RunKind::WALK},
-    {DPAD_RIGHT, 1, RunKind::WALK, 0x0ull, true},
-    {DPAD_DOWN, 11, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 14, RunKind::WALK},
     {DPAD_RIGHT, 5, RunKind::WALK},
     {DPAD_DOWN, 4, RunKind::WALK},
     {DPAD_LEFT, 6, RunKind::WALK, 0x0ull, true},
@@ -261,9 +260,9 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_RIGHT, 5, RunKind::WALK},
     {DPAD_UP, 28, RunKind::WALK},
     {DPAD_RIGHT, 9, RunKind::WALK},
-    {DPAD_RIGHT, 11, RunKind::WALK},
+    {DPAD_RIGHT, 10, RunKind::WALK},
     {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
-    {DPAD_RIGHT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK, 0x0ull, true},
     {DPAD_UP, 3, RunKind::WALK},
     {DPAD_RIGHT, 4, RunKind::WALK},
     {DPAD_DOWN, 3, RunKind::CHECKED},
@@ -338,9 +337,8 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_DOWN, 1, RunKind::WALK},
     {DPAD_LEFT, 2, RunKind::WALK},
     {DPAD_DOWN, 13, RunKind::WALK},
-    {DPAD_DOWN, 1, RunKind::WALK, 0x0ull, true},
     {DPAD_RIGHT, 2, RunKind::WALK},
-    {DPAD_DOWN, 10, RunKind::WALK},
+    {DPAD_DOWN, 11, RunKind::WALK},
     {DPAD_RIGHT, 9, RunKind::WALK},
     {DPAD_DOWN, 12, RunKind::WALK},
     {DPAD_RIGHT, 5, RunKind::WALK},
@@ -1444,10 +1442,10 @@ inline constexpr const char* MAP_NAMES[] = {
 inline constexpr StoryLeg LEGS[] = {
     {"WallClock", 0, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 16, 8, 7},  //  0
     {"WallClock_1", 1, 1, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 17, 7, 2},  //  1
-    {"DownTheStairs", 2, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 17, 5, 2},  //  2
+    {"DownTheStairs", 2, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 17, 5, 2},  //  2
     {"ToMaysHouse", 4, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 16, 4, 5},  //  3
     {"ToMaysHouse_1", 6, 1, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 15, 5, 9},  //  4
-    {"UpToMaysRoom", 7, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 18, 2, 8},  //  5
+    {"UpToMaysRoom", 7, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 18, 2, 8},  //  5
     {"MaysPokeBall", 8, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 19, 1, 2},  //  6
     {"ToTwinTrigger", 10, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 19, 4, 4},  //  7
     {"ToTwinTrigger_1", 12, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 18, 2, 3},  //  8
@@ -1456,272 +1454,272 @@ inline constexpr StoryLeg LEGS[] = {
     {"BirchsBag", 16, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 35, 11, 15},  //  11
     {"MAY (Route 103)", 17, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  12
     {"MAY (Route 103)_1", 18, 24, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 15, 7, 17},  //  13
-    {"Route103ToOldalePC", 42, 6, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 37, 9, 3},  //  14
+    {"Route103ToOldalePC", 42, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 37, 9, 3},  //  14
     {"Route103ToOldalePC_1", 48, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  15
     {"ToOldaleMay", 49, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  16
     {"ToOldaleMay_1", 50, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 28, 6, 17},  //  17
-    {"ToLabForPokedex", 52, 13, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 28, 8, 19},  //  18
-    {"ToRunningShoes", 65, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  19
-    {"ToRunningShoes_1", 66, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 15, 7, 17},  //  20
-    {"LittlerootToOldalePC", 73, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 10, 2},  //  21
-    {"LittlerootToOldalePC_1", 85, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  22
-    {"OldaleToPetalburgPC_ToTrainer", 86, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  23
-    {"OldaleToPetalburgPC_ToTrainer_1", 87, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 6, 17},  //  24
-    {"OldaleToPetalburgPC", 93, 14, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 33, 16},  //  25
-    {"OldaleToPetalburgPC_1", 107, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  26
-    {"Dad", 108, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  27
-    {"Dad_1", 109, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  28
-    {"Dad_2", 113, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  29
-    {"ToScott", 114, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 4, 108},  //  30
-    {"ToScott_1", 115, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 30, 15, 9},  //  31
-    {"ScottToPetalburgPC", 117, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 4, 10},  //  32
-    {"ScottToPetalburgPC_1", 120, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  33
-    {"GrindRoute102_ToGrass", 121, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  34
-    {"GrindRoute102_ToGrass_1", 122, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  35
-    {"GrindRoute102_ToNurse", 124, 2, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 3, 6},  //  36
-    {"GrindRoute102_ToNurse_1", 126, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  37
-    {"GrindRoute102_BackToGrass", 127, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  38
-    {"GrindRoute102_BackToGrass_1", 128, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  39
-    {"ToDevonResearcher", 130, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  40
-    {"ToDevonResearcher_1", 131, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  41
-    {"ToDevonResearcher_2", 144, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 34, 16, 38},  //  42
-    {"BulletSeedBoy", 154, 10, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 26, 23},  //  43
-    {"BulletSeedBoy_1", 164, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 38, 10, 29},  //  44
-    {"WoodsToRustboroPC", 166, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 6, 26},  //  45
-    {"WoodsToRustboroPC_1", 178, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  46
-    {"Josh", 179, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  47
-    {"Josh_1", 180, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 16, 39},  //  48
-    {"Josh_2", 183, 5, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 5, 19},  //  49
-    {"Tommy", 188, 6, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 6, 13},  //  50
-    {"Marc", 194, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 3, 10},  //  51
-    {"GymToRustboroPC", 196, 4, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 54, 2, 6},  //  52
-    {"GymToRustboroPC_1", 200, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 27, 20},  //  53
-    {"GymToRustboroPC_2", 204, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  54
-    {"Roxanne", 205, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  55
-    {"Roxanne_1", 206, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 16, 39},  //  56
-    {"Roxanne_2", 209, 7, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 5, 19},  //  57
-    {"ToStolenGoods", 216, 6, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 54, 5, 3},  //  58
-    {"ToStolenGoods_1", 222, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 27, 20},  //  59
-    {"RoxanneToRustboroPC", 223, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 23, 20},  //  60
-    {"RoxanneToRustboroPC_1", 226, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  61
-    {"ToDevonEmployee", 227, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  62
-    {"ToDevonEmployee_1", 228, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  63
-    {"ToMrBriney_ToTrainer", 231, 24, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 30, 11},  //  64
-    {"ToMrBriney", 255, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 39, 13},  //  65
-    {"ToAquaGruntBacksUp", 258, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 49, 47, 9},  //  66
-    {"ToAquaGruntBacksUp_1", 259, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 56, 4, 10},  //  67
-    {"Team Aqua grunt (Rusturf Tunnel)", 261, 1, DPAD_RIGHT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 9, 5},  //  68
-    {"BackToDevonEmployee", 262, 3, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 13, 5},  //  69
-    {"BackToDevonEmployee_1", 265, 24, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 47, 9},  //  70
-    {"OutOfDevonCorp", 289, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 53, 14, 5},  //  71
-    {"OutOfDevonCorp_1", 292, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 52, 2, 2},  //  72
-    {"OutOfDevonCorp_2", 294, 5, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 51, 14, 2},  //  73
-    {"DevonToRustboroPC", 299, 4, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 11, 17},  //  74
-    {"DevonToRustboroPC_1", 303, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  75
-    {"ToMay", 304, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  76
-    {"ToMay_1", 305, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  77
-    {"MrBriney", 308, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 14, 53},  //  78
-    {"MrBriney_1", 319, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  79
-    {"MrBriney_2", 328, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 38, 10, 39},  //  80
-    {"MrBriney_3", 336, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 39, 5, 8},  //  81
-    {"BoatToDewfordPC", 338, 3, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 11, 9},  //  82
-    {"BoatToDewfordPC_1", 341, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  83
-    {"Steven", 345, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  84
-    {"Steven_1", 349, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  85
-    {"Steven_2", 357, 6, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, true, MapPreview::NONE, true, 6, 37, 12},  //  86
-    {"Steven_3", 363, 10, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 7, 4, 21},  //  87
-    {"Steven_4", 373, 10, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 8, 28, 21},  //  88
-    {"Steven_5", 383, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, false, MapPreview::NONE, false, 7, 29, 13},  //  89
-    {"Steven_6", 385, 6, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 35, 3},  //  90
-    {"Steven_7", 391, 1, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 9, 7, 4},  //  91
-    {"GraniteCaveToDewfordPC", 392, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 7, 7},  //  92
-    {"GraniteCaveToDewfordPC_1", 394, 10, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 5, 10},  //  93
-    {"GraniteCaveToDewfordPC_2", 404, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  94
-    {"GraniteCaveToDewfordPC_3", 411, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  95
-    {"GrindGraniteCave_ToGrass", 415, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  96
-    {"GrindGraniteCave_ToGrass_1", 419, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  97
-    {"GrindGraniteCave_ToGrass_2", 427, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  98
-    {"GrindGraniteCave_ToNurse", 428, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 37, 10},  //  99
-    {"GrindGraniteCave_ToNurse_1", 430, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  100
-    {"GrindGraniteCave_ToNurse_2", 437, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  101
-    {"GrindGraniteCave_BackToGrass", 441, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  102
-    {"GrindGraniteCave_BackToGrass_1", 445, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  103
-    {"GrindGraniteCave_BackToGrass_2", 453, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  104
-    {"Brawly", 454, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  105
-    {"Brawly_1", 458, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, true, MapPreview::NONE, true, 0, 2, 11},  //  106
-    {"Brawly_2", 460, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, true, false, MapPreview::NONE, false, 1, 5, 27},  //  107
-    {"BrawlyToDewfordPC", 469, 7, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 4, 4},  //  108
-    {"BrawlyToDewfordPC_1", 476, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 8, 18},  //  109
-    {"BrawlyToDewfordPC_2", 478, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  110
-    {"MrBriney", 482, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  111
-    {"MrBriney_1", 486, 3, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 0, 2, 11},  //  112
-    {"BeachToSlateportPC", 489, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 41, 21, 23},  //  113
-    {"BeachToSlateportPC_1", 498, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  114
-    {"Dock", 499, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  115
-    {"Dock_1", 500, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  116
-    {"Dock_2", 503, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 61, 2, 14},  //  117
-    {"ToMuseumTicket", 505, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 4, 5},  //  118
-    {"ToMuseumTicket_1", 507, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 26, 39},  //  119
-    {"ToMuseumTicket_2", 511, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 58, 9, 8},  //  120
-    {"CaptStern", 512, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 58, 9, 7},  //  121
-    {"CaptStern_1", 515, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 59, 6, 2},  //  122
-    {"OutOfTheMuseum", 517, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 59, 12, 6},  //  123
-    {"OutOfTheMuseum_1", 519, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 58, 6, 2},  //  124
-    {"MuseumToSlateportPC", 522, 2, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 30, 27},  //  125
-    {"MuseumToSlateportPC_1", 524, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  126
-    {"GrindRoute110_ToGrass", 525, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  127
-    {"GrindRoute110_ToGrass_1", 526, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  128
-    {"GrindRoute110_ToNurse", 530, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 14, 96},  //  129
-    {"GrindRoute110_ToNurse_1", 533, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  130
-    {"GrindRoute110_BackToGrass", 534, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  131
-    {"GrindRoute110_BackToGrass_1", 535, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  132
-    {"ToProfBirch", 539, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  133
-    {"ToProfBirch_1", 540, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 57, 19, 20},  //  134
-    {"Timmy_ToTrainer", 544, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 10, 85},  //  135
-    {"Timmy", 548, 16, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 42, 9, 76},  //  136
-    {"TimmyToSlateportPC_ToRoad", 564, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 33, 70},  //  137
-    {"TimmyToSlateportPC", 573, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  138
-    {"TimmyToSlateportPC_1", 582, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  139
-    {"InFrontOfMay", 583, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  140
-    {"InFrontOfMay_1", 584, 28, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  141
-    {"ToMayRoute110", 612, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 42, 34, 57},  //  142
-    {"MayToSlateportPC_ToRoad", 613, 20, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 34, 56},  //  143
-    {"MayToSlateportPC", 633, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  144
-    {"MayToSlateportPC_1", 642, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  145
-    {"Route110ToMauvillePC_ToTrainer", 643, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  146
-    {"Route110ToMauvillePC_ToTrainer_1", 644, 52, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  147
-    {"Route110ToMauvillePC", 696, 14, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 5, 39},  //  148
-    {"Route110ToMauvillePC_1", 710, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  149
-    {"RockSmashGuy", 711, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  150
-    {"RockSmashGuy_1", 712, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  151
-    {"RockSmashGuy_2", 716, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 23, 3, 7},  //  152
-    {"Wally", 717, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 23, 3, 4},  //  153
-    {"Wally_1", 718, 4, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 32, 15},  //  154
-    {"WallyToMauvillePC", 722, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 7},  //  155
-    {"WallyToMauvillePC_1", 725, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  156
-    {"Vivian", 726, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  157
-    {"Vivian_1", 727, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  158
-    {"Vivian_2", 732, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 4, 20},  //  159
-    {"Kirk", 734, 1, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 16},  //  160
-    {"Ben", 735, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 13},  //  161
-    {"Shawn", 737, 6, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 11},  //  162
-    {"Angelo", 743, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 8, 8},  //  163
-    {"GymToMauvillePC", 746, 7, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 8, 10},  //  164
-    {"GymToMauvillePC_1", 753, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  165
-    {"GymToMauvillePC_2", 758, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  166
-    {"ToSwitch3", 759, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  167
-    {"ToSwitch3_1", 760, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  168
-    {"ToSwitch3_2", 765, 8, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 22, 4, 20},  //  169
-    {"InFrontOfWattson", 773, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 3, 9},  //  170
-    {"Wattson", 775, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 4},  //  171
-    {"WattsonToMauvillePC", 776, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 5, 3},  //  172
-    {"WattsonToMauvillePC_1", 780, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  173
-    {"WattsonToMauvillePC_2", 785, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  174
-    {"Route111Rock_ToRock", 786, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  175
-    {"Route111Rock_ToRock_1", 787, 7, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 22, 6},  //  176
-    {"Irene", 794, 5, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 19, 101},  //  177
-    {"Travis", 799, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 10, 83},  //  178
-    {"Trent_ToTrainer", 802, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 43, 12, 71},  //  179
-    {"Trent", 805, 6, DPAD_LEFT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 29, 50},  //  180
-    {"ThroughFieryPath", 811, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 15, 39},  //  181
-    {"ThroughFieryPath_1", 813, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 26, 36},  //  182
-    {"Bryant", 817, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 25, 4},  //  183
-    {"Bryant_1", 818, 5, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 22, 11},  //  184
-    {"Shayla", 823, 3, DPAD_RIGHT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 30, 7},  //  185
-    {"Wilton", 826, 4, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 31, 10},  //  186
-    {"OldLady", 830, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 10, 27},  //  187
-    {"OldLady_1", 842, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  188
-    {"SecretPowerMan", 845, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  189
-    {"SecretPowerMan_1", 847, 7, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 26, 19},  //  190
-    {"Madeline", 854, 23, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 14, 20},  //  191
-    {"Route113ToFallarborPC", 877, 26, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 47, 51, 12},  //  192
-    {"Route113ToFallarborPC_1", 903, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  193
-    {"ToMeteorFalls_ToTrainer", 904, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  194
-    {"ToMeteorFalls_ToTrainer_1", 905, 27, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  195
-    {"ToMeteorFalls", 932, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 48, 28, 72},  //  196
-    {"ToMeteorFalls_1", 943, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 25, 27, 18},  //  197
-    {"MeteorFallsToFallarborPC", 946, 4, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 13, 18},  //  198
-    {"MeteorFallsToFallarborPC_1", 950, 35, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 8, 64},  //  199
-    {"MeteorFallsToFallarborPC_2", 985, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  200
-    {"GrindRoute114_ToGrass", 986, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  201
-    {"GrindRoute114_ToGrass_1", 987, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  202
-    {"GrindRoute114_ToNurse", 998, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 19, 42},  //  203
-    {"GrindRoute114_ToNurse_1", 1005, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  204
-    {"GrindRoute114_BackToGrass", 1006, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  205
-    {"GrindRoute114_BackToGrass_1", 1007, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  206
-    {"OldLady", 1018, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  207
-    {"OldLady_1", 1019, 43, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  208
-    {"OldLady_2", 1062, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  209
-    {"CableCar", 1065, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  210
-    {"CableCar_1", 1067, 18, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 43, 26, 19},  //  211
-    {"CableCar_2", 1085, 5, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 26, 4},  //  212
-    {"CableCar_3", 1090, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 11, 37},  //  213
-    {"CableCar_4", 1097, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 46, 6, 11},  //  214
-    {"ToMtChimney", 1098, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 27, 6, 7},  //  215
-    {"InFrontOfMaxie_ToTrainer", 1099, 12, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 17, 37},  //  216
-    {"InFrontOfMaxie_ToTrainer", 1111, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 16},  //  217
-    {"InFrontOfMaxie", 1113, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 11},  //  218
-    {"MAXIE (Mt. Chimney)", 1115, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 26, 12, 7},  //  219
-    {"MtChimneyToLavaridgePC", 1116, 10, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 13, 7},  //  220
-    {"MtChimneyToLavaridgePC_1", 1126, 18, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 10, 14, 5},  //  221
-    {"MtChimneyToLavaridgePC_2", 1144, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 45, 6, 47},  //  222
-    {"MtChimneyToLavaridgePC_3", 1147, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  223
-    {"InFrontOfFlannery", 1148, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  224
-    {"InFrontOfFlannery_1", 1149, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 9, 7},  //  225
-    {"InFrontOfFlannery_2", 1151, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 13, 18},  //  226
-    {"InFrontOfFlannery_3", 1154, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 8, 9},  //  227
-    {"InFrontOfFlannery_4", 1158, 6, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 6, 14},  //  228
-    {"InFrontOfFlannery_5", 1164, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 0, 10},  //  229
-    {"InFrontOfFlannery_6", 1165, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 1, 6},  //  230
-    {"InFrontOfFlannery_7", 1167, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 2, 3},  //  231
-    {"InFrontOfFlannery_8", 1169, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 8, 2},  //  232
-    {"InFrontOfFlannery_9", 1171, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 10, 6},  //  233
-    {"InFrontOfFlannery_10", 1175, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 12, 13, 12},  //  234
-    {"Flannery", 1176, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 13, 11},  //  235
-    {"OutOfTheGym", 1177, 3, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 13, 10},  //  236
-    {"GymToLavaridgePC", 1180, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 5, 16},  //  237
-    {"GymToLavaridgePC_1", 1182, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  238
-    {"LavaridgeToMauvillePC", 1183, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  239
-    {"LavaridgeToMauvillePC_1", 1184, 16, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 11, 9, 7},  //  240
-    {"LavaridgeToMauvillePC_2", 1200, 8, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 19, 99},  //  241
-    {"LavaridgeToMauvillePC_3", 1208, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  242
-    {"RusturfRock_ToRock_ToTrainer", 1209, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  243
-    {"RusturfRock_ToRock_ToTrainer_1", 1210, 17, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 21, 22, 6},  //  244
-    {"RusturfRock_ToRock_ToTrainer_2", 1227, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 56, 29, 16},  //  245
-    {"RusturfRock_ToRock", 1229, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 29, 13},  //  246
-    {"RusturfToRustboroPC", 1231, 3, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 26, 5},  //  247
-    {"RusturfToRustboroPC_1", 1234, 25, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 49, 47, 9},  //  248
-    {"RusturfToRustboroPC_2", 1259, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  249
-    {"RustboroToPetalburgPC", 1260, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  250
-    {"RustboroToPetalburgPC_1", 1261, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  251
-    {"RustboroToPetalburgPC_2", 1274, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  252
-    {"RustboroToPetalburgPC_3", 1283, 14, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 10, 39},  //  253
-    {"RustboroToPetalburgPC_4", 1297, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  254
-    {"AccuracyRoomDoor", 1298, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  255
-    {"AccuracyRoomDoor_1", 1299, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  256
-    {"AccuracyRoomDoor_2", 1301, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  257
-    {"Mary (Accuracy Room)", 1303, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  258
-    {"RecoveryRoomDoor", 1305, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 94},  //  259
-    {"George (Recovery Room)", 1307, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  260
-    {"OneHitKORoomDoor", 1309, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 68},  //  261
-    {"Berke (One-Hit KO Room)", 1311, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  262
-    {"GymToPetalburgPC", 1313, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 5, 29},  //  263
-    {"GymToPetalburgPC_1", 1315, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 1, 67},  //  264
-    {"GymToPetalburgPC_2", 1316, 2, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 93},  //  265
-    {"GymToPetalburgPC_3", 1318, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 106},  //  266
-    {"GymToPetalburgPC_4", 1321, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 15, 9},  //  267
-    {"GymToPetalburgPC_5", 1323, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  268
-    {"AccuracyRoomDoor", 1324, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  269
-    {"AccuracyRoomDoor_1", 1325, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  270
-    {"AccuracyRoomDoor_2", 1327, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  271
-    {"RecoveryRoomDoor", 1329, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  272
-    {"OneHitKORoomDoor", 1331, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  273
-    {"GymLeadersRoomDoor", 1332, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  274
-    {"InFrontOfNorman", 1334, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 7},  //  275
-    {"Norman", 1336, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 5},  //  276
-    {"WallysHouseToPetalburgPC", 1337, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 33, 2, 4},  //  277
-    {"WallysHouseToPetalburgPC_1", 1339, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 7, 6},  //  278
-    {"WallysHouseToPetalburgPC_2", 1343, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  279
+    {"ToLabForPokedex", 52, 12, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 28, 8, 19},  //  18
+    {"ToRunningShoes", 64, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  19
+    {"ToRunningShoes_1", 65, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 15, 7, 17},  //  20
+    {"LittlerootToOldalePC", 72, 12, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 10, 2},  //  21
+    {"LittlerootToOldalePC_1", 84, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  22
+    {"OldaleToPetalburgPC_ToTrainer", 85, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  23
+    {"OldaleToPetalburgPC_ToTrainer_1", 86, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 6, 17},  //  24
+    {"OldaleToPetalburgPC", 92, 14, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 33, 16},  //  25
+    {"OldaleToPetalburgPC_1", 106, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  26
+    {"Dad", 107, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  27
+    {"Dad_1", 108, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  28
+    {"Dad_2", 112, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  29
+    {"ToScott", 113, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 4, 108},  //  30
+    {"ToScott_1", 114, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 30, 15, 9},  //  31
+    {"ScottToPetalburgPC", 116, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 4, 10},  //  32
+    {"ScottToPetalburgPC_1", 119, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  33
+    {"GrindRoute102_ToGrass", 120, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  34
+    {"GrindRoute102_ToGrass_1", 121, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  35
+    {"GrindRoute102_ToNurse", 123, 2, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 3, 6},  //  36
+    {"GrindRoute102_ToNurse_1", 125, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  37
+    {"GrindRoute102_BackToGrass", 126, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  38
+    {"GrindRoute102_BackToGrass_1", 127, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  39
+    {"ToDevonResearcher", 129, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  40
+    {"ToDevonResearcher_1", 130, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  41
+    {"ToDevonResearcher_2", 143, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 34, 16, 38},  //  42
+    {"BulletSeedBoy", 153, 10, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 26, 23},  //  43
+    {"BulletSeedBoy_1", 163, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 38, 10, 29},  //  44
+    {"WoodsToRustboroPC", 165, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 6, 26},  //  45
+    {"WoodsToRustboroPC_1", 177, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  46
+    {"Josh", 178, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  47
+    {"Josh_1", 179, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 16, 39},  //  48
+    {"Josh_2", 182, 5, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 5, 19},  //  49
+    {"Tommy", 187, 6, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 6, 13},  //  50
+    {"Marc", 193, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 3, 10},  //  51
+    {"GymToRustboroPC", 195, 4, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 54, 2, 6},  //  52
+    {"GymToRustboroPC_1", 199, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 27, 20},  //  53
+    {"GymToRustboroPC_2", 203, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  54
+    {"Roxanne", 204, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  55
+    {"Roxanne_1", 205, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 16, 39},  //  56
+    {"Roxanne_2", 208, 7, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 5, 19},  //  57
+    {"ToStolenGoods", 215, 6, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 54, 5, 3},  //  58
+    {"ToStolenGoods_1", 221, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 27, 20},  //  59
+    {"RoxanneToRustboroPC", 222, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 23, 20},  //  60
+    {"RoxanneToRustboroPC_1", 225, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  61
+    {"ToDevonEmployee", 226, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  62
+    {"ToDevonEmployee_1", 227, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  63
+    {"ToMrBriney_ToTrainer", 230, 24, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 30, 11},  //  64
+    {"ToMrBriney", 254, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 39, 13},  //  65
+    {"ToAquaGruntBacksUp", 257, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 49, 47, 9},  //  66
+    {"ToAquaGruntBacksUp_1", 258, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 56, 4, 10},  //  67
+    {"Team Aqua grunt (Rusturf Tunnel)", 260, 1, DPAD_RIGHT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 9, 5},  //  68
+    {"BackToDevonEmployee", 261, 3, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 13, 5},  //  69
+    {"BackToDevonEmployee_1", 264, 24, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 47, 9},  //  70
+    {"OutOfDevonCorp", 288, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 53, 14, 5},  //  71
+    {"OutOfDevonCorp_1", 291, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 52, 2, 2},  //  72
+    {"OutOfDevonCorp_2", 293, 5, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 51, 14, 2},  //  73
+    {"DevonToRustboroPC", 298, 4, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 11, 17},  //  74
+    {"DevonToRustboroPC_1", 302, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  75
+    {"ToMay", 303, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  76
+    {"ToMay_1", 304, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  77
+    {"MrBriney", 307, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 14, 53},  //  78
+    {"MrBriney_1", 317, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  79
+    {"MrBriney_2", 326, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 38, 10, 39},  //  80
+    {"MrBriney_3", 334, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 39, 5, 8},  //  81
+    {"BoatToDewfordPC", 336, 3, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 11, 9},  //  82
+    {"BoatToDewfordPC_1", 339, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  83
+    {"Steven", 343, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  84
+    {"Steven_1", 347, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  85
+    {"Steven_2", 355, 6, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, true, MapPreview::NONE, true, 6, 37, 12},  //  86
+    {"Steven_3", 361, 10, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 7, 4, 21},  //  87
+    {"Steven_4", 371, 10, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 8, 28, 21},  //  88
+    {"Steven_5", 381, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, false, MapPreview::NONE, false, 7, 29, 13},  //  89
+    {"Steven_6", 383, 6, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 35, 3},  //  90
+    {"Steven_7", 389, 1, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 9, 7, 4},  //  91
+    {"GraniteCaveToDewfordPC", 390, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 7, 7},  //  92
+    {"GraniteCaveToDewfordPC_1", 392, 10, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 5, 10},  //  93
+    {"GraniteCaveToDewfordPC_2", 402, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  94
+    {"GraniteCaveToDewfordPC_3", 409, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  95
+    {"GrindGraniteCave_ToGrass", 413, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  96
+    {"GrindGraniteCave_ToGrass_1", 417, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  97
+    {"GrindGraniteCave_ToGrass_2", 425, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  98
+    {"GrindGraniteCave_ToNurse", 426, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 37, 10},  //  99
+    {"GrindGraniteCave_ToNurse_1", 428, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  100
+    {"GrindGraniteCave_ToNurse_2", 435, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  101
+    {"GrindGraniteCave_BackToGrass", 439, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  102
+    {"GrindGraniteCave_BackToGrass_1", 443, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  103
+    {"GrindGraniteCave_BackToGrass_2", 451, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  104
+    {"Brawly", 452, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  105
+    {"Brawly_1", 456, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, true, MapPreview::NONE, true, 0, 2, 11},  //  106
+    {"Brawly_2", 458, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, true, false, MapPreview::NONE, false, 1, 5, 27},  //  107
+    {"BrawlyToDewfordPC", 467, 7, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 4, 4},  //  108
+    {"BrawlyToDewfordPC_1", 474, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 8, 18},  //  109
+    {"BrawlyToDewfordPC_2", 476, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  110
+    {"MrBriney", 480, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  111
+    {"MrBriney_1", 484, 3, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 0, 2, 11},  //  112
+    {"BeachToSlateportPC", 487, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 41, 21, 23},  //  113
+    {"BeachToSlateportPC_1", 496, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  114
+    {"Dock", 497, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  115
+    {"Dock_1", 498, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  116
+    {"Dock_2", 501, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 61, 2, 14},  //  117
+    {"ToMuseumTicket", 503, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 4, 5},  //  118
+    {"ToMuseumTicket_1", 505, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 26, 39},  //  119
+    {"ToMuseumTicket_2", 509, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 58, 9, 8},  //  120
+    {"CaptStern", 510, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 58, 9, 7},  //  121
+    {"CaptStern_1", 513, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 59, 6, 2},  //  122
+    {"OutOfTheMuseum", 515, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 59, 12, 6},  //  123
+    {"OutOfTheMuseum_1", 517, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 58, 6, 2},  //  124
+    {"MuseumToSlateportPC", 520, 2, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 30, 27},  //  125
+    {"MuseumToSlateportPC_1", 522, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  126
+    {"GrindRoute110_ToGrass", 523, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  127
+    {"GrindRoute110_ToGrass_1", 524, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  128
+    {"GrindRoute110_ToNurse", 528, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 14, 96},  //  129
+    {"GrindRoute110_ToNurse_1", 531, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  130
+    {"GrindRoute110_BackToGrass", 532, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  131
+    {"GrindRoute110_BackToGrass_1", 533, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  132
+    {"ToProfBirch", 537, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  133
+    {"ToProfBirch_1", 538, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 57, 19, 20},  //  134
+    {"Timmy_ToTrainer", 542, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 10, 85},  //  135
+    {"Timmy", 546, 16, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 42, 9, 76},  //  136
+    {"TimmyToSlateportPC_ToRoad", 562, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 33, 70},  //  137
+    {"TimmyToSlateportPC", 571, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  138
+    {"TimmyToSlateportPC_1", 580, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  139
+    {"InFrontOfMay", 581, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  140
+    {"InFrontOfMay_1", 582, 28, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  141
+    {"ToMayRoute110", 610, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 42, 34, 57},  //  142
+    {"MayToSlateportPC_ToRoad", 611, 20, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 34, 56},  //  143
+    {"MayToSlateportPC", 631, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  144
+    {"MayToSlateportPC_1", 640, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  145
+    {"Route110ToMauvillePC_ToTrainer", 641, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  146
+    {"Route110ToMauvillePC_ToTrainer_1", 642, 52, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  147
+    {"Route110ToMauvillePC", 694, 14, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 5, 39},  //  148
+    {"Route110ToMauvillePC_1", 708, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  149
+    {"RockSmashGuy", 709, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  150
+    {"RockSmashGuy_1", 710, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  151
+    {"RockSmashGuy_2", 714, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 23, 3, 7},  //  152
+    {"Wally", 715, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 23, 3, 4},  //  153
+    {"Wally_1", 716, 4, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 32, 15},  //  154
+    {"WallyToMauvillePC", 720, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 7},  //  155
+    {"WallyToMauvillePC_1", 723, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  156
+    {"Vivian", 724, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  157
+    {"Vivian_1", 725, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  158
+    {"Vivian_2", 730, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 4, 20},  //  159
+    {"Kirk", 732, 1, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 16},  //  160
+    {"Ben", 733, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 13},  //  161
+    {"Shawn", 735, 6, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 11},  //  162
+    {"Angelo", 741, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 8, 8},  //  163
+    {"GymToMauvillePC", 744, 7, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 8, 10},  //  164
+    {"GymToMauvillePC_1", 751, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  165
+    {"GymToMauvillePC_2", 756, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  166
+    {"ToSwitch3", 757, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  167
+    {"ToSwitch3_1", 758, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  168
+    {"ToSwitch3_2", 763, 8, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 22, 4, 20},  //  169
+    {"InFrontOfWattson", 771, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 3, 9},  //  170
+    {"Wattson", 773, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 4},  //  171
+    {"WattsonToMauvillePC", 774, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 5, 3},  //  172
+    {"WattsonToMauvillePC_1", 778, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  173
+    {"WattsonToMauvillePC_2", 783, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  174
+    {"Route111Rock_ToRock", 784, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  175
+    {"Route111Rock_ToRock_1", 785, 7, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 22, 6},  //  176
+    {"Irene", 792, 5, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 19, 101},  //  177
+    {"Travis", 797, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 10, 83},  //  178
+    {"Trent_ToTrainer", 800, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 43, 12, 71},  //  179
+    {"Trent", 803, 6, DPAD_LEFT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 29, 50},  //  180
+    {"ThroughFieryPath", 809, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 15, 39},  //  181
+    {"ThroughFieryPath_1", 811, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 26, 36},  //  182
+    {"Bryant", 815, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 25, 4},  //  183
+    {"Bryant_1", 816, 5, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 22, 11},  //  184
+    {"Shayla", 821, 3, DPAD_RIGHT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 30, 7},  //  185
+    {"Wilton", 824, 4, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 31, 10},  //  186
+    {"OldLady", 828, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 10, 27},  //  187
+    {"OldLady_1", 840, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  188
+    {"SecretPowerMan", 843, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  189
+    {"SecretPowerMan_1", 845, 7, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 26, 19},  //  190
+    {"Madeline", 852, 23, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 14, 20},  //  191
+    {"Route113ToFallarborPC", 875, 26, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 47, 51, 12},  //  192
+    {"Route113ToFallarborPC_1", 901, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  193
+    {"ToMeteorFalls_ToTrainer", 902, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  194
+    {"ToMeteorFalls_ToTrainer_1", 903, 27, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  195
+    {"ToMeteorFalls", 930, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 48, 28, 72},  //  196
+    {"ToMeteorFalls_1", 941, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 25, 27, 18},  //  197
+    {"MeteorFallsToFallarborPC", 944, 4, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 13, 18},  //  198
+    {"MeteorFallsToFallarborPC_1", 948, 35, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 8, 64},  //  199
+    {"MeteorFallsToFallarborPC_2", 983, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  200
+    {"GrindRoute114_ToGrass", 984, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  201
+    {"GrindRoute114_ToGrass_1", 985, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  202
+    {"GrindRoute114_ToNurse", 996, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 19, 42},  //  203
+    {"GrindRoute114_ToNurse_1", 1003, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  204
+    {"GrindRoute114_BackToGrass", 1004, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  205
+    {"GrindRoute114_BackToGrass_1", 1005, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  206
+    {"OldLady", 1016, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  207
+    {"OldLady_1", 1017, 43, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  208
+    {"OldLady_2", 1060, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  209
+    {"CableCar", 1063, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  210
+    {"CableCar_1", 1065, 18, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 43, 26, 19},  //  211
+    {"CableCar_2", 1083, 5, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 26, 4},  //  212
+    {"CableCar_3", 1088, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 11, 37},  //  213
+    {"CableCar_4", 1095, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 46, 6, 11},  //  214
+    {"ToMtChimney", 1096, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 27, 6, 7},  //  215
+    {"InFrontOfMaxie_ToTrainer", 1097, 12, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 17, 37},  //  216
+    {"InFrontOfMaxie_ToTrainer", 1109, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 16},  //  217
+    {"InFrontOfMaxie", 1111, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 11},  //  218
+    {"MAXIE (Mt. Chimney)", 1113, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 26, 12, 7},  //  219
+    {"MtChimneyToLavaridgePC", 1114, 10, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 13, 7},  //  220
+    {"MtChimneyToLavaridgePC_1", 1124, 18, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 10, 14, 5},  //  221
+    {"MtChimneyToLavaridgePC_2", 1142, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 45, 6, 47},  //  222
+    {"MtChimneyToLavaridgePC_3", 1145, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  223
+    {"InFrontOfFlannery", 1146, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  224
+    {"InFrontOfFlannery_1", 1147, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 9, 7},  //  225
+    {"InFrontOfFlannery_2", 1149, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 13, 18},  //  226
+    {"InFrontOfFlannery_3", 1152, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 8, 9},  //  227
+    {"InFrontOfFlannery_4", 1156, 6, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 6, 14},  //  228
+    {"InFrontOfFlannery_5", 1162, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 0, 10},  //  229
+    {"InFrontOfFlannery_6", 1163, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 1, 6},  //  230
+    {"InFrontOfFlannery_7", 1165, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 2, 3},  //  231
+    {"InFrontOfFlannery_8", 1167, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 8, 2},  //  232
+    {"InFrontOfFlannery_9", 1169, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 10, 6},  //  233
+    {"InFrontOfFlannery_10", 1173, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 12, 13, 12},  //  234
+    {"Flannery", 1174, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 13, 11},  //  235
+    {"OutOfTheGym", 1175, 3, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 13, 10},  //  236
+    {"GymToLavaridgePC", 1178, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 5, 16},  //  237
+    {"GymToLavaridgePC_1", 1180, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  238
+    {"LavaridgeToMauvillePC", 1181, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  239
+    {"LavaridgeToMauvillePC_1", 1182, 16, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 11, 9, 7},  //  240
+    {"LavaridgeToMauvillePC_2", 1198, 8, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 19, 99},  //  241
+    {"LavaridgeToMauvillePC_3", 1206, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  242
+    {"RusturfRock_ToRock_ToTrainer", 1207, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  243
+    {"RusturfRock_ToRock_ToTrainer_1", 1208, 17, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 21, 22, 6},  //  244
+    {"RusturfRock_ToRock_ToTrainer_2", 1225, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 56, 29, 16},  //  245
+    {"RusturfRock_ToRock", 1227, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 29, 13},  //  246
+    {"RusturfToRustboroPC", 1229, 3, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 26, 5},  //  247
+    {"RusturfToRustboroPC_1", 1232, 25, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 49, 47, 9},  //  248
+    {"RusturfToRustboroPC_2", 1257, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  249
+    {"RustboroToPetalburgPC", 1258, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  250
+    {"RustboroToPetalburgPC_1", 1259, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  251
+    {"RustboroToPetalburgPC_2", 1272, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  252
+    {"RustboroToPetalburgPC_3", 1281, 14, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 10, 39},  //  253
+    {"RustboroToPetalburgPC_4", 1295, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  254
+    {"AccuracyRoomDoor", 1296, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  255
+    {"AccuracyRoomDoor_1", 1297, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  256
+    {"AccuracyRoomDoor_2", 1299, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  257
+    {"Mary (Accuracy Room)", 1301, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  258
+    {"RecoveryRoomDoor", 1303, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 94},  //  259
+    {"George (Recovery Room)", 1305, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  260
+    {"OneHitKORoomDoor", 1307, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 68},  //  261
+    {"Berke (One-Hit KO Room)", 1309, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  262
+    {"GymToPetalburgPC", 1311, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 5, 29},  //  263
+    {"GymToPetalburgPC_1", 1313, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 1, 67},  //  264
+    {"GymToPetalburgPC_2", 1314, 2, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 93},  //  265
+    {"GymToPetalburgPC_3", 1316, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 106},  //  266
+    {"GymToPetalburgPC_4", 1319, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 15, 9},  //  267
+    {"GymToPetalburgPC_5", 1321, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  268
+    {"AccuracyRoomDoor", 1322, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  269
+    {"AccuracyRoomDoor_1", 1323, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  270
+    {"AccuracyRoomDoor_2", 1325, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  271
+    {"RecoveryRoomDoor", 1327, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  272
+    {"OneHitKORoomDoor", 1329, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  273
+    {"GymLeadersRoomDoor", 1330, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  274
+    {"InFrontOfNorman", 1332, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 7},  //  275
+    {"Norman", 1334, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 5},  //  276
+    {"WallysHouseToPetalburgPC", 1335, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 33, 2, 4},  //  277
+    {"WallysHouseToPetalburgPC_1", 1337, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 7, 6},  //  278
+    {"WallysHouseToPetalburgPC_2", 1341, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  279
 };
 
 inline constexpr int32_t LEG_LISTS[] = {
@@ -1754,7 +1752,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BirchsBag", 11, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::PRESS, "Pick the starter", -1, 1, 0, -1, 0, 0, DPAD_NONE, "STARTER", 0, 0, 0},
     {StepType::BATTLE, "Wild ZIGZAGOON (BIRCH)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "BIRCH's lab: the starter is yours", -1, 6000, 90000, -1, 0, 0, DPAD_NONE, "NO,YES", 0, 0, 0},
+    {StepType::CUTSCENE, "BIRCH's lab: the starter is yours", -1, 6000, 90000, -1, 0, 2, DPAD_NONE, "NO,YES", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 0, 1, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 0, 1, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "MAY (Route 103)", 12, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -1859,7 +1857,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::CUTSCENE, "The DEVON GOODS and PEEKO", -1, 10000, 120000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BackToDevonEmployee", 69, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BackToDevonEmployee_1", 70, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "DEVON CORP: the LETTER and the POKeNAV", -1, 30000, 240000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "DEVON CORP: the LETTER and the POKeNAV", -1, 30000, 240000, -1, 0, 2, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 2, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfDevonCorp", 71, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfDevonCorp_1", 72, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -1945,7 +1943,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::BATTLE, "Team Aqua grunt 1 (OCEANIC MUSEUM)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "The other grunt", -1, 3000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BATTLE, "Team Aqua grunt 2 (OCEANIC MUSEUM)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "ARCHIE, the DEVON GOODS for CAPT. STERN", -1, 12000, 120000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "ARCHIE, the DEVON GOODS for CAPT. STERN", -1, 12000, 120000, -1, 0, 2, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfTheMuseum", 123, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfTheMuseum_1", 124, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "SCOTT registers in the POKeNAV", -1, 8000, 90000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -2071,7 +2069,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::CUTSCENE, "WILTON registers in the POKeNAV", -1, 2000, 30000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady", 187, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_1", 188, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "A rest at the old lady's", -1, 15000, 60000, -1, 0, 0, DPAD_NONE, "YES,NO", 0, 0, 0},
+    {StepType::CUTSCENE, "A rest at the old lady's", -1, 15000, 60000, -1, 0, 2, DPAD_NONE, "YES,NO", 0, 0, 0},
     {StepType::WALK, "SecretPowerMan", 189, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "SecretPowerMan_1", 190, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::TALK_YES, "SecretPowerMan", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -2103,7 +2101,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "OldLady", 207, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_1", 208, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_2", 209, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "The old lady's rest stop", -1, 15000, 60000, -1, 0, 0, DPAD_NONE, "YES,NO", 0, 0, 0},
+    {StepType::CUTSCENE, "The old lady's rest stop", -1, 15000, 60000, -1, 0, 2, DPAD_NONE, "YES,NO", 0, 0, 0},
     {StepType::WALK, "CableCar", 210, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "CableCar_1", 211, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "CableCar_2", 212, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -2260,7 +2258,7 @@ inline constexpr StorySegment SEGMENTS[] = {
     {"C1_02_DAD_AND_WALLY", "Dad in the Petalburg Gym, WALLY catches RALTS", 1, true, 55, 11},
     {"C1_03_TRAIN_WOODS", "Train on Route 102 for Petalburg Woods", 1, true, 66, 2},
     {"C1_04_PETALBURG_WOODS", "Petalburg Woods: the Team Aqua grunt", 1, true, 68, 14},
-    {"C1_05_TRAIN_ROXANNE", "Train on Route 116 for Roxanne", 1, true, 82, 16},
+    {"C1_05_TRAIN_ROXANNE", "Train for Roxanne", 1, true, 82, 16},
     {"C1_06_ROXANNE", "Defeat Roxanne (Stone Badge)", 1, true, 98, 15},
     {"C2_01_RUSTURF_TUNNEL", "Rusturf Tunnel: the DEVON GOODS and PEEKO", 2, true, 113, 18},
     {"C2_02_MATCH_CALL", "Out of DEVON CORP: MATCH CALL on the POKeNAV", 2, true, 131, 16},
@@ -2386,14 +2384,13 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
     {DPAD_RIGHT, 2, RunKind::WALK},
-    {DPAD_RIGHT, 2, RunKind::WALK},
     {DPAD_DOWN, 6, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::JUMP},
     {DPAD_DOWN, 5, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::JUMP},
-    {DPAD_DOWN, 6, RunKind::WALK},
-    {DPAD_RIGHT, 1, RunKind::WALK, 0x0ull, true},
-    {DPAD_DOWN, 11, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 14, RunKind::WALK},
     {DPAD_RIGHT, 5, RunKind::WALK},
     {DPAD_DOWN, 4, RunKind::WALK},
     {DPAD_LEFT, 6, RunKind::WALK, 0x0ull, true},
@@ -2571,9 +2568,9 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_RIGHT, 5, RunKind::WALK},
     {DPAD_UP, 28, RunKind::WALK},
     {DPAD_RIGHT, 9, RunKind::WALK},
-    {DPAD_RIGHT, 11, RunKind::WALK},
+    {DPAD_RIGHT, 10, RunKind::WALK},
     {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
-    {DPAD_RIGHT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK, 0x0ull, true},
     {DPAD_UP, 3, RunKind::WALK},
     {DPAD_RIGHT, 4, RunKind::WALK},
     {DPAD_DOWN, 3, RunKind::CHECKED},
@@ -2648,9 +2645,8 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_DOWN, 1, RunKind::WALK},
     {DPAD_LEFT, 2, RunKind::WALK},
     {DPAD_DOWN, 13, RunKind::WALK},
-    {DPAD_DOWN, 1, RunKind::WALK, 0x0ull, true},
     {DPAD_RIGHT, 2, RunKind::WALK},
-    {DPAD_DOWN, 10, RunKind::WALK},
+    {DPAD_DOWN, 11, RunKind::WALK},
     {DPAD_RIGHT, 9, RunKind::WALK},
     {DPAD_DOWN, 12, RunKind::WALK},
     {DPAD_RIGHT, 5, RunKind::WALK},
@@ -3754,10 +3750,10 @@ inline constexpr const char* MAP_NAMES[] = {
 inline constexpr StoryLeg LEGS[] = {
     {"WallClock", 0, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 16, 8, 7},  //  0
     {"WallClock_1", 1, 1, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 17, 7, 2},  //  1
-    {"DownTheStairs", 2, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 17, 5, 2},  //  2
+    {"DownTheStairs", 2, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 17, 5, 2},  //  2
     {"ToMaysHouse", 4, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 16, 4, 5},  //  3
     {"ToMaysHouse_1", 6, 1, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 15, 5, 9},  //  4
-    {"UpToMaysRoom", 7, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 18, 2, 8},  //  5
+    {"UpToMaysRoom", 7, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 18, 2, 8},  //  5
     {"MaysPokeBall", 8, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 19, 1, 2},  //  6
     {"ToTwinTrigger", 10, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 19, 4, 4},  //  7
     {"ToTwinTrigger_1", 12, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 18, 2, 3},  //  8
@@ -3775,269 +3771,269 @@ inline constexpr StoryLeg LEGS[] = {
     {"GrindRoute101_BackToGrass_1", 51, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 28, 6, 17},  //  20
     {"MAY (Route 103)", 57, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  21
     {"MAY (Route 103)_1", 58, 11, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 28, 6, 17},  //  22
-    {"Route103ToOldalePC", 69, 6, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 37, 9, 3},  //  23
+    {"Route103ToOldalePC", 69, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 37, 9, 3},  //  23
     {"Route103ToOldalePC_1", 75, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  24
     {"ToOldaleMay", 76, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  25
     {"ToOldaleMay_1", 77, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 28, 6, 17},  //  26
-    {"ToLabForPokedex", 79, 13, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 28, 8, 19},  //  27
-    {"ToRunningShoes", 92, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  28
-    {"ToRunningShoes_1", 93, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 15, 7, 17},  //  29
-    {"LittlerootToOldalePC", 100, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 10, 2},  //  30
-    {"LittlerootToOldalePC_1", 112, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  31
-    {"OldaleToPetalburgPC_ToTrainer", 113, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  32
-    {"OldaleToPetalburgPC_ToTrainer_1", 114, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 6, 17},  //  33
-    {"OldaleToPetalburgPC", 120, 14, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 33, 16},  //  34
-    {"OldaleToPetalburgPC_1", 134, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  35
-    {"Dad", 135, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  36
-    {"Dad_1", 136, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  37
-    {"Dad_2", 140, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  38
-    {"ToScott", 141, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 4, 108},  //  39
-    {"ToScott_1", 142, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 30, 15, 9},  //  40
-    {"ScottToPetalburgPC", 144, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 4, 10},  //  41
-    {"ScottToPetalburgPC_1", 147, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  42
-    {"GrindRoute102_ToGrass", 148, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  43
-    {"GrindRoute102_ToGrass_1", 149, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  44
-    {"GrindRoute102_ToNurse", 151, 2, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 3, 6},  //  45
-    {"GrindRoute102_ToNurse_1", 153, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  46
-    {"GrindRoute102_BackToGrass", 154, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  47
-    {"GrindRoute102_BackToGrass_1", 155, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  48
-    {"ToDevonResearcher", 157, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  49
-    {"ToDevonResearcher_1", 158, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  50
-    {"ToDevonResearcher_2", 171, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 34, 16, 38},  //  51
-    {"WoodsToRustboroPC", 181, 10, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 26, 23},  //  52
-    {"WoodsToRustboroPC_1", 191, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 11, 29},  //  53
-    {"WoodsToRustboroPC_2", 203, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  54
-    {"GrindRoute116_ToGrass", 204, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  55
-    {"GrindRoute116_ToGrass_1", 205, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  56
-    {"GrindRoute116_ToNurse", 214, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 49, 10, 8},  //  57
-    {"GrindRoute116_ToNurse_1", 223, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  58
-    {"GrindRoute116_BackToGrass", 224, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  59
-    {"GrindRoute116_BackToGrass_1", 225, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  60
-    {"Roxanne", 234, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  61
-    {"Roxanne_1", 235, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 16, 39},  //  62
-    {"Roxanne_2", 238, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 5, 19},  //  63
-    {"ToStolenGoods", 247, 8, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 54, 5, 3},  //  64
-    {"ToStolenGoods_1", 255, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 27, 20},  //  65
-    {"RoxanneToRustboroPC", 256, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 23, 20},  //  66
-    {"RoxanneToRustboroPC_1", 259, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  67
-    {"ToDevonEmployee", 260, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  68
-    {"ToDevonEmployee_1", 261, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  69
-    {"ToMrBriney_ToTrainer", 264, 24, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 30, 11},  //  70
-    {"ToMrBriney", 288, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 39, 13},  //  71
-    {"ToAquaGruntBacksUp", 291, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 49, 47, 9},  //  72
-    {"ToAquaGruntBacksUp_1", 292, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 56, 4, 10},  //  73
-    {"Team Aqua grunt (Rusturf Tunnel)", 294, 1, DPAD_RIGHT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 9, 5},  //  74
-    {"BackToDevonEmployee", 295, 3, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 13, 5},  //  75
-    {"BackToDevonEmployee_1", 298, 24, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 47, 9},  //  76
-    {"OutOfDevonCorp", 322, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 53, 14, 5},  //  77
-    {"OutOfDevonCorp_1", 325, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 52, 2, 2},  //  78
-    {"OutOfDevonCorp_2", 327, 5, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 51, 14, 2},  //  79
-    {"DevonToRustboroPC", 332, 4, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 11, 17},  //  80
-    {"DevonToRustboroPC_1", 336, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  81
-    {"ToMay", 337, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  82
-    {"ToMay_1", 338, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  83
-    {"MrBriney", 341, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 14, 53},  //  84
-    {"MrBriney_1", 352, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  85
-    {"MrBriney_2", 361, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 38, 10, 39},  //  86
-    {"MrBriney_3", 369, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 39, 5, 8},  //  87
-    {"BoatToDewfordPC", 371, 3, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 11, 9},  //  88
-    {"BoatToDewfordPC_1", 374, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  89
-    {"Steven", 378, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  90
-    {"Steven_1", 382, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  91
-    {"Steven_2", 390, 6, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, true, MapPreview::NONE, true, 6, 37, 12},  //  92
-    {"Steven_3", 396, 10, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 7, 4, 21},  //  93
-    {"Steven_4", 406, 10, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 8, 28, 21},  //  94
-    {"Steven_5", 416, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, false, MapPreview::NONE, false, 7, 29, 13},  //  95
-    {"Steven_6", 418, 6, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 35, 3},  //  96
-    {"Steven_7", 424, 1, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 9, 7, 4},  //  97
-    {"GraniteCaveToDewfordPC", 425, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 7, 7},  //  98
-    {"GraniteCaveToDewfordPC_1", 427, 10, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 5, 10},  //  99
-    {"GraniteCaveToDewfordPC_2", 437, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  100
-    {"GraniteCaveToDewfordPC_3", 444, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  101
-    {"GrindGraniteCave_ToGrass", 448, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  102
-    {"GrindGraniteCave_ToGrass_1", 452, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  103
-    {"GrindGraniteCave_ToGrass_2", 460, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  104
-    {"GrindGraniteCave_ToNurse", 461, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 37, 10},  //  105
-    {"GrindGraniteCave_ToNurse_1", 463, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  106
-    {"GrindGraniteCave_ToNurse_2", 470, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  107
-    {"GrindGraniteCave_BackToGrass", 474, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  108
-    {"GrindGraniteCave_BackToGrass_1", 478, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  109
-    {"GrindGraniteCave_BackToGrass_2", 486, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  110
-    {"Brawly", 487, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  111
-    {"Brawly_1", 491, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, true, MapPreview::NONE, true, 0, 2, 11},  //  112
-    {"Brawly_2", 493, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, true, false, MapPreview::NONE, false, 1, 5, 27},  //  113
-    {"BrawlyToDewfordPC", 502, 7, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 4, 4},  //  114
-    {"BrawlyToDewfordPC_1", 509, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 8, 18},  //  115
-    {"BrawlyToDewfordPC_2", 511, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  116
-    {"MrBriney", 515, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  117
-    {"MrBriney_1", 519, 3, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 0, 2, 11},  //  118
-    {"BeachToSlateportPC", 522, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 41, 21, 23},  //  119
-    {"BeachToSlateportPC_1", 531, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  120
-    {"Dock", 532, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  121
-    {"Dock_1", 533, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  122
-    {"Dock_2", 536, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 61, 2, 14},  //  123
-    {"ToMuseumTicket", 538, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 4, 5},  //  124
-    {"ToMuseumTicket_1", 540, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 26, 39},  //  125
-    {"ToMuseumTicket_2", 544, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 58, 9, 8},  //  126
-    {"CaptStern", 545, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 58, 9, 7},  //  127
-    {"CaptStern_1", 548, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 59, 6, 2},  //  128
-    {"OutOfTheMuseum", 550, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 59, 12, 6},  //  129
-    {"OutOfTheMuseum_1", 552, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 58, 6, 2},  //  130
-    {"MuseumToSlateportPC", 555, 2, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 30, 27},  //  131
-    {"MuseumToSlateportPC_1", 557, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  132
-    {"GrindRoute110_ToGrass", 558, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  133
-    {"GrindRoute110_ToGrass_1", 559, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  134
-    {"GrindRoute110_ToNurse", 563, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 14, 96},  //  135
-    {"GrindRoute110_ToNurse_1", 566, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  136
-    {"GrindRoute110_BackToGrass", 567, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  137
-    {"GrindRoute110_BackToGrass_1", 568, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  138
-    {"ToProfBirch", 572, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  139
-    {"ToProfBirch_1", 573, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 57, 19, 20},  //  140
-    {"Timmy_ToTrainer", 577, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 10, 85},  //  141
-    {"Timmy", 581, 16, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 42, 9, 76},  //  142
-    {"TimmyToSlateportPC_ToRoad", 597, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 33, 70},  //  143
-    {"TimmyToSlateportPC", 606, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  144
-    {"TimmyToSlateportPC_1", 615, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  145
-    {"InFrontOfMay", 616, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  146
-    {"InFrontOfMay_1", 617, 28, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  147
-    {"ToMayRoute110", 645, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 42, 34, 57},  //  148
-    {"MayToSlateportPC_ToRoad", 646, 20, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 34, 56},  //  149
-    {"MayToSlateportPC", 666, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  150
-    {"MayToSlateportPC_1", 675, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  151
-    {"Route110ToMauvillePC_ToTrainer", 676, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  152
-    {"Route110ToMauvillePC_ToTrainer_1", 677, 52, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  153
-    {"Route110ToMauvillePC", 729, 14, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 5, 39},  //  154
-    {"Route110ToMauvillePC_1", 743, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  155
-    {"RockSmashGuy", 744, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  156
-    {"RockSmashGuy_1", 745, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  157
-    {"RockSmashGuy_2", 749, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 23, 3, 7},  //  158
-    {"Wally", 750, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 23, 3, 4},  //  159
-    {"Wally_1", 751, 4, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 32, 15},  //  160
-    {"WallyToMauvillePC", 755, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 7},  //  161
-    {"WallyToMauvillePC_1", 758, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  162
-    {"Vivian", 759, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  163
-    {"Vivian_1", 760, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  164
-    {"Vivian_2", 765, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 4, 20},  //  165
-    {"Kirk", 767, 1, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 16},  //  166
-    {"Ben", 768, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 13},  //  167
-    {"Shawn", 770, 6, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 11},  //  168
-    {"Angelo", 776, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 8, 8},  //  169
-    {"GymToMauvillePC", 779, 7, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 8, 10},  //  170
-    {"GymToMauvillePC_1", 786, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  171
-    {"GymToMauvillePC_2", 791, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  172
-    {"ToSwitch3", 792, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  173
-    {"ToSwitch3_1", 793, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  174
-    {"ToSwitch3_2", 798, 8, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 22, 4, 20},  //  175
-    {"InFrontOfWattson", 806, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 3, 9},  //  176
-    {"Wattson", 808, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 4},  //  177
-    {"WattsonToMauvillePC", 809, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 5, 3},  //  178
-    {"WattsonToMauvillePC_1", 813, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  179
-    {"WattsonToMauvillePC_2", 818, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  180
-    {"Route111Rock_ToRock", 819, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  181
-    {"Route111Rock_ToRock_1", 820, 7, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 22, 6},  //  182
-    {"Irene", 827, 5, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 19, 101},  //  183
-    {"Travis", 832, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 10, 83},  //  184
-    {"Trent_ToTrainer", 835, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 43, 12, 71},  //  185
-    {"Trent", 838, 6, DPAD_LEFT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 29, 50},  //  186
-    {"ThroughFieryPath", 844, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 15, 39},  //  187
-    {"ThroughFieryPath_1", 846, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 26, 36},  //  188
-    {"Bryant", 850, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 25, 4},  //  189
-    {"Bryant_1", 851, 5, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 22, 11},  //  190
-    {"Shayla", 856, 3, DPAD_RIGHT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 30, 7},  //  191
-    {"Wilton", 859, 4, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 31, 10},  //  192
-    {"OldLady", 863, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 10, 27},  //  193
-    {"OldLady_1", 875, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  194
-    {"SecretPowerMan", 878, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  195
-    {"SecretPowerMan_1", 880, 7, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 26, 19},  //  196
-    {"Madeline", 887, 23, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 14, 20},  //  197
-    {"Route113ToFallarborPC", 910, 26, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 47, 51, 12},  //  198
-    {"Route113ToFallarborPC_1", 936, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  199
-    {"ToMeteorFalls_ToTrainer", 937, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  200
-    {"ToMeteorFalls_ToTrainer_1", 938, 27, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  201
-    {"ToMeteorFalls", 965, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 48, 28, 72},  //  202
-    {"ToMeteorFalls_1", 976, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 25, 27, 18},  //  203
-    {"MeteorFallsToFallarborPC", 979, 4, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 13, 18},  //  204
-    {"MeteorFallsToFallarborPC_1", 983, 35, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 8, 64},  //  205
-    {"MeteorFallsToFallarborPC_2", 1018, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  206
-    {"GrindRoute114_ToGrass", 1019, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  207
-    {"GrindRoute114_ToGrass_1", 1020, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  208
-    {"GrindRoute114_ToNurse", 1031, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 19, 42},  //  209
-    {"GrindRoute114_ToNurse_1", 1038, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  210
-    {"GrindRoute114_BackToGrass", 1039, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  211
-    {"GrindRoute114_BackToGrass_1", 1040, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  212
-    {"OldLady", 1051, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  213
-    {"OldLady_1", 1052, 43, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  214
-    {"OldLady_2", 1095, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  215
-    {"CableCar", 1098, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  216
-    {"CableCar_1", 1100, 18, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 43, 26, 19},  //  217
-    {"CableCar_2", 1118, 5, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 26, 4},  //  218
-    {"CableCar_3", 1123, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 11, 37},  //  219
-    {"CableCar_4", 1130, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 46, 6, 11},  //  220
-    {"ToMtChimney", 1131, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 27, 6, 7},  //  221
-    {"InFrontOfMaxie_ToTrainer", 1132, 12, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 17, 37},  //  222
-    {"InFrontOfMaxie_ToTrainer", 1144, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 16},  //  223
-    {"InFrontOfMaxie", 1146, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 11},  //  224
-    {"MAXIE (Mt. Chimney)", 1148, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 26, 12, 7},  //  225
-    {"MtChimneyToLavaridgePC", 1149, 10, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 13, 7},  //  226
-    {"MtChimneyToLavaridgePC_1", 1159, 18, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 10, 14, 5},  //  227
-    {"MtChimneyToLavaridgePC_2", 1177, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 45, 6, 47},  //  228
-    {"MtChimneyToLavaridgePC_3", 1180, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  229
-    {"InFrontOfFlannery", 1181, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  230
-    {"InFrontOfFlannery_1", 1182, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 9, 7},  //  231
-    {"InFrontOfFlannery_2", 1184, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 13, 18},  //  232
-    {"InFrontOfFlannery_3", 1187, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 8, 9},  //  233
-    {"InFrontOfFlannery_4", 1191, 6, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 6, 14},  //  234
-    {"InFrontOfFlannery_5", 1197, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 0, 10},  //  235
-    {"InFrontOfFlannery_6", 1198, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 1, 6},  //  236
-    {"InFrontOfFlannery_7", 1200, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 2, 3},  //  237
-    {"InFrontOfFlannery_8", 1202, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 8, 2},  //  238
-    {"InFrontOfFlannery_9", 1204, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 10, 6},  //  239
-    {"InFrontOfFlannery_10", 1208, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 12, 13, 12},  //  240
-    {"Flannery", 1209, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 13, 11},  //  241
-    {"OutOfTheGym", 1210, 3, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 13, 10},  //  242
-    {"GymToLavaridgePC", 1213, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 5, 16},  //  243
-    {"GymToLavaridgePC_1", 1215, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  244
-    {"LavaridgeToMauvillePC", 1216, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  245
-    {"LavaridgeToMauvillePC_1", 1217, 16, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 11, 9, 7},  //  246
-    {"LavaridgeToMauvillePC_2", 1233, 8, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 19, 99},  //  247
-    {"LavaridgeToMauvillePC_3", 1241, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  248
-    {"RusturfRock_ToRock_ToTrainer", 1242, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  249
-    {"RusturfRock_ToRock_ToTrainer_1", 1243, 17, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 21, 22, 6},  //  250
-    {"RusturfRock_ToRock_ToTrainer_2", 1260, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 56, 29, 16},  //  251
-    {"RusturfRock_ToRock", 1262, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 29, 13},  //  252
-    {"RusturfToRustboroPC", 1264, 3, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 26, 5},  //  253
-    {"RusturfToRustboroPC_1", 1267, 25, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 49, 47, 9},  //  254
-    {"RusturfToRustboroPC_2", 1292, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  255
-    {"RustboroToPetalburgPC", 1293, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  256
-    {"RustboroToPetalburgPC_1", 1294, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  257
-    {"RustboroToPetalburgPC_2", 1307, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  258
-    {"RustboroToPetalburgPC_3", 1316, 14, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 10, 39},  //  259
-    {"RustboroToPetalburgPC_4", 1330, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  260
-    {"AccuracyRoomDoor", 1331, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  261
-    {"AccuracyRoomDoor_1", 1332, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  262
-    {"AccuracyRoomDoor_2", 1334, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  263
-    {"Mary (Accuracy Room)", 1336, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  264
-    {"RecoveryRoomDoor", 1338, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 94},  //  265
-    {"George (Recovery Room)", 1340, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  266
-    {"OneHitKORoomDoor", 1342, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 68},  //  267
-    {"Berke (One-Hit KO Room)", 1344, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  268
-    {"GymToPetalburgPC", 1346, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 5, 29},  //  269
-    {"GymToPetalburgPC_1", 1348, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 1, 67},  //  270
-    {"GymToPetalburgPC_2", 1349, 2, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 93},  //  271
-    {"GymToPetalburgPC_3", 1351, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 106},  //  272
-    {"GymToPetalburgPC_4", 1354, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 15, 9},  //  273
-    {"GymToPetalburgPC_5", 1356, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  274
-    {"AccuracyRoomDoor", 1357, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  275
-    {"AccuracyRoomDoor_1", 1358, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  276
-    {"AccuracyRoomDoor_2", 1360, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  277
-    {"RecoveryRoomDoor", 1362, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  278
-    {"OneHitKORoomDoor", 1364, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  279
-    {"GymLeadersRoomDoor", 1365, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  280
-    {"InFrontOfNorman", 1367, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 7},  //  281
-    {"Norman", 1369, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 5},  //  282
-    {"WallysHouseToPetalburgPC", 1370, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 33, 2, 4},  //  283
-    {"WallysHouseToPetalburgPC_1", 1372, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 7, 6},  //  284
-    {"WallysHouseToPetalburgPC_2", 1376, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  285
+    {"ToLabForPokedex", 79, 12, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 28, 8, 19},  //  27
+    {"ToRunningShoes", 91, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  28
+    {"ToRunningShoes_1", 92, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 15, 7, 17},  //  29
+    {"LittlerootToOldalePC", 99, 12, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 10, 2},  //  30
+    {"LittlerootToOldalePC_1", 111, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  31
+    {"OldaleToPetalburgPC_ToTrainer", 112, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  32
+    {"OldaleToPetalburgPC_ToTrainer_1", 113, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 6, 17},  //  33
+    {"OldaleToPetalburgPC", 119, 14, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 33, 16},  //  34
+    {"OldaleToPetalburgPC_1", 133, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  35
+    {"Dad", 134, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  36
+    {"Dad_1", 135, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  37
+    {"Dad_2", 139, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  38
+    {"ToScott", 140, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 4, 108},  //  39
+    {"ToScott_1", 141, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 30, 15, 9},  //  40
+    {"ScottToPetalburgPC", 143, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 4, 10},  //  41
+    {"ScottToPetalburgPC_1", 146, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  42
+    {"GrindRoute102_ToGrass", 147, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  43
+    {"GrindRoute102_ToGrass_1", 148, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  44
+    {"GrindRoute102_ToNurse", 150, 2, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 3, 6},  //  45
+    {"GrindRoute102_ToNurse_1", 152, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  46
+    {"GrindRoute102_BackToGrass", 153, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  47
+    {"GrindRoute102_BackToGrass_1", 154, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  48
+    {"ToDevonResearcher", 156, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  49
+    {"ToDevonResearcher_1", 157, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  50
+    {"ToDevonResearcher_2", 170, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 34, 16, 38},  //  51
+    {"WoodsToRustboroPC", 180, 10, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 26, 23},  //  52
+    {"WoodsToRustboroPC_1", 190, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 11, 29},  //  53
+    {"WoodsToRustboroPC_2", 202, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  54
+    {"GrindRoute116_ToGrass", 203, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  55
+    {"GrindRoute116_ToGrass_1", 204, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  56
+    {"GrindRoute116_ToNurse", 213, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 49, 10, 8},  //  57
+    {"GrindRoute116_ToNurse_1", 222, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  58
+    {"GrindRoute116_BackToGrass", 223, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  59
+    {"GrindRoute116_BackToGrass_1", 224, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  60
+    {"Roxanne", 233, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  61
+    {"Roxanne_1", 234, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 16, 39},  //  62
+    {"Roxanne_2", 237, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 54, 5, 19},  //  63
+    {"ToStolenGoods", 246, 8, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 54, 5, 3},  //  64
+    {"ToStolenGoods_1", 254, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 27, 20},  //  65
+    {"RoxanneToRustboroPC", 255, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 23, 20},  //  66
+    {"RoxanneToRustboroPC_1", 258, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  67
+    {"ToDevonEmployee", 259, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  68
+    {"ToDevonEmployee_1", 260, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  69
+    {"ToMrBriney_ToTrainer", 263, 24, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 50, 30, 11},  //  70
+    {"ToMrBriney", 287, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 39, 13},  //  71
+    {"ToAquaGruntBacksUp", 290, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 49, 47, 9},  //  72
+    {"ToAquaGruntBacksUp_1", 291, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 56, 4, 10},  //  73
+    {"Team Aqua grunt (Rusturf Tunnel)", 293, 1, DPAD_RIGHT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 9, 5},  //  74
+    {"BackToDevonEmployee", 294, 3, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 13, 5},  //  75
+    {"BackToDevonEmployee_1", 297, 24, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 49, 47, 9},  //  76
+    {"OutOfDevonCorp", 321, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 53, 14, 5},  //  77
+    {"OutOfDevonCorp_1", 324, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 52, 2, 2},  //  78
+    {"OutOfDevonCorp_2", 326, 5, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 51, 14, 2},  //  79
+    {"DevonToRustboroPC", 331, 4, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 11, 17},  //  80
+    {"DevonToRustboroPC_1", 335, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  81
+    {"ToMay", 336, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  82
+    {"ToMay_1", 337, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 16, 39},  //  83
+    {"MrBriney", 340, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 14, 53},  //  84
+    {"MrBriney_1", 350, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  85
+    {"MrBriney_2", 359, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 38, 10, 39},  //  86
+    {"MrBriney_3", 367, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 39, 5, 8},  //  87
+    {"BoatToDewfordPC", 369, 3, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 11, 9},  //  88
+    {"BoatToDewfordPC_1", 372, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  89
+    {"Steven", 376, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  90
+    {"Steven_1", 380, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  91
+    {"Steven_2", 388, 6, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, true, MapPreview::NONE, true, 6, 37, 12},  //  92
+    {"Steven_3", 394, 10, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 7, 4, 21},  //  93
+    {"Steven_4", 404, 10, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 8, 28, 21},  //  94
+    {"Steven_5", 414, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, false, MapPreview::NONE, false, 7, 29, 13},  //  95
+    {"Steven_6", 416, 6, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 35, 3},  //  96
+    {"Steven_7", 422, 1, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 9, 7, 4},  //  97
+    {"GraniteCaveToDewfordPC", 423, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 7, 7},  //  98
+    {"GraniteCaveToDewfordPC_1", 425, 10, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 5, 10},  //  99
+    {"GraniteCaveToDewfordPC_2", 435, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  100
+    {"GraniteCaveToDewfordPC_3", 442, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  101
+    {"GrindGraniteCave_ToGrass", 446, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  102
+    {"GrindGraniteCave_ToGrass_1", 450, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  103
+    {"GrindGraniteCave_ToGrass_2", 458, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  104
+    {"GrindGraniteCave_ToNurse", 459, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 37, 10},  //  105
+    {"GrindGraniteCave_ToNurse_1", 461, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  106
+    {"GrindGraniteCave_ToNurse_2", 468, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  107
+    {"GrindGraniteCave_BackToGrass", 472, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  108
+    {"GrindGraniteCave_BackToGrass_1", 476, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  109
+    {"GrindGraniteCave_BackToGrass_2", 484, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  110
+    {"Brawly", 485, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  111
+    {"Brawly_1", 489, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, true, MapPreview::NONE, true, 0, 2, 11},  //  112
+    {"Brawly_2", 491, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, true, false, MapPreview::NONE, false, 1, 5, 27},  //  113
+    {"BrawlyToDewfordPC", 500, 7, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 4, 4},  //  114
+    {"BrawlyToDewfordPC_1", 507, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 8, 18},  //  115
+    {"BrawlyToDewfordPC_2", 509, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  116
+    {"MrBriney", 513, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  117
+    {"MrBriney_1", 517, 3, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 0, 2, 11},  //  118
+    {"BeachToSlateportPC", 520, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 41, 21, 23},  //  119
+    {"BeachToSlateportPC_1", 529, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  120
+    {"Dock", 530, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  121
+    {"Dock_1", 531, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  122
+    {"Dock_2", 534, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 61, 2, 14},  //  123
+    {"ToMuseumTicket", 536, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 4, 5},  //  124
+    {"ToMuseumTicket_1", 538, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 57, 26, 39},  //  125
+    {"ToMuseumTicket_2", 542, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 58, 9, 8},  //  126
+    {"CaptStern", 543, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 58, 9, 7},  //  127
+    {"CaptStern_1", 546, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 59, 6, 2},  //  128
+    {"OutOfTheMuseum", 548, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 59, 12, 6},  //  129
+    {"OutOfTheMuseum_1", 550, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 58, 6, 2},  //  130
+    {"MuseumToSlateportPC", 553, 2, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 30, 27},  //  131
+    {"MuseumToSlateportPC_1", 555, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  132
+    {"GrindRoute110_ToGrass", 556, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  133
+    {"GrindRoute110_ToGrass_1", 557, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  134
+    {"GrindRoute110_ToNurse", 561, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 14, 96},  //  135
+    {"GrindRoute110_ToNurse_1", 564, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  136
+    {"GrindRoute110_BackToGrass", 565, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  137
+    {"GrindRoute110_BackToGrass_1", 566, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  138
+    {"ToProfBirch", 570, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  139
+    {"ToProfBirch_1", 571, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 57, 19, 20},  //  140
+    {"Timmy_ToTrainer", 575, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 10, 85},  //  141
+    {"Timmy", 579, 16, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 42, 9, 76},  //  142
+    {"TimmyToSlateportPC_ToRoad", 595, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 33, 70},  //  143
+    {"TimmyToSlateportPC", 604, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  144
+    {"TimmyToSlateportPC_1", 613, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  145
+    {"InFrontOfMay", 614, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  146
+    {"InFrontOfMay_1", 615, 28, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  147
+    {"ToMayRoute110", 643, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 42, 34, 57},  //  148
+    {"MayToSlateportPC_ToRoad", 644, 20, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 34, 56},  //  149
+    {"MayToSlateportPC", 664, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  150
+    {"MayToSlateportPC_1", 673, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 60, 7, 8},  //  151
+    {"Route110ToMauvillePC_ToTrainer", 674, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 60, 7, 4},  //  152
+    {"Route110ToMauvillePC_ToTrainer_1", 675, 52, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 19, 20},  //  153
+    {"Route110ToMauvillePC", 727, 14, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 5, 39},  //  154
+    {"Route110ToMauvillePC_1", 741, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  155
+    {"RockSmashGuy", 742, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  156
+    {"RockSmashGuy_1", 743, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  157
+    {"RockSmashGuy_2", 747, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 23, 3, 7},  //  158
+    {"Wally", 748, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 23, 3, 4},  //  159
+    {"Wally_1", 749, 4, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 32, 15},  //  160
+    {"WallyToMauvillePC", 753, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 7},  //  161
+    {"WallyToMauvillePC_1", 756, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  162
+    {"Vivian", 757, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  163
+    {"Vivian_1", 758, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  164
+    {"Vivian_2", 763, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 4, 20},  //  165
+    {"Kirk", 765, 1, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 16},  //  166
+    {"Ben", 766, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 13},  //  167
+    {"Shawn", 768, 6, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 11},  //  168
+    {"Angelo", 774, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 8, 8},  //  169
+    {"GymToMauvillePC", 777, 7, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 8, 10},  //  170
+    {"GymToMauvillePC_1", 784, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  171
+    {"GymToMauvillePC_2", 789, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  172
+    {"ToSwitch3", 790, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  173
+    {"ToSwitch3_1", 791, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  174
+    {"ToSwitch3_2", 796, 8, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 22, 4, 20},  //  175
+    {"InFrontOfWattson", 804, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 3, 9},  //  176
+    {"Wattson", 806, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 4},  //  177
+    {"WattsonToMauvillePC", 807, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 5, 3},  //  178
+    {"WattsonToMauvillePC_1", 811, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  179
+    {"WattsonToMauvillePC_2", 816, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  180
+    {"Route111Rock_ToRock", 817, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  181
+    {"Route111Rock_ToRock_1", 818, 7, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 22, 6},  //  182
+    {"Irene", 825, 5, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 19, 101},  //  183
+    {"Travis", 830, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 10, 83},  //  184
+    {"Trent_ToTrainer", 833, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 43, 12, 71},  //  185
+    {"Trent", 836, 6, DPAD_LEFT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 29, 50},  //  186
+    {"ThroughFieryPath", 842, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 15, 39},  //  187
+    {"ThroughFieryPath_1", 844, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 26, 36},  //  188
+    {"Bryant", 848, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 25, 4},  //  189
+    {"Bryant_1", 849, 5, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 22, 11},  //  190
+    {"Shayla", 854, 3, DPAD_RIGHT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 30, 7},  //  191
+    {"Wilton", 857, 4, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 31, 10},  //  192
+    {"OldLady", 861, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 10, 27},  //  193
+    {"OldLady_1", 873, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  194
+    {"SecretPowerMan", 876, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  195
+    {"SecretPowerMan_1", 878, 7, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 26, 19},  //  196
+    {"Madeline", 885, 23, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 14, 20},  //  197
+    {"Route113ToFallarborPC", 908, 26, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 47, 51, 12},  //  198
+    {"Route113ToFallarborPC_1", 934, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  199
+    {"ToMeteorFalls_ToTrainer", 935, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  200
+    {"ToMeteorFalls_ToTrainer_1", 936, 27, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  201
+    {"ToMeteorFalls", 963, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 48, 28, 72},  //  202
+    {"ToMeteorFalls_1", 974, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 25, 27, 18},  //  203
+    {"MeteorFallsToFallarborPC", 977, 4, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 13, 18},  //  204
+    {"MeteorFallsToFallarborPC_1", 981, 35, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 8, 64},  //  205
+    {"MeteorFallsToFallarborPC_2", 1016, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  206
+    {"GrindRoute114_ToGrass", 1017, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  207
+    {"GrindRoute114_ToGrass_1", 1018, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  208
+    {"GrindRoute114_ToNurse", 1029, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 19, 42},  //  209
+    {"GrindRoute114_ToNurse_1", 1036, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  210
+    {"GrindRoute114_BackToGrass", 1037, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  211
+    {"GrindRoute114_BackToGrass_1", 1038, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  212
+    {"OldLady", 1049, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  213
+    {"OldLady_1", 1050, 43, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  214
+    {"OldLady_2", 1093, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  215
+    {"CableCar", 1096, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  216
+    {"CableCar_1", 1098, 18, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 43, 26, 19},  //  217
+    {"CableCar_2", 1116, 5, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 26, 4},  //  218
+    {"CableCar_3", 1121, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 11, 37},  //  219
+    {"CableCar_4", 1128, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 46, 6, 11},  //  220
+    {"ToMtChimney", 1129, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 27, 6, 7},  //  221
+    {"InFrontOfMaxie_ToTrainer", 1130, 12, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 17, 37},  //  222
+    {"InFrontOfMaxie_ToTrainer", 1142, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 16},  //  223
+    {"InFrontOfMaxie", 1144, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 11},  //  224
+    {"MAXIE (Mt. Chimney)", 1146, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 26, 12, 7},  //  225
+    {"MtChimneyToLavaridgePC", 1147, 10, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 13, 7},  //  226
+    {"MtChimneyToLavaridgePC_1", 1157, 18, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 10, 14, 5},  //  227
+    {"MtChimneyToLavaridgePC_2", 1175, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 45, 6, 47},  //  228
+    {"MtChimneyToLavaridgePC_3", 1178, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  229
+    {"InFrontOfFlannery", 1179, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  230
+    {"InFrontOfFlannery_1", 1180, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 9, 7},  //  231
+    {"InFrontOfFlannery_2", 1182, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 13, 18},  //  232
+    {"InFrontOfFlannery_3", 1185, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 8, 9},  //  233
+    {"InFrontOfFlannery_4", 1189, 6, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 6, 14},  //  234
+    {"InFrontOfFlannery_5", 1195, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 0, 10},  //  235
+    {"InFrontOfFlannery_6", 1196, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 1, 6},  //  236
+    {"InFrontOfFlannery_7", 1198, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 2, 3},  //  237
+    {"InFrontOfFlannery_8", 1200, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 8, 2},  //  238
+    {"InFrontOfFlannery_9", 1202, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 10, 6},  //  239
+    {"InFrontOfFlannery_10", 1206, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 12, 13, 12},  //  240
+    {"Flannery", 1207, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 13, 11},  //  241
+    {"OutOfTheGym", 1208, 3, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 13, 10},  //  242
+    {"GymToLavaridgePC", 1211, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 5, 16},  //  243
+    {"GymToLavaridgePC_1", 1213, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  244
+    {"LavaridgeToMauvillePC", 1214, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  245
+    {"LavaridgeToMauvillePC_1", 1215, 16, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 11, 9, 7},  //  246
+    {"LavaridgeToMauvillePC_2", 1231, 8, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 19, 99},  //  247
+    {"LavaridgeToMauvillePC_3", 1239, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  248
+    {"RusturfRock_ToRock_ToTrainer", 1240, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  249
+    {"RusturfRock_ToRock_ToTrainer_1", 1241, 17, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 21, 22, 6},  //  250
+    {"RusturfRock_ToRock_ToTrainer_2", 1258, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 56, 29, 16},  //  251
+    {"RusturfRock_ToRock", 1260, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 56, 29, 13},  //  252
+    {"RusturfToRustboroPC", 1262, 3, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 56, 26, 5},  //  253
+    {"RusturfToRustboroPC_1", 1265, 25, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 49, 47, 9},  //  254
+    {"RusturfToRustboroPC_2", 1290, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 55, 7, 8},  //  255
+    {"RustboroToPetalburgPC", 1291, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 7, 4},  //  256
+    {"RustboroToPetalburgPC_1", 1292, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 16, 39},  //  257
+    {"RustboroToPetalburgPC_2", 1305, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  258
+    {"RustboroToPetalburgPC_3", 1314, 14, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 10, 39},  //  259
+    {"RustboroToPetalburgPC_4", 1328, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  260
+    {"AccuracyRoomDoor", 1329, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  261
+    {"AccuracyRoomDoor_1", 1330, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  262
+    {"AccuracyRoomDoor_2", 1332, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  263
+    {"Mary (Accuracy Room)", 1334, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  264
+    {"RecoveryRoomDoor", 1336, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 94},  //  265
+    {"George (Recovery Room)", 1338, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  266
+    {"OneHitKORoomDoor", 1340, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 68},  //  267
+    {"Berke (One-Hit KO Room)", 1342, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  268
+    {"GymToPetalburgPC", 1344, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 5, 29},  //  269
+    {"GymToPetalburgPC_1", 1346, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 1, 67},  //  270
+    {"GymToPetalburgPC_2", 1347, 2, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 93},  //  271
+    {"GymToPetalburgPC_3", 1349, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 106},  //  272
+    {"GymToPetalburgPC_4", 1352, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 15, 9},  //  273
+    {"GymToPetalburgPC_5", 1354, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  274
+    {"AccuracyRoomDoor", 1355, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  275
+    {"AccuracyRoomDoor_1", 1356, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  276
+    {"AccuracyRoomDoor_2", 1358, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  277
+    {"RecoveryRoomDoor", 1360, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  278
+    {"OneHitKORoomDoor", 1362, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  279
+    {"GymLeadersRoomDoor", 1363, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  280
+    {"InFrontOfNorman", 1365, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 7},  //  281
+    {"Norman", 1367, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 5},  //  282
+    {"WallysHouseToPetalburgPC", 1368, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 33, 2, 4},  //  283
+    {"WallysHouseToPetalburgPC_1", 1370, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 7, 6},  //  284
+    {"WallysHouseToPetalburgPC_2", 1374, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  285
 };
 
 inline constexpr int32_t LEG_LISTS[] = {
@@ -4071,7 +4067,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BirchsBag", 11, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::PRESS, "Pick the starter", -1, 1, 0, -1, 0, 0, DPAD_NONE, "STARTER", 0, 0, 0},
     {StepType::BATTLE, "Wild ZIGZAGOON (BIRCH)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "BIRCH's lab: the starter is yours", -1, 6000, 90000, -1, 0, 0, DPAD_NONE, "NO,YES", 0, 0, 0},
+    {StepType::CUTSCENE, "BIRCH's lab: the starter is yours", -1, 6000, 90000, -1, 0, 2, DPAD_NONE, "NO,YES", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 0, 1, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "GrindRoute101_FirstToNurse", 12, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "GrindRoute101_FirstToNurse_1", 13, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -4164,7 +4160,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::CUTSCENE, "The DEVON GOODS and PEEKO", -1, 10000, 120000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BackToDevonEmployee", 75, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BackToDevonEmployee_1", 76, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "DEVON CORP: the LETTER and the POKeNAV", -1, 30000, 240000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "DEVON CORP: the LETTER and the POKeNAV", -1, 30000, 240000, -1, 0, 2, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 2, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfDevonCorp", 77, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfDevonCorp_1", 78, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -4250,7 +4246,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::BATTLE, "Team Aqua grunt 1 (OCEANIC MUSEUM)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "The other grunt", -1, 3000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BATTLE, "Team Aqua grunt 2 (OCEANIC MUSEUM)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "ARCHIE, the DEVON GOODS for CAPT. STERN", -1, 12000, 120000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "ARCHIE, the DEVON GOODS for CAPT. STERN", -1, 12000, 120000, -1, 0, 2, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfTheMuseum", 129, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfTheMuseum_1", 130, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "SCOTT registers in the POKeNAV", -1, 8000, 90000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -4376,7 +4372,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::CUTSCENE, "WILTON registers in the POKeNAV", -1, 2000, 30000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady", 193, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_1", 194, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "A rest at the old lady's", -1, 15000, 60000, -1, 0, 0, DPAD_NONE, "YES,NO", 0, 0, 0},
+    {StepType::CUTSCENE, "A rest at the old lady's", -1, 15000, 60000, -1, 0, 2, DPAD_NONE, "YES,NO", 0, 0, 0},
     {StepType::WALK, "SecretPowerMan", 195, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "SecretPowerMan_1", 196, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::TALK_YES, "SecretPowerMan", -1, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -4408,7 +4404,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "OldLady", 213, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_1", 214, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_2", 215, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "The old lady's rest stop", -1, 15000, 60000, -1, 0, 0, DPAD_NONE, "YES,NO", 0, 0, 0},
+    {StepType::CUTSCENE, "The old lady's rest stop", -1, 15000, 60000, -1, 0, 2, DPAD_NONE, "YES,NO", 0, 0, 0},
     {StepType::WALK, "CableCar", 216, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "CableCar_1", 217, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "CableCar_2", 218, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -4565,7 +4561,7 @@ inline constexpr StorySegment SEGMENTS[] = {
     {"C1_02_DAD_AND_WALLY", "Dad in the Petalburg Gym, WALLY catches RALTS", 1, true, 60, 11},
     {"C1_03_TRAIN_WOODS", "Train on Route 102 for Petalburg Woods", 1, true, 71, 2},
     {"C1_04_PETALBURG_WOODS", "Petalburg Woods: the Team Aqua grunt", 1, true, 73, 11},
-    {"C1_05_TRAIN_ROXANNE", "Train on Route 116 for Roxanne", 1, true, 84, 2},
+    {"C1_05_TRAIN_ROXANNE", "Train for Roxanne", 1, true, 84, 2},
     {"C1_06_ROXANNE", "Defeat Roxanne (Stone Badge)", 1, true, 86, 15},
     {"C2_01_RUSTURF_TUNNEL", "Rusturf Tunnel: the DEVON GOODS and PEEKO", 2, true, 101, 18},
     {"C2_02_MATCH_CALL", "Out of DEVON CORP: MATCH CALL on the POKeNAV", 2, true, 119, 16},
@@ -4691,14 +4687,13 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_DOWN, 4, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 2, RunKind::WALK, 0x0ull, true},
     {DPAD_RIGHT, 2, RunKind::WALK},
-    {DPAD_RIGHT, 2, RunKind::WALK},
     {DPAD_DOWN, 6, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::JUMP},
     {DPAD_DOWN, 5, RunKind::WALK, 0x0ull, true},
     {DPAD_DOWN, 1, RunKind::JUMP},
-    {DPAD_DOWN, 6, RunKind::WALK},
-    {DPAD_RIGHT, 1, RunKind::WALK, 0x0ull, true},
-    {DPAD_DOWN, 11, RunKind::WALK},
+    {DPAD_DOWN, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 3, RunKind::WALK, 0x0ull, true},
+    {DPAD_DOWN, 14, RunKind::WALK},
     {DPAD_RIGHT, 5, RunKind::WALK},
     {DPAD_DOWN, 4, RunKind::WALK},
     {DPAD_LEFT, 6, RunKind::WALK, 0x0ull, true},
@@ -4876,9 +4871,9 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_RIGHT, 5, RunKind::WALK},
     {DPAD_UP, 28, RunKind::WALK},
     {DPAD_RIGHT, 9, RunKind::WALK},
-    {DPAD_RIGHT, 11, RunKind::WALK},
+    {DPAD_RIGHT, 10, RunKind::WALK},
     {DPAD_UP, 3, RunKind::WALK, 0x0ull, true},
-    {DPAD_RIGHT, 6, RunKind::WALK, 0x0ull, true},
+    {DPAD_RIGHT, 7, RunKind::WALK, 0x0ull, true},
     {DPAD_UP, 3, RunKind::WALK},
     {DPAD_RIGHT, 4, RunKind::WALK},
     {DPAD_DOWN, 3, RunKind::CHECKED},
@@ -4953,9 +4948,8 @@ inline constexpr StoryRun RUNS[] = {
     {DPAD_DOWN, 1, RunKind::WALK},
     {DPAD_LEFT, 2, RunKind::WALK},
     {DPAD_DOWN, 13, RunKind::WALK},
-    {DPAD_DOWN, 1, RunKind::WALK, 0x0ull, true},
     {DPAD_RIGHT, 2, RunKind::WALK},
-    {DPAD_DOWN, 10, RunKind::WALK},
+    {DPAD_DOWN, 11, RunKind::WALK},
     {DPAD_RIGHT, 9, RunKind::WALK},
     {DPAD_DOWN, 12, RunKind::WALK},
     {DPAD_RIGHT, 5, RunKind::WALK},
@@ -6057,10 +6051,10 @@ inline constexpr const char* MAP_NAMES[] = {
 inline constexpr StoryLeg LEGS[] = {
     {"WallClock", 0, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 16, 8, 7},  //  0
     {"WallClock_1", 1, 1, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 17, 7, 2},  //  1
-    {"DownTheStairs", 2, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 17, 5, 2},  //  2
+    {"DownTheStairs", 2, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 17, 5, 2},  //  2
     {"ToMaysHouse", 4, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 16, 4, 5},  //  3
     {"ToMaysHouse_1", 6, 1, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 15, 5, 9},  //  4
-    {"UpToMaysRoom", 7, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 18, 2, 8},  //  5
+    {"UpToMaysRoom", 7, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 18, 2, 8},  //  5
     {"MaysPokeBall", 8, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 19, 1, 2},  //  6
     {"ToTwinTrigger", 10, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 19, 4, 4},  //  7
     {"ToTwinTrigger_1", 12, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 18, 2, 3},  //  8
@@ -6078,271 +6072,271 @@ inline constexpr StoryLeg LEGS[] = {
     {"GrindRoute101_BackToGrass_1", 51, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 28, 6, 17},  //  20
     {"MAY (Route 103)", 57, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  21
     {"MAY (Route 103)_1", 58, 11, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 28, 6, 17},  //  22
-    {"Route103ToOldalePC", 69, 6, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 37, 9, 3},  //  23
+    {"Route103ToOldalePC", 69, 6, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 37, 9, 3},  //  23
     {"Route103ToOldalePC_1", 75, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  24
     {"ToOldaleMay", 76, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  25
     {"ToOldaleMay_1", 77, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 28, 6, 17},  //  26
-    {"ToLabForPokedex", 79, 13, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 28, 8, 19},  //  27
-    {"ToRunningShoes", 92, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  28
-    {"ToRunningShoes_1", 93, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 15, 7, 17},  //  29
-    {"LittlerootToOldalePC", 100, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 10, 2},  //  30
-    {"LittlerootToOldalePC_1", 112, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  31
-    {"OldaleToPetalburgPC_ToTrainer", 113, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  32
-    {"OldaleToPetalburgPC_ToTrainer_1", 114, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 6, 17},  //  33
-    {"OldaleToPetalburgPC", 120, 14, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 33, 16},  //  34
-    {"OldaleToPetalburgPC_1", 134, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  35
-    {"Dad", 135, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  36
-    {"Dad_1", 136, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  37
-    {"Dad_2", 140, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  38
-    {"ToScott", 141, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 4, 108},  //  39
-    {"ToScott_1", 142, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 30, 15, 9},  //  40
-    {"ScottToPetalburgPC", 144, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 4, 10},  //  41
-    {"ScottToPetalburgPC_1", 147, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  42
-    {"GrindRoute102_ToGrass", 148, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  43
-    {"GrindRoute102_ToGrass_1", 149, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  44
-    {"GrindRoute102_ToNurse", 151, 2, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 3, 6},  //  45
-    {"GrindRoute102_ToNurse_1", 153, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  46
-    {"GrindRoute102_BackToGrass", 154, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  47
-    {"GrindRoute102_BackToGrass_1", 155, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  48
-    {"ToDevonResearcher", 157, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  49
-    {"ToDevonResearcher_1", 158, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  50
-    {"ToDevonResearcher_2", 171, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 34, 16, 38},  //  51
-    {"WoodsToRustboroPC", 181, 10, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 26, 23},  //  52
-    {"WoodsToRustboroPC_1", 191, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 11, 29},  //  53
-    {"WoodsToRustboroPC_2", 203, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  54
-    {"GrindRoute116_ToGrass", 204, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  55
-    {"GrindRoute116_ToGrass_1", 205, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 51, 16, 39},  //  56
-    {"GrindRoute116_ToNurse", 214, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 10, 8},  //  57
-    {"GrindRoute116_ToNurse_1", 223, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  58
-    {"GrindRoute116_BackToGrass", 224, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  59
-    {"GrindRoute116_BackToGrass_1", 225, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 51, 16, 39},  //  60
-    {"Roxanne", 234, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  61
-    {"Roxanne_1", 235, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 51, 16, 39},  //  62
-    {"Roxanne_2", 238, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 55, 5, 19},  //  63
-    {"ToStolenGoods", 247, 8, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 5, 3},  //  64
-    {"ToStolenGoods_1", 255, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 51, 27, 20},  //  65
-    {"RoxanneToRustboroPC", 256, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 51, 23, 20},  //  66
-    {"RoxanneToRustboroPC_1", 259, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  67
-    {"ToDevonEmployee", 260, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  68
-    {"ToDevonEmployee_1", 261, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 51, 16, 39},  //  69
-    {"ToMrBriney_ToTrainer", 264, 24, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 51, 30, 11},  //  70
-    {"ToMrBriney", 288, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 39, 13},  //  71
-    {"ToAquaGruntBacksUp", 291, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 47, 9},  //  72
-    {"ToAquaGruntBacksUp_1", 292, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 57, 4, 10},  //  73
-    {"Team Aqua grunt (Rusturf Tunnel)", 294, 1, DPAD_RIGHT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 57, 9, 5},  //  74
-    {"BackToDevonEmployee", 295, 3, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 13, 5},  //  75
-    {"BackToDevonEmployee_1", 298, 24, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 47, 9},  //  76
-    {"OutOfDevonCorp", 322, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 54, 14, 5},  //  77
-    {"OutOfDevonCorp_1", 325, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 53, 2, 2},  //  78
-    {"OutOfDevonCorp_2", 327, 5, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 52, 14, 2},  //  79
-    {"DevonToRustboroPC", 332, 4, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 51, 11, 17},  //  80
-    {"DevonToRustboroPC_1", 336, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  81
-    {"ToMay", 337, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  82
-    {"ToMay_1", 338, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 51, 16, 39},  //  83
-    {"MrBriney", 341, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 51, 14, 53},  //  84
-    {"MrBriney_1", 352, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  85
-    {"MrBriney_2", 361, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 38, 10, 39},  //  86
-    {"MrBriney_3", 369, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 39, 5, 8},  //  87
-    {"BoatToDewfordPC", 371, 3, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 11, 9},  //  88
-    {"BoatToDewfordPC_1", 374, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  89
-    {"Steven", 378, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  90
-    {"Steven_1", 382, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  91
-    {"Steven_2", 390, 6, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, true, MapPreview::NONE, true, 6, 37, 12},  //  92
-    {"Steven_3", 396, 10, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 7, 4, 21},  //  93
-    {"Steven_4", 406, 10, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 8, 28, 21},  //  94
-    {"Steven_5", 416, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, false, MapPreview::NONE, false, 7, 29, 13},  //  95
-    {"Steven_6", 418, 6, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 35, 3},  //  96
-    {"Steven_7", 424, 1, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 9, 7, 4},  //  97
-    {"GraniteCaveToDewfordPC", 425, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 7, 7},  //  98
-    {"GraniteCaveToDewfordPC_1", 427, 10, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 5, 10},  //  99
-    {"GraniteCaveToDewfordPC_2", 437, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  100
-    {"GraniteCaveToDewfordPC_3", 444, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  101
-    {"GrindGraniteCave_ToGrass", 448, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  102
-    {"GrindGraniteCave_ToGrass_1", 452, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  103
-    {"GrindGraniteCave_ToGrass_2", 460, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  104
-    {"GrindGraniteCave_ToNurse", 461, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 37, 10},  //  105
-    {"GrindGraniteCave_ToNurse_1", 463, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  106
-    {"GrindGraniteCave_ToNurse_2", 470, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  107
-    {"GrindGraniteCave_BackToGrass", 474, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  108
-    {"GrindGraniteCave_BackToGrass_1", 478, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  109
-    {"GrindGraniteCave_BackToGrass_2", 486, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  110
-    {"Brawly", 487, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  111
-    {"Brawly_1", 491, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, true, MapPreview::NONE, true, 0, 2, 11},  //  112
-    {"Brawly_2", 493, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, true, false, MapPreview::NONE, false, 1, 5, 27},  //  113
-    {"BrawlyToDewfordPC", 502, 7, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 4, 4},  //  114
-    {"BrawlyToDewfordPC_1", 509, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 8, 18},  //  115
-    {"BrawlyToDewfordPC_2", 511, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  116
-    {"MrBriney", 515, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  117
-    {"MrBriney_1", 519, 3, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 0, 2, 11},  //  118
-    {"BeachToSlateportPC", 522, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 41, 21, 23},  //  119
-    {"BeachToSlateportPC_1", 531, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  120
-    {"Dock", 532, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  121
-    {"Dock_1", 533, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  122
-    {"Dock_2", 536, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 62, 2, 14},  //  123
-    {"ToMuseumTicket", 538, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 62, 4, 5},  //  124
-    {"ToMuseumTicket_1", 540, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 58, 26, 39},  //  125
-    {"ToMuseumTicket_2", 544, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 59, 9, 8},  //  126
-    {"CaptStern", 545, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 59, 9, 7},  //  127
-    {"CaptStern_1", 548, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 60, 6, 2},  //  128
-    {"OutOfTheMuseum", 550, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 60, 12, 6},  //  129
-    {"OutOfTheMuseum_1", 552, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 59, 6, 2},  //  130
-    {"MuseumToSlateportPC", 555, 2, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 58, 30, 27},  //  131
-    {"MuseumToSlateportPC_1", 557, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  132
-    {"GrindRoute110_ToGrass", 558, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  133
-    {"GrindRoute110_ToGrass_1", 559, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  134
-    {"GrindRoute110_ToNurse", 563, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 14, 96},  //  135
-    {"GrindRoute110_ToNurse_1", 566, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  136
-    {"GrindRoute110_BackToGrass", 567, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  137
-    {"GrindRoute110_BackToGrass_1", 568, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  138
-    {"ToProfBirch", 572, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  139
-    {"ToProfBirch_1", 573, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 58, 19, 20},  //  140
-    {"Timmy_ToTrainer", 577, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 10, 85},  //  141
-    {"Timmy", 581, 16, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 42, 9, 76},  //  142
-    {"TimmyToSlateportPC_ToRoad", 597, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 33, 70},  //  143
-    {"TimmyToSlateportPC", 606, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  144
-    {"TimmyToSlateportPC_1", 615, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  145
-    {"InFrontOfMay", 616, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  146
-    {"InFrontOfMay_1", 617, 28, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  147
-    {"ToMayRoute110", 645, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 42, 34, 57},  //  148
-    {"MayToSlateportPC_ToRoad", 646, 20, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 34, 56},  //  149
-    {"MayToSlateportPC", 666, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  150
-    {"MayToSlateportPC_1", 675, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  151
-    {"Route110ToMauvillePC_ToTrainer", 676, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  152
-    {"Route110ToMauvillePC_ToTrainer_1", 677, 52, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  153
-    {"Route110ToMauvillePC", 729, 14, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 5, 39},  //  154
-    {"Route110ToMauvillePC_1", 743, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  155
-    {"RockSmashGuy", 744, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  156
-    {"RockSmashGuy_1", 745, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  157
-    {"RockSmashGuy_2", 749, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 23, 3, 7},  //  158
-    {"Wally", 750, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 23, 3, 4},  //  159
-    {"Wally_1", 751, 4, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 32, 15},  //  160
-    {"WallyToMauvillePC", 755, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 7},  //  161
-    {"WallyToMauvillePC_1", 758, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  162
-    {"Vivian", 759, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  163
-    {"Vivian_1", 760, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  164
-    {"Vivian_2", 765, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 4, 20},  //  165
-    {"Kirk", 767, 1, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 16},  //  166
-    {"Ben", 768, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 13},  //  167
-    {"Shawn", 770, 6, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 11},  //  168
-    {"Angelo", 776, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 8, 8},  //  169
-    {"GymToMauvillePC", 779, 7, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 8, 10},  //  170
-    {"GymToMauvillePC_1", 786, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  171
-    {"GymToMauvillePC_2", 791, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  172
-    {"ToSwitch3", 792, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  173
-    {"ToSwitch3_1", 793, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  174
-    {"ToSwitch3_2", 798, 8, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 22, 4, 20},  //  175
-    {"InFrontOfWattson", 806, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 3, 9},  //  176
-    {"Wattson", 808, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 4},  //  177
-    {"WattsonToMauvillePC", 809, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 5, 3},  //  178
-    {"WattsonToMauvillePC_1", 813, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  179
-    {"WattsonToMauvillePC_2", 818, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  180
-    {"Route111Rock_ToRock", 819, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  181
-    {"Route111Rock_ToRock_1", 820, 7, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 22, 6},  //  182
-    {"Irene", 827, 5, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 19, 101},  //  183
-    {"Travis", 832, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 10, 83},  //  184
-    {"Trent_ToTrainer", 835, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 43, 12, 71},  //  185
-    {"Trent", 838, 6, DPAD_LEFT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 29, 50},  //  186
-    {"ThroughFieryPath", 844, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 15, 39},  //  187
-    {"ThroughFieryPath_1", 846, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 26, 36},  //  188
-    {"Bryant", 850, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 25, 4},  //  189
-    {"Bryant_1", 851, 5, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 22, 11},  //  190
-    {"Shayla", 856, 3, DPAD_RIGHT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 30, 7},  //  191
-    {"Wilton", 859, 4, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 31, 10},  //  192
-    {"OldLady", 863, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 10, 27},  //  193
-    {"OldLady_1", 875, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  194
-    {"Madeline", 878, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  195
-    {"Madeline_1", 880, 21, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 26, 19},  //  196
-    {"Route113ToFallarborPC", 901, 26, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 47, 51, 12},  //  197
-    {"Route113ToFallarborPC_1", 927, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  198
-    {"DigGiver", 928, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  199
-    {"DigGiver_1", 929, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  200
-    {"DigGiver_2", 933, 1, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 49, 4, 7},  //  201
-    {"ToMeteorFalls_ToTrainer", 934, 1, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 49, 4, 2},  //  202
-    {"ToMeteorFalls_ToTrainer_1", 935, 27, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 48, 29, 6},  //  203
-    {"ToMeteorFalls", 962, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 48, 28, 72},  //  204
-    {"ToMeteorFalls_1", 973, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 25, 27, 18},  //  205
-    {"MeteorFallsToFallarborPC", 976, 4, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 13, 18},  //  206
-    {"MeteorFallsToFallarborPC_1", 980, 35, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 8, 64},  //  207
-    {"MeteorFallsToFallarborPC_2", 1015, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  208
-    {"GrindRoute114_ToGrass", 1016, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  209
-    {"GrindRoute114_ToGrass_1", 1017, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  210
-    {"GrindRoute114_ToNurse", 1028, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 19, 42},  //  211
-    {"GrindRoute114_ToNurse_1", 1035, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  212
-    {"GrindRoute114_BackToGrass", 1036, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  213
-    {"GrindRoute114_BackToGrass_1", 1037, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  214
-    {"OldLady", 1048, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  215
-    {"OldLady_1", 1049, 43, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  216
-    {"OldLady_2", 1092, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  217
-    {"CableCar", 1095, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  218
-    {"CableCar_1", 1097, 18, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 43, 26, 19},  //  219
-    {"CableCar_2", 1115, 5, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 26, 4},  //  220
-    {"CableCar_3", 1120, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 11, 37},  //  221
-    {"CableCar_4", 1127, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 46, 6, 11},  //  222
-    {"ToMtChimney", 1128, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 27, 6, 7},  //  223
-    {"InFrontOfMaxie_ToTrainer", 1129, 12, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 17, 37},  //  224
-    {"InFrontOfMaxie_ToTrainer", 1141, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 16},  //  225
-    {"InFrontOfMaxie", 1143, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 11},  //  226
-    {"MAXIE (Mt. Chimney)", 1145, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 26, 12, 7},  //  227
-    {"MtChimneyToLavaridgePC", 1146, 10, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 13, 7},  //  228
-    {"MtChimneyToLavaridgePC_1", 1156, 18, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 10, 14, 5},  //  229
-    {"MtChimneyToLavaridgePC_2", 1174, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 45, 6, 47},  //  230
-    {"MtChimneyToLavaridgePC_3", 1177, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  231
-    {"InFrontOfFlannery", 1178, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  232
-    {"InFrontOfFlannery_1", 1179, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 9, 7},  //  233
-    {"InFrontOfFlannery_2", 1181, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 13, 18},  //  234
-    {"InFrontOfFlannery_3", 1184, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 8, 9},  //  235
-    {"InFrontOfFlannery_4", 1188, 6, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 6, 14},  //  236
-    {"InFrontOfFlannery_5", 1194, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 0, 10},  //  237
-    {"InFrontOfFlannery_6", 1195, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 1, 6},  //  238
-    {"InFrontOfFlannery_7", 1197, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 2, 3},  //  239
-    {"InFrontOfFlannery_8", 1199, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 8, 2},  //  240
-    {"InFrontOfFlannery_9", 1201, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 10, 6},  //  241
-    {"InFrontOfFlannery_10", 1205, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 12, 13, 12},  //  242
-    {"Flannery", 1206, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 13, 11},  //  243
-    {"OutOfTheGym", 1207, 3, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 13, 10},  //  244
-    {"GymToLavaridgePC", 1210, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 5, 16},  //  245
-    {"GymToLavaridgePC_1", 1212, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  246
-    {"LavaridgeToMauvillePC", 1213, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  247
-    {"LavaridgeToMauvillePC_1", 1214, 16, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 11, 9, 7},  //  248
-    {"LavaridgeToMauvillePC_2", 1230, 8, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 19, 99},  //  249
-    {"LavaridgeToMauvillePC_3", 1238, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  250
-    {"RusturfRock_ToRock_ToTrainer", 1239, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  251
-    {"RusturfRock_ToRock_ToTrainer_1", 1240, 17, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 21, 22, 6},  //  252
-    {"RusturfRock_ToRock_ToTrainer_2", 1257, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 29, 16},  //  253
-    {"RusturfRock_ToRock", 1259, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 57, 29, 13},  //  254
-    {"RusturfToRustboroPC", 1261, 3, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 26, 5},  //  255
-    {"RusturfToRustboroPC_1", 1264, 25, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 47, 9},  //  256
-    {"RusturfToRustboroPC_2", 1289, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  257
-    {"RustboroToPetalburgPC", 1290, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  258
-    {"RustboroToPetalburgPC_1", 1291, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 51, 16, 39},  //  259
-    {"RustboroToPetalburgPC_2", 1304, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  260
-    {"RustboroToPetalburgPC_3", 1313, 14, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 10, 39},  //  261
-    {"RustboroToPetalburgPC_4", 1327, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  262
-    {"AccuracyRoomDoor", 1328, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  263
-    {"AccuracyRoomDoor_1", 1329, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  264
-    {"AccuracyRoomDoor_2", 1331, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  265
-    {"Mary (Accuracy Room)", 1333, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  266
-    {"RecoveryRoomDoor", 1335, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 94},  //  267
-    {"George (Recovery Room)", 1337, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  268
-    {"OneHitKORoomDoor", 1339, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 68},  //  269
-    {"Berke (One-Hit KO Room)", 1341, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  270
-    {"GymToPetalburgPC", 1343, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 5, 29},  //  271
-    {"GymToPetalburgPC_1", 1345, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 1, 67},  //  272
-    {"GymToPetalburgPC_2", 1346, 2, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 93},  //  273
-    {"GymToPetalburgPC_3", 1348, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 106},  //  274
-    {"GymToPetalburgPC_4", 1351, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 15, 9},  //  275
-    {"GymToPetalburgPC_5", 1353, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  276
-    {"AccuracyRoomDoor", 1354, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  277
-    {"AccuracyRoomDoor_1", 1355, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  278
-    {"AccuracyRoomDoor_2", 1357, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  279
-    {"RecoveryRoomDoor", 1359, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  280
-    {"OneHitKORoomDoor", 1361, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  281
-    {"GymLeadersRoomDoor", 1362, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  282
-    {"InFrontOfNorman", 1364, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 7},  //  283
-    {"Norman", 1366, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 5},  //  284
-    {"WallysHouseToPetalburgPC", 1367, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 33, 2, 4},  //  285
-    {"WallysHouseToPetalburgPC_1", 1369, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 7, 6},  //  286
-    {"WallysHouseToPetalburgPC_2", 1373, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  287
+    {"ToLabForPokedex", 79, 12, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 28, 8, 19},  //  27
+    {"ToRunningShoes", 91, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 20, 6, 5},  //  28
+    {"ToRunningShoes_1", 92, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 15, 7, 17},  //  29
+    {"LittlerootToOldalePC", 99, 12, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 15, 10, 2},  //  30
+    {"LittlerootToOldalePC_1", 111, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 29, 7, 8},  //  31
+    {"OldaleToPetalburgPC_ToTrainer", 112, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 29, 7, 4},  //  32
+    {"OldaleToPetalburgPC_ToTrainer_1", 113, 6, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 28, 6, 17},  //  33
+    {"OldaleToPetalburgPC", 119, 14, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 33, 16},  //  34
+    {"OldaleToPetalburgPC_1", 133, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  35
+    {"Dad", 134, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  36
+    {"Dad_1", 135, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  37
+    {"Dad_2", 139, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  38
+    {"ToScott", 140, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 4, 108},  //  39
+    {"ToScott_1", 141, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 30, 15, 9},  //  40
+    {"ScottToPetalburgPC", 143, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 4, 10},  //  41
+    {"ScottToPetalburgPC_1", 146, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  42
+    {"GrindRoute102_ToGrass", 147, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  43
+    {"GrindRoute102_ToGrass_1", 148, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  44
+    {"GrindRoute102_ToNurse", 150, 2, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 36, 3, 6},  //  45
+    {"GrindRoute102_ToNurse_1", 152, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  46
+    {"GrindRoute102_BackToGrass", 153, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  47
+    {"GrindRoute102_BackToGrass_1", 154, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  48
+    {"ToDevonResearcher", 156, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  49
+    {"ToDevonResearcher_1", 157, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 30, 20, 17},  //  50
+    {"ToDevonResearcher_2", 170, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 34, 16, 38},  //  51
+    {"WoodsToRustboroPC", 180, 10, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 26, 23},  //  52
+    {"WoodsToRustboroPC_1", 190, 12, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 11, 29},  //  53
+    {"WoodsToRustboroPC_2", 202, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  54
+    {"GrindRoute116_ToGrass", 203, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  55
+    {"GrindRoute116_ToGrass_1", 204, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 51, 16, 39},  //  56
+    {"GrindRoute116_ToNurse", 213, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 10, 8},  //  57
+    {"GrindRoute116_ToNurse_1", 222, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  58
+    {"GrindRoute116_BackToGrass", 223, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  59
+    {"GrindRoute116_BackToGrass_1", 224, 9, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 51, 16, 39},  //  60
+    {"Roxanne", 233, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  61
+    {"Roxanne_1", 234, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 51, 16, 39},  //  62
+    {"Roxanne_2", 237, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 55, 5, 19},  //  63
+    {"ToStolenGoods", 246, 8, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 55, 5, 3},  //  64
+    {"ToStolenGoods_1", 254, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 51, 27, 20},  //  65
+    {"RoxanneToRustboroPC", 255, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 51, 23, 20},  //  66
+    {"RoxanneToRustboroPC_1", 258, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  67
+    {"ToDevonEmployee", 259, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  68
+    {"ToDevonEmployee_1", 260, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 51, 16, 39},  //  69
+    {"ToMrBriney_ToTrainer", 263, 24, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 51, 30, 11},  //  70
+    {"ToMrBriney", 287, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 39, 13},  //  71
+    {"ToAquaGruntBacksUp", 290, 1, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 50, 47, 9},  //  72
+    {"ToAquaGruntBacksUp_1", 291, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 57, 4, 10},  //  73
+    {"Team Aqua grunt (Rusturf Tunnel)", 293, 1, DPAD_RIGHT, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 57, 9, 5},  //  74
+    {"BackToDevonEmployee", 294, 3, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 13, 5},  //  75
+    {"BackToDevonEmployee_1", 297, 24, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 50, 47, 9},  //  76
+    {"OutOfDevonCorp", 321, 3, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 54, 14, 5},  //  77
+    {"OutOfDevonCorp_1", 324, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 53, 2, 2},  //  78
+    {"OutOfDevonCorp_2", 326, 5, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 52, 14, 2},  //  79
+    {"DevonToRustboroPC", 331, 4, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 51, 11, 17},  //  80
+    {"DevonToRustboroPC_1", 335, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  81
+    {"ToMay", 336, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  82
+    {"ToMay_1", 337, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 51, 16, 39},  //  83
+    {"MrBriney", 340, 10, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 51, 14, 53},  //  84
+    {"MrBriney_1", 350, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  85
+    {"MrBriney_2", 359, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 38, 10, 39},  //  86
+    {"MrBriney_3", 367, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 39, 5, 8},  //  87
+    {"BoatToDewfordPC", 369, 3, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 11, 9},  //  88
+    {"BoatToDewfordPC_1", 372, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  89
+    {"Steven", 376, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  90
+    {"Steven_1", 380, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  91
+    {"Steven_2", 388, 6, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, true, MapPreview::NONE, true, 6, 37, 12},  //  92
+    {"Steven_3", 394, 10, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 7, 4, 21},  //  93
+    {"Steven_4", 404, 10, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, true, MapPreview::NONE, false, 8, 28, 21},  //  94
+    {"Steven_5", 414, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, true, false, MapPreview::NONE, false, 7, 29, 13},  //  95
+    {"Steven_6", 416, 6, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 35, 3},  //  96
+    {"Steven_7", 422, 1, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 9, 7, 4},  //  97
+    {"GraniteCaveToDewfordPC", 423, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 9, 7, 7},  //  98
+    {"GraniteCaveToDewfordPC_1", 425, 10, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 5, 10},  //  99
+    {"GraniteCaveToDewfordPC_2", 435, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  100
+    {"GraniteCaveToDewfordPC_3", 442, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  101
+    {"GrindGraniteCave_ToGrass", 446, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  102
+    {"GrindGraniteCave_ToGrass_1", 450, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  103
+    {"GrindGraniteCave_ToGrass_2", 458, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  104
+    {"GrindGraniteCave_ToNurse", 459, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 6, 37, 10},  //  105
+    {"GrindGraniteCave_ToNurse_1", 461, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 40, 48, 17},  //  106
+    {"GrindGraniteCave_ToNurse_2", 468, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  107
+    {"GrindGraniteCave_BackToGrass", 472, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  108
+    {"GrindGraniteCave_BackToGrass_1", 476, 8, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 0, 2, 11},  //  109
+    {"GrindGraniteCave_BackToGrass_2", 484, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 6, 37, 12},  //  110
+    {"Brawly", 485, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  111
+    {"Brawly_1", 489, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, true, MapPreview::NONE, true, 0, 2, 11},  //  112
+    {"Brawly_2", 491, 9, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, true, false, MapPreview::NONE, false, 1, 5, 27},  //  113
+    {"BrawlyToDewfordPC", 500, 7, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 1, 4, 4},  //  114
+    {"BrawlyToDewfordPC_1", 507, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 0, 8, 18},  //  115
+    {"BrawlyToDewfordPC_2", 509, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 2, 7, 8},  //  116
+    {"MrBriney", 513, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 2, 7, 4},  //  117
+    {"MrBriney_1", 517, 3, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 0, 2, 11},  //  118
+    {"BeachToSlateportPC", 520, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 41, 21, 23},  //  119
+    {"BeachToSlateportPC_1", 529, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  120
+    {"Dock", 530, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  121
+    {"Dock_1", 531, 3, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  122
+    {"Dock_2", 534, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 62, 2, 14},  //  123
+    {"ToMuseumTicket", 536, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 62, 4, 5},  //  124
+    {"ToMuseumTicket_1", 538, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 58, 26, 39},  //  125
+    {"ToMuseumTicket_2", 542, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 59, 9, 8},  //  126
+    {"CaptStern", 543, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 59, 9, 7},  //  127
+    {"CaptStern_1", 546, 2, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 60, 6, 2},  //  128
+    {"OutOfTheMuseum", 548, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 60, 12, 6},  //  129
+    {"OutOfTheMuseum_1", 550, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 59, 6, 2},  //  130
+    {"MuseumToSlateportPC", 553, 2, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 58, 30, 27},  //  131
+    {"MuseumToSlateportPC_1", 555, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  132
+    {"GrindRoute110_ToGrass", 556, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  133
+    {"GrindRoute110_ToGrass_1", 557, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  134
+    {"GrindRoute110_ToNurse", 561, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 14, 96},  //  135
+    {"GrindRoute110_ToNurse_1", 564, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  136
+    {"GrindRoute110_BackToGrass", 565, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  137
+    {"GrindRoute110_BackToGrass_1", 566, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  138
+    {"ToProfBirch", 570, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  139
+    {"ToProfBirch_1", 571, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 58, 19, 20},  //  140
+    {"Timmy_ToTrainer", 575, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 10, 85},  //  141
+    {"Timmy", 579, 16, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 42, 9, 76},  //  142
+    {"TimmyToSlateportPC_ToRoad", 595, 9, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 33, 70},  //  143
+    {"TimmyToSlateportPC", 604, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  144
+    {"TimmyToSlateportPC_1", 613, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  145
+    {"InFrontOfMay", 614, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  146
+    {"InFrontOfMay_1", 615, 28, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  147
+    {"ToMayRoute110", 643, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 42, 34, 57},  //  148
+    {"MayToSlateportPC_ToRoad", 644, 20, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 42, 34, 56},  //  149
+    {"MayToSlateportPC", 664, 9, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 21, 71},  //  150
+    {"MayToSlateportPC_1", 673, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 61, 7, 8},  //  151
+    {"Route110ToMauvillePC_ToTrainer", 674, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 61, 7, 4},  //  152
+    {"Route110ToMauvillePC_ToTrainer_1", 675, 52, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 58, 19, 20},  //  153
+    {"Route110ToMauvillePC", 727, 14, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 42, 5, 39},  //  154
+    {"Route110ToMauvillePC_1", 741, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  155
+    {"RockSmashGuy", 742, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  156
+    {"RockSmashGuy_1", 743, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  157
+    {"RockSmashGuy_2", 747, 1, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 23, 3, 7},  //  158
+    {"Wally", 748, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 23, 3, 4},  //  159
+    {"Wally_1", 749, 4, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 32, 15},  //  160
+    {"WallyToMauvillePC", 753, 3, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 7},  //  161
+    {"WallyToMauvillePC_1", 756, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  162
+    {"Vivian", 757, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  163
+    {"Vivian_1", 758, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  164
+    {"Vivian_2", 763, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 4, 20},  //  165
+    {"Kirk", 765, 1, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 16},  //  166
+    {"Ben", 766, 2, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 2, 13},  //  167
+    {"Shawn", 768, 6, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 11},  //  168
+    {"Angelo", 774, 3, DPAD_LEFT, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 8, 8},  //  169
+    {"GymToMauvillePC", 777, 7, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 8, 10},  //  170
+    {"GymToMauvillePC_1", 784, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  171
+    {"GymToMauvillePC_2", 789, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  172
+    {"ToSwitch3", 790, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  173
+    {"ToSwitch3_1", 791, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 22, 6},  //  174
+    {"ToSwitch3_2", 796, 8, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, false, 22, 4, 20},  //  175
+    {"InFrontOfWattson", 804, 2, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 22, 3, 9},  //  176
+    {"Wattson", 806, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 22, 5, 4},  //  177
+    {"WattsonToMauvillePC", 807, 4, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 22, 5, 3},  //  178
+    {"WattsonToMauvillePC_1", 811, 5, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 21, 8, 6},  //  179
+    {"WattsonToMauvillePC_2", 816, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  180
+    {"Route111Rock_ToRock", 817, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  181
+    {"Route111Rock_ToRock_1", 818, 7, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 21, 22, 6},  //  182
+    {"Irene", 825, 5, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 19, 101},  //  183
+    {"Travis", 830, 3, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 10, 83},  //  184
+    {"Trent_ToTrainer", 833, 3, DPAD_LEFT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 43, 12, 71},  //  185
+    {"Trent", 836, 6, DPAD_LEFT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 29, 50},  //  186
+    {"ThroughFieryPath", 842, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 15, 39},  //  187
+    {"ThroughFieryPath_1", 844, 4, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 5, 26, 36},  //  188
+    {"Bryant", 848, 1, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 25, 4},  //  189
+    {"Bryant_1", 849, 5, DPAD_DOWN, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 22, 11},  //  190
+    {"Shayla", 854, 3, DPAD_RIGHT, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 30, 7},  //  191
+    {"Wilton", 857, 4, DPAD_DOWN, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 45, 31, 10},  //  192
+    {"OldLady", 861, 12, DPAD_LEFT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 10, 27},  //  193
+    {"OldLady_1", 873, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  194
+    {"Madeline", 876, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  195
+    {"Madeline_1", 878, 21, DPAD_DOWN, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 43, 26, 19},  //  196
+    {"Route113ToFallarborPC", 899, 26, DPAD_UP, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 47, 51, 12},  //  197
+    {"Route113ToFallarborPC_1", 925, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  198
+    {"DigGiver", 926, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  199
+    {"DigGiver_1", 927, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  200
+    {"DigGiver_2", 931, 1, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 49, 4, 7},  //  201
+    {"ToMeteorFalls_ToTrainer", 932, 1, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 49, 4, 2},  //  202
+    {"ToMeteorFalls_ToTrainer_1", 933, 27, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 48, 29, 6},  //  203
+    {"ToMeteorFalls", 960, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 48, 28, 72},  //  204
+    {"ToMeteorFalls_1", 971, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::TRIGGER, false, false, MapPreview::NONE, true, 25, 27, 18},  //  205
+    {"MeteorFallsToFallarborPC", 974, 4, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 25, 13, 18},  //  206
+    {"MeteorFallsToFallarborPC_1", 978, 35, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 8, 64},  //  207
+    {"MeteorFallsToFallarborPC_2", 1013, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  208
+    {"GrindRoute114_ToGrass", 1014, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  209
+    {"GrindRoute114_ToGrass_1", 1015, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  210
+    {"GrindRoute114_ToNurse", 1026, 7, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 48, 19, 42},  //  211
+    {"GrindRoute114_ToNurse_1", 1033, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 4, 7, 8},  //  212
+    {"GrindRoute114_BackToGrass", 1034, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  213
+    {"GrindRoute114_BackToGrass_1", 1035, 11, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 3, 14, 8},  //  214
+    {"OldLady", 1046, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 4, 7, 4},  //  215
+    {"OldLady_1", 1047, 43, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 3, 14, 8},  //  216
+    {"OldLady_2", 1090, 3, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 44, 3, 7},  //  217
+    {"CableCar", 1093, 2, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 44, 6, 4},  //  218
+    {"CableCar_1", 1095, 18, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 43, 26, 19},  //  219
+    {"CableCar_2", 1113, 5, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 5, 26, 4},  //  220
+    {"CableCar_3", 1118, 7, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 45, 11, 37},  //  221
+    {"CableCar_4", 1125, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 46, 6, 11},  //  222
+    {"ToMtChimney", 1126, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 27, 6, 7},  //  223
+    {"InFrontOfMaxie_ToTrainer", 1127, 12, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 17, 37},  //  224
+    {"InFrontOfMaxie_ToTrainer", 1139, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 16},  //  225
+    {"InFrontOfMaxie", 1141, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 26, 10, 11},  //  226
+    {"MAXIE (Mt. Chimney)", 1143, 1, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 26, 12, 7},  //  227
+    {"MtChimneyToLavaridgePC", 1144, 10, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 26, 13, 7},  //  228
+    {"MtChimneyToLavaridgePC_1", 1154, 18, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 10, 14, 5},  //  229
+    {"MtChimneyToLavaridgePC_2", 1172, 3, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 45, 6, 47},  //  230
+    {"MtChimneyToLavaridgePC_3", 1175, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  231
+    {"InFrontOfFlannery", 1176, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  232
+    {"InFrontOfFlannery_1", 1177, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 9, 7},  //  233
+    {"InFrontOfFlannery_2", 1179, 3, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 13, 18},  //  234
+    {"InFrontOfFlannery_3", 1182, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 8, 9},  //  235
+    {"InFrontOfFlannery_4", 1186, 6, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 6, 14},  //  236
+    {"InFrontOfFlannery_5", 1192, 1, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 0, 10},  //  237
+    {"InFrontOfFlannery_6", 1193, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 1, 6},  //  238
+    {"InFrontOfFlannery_7", 1195, 2, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 2, 3},  //  239
+    {"InFrontOfFlannery_8", 1197, 2, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 12, 8, 2},  //  240
+    {"InFrontOfFlannery_9", 1199, 4, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, false, 13, 10, 6},  //  241
+    {"InFrontOfFlannery_10", 1203, 1, DPAD_RIGHT, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 12, 13, 12},  //  242
+    {"Flannery", 1204, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 12, 13, 11},  //  243
+    {"OutOfTheGym", 1205, 3, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 12, 13, 10},  //  244
+    {"GymToLavaridgePC", 1208, 2, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 11, 5, 16},  //  245
+    {"GymToLavaridgePC_1", 1210, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 14, 7, 8},  //  246
+    {"LavaridgeToMauvillePC", 1211, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 14, 7, 4},  //  247
+    {"LavaridgeToMauvillePC_1", 1212, 16, DPAD_DOWN, DPAD_NONE, DPAD_DOWN, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 11, 9, 7},  //  248
+    {"LavaridgeToMauvillePC_2", 1228, 8, DPAD_RIGHT, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 43, 19, 99},  //  249
+    {"LavaridgeToMauvillePC_3", 1236, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 24, 7, 8},  //  250
+    {"RusturfRock_ToRock_ToTrainer", 1237, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 24, 7, 4},  //  251
+    {"RusturfRock_ToRock_ToTrainer_1", 1238, 17, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 21, 22, 6},  //  252
+    {"RusturfRock_ToRock_ToTrainer_2", 1255, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, true, 57, 29, 16},  //  253
+    {"RusturfRock_ToRock", 1257, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, true, 57, 29, 13},  //  254
+    {"RusturfToRustboroPC", 1259, 3, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 57, 26, 5},  //  255
+    {"RusturfToRustboroPC_1", 1262, 25, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 50, 47, 9},  //  256
+    {"RusturfToRustboroPC_2", 1287, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 56, 7, 8},  //  257
+    {"RustboroToPetalburgPC", 1288, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 56, 7, 4},  //  258
+    {"RustboroToPetalburgPC_1", 1289, 13, DPAD_DOWN, DPAD_NONE, DPAD_NONE, LegEnd::WARP_STEP, false, false, MapPreview::NONE, true, 51, 16, 39},  //  259
+    {"RustboroToPetalburgPC_2", 1302, 9, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 34, 14, 5},  //  260
+    {"RustboroToPetalburgPC_3", 1311, 14, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 38, 10, 39},  //  261
+    {"RustboroToPetalburgPC_4", 1325, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  262
+    {"AccuracyRoomDoor", 1326, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  263
+    {"AccuracyRoomDoor_1", 1327, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  264
+    {"AccuracyRoomDoor_2", 1329, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  265
+    {"Mary (Accuracy Room)", 1331, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  266
+    {"RecoveryRoomDoor", 1333, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 94},  //  267
+    {"George (Recovery Room)", 1335, 2, DPAD_UP, DPAD_NONE, DPAD_RIGHT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  268
+    {"OneHitKORoomDoor", 1337, 2, DPAD_RIGHT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 3, 68},  //  269
+    {"Berke (One-Hit KO Room)", 1339, 2, DPAD_UP, DPAD_NONE, DPAD_LEFT, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  270
+    {"GymToPetalburgPC", 1341, 2, DPAD_LEFT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 5, 29},  //  271
+    {"GymToPetalburgPC_1", 1343, 1, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 1, 67},  //  272
+    {"GymToPetalburgPC_2", 1344, 2, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 93},  //  273
+    {"GymToPetalburgPC_3", 1346, 3, DPAD_DOWN, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 31, 7, 106},  //  274
+    {"GymToPetalburgPC_4", 1349, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 15, 9},  //  275
+    {"GymToPetalburgPC_5", 1351, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  276
+    {"AccuracyRoomDoor", 1352, 1, DPAD_UP, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 32, 7, 4},  //  277
+    {"AccuracyRoomDoor_1", 1353, 2, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 20, 17},  //  278
+    {"AccuracyRoomDoor_2", 1355, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 111},  //  279
+    {"RecoveryRoomDoor", 1357, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 98},  //  280
+    {"OneHitKORoomDoor", 1359, 1, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 1, 72},  //  281
+    {"GymLeadersRoomDoor", 1360, 2, DPAD_UP, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 7, 33},  //  282
+    {"InFrontOfNorman", 1362, 2, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 31, 7, 7},  //  283
+    {"Norman", 1364, 1, DPAD_LEFT, DPAD_NONE, DPAD_UP, LegEnd::INTERACT, false, false, MapPreview::NONE, false, 31, 4, 5},  //  284
+    {"WallysHouseToPetalburgPC", 1365, 2, DPAD_RIGHT, DPAD_DOWN, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, false, 33, 2, 4},  //  285
+    {"WallysHouseToPetalburgPC_1", 1367, 4, DPAD_DOWN, DPAD_UP, DPAD_NONE, LegEnd::WARP_PUSH, false, false, MapPreview::NONE, true, 30, 7, 6},  //  286
+    {"WallysHouseToPetalburgPC_2", 1371, 1, DPAD_UP, DPAD_NONE, DPAD_NONE, LegEnd::STOP, false, false, MapPreview::NONE, false, 32, 7, 8},  //  287
 };
 
 inline constexpr int32_t LEG_LISTS[] = {
@@ -6376,7 +6370,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "BirchsBag", 11, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::PRESS, "Pick the starter", -1, 1, 0, -1, 0, 0, DPAD_NONE, "STARTER", 0, 0, 0},
     {StepType::BATTLE, "Wild ZIGZAGOON (BIRCH)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "BIRCH's lab: the starter is yours", -1, 6000, 90000, -1, 0, 0, DPAD_NONE, "NO,YES", 0, 0, 0},
+    {StepType::CUTSCENE, "BIRCH's lab: the starter is yours", -1, 6000, 90000, -1, 0, 2, DPAD_NONE, "NO,YES", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 0, 1, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "GrindRoute101_FirstToNurse", 12, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "GrindRoute101_FirstToNurse_1", 13, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -6469,7 +6463,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::CUTSCENE, "The DEVON GOODS and PEEKO", -1, 10000, 120000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BackToDevonEmployee", 75, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "BackToDevonEmployee_1", 76, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "DEVON CORP: the LETTER and the POKeNAV", -1, 30000, 240000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "DEVON CORP: the LETTER and the POKeNAV", -1, 30000, 240000, -1, 0, 2, DPAD_NONE, "", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 2, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfDevonCorp", 77, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfDevonCorp_1", 78, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -6555,7 +6549,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::BATTLE, "Team Aqua grunt 1 (OCEANIC MUSEUM)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "The other grunt", -1, 3000, 60000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::BATTLE, "Team Aqua grunt 2 (OCEANIC MUSEUM)", -1, 40000, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "ARCHIE, the DEVON GOODS for CAPT. STERN", -1, 12000, 120000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
+    {StepType::CUTSCENE, "ARCHIE, the DEVON GOODS for CAPT. STERN", -1, 12000, 120000, -1, 0, 2, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfTheMuseum", 129, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OutOfTheMuseum_1", 130, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::CUTSCENE, "SCOTT registers in the POKeNAV", -1, 8000, 90000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -6681,7 +6675,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::CUTSCENE, "WILTON registers in the POKeNAV", -1, 2000, 30000, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady", 193, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_1", 194, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "A rest at the old lady's", -1, 15000, 60000, -1, 0, 0, DPAD_NONE, "YES,NO", 0, 0, 0},
+    {StepType::CUTSCENE, "A rest at the old lady's", -1, 15000, 60000, -1, 0, 2, DPAD_NONE, "YES,NO", 0, 0, 0},
     {StepType::SAVE, "Save", -1, 1, 2, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "Madeline", 195, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "Madeline_1", 196, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -6714,7 +6708,7 @@ inline constexpr StoryStep STEPS[] = {
     {StepType::WALK, "OldLady", 215, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_1", 216, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "OldLady_2", 217, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
-    {StepType::CUTSCENE, "The old lady's rest stop", -1, 15000, 60000, -1, 0, 0, DPAD_NONE, "YES,NO", 0, 0, 0},
+    {StepType::CUTSCENE, "The old lady's rest stop", -1, 15000, 60000, -1, 0, 2, DPAD_NONE, "YES,NO", 0, 0, 0},
     {StepType::WALK, "CableCar", 218, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "CableCar_1", 219, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
     {StepType::WALK, "CableCar_2", 220, 0, 0, -1, 0, 0, DPAD_NONE, "", 0, 0, 0},
@@ -6872,7 +6866,7 @@ inline constexpr StorySegment SEGMENTS[] = {
     {"C1_02_DAD_AND_WALLY", "Dad in the Petalburg Gym, WALLY catches RALTS", 1, true, 60, 11},
     {"C1_03_TRAIN_WOODS", "Train on Route 102 for Petalburg Woods", 1, true, 71, 2},
     {"C1_04_PETALBURG_WOODS", "Petalburg Woods: the Team Aqua grunt", 1, true, 73, 11},
-    {"C1_05_TRAIN_ROXANNE", "Train on Route 116 for Roxanne", 1, true, 84, 2},
+    {"C1_05_TRAIN_ROXANNE", "Train for Roxanne", 1, true, 84, 2},
     {"C1_06_ROXANNE", "Defeat Roxanne (Stone Badge)", 1, true, 86, 15},
     {"C2_01_RUSTURF_TUNNEL", "Rusturf Tunnel: the DEVON GOODS and PEEKO", 2, true, 101, 18},
     {"C2_02_MATCH_CALL", "Out of DEVON CORP: MATCH CALL on the POKeNAV", 2, true, 119, 16},
@@ -6917,7 +6911,7 @@ inline const StoryScript& story_MUDKIP(){
 }
 
 //  A digest of all of the above.
-inline constexpr const char* DATA_ID = "314051ab6d";
+inline constexpr const char* DATA_ID = "2b645eff37";
 
 }
 }

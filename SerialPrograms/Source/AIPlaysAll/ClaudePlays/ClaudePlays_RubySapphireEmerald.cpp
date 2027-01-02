@@ -350,9 +350,8 @@ public:
         , m_console(console)
         , m_game(game)
         , m_script{}
-        , m_story{handle, tools.context, m_script, AutoStory::Starter::MUDKIP, 5, 0}
+        , m_story{handle, tools.context, game, m_script, AutoStory::Starter::MUDKIP, 5, 0}
     {
-        m_story.game = game;
         m_story.fight = [](const std::string&, bool){ throw BattleBegan(); };
         m_story.watch_battle = [](const std::string&){ throw BattleBegan(); };
     }
@@ -2247,8 +2246,7 @@ void walk_route(Player& player, const Roads& roads, const Route& route, StoryTil
     script.map_name_count = names.size();
 
     Story& own = player.story();
-    Story story{own.console, own.context, script, own.starter, 5, 0};
-    story.game = own.game;
+    Story story{own.console, own.context, own.game, script, own.starter, 5, 0};
     story.fight = own.fight;
     story.watch_battle = own.watch_battle;
     story.maps = &roads.maps();

@@ -2331,3 +2331,17 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Ruby and Sapphire: the Auto Story (January 2027)
+
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`, `PokemonRSE_AutoStory.h` (one program with the option *Game*)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h`, `PokemonRSE_AutoStoryMapsDataRS.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.cpp`, `PokemonRSE_AutoStoryPicture_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryBattle_Tests.*`, `PokemonRSE_AutoStoryMenus.*`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryWalk.*`, `PokemonRSE_AutoStoryScenes.*`, `PokemonRSE_AutoStoryFight.h`, `PokemonRSE_AutoStoryData.h`, `PokemonRSE_AutoStoryMapsData.h` (the last two generated)
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `PokemonRSE_Tests.cpp`, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShown.*`, `PokemonFRLG_AutoStoryMaps.h`, `PokemonFRLG_AutoStoryPlace.*`, `PokemonFRLG_AutoStoryScroll.*`
+- The generator, which makes the routes of the three games: A, M `SerialPrograms/Tools/FRLGStoryGen/`; M `.github/workflows/frlg-storygen.yml`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h`, `PokemonRSE_LevelTrainerMapsDataRS.h` (generated)
+- The options of a program without those that its page hides: M `Common/Cpp/Options/BatchOption.cpp`, `BatchOption.h`, `SerialPrograms/Source/PanelLists.cpp`
+- The load menu on a strongly compressed picture: M `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.cpp`, `PokemonRSE_DrawnScreens_Tests.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`, `AIPlaysAll_TwitchStream.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`, `commentary-fight.json`, `commentary-fight-talk.json`
+- Whoever reads a screen of Ruby, Sapphire or Emerald says which game it is: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.cpp`, `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_RubySapphireEmerald.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender.cpp`, `PokemonRSE_LevelTrainer.cpp`, `PokemonRSE_LightBallFarmer.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngSession.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt.cpp`, `PokemonRSE_RoamerReset.cpp`, `PokemonRSE_ShinyHunt-RockSmash.cpp`

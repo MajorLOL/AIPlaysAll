@@ -120,6 +120,9 @@ Json cutscene(int min_ms, int max_ms, const std::string& label, const CutOpt& o)
         //  A Pokemon is handed over in it ({"got": species} comes next).
         s["gift"] = true;
     }
+    if (o.heals){
+        s["heals"] = true;
+    }
     if (o.battles){
         //  The scene is a failure with fewer battles (a NO to its question).
         s["battles"] = o.battles;

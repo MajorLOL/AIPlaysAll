@@ -6,7 +6,7 @@
  *  What people see of the story while it is played (the overlay of the stream
  *  and the programs page, AIPlaysAll_StoryProgress.h): what a step does, and
  *  the badges. For every story in the types of PokemonFRLG_AutoStoryScript.h:
- *  FireRed's, LeafGreen's and Emerald's.
+ *  those of FireRed, LeafGreen, Emerald, Ruby and Sapphire.
  *
  */
 

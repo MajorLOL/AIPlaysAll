@@ -84,6 +84,8 @@ Json CHAPTER0(){
                 {"objects", placed("MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F",
                     placed("LOCALID_PLAYERS_HOUSE_1F_MOM", obj({{"x", 4}, {"y", 5}, {"movement_type", "MOVEMENT_TYPE_FACE_UP"}})))},
             }),
+            //  PlayersHouse_2F_EventScript_MomComesUpstairsMale: turned to her.
+            pos("MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F", 5, 2, "right"),
             save(false)
         )},
     }));
@@ -115,6 +117,8 @@ Json CHAPTER0(){
                 {"objects", placed("MAP_LITTLEROOT_TOWN_MAYS_HOUSE_1F",
                     placed("LOCALID_RIVALS_HOUSE_1F_MOM", obj({{"x", 3}, {"y", 8}, {"movement_type", "MOVEMENT_TYPE_FACE_LEFT"}})))},
             }),
+            //  Common_Movement_WalkInPlaceFasterRight: turned to her.
+            pos("MAP_LITTLEROOT_TOWN_MAYS_HOUSE_1F", 2, 8, "right"),
             //  The 2F's ON_TRANSITION: VAR_LITTLEROOT_RIVAL_STATE 2 for a boy
             //  (LittlerootTown_MaysHouse_2F_EventScript_SetReadyToMeetMay).
             //  Her POKe BALL (5,4) starts ..._EventScript_MeetMay.
@@ -155,15 +159,16 @@ Json CHAPTER0(){
             pos("MAP_LITTLEROOT_TOWN", 11, 1, "left"),
             //  Route101_OnFrame sets VAR_ROUTE101_STATE 1 on the way in;
             //  Route101_EventScript_StartBirchRescue at (10,19)/(11,19): the
-            //  player runs up 4.
+            //  player runs up 4, BIRCH and the ZIGZAGOON run in circles and end
+            //  at (4,13) and (5,13).
             setst({{"vars", obj({{"VAR_ROUTE101_STATE", 1}})}}),
             go("MAP_ROUTE101", tiles({{11, 19}, {10, 19}}), "ToBirchRescue", {.trigger = true}),
             cutscene(6000, 60000, "BIRCH is chased"),
             setst({
                 {"vars", obj({{"VAR_ROUTE101_STATE", 2}})},
                 {"objects", placed("MAP_ROUTE101", obj({
-                    {"LOCALID_ROUTE101_BIRCH", obj({{"x", 9}, {"y", 13}})},
-                    {"LOCALID_ROUTE101_ZIGZAGOON", obj({{"x", 10}, {"y", 13}})},
+                    {"LOCALID_ROUTE101_BIRCH", obj({{"x", 4}, {"y", 13}, {"movement_type", "MOVEMENT_TYPE_FACE_RIGHT"}})},
+                    {"LOCALID_ROUTE101_ZIGZAGOON", obj({{"x", 5}, {"y", 13}, {"movement_type", "MOVEMENT_TYPE_FACE_LEFT"}})},
                 }))},
             }),
             pos("MAP_ROUTE101", 11, 15, "left"),
@@ -175,7 +180,7 @@ Json CHAPTER0(){
             battle("Wild ZIGZAGOON (BIRCH)", 40000),
             //  ..._EventScript_GiveStarterEvent in the lab: nickname NO,
             //  "go and see MAY" YES.
-            cutscene(6000, 90000, "BIRCH's lab: the starter is yours", {.answer = "NO,YES"}),
+            cutscene(6000, 90000, "BIRCH's lab: the starter is yours", {.answer = "NO,YES", .heals = true}),
             setst({
                 {"flags", strings({"FLAG_SYS_POKEMON_GET", "FLAG_RESCUED_BIRCH", "FLAG_HIDE_ROUTE_101_BIRCH_ZIGZAGOON_BATTLE",
                                    "FLAG_HIDE_ROUTE_101_BIRCH_STARTERS_BAG", "FLAG_HIDE_ROUTE_101_ZIGZAGOON",
@@ -201,13 +206,15 @@ Json CHAPTER0(){
         {"steps", L(
             //  Route103_EventScript_Rival -> RivalMay: a battle, she leaves
             //  (Route103_EventScript_RivalEnd).
-            talk("MAP_ROUTE103", {.obj = "LOCALID_ROUTE103_RIVAL", .mode = "battle", .label = "MAY (Route 103)"}),
+            talk("MAP_ROUTE103", {.obj = "LOCALID_ROUTE103_RIVAL", .mode = "battle", .label = "MAY (Route 103)", .dirs = strings({"right"})}),
             cutscene(3000, 40000, "MAY goes back"),
             setst({
                 {"vars", obj({{"VAR_BIRCH_LAB_STATE", 4}, {"VAR_OLDALE_RIVAL_STATE", 1}})},
                 {"flags", strings({"FLAG_HIDE_ROUTE_103_RIVAL", "FLAG_DEFEATED_RIVAL_ROUTE103"})},
                 {"clear_flags", strings({"FLAG_HIDE_LITTLEROOT_TOWN_BIRCHS_LAB_RIVAL", "FLAG_HIDE_OLDALE_TOWN_RIVAL"})},
             }),
+            //  Route103_Movement_WatchRivalExitFacingEastOrWest: she goes down.
+            pos("MAP_ROUTE103", 9, 3, "down"),
             heal(PC_OF("OLDALE"), "Route103ToOldalePC"),
             save(false)
         )},
@@ -218,12 +225,14 @@ Json CHAPTER0(){
         {"steps", L(
             //  OldaleTown_EventScript_RivalTrigger1..3 (8..10,19), Oldale
             //  rival state 1: MAY waits at (11,19) by the way south.
-            go("MAP_OLDALE_TOWN", tiles({{8, 19}, {9, 19}, {10, 19}}), "ToOldaleMay", {.trigger = true}),
+            go("MAP_OLDALE_TOWN", tiles({{8, 19}}), "ToOldaleMay", {.trigger = true}),
             cutscene(2000, 30000, "MAY: let's go back"),
             setst({
                 {"vars", obj({{"VAR_OLDALE_RIVAL_STATE", 2}})},
                 {"flags", strings({"FLAG_HIDE_OLDALE_TOWN_RIVAL"})},
             }),
+            //  OldaleTown_Movement_WatchRivalExit: she goes down.
+            pos("MAP_OLDALE_TOWN", 8, 19, "down"),
             //  Into the lab: ..._EventScript_GivePokedexEvent (lab state 4),
             //  the player walks up 7, the POKeDEX, MAY's POKe BALLS.
             go("MAP_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB", tiles({{6, 12}, {7, 12}}), "ToLabForPokedex"),
@@ -233,16 +242,19 @@ Json CHAPTER0(){
                               {"VAR_LITTLEROOT_TOWN_STATE", 3}})},
                 {"flags", strings({"FLAG_SYS_POKEDEX_GET", "FLAG_ADVENTURE_STARTED"})},
             }),
-            //  ..._Movement_PlayerEnterLabForPokedex: 7 up from the door (6,12).
-            pos("MAP_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB", 6, 5, "up"),
+            //  ..._Movement_PlayerEnterLabForPokedex: 7 up from the door
+            //  (6,12); then turned to MAY, who steps up on the right.
+            pos("MAP_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB", 6, 5, "right"),
             //  The way north crosses (10,2)/(11,2):
             //  LittlerootTown_EventScript_GiveRunningShoesTrigger0/1.
-            go("MAP_LITTLEROOT_TOWN", tiles({{10, 2}, {11, 2}}), "ToRunningShoes", {.trigger = true}),
+            go("MAP_LITTLEROOT_TOWN", tiles({{10, 2}}), "ToRunningShoes", {.trigger = true}),
             cutscene(6000, 60000, "Mom: the Running Shoes"),
             setst({
                 {"vars", obj({{"VAR_LITTLEROOT_TOWN_STATE", 4}})},
                 {"flags", strings({"FLAG_SYS_B_DASH", "FLAG_RECEIVED_RUNNING_SHOES", "FLAG_HIDE_LITTLEROOT_TOWN_MOM_OUTSIDE"})},
             }),
+            //  LittlerootTown_EventScript_MomApproachPlayer0: turned to her.
+            pos("MAP_LITTLEROOT_TOWN", 10, 2, "down"),
             heal(PC_OF("OLDALE"), "LittlerootToOldalePC"),
             save(true)
         )},
@@ -321,10 +333,11 @@ Json CHAPTER1(){
     }));
     segs.push_back(obj({
         {"id", "C1_05_TRAIN_ROXANNE"}, {"chapter", 1},
-        {"title", "Train on Route 116 for Roxanne"},
+        {"title", "Train for Roxanne"},
         {"steps", L(
             //  With BULLET SEED TREECKO beats the GEODUDEs of the gym's three
-            //  trainers at once: four levels, some 18 minutes in the grass.
+            //  trainers at once: four levels, some 18 minutes in the grass. The
+            //  others train on Route 116.
             only(strings({"TREECKO"}), L(
                 talk("MAP_RUSTBORO_CITY_GYM", {.obj = "1", .mode = "battle", .label = "Josh"}),
                 talk("MAP_RUSTBORO_CITY_GYM", {.obj = "2", .mode = "battle", .label = "Tommy"}),

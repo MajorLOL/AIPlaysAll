@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <filesystem>
@@ -571,20 +572,45 @@ std::string emerald_header_text(const std::vector<VariantStory>& results, const 
     return text;
 }
 
+namespace{
+//  "TREECKO,TORCHIC"
+std::vector<std::string> split_variants(const std::string& variants){
+    std::vector<std::string> out;
+    size_t p = 0;
+    while (p <= variants.size()){
+        const size_t e = std::min(variants.find(',', p), variants.size());
+        out.push_back(variants.substr(p, e - p));
+        p = e + 1;
+    }
+    return out;
+}
+void print_built(const std::string& variant, const Builder& b){
+    size_t steps = 0;
+    for (const Json& s : b.segments){
+        steps += s.get("steps")->size();
+    }
+    long long walk = 0, checked = 0;
+    for (const Leg& l : b.legs){
+        for (const StoryRunData& r : l.runs){
+            walk += r.count * (r.kind == RunKind::JUMP ? 2 : 1);
+        }
+        checked += l.encounter_steps + l.trainer_steps;
+    }
+    std::printf("%-8s %3zu segments, %4zu steps, %4zu legs, %5lld tiles walked, %4lld checked steps\n",
+        variant.c_str(), b.segments.size(), steps, b.legs.size(), walk, checked);
+    for (const std::string& w : b.warnings){
+        std::printf("  WARNING: %s\n", w.c_str());
+    }
+}
+}
+
 int generate_emerald(const std::string& decomp_root, const std::string& out_dir, const std::string& variants){
     Decomp d(decomp_root, Game::EMERALD);
     GameData gd(d);
     const Json& spec = Spec::Emerald::story_spec();
     std::vector<VariantStory> results;
     bool failed = false;
-    size_t p = 0;
-    while (p <= variants.size()){
-        size_t e = variants.find(',', p);
-        if (e == std::string::npos){
-            e = variants.size();
-        }
-        std::string variant = variants.substr(p, e - p);
-        p = e + 1;
+    for (const std::string& variant : split_variants(variants)){
         Builder b(d, gd, variant);
         try{
             b.build(spec);
@@ -593,22 +619,7 @@ int generate_emerald(const std::string& decomp_root, const std::string& out_dir,
             failed = true;
             continue;
         }
-        size_t steps = 0;
-        for (const Json& s : b.segments){
-            steps += s.get("steps")->size();
-        }
-        long long walk = 0, checked = 0;
-        for (const Leg& l : b.legs){
-            for (const StoryRunData& r : l.runs){
-                walk += r.count * (r.kind == RunKind::JUMP ? 2 : 1);
-            }
-            checked += l.encounter_steps + l.trainer_steps;
-        }
-        std::printf("%-8s %3zu segments, %4zu steps, %4zu legs, %5lld tiles walked, %4lld checked steps\n",
-            variant.c_str(), b.segments.size(), steps, b.legs.size(), walk, checked);
-        for (const std::string& w : b.warnings){
-            std::printf("  WARNING: %s\n", w.c_str());
-        }
+        print_built(variant, b);
         results.push_back(VariantStory{variant, std::move(b.legs), std::move(b.segments)});
     }
     if (failed){
@@ -629,11 +640,68 @@ int generate_emerald(const std::string& decomp_root, const std::string& out_dir,
 }
 
 
-//  emerald_header_text(), for the walks of the Level Trainer.
+//  emerald_header_text(), for the story of Ruby and Sapphire.
 std::string ruby_header_text(const std::vector<VariantStory>& results, const Decomp& decomp){
     std::string text = emerald_header_text(results, decomp);
-    text = replace_all(text, "Pokemon RSE Autostory Data (Emerald)", "Pokemon RSE Level Trainer Data (Ruby and Sapphire)");
+    text = replace_all(text, "Pokemon RSE Autostory Data (Emerald)", "Pokemon RSE Autostory Data (Ruby and Sapphire)");
     text = replace_all(text, "generate --game emerald", "generate --game ruby");
+    text = replace_all(text, "pret/pokeemerald map data and the story in Source/Spec_Emerald.cpp",
+                       "pret/pokeruby map data and the story in Source/Spec_RubyStory.cpp");
+    text = replace_all(text, "PokemonRSE_AutoStoryData_H", "PokemonRSE_AutoStoryDataRS_H");
+    text = replace_all(text, "namespace AutoStoryData{", "namespace AutoStoryDataRS{");
+    return text;
+}
+
+int generate_ruby(const std::string& decomp_root, const std::string& out_dir, const std::string& variants){
+    //  Each game with its own scripts and wild Pokemon.
+    const Decomp d(decomp_root, Game::RUBY);
+    const Decomp d_sapphire(decomp_root, Game::RUBY, true);
+    const GameData gd(d);
+    const GameData gd_sapphire(d_sapphire);
+    std::vector<VariantStory> results;
+    bool failed = false;
+    for (const std::string& variant : split_variants(variants)){
+        const size_t p = variant.find('_');
+        const std::string game = variant.substr(0, p);
+        if (p == std::string::npos || (game != "RUBY" && game != "SAPPHIRE")){
+            std::fprintf(stderr, "ERROR: %s: RUBY_TREECKO, SAPPHIRE_MUDKIP, ...\n", variant.c_str());
+            return 1;
+        }
+        const bool sapphire = game == "SAPPHIRE";
+        Builder b(sapphire ? d_sapphire : d, sapphire ? gd_sapphire : gd, variant.substr(p + 1));
+        try{
+            b.build(Spec::Ruby::story_spec(sapphire ? Spec::Ruby::Version::SAPPHIRE : Spec::Ruby::Version::RUBY));
+        }catch (const StoryError& ex){
+            std::fprintf(stderr, "ERROR: %s: %s\n", variant.c_str(), ex.what());
+            failed = true;
+            continue;
+        }
+        print_built(variant, b);
+        results.push_back(VariantStory{variant, std::move(b.legs), std::move(b.segments)});
+    }
+    if (failed || results.empty()){
+        return 1;
+    }
+    std::filesystem::create_directories(out_dir);
+    write_file(join_path(out_dir, "story.json"), story_json_text(results));
+    write_file(join_path(out_dir, "PokemonRSE_AutoStoryDataRS.h"), ruby_header_text(results, d));
+    //  STORY.md: the FRLG writer, on the first story.
+    std::string md = story_markdown(results, results[0].variant);
+    if (!md.empty()){
+        md = replace_all(md, "# FRLG Autostory: all segments", "# Ruby and Sapphire Autostory: all segments (" + results[0].variant + ")");
+        md = replace_all(md, "pret/pokefirered", "pret/pokeruby");
+        md = replace_all(md, "`Source/Spec*.cpp`", "`Source/Spec_RubyStory.cpp`");
+        write_file(join_path(out_dir, "STORY.md"), md);
+    }
+    return 0;
+}
+
+
+//  emerald_header_text(), for the walks of the Level Trainer.
+std::string ruby_places_header_text(const std::vector<VariantStory>& results, const Decomp& decomp){
+    std::string text = emerald_header_text(results, decomp);
+    text = replace_all(text, "Pokemon RSE Autostory Data (Emerald)", "Pokemon RSE Level Trainer Data (Ruby and Sapphire)");
+    text = replace_all(text, "generate --game emerald", "generate --game ruby --places");
     text = replace_all(text, "pret/pokeemerald map data and the story in Source/Spec_Emerald.cpp",
                        "pret/pokeruby map data and the places in Source/Spec_Ruby.cpp");
     text = replace_all(text, "PokemonRSE_AutoStoryData_H", "PokemonRSE_LevelTrainerDataRS_H");
@@ -641,7 +709,7 @@ std::string ruby_header_text(const std::vector<VariantStory>& results, const Dec
     return text;
 }
 
-int generate_ruby(const std::string& decomp_root, const std::string& out_dir){
+int generate_ruby_places(const std::string& decomp_root, const std::string& out_dir){
     Decomp d(decomp_root, Game::RUBY);
     GameData gd(d);
     Builder b(d, gd, "RS");
@@ -658,7 +726,7 @@ int generate_ruby(const std::string& decomp_root, const std::string& out_dir){
     const std::vector<VariantStory> results{VariantStory{"RS", std::move(b.legs), std::move(b.segments)}};
     std::filesystem::create_directories(out_dir);
     write_file(join_path(out_dir, "story.json"), story_json_text(results));
-    write_file(join_path(out_dir, "PokemonRSE_LevelTrainerDataRS.h"), ruby_header_text(results, d));
+    write_file(join_path(out_dir, "PokemonRSE_LevelTrainerDataRS.h"), ruby_places_header_text(results, d));
     return 0;
 }
 

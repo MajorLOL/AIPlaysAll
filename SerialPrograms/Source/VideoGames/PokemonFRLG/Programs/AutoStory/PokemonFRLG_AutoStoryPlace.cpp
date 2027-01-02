@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include "PokemonFRLG_AutoStoryMapsData.h"
 #include "PokemonFRLG_AutoStoryPlace.h"
@@ -39,6 +40,10 @@ constexpr int MIN_CELLS = 120;
 //  A place that is right fits 0.83 to 0.98 on pictures of a capture card;
 //  a picture that is not the map (a battle) at most 0.67.
 constexpr double MIN_FIT = 0.80;
+//  (In fog the cells that fit worst are left out: 0.94 to 1.00 where the player
+//  stands in Rusturf Tunnel, in pictures drawn from the game's files with up to
+//  four people on them.)
+constexpr double MIN_FIT_IN_FOG = 0.85;
 //  And every other place must be this much worse: ground that repeats fits
 //  as well a few tiles further.
 constexpr double MIN_GAP = 0.02;
@@ -102,6 +107,11 @@ struct Window{
         }
     }
 
+    //  Which of the shades the tile (x, y) has, -1 outside of the maps.
+    int32_t tile(int x, int y) const{
+        return tiles[(size_t)((y - top) * width + x - left)];
+    }
+
     //  The brightness of a cell of the screen with the player on (x, y).
     int cell(int x, int y, int cell_x, int cell_y) const{
         //  (The first row of cells is the lower half of the first tiles.)
@@ -120,33 +130,83 @@ bool player_cell(int x, int y){
 //  How well the screen fits the map with the player on (x, y): the
 //  correlation of the two, which does not mind a capture card that is
 //  brighter or has more contrast. -1: too little to compare.
-double fit(const double (&seen)[CELLS_X * CELLS_Y], const Window& window, int x, int y){
-    double n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
-    for (int cy = 0; cy < CELLS_Y; cy++){
+//  In fog, cells that have the same part of the fog over them are compared with
+//  each other: each of these groups has a mean of its own. The fog leaves half
+//  of the differences of the map and is not over people, so a single person
+//  would spoil the fit: there the sixteenth of the cells that fits worst is
+//  left out, as many as four people cover.
+double fit(const double (&seen)[CELLS_X * CELLS_Y], const Window& window, int x, int y, bool fog, int rows){
+    constexpr int FOG_CELLS = AutoStoryScroll::FOG_PIXELS / CELL_PIXELS;
+    struct Cell{
+        double a;
+        double b;
+        int group;
+        double off = 0;
+    };
+    Cell cells[CELLS_X * CELLS_Y];
+    size_t all = 0;
+    for (int cy = 0; cy < rows; cy++){
         for (int cx = 0; cx < CELLS_X; cx++){
             const int shade = player_cell(cx, cy) ? -1 : window.cell(x, y, cx, cy);
-            if (shade < 0){
-                continue;
+            if (shade >= 0){
+                cells[all++] = {
+                    seen[cy * CELLS_X + cx], (double)shade,
+                    fog ? (cy % FOG_CELLS) * FOG_CELLS + cx % FOG_CELLS : 0
+                };
             }
-            const double s = seen[cy * CELLS_X + cx];
-            n += 1;
-            a += s;
-            b += shade;
-            aa += s * s;
-            bb += (double)shade * shade;
-            ab += s * shade;
         }
     }
-    if (n < MIN_CELLS){
+    if (all < MIN_CELLS){
         return -1;
     }
-    const double va = aa - a * a / n;
-    const double vb = bb - b * b / n;
-    //  (Hardly any difference in brightness: nothing to go by.)
-    if (va < 4 * n || vb < 4 * n){
-        return -1;
+
+    size_t used = all;
+    for (int rounds = fog ? 3 : 0; ; rounds--){
+        struct Group{
+            double n = 0;
+            double a = 0;
+            double b = 0;
+        };
+        Group groups[FOG_CELLS * FOG_CELLS];
+        double aa = 0, bb = 0, ab = 0;
+        for (size_t i = 0; i < used; i++){
+            const Cell& cell = cells[i];
+            Group& group = groups[cell.group];
+            group.n += 1;
+            group.a += cell.a;
+            group.b += cell.b;
+            aa += cell.a * cell.a;
+            bb += cell.b * cell.b;
+            ab += cell.a * cell.b;
+        }
+        for (const Group& group : groups){
+            if (group.n > 0){
+                aa -= group.a * group.a / group.n;
+                bb -= group.b * group.b / group.n;
+                ab -= group.a * group.b / group.n;
+            }
+        }
+        //  (Hardly any difference in brightness: nothing to go by.)
+        if (aa < (fog ? 1. : 4.) * (double)used || bb < 4. * (double)used){
+            return -1;
+        }
+        if (rounds == 0){
+            return ab / sqrt(aa * bb);
+        }
+        //  How far each cell is off the line through the ones of this round.
+        for (size_t i = 0; i < all; i++){
+            Cell& cell = cells[i];
+            const Group& group = groups[cell.group];
+            cell.off = group.n > 0
+                ? std::abs(cell.a - group.a / group.n - ab / bb * (cell.b - group.b / group.n))
+                : 1000;
+        }
+        used = all - all / 16;
+        std::nth_element(
+            cells, cells + used, cells + all,
+            [](const Cell& left, const Cell& right){ return left.off < right.off; }
+        );
     }
-    return (ab - a * b / n) / sqrt(va * vb);
 }
 
 }
@@ -186,7 +246,7 @@ struct Tiles{
 Place find_place_in(
     const MapSet& maps,
     const AutoStoryScroll::Screen& screen,
-    const std::string& map, int x, int y, const Tiles& tiles
+    const std::string& map, int x, int y, const Tiles& tiles, int rows = CELLS_Y
 ){
     Place place;
     const int index = find_map(maps, map);
@@ -213,7 +273,13 @@ Place find_place_in(
     );
     for (int dy = tiles.top; dy <= tiles.bottom; dy++){
         for (int dx = tiles.left; dx <= tiles.right; dx++){
-            const double value = fit(seen, window, x + dx, y + dy);
+            //  Nobody stands outside of the maps: that part is not compared, so a
+            //  place beyond the edge can fit better than the right one (the
+            //  Lavaridge Gym of Ruby and Sapphire, three tiles beside it).
+            if (window.tile(x + dx, y + dy) < 0){
+                continue;
+            }
+            const double value = fit(seen, window, x + dx, y + dy, maps.maps[index].fog, rows);
             if (value > place.best){
                 place.next = place.best;
                 place.best = value;
@@ -225,7 +291,8 @@ Place find_place_in(
         }
     }
     place.known = place.best > -1;
-    place.clear = place.best >= MIN_FIT && place.best - place.next >= MIN_GAP &&
+    place.clear = place.best >= (maps.maps[index].fog ? MIN_FIT_IN_FOG : MIN_FIT) &&
+        place.best - place.next >= MIN_GAP &&
         1 - place.next >= MIN_GAP_RATIO * (1 - place.best);
     return place;
 }
@@ -236,9 +303,9 @@ Place find_place_in(
 Place find_place(
     const MapSet& maps,
     const AutoStoryScroll::Screen& screen,
-    const std::string& map, int x, int y, int reach
+    const std::string& map, int x, int y, int reach, int rows
 ){
-    return find_place_in(maps, screen, map, x, y, Tiles{-reach, -reach, reach, reach});
+    return find_place_in(maps, screen, map, x, y, Tiles{-reach, -reach, reach, reach}, std::min(rows, CELLS_Y));
 }
 
 Place find_place_on_run(

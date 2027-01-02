@@ -3,7 +3,7 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  What the parts of the Emerald AutoStory share: the story that is played,
+ *  What the parts of the RSE AutoStory share: the story that is played,
  *  where the player stands, what is known of the starter, and small tools to
  *  press buttons and look at the game's picture.
  *
@@ -13,6 +13,7 @@
 #define PokemonAutomation_PokemonRSE_AutoStoryRuntime_H
 
 #include <functional>
+#include <set>
 #include <string>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Time.h"
@@ -53,6 +54,8 @@ struct StoryTile{
 struct Story{
     ConsoleHandle& console;
     ProControllerContext& context;
+    //  Whose screens are read.
+    StoryGame game;
     const PokemonFRLG::StoryScript& script;
     AutoStory::Starter starter;
     int level;
@@ -64,9 +67,8 @@ struct Story{
     //  A battle of someone else in a scene (WALLY catches RALTS).
     std::function<void(const std::string& where)> watch_battle;
 
-    //  Whose screens are read, and the brightness of that game's maps
-    //  (nullptr: PokemonRSE_AutoStoryMapsData.h, Emerald's).
-    StoryGame game = StoryGame::EMERALD;
+    //  The brightness of that game's maps (nullptr: PokemonRSE_AutoStoryMapsData.h,
+    //  Emerald's).
     const PokemonFRLG::AutoStoryMaps::MapSet* maps = nullptr;
 
     DpadPosition facing = DPAD_NONE;
@@ -91,6 +93,9 @@ struct Story{
     bool needs_nurse = false;
     //  The last battle was lost: the save before it is played again.
     bool battle_lost = false;
+    //  The walks that were given up because the player was seen to be on another
+    //  map at their start. Once for each: the next time it goes on as counted.
+    std::set<std::string> began_elsewhere;
 
 
     void log(const std::string& text, Color color = Color()) const;
@@ -127,6 +132,11 @@ int dpad_y(DpadPosition d);     //  1: down
 //  "text" has "word". (Battle and dialog texts are read in lower case.)
 bool has(const std::string& text, const char* word);
 std::string lower_case(const std::string& text);
+//  Letters only: OCR adds and drops spaces and marks.
+std::string only_letters(const std::string& text);
+//  "text" has "name", with a wrong letter or two in a long one (the text is
+//  small: "ROCK SMASH" may read as "rock smasii").
+bool reads_as(const std::string& text, const std::string& name);
 
 //  A box of the GBA picture (240 x 160 pixels) as a part of the game box.
 ImageFloatBox gba_box(double x, double y, double width, double height);
@@ -148,20 +158,20 @@ std::string read_dark_text(const ImageViewRGB32& frame, const ImageFloatBox& box
 double dark_part(const ImageViewRGB32& frame, const ImageFloatBox& box);
 
 //  A battle: its teal text box, or FIGHT / BAG / POKeMON / RUN.
-bool battle_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
+bool battle_shown(const ImageViewRGB32& frame, StoryGame game);
 //  A text box of the overworld: someone's words, a sign, or a call on the
 //  PokeNav (its window has a green edge). Its lines are green in Emerald, blue
 //  in Ruby and Sapphire, where nobody calls.
-bool words_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
+bool words_shown(const ImageViewRGB32& frame, StoryGame game);
 //  Such a text box with YES / NO beside it.
-bool question_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
+bool question_shown(const ImageViewRGB32& frame, StoryGame game);
 //  Wait until the words are complete, before a B that reads on where a
 //  question to answer YES can follow: YES / NO opens a few frames after the
 //  last letter, and a B that comes just then answers NO. True: they wait for
 //  a button. False: it is a question, or the text box is gone.
 bool words_wait(Story& story);
 //  The start menu is open.
-bool start_menu_shown(const ImageViewRGB32& frame, StoryGame game = StoryGame::EMERALD);
+bool start_menu_shown(const ImageViewRGB32& frame, StoryGame game);
 //  START opens the menu (it is closed again): the player can walk, no script
 //  is running. In a scene START does nothing. (A menu that is open already is
 //  one of a script: the POKeNAV's tutorial draws the same one.)
@@ -169,8 +179,30 @@ bool player_is_free(Story& story);
 //  Answer that question, and see that it is gone.
 void answer_question(Story& story, bool yes);
 
+//  Sees in the pictures of the video, one after the other, that the map stands
+//  still. People walk around by themselves, which changes too little of a
+//  picture to count, and the fog of a cave drifts (AutoStoryScroll::stands_still()).
+//  The sea, a shore, waterfalls and flowers change a lot at once, but only in
+//  the first 5 of every 16 frames (src/tileset_anim.c, TilesetAnim_General()),
+//  and the picture stands still in the other 11. While the map scrolls, or in a
+//  fade, no two pictures are the same.
+class StillPicture{
+public:
+    //  The next picture. True: it has been still for 100 ms.
+    bool add(AutoStoryScroll::Screen screen, WallClock time);
+    //  The last one.
+    const AutoStoryScroll::Screen& screen() const{ return m_screen; }
+
+private:
+    AutoStoryScroll::Screen m_screen;
+    bool m_first = true;
+    WallClock m_since = WallClock::min();
+};
+
 //  Wait until the picture stands still for a moment, "longest" at most, and
-//  give it. False: it did not (the last picture is given all the same).
+//  give it. False: it did not (the last picture is given all the same). Beside
+//  the sea this takes up to STILL_AT_SEA.
+constexpr Milliseconds STILL_AT_SEA = std::chrono::milliseconds(400);
 bool still_picture(Story& story, AutoStoryScroll::Screen& screen, Milliseconds longest);
 
 

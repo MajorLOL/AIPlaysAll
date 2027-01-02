@@ -121,6 +121,7 @@ public:
     int width = 0;
     int height = 0;
     std::vector<Connection> connections;
+    std::string weather;
     Json objects;           //  object_events, as in map.json
     std::vector<Warp> warps;
     Json coord_events;
@@ -139,6 +140,7 @@ public:
     int terrain(int x, int y) const;
     //  The index of the first warp on (x, y), or -1.
     int warp_at(int x, int y) const;
+    const Decomp& decomp() const{ return *m_decomp; }
 
 private:
     friend class Decomp;
@@ -150,7 +152,8 @@ private:
 
 class Decomp{
 public:
-    explicit Decomp(const std::string& root, Game game = Game::FRLG);
+    //  "sapphire": of pret/pokeruby, Sapphire instead of Ruby.
+    explicit Decomp(const std::string& root, Game game = Game::FRLG, bool sapphire = false);
 
     const std::string& root() const{ return m_root; }
     Game game() const{ return m_game; }
@@ -158,6 +161,9 @@ public:
     bool emerald() const{ return m_game == Game::EMERALD || m_game == Game::RUBY; }
     //  pret/pokeruby: Ruby and Sapphire.
     bool ruby() const{ return m_game == Game::RUBY; }
+    //  Its version: Sapphire. The scripts (.ifdef SAPPHIRE) and the wild Pokemon
+    //  are those of this game.
+    bool sapphire() const{ return m_sapphire; }
     //  Emerald: the tile flags of a behavior (rse_data.Decomp).
     bool surfable(int behavior) const;
     int encounter_type(int behavior) const;
@@ -185,6 +191,7 @@ private:
 
     std::string m_root;
     Game m_game;
+    bool m_sapphire;
     Behaviors m_behaviors;
     std::map<int, int> m_tile_flags;     //  Emerald: behavior -> 1 encounters | 2 surfable
     std::map<std::string, std::unique_ptr<Layout>> m_layouts;
@@ -199,6 +206,15 @@ private:
 std::string join_path(const std::string& a, const std::string& b);
 bool file_exists(const std::string& path);
 std::vector<std::string> list_dir(const std::string& path);     //  sorted names
+
+//  The text of an event script file (data/maps/*/scripts.inc, data/scripts/*.inc).
+//  pret/pokeruby writes the address of each label behind an @: those comments
+//  are left out, and of ".ifdef SAPPHIRE" and ".ifndef SAPPHIRE" only the lines
+//  of that game are there (the decomp's own version when it is not said).
+std::string script_text(const Decomp& decomp, const std::string& path);
+std::string script_text(const Decomp& decomp, const std::string& path, bool sapphire);
+//  The same for a text that was read already: pret/pokeruby's assembly files.
+std::string ruby_script_text(const std::string& text, bool sapphire);
 
 //  pret/pokeruby keeps its tilesets in assembly (data/tilesets/*.inc): the
 //  folder of each gTileset_X, from its line in headers.inc that starts with

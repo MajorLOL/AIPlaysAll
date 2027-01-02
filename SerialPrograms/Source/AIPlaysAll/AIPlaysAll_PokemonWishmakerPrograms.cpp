@@ -639,7 +639,7 @@ public:
             if (!frame){
                 throw UserSetupError(m_env.logger(), "There is no picture of the console: check the capture card.");
             }
-            if (!PokemonRSE::start_menu_shown(*frame.frame)){
+            if (!PokemonRSE::start_menu_shown(*frame.frame, PokemonRSE::StoryGame::RUBY_SAPPHIRE)){
                 press(tries == 0 ? BUTTON_PLUS : m_b, 1000ms);
                 if (tries > 0){
                     press(m_b, 1000ms);
@@ -647,7 +647,7 @@ public:
                 }
                 frame = look();
             }
-            for (int c = 0; c < 9 && frame && PokemonRSE::start_menu_shown(*frame.frame); c++){
+            for (int c = 0; c < 9 && frame && PokemonRSE::start_menu_shown(*frame.frame, PokemonRSE::StoryGame::RUBY_SAPPHIRE); c++){
                 if (on_save(*frame.frame)){
                     return;
                 }

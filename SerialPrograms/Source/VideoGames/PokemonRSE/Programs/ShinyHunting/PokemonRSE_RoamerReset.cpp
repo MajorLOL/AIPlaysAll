@@ -229,7 +229,10 @@ public:
         , m_setup(setup)
         , m_pictures(pictures)
         , m_others(others)
-        , m_story{env.console, context, RoamerRoute::script(), AutoStory::Starter::TREECKO, 50, 0}
+        , m_story{
+            env.console, context, setup.emerald ? StoryGame::EMERALD : StoryGame::RUBY_SAPPHIRE,
+            RoamerRoute::script(), AutoStory::Starter::TREECKO, 50, 0
+        }
     {
         m_story.game = setup.emerald ? StoryGame::EMERALD : StoryGame::RUBY_SAPPHIRE;
         m_story.fight = [this](const std::string&, bool){
@@ -373,7 +376,7 @@ void RoamerTry::watch_tv_emerald(){
                 continue;
             }
         }
-        if (words_shown(*frame.frame)){
+        if (words_shown(*frame.frame, StoryGame::EMERALD)){
             //  (B does nothing at the question.)
             m_story.press(BUTTON_B, 100ms, 250ms);
             last_words = current_time();
