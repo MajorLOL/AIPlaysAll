@@ -17,7 +17,8 @@ namespace PokemonRSE{
 
 
 //  Of the GBA picture (240 x 160): the part above the message, where the menu
-//  has its boxes, and the right end of the message, past its longest line.
+//  has its boxes, and the right end of the message, past the longest line in
+//  English. A line in another language can reach into it.
 BatteryDryDetector::BatteryDryDetector(Color color)
     : m_empty_box(20 / 240., 6 / 160., 200 / 240., 98 / 160.)
     , m_message_box(207 / 240., 122 / 160., 7 / 240., 28 / 160.)
@@ -29,7 +30,8 @@ void BatteryDryDetector::make_overlays(VideoOverlaySet& items) const{
 }
 bool BatteryDryDetector::detect(const ImageViewRGB32& screen){
     const BoxOption& GAME_BOX = GameSettings::instance().GAME_BOX;
-    if (!is_white(extract_box_reference(screen, GAME_BOX.inner_to_outer(m_message_box)))){
+    //  White, with or without letters on it.
+    if (!is_white(extract_box_reference(screen, GAME_BOX.inner_to_outer(m_message_box)), 500, 250)){
         return false;
     }
     //  The blue of the menu's background (LoadMenuDetector): bright in Emerald

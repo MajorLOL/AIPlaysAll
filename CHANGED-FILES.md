@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 2 January 2027: 5795 added, 1142 changed and 65 removed, 7002 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 2 January 2027: 5796 added, 1144 changed and 65 removed, 7005 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -41,10 +41,10 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/ControllerInput` | 2 | 6 | 0 |
 | `SerialPrograms/Source/Controllers` | 24 | 29 | 0 |
 | `SerialPrograms/Source/GameConsole` | 0 | 22 | 0 |
-| `SerialPrograms/Source/Integrations` | 4 | 11 | 0 |
+| `SerialPrograms/Source/Integrations` | 4 | 12 | 0 |
 | `SerialPrograms/Source/Kernels` | 20 | 64 | 0 |
 | `SerialPrograms/Source/ML` | 15 | 14 | 4 |
-| `SerialPrograms/Source/NintendoSwitch` | 56 | 39 | 2 |
+| `SerialPrograms/Source/NintendoSwitch` | 57 | 40 | 2 |
 | `SerialPrograms/Source/Pokemon` | 195 | 16 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 619 | 40 | 20 |
 | `SerialPrograms/Source/PythonBindings` | 0 | 2 | 0 |
@@ -1228,6 +1228,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
 
+## The Joy-Cons of the Switch 2 (1 January 2027)
+
+- Pokémon Automation's #2316, #2320, #2328, #2329 and #2332: A `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_Joycon.h`, M `NintendoSwitch_PABotBase2_Joycon.h` there, `SerialPrograms/Source/NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.h`, `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Descriptor.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp`
+
 ## A virtual controller on this computer, instead of a board (23 December 2026)
 
 - M `Common/Cpp/Sockets/ClientSocket_POSIX.cpp`, `ClientSocket_WinSocket.cpp` (small packets go out at once)
@@ -1315,6 +1320,13 @@ Not counted in the table above.
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026; `get_status` with the story, the badges, the resets and what failed, 28 December 2026)
+
+## An AI agent starts and stops the program (1 January 2027)
+
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
+- M `SerialPrograms/Source/Integrations/ProgramTracker.cpp`, `ProgramTracker.h` (#2235 and #2263 on this fork's tracker; no buttons from outside while AI Plays runs)
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the window for `AIPlaysAll_PaMcpServer`)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the text of `MCP_SERVER`)
 
 ## An own JPEG encoder (23 December 2026)
 

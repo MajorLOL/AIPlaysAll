@@ -277,10 +277,10 @@ GlobalSettings::GlobalSettings()
     )
     , MCP_SERVER(
         "<b>MCP server for AI agents (experimental):</b><br>"
-        "Lets an AI agent on this computer, like Claude Code or Codex, see the consoles of the open page and press "
-        "their buttons while no program runs (Pokemon Automation's MCP server). Only this computer can reach it, "
-        "without a password: any program on this computer can then press buttons. Off, it takes no processor or memory. "
-        "The address is in the log when it starts.",
+        "Lets an AI agent on this computer, like Claude Code or Codex, see the consoles of the open page, start and "
+        "stop its program, and press the buttons while no program runs or while the program allows it (Pokemon "
+        "Automation's MCP server). Only this computer can reach it, without a password: any program on this computer "
+        "can then do all of that. Off, it takes no processor or memory. The address is in the log when it starts.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )

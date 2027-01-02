@@ -11,6 +11,8 @@
 #ifndef PokemonAutomation_ProgramTracker_H
 #define PokemonAutomation_ProgramTracker_H
 
+#include <cstdint>
+#include <limits>
 #include <vector>
 #include <map>
 #include <memory>
@@ -28,6 +30,7 @@ namespace PokemonAutomation{
 class ImageRGB32;
 class VideoFeed;
 class AudioFeed;
+class PanelDescriptor;
 
 
 //  The state of an open panel and of its program.
@@ -43,6 +46,9 @@ struct ProgramTrackingState{
     WallClock last_state_change{};
     //  Program State. Only set when there is a program.
     ProgramState state = ProgramState::NOT_READY;
+    //  Whether the program accepts controller commands from outside while it
+    //  runs. Only set when there is a program.
+    bool allow_commands_while_running = false;
     //  Program stats. Only set when there is a program.
     std::string stats;
 };
@@ -51,6 +57,9 @@ struct ProgramTrackingState{
 
 class ProgramTracker{
 public:
+    //  An ID that means "the only one".
+    static constexpr uint64_t MAX_ID = std::numeric_limits<uint64_t>::max();
+
     static ProgramTracker& instance();
 
     //  Return all added panels, keyed by panel ID.
@@ -108,11 +117,11 @@ public:
     //  The window UI calls this once the panel is fully built, and calls
     //  `remove_panel()` before it destroys the panel.
     //  - panel_id: a unique ID for the panel, generated via `new_panel_id()`.
-    //  - name: panel or program name.
+    //  - descriptor: the panel's descriptor. It must outlive the panel.
     //  - program: if it's a program panel, the pointer to the program interface.
     void add_panel(
         uint64_t panel_id,
-        std::string name,
+        const PanelDescriptor& descriptor,
         TrackableProgram* program
     );
     void remove_panel(uint64_t panel_id);
@@ -150,7 +159,7 @@ private:
 
 private:
     struct PanelData{
-        std::string name;
+        const PanelDescriptor& descriptor;
         TrackableProgram* program;
     };
 
