@@ -12,7 +12,8 @@ What it looks for:
 
 1. tr_ui("...") anywhere in SerialPrograms/Source, and the small wrappers that
    only call tr_ui (QString T(const char* english){ return tr_ui(english); }),
-   in the file that defines them.
+   in the file that defines them. And tr_later("..."): a text in a table that
+   is translated where it is shown (AIPlaysAll_ErrorHelp.cpp).
 2. In AIPlaysAll's own code: a text given whole to QLabel, QPushButton,
    QCheckBox, QRadioButton, QGroupBox, QAction, setText, setToolTip,
    setWindowTitle, setPlaceholderText, setTitle, addMenu, addAction, addTab,
@@ -234,7 +235,7 @@ def scan():
         skipped = any(part in "/" + rel for part in SKIPPED_PARTS)
 
         #  1. tr_ui and its wrappers.
-        names = ["tr_ui"] + [m.group(1) for m in TR_WRAPPER.finditer(text)]
+        names = ["tr_ui", "tr_later"] + [m.group(1) for m in TR_WRAPPER.finditer(text)]
         calls = re.compile(r"(?<![\w.>:])(?:" + "|".join(re.escape(n) for n in names) + r")\s*\(")
         if "tr_ui" in text:
             for m in calls.finditer(text):

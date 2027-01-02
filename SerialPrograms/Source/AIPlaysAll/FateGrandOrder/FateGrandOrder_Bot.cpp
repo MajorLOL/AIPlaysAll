@@ -27,6 +27,9 @@ constexpr double SUPPORT_SETUP = 0.75;
 constexpr double LIMIT_BREAK = 0.70;
 constexpr double SERVANT_MARK = 0.70;
 constexpr double SAME_WAVE = 0.85;
+//  Clouds that move behind the number of the wave make the same number as little as 0.70 alike. What is white of it stays
+//  0.91 and more, and that of another number is 0.55 at most (a raid and a quest with three waves, 720p).
+constexpr double SAME_WAVE_WHITE = 0.75;
 constexpr double BOND_10 = 0.75;
 constexpr double STORY_SKIP = 0.70;
 constexpr double LOTTERY_DONE = 0.85;
@@ -623,7 +626,7 @@ void QuestBot::moved(const Before& before){
     };
     const bool battle = was_there(m_pictures.get(Pic::BATTLE), before.places.battle_mark());
     const int old_master = m_master ? *m_master : before.places.master_usual();
-    m_same_wave = !battle || was_there(m_wave_picture, before.places.wave(old_master), SAME_WAVE);
+    m_same_wave = !battle || same_wave(before.sight, before.places.wave(old_master));
     for (int slot = 0; slot < 3; slot++){
         Fighter& fighter = m_fighters[(size_t)slot];
         if (!battle || !was_there(fighter.look, before.places.servant_look(slot))){
@@ -1377,6 +1380,14 @@ void QuestBot::turn(){
         heal();
     }
     const std::vector<Action>& actions = m_settings.command.at((size_t)m_wave, (size_t)m_turn);
+    if (!m_wait_said && m_settings.command.waits_for_wave((size_t)m_wave, (size_t)m_turn)){
+        m_wait_said = true;
+        log(
+            "The skill command has nothing for turn " + std::to_string(m_turn + 1) + " of wave " + std::to_string(m_wave + 1) +
+            ": what comes next in it waits for the next wave. A raid has only one wave: write \",\" there instead of \",#,\".",
+            COLOR_ORANGE
+        );
+    }
     for (const Action& action : actions){
         if (action.kind == Action::Kind::ATTACK){
             phantasms = action.phantasms;
@@ -1398,6 +1409,10 @@ void QuestBot::turn(){
     attack(phantasms, cards_first);
 }
 
+bool QuestBot::same_wave(const Sight& sight, const Area& area) const{
+    return sight.has(m_wave_picture, area, SAME_WAVE) || sight.has_white(m_wave_picture, area, SAME_WAVE_WHITE);
+}
+
 void QuestBot::see_wave(){
     const Area area = m_places.wave(master());
     if (m_same_wave){
@@ -1405,7 +1420,7 @@ void QuestBot::see_wave(){
         m_wave_picture = m_sight.cut(area);
         return;
     }
-    if (!m_wave_picture.empty() && m_sight.has(m_wave_picture, area, SAME_WAVE)){
+    if (same_wave(m_sight, area)){
         return;
     }
     m_wave++;

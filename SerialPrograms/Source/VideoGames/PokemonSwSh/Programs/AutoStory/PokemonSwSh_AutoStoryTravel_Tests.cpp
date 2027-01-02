@@ -825,7 +825,7 @@ UnitTestResult check_taxi(CancellableScope& scope){
         TaxiGame game(scope, 936, 846);
         game.showing = Showing::UNKNOWN;
         const StoryResult result = fly_story_taxi(game, MOTOSTOKE, HULBURY);
-        if (code_of(result) != "menu_not_open" || game.inputs != "X"){
+        if (code_of(result) != "menu_not_open" || game.inputs != "X X X"){
             wrong += std::format("no menu: {}, {}\n", text_of(result), game.inputs);
         }
     }

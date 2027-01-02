@@ -35,6 +35,10 @@ using namespace std::chrono_literals;
 struct TestWorld{
     //  How many times "fail_once" ran.
     size_t fail_once_calls = 0;
+    //  How many times "learn" ran, and how many of those fail and learn
+    //  something.
+    size_t learn_calls = 0;
+    size_t learn_failures = 0;
 };
 
 //  Actions exercising jump-ahead and RunState::actions_ahead.
@@ -79,6 +83,13 @@ StoryActions test_actions(TestWorld& world){
     actions.emplace("fail_once", [&world](const JsonObject&) -> StoryStepRun{
         return [&world](StoryBackend&, RunState&){
             return world.fail_once_calls++ == 0 ? std::optional<StoryFailure>(StoryFailure{.code = "scripted_failure"}) : std::nullopt;
+        };
+    });
+    actions.emplace("learn", [&world](const JsonObject&) -> StoryStepRun{
+        return [&world](StoryBackend&, RunState&){
+            return world.learn_calls++ < world.learn_failures
+                ? std::optional<StoryFailure>(StoryFailure{.code = "scripted_failure", .learned = true})
+                : std::nullopt;
         };
     });
     actions.emplace("not_running", [](const JsonObject&) -> StoryStepRun{
@@ -185,6 +196,8 @@ struct RangeCase{
         //  What the reload answers.
         std::optional<std::string> reload_start = std::nullopt;
         std::vector<ScreenObservation> looks = {};
+        //  How many times "learn" fails.
+        size_t learn_failures = 0;
     };
     Input input;
     struct Expectation{
@@ -237,6 +250,37 @@ const RangeCase RANGE_CASES[] = {
         .name = "a reload to an unknown start stops the run",
         .input = {.checkpoints = {{"01.01", {"fail"}}}, .attempts = 3},
         .expectation = {.verdict = "failed at 01.01 : start_unknown", .inputs = "press HOME", .line = "[Checkpoint] 01.01: reloaded to no start of this run"},
+    },
+    {
+        .name = "failures that learned something do not count",
+        .input = {.checkpoints = {{"01.01", {"learn"}}}, .attempts = 1, .reload_start = "01.01", .learn_failures = 3},
+        .expectation = {
+            .verdict = "done",
+            .inputs = "press HOME, press HOME, press HOME",
+            .line = "[Checkpoint] 01.01: passed on attempt 4 (3 resets)",
+        },
+    },
+    {
+        .name = "a failure that learned something leaves the attempts for the others",
+        .input = {.checkpoints = {{"01.01", {"learn", "fail_once"}}}, .attempts = 2, .reload_start = "01.01", .learn_failures = 2},
+        .expectation = {
+            .verdict = "done",
+            .inputs = "press HOME, press HOME, press HOME",
+            .line = "[Checkpoint] 01.01: failed, resetting for attempt 2/2",
+        },
+    },
+    {
+        .name = "failures that learned something count after the eighth",
+        .input = {.checkpoints = {{"01.01", {"learn"}}}, .attempts = 2, .reload_start = "01.01", .learn_failures = 100},
+        .expectation = {
+            .verdict = "failed at 01.01 learn: scripted_failure",
+            .inputs =
+                "press HOME, press HOME, press HOME, press HOME, press HOME, press HOME, "
+                "press HOME, press HOME, press HOME",
+            .line =
+                "[Checkpoint] 01.01: failed, but learned something: resetting, "
+                "and this attempt does not count (8 of 8 at most)",
+        },
     },
     {
         .name = "a failure that repeats stops the run with no reload",
@@ -305,7 +349,7 @@ const RangeCase RANGE_CASES[] = {
 };
 
 UnitTestResult check_range(const RangeCase& test, CancellableScope& scope){
-    TestWorld world;
+    TestWorld world{.learn_failures = test.input.learn_failures};
     StoryGame game = test_game(test.input.save_failures, test.input.reload_start);
     game.attempts_per_checkpoint = test.input.attempts;
     std::vector<StoryCheckpoint> checkpoints = checkpoints_of(test.input.checkpoints, world);

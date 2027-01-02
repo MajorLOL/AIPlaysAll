@@ -7,7 +7,7 @@
  *
  *    WIFI    A 3DS with Luma3DS: the buttons over UDP to its InputRedirection,
  *            the picture from NTR-HR (AIPlaysAll_3DS.h) or, on a 3DS or 2DS that
- *            is not a New one, from ChirunoMod or HzMod (AIPlaysAll_3DSHzMod.h):
+ *            is not a New one, from ChirunoMod (AIPlaysAll_3DSChiruno.h):
  *            whichever answers. No board and no capture card, but only the 3DS's
  *            own games: none of them runs while the 3DS plays a game of the DS or
  *            the GBA.
@@ -152,8 +152,6 @@ public:
     bool wait_newer(uint64_t count, int msec) const;
     QString error() const;
 
-    //  The lower screen does not come with this stream at all (HzMod).
-    virtual bool top_only() const{ return false; }
     //  Before the game is reset: no pictures for "msec" from a stream that the 3DS
     //  can freeze on while it starts a game (ChirunoMod on an older 3DS). Comes back
     //  once the stream has stopped. It goes on by itself.
@@ -187,11 +185,8 @@ QImage page_picture(double& fps, int width, QSize& full);
 
 //  What is said when the pictures stopped coming.
 std::string no_picture_text(const Stream& stream, const char* what);
-//  Waits for the first pictures of both screens, or throws. "top_is_enough": for a
-//  program that can do without the lower screen, when the stream never has it.
-void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec, bool top_is_enough = false);
-//  What to do about a stream with the top screen only.
-extern const char* const TOP_ONLY_ADVICE;
+//  Waits for the first pictures of both screens, or throws.
+void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec);
 
 //  How long the games get for a reset before the picture of an older 3DS goes on.
 constexpr int RESET_REST_MS = 5000;
@@ -207,9 +202,15 @@ std::unique_ptr<Pad> open_wifi_pad(Logger& logger);
 //  what to do when it cannot), and lets go of everything at the end.
 std::unique_ptr<Pad> open_control_board(Logger& logger, ControlBoard board, const std::string& port);
 
-//  The picture over Wi-Fi, from the 3DS at "host": from ChirunoMod, HzMod or NTR-HR,
+//  The picture over Wi-Fi, from the 3DS at "host": from ChirunoMod or NTR-HR,
 //  whichever runs there.
 std::unique_ptr<Stream> make_wifi_stream(QString host, int quality, bool top_first);
+
+//  Tries ChirunoMod on the 3DS at "host", with one connection: whether anything
+//  takes it, and whether the lower screen comes. (Never only connect to see
+//  whether it answers: that makes it hang, see CHIRUNO_STAY_MS.)
+enum class ChirunoTest{ NO_ANSWER, NO_PICTURE, PICTURES };
+ChirunoTest test_chiruno(const QString& host, int connect_ms, int picture_ms);
 
 //  The picture of a window.
 std::unique_ptr<Stream> make_window_stream(std::string title, WindowLayout layout);

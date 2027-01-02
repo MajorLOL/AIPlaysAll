@@ -68,6 +68,13 @@ std::string checkpoint_reset_line(
     return std::format("{}: failed, resetting for attempt {}/{}", prefix, next_attempt, *attempts);
 }
 
+std::string checkpoint_learned_line(std::string_view checkpoint, size_t learned, size_t limit){
+    return std::format(
+        "{}: failed, but learned something: resetting, and this attempt does not count ({} of {} at most)",
+        checkpoint_prefix(checkpoint, CheckpointPrefix::ADD), learned, limit
+    );
+}
+
 std::string event_line(std::string_view checkpoint, size_t number, std::string_view event, std::string_view status){
     return std::format("[Event] {}/{} {}: {}", checkpoint, number, event, status);
 }

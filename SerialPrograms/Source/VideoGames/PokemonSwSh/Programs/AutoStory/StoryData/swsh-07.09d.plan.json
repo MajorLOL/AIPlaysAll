@@ -1,0 +1,46 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09d",
+    "title": "Hammerlocke: taxi to the west Pokémon Center, and a heal",
+    "metadata": {
+      "notes": "Starts on the street where Leon left, where 07.09c saves. The Flying Taxi to the second taxi place of Hammerlocke, the Pokémon Center in the west (runners do this right here), which saves the long street with its shops. Ends at the counter there, healed. Any other Pokémon Center of the city would do too, only the way west after it is longer.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_to",
+        "why": "The Flying Taxi from the Town Map to Hammerlocke's Pokémon Center in the west. It lands in front of its door. On foot: west along the street past the boutique and the cafe and over the drawbridge.",
+        "args": {
+          "place": "Hammerlocke",
+          "stop": 2
+        }
+      },
+      {
+        "id": "enter_center",
+        "action": "walk",
+        "why": "North from the taxi through the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "heal",
+        "action": "heal_at_center",
+        "why": "North to the counter and the nurse in the middle of it: A, yes, until the party is healed and the player can walk again."
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,65 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09c",
+    "title": "Hammerlocke: Leon in the street",
+    "metadata": {
+      "notes": "Starts in the lobby of Hammerlocke Stadium, where 07.09b saves. Out, south to the street and west along it past the front of the Pokémon Center, where Leon stops the player. Not straight south all the way: opposite the stadium the steps lead back down to the Wild Area. Ends in control on the street west of that Pokémon Center. His question goes on with either answer. Guessed: the distances.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "leave_stadium",
+        "action": "explore",
+        "why": "South through the lobby and out of the stadium's door, to its black fade.",
+        "args": {
+          "id": "hammerlocke_stadium_out",
+          "hints": [
+              {"toward": 180, "until": "wall"}
+          ],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_street",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade to the path in front of the stadium; B closes the Town Map if it shows the next goal.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_leon",
+        "action": "explore",
+        "why": "South down the wide path until the Pokémon Center with the red roof is on the left, then south-west onto the street in front of it, and west along the street past the Pokémon Center, until Leon starts to talk. Do not take the steps in the south: they lead out of the city.",
+        "args": {
+          "id": "hammerlocke_leon",
+          "hints": [
+              {"toward": 180, "ms": 4000},
+              {"toward": 225, "ms": 2500},
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "scene"
+        }
+      },
+      {
+        "id": "leon",
+        "action": "mash_until_overworld",
+        "why": "A through what Leon says about Hop (either answer goes on), until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "right_place",
+        "action": "expect_place",
+        "why": "The save screen has to say that this is Hammerlocke, and not the Wild Area below it.",
+        "args": {
+          "place": "Hammerlocke"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

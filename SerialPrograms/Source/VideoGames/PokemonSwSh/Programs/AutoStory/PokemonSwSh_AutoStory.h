@@ -4,7 +4,7 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Plays the story of Sword and Shield from a new game through the fifth badge,
- *  with two parts that the user plays. The checkpoints and how they are played
+ *  with one part that the user plays. Most checkpoints and how they are played
  *  come from GamePilot
  *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine).
  *

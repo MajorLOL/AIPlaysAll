@@ -204,7 +204,7 @@ public:
             "<b>j k l</b>: the Master's skills. A <b>1</b>, <b>2</b> or <b>3</b> behind a skill: the Servant it is for. "
             "<b>4 5 6</b>: the Noble Phantasms, and <b>n1</b> or <b>n2</b> before them: that many cards first. "
             "<b>x13</b>: Order Change of the first Servant and the third one on the bench. <b>t1</b>: attack the first enemy. "
-            "<b>0</b>: nothing. A comma goes to the next turn and <b>,#,</b> to the next wave."
+            "<b>0</b>: nothing. A comma goes to the next turn and <b>,#,</b> to the next wave. A raid has only one wave."
         )
         , COMMAND(
             "<b>Skill command:</b><br>Empty: only cards, and what is chosen below. Example: abc1d4,#,f5,#,g3hi6",

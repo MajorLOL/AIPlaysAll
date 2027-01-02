@@ -141,64 +141,10 @@ void checkpoint_36(
         // fly from Cascarrafa Gym to Cascarrafa North Pokecenter
         move_cursor_towards_flypoint_and_go_there(env.program_info(), env.console, context, {ZoomChange::ZOOM_IN, -0.219, +1, 640ms});
 
-        //  AIPlaysAll: along the map. The way below leads against a large rock: on a Switch it failed
-        //  21 of 21 times. It is still taken now and then, in case something is in the way of the other one.
-        if (attempt_number % 5 != 4){
-            ride_to_porto_marinada(env.program_info(), env.console, context);
-            return;
-        }
+        //  AIPlaysAll: along the map. The straight way to a marker leads against a large rock: on a
+        //  Switch it failed 24 of 24 times. Once it got past the rock, missed Kofu and ended in the sea.
+        ride_to_porto_marinada(env.program_info(), env.console, context);
 
-        // section 1
-        // warning: can't reliably set the marker when in Cascarrafa, possibly due to too many NPCs. worse when sandstorm is up.
-        // what happens is that the program doesn't reliably push the cursor as much as it should
-        realign_player(env.program_info(), env.console, context, PlayerRealignMode::REALIGN_NEW_MARKER, -1, -0.055, 3280ms);
-        overworld_navigation(env.program_info(), env.console, context, 
-            NavigationStopCondition::STOP_DIALOG, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 60, 20, false);
-        // talk to Arven over phone
-        mash_button_till_overworld(env.console, context, BUTTON_A, 360);
-
-        // section 2
-        realign_player_from_landmark(
-            env.program_info(), env.console, context, 
-            {ZoomChange::KEEP_ZOOM, -1, +1, 640ms},
-            {ZoomChange::ZOOM_IN, +1, -1, 880ms}
-        );
-        overworld_navigation(env.program_info(), env.console, context, 
-            NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 60, 20, false);
-
-        // section 3
-        realign_player_from_landmark(
-            env.program_info(), env.console, context, 
-            {ZoomChange::KEEP_ZOOM, -1, +1, 320ms},
-            {ZoomChange::ZOOM_IN, +1, 0, 360ms}
-        );
-        overworld_navigation(env.program_info(), env.console, context, 
-            NavigationStopCondition::STOP_DIALOG, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 30, 10, false);
-        
-        // cutscene with Kofu looking at flowers
-        mash_button_till_overworld(env.console, context, BUTTON_A, 360);            
-
-        // section 4. set marker to pokecenter
-        realign_player_from_landmark(
-            env.program_info(), env.console, context, 
-            {ZoomChange::KEEP_ZOOM, -1, +1, 0ms},
-            {ZoomChange::ZOOM_IN, -1, +1, 0ms}
-        );      
-        overworld_navigation(env.program_info(), env.console, context, 
-            NavigationStopCondition::STOP_MARKER, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +1, 20, 10, false);   
-
-        // section 5. set marker past pokecenter
-        realign_player(env.program_info(), env.console, context, PlayerRealignMode::REALIGN_NEW_MARKER, -1, +0.219, 240ms);
-        overworld_navigation(env.program_info(), env.console, context, 
-            NavigationStopCondition::STOP_TIME, NavigationMovementMode::DIRECTIONAL_ONLY, 
-            0, +0.883, 12, 12, false);     
-
-        fly_to_overlapping_flypoint(env.program_info(), env.console, context);           
-       
     });
 
 }

@@ -55,7 +55,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | **Co-op** (not tried yet): players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
 
-Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see. What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
+Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see; for the Auto Stories there is [one short table](docs/AUTO-STORY-TESTS.md). What comes next: the [roadmap](ROADMAP.md) and the [milestones](MILESTONES.md).
 
 ## Known limitations
 
@@ -132,7 +132,7 @@ AIPlaysAll stands on the work of others. Thank you:
 |---|---|
 | [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source) | The project this is a fork of: the programs for the Switch games, the image reading and the firmware of the boards |
 | [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStories of Legends: Z-A, of Sword and Shield, and of Brilliant Diamond and Shining Pearl as far as Floaroma Town |
-| [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for LeafGreen |
+| [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for FireRed and LeafGreen |
 | [Fate/Grand Automata](https://github.com/Fate-Grand-Automata/FGA) | How the programs for Fate/Grand Order find their way through the game |
 | [island-finder](https://github.com/loopwic/island-finder), [sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), [IEVR Helper](https://github.com/veerack/ievr-automatch), [ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), [arknights-macro](https://github.com/aynh/arknights-macro) and [Pokecon-BDSPRNG](https://github.com/niart120/Pokecon-BDSPRNG) | What the programs for Animal Crossing, Monster Hunter Rise, Inazuma Eleven, Arknights and Brilliant Diamond are based on |
 | [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke) | The screen models and the battle data for Pokémon GO |
