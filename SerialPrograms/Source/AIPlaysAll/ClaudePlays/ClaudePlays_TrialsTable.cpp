@@ -107,7 +107,7 @@ TrialAiTable::TrialAiTable()
     : EditableTableOption_t<TrialAiRow>(
         "<b>The AIs to compare:</b><br>"
         "One row for each. Every AI needs its own key or sign-in: connect them under AI services, in the settings of the "
-        "panel \"AI Assistant\" (along the top of the window). It does not matter which one you chose there to play.<br>"
+        "panel \"AI Assistant\" (find it with \"Say what you want\"). It does not matter which one you chose there to play.<br>"
         "<b>Model</b>: as the service names it, for example <i>openai/gpt-6-luna</i> at OpenRouter. Empty: the one that "
         "you chose for that service in the settings.",
         LockMode::LOCK_WHILE_RUNNING,

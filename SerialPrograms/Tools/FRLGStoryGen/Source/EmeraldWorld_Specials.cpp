@@ -1,9 +1,10 @@
-/*  FRLG Story Generator: the overworld of Pokemon Emerald, its specials
+/*  FRLG Story Generator: the overworld of the Hoenn games, its specials
  *
  *  From: https://github.com/PokemonAutomation/
  *
  *  The C functions the scripts call (data/specials.inc) as far as they change
- *  something here, and the trainer battles (src/battle_setup.c).
+ *  something here, and the trainer battles (src/battle_setup.c). pokeruby has
+ *  many of them under another name (ruby_names()), and a few of its own.
  *
  */
 
@@ -71,12 +72,63 @@ const std::set<std::string>& no_specials(){
     return LIST;
 }
 
+//  pokeruby's names of functions Emerald has too, with the same effect here.
+const std::unordered_map<std::string, std::string>& ruby_names(){
+    static const std::unordered_map<std::string, std::string> MAP = {
+        {"ScrSpecial_HealPlayerParty", "HealPlayerParty"}, {"ScrSpecial_ChooseStarter", "ChooseStarter"},
+        {"ScrSpecial_StartWallyTutorialBattle", "StartWallyTutorialBattle"}, {"PutZigzagoonInPlayerParty", "LoadWallyZigzagoon"},
+        {"EndTrainerApproach", "DoTrainerApproach"}, {"ScrSpecial_ShowTrainerNonBattlingSpeech", "ShowTrainerCantBattleSpeech"},
+        {"SetUpTrainerMovement", "SetTrainerFacingDirection"}, {"ScrSpecial_GetTrainerBattleMode", "GetTrainerBattleMode"},
+        {"MauvilleGymSpecial1", "MauvilleGymPressSwitch"}, {"MauvilleGymSpecial2", "MauvilleGymSetDefaultBarriers"},
+        {"MauvilleGymSpecial3", "MauvilleGymDeactivatePuzzle"}, {"PetalburgGymSlideOpenDoors", "PetalburgGymSlideOpenRoomDoors"},
+        {"PetalburgGymOpenDoorsInstantly", "PetalburgGymUnlockRoomDoors"}, {"ScrSpecial_RockSmashWildEncounter", "RockSmashWildEncounter"},
+        {"CountAlivePartyMonsExceptSelectedOne", "CountPartyAliveNonEggMons_IgnoreVar0x8004Slot"},
+        {"SelectMoveTutorMon", "ChooseMonForMoveRelearner"}, {"SelectMonForNPCTrade", "ChoosePartyMon"},
+        {"sp0C8_whiteout_maybe", "SetCB2WhiteOut"}, {"ScrSpecial_GetCurrentMauvilleMan", "Script_GetCurrentMauvilleMan"},
+        {"ScrSpecial_GenerateGiddyLine", "GenerateGiddyLine"}, {"ScrSpecial_GiddyShouldTellAnotherTale", "GiddyShouldTellAnotherTale"},
+        {"ScrSpecial_HasBardSongBeenChanged", "HasBardSongBeenChanged"}, {"ScrSpecial_PlayBardSong", "PlayBardSong"},
+        {"ScrSpecial_GetHipsterSpokenFlag", "HasHipsterTaughtWord"}, {"ScrSpecial_SetHipsterSpokenFlag", "SetHipsterTaughtWord"},
+        {"ScrSpecial_GetTraderTradedFlag", "GetTraderTradedFlag"}, {"LeadMonNicknamed", "IsLeadMonNicknamedOrNotEnglish"},
+        {"DaycareMonReceivedMail", "CheckDaycareMonReceivedMail"},
+        {"ScrSpecial_BeginCyclingRoadChallenge", "Special_BeginCyclingRoadChallenge"},
+        {"ScrSpecial_AreLeadMonEVsMaxedOut", "Special_AreLeadMonEVsMaxedOut"},
+        {"sub_80BBDD0", "InitSecretBaseDecorationSprites"},     //  src/secret_base.c, the same body
+    };
+    return MAP;
+}
+//  Only pokeruby has these, or under a name that says nothing. The first ones
+//  show, sound or keep the weather, the others answer 0 to a new player.
+const std::set<std::string>& ruby_quiet_specials(){
+    static const std::set<std::string> LIST = {
+        "SetRoute119Weather", "SetRoute123Weather", "WaitWeather", "sub_80818A4", "sub_80818FC", "sub_8081924",
+        "BufferRandomHobbyOrLifestyleString", "BufferStreakTrainerText", "RemoveCameraDummy", "SpawnCameraDummy",
+        "TV_CopyNicknameToStringVar1AndEnsureTerminated",
+    };
+    return LIST;
+}
+const std::set<std::string>& ruby_no_specials(){
+    static const std::set<std::string> LIST = {
+        "IsTVShowInSearchOfTrainersAiring", "GetPlayerTrainerIdOnesDigit", "IsMirageIslandPresent", "CountPlayerMuseumPaintings",
+    };
+    return LIST;
+}
+//  Another screen until the player leaves it.
+const std::set<std::string>& ruby_screens(){
+    static const std::set<std::string> LIST = {
+        "PlayerPC", "BedroomPC", "ShowPokemonStorageSystem", "AccessHallOfFamePC", "ScrSpecial_ViewWallClock", "FieldShowRegionMap",
+        "ShowEasyChatScreen", "ChangePokemonNickname", "SaveGame",
+    };
+    return LIST;
+}
+
 enum class Played{
     HEAL_PARTY, CHOOSE_STARTER, WALL_CLOCK, WALLY_BATTLE, LOAD_WALLY, SAVE_PARTY, LOAD_PARTY, TRAINER_APPROACH, INTRO_SPEECH,
     CANNOT_BATTLE_SPEECH, SECOND_TRAINER, TRY_TRAINER_SCRIPT, FACE_TRAINER, TWO_POKEMON, TRAINER_FLAG, BATTLE_MODE, OUTCOME,
     REMATCH_BATTLE, FACING, NO_BIKE, FALL, CABLE_CAR_WARP, CABLE_CAR, BIRCH_STATE, HIDDEN_ITEM, RUSTURF, MAUVILLE_SWITCH,
     MAUVILLE_BARRIERS, MAUVILLE_OFF, PETALBURG_SLIDE, PETALBURG_UNLOCK, FROM_DEWFORD, MIRAGE_TOWER, NATIONAL_DEX, ROCK_SMASH,
     PARTY_COUNT, ALIVE_COUNT, SPECIES, STARTER_THERE, TM_NAME, BERRIES, LIST, PARTY_SCREEN, WHITE_OUT, PICK_BERRY, FACE_PLAYER,
+    //  Ruby and Sapphire
+    HOME_TV, FLASH, TRICK_HOUSE_END, TRICK_HOUSE_END_OFF,
 };
 
 const std::unordered_map<std::string, Played>& played_specials(){
@@ -104,6 +156,9 @@ const std::unordered_map<std::string, Played>& played_specials(){
         {"ChoosePartyMon", Played::PARTY_SCREEN}, {"ChooseMonForMoveRelearner", Played::PARTY_SCREEN},
         {"ChooseMonForMoveTutor", Played::PARTY_SCREEN}, {"SetCB2WhiteOut", Played::WHITE_OUT},
         {"ObjectEventInteractionPickBerryTree", Played::PICK_BERRY}, {"Script_FacePlayer", Played::FACE_PLAYER},
+        //  Ruby and Sapphire
+        {"CheckForBigMovieOrEmergencyNewsOnTV", Played::HOME_TV}, {"sub_807E25C", Played::FLASH},
+        {"SetTrickHouseEndRoomFlag", Played::TRICK_HOUSE_END}, {"ResetTrickHouseEndRoomFlag", Played::TRICK_HOUSE_END_OFF},
     };
     return MAP;
 }
@@ -135,13 +190,16 @@ uint32_t EmeraldWorld::configure_trainer_battle(Context& ctx){
             return number(("TRAINER_BATTLE_" + std::string(name)).c_str()) == type;
         });
     };
+    //  Two trainers at once: only Emerald.
+    const bool second = !ruby() && is({"SET_TRAINER_B"});
+    const bool only_data = !ruby() && is({"SET_TRAINER_A", "SET_TRAINER_B"});
     bool no_intro = is({"SINGLE_NO_INTRO_TEXT"});
     bool two = is({"DOUBLE", "REMATCH_DOUBLE", "CONTINUE_SCRIPT_DOUBLE", "CONTINUE_SCRIPT_DOUBLE_NO_MUSIC"});
     uint32_t script = m_code.trainer_battle_has_script(type) ? pointers.back() : 0;
     m_battle_mode = type;
     m_after_battle = ctx.at;
     m_cannot_battle = two ? pointers.at(2) : 0;
-    if (is({"SET_TRAINER_B"}) || (m_approaching_now == 1 && !two && !no_intro)){
+    if (second || (m_approaching_now == 1 && !two && !no_intro)){
         m_trainer_b = trainer;
         m_intro_b = pointers.at(0);
         m_script_b = script;
@@ -155,7 +213,7 @@ uint32_t EmeraldWorld::configure_trainer_battle(Context& ctx){
         set_var(number("VAR_LAST_TALKED"), local_id);
         m_selected_object = local_id;
     }
-    if (is({"SET_TRAINER_A", "SET_TRAINER_B"})){
+    if (only_data){
         return 0;
     }
     return m_code.address(
@@ -286,9 +344,29 @@ void EmeraldWorld::turn_mauville_barriers(bool only_off){
 
 //  The C functions of data/specials.inc. Returns what specialvar stores.
 
-int EmeraldWorld::special(const std::string& name){
+int EmeraldWorld::special(const std::string& called){
     const int RESULT = number("VAR_RESULT");
+    auto other = ruby() ? ruby_names().find(called) : ruby_names().end();
+    const std::string& name = other != ruby_names().end() ? other->second : called;
     auto it = played_specials().find(name);
+    if (it == played_specials().end() && ruby()){
+        if (ruby_screens().count(name) != 0){
+            m_screen = name;
+            m_wait = Wait::SCREEN;
+            return 0;
+        }
+        const bool quiet = quiet_specials().count(name) != 0 || ruby_quiet_specials().count(name) != 0;
+        const bool no = no_specials().count(name) != 0 || ruby_no_specials().count(name) != 0;
+        if (!quiet){
+            set_var(RESULT, 0);
+        }
+        if (!quiet && !no){
+            //  (Emerald's names say more, and SPECIAL_WAITSTATE_* whether the
+            //  script waits. Here somebody has to look.)
+            event(Event::Kind::PROBLEM, "special " + name);
+        }
+        return 0;
+    }
     if (it == played_specials().end()){
         if (quiet_specials().count(name) != 0){
             return 0;
@@ -516,6 +594,21 @@ int EmeraldWorld::special(const std::string& name){
         set_var(number("VAR_0x8004"), 0);
         event(Event::Kind::NOT_MODELLED, "berry trees");
         break;
+    case Played::HOME_TV:{
+        //  src/tv.c: 1 the news of the roaming Pokemon, 2 the film.
+        const bool home = m_map == number(m_female ? "MAP_LITTLEROOT_TOWN_MAYS_HOUSE_1F" : "MAP_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
+        result = !home ? 0 : !flag("FLAG_SYS_TV_LATI") && flag("FLAG_SYS_TV_HOME") ? 2 : 1;
+        break;
+    }
+    case Played::FLASH:
+        pass(FLASH_FRAMES, true);
+        break;
+    case Played::TRICK_HOUSE_END:
+    case Played::TRICK_HOUSE_END_OFF:
+        //  src/field_specials.c has the number of the flag itself.
+        set_var(number("VAR_0x8004"), 0x259);
+        set_flag(0x259, it->second == Played::TRICK_HOUSE_END);
+        break;
     }
     return result;
 }
@@ -525,12 +618,23 @@ int EmeraldWorld::special(const std::string& name){
 std::vector<std::string> EmeraldWorld::check_scripts(const std::vector<std::string>& folders, size_t& commands){
     std::vector<uint32_t> entries;
     std::vector<std::string> out;
-    for (const char* label : {"EventScript_ResetAllMapFlags", "EventScript_FallDownHole", "EventScript_FallDownHoleMtPyre",
-        "EventScript_HiddenItemScript", "EventScript_UseSurf", "EventScript_StartTrainerApproach", "EventScript_TryDoNormalTrainerBattle",
-        "EventScript_TryDoDoubleTrainerBattle", "EventScript_DoNoIntroTrainerBattle", "EventScript_TryDoRematchBattle",
-        "EventScript_TryDoDoubleRematchBattle", "EventScript_TryGetTrainerScript", "EventScript_PC", "EventScript_TV",
-        "MauvilleCity_EventScript_RegisterWallyCall", "RustboroCity_Gym_EventScript_RegisterRoxanne"}
-    ){
+    std::vector<std::string> labels = {
+        "EventScript_ResetAllMapFlags", "EventScript_FallDownHole", "EventScript_FallDownHoleMtPyre", "EventScript_UseSurf",
+        "EventScript_TryDoNormalTrainerBattle", "EventScript_TryDoDoubleTrainerBattle", "EventScript_DoNoIntroTrainerBattle",
+        "EventScript_TryDoRematchBattle", "EventScript_TryDoDoubleRematchBattle", "EventScript_PC",
+    };
+    static const std::vector<std::string> EMERALD_LABELS = {
+        "EventScript_HiddenItemScript", "EventScript_StartTrainerApproach", "EventScript_TryGetTrainerScript", "EventScript_TV",
+        "MauvilleCity_EventScript_RegisterWallyCall", "RustboroCity_Gym_EventScript_RegisterRoxanne",
+    };
+    static const std::vector<std::string> RUBY_LABELS = {
+        "EventScript_HiddenItem", "EventScript_StartTrainerBattle", "Event_TV", "EventScript_WhiteOut", "gUnknown_081C6C02",
+        "S_RunningShoesManual", "EventScript_RegionMap", "EventScript_PictureBookshelf", "EventScript_Bookshelf",
+        "EventScript_PokemonCenterBookshelf", "EventScript_Vase", "EventScript_EmptyTrashCan", "EventScript_ShopShelf", "EventScript_Blueprint",
+    };
+    const std::vector<std::string>& more = ruby() ? RUBY_LABELS : EMERALD_LABELS;
+    labels.insert(labels.end(), more.begin(), more.end());
+    for (const std::string& label : labels){
         entries.push_back(m_code.address(label));
     }
     for (const auto& [id, folder] : m_folder_of){
@@ -572,7 +676,12 @@ std::vector<std::string> EmeraldWorld::check_scripts(const std::vector<std::stri
     out.insert(out.end(), found.begin(), found.end());
     m_unknown_specials.clear();
     for (int index : used){
-        const std::string& name = m_code.specials()[static_cast<size_t>(index)];
+        const std::string& called = m_code.specials()[static_cast<size_t>(index)];
+        auto other = ruby() ? ruby_names().find(called) : ruby_names().end();
+        const std::string& name = other != ruby_names().end() ? other->second : called;
+        if (ruby() && (ruby_quiet_specials().count(name) != 0 || ruby_no_specials().count(name) != 0 || ruby_screens().count(name) != 0)){
+            continue;
+        }
         if (played_specials().count(name) == 0 && quiet_specials().count(name) == 0 && no_specials().count(name) == 0){
             m_unknown_specials.insert(name);
         }

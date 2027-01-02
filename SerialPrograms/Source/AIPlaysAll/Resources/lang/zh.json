@@ -2738,7 +2738,7 @@
  "<b>Port of the WebSocket server:</b>": "<b>WebSocket 服务器的端口：</b>",
  "<b>Open OBS for Start stream:</b><br>When OBS is closed, Start stream opens it and starts the stream once it is ready.": "<b>点击“开始直播”时打开 OBS：</b><br>如果 OBS 未打开，“开始直播”会打开它，并在它就绪后开始直播。",
  "<b>Where OBS is:</b><br>obs64.exe.": "<b>OBS 的位置：</b><br>obs64.exe。",
- "<b>Ask before the stream stops:</b><br>A click on the live button in the top bar asks first.": "<b>停止直播前询问：</b><br>点击顶栏中的直播按钮时，会先询问。",
+ "<b>Ask before the stream stops:</b><br>A click on the live button in the side bar asks first.": "<b>停止直播前询问：</b><br>点击侧栏中的直播按钮时，会先询问。",
  "Not connected to OBS": "未连接到 OBS",
  "OBS does not answer": "OBS 没有响应",
  "Connecting to OBS...": "正在连接 OBS…",

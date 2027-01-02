@@ -1,7 +1,7 @@
 {
  "The capture card is shown.": "キャプチャーボードの映像を表示中です。",
  "Waiting for the capture card...": "キャプチャーボードを待っています...",
- "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "今、AIPlaysAllにキャプチャーボードの映像がありません。キャプチャーボードを使うページ（プログラムページまたは各プログラム）を開いてください。",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the page of a game or a program).": "今、AIPlaysAllにキャプチャーボードの映像がありません。キャプチャーボードを使うページ（ゲームまたはプログラムのページ）を開いてください。",
  "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "AIPlaysAllがキャプチャーボードを使い続けられるように、OBSの「%1」がキャプチャーボードを解放するようにしました。このシーンでは非表示にし、表示されている間だけキャプチャーボードを使います。",
  "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBSが別のPCにあります。AIPlaysAll経由のキャプチャーボードは、OBSがこのPCにある場合だけ使えます。",
  "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "ゲーム：AIPlaysAll経由のキャプチャーボード（%1）。音声：OBSの「音声入力キャプチャ（Audio Input Capture）」で、キャプチャーボードの音声デバイスを追加してください。",

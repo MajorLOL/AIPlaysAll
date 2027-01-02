@@ -340,8 +340,7 @@ std::vector<std::string> split_list(const std::string& s, const char* none){
 Data::Data(const std::string& root)
     : m_root(root)
 {
-    std::string sep = root.empty() || root.back() == '/' || root.back() == '\\' ? "" : "/";
-    auto read = [&](const char* path){ return read_file(root + sep + path); };
+    auto read = [&](const char* path){ return read_decomp(root, path); };
 
     {   //  species
         std::string t = read("src/data/pokemon/species_info.h");

@@ -138,19 +138,12 @@ const AutoStoryMaps::MapSet& maps_of(const Story& story){
 
 //  How well the picture fits the map with the player on "tile", 1 at most.
 //  "words": a text box covers the bottom, which is left out.
-double fit_on_tile(const Story& story, AutoStoryScroll::Screen screen, const StoryTile& tile, bool words){
-    constexpr int CELL = AutoStoryPlace::CELL_PIXELS;
-    const char* map = story.script.map_names[tile.map];
-    int16_t cells[AutoStoryPlace::CELLS_X * AutoStoryPlace::CELLS_Y];
-    if (words && AutoStoryPlace::view_from(maps_of(story), cells, map, tile.x, tile.y)){
-        for (int y = 112; y < AutoStoryScroll::SCREEN_HEIGHT; y++){
-            for (int x = 0; x < AutoStoryScroll::SCREEN_WIDTH; x++){
-                const int cell = cells[y / CELL * AutoStoryPlace::CELLS_X + x / CELL];
-                screen.pixels[(size_t)(y * AutoStoryScroll::SCREEN_WIDTH + x)] = (uint8_t)std::max(cell, 0);
-            }
-        }
-    }
-    return AutoStoryPlace::find_place(maps_of(story), screen, map, tile.x, tile.y, 0).best;
+double fit_on_tile(const Story& story, const AutoStoryScroll::Screen& screen, const StoryTile& tile, bool words){
+    constexpr int ABOVE_THE_WORDS = 112 / AutoStoryPlace::CELL_PIXELS;
+    return AutoStoryPlace::find_place(
+        maps_of(story), screen, story.script.map_names[tile.map], tile.x, tile.y, 0,
+        words ? ABOVE_THE_WORDS : AutoStoryPlace::CELLS_Y
+    ).best;
 }
 
 
@@ -346,6 +339,8 @@ private:
 
     enum class Event{ NOTHING, BATTLE, WORDS, WARP };
     Event what_happened(bool changed, bool warp_possible);
+    //  The picture is another map than the one around "tile".
+    bool elsewhere(const AutoStoryScroll::Screen& screen, const StoryTile& tile) const;
     bool scene_began(const Goal& goal, Event event) const;
     bool deal_with(Event event);
     bool walk_around(const Goal& goal, int along);
@@ -362,7 +357,26 @@ private:
     const bool train;
     //  How bright black is in the dark, on this capture card.
     double dark_level = BLACK_AT_MOST;
+    //  what_happened() saw a black picture.
+    bool went_black = false;
 };
+
+
+//  At the start of the walks the right tile fits 0.77 and more (with two
+//  MACHOKE in the picture) where it is not dark. Another map of the story fits
+//  less than 0.5 in 87 of 100 places, half of them less than 0.31.
+bool Walker::elsewhere(const AutoStoryScroll::Screen& screen, const StoryTile& tile) const{
+    VideoSnapshot frame = story.snapshot();
+    if (!frame || battle_shown(*frame.frame, story.game) || words_shown(*frame.frame, story.game) ||
+        dark_picture(story, screen, tile)
+    ){
+        return false;
+    }
+    const AutoStoryPlace::Place place = AutoStoryPlace::find_place(
+        maps_of(story), screen, story.script.map_names[tile.map], tile.x, tile.y, 5
+    );
+    return place.known && place.best < 0.5;
+}
 
 
 //  See where the player stands at the start of a walk. After a warp the
@@ -386,6 +400,7 @@ void Walker::arrive(const StoryTile& expected, bool dark){
     AutoStoryScroll::Screen screen;
     AutoStoryPlace::Place place;
     StoryTile last;
+    bool fitted = false;
     while (true){
         still_picture(story, screen, 1500ms);
         place = AutoStoryPlace::find_place(
@@ -408,12 +423,24 @@ void Walker::arrive(const StoryTile& expected, bool dark){
             }
             last = seen;
         }
-        if (current_time() >= deadline){
+        //  Where the rooms are alike (Petalburg's Gym) or much is in the way,
+        //  waiting makes it no clearer: twice the best place is the right one.
+        //  (Never another one than that: among rooms that are alike, one five
+        //  tiles beside the player has fitted best.)
+        const bool fits = believed == expected && place.x == 0 && place.y == 0 && place.best >= 0.7;
+        if (current_time() >= deadline || (fits && fitted)){
             break;
         }
+        fitted = fits;
         story.wait(300ms);
     }
     story.log(std::string("The picture does not tell the tile at the start of ") + where + ": " + place.summary());
+    if (elsewhere(screen, believed) && story.began_elsewhere.insert(where).second){
+        story.fail(
+            std::string("The player is not at the start of ") + where + ", " + story.tile_name(believed) +
+            ", but on another map."
+        );
+    }
     story.at = believed;
     story.seen_clearly = false;
 }
@@ -548,8 +575,10 @@ void Walker::look(const StoryTile& from, DpadPosition d, int wanted, const Move&
         //  Not where the input should have ended: someone in the way may have
         //  stopped the run anywhere.
         double best = place.best;
-        for (int tiles = 0; tiles <= wanted; tiles += 2 * AutoStoryPlace::DEFAULT_REACH){
-            const StoryTile tile = moved(from, d, tiles);
+        //  (To the end of the run, the likeliest place when the count was lost.)
+        constexpr int SPAN = 2 * AutoStoryPlace::DEFAULT_REACH;
+        for (int tiles = 0; tiles < wanted + SPAN; tiles += SPAN){
+            const StoryTile tile = moved(from, d, std::min(tiles, wanted));
             const AutoStoryPlace::Place other = AutoStoryPlace::find_place(
                 maps_of(story), screen, story.script.map_names[from.map], tile.x, tile.y
             );
@@ -593,9 +622,9 @@ void Walker::look(const StoryTile& from, DpadPosition d, int wanted, const Move&
 Walker::Event Walker::what_happened(bool changed, bool warp_possible){
     const WallClock deadline = current_time() + (changed ? 8000ms : 1500ms);
     WallClock map_since = WallClock::min();
-    bool black = false;
-    AutoStoryScroll::Screen previous;
-    bool has_previous = false;
+    bool& black = went_black;
+    black = false;
+    AutoStoryScroll::Screen now;
     while (current_time() < deadline){
         VideoSnapshot frame = story.snapshot();
         if (!frame){
@@ -608,33 +637,26 @@ Walker::Event Walker::what_happened(bool changed, bool warp_possible){
         if (words_shown(*frame.frame, story.game)){
             return Event::WORDS;
         }
-        AutoStoryScroll::Screen now = sample_game(*frame.frame);
+        const bool still = still_picture(story, now, STILL_AT_SEA);
         if (faded(now)){
             black = true;
             map_since = WallClock::min();
-            has_previous = false;
-        }else{
+        }else if (!still){
+            map_since = WallClock::min();
+        }else if (map_since == WallClock::min()){
+            map_since = current_time();
+        }else if (changed && current_time() - map_since >= 1500ms){
             //  A new map that is up and still for a while: no battle. (The
             //  battle's text box is up as soon as its picture is.)
-            const bool still = has_previous && AutoStoryScroll::screen_mismatch(previous, now, 0, 0) <= 2.5;
-            previous = std::move(now);
-            has_previous = true;
-            if (!still){
-                map_since = WallClock::min();
-            }else if (map_since == WallClock::min()){
-                map_since = current_time();
-            }else if (changed && current_time() - map_since >= 1500ms){
-                return black && warp_possible ? Event::WARP : Event::NOTHING;
-            }else if (changed && !black && story.at.known() && current_time() - map_since >= 300ms &&
-                AutoStoryPlace::find_place(
-                    maps_of(story), previous, story.script.map_names[story.at.map], story.at.x, story.at.y
-                ).clear
-            ){
-                //  The same map is back, without a fade: a poisoned Pokemon.
-                return Event::NOTHING;
-            }
+            return black && warp_possible ? Event::WARP : Event::NOTHING;
+        }else if (changed && !black && story.at.known() && current_time() - map_since >= 300ms &&
+            AutoStoryPlace::find_place(
+                maps_of(story), now, story.script.map_names[story.at.map], story.at.x, story.at.y
+            ).clear
+        ){
+            //  The same map is back, without a fade: a poisoned Pokemon.
+            return Event::NOTHING;
         }
-        story.wait(100ms);
     }
     return Event::NOTHING;
 }
@@ -811,6 +833,26 @@ Walker::Result Walker::walk(const Goal& goal, bool dark){
             const Event event = what_happened(true, goal.warp_at_end && near_end);
             if (event == Event::WARP){
                 return Result::WARPED;
+            }
+            AutoStoryScroll::Screen now;
+            if (event == Event::NOTHING && went_black && !dark &&
+                still_picture(story, now, 1000ms) && elsewhere(now, story.at)
+            ){
+                //  A door or a hole that the count did not expect yet, or not
+                //  at all.
+                if (goal.warp_at_end){
+                    return Result::WARPED;
+                }
+                if (goal.scene_at_end){
+                    return Result::SCENE;
+                }
+                story.fail(std::string("The player was taken to another map in ") + where + ": " + made.video);
+            }
+            if (event == Event::NOTHING){
+                story.log(
+                    std::string("The picture changed in ") + where + ", and the map is back: " + made.video + ".",
+                    COLOR_ORANGE
+                );
             }
             if (goal.scene_at_end && near_end && scene_began(goal, event)){
                 return Result::SCENE;
@@ -1116,8 +1158,7 @@ bool read_words(Story& story, const char* where){
     const WallClock deadline = current_time() + 60000ms;
     WallClock last_words = current_time();
     WallClock last_change = last_words;
-    AutoStoryScroll::Screen previous;
-    bool has_previous = false;
+    AutoStoryScroll::Screen now;
     //  No battle after the words. A black picture of a second or more in
     //  between: the starter fainted from poison, and the player is in front of
     //  the last nurse now (field_poison.c; overworld.c, CB2_WhiteOut: 120
@@ -1142,15 +1183,14 @@ bool read_words(Story& story, const char* where){
         }
         if (words_shown(*frame.frame, story.game)){
             story.press(BUTTON_B, 100ms, 250ms);
-            last_words = current_time();
-            has_previous = false;
+            last_words = last_change = current_time();
             continue;
         }
         //  Between the words and the text box of a battle: flashes, a
         //  transition and a black picture, 3 to 5 seconds together. No battle:
         //  the map stands still. (Not where ash falls. In the dark, a
         //  transition is not seen until it reaches the lit circle.)
-        AutoStoryScroll::Screen now = sample_game(*frame.frame);
+        const bool still = still_picture(story, now, STILL_AT_SEA);
         const bool black = faded(now);
         if (black){
             black_since = std::min(black_since, current_time());
@@ -1160,17 +1200,13 @@ bool read_words(Story& story, const char* where){
         }else{
             black_since = WallClock::max();
         }
-        const bool still = has_previous && !black && AutoStoryScroll::screen_mismatch(previous, now, 0, 0) <= 2.5;
         const Milliseconds enough = outside(now).brightness > BLACK_AT_MOST ? 1500ms : 3500ms;
-        previous = std::move(now);
-        has_previous = true;
-        if (!still){
+        if (!still || black){
             last_change = current_time();
         }
         if (current_time() - last_change >= enough || (!black && current_time() - last_words >= 6000ms)){
             return no_battle();
         }
-        story.wait(100ms);
     }
     return no_battle();
 }
@@ -1239,7 +1275,7 @@ StoryTile walk_leg(Story& story, int32_t index){
             walker.surfing = false;
             continue;
         default:
-            story.fail(std::string("The program does not do this in Emerald yet: ") + leg.name);
+            story.fail(std::string("The program does not do this in this game yet: ") + leg.name);
         }
         const bool onto_warp = last && leg.end == LegEnd::WARP_STEP;
         tile = moved(tile, run.direction, run.count);

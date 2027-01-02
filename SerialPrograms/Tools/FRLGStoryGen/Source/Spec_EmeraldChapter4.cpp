@@ -64,7 +64,7 @@ Json CHAPTER4(){
             //  YES heals the party (Common_EventScript_OutOfCenterPartyHeal),
             //  "another rest?" NO.
             talk("MAP_ROUTE111_OLD_LADYS_REST_STOP", {.xy = xy(6, 3), .mode = "plain", .label = "OldLady"}),
-            cutscene(15000, 60000, "The old lady's rest stop", {.answer = "yes,no"}),
+            cutscene(15000, 60000, "The old lady's rest stop", {.answer = "yes,no", .heals = true}),
             //  Route112_CableCarStation_EventScript_Attendant, YES: the player
             //  walks up 3, rides (src/cable_car.c, 570 frames of a moving
             //  picture between two fades) and walks down 3 out of the car

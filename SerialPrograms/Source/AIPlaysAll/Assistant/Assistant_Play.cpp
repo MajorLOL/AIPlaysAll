@@ -574,7 +574,7 @@ std::string PlaySession::why_unavailable(CancellableScope& scope, bool pictures,
         if (!service->has_ai(AiUse::PLAY)){
             return other.active()
                 ? not_ready_text(other).toStdString()
-                : "No AI is connected yet. Click \"AI Assistant\" along the top of the window and connect one there first.";
+                : "No AI is connected yet. Find \"AI Assistant\" with \"Say what you want\" and connect one there first.";
         }
         return pictures && !other.pictures ? no_pictures_text(other).toStdString() : std::string();
     }, text);

@@ -95,6 +95,15 @@ FixedLimitVector<ConfigOption*> BatchOption::options() const{
     }
     return ret;
 }
+std::vector<std::string> BatchOption::hidden_names() const{
+    std::vector<std::string> ret;
+    for (const auto& item : m_data->m_options){
+        if (!item.second.empty() && item.first->visibility() == ConfigOptionState::HIDDEN){
+            ret.emplace_back(item.second);
+        }
+    }
+    return ret;
+}
 
 
 

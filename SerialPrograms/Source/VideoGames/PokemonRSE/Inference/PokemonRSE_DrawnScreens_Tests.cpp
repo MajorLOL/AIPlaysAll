@@ -237,6 +237,77 @@ public:
 };
 
 
+//  A capture card that compresses the picture (MJPEG, 4:2:0) keeps little more
+//  of the colour than the average of 16 x 16 pixels; the brightness stays.
+ImageRGB32 compressed(const ImageRGB32& image){
+    const size_t SIZE = 16;
+    ImageRGB32 out(image.width(), image.height());
+    for (size_t top = 0; top < image.height(); top += SIZE){
+        for (size_t left = 0; left < image.width(); left += SIZE){
+            const size_t bottom = std::min(top + SIZE, image.height());
+            const size_t right = std::min(left + SIZE, image.width());
+            auto light = [](uint32_t pixel){
+                const Color color(pixel);
+                return 0.299 * color.red() + 0.587 * color.green() + 0.114 * color.blue();
+            };
+            double blue = 0;
+            double red = 0;
+            for (size_t r = top; r < bottom; r++){
+                for (size_t c = left; c < right; c++){
+                    const Color color(image.pixel(c, r));
+                    const double y = light(image.pixel(c, r));
+                    blue += color.blue() - y;
+                    red += color.red() - y;
+                }
+            }
+            const double pixels = (double)((bottom - top) * (right - left));
+            blue /= pixels;
+            red /= pixels;
+            const double green = -(0.299 * red + 0.114 * blue) / 0.587;
+            for (size_t r = top; r < bottom; r++){
+                for (size_t c = left; c < right; c++){
+                    const double y = light(image.pixel(c, r));
+                    auto part = [](double value){ return (uint8_t)std::clamp(value + 0.5, 0., 255.); };
+                    out.pixel(c, r) = combine_rgb(part(y + red), part(y + green), part(y + blue));
+                }
+            }
+        }
+    }
+    return out;
+}
+
+
+class Test_LoadMenuCompressed : public UnitTest{
+public:
+    Test_LoadMenuCompressed()
+        : UnitTest("PokemonRSE::LoadMenuDetector - a compressed picture")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (bool emerald : {true, false}){
+            for (bool four_rows : {false, true}){
+                for (size_t chosen : {0u, 1u}){
+                    for (size_t height : {480u, 720u, 1080u}){
+                        LoadMenuDetector menu(COLOR_RED);
+                        //  The first of the game's frames is dark green outside.
+                        GbaScreen game = main_menu(emerald, true, four_rows, chosen);
+                        for (size_t y = 0; y < (four_rows ? 160u : 128u); y += y == 0 ? 64 : 32){
+                            game.rect(8, y + 1, 1, y == 0 ? 62 : 30, combine_rgb(57, 115, 57));
+                            game.rect(231, y + 1, 1, y == 0 ? 62 : 30, combine_rgb(57, 115, 57));
+                        }
+                        const ImageRGB32 screen = compressed(game.screen(height * 16 / 9, height));
+                        if (menu.detect(screen) != (chosen == 0)){
+                            return std::string(emerald ? "Emerald" : "Ruby and Sapphire") + ", row " + std::to_string(chosen + 1)
+                                + " at " + std::to_string(height) + "p: the menu was " + (chosen == 0 ? "not seen." : "seen.");
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 class Test_BatteryDry : public UnitTest{
 public:
     Test_BatteryDry()
@@ -1157,6 +1228,7 @@ public:
 void add_tests_drawn_screens(UnitTestDatabase& database){
     database.add<Test_FishingText>();
     database.add<Test_BatteryDry>();
+    database.add<Test_LoadMenuCompressed>();
     database.add<Test_FishingOtherText>();
     database.add<Test_FishingWatcher>();
     //  From a fast setup to a slow one (300 to 400 ms in all), and one that is

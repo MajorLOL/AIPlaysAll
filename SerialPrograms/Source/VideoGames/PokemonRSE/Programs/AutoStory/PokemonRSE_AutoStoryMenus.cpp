@@ -17,6 +17,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
+#include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BerryPocketReader.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Navigation.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "PokemonRSE_AutoStoryMenus.h"
@@ -29,8 +30,11 @@ namespace PokemonRSE{
 namespace{
 
 
-//  Red letters (the chosen setting of the option menu) in a box.
-size_t red_pixels(const ImageViewRGB32& frame, const ImageFloatBox& box){
+//  Red letters (the chosen setting of the option menu) in a box: how much of
+//  the box is red, 0 to 1. They are (255, 139, 131) with a shadow of
+//  (255, 49, 24), the settings that are not chosen (255, 180, 82) and
+//  (197, 123, 0).
+double red_part(const ImageViewRGB32& frame, const ImageFloatBox& box){
     ImageViewRGB32 image = game_part(frame, box);
     size_t count = 0;
     for (size_t y = 0; y < image.height(); y++){
@@ -39,12 +43,12 @@ size_t red_pixels(const ImageViewRGB32& frame, const ImageFloatBox& box){
             const int r = (int)((p >> 16) & 0xff);
             const int g = (int)((p >> 8) & 0xff);
             const int b = (int)(p & 0xff);
-            if (r >= 170 && g <= 130 && b <= 130 && r - g >= 80){
+            if (r >= 150 && r - g >= 95 && r - b >= 60){
                 count++;
             }
         }
     }
-    return count;
+    return (double)count / (double)std::max<size_t>(image.width() * image.height(), 1);
 }
 
 
@@ -124,7 +128,10 @@ ImageFloatBox bag_arrow(int row){
     return gba_box(112, 18 + 16 * row, 7, 12);
 }
 //  The row that the cursor is on; -1: none (no bag on the screen).
-int bag_cursor(const ImageViewRGB32& frame){
+int bag_cursor(const ImageViewRGB32& frame, StoryGame game){
+    if (game == StoryGame::RUBY_SAPPHIRE){
+        return RubyMenus::read_bag_line(frame);
+    }
     int best = -1;
     double most = 0.12;
     for (int row = 0; row < BAG_ROWS; row++){
@@ -137,41 +144,22 @@ int bag_cursor(const ImageViewRGB32& frame){
     return best;
 }
 
-//  Letters only: OCR adds and drops spaces and marks.
-std::string letters(const std::string& text){
-    std::string ret;
-    for (char c : text){
-        if (c >= 'a' && c <= 'z'){
-            ret += c;
-        }else if (c >= 'A' && c <= 'Z'){
-            ret += (char)(c - 'A' + 'a');
-        }
+//  The pocket with the TMs and HMs is open. "name": what the log says.
+bool machines_shown(const ImageViewRGB32& frame, StoryGame game, std::string& name){
+    if (game == StoryGame::RUBY_SAPPHIRE){
+        const int pocket = RubyMenus::read_bag_pocket(frame);
+        name = pocket < 0 ? "not seen" : std::to_string(pocket + 1) + " of 5";
+        return pocket == RubyMenus::MACHINES_POCKET;
     }
-    return ret;
+    name = only_letters(read_dark_text(frame, POCKET_NAME, true));
+    //  "TMs & HMs"
+    return has(name, "tms") || has(name, "hms");
 }
-//  "text" has "name", with a wrong letter or two in a long one (the text is
-//  small: "ROCK SMASH" may read as "rock smasii").
-bool reads_as(const std::string& text, const std::string& name){
-    const std::string have = letters(text);
-    const std::string want = letters(name);
-    if (want.empty() || have.size() + 1 < want.size()){
-        return false;
-    }
-    const size_t allowed = want.size() / 5;
-    //  The best place of "want" in "have" (edit distance, any start and end).
-    std::vector<size_t> row(have.size() + 1, 0);
-    for (size_t i = 1; i <= want.size(); i++){
-        std::vector<size_t> next(have.size() + 1, i);
-        for (size_t j = 1; j <= have.size(); j++){
-            next[j] = std::min({
-                row[j - 1] + (want[i - 1] == have[j - 1] ? 0 : 1),
-                row[j] + 1,
-                next[j - 1] + 1,
-            });
-        }
-        row = std::move(next);
-    }
-    return *std::min_element(row.begin(), row.end()) <= allowed;
+//  The letters of a line of the list.
+std::string read_bag_row(const ImageViewRGB32& frame, StoryGame game, int row){
+    return read_dark_text(
+        frame, game == StoryGame::RUBY_SAPPHIRE ? RubyMenus::bag_machine_name(row) : bag_row(row), true
+    );
 }
 
 //  In the bag: the pocket with the TMs and HMs, the cursor on "move".
@@ -181,9 +169,8 @@ bool find_in_bag(Story& story, const std::string& move){
         if (!frame){
             continue;
         }
-        const std::string name = letters(read_dark_text(*frame.frame, POCKET_NAME, true));
-        //  "TMs & HMs"
-        const bool machines = has(name, "tms") || has(name, "hms");
+        std::string name;
+        const bool machines = machines_shown(*frame.frame, story.game, name);
         story.log("The bag's pocket: " + name + (machines ? " (TMs and HMs)" : ""));
         //  Down to the end of the list and, as the bag opens where it was
         //  left, up to its start.
@@ -202,7 +189,7 @@ bool find_in_bag(Story& story, const std::string& move){
             if (!frame){
                 continue;
             }
-            const int cursor = bag_cursor(*frame.frame);
+            const int cursor = bag_cursor(*frame.frame, story.game);
             if (cursor < 0){
                 story.wait(300ms);
                 still++;
@@ -210,7 +197,7 @@ bool find_in_bag(Story& story, const std::string& move){
             }
             int found = -1;
             for (int row = 0; row < BAG_ROWS; row++){
-                if (reads_as(read_dark_text(*frame.frame, bag_row(row), true), move)){
+                if (reads_as(read_bag_row(*frame.frame, story.game, row), move)){
                     found = row;
                     break;
                 }
@@ -226,7 +213,7 @@ bool find_in_bag(Story& story, const std::string& move){
                 break;
             }
             //  Further along the list.
-            const std::string now = read_dark_text(*frame.frame, bag_row(cursor), true);
+            const std::string now = read_bag_row(*frame.frame, story.game, cursor);
             still = now == last ? still + 1 : 0;
             last = now;
             story.dpad(up ? DPAD_UP : DPAD_DOWN, 80ms, 250ms);
@@ -241,6 +228,7 @@ bool find_in_bag(Story& story, const std::string& move){
 //  SMASH. Teach ROCK SMASH to a POKeMON?" YES (item_use.c). False: the party
 //  did not come.
 bool boot_up_machine(Story& story){
+    const bool ruby = story.game == StoryGame::RUBY_SAPPHIRE;
     bool asked = false;
     WallClock last_words = current_time();
     const WallClock deadline = current_time() + 30000ms;
@@ -249,6 +237,25 @@ bool boot_up_machine(Story& story){
         if (!frame){
             story.wait(200ms);
             continue;
+        }
+        if (ruby){
+            if (RubyMenus::teach_whom_shown(*frame.frame)){
+                //  (Also when an A for the words was the YES, because the
+                //  question came just then.)
+                story.wait(300ms);
+                return true;
+            }
+            const int line = RubyMenus::read_teach_question(*frame.frame);
+            if (line >= 0){
+                if (line > 0){
+                    story.dpad(DPAD_UP, 80ms, 200ms);
+                }else{
+                    story.press(BUTTON_A, 100ms, 500ms);
+                    asked = true;
+                }
+                last_words = current_time();
+                continue;
+            }
         }
         if (question_shown(*frame.frame, story.game)){
             answer_question(story, true);
@@ -275,11 +282,7 @@ bool boot_up_machine(Story& story){
 //  The menu (src/option_menu.c): rows of 16 pixels from y = 40, the first
 //  choice at x = 120, the last one right-aligned at x = 214.
 bool set_options(Story& story){
-    struct Row{
-        const char* name;
-        double y;
-    };
-    const Row rows[3] = {{"TEXT SPEED", 40}, {"BATTLE SCENE", 56}, {"BATTLE STYLE", 72}};
+    const char* const ROWS[3] = {"TEXT SPEED", "BATTLE SCENE", "BATTLE STYLE"};
     bool all = true;
     for (int r = 0; r < 3; r++){
         bool done = false;
@@ -289,24 +292,19 @@ bool set_options(Story& story){
             if (!frame){
                 continue;
             }
-            const size_t first = red_pixels(*frame.frame, gba_box(118, rows[r].y + 2, 30, 12));
-            const size_t last = red_pixels(*frame.frame, gba_box(186, rows[r].y + 2, 30, 12));
-            if (first == 0 && last == 0 && tries == 0 && r == 0){
-                //  Text speed MID is red in the middle: try further.
-                const size_t mid = red_pixels(*frame.frame, gba_box(150, rows[r].y + 2, 32, 12));
-                if (mid == 0){
-                    story.log("The option menu was not read (no red choice).", COLOR_ORANGE);
-                    story.press(BUTTON_B, 100ms, 1500ms);
-                    return false;
-                }
+            const int choice = read_option_choice(*frame.frame, r);
+            if (choice < 0 && tries == 0 && r == 0){
+                story.log("The option menu was not read (no red choice).", COLOR_ORANGE);
+                story.press(BUTTON_B, 100ms, 1500ms);
+                return false;
             }
-            if (last > first && last > 10){
+            if (choice == 2){
                 done = true;
                 break;
             }
             story.dpad(DPAD_RIGHT, 80ms, 250ms);
         }
-        story.log(std::string("Option ") + rows[r].name + (done ? ": set." : ": not read."), done ? COLOR_BLUE : COLOR_ORANGE);
+        story.log(std::string("Option ") + ROWS[r] + (done ? ": set." : ": not read."), done ? COLOR_BLUE : COLOR_ORANGE);
         all = all && done;
         story.dpad(DPAD_DOWN, 80ms, 250ms);
     }
@@ -334,6 +332,101 @@ void to_title(Story& story){
 
 }   //  namespace
 
+
+
+int read_option_choice(const ImageViewRGB32& frame, int row){
+    const double y = 42 + 16 * row;
+    const double parts[3] = {
+        red_part(frame, gba_box(118, y, 30, 12)),
+        red_part(frame, gba_box(150, y, 32, 12)),
+        red_part(frame, gba_box(186, y, 30, 12)),
+    };
+    const int best = (int)(std::max_element(parts, parts + 3) - parts);
+    for (int c = 0; c < 3; c++){
+        if (c != best && 2 * parts[c] > parts[best]){
+            return -1;
+        }
+    }
+    return parts[best] >= 0.05 ? best : -1;
+}
+
+
+namespace RubyMenus{
+
+int read_bag_pocket(const ImageViewRGB32& frame){
+    if (!bag_list_shown(frame)){
+        return -1;
+    }
+    //  DrawPocketIndicatorDots(): five tiles from (5, 9) on. The dot of the open
+    //  pocket has 4 x 4 pixels, red (255,0,0) in the boy's bag and blue
+    //  (106,180,213) in the girl's (graphics/interface/bag_screen_male.pal and
+    //  _female.pal), the others 2 x 2 yellow ones. Around them is that blue, and
+    //  a darker one, in the boy's bag, and pink in the girl's.
+    int found = -1;
+    for (int pocket = 0; pocket < 5; pocket++){
+        const ImageViewRGB32 dot = game_part(frame, gba_box(42.5 + 8 * pocket, 75.5, 3, 3));
+        size_t red = 0;
+        size_t blue = 0;
+        for (size_t y = 0; y < dot.height(); y++){
+            for (size_t x = 0; x < dot.width(); x++){
+                const uint32_t p = dot.pixel(x, y);
+                const int r = (int)((p >> 16) & 0xff);
+                const int g = (int)((p >> 8) & 0xff);
+                const int b = (int)(p & 0xff);
+                red += r >= 170 && r - g >= 90 && r - b >= 90 ? 1 : 0;
+                blue += r >= 75 && g >= 150 && b - r >= 60 && g - r >= 40 ? 1 : 0;
+            }
+        }
+        if (2 * std::max(red, blue) < dot.width() * dot.height()){
+            continue;
+        }
+        if (found >= 0){
+            return -1;
+        }
+        found = pocket;
+    }
+    return found;
+}
+int read_bag_line(const ImageViewRGB32& frame){
+    return bag_list_shown(frame) ? StoryBattleScreen::read_outline_line(frame, 112, 16, 120, BAG_ROWS) : -1;
+}
+ImageFloatBox bag_machine_name(int row){
+    //  sub_80A4548(): the name from x 136 on, "x 1" up to 232. Without the lines
+    //  of the outline: its first and last row, and the column at x 232.
+    return gba_box(135, 17 + 16 * row, 96, 14);
+}
+int read_teach_question(const ImageViewRGB32& frame){
+    return StoryBattleScreen::read_outline_line(frame, 64, 64, 40, 2);
+}
+bool teach_whom_shown(const ImageViewRGB32& frame){
+    //  (Not the text box of the bag, which is white there too.)
+    return !words_shown(frame, StoryGame::RUBY_SAPPHIRE) &&
+        StoryBattleScreen::read_window_words(frame, 0, 16, 23, 19).shown;
+}
+
+BirchScreen read_birch(const ImageViewRGB32& frame, int& line){
+    using StoryBattleScreen::read_outline_line;
+    line = -1;
+    const StoryBattleScreen::WindowWords words = StoryBattleScreen::read_window_words(frame, 2, 13, 27, 18);
+    if (!words.shown){
+        return BirchScreen::NONE;
+    }
+    line = read_outline_line(frame, 24, 40, 40, 2);
+    if (line >= 0){
+        return BirchScreen::BOY_GIRL;
+    }
+    line = read_outline_line(frame, 24, 16, 72, 5);
+    if (line >= 0){
+        return BirchScreen::NAMES;
+    }
+    line = read_outline_line(frame, 24, 16, 40, 2);
+    if (line >= 0){
+        return BirchScreen::YES_NO;
+    }
+    return words.arrow ? BirchScreen::WORDS_WAIT : BirchScreen::WORDS;
+}
+
+}
 
 
 StartMenuState start_menu_state(bool party, bool pokedex, bool pokenav){
@@ -446,7 +539,9 @@ void teach_move(Story& story, StoryBattleMemory& memory, StartMenuState state, c
             if (boot_up_machine(story)){
                 //  "Teach which POKeMON?" The cursor is on the lead.
                 story.press(BUTTON_A, 100ms, 500ms);
-                learned = run_story_learn(story.console, story.context, starter, memory, move) == StoryLearnEnd::LEARNED;
+                learned = run_story_learn(
+                    story.console, story.context, starter, memory, move, story.game
+                ) == StoryLearnEnd::LEARNED;
             }
         }else{
             story.log(move + " was not found in the bag.", COLOR_ORANGE);
@@ -483,9 +578,13 @@ void load_save(Story& story, bool options){
         }
         story.wait(300ms);
         if (options){
-            //  CONTINUE, NEW GAME, OPTION.
-            story.dpad(DPAD_DOWN, 80ms, 300ms);
-            story.dpad(DPAD_DOWN, 80ms, 300ms);
+            //  CONTINUE, NEW GAME, OPTION. A save that has had them also has
+            //  MYSTERY EVENTS (Ruby and Sapphire, main_menu.c) or MYSTERY GIFT
+            //  and MYSTERY EVENTS (Emerald) before OPTION, which is always the
+            //  last row. The cursor stops there: DOWN once too often is no harm.
+            for (int i = 0; i < 4; i++){
+                story.dpad(DPAD_DOWN, 80ms, 300ms);
+            }
             story.press(BUTTON_A, 100ms, 1500ms);
             if (!set_options(story)){
                 options_not_set(story);
@@ -512,6 +611,169 @@ void load_save(Story& story, bool options){
     }
     story.fail("Could not load the save after 5 resets.");
 }
+
+
+namespace{
+
+//  PROF. BIRCH's speech in Emerald (main_menu.c). A text with a red arrow goes
+//  on with A. One without waits for A too, once it stands: "Are you a boy? Or
+//  are you a girl?" (BOY is chosen), "What's your name?" and "So it's BRENDAN?"
+//  (YES is chosen).
+void emerald_birch(Story& story){
+    const ImageFloatBox TEXT_BOX = gba_box(20, 118, 200, 36);
+    ImageRGB32 text_before;
+    WallClock text_since = current_time();
+    bool gender = false;
+    bool named = false;
+    bool confirmed = false;
+    WallClock quiet_since = current_time();
+    const WallClock deadline = current_time() + std::chrono::minutes(5);
+    while (current_time() < deadline){
+        VideoSnapshot frame = story.snapshot();
+        if (!frame){
+            story.wait(200ms);
+            continue;
+        }
+        const ImageViewRGB32 image = *frame.frame;
+        if (words_shown(image, StoryGame::EMERALD)){
+            quiet_since = current_time();
+            AdvanceDialogDetector arrow(COLOR_RED);
+            if (arrow.detect(image)){
+                story.press(BUTTON_A, 100ms, 300ms);
+                text_since = current_time();
+                continue;
+            }
+            ImageRGB32 text_now = game_part(image, TEXT_BOX).copy();
+            const bool same = text_now.width() == text_before.width() && text_now.height() == text_before.height() &&
+                ImageMatch::pixel_RMSD(text_now, text_before) <= 15;
+            text_before = std::move(text_now);
+            if (!same){
+                text_since = current_time();
+            }
+            if (current_time() - text_since < 1500ms){
+                story.wait(250ms);
+                continue;
+            }
+            const std::string text = read_text_box(image, false);
+            story.log("Waits for A: \"" + text + "\"");
+            if (named){
+                confirmed = true;
+            }else if (has(text, "girl") || has(text, "name")){
+                gender = true;
+            }
+            story.press(BUTTON_A, 100ms, 800ms);
+            text_since = current_time();
+            quiet_since = current_time();
+            continue;
+        }
+        //  No text box: the naming screen (after BOY), or the truck at the end.
+        if (gender && !confirmed && current_time() - quiet_since >= 2500ms){
+            //  START goes to OK. No name typed: the game's own suggestion.
+            story.log("Naming screen: no name, so the suggested one. OK.");
+            story.press(BUTTON_PLUS, 100ms, 500ms);
+            story.press(BUTTON_A, 100ms, 2000ms);
+            named = true;
+            quiet_since = current_time();
+            continue;
+        }
+        if (confirmed && current_time() - quiet_since >= 4000ms){
+            story.log("In the moving truck.");
+            return;
+        }
+        story.wait(250ms);
+    }
+    story.fail("The new game did not reach the truck in 5 minutes.");
+}
+
+//  Ruby and Sapphire: his words are in a window in the player's frame, and his
+//  questions are lists with the red outline: BOY / GIRL, NEW NAME and four
+//  names, YES / NO. A text that waits for a button shows the red arrow; the
+//  others go on, or open their list, by themselves (main_menu.c,
+//  Task_NewGameSpeech1() to 33). B reads on: it does nothing in BOY / GIRL, and
+//  where it comes just as another list opens, he asks BOY / GIRL once more.
+void ruby_birch(Story& story){
+    using RubyMenus::BirchScreen;
+    bool spoken = false;
+    bool confirmed = false;
+    BirchScreen last = BirchScreen::NONE;
+    WallClock screen_since = current_time();
+    const WallClock deadline = screen_since + std::chrono::minutes(5);
+    while (current_time() < deadline){
+        VideoSnapshot frame = story.snapshot();
+        if (!frame){
+            story.wait(200ms);
+            continue;
+        }
+        int line = -1;
+        const BirchScreen screen = RubyMenus::read_birch(*frame.frame, line);
+        const WallClock now = current_time();
+        if (screen != last){
+            last = screen;
+            screen_since = now;
+        }
+        switch (screen){
+        case BirchScreen::NONE:
+            if (confirmed && now - screen_since >= 4000ms){
+                story.log("In the moving truck.");
+                return;
+            }
+            if (spoken && !confirmed && now - screen_since >= 2500ms){
+                //  NEW NAME was chosen after all: START goes to OK, and no
+                //  name typed keeps the first one of the list.
+                story.log("Naming screen: no name, so the suggested one. OK.");
+                story.press(BUTTON_PLUS, 100ms, 500ms);
+                story.press(BUTTON_A, 100ms, 2000ms);
+                screen_since = current_time();
+            }
+            break;
+        case BirchScreen::WORDS:
+            //  They are printed, or the cry of AZURILL is awaited: 5 seconds
+            //  at most.
+            spoken = true;
+            if (now - screen_since >= 8000ms){
+                //  A list whose cursor is not seen. A takes its first line.
+                story.log("PROF. BIRCH waits for something that was not read: A.", COLOR_ORANGE);
+                story.press(BUTTON_A, 100ms, 500ms);
+                screen_since = current_time();
+            }
+            break;
+        case BirchScreen::WORDS_WAIT:
+            spoken = true;
+            story.press(BUTTON_B, 100ms, 200ms);
+            break;
+        case BirchScreen::BOY_GIRL:
+            confirmed = false;
+            if (line > 0){
+                story.dpad(DPAD_UP, 80ms, 1000ms);      //  (MAY goes, BRENDAN comes.)
+                break;
+            }
+            story.log("PROF. BIRCH: BOY.");
+            story.press(BUTTON_A, 100ms, 500ms);
+            break;
+        case BirchScreen::NAMES:
+            if (line == 0){
+                story.dpad(DPAD_DOWN, 80ms, 200ms);
+                break;
+            }
+            story.log("PROF. BIRCH: name " + std::to_string(line) + " of the list.");
+            story.press(BUTTON_A, 100ms, 500ms);
+            break;
+        case BirchScreen::YES_NO:
+            if (line > 0){
+                story.dpad(DPAD_UP, 80ms, 200ms);
+                break;
+            }
+            story.log("PROF. BIRCH: YES.");
+            story.press(BUTTON_A, 100ms, 500ms);
+            confirmed = true;
+            break;
+        }
+        story.wait(100ms);
+    }
+    story.fail("The new game did not reach the truck in 5 minutes.");
+}
+
+}   //  namespace
 
 
 void new_game(Story& story){
@@ -562,73 +824,11 @@ void new_game(Story& story){
     }
     story.press(BUTTON_A, 100ms, 2000ms);
 
-    //  PROF. BIRCH's speech (main_menu.c). A text with a red arrow goes on with
-    //  A. One without waits for A too, once it stands: "Are you a boy? Or are
-    //  you a girl?" (BOY is chosen), "What's your name?" and "So it's BRENDAN?"
-    //  (YES is chosen).
-    const ImageFloatBox TEXT_BOX = gba_box(20, 118, 200, 36);
-    ImageRGB32 text_before;
-    WallClock text_since = current_time();
-    bool gender = false;
-    bool named = false;
-    bool confirmed = false;
-    WallClock quiet_since = current_time();
-    const WallClock deadline = current_time() + std::chrono::minutes(5);
-    while (current_time() < deadline){
-        VideoSnapshot frame = story.snapshot();
-        if (!frame){
-            story.wait(200ms);
-            continue;
-        }
-        const ImageViewRGB32 image = *frame.frame;
-        if (words_shown(image, story.game)){
-            quiet_since = current_time();
-            AdvanceDialogDetector arrow(COLOR_RED);
-            if (arrow.detect(image)){
-                story.press(BUTTON_A, 100ms, 300ms);
-                text_since = current_time();
-                continue;
-            }
-            ImageRGB32 text_now = game_part(image, TEXT_BOX).copy();
-            const bool same = text_now.width() == text_before.width() && text_now.height() == text_before.height() &&
-                ImageMatch::pixel_RMSD(text_now, text_before) <= 15;
-            text_before = std::move(text_now);
-            if (!same){
-                text_since = current_time();
-            }
-            if (current_time() - text_since < 1500ms){
-                story.wait(250ms);
-                continue;
-            }
-            const std::string text = read_text_box(image, false);
-            story.log("Waits for A: \"" + text + "\"");
-            if (named){
-                confirmed = true;
-            }else if (has(text, "girl") || has(text, "name")){
-                gender = true;
-            }
-            story.press(BUTTON_A, 100ms, 800ms);
-            text_since = current_time();
-            quiet_since = current_time();
-            continue;
-        }
-        //  No text box: the naming screen (after BOY), or the truck at the end.
-        if (gender && !confirmed && current_time() - quiet_since >= 2500ms){
-            //  START goes to OK. No name typed: the game's own suggestion.
-            story.log("Naming screen: no name, so the suggested one. OK.");
-            story.press(BUTTON_PLUS, 100ms, 500ms);
-            story.press(BUTTON_A, 100ms, 2000ms);
-            named = true;
-            quiet_since = current_time();
-            continue;
-        }
-        if (confirmed && current_time() - quiet_since >= 4000ms){
-            story.log("In the moving truck.");
-            return;
-        }
-        story.wait(250ms);
+    if (story.game == StoryGame::RUBY_SAPPHIRE){
+        ruby_birch(story);
+    }else{
+        emerald_birch(story);
     }
-    story.fail("The new game did not reach the truck in 5 minutes.");
 }
 
 

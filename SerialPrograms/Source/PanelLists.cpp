@@ -16,6 +16,7 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Options/BatchOption.h"
 #include "Common/Cpp/Options/ConfigOption.h"
 #include "Common/Qt/NoWheelComboBox.h"
 #include "Common/Qt/Options/ConfigWidget.h"
@@ -436,8 +437,17 @@ QString setup_options_text(int game, const QString& program){
         if (object == nullptr){
             return QString();
         }
+        //  Nor what the page does not show: the settings of another game of the
+        //  same program.
+        std::vector<std::string> hidden;
+        if (const BatchOption* options = dynamic_cast<const BatchOption*>(panel.session->config_options())){
+            hidden = options->hidden_names();
+        }
         std::string text = id;
         for (const auto& item : *object){
+            if (std::find(hidden.begin(), hidden.end(), item.first) != hidden.end()){
+                continue;
+            }
             //  The console is in Devices; the notifications are where the
             //  webhooks are, and say nothing about how a run went.
             const QString key = QString::fromStdString(item.first);

@@ -499,7 +499,7 @@ AutoStory::AutoStory()
     )
     , RESTART_AFTER_ERROR(
         "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
-        "went wrong (after its retries), the programs page presses Start again after a minute: the story goes on "
+        "went wrong (after its retries), AIPlaysAll presses Start again after a minute: the story goes on "
         "from the last save. At most 3 times an hour, and not again when a restart from a save stops again "
         "before it saves. Never after Stop, a setup error (board, capture card, the start) or \"Start a new "
         "game\" before its first save. When the board comes loose from this computer in the middle of a run, it "
@@ -4693,7 +4693,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         text += "    To go on: fix what the pictures show (or play past it by hand and save), then start at " +
             std::string(at.id) + " step " + std::to_string(saved_step + 1) +
-            " (or where you saved by hand). Copy for AI under the log sends all of this.";
+            " (or where you saved by hand). Copy for AI sends all of this.";
         env.log(text, COLOR_RED);
         AIPlaysAll::story_progress_note("Stopped: " + why);
     };

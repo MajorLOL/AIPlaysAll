@@ -374,6 +374,18 @@ int find_outline(const GbaPicture& picture, const std::vector<Area>& words){
     return best;
 }
 
+//  A window in the player's frame with words in it. Its corners: these tiles
+//  (Menu_DrawStdWindowFrame() in src/menu.c). With each of the 20 frames the
+//  pixels next to the tiles of the letters are white (the last row of the upper
+//  edge, the first one of the lower edge).
+bool is_word_window(const GbaPicture& picture, int left, int top, int right, int bottom){
+    const Area inside{8.0 * (left + 1), 8.0 * (top + 1), 8.0 * (right - left - 1), 8.0 * (bottom - top - 1)};
+    return picture.share({inside.x + 4, inside.y - 1, inside.width - 8, 1}, is_window_white) >= 0.85 &&
+        picture.share({inside.x + 4, inside.y + inside.height, inside.width - 8, 1}, is_window_white) >= 0.85 &&
+        picture.share(inside, is_window_white) >= 0.55 &&
+        picture.count(inside, is_dark) >= 20;
+}
+
 //  The digits of these games by the pixels that tell them apart: no two have
 //  less than two of those different.
 struct DigitShapes{
@@ -519,7 +531,7 @@ struct LettersPlace{
     bool (*test)(const Rgb&);
 };
 Area arrow_at(const GbaPicture& picture, Letters what, const LettersPlace& place){
-    const bool text = what == Letters::BATTLE_TEXT || what == Letters::WHITE_BOX_TEXT;
+    const bool text = what == Letters::BATTLE_TEXT || what == Letters::WHITE_BOX_TEXT || what == Letters::PARTY_TEXT;
     return text ? picture.arrow(place.area) : Area{0, 0, 0, 0};
 }
 LettersPlace letters_place(Letters what, StoryGame game){
@@ -543,6 +555,8 @@ LettersPlace letters_place(Letters what, StoryGame game){
     switch (what){
     case Letters::BATTLE_TEXT:      return {{16, 120, 208, 32}, is_letter_white};
     case Letters::WHITE_BOX_TEXT:   return {{8, 120, 224, 32}, is_dark};
+    //  The inside of the window at tiles (3, 14) to (26, 19), see read_picture().
+    case Letters::PARTY_TEXT:       return {{32, 120, 176, 32}, is_dark};
     //  UpdateNickInHealthbox(), UpdateLvlInHealthbox(): the text begins at
     //  row 3 of its window, letters from row 5 on. The own box goes up and
     //  down by two pixels while an action is chosen (BOUNCE_HEALTHBOX).
@@ -707,6 +721,21 @@ Picture read_picture(const ImageViewRGB32& frame, StoryGame game){
         }
         return ret;
     }
+
+    //  The party menu of Ruby and Sapphire has no such box: its words are in a
+    //  window at tiles (3, 14) to (26, 19), and its YES/NO is at (23, 8) to
+    //  (29, 13) (src/party_menu.c, DisplayPartyMenuMessage() and DisplayYesNoMenu(23, 8, 1)).
+    if (ruby && colored >= 40 && is_word_window(picture, 3, 14, 26, 19)){
+        ret.screen = Screen::WHITE_TEXT;
+        ret.party = true;
+        ret.arrow = picture.count({32, 120, 176, 32}, is_arrow_red) >= 4;
+        if (picture.share({220, 74, 10, 12}, is_window_white) >= 0.95 && picture.share({220, 90, 10, 12}, is_window_white) >= 0.95 &&
+            picture.count({192, 73, 22, 14}, is_dark) >= 8 && picture.count({192, 89, 22, 14}, is_dark) >= 8
+        ){
+            ret.screen = Screen::WHITE_YES_NO;
+            ret.cursor = find_outline(picture, {{192, 72, 40, 16}, {192, 88, 40, 16}});
+        }
+    }
     return ret;
 }
 
@@ -848,6 +877,40 @@ int read_start_menu_lines(const ImageViewRGB32& frame){
         }
     }
     return 0;
+}
+
+
+int read_outline_line(const ImageViewRGB32& frame, int x, int y, int width, int lines){
+    const GbaPicture picture(frame);
+    if (!picture.usable()){
+        return -1;
+    }
+    std::vector<Area> places;
+    for (int line = 0; line < lines; line++){
+        places.emplace_back(Area{(double)x, y + 16.0 * line, (double)width, 16});
+    }
+    return find_outline(picture, places);
+}
+WindowWords read_window_words(const ImageViewRGB32& frame, int left, int top, int right, int bottom){
+    WindowWords ret;
+    const GbaPicture picture(frame);
+    if (!picture.usable() || !is_word_window(picture, left, top, right, bottom)){
+        return ret;
+    }
+    //  Not a wider window, a white wall or a flash: the tiles left and right of
+    //  it are not white too.
+    const double beside = 8.0 * (top + 1);
+    const double height = 8.0 * (bottom - top - 1);
+    if ((left > 0 && picture.share({8.0 * left - 8, beside, 8, height}, is_window_white) > 0.7) ||
+        (right < 29 && picture.share({8.0 * right + 8, beside, 8, height}, is_window_white) > 0.7)
+    ){
+        return ret;
+    }
+    ret.shown = true;
+    ret.arrow = picture.count(
+        {8.0 * (left + 1), beside, 8.0 * (right - left - 1), height}, is_arrow_red
+    ) >= 4;
+    return ret;
 }
 
 
@@ -1217,7 +1280,9 @@ Message understand(const std::string& read, const std::vector<std::string>& own)
         ret.kind = Kind::REFUSED;
         return ret;
     }
-    if (says("prevents escape") || says("don't leave me like") || says("can't escape now")){
+    //  (PROF. BIRCH: "Don't leave me like this!" in Emerald, "D-don't leave me
+    //  here like this!" in Ruby and Sapphire.)
+    if (says("prevents escape") || says("don't leave me like") || says("don't leave me here") || says("can't escape now")){
         ret.kind = Kind::TRAPPED;
         return ret;
     }
@@ -1505,8 +1570,7 @@ protected:
     //  ------------------------------------------------------------- the text
     //  Looks at the text in the box. True when a new one is complete and was
     //  read: m_message, m_text.
-    bool read_new_text(const ImageViewRGB32& frame, bool white_box){
-        const Letters place = white_box ? Letters::WHITE_BOX_TEXT : Letters::BATTLE_TEXT;
+    bool read_new_text(const ImageViewRGB32& frame, Letters place){
         std::vector<uint8_t> look = StoryBattleScreen::letters_look(frame, place, m_game);
         const WallClock now = current_time();
         const size_t change = differences(look, m_look);
@@ -2045,14 +2109,14 @@ private:
     //  ------------------------------------------------------------- the text
     void on_text(const ImageViewRGB32& frame, const Picture& picture){
         if (m_watch){
-            if (read_new_text(frame, false)){
+            if (read_new_text(frame, Letters::BATTLE_TEXT)){
                 m_change = current_time();
             }
             press_on(picture.arrow);
             return;
         }
         look_at_own_hp(frame);
-        if (read_new_text(frame, false)){
+        if (read_new_text(frame, Letters::BATTLE_TEXT)){
             m_change = current_time();
             if (m_message.kind != Kind::LEVEL_UP){
                 if (m_level_text){
@@ -2288,7 +2352,7 @@ private:
     void on_question(const ImageViewRGB32& frame){
         //  The window comes when the text is there: read it first.
         const std::string before = m_text;
-        if (read_new_text(frame, false)){
+        if (read_new_text(frame, Letters::BATTLE_TEXT)){
             if (m_text != before){
                 m_change = current_time();
             }
@@ -2626,7 +2690,8 @@ private:
         foe.level = m_foe_level > 0 ? m_foe_level : m_level;
         foe.hp = m_foe_hp;
 
-        int slot = StoryFight::pick_move(moves, (uint8_t)(no_pp | m_refused | m_no_effect), me, foe);
+        const bool ruby_sapphire = m_game == StoryGame::RUBY_SAPPHIRE;
+        int slot = StoryFight::pick_move(moves, (uint8_t)(no_pp | m_refused | m_no_effect), me, foe, ruby_sapphire);
         if (slot >= 0){
             share = StoryFight::hit_share(Dex::moves()[(size_t)moves[slot]], me, foe);
             why = share > 0 ? "about " + percent(share) + " of its HP" : "the foe is not known";
@@ -2635,7 +2700,7 @@ private:
         }
         //  Nothing that hurts: what did nothing before may do it now (it was read
         //  wrong, or the foe is another one), then any move with PP.
-        slot = StoryFight::pick_move(moves, (uint8_t)(no_pp | m_refused), me, foe);
+        slot = StoryFight::pick_move(moves, (uint8_t)(no_pp | m_refused), me, foe, ruby_sapphire);
         if (slot >= 0){
             m_no_effect = 0;
             why = "nothing else hurts";
@@ -2864,9 +2929,9 @@ class StoryLearn : public StoryTextPlayer{
 public:
     StoryLearn(
         ConsoleHandle& console, ProControllerContext& context,
-        const std::string& starter, StoryBattleMemory& memory, const std::string& move
+        const std::string& starter, StoryBattleMemory& memory, const std::string& move, StoryGame game
     )
-        : StoryTextPlayer(console, context, starter, memory, 0, StoryGame::EMERALD)
+        : StoryTextPlayer(console, context, starter, memory, 0, game)
         , m_name(move)
     {}
 
@@ -2898,7 +2963,7 @@ public:
             switch (picture.screen){
             case Screen::WHITE_TEXT:
             case Screen::WHITE_YES_NO:
-                if (read_new_text(frame, true)){
+                if (read_new_text(frame, picture.party ? Letters::PARTY_TEXT : Letters::WHITE_BOX_TEXT)){
                     change = now;
                     if ((m_message.kind == Kind::OFFERED || m_message.kind == Kind::DELETE_QUESTION) && !m_name.empty()){
                         m_message.name = m_name;
@@ -2998,9 +3063,9 @@ AIPlaysAll::FightRecap::Fight fight_of(
 }
 StoryLearnEnd run_story_learn(
     ConsoleHandle& console, ProControllerContext& context,
-    const std::string& starter, StoryBattleMemory& memory, const std::string& move
+    const std::string& starter, StoryBattleMemory& memory, const std::string& move, StoryGame game
 ){
-    return StoryLearn(console, context, starter, memory, move).run();
+    return StoryLearn(console, context, starter, memory, move, game).run();
 }
 
 

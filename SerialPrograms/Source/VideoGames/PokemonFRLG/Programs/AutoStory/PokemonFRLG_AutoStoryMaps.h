@@ -27,6 +27,9 @@ struct Map{
     uint32_t first_tile;        //  in the tiles, row by row
     uint16_t first_neighbor;    //  in the neighbors
     uint16_t neighbors;
+    //  Fog drifts over it (WEATHER_FOG_1 in Ruby and Sapphire,
+    //  WEATHER_FOG_HORIZONTAL in Emerald). Not told of the maps of FireRed.
+    bool fog = false;
 };
 
 //  A map that joins on, with its top left corner at (x, y) of the map.

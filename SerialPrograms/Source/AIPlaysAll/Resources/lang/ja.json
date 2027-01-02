@@ -2738,7 +2738,7 @@
  "<b>Port of the WebSocket server:</b>": "<b>WebSocketサーバーのポート：</b>",
  "<b>Open OBS for Start stream:</b><br>When OBS is closed, Start stream opens it and starts the stream once it is ready.": "<b>「配信を開始」でOBSを開く：</b><br>OBSが閉じている場合、「配信を開始」を押すとOBSを開き、準備ができしだい配信を開始します。",
  "<b>Where OBS is:</b><br>obs64.exe.": "<b>OBSの場所：</b><br>obs64.exe。",
- "<b>Ask before the stream stops:</b><br>A click on the live button in the top bar asks first.": "<b>配信を停止する前に確認：</b><br>上部バーの「配信中」ボタンをクリックすると、停止する前に確認します。",
+ "<b>Ask before the stream stops:</b><br>A click on the live button in the side bar asks first.": "<b>配信を停止する前に確認：</b><br>サイドバーの「配信中」ボタンをクリックすると、停止する前に確認します。",
  "Not connected to OBS": "OBSに未接続",
  "OBS does not answer": "OBSが応答しません",
  "Connecting to OBS...": "OBSに接続中...",

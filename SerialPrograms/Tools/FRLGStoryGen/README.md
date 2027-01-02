@@ -2,8 +2,8 @@
 
 `frlg_storygen` writes the data of the FireRed/LeafGreen Auto Story program
 (`SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/`) and of
-the Emerald Auto Story, the walks of the Level Trainer in Ruby and Sapphire, and
-the guides for users. It reads a checkout of
+the Emerald, Ruby and Sapphire Auto Stories, the walks of the Level Trainer in
+Ruby and Sapphire, and the guides for users. It reads a checkout of
 [pret/pokefirered](https://github.com/pret/pokefirered) (revision `ce6406d`)
 or [pret/pokeemerald](https://github.com/pret/pokeemerald) (revision
 `6794a61`), or [pret/pokeruby](https://github.com/pret/pokeruby) (revision
@@ -24,9 +24,11 @@ removed.
 | `PokemonFRLG_AutoStoryMapsData.h` | `gen-maps` | How bright each quarter of each tile of the maps is (no graphics): with it the program sees on which tile the player stands (`PokemonFRLG_AutoStoryPlace.h`) |
 | `PokemonFRLG_OakChallenge_Data.h` | `gen-oak-challenge` | The walks of the program "Professor Oak Challenge" (`Source/Spec_OakChallenge.cpp`), one story per part of the challenge |
 | `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (so far: the truck to Norman, the fifth badge) |
-| `PokemonRSE_AutoStoryMapsData.h` | `gen-maps --game emerald` | The same brightness table for the maps of the Emerald story |
-| `PokemonRSE_LevelTrainerDataRS.h` | `generate --game ruby` | The training places of the Level Trainer in Ruby and Sapphire: from the nurse to the grass and back |
-| `PokemonRSE_LevelTrainerMapsDataRS.h` | `gen-maps --game ruby` | The same brightness table for the maps of those walks |
+| `PokemonRSE_AutoStoryMapsData.h` | `gen-maps --game emerald` | The same brightness table for the maps of the Emerald story, and which of them have fog that drifts |
+| `PokemonRSE_AutoStoryDataRS.h` | `generate --game ruby` | The story of Ruby and Sapphire (so far: the truck to Norman, the fifth badge) |
+| `PokemonRSE_AutoStoryMapsDataRS.h` | `gen-maps --game ruby` | The same table for the maps of that story |
+| `PokemonRSE_LevelTrainerDataRS.h` | `generate --game ruby --places` | The training places of the Level Trainer in Ruby and Sapphire: from the nurse to the grass and back |
+| `PokemonRSE_LevelTrainerMapsDataRS.h` | `gen-maps --game ruby --places` | The same brightness table for the maps of those walks |
 | `PokemonRSE_RoamerMapsData.h`, `PokemonRSE_RoamerMapsDataRS.h` | `gen-maps --maps` | The same for three maps, for the program "Shiny Hunt - Latios / Latias" |
 | `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
 | `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` (Charmander), `-BULBASAUR.md`, `-SQUIRTLE.md` and their pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
@@ -98,7 +100,7 @@ into once every walk is worked out tile by tile:
 | `Source/ChapterGuide.*` | `docs/FRLG-AUTOSTORY.md`. |
 | `Source/MapShades.cpp` | The brightness tables of the maps (`gen-maps`). |
 | `Source/Spec_Emerald*.cpp`, `Source/SpecEmerald*.h` | The Emerald story and its helpers. |
-| `Source/Replay.*`, `Source/EmeraldWorld*`, `Source/EmeraldScript.*` | `replay`: the model of Emerald's overworld and its event scripts. |
+| `Source/Replay.*`, `Source/EmeraldWorld*`, `Source/EmeraldScript.*` | `replay`: the model of the overworld of Emerald, Ruby and Sapphire and their event scripts. |
 | `Source/Sim*.cpp` | The battle simulations and tools below. |
 | `Source/Json.*` | A small JSON reader and writer (keys in their own order). |
 
@@ -177,10 +179,23 @@ plays that `story.json` from the new game on in a model of the overworld
 event scripts, warps), step by step as the program does, and lists where the
 game would do something else than the story thinks: a blocked tile, a trainer or
 a scene the story does not have, a question without an answer, a battle that
-does not come, another place after a step. Its rules come from the C code of the
+does not come, another place after a step. The replay also follows what the
+program itself knows: the direction a walk starts with counts only where the
+program takes it from the story (after a scene, a door or a load), elsewhere the
+one the program remembers must be the player's. A scene or a battle that takes longer
+than its step gives it is an error, and so is a scene whose script heals the party
+without the step saying so (`{.heals = true}`: 2 in the step's `p4`, the program
+then counts the PP as full) and a walk that is planned for the dark where the game
+has light, or the other way round. Its rules come from the C code of the
 decompilation and it shares nothing with the story engine. Exit code 1 when it
 found an error. `--trace` prints every step and the flags, variables and items
 each segment changed.
+
+`EmeraldWorld` has no pictures, but what a made-up game needs to draw one: the place of
+the player and the people (`place()`, `objects()`, `graphics_of()`), the tiles of any map
+and the folders of its tilesets (`map_files()`, `metatile_at()`), the text box and its
+names (`text()`, `with_names()`), the light (`light_radius()`). `play_until()` of
+`Source/Replay.h` brings it to any step of a story.
 
 Experimental: the Emerald story is checked by the generator (every walk has
 a route), by `replay` and by playing it with the program itself against a
@@ -188,16 +203,45 @@ made-up Emerald (not in the repository), not on a console.
 
 ## Ruby and Sapphire
 
-Only the six training places of the Emerald story, for the Level Trainer; there
-is no story. The maps of the two games are the same there.
-
 ```
 build-storygen/frlg_storygen generate --game ruby --decomp /path/to/pokeruby --out out-rs
 build-storygen/frlg_storygen gen-maps --game ruby --decomp /path/to/pokeruby \
-    --story out-rs/story.json --out out-rs/PokemonRSE_LevelTrainerMapsDataRS.h
+    --story out-rs/story.json --out out-rs/PokemonRSE_AutoStoryMapsDataRS.h
+build-storygen/frlg_storygen replay --game ruby --decomp /path/to/pokeruby --story out-rs/story.json
 ```
 
-The places are in `Source/Spec_Ruby.cpp`.
+The story of both games in one run and one header, `PokemonRSE_AutoStoryDataRS.h`:
+the variants are `RUBY_TREECKO`, `RUBY_TORCHIC`, `RUBY_MUDKIP` and the same three
+of `SAPPHIRE`. Each version is planned on its own reading of pokeruby (its `.ifdef`,
+its wild Pokemon). It is in `Source/Spec_RubyStory.cpp` and
+`Source/Spec_RubyChapter2.cpp` to `Source/Spec_RubyChapter5.cpp`; what differs
+between the games (Team Magma or Team Aqua, the wild Pokemon) asks for the
+`Version`.
+
+What the generator reads and does differently there:
+
+- Hardly any object has a name in the maps' files: `.obj = "3"` is the fourth of the
+  list, local id 4 in the scripts.
+- Trainers see by the C code of these games (`MapView::ruby_sight`, from
+  `src/trainer_see.c`). The English games have a fault: a trainer looks through walls
+  and people, but not further than one tile past where they may walk. The European ones
+  look as in Emerald. The route watches the tiles of both; a battle step comes only where
+  both see the player.
+- A trainer on a bridge sees only who is on it, not who walks under it (Route 110).
+- The trainers of a double battle have a sight of 0 in every map: they never come to the
+  player.
+
+`replay --game ruby` plays the story as Emerald's `replay` does, in the same model with
+the scripts and the C code of pokeruby (`EmeraldWorld(root, HoennGame::SAPPHIRE)`); the
+version comes from the name of the variant. Without `--variants` it plays all six, each
+four times: the trainers who turn around look away, they see the player where they can,
+and both again with the eyes of the European games. A command or a special function of a
+script that the model does not know is an error, not a guess. `--trace` and `--from`
+work as for Emerald.
+
+With `--places` both commands make the six training places of the Level Trainer
+instead (`Source/Spec_Ruby.cpp`): `PokemonRSE_LevelTrainerDataRS.h` and
+`PokemonRSE_LevelTrainerMapsDataRS.h`.
 
 ## The maps of one program
 
@@ -219,6 +263,7 @@ build-storygen/frlg_storygen sim-check --decomp pokefirered
 build-storygen/frlg_storygen x-items-sim --decomp pokefirered [--runs 300] [--want 0.7] [--below 12]
 build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] [--lead 78] [--level 62] [--money 15000]
 build-storygen/frlg_storygen rse-sim --decomp pokeemerald --story story.json [--runs 200] [--variants MUDKIP] [--levels]
+build-storygen/frlg_storygen rse-sim --game ruby --decomp pokeruby --story story.json [--variants RUBY_TORCHIC]
 build-storygen/frlg_storygen move-audit --decomp pokefirered
 build-storygen/frlg_storygen nugget-bridge-walk pokefirered [--laps 20000]
 build-storygen/frlg_storygen log-video-check AIPlaysAll.log [more logs ...]
@@ -242,8 +287,9 @@ build-storygen/frlg_storygen log-time AIPlaysAll.log [more logs ...] [--top 25]
   bring, and whether a lost room is better played again from its save or
   left as a whiteout. The foe picks its next Pokemon and its Full Restores by
   the game's own rules: without those, the Champion was far too easy.
-- `rse-sim`: every battle of the Emerald story with the starter alone, in
-  order; see "The Emerald simulation" below.
+- `rse-sim`: every battle of the Emerald story, or of the one of Ruby and
+  Sapphire, with the starter alone, in order; see "The Emerald simulation" and
+  "The simulation of Ruby and Sapphire" below.
 - `move-audit`: for every training spot, the wild Pokemon there, the move
   the program picks against each, and the one that does the most damage.
 - `nugget-bridge-walk`: not for the Auto Story: the Nugget Bridge Farmer's
@@ -339,6 +385,79 @@ What it assumes, and did not measure: no items in battle, no HP lost to wild Pok
 on the way (the program runs from them), and all times (`SECONDS_*` in
 `Sim_Rse.cpp`: a wild battle 35 seconds and 9 a turn, a reset a minute). Nothing
 of it was compared with a run on a console yet.
+
+### The simulation of Ruby and Sapphire
+
+```
+build-storygen/frlg_storygen rse-sim --game ruby --decomp /path/to/pokeruby --story out-rs/story.json \
+    --runs 2000 --any-starter --all [--variants RUBY_TORCHIC,SAPPHIRE_TORCHIC]
+```
+
+The same with pokeruby's trainers, wild Pokemon of each version, moves, learnsets
+and AI scripts (`Source/Sim_RubyData.cpp` reads them into the form the other two
+decompilations have). All options work, `--training` per version. pokeruby only
+numbers the people of the story (`TRAINER_MAY_5`), so in the options and the
+tables they have names as in Emerald: `MAY_ROUTE_103`, `MAY_ROUTE_110`,
+`WALLY_MAUVILLE`, `GRUNT_PETALBURG_WOODS`, `GRUNT_RUSTURF_TUNNEL`,
+`GRUNT_MUSEUM_1` and `_2`, and on Mt. Chimney `ADMIN_` (TABITHA or MATT), `GRUNT_`
+and `LEADER_MT_CHIMNEY` (MAXIE or ARCHIE).
+
+The rules that differ from Emerald's are listed in `Source/Sim_RseBattle.h`. Two
+things are only counted here, to leave Emerald's table as it is: the trainers'
+X items (Norman's rooms), and the heal at the nurse at the end of a training.
+
+The levels are those of `LEVEL` in `Spec_RubyHelpers.cpp` (level / chance to win
+a try with IVs of 15, 1000 runs / with random IVs and natures, 2000 runs of
+`--any-starter`). Ruby's numbers; Sapphire's are the same within 3% but where
+they stand behind "S":
+
+| | TREECKO | TORCHIC | MUDKIP |
+|---|---|---|---|
+| MAY, Route 103 | 6 / 100% / 95% | 7 / 100% / 100% | 7 / 100% / 100% |
+| Petalburg Woods | 8 / 93% / 91% | 9 / 99% / 98% | 9 / 98% / 99% |
+| ROXANNE | 12 / 63% / 63% | 16 / 100% / 99% | 14 / 76% / 68% |
+| BRAWLY | 21 / 62% / 64% | 20 / 99% / 93% | 20 / 86% / 79% |
+| MAY, Route 110 | 31 / 100% / 100% | 26 / 92% / 81% | 29 / 66% / 55% |
+| WATTSON | 33 / 47% / 44% | 28 / 89% / 79% | 31 / 100% / 100% |
+| MAXIE, S: ARCHIE | 38 / 86% / 86%, S 91% / 89% | 35 / 56% / 51%, S 65% / 51% | 37 / 100% / 99%, S 90% / 88% |
+| FLANNERY | 38 / 19% / 20%, S 25% / 23% | 36 / 47% / 48%, S 51% / 47% | 37 or 38 / 100% / 99% |
+| NORMAN | 39 / 86% / 82% | 37 / 86% / 87% | 38 or 39 / 79% / 74% |
+| Training | 193 min, S 194 | 140 min, S 141 | 175 min, S 174 |
+| Battles and resets | 60 / 62 min, S 55 / 59 | 43 / 44 min, S 41 / 44 | 42 / 44 min |
+| Walking, nurses, saves | 53 min | 51 min | 51 min |
+
+With these levels the training, the battles and the resets take 255, 184 and 218
+minutes, with Emerald's some 20, 4 and 6 more.
+
+MUDKIP beats NORMAN 9 times in 10 with MUDDY WATER (39), which it does not have in
+every run: a level more of training on Route 114 takes 15 minutes and wins 2.
+
+The other battles are won in 97 tries of 100 or more, but for SHAWN (Mauville
+gym, 95%), VIVIAN there with TORCHIC (88%) and IRENE (Route 111) with MUDKIP
+(96%). The walls are FLANNERY for TREECKO (one story in 50 is still in front of
+her after the 20 tries of a save) and the leader on Mt. Chimney for TORCHIC.
+
+What was tried and is not in the story (minutes for TREECKO / TORCHIC / MUDKIP in
+Ruby, more than 0 is a gain; 25 seconds of walk are counted for each trainer, the
+walk to a TM is not; all but the rows of SECRET POWER and DIG were measured with those
+two TMs in the story):
+
+| Change to the story | Minutes won |
+|---|---|
+| Beating the eight trainers of Route 114 | 9 / 6 / 10 |
+| Beating those of Route 113 (DILLON, NEAL, LAO, LUNG) | 6 / 5 / 2 |
+| HIDEKI and TESSA in the Dewford gym | 4 / 5 / 4 |
+| ISABEL and DALE on Route 110 | 2 / 4 / 6 |
+| The five of Route 117 | 3 / 1 / 5 |
+| The six of Route 116 | -1 / 10 / 1 |
+| ROSE, DALTON and WADE on Route 118 | 3 / 1 / 2 |
+| The five others of the Lavaridge gym | -3 / -9 / -9 |
+| No BULLET SEED | -160 / - / - |
+| No ROCK TOMB | -17 / - / -3 |
+| SECRET POWER (TM43, Route 111) before Mt. Chimney, as in Emerald | 1 / -2 / - |
+| DIG (TM28, Route 114) before Mt. Chimney, as in Emerald | - / - / -3 |
+| BULK UP, its first turns in every battle | - / -150 / - (the turns lose WATTSON) |
+| 2 SUPER POTIONs in each big battle | 8 / 4 / 1 |
 
 ### A plan for the League
 

@@ -1571,6 +1571,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.h
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.cpp
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_TradeHelperProgram.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_TradeHelperProgram.h
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.cpp
     Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.cpp
@@ -2019,6 +2021,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
     Source/AIPlaysAll/AIPlaysAll_Testers.cpp
     Source/AIPlaysAll/AIPlaysAll_Testers.h
+    Source/AIPlaysAll/AIPlaysAll_TradeCollection.cpp
+    Source/AIPlaysAll/AIPlaysAll_TradeCollection.h
     Source/AIPlaysAll/AIPlaysAll_Twitch.cpp
     Source/AIPlaysAll/AIPlaysAll_Twitch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
@@ -2789,6 +2793,8 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/Pokemon_Strings.h
     Source/Pokemon/Pokemon_TradeGuide.cpp
     Source/Pokemon/Pokemon_TradeGuide.h
+    Source/Pokemon/Pokemon_TradePlanner.cpp
+    Source/Pokemon/Pokemon_TradePlanner.h
     Source/Pokemon/Pokemon_Types.cpp
     Source/Pokemon/Pokemon_Types.h
     Source/Pokemon/Pokemon_Xoroshiro128Plus.cpp
@@ -4442,6 +4448,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeHelper.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeHelper.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.h
     Source/VideoGames/PokemonLZA/Resources/PokemonLZA_AvailablePokemon.cpp
@@ -4533,10 +4541,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsDataRS.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMenus.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMenus.h
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.cpp
+    Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.cpp
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryRuntime.h
     Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryScenes.cpp
@@ -5128,6 +5140,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeHelper.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeHelper.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.h
     Source/VideoGames/PokemonSV/Resources/PokemonSV_AuctionItemNames.cpp

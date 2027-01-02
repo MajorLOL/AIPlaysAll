@@ -2,7 +2,7 @@
 
 What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
 
-The table counts every file on 2 January 2027: 5802 added, 1144 changed and 65 removed, 7011 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+The table counts every file on 2 January 2027: 5834 added, 1146 changed and 65 removed, 7045 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and more than a third of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
 
 The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
@@ -22,8 +22,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `Common` | 0 | 1 | 0 |
 | `Common/Cpp` | 31 | 76 | 2 |
 | `Common/PABotBase2` | 0 | 1 | 0 |
-| `Common/Qt` | 2 | 7 | 0 |
-| `docs` | 112 | 0 | 0 |
+| `Common/Qt` | 2 | 9 | 0 |
+| `docs` | 113 | 0 | 0 |
 | `IconResource` | 3 | 6 | 0 |
 | `mGBA` | 4 | 0 | 0 |
 | `Mobile` | 104 | 0 | 0 |
@@ -33,8 +33,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/FrameReplay` | 5 | 0 | 0 |
 | `SerialPrograms/Scripts` | 88 | 5 | 0 |
 | `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
-| `SerialPrograms/Source/AIPlaysAll` | 917 | 0 | 0 |
-| `SerialPrograms/Source/AIPlaysAll/Resources` | 2214 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll` | 927 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll/Resources` | 2198 | 0 | 0 |
 | `SerialPrograms/Source/CommonFramework` | 38 | 164 | 6 |
 | `SerialPrograms/Source/CommonTools` | 9 | 44 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 3 | 0 |
@@ -46,7 +46,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/ML` | 15 | 14 | 4 |
 | `SerialPrograms/Source/NintendoSwitch` | 57 | 40 | 2 |
 | `SerialPrograms/Source/Pokemon` | 195 | 16 | 0 |
-| `SerialPrograms/Source/PokemonBDSP` | 619 | 40 | 20 |
+| `SerialPrograms/Source/PokemonBDSP` | 623 | 40 | 20 |
 | `SerialPrograms/Source/PythonBindings` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 5 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonChampions` | 10 | 0 | 0 |
@@ -58,7 +58,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 2 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 125 | 22 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 70 | 158 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 239 | 111 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 272 | 111 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 2 | 3 | 0 |
 | `SerialPrograms/TesterPictures` | 10 | 0 | 0 |
 | `SerialPrograms/Tools` | 230 | 0 | 0 |
@@ -1345,6 +1345,14 @@ Not counted in the table above.
 - M the texts of the guides that a generator writes: `Mobile/tools/autoplay_guide.py`, `SerialPrograms/Tools/GBStoryGen/Source/Write.cpp`, `SerialPrograms/Tools/LGPEStoryGen/Data/guide.md`, `SerialPrograms/Tools/SinnohStoryGen/Source/Guide.cpp`
 - D what nothing used any more: six recordings of the removed Python bot (`Mobile/tests/fixtures/battle_screens.json`, `battle_party_screens.json`, `fight/features*.json`), `SerialPrograms/Source/Pokemon/AutoStory/Pokemon_AutoStoryStats.h`, `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-running-refused.json`, `pi-agent-new-card.json`
 
+## The program's own texts follow the window with the cross (2 January 2027)
+
+- What is wrong with the picture is said again in the window (the card is open in another installation, colour bars, the console does not take the keyboard), and *Say what you want* finds the AI Assistant: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp` (its tests)
+- No button *Show the tour* in the guide to the consoles, as the tour is gone: M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- Texts that named the old window: M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FastCodeEntry.cpp`, the `*_AutoStory.cpp` of the Pokémon games, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`, and in `SerialPrograms/Source/AIPlaysAll/` the files `AIPlaysAll_CardFeed.cpp`, `AIPlaysAll_DirectStream.cpp`, `AIPlaysAll_Discord.cpp`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_PartCounts.cpp`, `AIPlaysAll_StreamPanel.cpp`, `AIPlaysAll_UpdateDialog.cpp`, `AIPlaysAll_Usage.cpp`, `Assistant/Assistant_Play.cpp`, `GameBoyStory/GameBoyStory_Program.cpp` and four files of `ClaudePlays/`
+- The errors and their help say where the controller, the sound and the size of the picture are chosen now (*Everything on one page*): M `SerialPrograms/Source/Controllers/Controller.cpp`, `ControllerSession.cpp`, `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `StartProgramChecks.cpp`, `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_WakeOrRestart.cpp`
+- M the translations of those texts in `SerialPrograms/Source/AIPlaysAll/Resources/lang/`; A `frlg-gift-reset-party.json` in `ja/` and `zh/`
+
 ## An AI agent starts and stops the program (1 January 2027)
 
 - M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`start_program` presses Start in the window first, `get_status` names the picked program)
@@ -2269,6 +2277,20 @@ Not counted in the table above.
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryWalk.cpp` (the same steps with the screens of Ruby and Sapphire)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-species.json`
 
+## Ruby and Sapphire: the Auto Story (January 2027)
+
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`, `PokemonRSE_AutoStory.h` (one program with the option *Game*)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryDataRS.h`, `PokemonRSE_AutoStoryMapsDataRS.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryPicture_Tests.cpp`, `PokemonRSE_AutoStoryPicture_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.*`, `PokemonRSE_AutoStoryBattle_Tests.*`, `PokemonRSE_AutoStoryMenus.*`, `PokemonRSE_AutoStoryRuntime.*`, `PokemonRSE_AutoStoryWalk.*`, `PokemonRSE_AutoStoryScenes.*`, `PokemonRSE_AutoStoryFight.h`, `PokemonRSE_AutoStoryData.h`, `PokemonRSE_AutoStoryMapsData.h` (the last two generated)
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`, `PokemonRSE_Tests.cpp`, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShown.*`, `PokemonFRLG_AutoStoryMaps.h`, `PokemonFRLG_AutoStoryPlace.*`, `PokemonFRLG_AutoStoryScroll.*`
+- The generator, which makes the routes of the three games: A, M `SerialPrograms/Tools/FRLGStoryGen/`; M `.github/workflows/frlg-storygen.yml`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainerDataRS.h`, `PokemonRSE_LevelTrainerMapsDataRS.h` (generated)
+- The options of a program without those that its page hides: M `Common/Cpp/Options/BatchOption.cpp`, `BatchOption.h`, `SerialPrograms/Source/PanelLists.cpp`
+- The load menu on a strongly compressed picture: M `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.cpp`, `PokemonRSE_DrawnScreens_Tests.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`, `AIPlaysAll_TwitchStream.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`, `commentary-fight.json`, `commentary-fight-talk.json`
+- Whoever reads a screen of Ruby, Sapphire or Emerald says which game it is: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonWishmakerPrograms.cpp`, `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_RubySapphireEmerald.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_FoeNameReader.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_BerryBlender.cpp`, `PokemonRSE_LevelTrainer.cpp`, `PokemonRSE_LightBallFarmer.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/RngManipulation/PokemonRSE_RngSession.cpp`, `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt.cpp`, `PokemonRSE_RoamerReset.cpp`, `PokemonRSE_ShinyHunt-RockSmash.cpp`
+
 ## Legends: Arceus: the Auto Story (29 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/AutoStory/PokemonLA_AutoStory.*`, `PokemonLA_AutoStoryAnswers.*`, `PokemonLA_AutoStoryBattle.*`, `PokemonLA_AutoStoryConsole.*`, `PokemonLA_AutoStoryData.*`, `PokemonLA_AutoStoryRun.*`, `PokemonLA_AutoStory_Tests.*`
@@ -2382,6 +2404,19 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## The trade helper (2 January 2027)
+
+- A `SerialPrograms/Source/Pokemon/Pokemon_TradeGuide.cpp`, `Pokemon_TradeGuide.h`, `Pokemon_TradePlanner.cpp`, `Pokemon_TradePlanner.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TradeCollection.cpp`, `AIPlaysAll_TradeCollection.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_TradeHelperProgram.cpp`, `NintendoSwitch_TradeHelperProgram.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeHelper.cpp`, `PokemonSV_TradeHelper.h`, M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`, `PokemonSV_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeHelper.cpp`, `PokemonLZA_TradeHelper.h`, M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/trade-helper.json`, M `frlg-trade-two-switches.json` there
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
 
 ## Copies of your saves: a list to go back from, and a modded Switch (2 January 2027)
 

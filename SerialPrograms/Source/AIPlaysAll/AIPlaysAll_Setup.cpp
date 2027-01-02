@@ -113,6 +113,7 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "Integrations/ProgramTracker.h"
+#include "Pokemon/Resources/Pokemon_PokemonNames.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_ButtonWatch.h"
@@ -171,6 +172,7 @@
 #include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_TradeCollection.h"
 #include "AIPlaysAll_TimeLeft.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchStream.h"
@@ -6263,6 +6265,8 @@ std::atomic<bool> g_window_on_screen{true};
 //  The test of the interface: the capture card that "is not connected"
 //  (LiveInput::missing_card()), as its made-up cards never come or go.
 QString g_test_missing_card;
+//  What is said over its picture (LiveInput::card_notice()).
+QString g_test_card_notice;
 //  The phone that "does not let this computer in" (LiveInput::phone_missing()).
 bool g_test_no_phone = false;
 //  Another error on the card that is there.
@@ -6423,6 +6427,9 @@ public:
     QString card_notice() const{
         if (card_missing()){
             return missing_text();
+        }
+        if (m_synthetic && !g_test_card_notice.isEmpty()){
+            return g_test_card_notice;
         }
         if (!m_notice.isEmpty()){
             return m_notice;
@@ -21182,6 +21189,8 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     };
     actions.start_program = [&]{ started++; };
     actions.stop_program = [&]{ stopped++; };
+    int assistant = 0;
+    actions.claude = [&](bool on){ assistant += on ? 1 : 0; };
     const auto scene = [](const char* kind){
         return [kind](double& fps, int width, QSize& size) -> QImage{
             fps = 60;
@@ -21235,6 +21244,22 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         checker.check(canvas.page_name() == "programs", "a game has its page, not " + canvas.page_name());
         shot(canvas, "-05-game");
         checker.check(words.contains(TimeLeft::usual_line(left)), name + ": the page says how long the program takes: " + TimeLeft::usual_line(left));
+        //  What is wrong with the picture is said next to the small one, and over the large one.
+        CardClaim::Holder holder;
+        holder.held = true;
+        holder.installation = "2";
+        holder.name = "Living room";
+        const QString card_text = CardClaim::in_use_text(holder, false);
+        const auto card_said = [&]{
+            return words.join("").remove(' ').contains(QString(card_text).remove(' '));
+        };
+        checker.check(!card_said(), name + ": no word about the capture card when nothing is wrong with it");
+        g_test_card_notice = card_text;
+        canvas.wait(0.5);
+        shot(canvas, "-29-card-elsewhere");
+        checker.check(card_said(), name + ": a card that is open in another installation is told next to the small picture");
+        g_test_card_notice.clear();
+        canvas.wait(0.5);
         canvas.click("start");
         canvas.wait(1.0);
         checker.check(started == 1 && opened == "Auto Story", "Start starts the program that is picked (" + opened + ")");
@@ -21264,6 +21289,12 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         story_progress_saved("Pokemon Center, Cerulean City");
         canvas.wait(1.5);
         shot(canvas, "-06-stage");
+        g_test_card_notice = card_text;
+        canvas.wait(0.5);
+        shot(canvas, "-30-card-elsewhere-stage");
+        checker.check(card_said(), name + ": and over the large picture of a program");
+        g_test_card_notice.clear();
+        canvas.wait(0.5);
         for (const char* id : {"low:lanes", "tab:1", "tab:2"}){
             checker.check(canvas.has_hit(id), name + ": the page that plays has " + id);
             canvas.click(id);
@@ -21393,6 +21424,21 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.go_room("trade");
     canvas.wait(1.5);
     shot(canvas, "-10-trade");
+    checker.check(canvas.has_hit("list:open"), "the trade page leads to the list of what only comes by trading");
+    canvas.click("list:open");
+    canvas.wait(0.6);
+    shot(canvas, "-10-trade-list");
+    for (int c = 0; c < 6; c++){
+        checker.check(canvas.has_hit("list:" + QString::number(c)), "the list has game " + QString::number(c));
+    }
+    if (full){
+        canvas.click("list:4");
+        canvas.wait(0.6);
+        shot(canvas, "-10-trade-list-sv");
+    }
+    canvas.click("list:close");
+    canvas.wait(0.6);
+    checker.check(canvas.has_hit("mode:pokedex") && !canvas.has_hit("list:0"), "the list closes again");
 
     //  ---- the collection: the player of the test has a FireRed and a HOME
     //  here, and a Violet on console 2
@@ -21454,6 +21500,14 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
         canvas.click("to-collection");
         canvas.wait(1.0);
         checker.check(canvas.page_name() == "collection" && value("game") == "firered", name + ": and a game leads to its collection: " + canvas.page_state());
+        canvas.type_text("machamp");
+        canvas.wait(0.6);
+        canvas.click("mon:machamp");
+        canvas.wait(0.6);
+        checker.check(canvas.has_hit("ctrade"), name + ": what only evolves in a trade leads to the trading: " + canvas.page_state());
+        canvas.click("ctrade");
+        canvas.wait(1.2);
+        checker.check(canvas.has_hit("to-stream") && canvas.has_hit("list:close"), name + ": with the list of that game open, and not " + canvas.page_name());
     }
     canvas.go_room("devices");
     canvas.wait(1.0);
@@ -21466,6 +21520,17 @@ void picture_rooms(Checker& checker, const QString& folder, const SetupRequest& 
     canvas.type_text("shiny");
     canvas.wait(0.6);
     shot(canvas, "-13-say");
+    //  The panel of the AI Assistant has no button of its own in this window.
+    canvas.press_key(Qt::Key_Escape);
+    canvas.wait(0.4);
+    canvas.go_room("say");
+    canvas.type_text("claude");
+    canvas.wait(0.6);
+    shot(canvas, "-31-say-assistant");
+    checker.check(words.count(T("AI Assistant")) == 2, name + ": the AI Assistant can be found with the search: " + words.join(" | "));
+    canvas.press_key(Qt::Key_Return);
+    canvas.wait(0.4);
+    checker.check(assistant == 1, name + ": and it opens");
     if (full){
         canvas.press_key(Qt::Key_Escape);
         canvas.wait(0.4);

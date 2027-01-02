@@ -35,7 +35,7 @@ void check_feedback(VideoStream& stream, FeedbackType feedback){
     //  the sound stop by themselves.
     if (feedback == FeedbackType::VIDEO_AUDIO && audio_input_is_none(stream.audio())){
         stream.log_warning(
-            "\"Audio Input\" on the program's page is \"(none)\": this program may need the sound of the game. "
+            "\"Audio Input\" under \"Everything on one page\" is \"(none)\": this program may need the sound of the game. "
             "Choose the sound of the capture card there.",
             COLOR_RED
         );

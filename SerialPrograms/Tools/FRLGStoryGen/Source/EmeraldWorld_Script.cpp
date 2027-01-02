@@ -1,10 +1,11 @@
-/*  FRLG Story Generator: the overworld of Pokemon Emerald, its scripts
+/*  FRLG Story Generator: the overworld of the Hoenn games, its scripts
  *
  *  From: https://github.com/PokemonAutomation/
  *
  *  The commands of src/scrcmd.c, run from the bytes EmeraldScript makes, and
  *  the time they take. The C functions the scripts call are in
- *  EmeraldWorld_Specials.cpp.
+ *  EmeraldWorld_Specials.cpp. Ruby and Sapphire have fewer commands, with the
+ *  same operands and the same effect; EmeraldScript gives them Emerald's names.
  *
  */
 
@@ -41,7 +42,7 @@ enum class Command{
     X(SHOWELEVMENU) X(CHECKCOINS) X(ADDCOINS) X(REMOVECOINS) X(SETWILDBATTLE) X(DOWILDBATTLE) X(SETESCAPEWARP) \
     X(WARPSPINENTER) X(WARPMOSSDEEPGYM) X(SELECTAPPROACHINGTRAINER) X(MESSAGEINSTANT) X(POKENAVCALL) X(WARPWHITEFADE) \
     X(DELAY) X(FADESCREEN) X(FADESCREENSPEED) X(FADESCREENSWAPBUFFERS) X(WAITSE) X(WAITFANFARE) X(WAITMONCRY) X(WAITDOORANIM) \
-    X(CLOSEMESSAGE) X(RELEASE) X(RELEASEALL)
+    X(CLOSEMESSAGE) X(RELEASE) X(RELEASEALL) X(SETFLASHLEVEL)
 #define X(name) name,
     EMERALD_COMMANDS(X)
 #undef X
@@ -62,7 +63,8 @@ const std::vector<Command>& command_table(const EmeraldScript& code){
         "VBUFFERMESSAGE", "VBUFFERSTRING", "MOVEROTATINGTILEOBJECTS", "TURNROTATINGTILEOBJECTS", "INITROTATINGTILEPUZZLE",
         "FREEROTATINGTILEPUZZLE", "TRYWONDERCARDSCRIPT",
     };
-    static std::vector<Command> table;
+    static std::map<HoennGame, std::vector<Command>> tables;
+    std::vector<Command>& table = tables[code.game()];
     if (table.empty()){
         for (const std::string& name : code.commands()){
             auto it = NAMES.find(name);
@@ -721,13 +723,13 @@ bool EmeraldWorld::step(Context& ctx, bool at_once){
         wait_for(Wait::BATTLE);
         return true;
     case Command::GOTOPOSTBATTLESCRIPT:
-        ctx.at = m_after_battle != 0 ? m_after_battle : m_code.address("EventScript_TestSignpostMsg");
+        ctx.at = m_after_battle != 0 ? m_after_battle : m_code.address(ruby() ? "gUnknown_081C6C02" : "EventScript_TestSignpostMsg");
         return true;
     case Command::GOTOBEATENSCRIPT:{
         //  BattleSetup_GetTrainerPostBattleScript
         uint32_t to = m_check_script_b ? m_script_b : m_script_a;
         m_check_script_b = false;
-        ctx.at = to != 0 ? to : m_code.address("EventScript_TryGetTrainerScript");
+        ctx.at = to != 0 ? to : m_code.address(ruby() ? "gUnknown_081C6C02" : "EventScript_TryGetTrainerScript");
         return true;
     }
     case Command::CHECKTRAINERFLAG:
@@ -758,6 +760,10 @@ bool EmeraldWorld::step(Context& ctx, bool at_once){
         }
         return true;
     }
+    case Command::SETFLASHLEVEL:
+        m_flash_level = value();
+        return true;
+
     case Command::CLOSEMESSAGE:
     case Command::RELEASE:
     case Command::RELEASEALL:
@@ -990,7 +996,7 @@ void EmeraldWorld::move_cursor(int direction){
         return;
     }
     int to = m_choice_cursor + dy(direction);
-    bool round = m_choice_count > 3 && m_choice_list != number("MULTI_FORCED_START_MENU");
+    bool round = m_choice_count > 3 && (ruby() || m_choice_list != number("MULTI_FORCED_START_MENU"));
     if (to < 0 || to >= m_choice_count){
         to = !round ? m_choice_cursor : to < 0 ? m_choice_count - 1 : 0;
     }
@@ -1012,7 +1018,9 @@ bool EmeraldWorld::choose(int index){
 void EmeraldWorld::back_to_field(){
     m_faded = false;
     run_map_script(number("MAP_SCRIPT_ON_RESUME"));
-    run_map_script(number("MAP_SCRIPT_ON_RETURN_TO_FIELD"));
+    if (!ruby()){
+        run_map_script(number("MAP_SCRIPT_ON_RETURN_TO_FIELD"));
+    }
     pass(FADE_FRAMES, true);
 }
 
@@ -1044,6 +1052,15 @@ void EmeraldWorld::battle_result(bool won){
 void EmeraldWorld::white_out(){
     event(Event::Kind::HEAL, "after a lost battle");
     m_facing = SOUTH;
+    if (ruby()){
+        //  sub_8080B60: out of the door, when the place is one.
+        run_at_once(m_code.address("EventScript_WhiteOut"));
+        for (const char* name : {"FLAG_SYS_CYCLING_ROAD", "FLAG_SYS_CRUISE_MODE", "FLAG_SYS_SAFARI_MODE"}){
+            set_flag(number(name), false);
+        }
+        warp_to(m_heal_warp, Exit::DEFAULT);
+        return;
+    }
     WarpTo to = m_heal_warp;
     warp_to(to, Exit::STAY);
 }
@@ -1073,7 +1090,7 @@ void EmeraldWorld::close_screen(int result){
         return;
     }
     if (name == "PARTY"){
-        set_var(number("VAR_0x8004"), result < 0 ? number("PARTY_NOTHING_CHOSEN") : result);
+        set_var(number("VAR_0x8004"), result < 0 ? number("PARTY_NOTHING_CHOSEN") : result);    //  0xFF in both games
     }
     back_to_field();
     settle();

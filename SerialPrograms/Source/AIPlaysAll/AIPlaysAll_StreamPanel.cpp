@@ -1294,7 +1294,7 @@ void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
         "AIPlaysAll sends the game and its sound to Twitch itself, with the overlay of the chat's game and the "
         "chat as a column next to it. No other program is needed. The game is the capture card, or the phone. "
         "The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. The button "
-        "Start stream of the top bar starts and stops it."
+        "Start stream of the side bar starts and stops it."
     ));
 
     SecretBox box;

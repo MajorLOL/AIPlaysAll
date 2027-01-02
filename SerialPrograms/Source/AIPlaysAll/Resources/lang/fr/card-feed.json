@@ -2,7 +2,7 @@
  "@what": "AIPlaysAll : l'image de la carte d'acquisition vers OBS via AIPlaysAll, dans cette langue.",
  "The capture card is shown.": "La carte d'acquisition est affichée.",
  "Waiting for the capture card...": "En attente de la carte d'acquisition...",
- "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "AIPlaysAll n'a pas d'image de la carte d'acquisition pour l'instant : ouvrez une page avec la carte (la page des programmes ou un programme).",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the page of a game or a program).": "AIPlaysAll n'a pas d'image de la carte d'acquisition pour l'instant : ouvrez une page avec la carte (la page d'un jeu ou d'un programme).",
  "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "« %1 » d'OBS libère la carte d'acquisition, pour qu'AIPlaysAll la garde : masquée ici, et active seulement quand elle est visible.",
  "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBS est sur un autre ordinateur : la carte d'acquisition via AIPlaysAll ne marche qu'avec OBS sur cet ordinateur.",
  "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "Le jeu : la carte d'acquisition via AIPlaysAll (%1). Le son : ajoutez dans OBS le périphérique audio de la carte (Capture audio entrante).",

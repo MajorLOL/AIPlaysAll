@@ -464,7 +464,7 @@ std::string short_list(const std::vector<Part>& parts, size_t most){
         out += (out.empty() ? "" : "\n") + part_text(one);
     }
     if (more > 0){
-        out += "\nand " + std::to_string(more) + " more (the button Runs on the programs page)";
+        out += "\nand " + std::to_string(more) + " more (the page Runs, The whole list)";
     }
     return out;
 }

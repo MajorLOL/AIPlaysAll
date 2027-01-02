@@ -2,12 +2,15 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  What the lead of the Emerald story does in a battle: which move it uses
+ *  What the lead of the RSE story does in a battle: which move it uses
  *  and which moves it learns. Plain C++ without the program around it: the
  *  AutoStory (PokemonRSE_AutoStory*.cpp) plays by it, and the generator's
  *  battle simulation (SerialPrograms/Tools/FRLGStoryGen, "rse-sim") plays the
  *  whole story's battles with the same functions, to find the levels the story
  *  trains to.
+ *
+ *  The starters, their moves and what they can learn are the same in Ruby,
+ *  Sapphire and Emerald; "ruby_sapphire" in pick_move() is what differs.
  *
  */
 
@@ -128,7 +131,8 @@ inline double hit_share(const Dex::MoveInfo& move, const Fighter& me, const Figh
     return std::max(1.0, damage * 0.925) * times / hp;
 }
 
-//  The two of the story's trainers' Pokemon that use COUNTER.
+//  The two of the Emerald story's trainers' Pokemon that use COUNTER. In Ruby
+//  and Sapphire nobody on the way does (NORMAN's SLAKING have others).
 inline bool knows_counter(const Dex::SpeciesInfo& foe){
     const std::string name = foe.name;
     return name == "SLAKING" || name == "SLAKOTH";
@@ -150,9 +154,10 @@ inline double turns_for(double left, double share, int accuracy){
 //  The slot (0-3) of the move that brings the foe down in the fewest turns, as
 //  far as can be told; between equals the one that does more a turn, and
 //  between moves that both finish it the one with more PP. "moves": indexes into Dex::moves(), -1 for an empty or
-//  unread slot; "blocked": bit per slot, not to be used (no PP, no effect).
+//  unread slot; "blocked": bit per slot, not to be used (no PP, no effect);
+//  "ruby_sapphire": the game is not Emerald.
 //  -1: no move does any damage.
-inline int pick_move(const int moves[4], uint8_t blocked, const Fighter& me, const Fighter& foe){
+inline int pick_move(const int moves[4], uint8_t blocked, const Fighter& me, const Fighter& foe, bool ruby_sapphire){
     //  BULK UP lasts for the whole battle (the lead is never changed): first
     //  up to four times, while the lead has the HP for it.
     if (me.attack_up >= 0 && me.attack_up < 4 && me.hp > 0.6){
@@ -188,7 +193,7 @@ inline int pick_move(const int moves[4], uint8_t blocked, const Fighter& me, con
         double turns = turns_for(left, share, accuracy);
         //  NORMAN's SLAKING and his trainer's SLAKOTH answer a physical hit
         //  that does not finish them with COUNTER, for twice the damage.
-        if (is_physical(move.type) && share * 0.9 < left && foe.species != nullptr && knows_counter(*foe.species)){
+        if (!ruby_sapphire && is_physical(move.type) && share * 0.9 < left && foe.species != nullptr && knows_counter(*foe.species)){
             turns += 3;
         }
         const double a_turn = turns <= 1 ? 1 : share * accuracy / 100;
