@@ -63,7 +63,10 @@ bool StoryPlayer::at_start(const Route& route, const StoryLook& look) const{
     if (look.screen.shows != StoryShows::OTHER || route.empty()){
         return false;
     }
-    const std::optional<RoutePosition> position = find_on_route(route, look.ground, 0, 4);
+    //  First where it should stand: the floor can look alike a few tiles further.
+    RouteTracker tracker(route, 0);
+    tracker.update(look.ground, {});
+    const std::optional<RoutePosition>& position = tracker.position();
     return position && position->along < 3 && (position->at - route.places().front().at).length() < 3;
 }
 
@@ -104,6 +107,10 @@ bool StoryPlayer::act(const StoryLook& look){
     case StoryShows::CATCH_MENU:
         run_away(look);
         return true;
+    case StoryShows::BALL:
+        //  Back to its menu.
+        m_backend.tap(BUTTON_B, 800ms);
+        return true;
     case StoryShows::LESSON:
         choose_lesson();
         return true;
@@ -111,7 +118,11 @@ bool StoryPlayer::act(const StoryLook& look){
         learn_move(look);
         return true;
     case StoryShows::MAIN_MENU:
+    case StoryShows::SAVE_PAGE:
         m_backend.tap(BUTTON_B, 700ms);
+        return true;
+    case StoryShows::OPTIONS:
+        m_backend.tap(BUTTON_B, 1200ms);
         return true;
     case StoryShows::PAGE:
         leave_page(look);
@@ -361,8 +372,10 @@ void StoryPlayer::leave_page(const StoryLook&){
         m_closed_page = -1e9;
         return;
     }
+    //  That of the Pokedex, after a catch, only has "A Next".
+    m_page_presses = m_now - m_closed_page < 3 * SECOND ? m_page_presses + 1 : 0;
     m_closed_page = m_now;
-    m_backend.tap(BUTTON_B, 800ms);
+    m_backend.tap(m_page_presses % 3 == 2 ? BUTTON_A : BUTTON_B, 800ms);
 }
 
 void StoryPlayer::run_away(const StoryLook& look){
@@ -388,64 +401,89 @@ void StoryPlayer::poke_when_quiet(const StoryLook& look){
 
 
 StoryResult StoryPlayer::throw_ball(const StoryLook& first){
-    //  What is known: "Get ready" is the first row, and then the Joy-Con has to
-    //  swing. What the game takes for a swing was never tried by this program on
-    //  a console, so it goes through all the ways until one works.
-    constexpr size_t ENOUGH = 5 * LgpeStoryBackend::THROW_WAYS;
-    const size_t cursor = first.screen.cursor.value_or(0);
-    if (cursor != 0){
+    if (first.screen.shows == StoryShows::BALL){
+        return swing_ball();
+    }
+    //  "Get ready" is the first row. Then the ball is in the hand. The first time,
+    //  the game says how to throw before that.
+    if (first.screen.cursor.value_or(0) != 0){
         m_backend.flick(0, 200ms);
         return std::nullopt;
     }
-    m_backend.tap(BUTTON_A, 900ms);
-    if (look().screen.shows == StoryShows::CATCH_MENU){
-        //  Not taken: the menu had only just opened.
-        return std::nullopt;
-    }
-
-    for (size_t swings = 0; swings < 3; swings++){
-        if (m_throws >= ENOUGH){
-            return failed("throw_failed", std::format(
-                "{} throws did not catch it. The game may not take the way the controller moves for a throw", m_throws
-            ));
+    m_backend.tap(BUTTON_A, 400ms);
+    look();
+    const double pressed = m_now;
+    while (m_now - pressed < 4 * SECOND){
+        const StoryShows shows = look().screen.shows;
+        if (shows == StoryShows::CATCH_MENU ? m_now - pressed > SECOND : shows != StoryShows::OTHER){
+            return std::nullopt;
         }
-        m_throws++;
-        tell(std::format("throws a ball (way {})", m_throw_way + 1));
-        m_backend.swing(m_throw_way);
+    }
+    //  Nothing, so the sign of the ball in the hand was not seen.
+    return swing_ball();
+}
 
-        const double thrown = look().at_ms;
-        bool left_menu = false;
-        while (m_now - thrown < 7 * SECOND){
-            const StoryLook now = look();
-            switch (now.screen.shows){
-            case StoryShows::TEXT:
-            case StoryShows::CHOICE:
-            case StoryShows::PAGE:
-            case StoryShows::BLACK:
-                //  The ball hit.
-                if (!m_throw_known){
-                    tell(std::format("way {} throws the ball", m_throw_way + 1));
-                }
-                m_throw_known = true;
-                return std::nullopt;
-            case StoryShows::CATCH_MENU:
-                if (left_menu){
-                    //  It missed, or was not thrown.
-                    if (!m_throw_known){
-                        m_throw_way = (m_throw_way + 1) % LgpeStoryBackend::THROW_WAYS;
-                    }
-                    return std::nullopt;
-                }
-                break;
-            default:
-                left_menu = true;
+StoryResult StoryPlayer::swing_ball(){
+    //  What the game takes for a swing was never tried by this program on a console,
+    //  so it goes through all the ways until one throws the ball.
+    constexpr size_t ENOUGH = 5 * LgpeStoryBackend::THROW_WAYS;
+    auto next_way = [this]{
+        m_throw_way = (m_throw_way + 1) % LgpeStoryBackend::THROW_WAYS;
+        m_throw_known = false;
+        m_misses = 0;
+    };
+
+    if (m_throws >= ENOUGH){
+        return failed("throw_failed", std::format(
+            "{} throws did not catch it. The game may not take the way the controller moves for a throw", m_throws
+        ));
+    }
+    m_throws++;
+    tell(std::format("throws a ball (way {})", m_throw_way + 1));
+    m_backend.swing(m_throw_way);
+
+    //  Does it leave the hand?
+    look();
+    const double swung = m_now;
+    std::optional<double> left;
+    while (!left || m_now - *left < 400){
+        if (m_now - swung > 2 * SECOND){
+            next_way();
+            return std::nullopt;
+        }
+        if (look().screen.shows == StoryShows::BALL){
+            left = std::nullopt;
+        }else if (!left){
+            left = m_now;
+        }
+    }
+    if (!m_throw_known){
+        tell(std::format("way {} throws the ball", m_throw_way + 1));
+    }
+    m_throw_known = true;
+
+    //  When it hits, it takes about ten seconds until a text comes. When it misses,
+    //  the menu is back after one or two.
+    while (m_now - swung < 20 * SECOND){
+        switch (look().screen.shows){
+        case StoryShows::OTHER:
+        case StoryShows::WHITE:
+            break;
+        case StoryShows::CATCH_MENU:
+        case StoryShows::BALL:
+            m_misses++;
+            if (m_misses >= 3){
+                //  Perhaps another way throws straighter.
+                next_way();
             }
-        }
-        if (!m_throw_known || m_throws % 6 == 0){
-            m_throw_way = (m_throw_way + 1) % LgpeStoryBackend::THROW_WAYS;
+            return std::nullopt;
+        default:
+            m_misses = 0;
+            return std::nullopt;
         }
     }
-    //  Back to the menu, for the case that the ball is not in the hand.
+    //  Neither: then the ball never was in the hand.
+    next_way();
     m_backend.tap(BUTTON_B, 800ms);
     return std::nullopt;
 }
@@ -486,7 +524,7 @@ StoryResult StoryPlayer::scene(const Route& next, bool catches){
                 battled = m_now;
             }
             since = std::nullopt;
-            if (catches && now.screen.shows == StoryShows::CATCH_MENU){
+            if (catches && (now.screen.shows == StoryShows::CATCH_MENU || now.screen.shows == StoryShows::BALL)){
                 if (StoryResult failure = throw_ball(now)){
                     return failure;
                 }
@@ -530,7 +568,7 @@ bool StoryPlayer::came_through(const Route& route, const Route* next){
         }
         if (now.screen.shows != StoryShows::OTHER){
             //  A wild Pokemon or a trainer right before the door is no door.
-            return !(now.screen.shows == StoryShows::CATCH_MENU || now.screen.battle);
+            return !(now.screen.shows == StoryShows::CATCH_MENU || now.screen.shows == StoryShows::BALL || now.screen.battle);
         }
         if (next != nullptr && at_start(*next, now)){
             return true;
@@ -597,7 +635,11 @@ StoryResult StoryPlayer::walk(
     double farthest = -1;
     double near_end = -1e9;         //  The last time the player was near the end.
     double at_end_since = -1;
-    std::optional<double> about;    //  Where the player was last seen on the walk.
+    //  Where the player was last seen on the walk. It begins at its start.
+    std::optional<double> about = 0;
+    //  Since when it is seen there. A single picture of a battle can look like the
+    //  ground somewhere near.
+    double seen_since = -1;
     std::string status = "not found on the walk";
     size_t times_lost = 0;
     double way = degrees ? *degrees : 0;
@@ -630,15 +672,22 @@ StoryResult StoryPlayer::walk(
         }
 
         if (!follower){
-            follower.emplace(route, stop_at_end, about);
+            //  Twice not found: then it can be wrong about where it was.
+            follower.emplace(route, stop_at_end, about, times_lost >= 2);
             looks_since = m_now;
+            seen_since = -1;
         }
         const RouteFollower::Order order = follower->update(now.ground, m_now);
         const std::optional<RoutePosition>& position = follower->position();
         if (position && position->score > 0){
             in_the_world();
             times_lost = 0;
-            about = position->along;
+            if (seen_since < 0){
+                seen_since = m_now;
+            }
+            if (m_now - seen_since > 0.5 * SECOND){
+                about = position->along;
+            }
             status = follower->status();
             if (position->along > farthest + 0.5 || position->along < farthest - 3){
                 farthest = position->along;
@@ -720,15 +769,33 @@ StoryResult StoryPlayer::walk(
 
 
 StoryResult StoryPlayer::catch_wild(const Route& grass, const std::vector<std::string>& slugs, size_t count){
-    return catch_some(grass, slugs, count, /*must=*/true);
+    return catch_some(grass, slugs, count, Catches::ALL);
 }
 StoryResult StoryPlayer::train(const Route& place, size_t count){
-    return catch_some(place, {}, count, /*must=*/false);
+    return catch_some(place, {}, count, Catches::UP_TO);
+}
+
+StoryResult StoryPlayer::catch_kinds(const Route& place, size_t count){
+    size_t others = count - 1;      //  Than the partner.
+    if (m_too_few_kinds){
+        others = std::max(others, m_kinds.size() + 2);
+        m_too_few_kinds = false;
+    }
+    if (m_kinds.size() >= others){
+        tell(std::format("{} kinds are caught: enough", m_kinds.size() + 1));
+        return std::nullopt;
+    }
+    return catch_some(place, {}, others - m_kinds.size(), Catches::NEW_KINDS);
+}
+
+void StoryPlayer::loaded(){
+    m_kinds = m_saved_kinds;
 }
 
 StoryResult StoryPlayer::catch_some(
-    const Route& grass, const std::vector<std::string>& slugs, size_t count, bool must
+    const Route& grass, const std::vector<std::string>& slugs, size_t count, Catches what
 ){
+    const bool must = what == Catches::ALL;
     const double ENOUGH = (must ? 25 : std::max(10., 1.5 * (double)count)) * MINUTE;
     //  For the experience alone, one that breaks out again and again is not worth
     //  the balls.
@@ -744,6 +811,7 @@ StoryResult StoryPlayer::catch_some(
     m_caught = false;
     m_throws = 0;
     std::optional<bool> wanted;     //  The wild Pokemon on the screen.
+    std::string name;
     size_t times_lost = 0;
     double way = 0;
     double looks_since = m_now;
@@ -764,17 +832,20 @@ StoryResult StoryPlayer::catch_some(
         if (shows != StoryShows::OTHER){
             m_backend.let_go();
             follower.reset();
-            if (shows == StoryShows::CATCH_MENU){
-                if (!wanted){
-                    wanted = slugs.empty() || m_backend.wild_is_one_of(slugs);
+            if (shows == StoryShows::CATCH_MENU || shows == StoryShows::BALL){
+                if (!wanted && shows == StoryShows::CATCH_MENU){
+                    name = m_backend.wild_name();
+                    wanted = what == Catches::NEW_KINDS
+                        ? !name.empty() && m_kinds.count(name) == 0
+                        : slugs.empty() || std::find(slugs.begin(), slugs.end(), name) != slugs.end();
                     tell(*wanted ? "this one" : "not this one");
                 }
-                if (!must && *wanted && m_throw_known && m_throws >= THROWS_FOR_ONE){
+                if (!must && wanted.value_or(false) && m_throw_known && m_throws >= THROWS_FOR_ONE){
                     wanted = false;
                     left_alone++;
                     done |= left_alone >= 2;
                 }
-                if (*wanted && !done){
+                if (wanted.value_or(false) && !done){
                     StoryResult failure = throw_ball(now);
                     if (failure && must){
                         return failure;
@@ -803,6 +874,9 @@ StoryResult StoryPlayer::catch_some(
             if (m_caught){
                 m_caught = false;
                 count--;
+                if (!name.empty()){
+                    m_kinds.insert(name);
+                }
                 m_backend.log(std::format("Caught one, {} to go.", count));
             }
             if (count == 0 || done){
@@ -949,6 +1023,43 @@ StoryResult StoryPlayer::lesson(double degrees){
 }
 
 
+StoryResult StoryPlayer::lift(const Route& next, double degrees, size_t row){
+    look();
+    for (size_t c = 0; c < 6; c++){
+        if (c % 2 == 0){
+            m_backend.stick(degrees, 400ms, 100ms, Pokemon::StoryPace::RUN);
+        }else{
+            m_backend.tap(BUTTON_A, 100ms);
+        }
+        //  The player is walked into it. An A too many would take the first floor.
+        look();
+        const double started = m_now;
+        size_t presses = 0;
+        double chosen = -1;
+        while (m_now - (chosen < 0 ? started : chosen) < 4 * SECOND){
+            const StoryLook now = look();
+            if (now.screen.shows == StoryShows::LESSON && now.screen.cursor){
+                if (*now.screen.cursor != row){
+                    m_backend.flick(*now.screen.cursor < row ? 180 : 0, 250ms);
+                }else if (presses < 4){
+                    presses++;
+                    m_backend.tap(BUTTON_A, 800ms);
+                    chosen = m_now;
+                }
+            }else if (now.screen.shows == StoryShows::BLACK && chosen >= 0){
+                return scene(next);
+            }else if (now.screen.shows == StoryShows::TEXT){
+                m_backend.tap(BUTTON_A, 200ms);
+            }
+        }
+        if (chosen >= 0){
+            return scene(next);
+        }
+    }
+    return failed("no_lift", "the lift does not ask for a floor");
+}
+
+
 StoryResult StoryPlayer::new_game(const StoryNewGame& choices, const Route& bedroom){
     constexpr double ENOUGH = 10 * MINUTE;
     m_backend.let_go();
@@ -1047,22 +1158,32 @@ StoryResult StoryPlayer::set_options(){
         return failed("options_failed", "the menu did not open");
     }
     m_backend.tap(BUTTON_Y, 1500ms);
-    if (look().screen.shows != StoryShows::PAGE){
-        m_backend.wait(1500ms);
-        if (look().screen.shows != StoryShows::PAGE){
-            return failed("options_failed", "the page of the options did not open");
+    //  From the top: Pokemon GO, controllers, text speed, battle effects, battle
+    //  style. A new game has them at normal, on and switch. One to the right is
+    //  fast, off and set: no question before each opponent.
+    for (size_t row = 2; row < 5; row++){
+        bool there = false;
+        std::optional<size_t> last;
+        for (size_t c = 0; c < 40 && !there; c++){
+            const StoryLook now = look();
+            if (now.screen.shows != StoryShows::OPTIONS || !now.screen.cursor || now.screen.cursor != last){
+                //  It opens, or the yellow of the row comes after the cursor.
+                last = now.screen.shows == StoryShows::OPTIONS ? now.screen.cursor : std::nullopt;
+                m_backend.wait(150ms);
+                continue;
+            }
+            there = *last == row;
+            if (!there){
+                m_backend.flick(*last < row ? 180 : 0, 350ms);
+                last = std::nullopt;
+            }
         }
+        if (!there){
+            return failed("options_failed", "the page of the options did not open, or its cursor does not move");
+        }
+        m_backend.flick(90, 300ms);
     }
-    //  Down from the top: Pokemon GO, controllers, text speed, battle effects,
-    //  battle style. A new game has them at normal, on and switch.
-    m_backend.flick(180, 250ms);
-    m_backend.flick(180, 250ms);
-    m_backend.flick(90, 300ms);         //  Fast.
-    m_backend.flick(180, 250ms);
-    m_backend.flick(90, 300ms);         //  Off.
-    m_backend.flick(180, 250ms);
-    m_backend.flick(90, 300ms);         //  Set: no question before each opponent.
-    //  B keeps them.
+    //  "Would you like to make these changes?" Yes comes first.
     m_backend.tap(BUTTON_B, 1200ms);
     look();
     const double closed = m_now;
@@ -1094,15 +1215,18 @@ StoryResult StoryPlayer::save(){
             return failed("save_failed", "the menu did not open");
         }
         bool there = false;
-        for (size_t c = 0; c < 10 && !there; c++){
+        std::optional<size_t> last;
+        for (size_t c = 0; c < 30 && !there; c++){
             const StoryLook now = look();
-            if (now.screen.shows != StoryShows::MAIN_MENU || !now.screen.cursor){
-                m_backend.wait(200ms);
+            if (now.screen.shows != StoryShows::MAIN_MENU || !now.screen.cursor || now.screen.cursor != last){
+                last = now.screen.shows == StoryShows::MAIN_MENU ? now.screen.cursor : std::nullopt;
+                m_backend.wait(100ms);
                 continue;
             }
-            there = *now.screen.cursor == SAVE;
+            there = *last == SAVE;
             if (!there){
                 m_backend.flick(90, 300ms);
+                last = std::nullopt;
             }
         }
         if (!there){
@@ -1111,7 +1235,7 @@ StoryResult StoryPlayer::save(){
         }
         m_backend.tap(BUTTON_A, 800ms);
 
-        //  "Save?", and then that it did.
+        //  The page with "Save your progress", and then the text that it did.
         look();
         const double pressed = m_now;
         size_t texts = 0;
@@ -1124,7 +1248,7 @@ StoryResult StoryPlayer::save(){
                 //  Not a moment between two texts.
                 if (world < 0){
                     world = m_now;
-                }else if (m_now - world > 2 * SECOND){
+                }else if (m_now - world > (texts > 0 ? 2 : 6) * SECOND){
                     break;
                 }
                 before = shows;
@@ -1135,13 +1259,22 @@ StoryResult StoryPlayer::save(){
                 if (texts > 0 || m_now - pressed > 5 * SECOND){
                     m_backend.tap(BUTTON_B, 800ms);
                 }
-            }else{
+            }else if (shows == StoryShows::SAVE_PAGE){
+                if (now.screen.cursor == size_t(0)){
+                    m_backend.tap(BUTTON_A, 500ms);
+                }else{
+                    m_backend.flick(0, 300ms);
+                }
+            }else if (shows == StoryShows::TEXT){
                 texts += shows != before ? 1 : 0;
+                m_backend.tap(BUTTON_A, 200ms);
+            }else{
                 act(now);
             }
             before = shows;
         }
         if (texts > 0 && world >= 0){
+            m_saved_kinds = m_kinds;
             return std::nullopt;
         }
         tell("the game did not ask to save");

@@ -55,7 +55,13 @@ Route::Route(std::vector<RoutePlace> places)
     double along = 0;
     for (size_t i = 0; i < m_places.size(); i++){
         if (i > 0){
+            const double start = along;
             along += (m_places[i].at - m_places[i - 1].at).length();
+            if (m_places[i - 1].slide && i > 1 && m_places[i - 2].slide){
+                m_slides.back().to = along;
+            }else if (m_places[i - 1].slide){
+                m_slides.push_back({start, along});
+            }
         }
         m_along.emplace_back(along);
     }
@@ -95,7 +101,8 @@ double Route::nearest(const GroundPoint& point, double from, double to) const{
 
 namespace{
 std::optional<RoutePosition> find_on_route(
-    const Route& route, const GroundView& view, double sure, double from, double to
+    const Route& route, const GroundView& view, double sure, double from, double to,
+    std::optional<double> about = std::nullopt
 );
 }
 std::optional<RoutePosition> find_on_route(const Route& route, const GroundView& view){
@@ -104,10 +111,14 @@ std::optional<RoutePosition> find_on_route(const Route& route, const GroundView&
 std::optional<RoutePosition> find_on_route(const Route& route, const GroundView& view, double from, double to){
     return find_on_route(route, view, SURE_NEAR, from, to);
 }
+std::optional<RoutePosition> find_nearest_on_route(const Route& route, const GroundView& view, double about){
+    return find_on_route(route, view, SURE_ANYWHERE, 0, route.length(), about);
+}
 
 namespace{
 std::optional<RoutePosition> find_on_route(
-    const Route& route, const GroundView& view, double sure, double from, double to
+    const Route& route, const GroundView& view, double sure, double from, double to,
+    std::optional<double> about
 ){
     if (!view.has_ground()){
         return std::nullopt;
@@ -149,7 +160,14 @@ std::optional<RoutePosition> find_on_route(
         return std::nullopt;
     }
     //  A walk can look alike in two places, such as rows of the same trees.
+    const double least = best->score - CLEARLY_BETTER;
     for (const Found& item : found){
+        if (about){
+            if (item.score > least && std::abs(item.along - *about) < std::abs(best->along - *about)){
+                best = &item;
+            }
+            continue;
+        }
         if ((item.at - best->at).length() > 2.5 && item.score > best->score - CLEARLY_BETTER){
             return std::nullopt;
         }
@@ -163,9 +181,10 @@ std::optional<RoutePosition> find_on_route(
 }
 
 
-RouteTracker::RouteTracker(const Route& route, std::optional<double> about)
+RouteTracker::RouteTracker(const Route& route, std::optional<double> about, bool nearest)
     : m_route(route)
     , m_about(about)
+    , m_nearest(nearest)
 {}
 std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
     if (m_about){
@@ -178,6 +197,9 @@ std::optional<RoutePosition> RouteTracker::find(const GroundView& view) const{
         ret = find_on_route(m_route, view, *m_about - 4, *m_about + 6);
         if (ret){
             return ret;
+        }
+        if (m_nearest){
+            return find_nearest_on_route(m_route, view, *m_about);
         }
     }
     return find_on_route(m_route, view);
@@ -252,10 +274,12 @@ void RouteTracker::update(const GroundView& view, const GroundPoint& moved){
 }
 
 
-RouteFollower::RouteFollower(const Route& route, bool stop_at_end, std::optional<double> about)
+RouteFollower::RouteFollower(
+    const Route& route, bool stop_at_end, std::optional<double> about, bool nearest
+)
     : m_route(route)
     , m_stop_at_end(stop_at_end)
-    , m_tracker(route, about)
+    , m_tracker(route, about, nearest)
 {}
 
 RouteFollower::Order RouteFollower::update(const GroundView& view, double at_ms){
@@ -269,14 +293,46 @@ RouteFollower::Order RouteFollower::update(const GroundView& view, double at_ms)
     m_tracker.update(view, m_speed * seconds);
 
     Order order = steer(at_ms);
+    if (m_slides){
+        //  Whatever the stick does.
+        const double along = m_tracker.position()->along;
+        const GroundPoint way = m_route.at(along + 0.3) - m_route.at(along);
+        m_speed = way * (SLIDE_SPEED / std::max(0.1, way.length()));
+        return order;
+    }
     m_speed = order.tilt > 0
         ? way_of(order.degrees) * (RUN_SPEED * order.tilt)
         : GroundPoint();
     return order;
 }
 
+GroundPoint RouteFollower::aim_among_slides(const GroundPoint& now, double along){
+    constexpr double AHEAD = 0.7;
+    //  Before it stops, the stick already points the way after it. Held the way of
+    //  the floor, the player would run on onto the next arrow.
+    constexpr double TURNS = 0.7;
+    m_slides = false;
+    for (const RouteSlide& slide : m_route.slides()){
+        if (along > slide.to - 0.15){
+            continue;
+        }
+        if (along < slide.from + 0.15){
+            const GroundPoint start = m_route.at(slide.from);
+            return along < slide.from - AHEAD ? m_route.at(along + AHEAD)
+                : (start - now).length() > 0.3 ? start
+                : m_route.at(slide.from + AHEAD);
+        }
+        m_slides = true;
+        return along < slide.to - TURNS
+            ? m_route.at(std::min(along + AHEAD, slide.to))
+            : now + m_route.at(slide.to + AHEAD) - m_route.at(slide.to);
+    }
+    return m_route.at(along + AHEAD);
+}
+
 RouteFollower::Order RouteFollower::steer(double at_ms){
     Order ret;
+    m_slides = false;
     const std::optional<RoutePosition>& position = m_tracker.position();
     if (!position){
         ret.state = at_ms - *m_first_ms > 4000 ? State::LOST : State::LOOKING;
@@ -329,7 +385,9 @@ RouteFollower::Order RouteFollower::steer(double at_ms){
     //  Toward a point a bit further on: near, and corners stay sharp; far, and
     //  the player does not swing.
     constexpr double AHEAD = 1.1;
-    GroundPoint aim = m_route.at(position->along + AHEAD);
+    GroundPoint aim = m_route.slides().empty()
+        ? m_route.at(position->along + AHEAD)
+        : aim_among_slides(now, position->along);
     if (!m_stop_at_end && left < AHEAD){
         //  On through the door.
         const GroundPoint last = m_route.end() - m_route.at(length - 1.0);

@@ -45,7 +45,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "PokemonLGPE:AutoStory",
         STRING_POKEMON + " LGPE", "Auto Story",
         "",
-        "Play the story of Let's Go, Pikachu! or Let's Go, Eevee! from a new game through Lt. Surge, the third badge (checkpoints 00.01 through 06.03). "
+        "Play the story of Let's Go, Pikachu! or Let's Go, Eevee! from a new game through Lt. Surge, the third badge, to Giovanni in the hideout of Team Rocket (checkpoints 00.01 through 09.03). "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.01 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
         "A game that is running gets closed without saving. "
@@ -416,11 +416,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
             return std::nullopt;
         }
         const std::string saved = checkpoints[std::min(*save_at, checkpoints.size() - 1)].id;
-        const std::string next = checkpoint_after_load(saved, player.lost_battle());
+        player.loaded();
+        const std::string next = checkpoint_after_load(saved, player.needs_training());
         if (next == saved || index_of(next) < first){
             return saved;
         }
-        env.log(std::format("The battle was lost: {} again, for the experience.", next), COLOR_BLUE);
+        env.log(
+            player.lost_battle()
+                ? std::format("The battle was lost: {} again, for the experience.", next)
+                : std::format("Too few kinds of Pokemon are caught: {} again.", next),
+            COLOR_BLUE
+        );
         return next;
     };
 

@@ -34,6 +34,7 @@ const Route& route_of(const WalkData& walk){
             places.push_back(RoutePlace{
                 .at = {place.x / 100., place.y / 100.},
                 .view = GroundView::from_text(place.view),
+                .slide = place.slide,
             });
         }
         iter = routes.emplace(&walk, Route(std::move(places))).first;
@@ -65,7 +66,9 @@ const char* action_of(StepType type){
     case StepType::OPTIONS:     return "options";
     case StepType::CATCH:       return "catch";
     case StepType::TRAIN:       return "train";
+    case StepType::KINDS:       return "kinds";
     case StepType::LESSON:      return "lesson";
+    case StepType::LIFT:        return "lift";
     case StepType::HEAL:        return "heal";
     }
     return "?";
@@ -95,8 +98,15 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
             known ? &route_of(*next->walk) : nullptr
         );
     }
-    case StepType::SCENE:
-        return player.scene(route_of(*step.walk));
+    case StepType::SCENE:{
+        StoryResult failure = player.scene(route_of(*step.walk));
+        if (failure && std::string_view(step.text) == "kinds"){
+            player.too_few_kinds();
+            failure->code = "too_few_kinds";
+            failure->detail = "the story does not go on, probably because too few kinds of Pokemon are caught";
+        }
+        return failure;
+    }
     case StepType::SCENE_CATCH:
         return player.scene(route_of(*step.walk), /*catches=*/true);
     case StepType::OPTIONS:
@@ -105,8 +115,12 @@ StoryResult play_step(const LgpeStoryHooks& hooks, const StepData& step, const S
         return player.catch_wild(route_of(*step.walk), names_of(step.text), step.count);
     case StepType::TRAIN:
         return player.train(route_of(*step.walk), step.count);
+    case StepType::KINDS:
+        return player.catch_kinds(route_of(*step.walk), step.count);
     case StepType::LESSON:
         return player.lesson(step.degrees);
+    case StepType::LIFT:
+        return player.lift(route_of(*step.walk), step.degrees, step.count);
     case StepType::HEAL:
         return player.heal(route_of(*step.walk));
     }
@@ -167,7 +181,7 @@ std::string badge_of(const std::string& checkpoint_id){
     }
     return "";
 }
-std::string checkpoint_after_load(const std::string& checkpoint_id, bool lost_battle){
+std::string checkpoint_after_load(const std::string& checkpoint_id, bool needs_training){
     const SegmentData* before = nullptr;
     for (const SegmentData& segment : AutoStoryData::SEGMENTS){
         if (segment.id == checkpoint_id){
@@ -175,7 +189,7 @@ std::string checkpoint_after_load(const std::string& checkpoint_id, bool lost_ba
         }
         before = &segment;
     }
-    return lost_battle && before != nullptr && before->training ? before->id : checkpoint_id;
+    return needs_training && before != nullptr && before->training ? before->id : checkpoint_id;
 }
 
 

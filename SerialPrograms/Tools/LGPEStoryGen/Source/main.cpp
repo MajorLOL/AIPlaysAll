@@ -42,7 +42,7 @@ int measure_walks(const std::string& frames_path, const std::string& out, const 
             continue;
         }
         try{
-            MeasuredWalk walk = measure(source.name, frames, source.seconds, report);
+            MeasuredWalk walk = measure(source, frames, report);
             const Place& end = walk.places.back();
             std::printf("%-34s %3zu places, ends %6.1f right, %6.1f up\n",
                 source.name, walk.places.size(), end.x / 100., end.y / 100.);

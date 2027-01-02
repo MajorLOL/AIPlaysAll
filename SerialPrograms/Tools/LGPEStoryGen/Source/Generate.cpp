@@ -44,7 +44,7 @@ double length_of(const MeasuredWalk& walk){
 //  What the program relies on.
 std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const Walks& walks){
     std::vector<std::string> faults;
-    static const std::set<std::string> TYPES{"NEW_GAME", "WALK", "SCENE", "SCENE_CATCH", "OPTIONS", "CATCH", "TRAIN", "LESSON", "HEAL"};
+    static const std::set<std::string> TYPES{"NEW_GAME", "WALK", "SCENE", "SCENE_CATCH", "OPTIONS", "CATCH", "TRAIN", "KINDS", "LESSON", "LIFT", "HEAL"};
     static const std::set<std::string> ENDS{"STAND", "DOOR", "TALK", "SCENE"};
 
     for (const MeasuredWalk& walk : list){
@@ -99,8 +99,11 @@ std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const 
                     continue;
                 }
                 used.insert(step.walk);
-                if ((step.type == "CATCH" || step.type == "TRAIN") != (step.count > 0)){
-                    faults.emplace_back(where + "only CATCH and TRAIN have a count, and they need one");
+                if (step.type != "LIFT" && (step.type == "CATCH" || step.type == "TRAIN" || step.type == "KINDS") != (step.count > 0)){
+                    faults.emplace_back(where + "only CATCH, TRAIN and KINDS have a count, and they need one");
+                }
+                if (step.type == "LIFT" && (i == 0 || segment.steps[i - 1].end != "STAND")){
+                    faults.emplace_back(where + "no walk ends before the doors of the lift");
                 }
                 //  A scene leads to the walk after it, and so does a visit to a
                 //  Pokemon Center. That begins behind its door, or at the end of
@@ -110,7 +113,8 @@ std::vector<std::string> faults_of(const std::vector<MeasuredWalk>& list, const 
                 ){
                     faults.emplace_back(where + "no door goes into the Pokemon Center");
                 }
-                if ((step.type == "SCENE" || step.type == "SCENE_CATCH" || step.type == "HEAL" || step.type == "LESSON")
+                if ((step.type == "SCENE" || step.type == "SCENE_CATCH" || step.type == "HEAL" || step.type == "LESSON"
+                    || step.type == "LIFT")
                     && i + 1 < segment.steps.size() && segment.steps[i + 1].walk != step.walk
                 ){
                     faults.emplace_back(where + "it ends at " + step.walk + ", and that does not come next");
@@ -165,7 +169,7 @@ namespace AutoStoryData{
     for (const MeasuredWalk& walk : list){
         out << "inline constexpr WalkPlaceData " << walk.name << "_PLACES[] = {\n";
         for (const Place& place : walk.places){
-            out << "    {" << place.x << ", " << place.y << ", " << quoted(place.view) << "},\n";
+            out << "    {" << place.x << ", " << place.y << ", " << quoted(place.view) << (place.slide ? ", true" : "") << "},\n";
         }
         out << "};\ninline constexpr WalkData " << walk.name << "{\n    \"" << walk.name << "\", "
             << walk.name << "_PLACES, " << walk.places.size() << "\n};\n\n";

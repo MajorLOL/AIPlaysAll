@@ -25,6 +25,8 @@ struct WalkPlaceData{
     int16_t x;
     int16_t y;
     const char* view;
+    //  From here to the next place the floor moves the player: an arrow on it.
+    bool slide = false;
 };
 struct WalkData{
     const char* name;
@@ -66,10 +68,17 @@ enum class StepType{
     //  Up and down "walk" among the wild Pokemon, and catches up to "count" of
     //  them, for the experience. Fewer are fine too: it does not fail.
     TRAIN,
+    //  The same, but only the kinds that are not caught yet, until "count" kinds
+    //  are (the partner is one of them).
+    KINDS,
     //  The player stands next to somebody who teaches the partner a move of the
     //  type Electric. "degrees": where that is. "walk": the one that comes next.
     //  It goes on without the move when there is none to get.
     LESSON,
+    //  The player stands before the doors of a lift: into it, and to the floor in
+    //  row "count" of its list (from 0). "degrees": the way to the doors. "walk":
+    //  the one that starts on that floor.
+    LIFT,
     //  The player has just come into a Pokemon Center: to the nurse, who heals
     //  the party, and out again. "walk": the one that starts at its door.
     HEAL,
@@ -83,7 +92,8 @@ struct StepData{
     WalkEnd end;
     int16_t degrees;
     //  CATCH: see there. WALK, SCENE: "fighting" where a move of that type is the
-    //  best start of a battle, and not one of the type Electric.
+    //  best start of a battle, and not one of the type Electric. SCENE: "kinds"
+    //  where the story only goes on for who has caught enough kinds.
     const char* text;
     uint8_t count;
 };
@@ -96,7 +106,7 @@ struct SegmentData{
     //  A badge that it wins, or "".
     const char* badge;
     //  It only trains, and ends where it starts: it is played again when the
-    //  checkpoint after it loses a battle.
+    //  checkpoint after it loses a battle, or has too few kinds of Pokemon.
     bool training;
 };
 
