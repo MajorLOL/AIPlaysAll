@@ -18,6 +18,7 @@
 #include <QVideoWidget>
 #include <QGraphicsView>
 #include <QGraphicsVideoItem>
+#include <atomic>
 #include "CommonFramework/Tools/StatAccumulator.h"
 #include "CommonFramework/VideoPipeline/VideoSource.h"
 #include "CommonFramework/VideoPipeline/CameraInfo.h"
@@ -25,13 +26,11 @@
 #include "CommonFramework/VideoPipeline/SnapshotManager.h"
 #include "VideoFrameQt.h"
 #include "CameraImplementations.h"
+#include "QCameraWorker.h"
 
 //#include <iostream>
 //using std::cout;
 //using std::endl;
-
-class QCamera;
-class QVideoSink;
 
 namespace PokemonAutomation{
 namespace CameraQt65QMediaCaptureSession{
@@ -135,22 +134,21 @@ private:
         VideoFormat desired_format,
         FramesPerSecond desired_fps
     );
-    void set_video_output(QGraphicsVideoItem& item);
 
 
 private:
     friend class CameraVideoDisplay;
-
-    std::unique_ptr<QObject> m_metaobject;
 
     Logger& m_logger;
     Resolution m_resolution;
     VideoFormat m_format;
     FramesPerSecond m_fps;
 
-    std::unique_ptr<QCamera> m_camera;
-    std::unique_ptr<QVideoSink> m_video_sink;
-    std::unique_ptr<QMediaCaptureSession> m_capture_session;
+    //  The camera, capture session and video sink live on a Qt event thread
+    //  (see QCameraWorker), so frame delivery never has to pass through the
+    //  GUI thread. The thread pool owns the object; this pointer is valid
+    //  until the source's destructor removes it.
+    QCameraWorker* m_worker = nullptr;
 
     VideoFormatSet m_formats;
 
@@ -162,15 +160,23 @@ private:
 };
 
 
-class CameraVideoDisplay : public QWidget{
+class CameraVideoDisplay : public QWidget, private VideoFrameListener{
 public:
+    ~CameraVideoDisplay();
     CameraVideoDisplay(QWidget* parent, CameraVideoSource& source);
 
 private:
+    virtual void on_frame(std::shared_ptr<const VideoFrame> frame) override;
     virtual void resizeEvent(QResizeEvent* event) override;
+
+    void show_latest_frame();
 
 private:
     CameraVideoSource& m_source;
+
+    //  True while show_latest_frame() is queued on the GUI thread, so at most
+    //  one is, however busy that thread is.
+    std::atomic<bool> m_update_queued{false};
 
     StaticQGraphicsView* m_view;
     QGraphicsScene m_scene;

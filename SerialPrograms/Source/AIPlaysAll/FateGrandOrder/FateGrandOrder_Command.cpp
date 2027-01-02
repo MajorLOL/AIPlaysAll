@@ -232,6 +232,9 @@ const std::vector<Action>& SkillCommand::at(size_t wave, size_t turn) const{
     }
     return m_waves[wave][turn];
 }
+bool SkillCommand::waits_for_wave(size_t wave, size_t turn) const{
+    return wave + 1 < m_waves.size() && turn >= m_waves[wave].size();
+}
 bool SkillCommand::empty() const{
     for (const auto& wave : m_waves){
         for (const auto& turn : wave){

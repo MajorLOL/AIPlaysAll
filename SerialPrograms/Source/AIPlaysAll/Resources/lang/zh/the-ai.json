@@ -47,7 +47,6 @@
  "The AI's watch: the picture of \"%1\" shows %2, twice in a row. The program goes on; look at the console.": "AI 的监看：“%1”的画面连续两次显示的是：%2。程序会继续运行；请查看主机。",
  "The AI's watch: the picture of \"%1\" shows the game again.": "AI 的监看：“%1”的画面中又出现了游戏。",
  "The API key, the model, and the repository the AI works on": "API 密钥、模型，以及 AI 所处理的仓库",
- "The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.": "程序看到了意料之外的情况，因此停止运行，以免你的游戏出问题。“复制给 AI”会提供日志和图片，方便你求助。",
  "They are %1 levels off the closest known card. The log has the numbers: give them to the AI Assistant to add this card.": "颜色与最接近的已知采集卡相差 %1 级。具体数值在日志中：把它们交给“AI 助手”，即可添加这张采集卡。",
  "Too long for a chat message: copied as a file. Paste it into your AI chat.": "内容太长，无法作为聊天消息发送：已复制为文件。请将其粘贴到你的 AI 聊天中。",
  "An AI plays toward a goal you write down: it looks at the screen and presses the buttons, and leaves battles, text and walking to the routines of the Auto Story.": "AI 朝着你写下的目标游玩：它查看屏幕并按下按键，把对战、文字和走路交给 Auto Story 的例程处理。",

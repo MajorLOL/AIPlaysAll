@@ -249,6 +249,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.cpp`
@@ -1141,6 +1142,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::GraphicsWatch`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Help after an error, in plain words (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ErrorHelp.cpp`, `AIPlaysAll_ErrorHelp.h`, `AIPlaysAll_ErrorPictures.cpp`, `AIPlaysAll_ErrorPictures.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_PcAlert.cpp`, `AIPlaysAll_Discord.cpp`, `AIPlaysAll_TestLog.cpp`
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp` (`AIPlaysAll::note_failure()`), `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp` (*What you can do*)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-help.json`; D `console-refuses-board.json`, `error-card-emulator.json`, `error-card-sound-port.json`, `frlg-rng-dec26.json` and `graphics-card.json` there (their texts are in the help now)
+- M `.github/scripts/check_translations.py` (`tr_later()`), `docs/QUICKSTART.md`, `docs/HARDWARE-TESTS.md`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A board that comes loose from the computer in the middle of a run (26 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `PABotBase2/PABotBase2_Connection.cpp` (`button_progress()`), `PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`
@@ -1976,7 +1986,7 @@ AIPlaysAll's own:
 
 ## Up to the desk of the Pokémon Center of Porto Marinada, in the Auto Story of Scarlet and Violet (1 January 2027)
 
-- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp` (with a test), `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory_Segment_16.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_StoryRide.cpp` (with a test), `PokemonSV_PaldeaMap.cpp`, `PokemonSV_PaldeaMap.h`, `PokemonSV_AutoStory_Segment_16.cpp` (since 2 January without the old way)
 
 ## Around a rock on the way to a marker, in the Auto Story of Scarlet and Violet (1 January 2027)
 
@@ -2309,6 +2319,12 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `docs/CONSOLES.md`, `docs/3DS-TESTING.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`
 - No empty list of games next to the first step of the setup, and the page with the consoles says which installation changes: M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`, `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`; A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/change-console.json`
 
+## Closing a program while its video is opened again (2 January 2027)
+
+- M `Common/Qt/Redispatch.cpp`, `Redispatch.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp`
+
 ## Taken from Pokémon Automation: drawing less, the type Water in HOME (1 January 2027)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoOverlayWidget.cpp`, `VideoOverlayWidget.h`, `VideoOverlayDrawer.cpp`, `VideoOverlayDrawer.h`, `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayTypes.h` (#2271)
@@ -2317,11 +2333,11 @@ Pokémon Automation's #2266 and #2275, with tests.
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/upstream-sync-jan1.json`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the test pictures at v2.1.0)
 
-## The picture of an older 3DS or 2DS: HzMod and ChirunoMod (1 January 2027)
+## The picture of an older 3DS or 2DS: ChirunoMod (1 January 2027)
 
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSHzMod.cpp`, `AIPlaysAll_3DSHzMod.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSChiruno.cpp`, `AIPlaysAll_3DSChiruno.h`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp`, `AIPlaysAll_3DS.h`, `AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_3DSPokemonAdapter.h`, `AIPlaysAll_3DSPokemonHunt.cpp`, `AIPlaysAll_3DSPokemonHunt.h`, `AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_NetConsoles.cpp`, `AIPlaysAll_Setup.cpp`, `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`
-- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-hzmod.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-chirunomod.json`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `docs/3DS-TESTING.md`, `docs/CONSOLES.md`, `docs/HARDWARE-TESTS.md`, `docs/roadmap/03-what-could-be-added.md`, `CREDITS.md`
 
@@ -2331,6 +2347,16 @@ Pokémon Automation's #2266 and #2275, with tests.
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp`, `AIPlaysAll_3DSLink.h`, `AIPlaysAll_NewRooms.h`, `AIPlaysAll_Setup.cpp`, `AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/network-page.json`
 - M `docs/3DS-TESTING.md`, `docs/HARDWARE-TESTS.md`
+
+## Copies of your saves: a list to go back from, and a modded Switch (2 January 2027)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackupPanel.cpp`, `AIPlaysAll_SaveBackupPanel.h`, `AIPlaysAll_SwitchSaves.cpp`, `AIPlaysAll_SwitchSaves.h`, `AIPlaysAll_Ftp.cpp`, `AIPlaysAll_Ftp.h`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SaveBackup.cpp`, `AIPlaysAll_SaveBackup.h`, `AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h`, `AIPlaysAll_Setup.cpp` (the check of the panel)
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/save-backup.json`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp` (`close_game_from_home()` waits for the copy of a modded Switch)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`, `GlobalSettingsPanel.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `docs/FEATURES.md`, `docs/HARDWARE-TESTS.md`
 
 ## How long a program still takes (2 January 2027)
 

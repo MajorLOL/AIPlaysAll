@@ -165,6 +165,13 @@ public:
     void bring_back();
     bool is_set_aside() const;
 
+    //  Writes "save" over the game's own save and starts the game anew with it,
+    //  as if it was switched off and on again with that save in the cartridge.
+    //  Not while a program drives the game or has put it aside. "before": the
+    //  save that was in the game. Returns an empty string, or what went wrong
+    //  (then the game that ran still has its save).
+    std::string put_back_save(const std::vector<uint8_t>& save, std::vector<uint8_t>& before);
+
     //  A program that plays the game itself: one frame after the other, with
     //  the keys of its choice, as fast as the computer can or as slowly as it
     //  likes. (Over MgbaLink the grants of the controller hold the game to the

@@ -1,0 +1,45 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09h",
+    "title": "Route 6: Team Yell and the sleeping Silicobra",
+    "metadata": {
+      "notes": "Starts at the east end of Route 6, where 07.09g saves. West over the bridge to the signpost, where two Team Yell Grunts guard a sleeping Silicobra. Hop comes, and both Grunts battle, one after the other (Stunky 29, Linoone 30; Liepard 30). Then they leave, and Opal gives her League Card. Ends in control at the west end of the bridge.",
+      "source": "public walkthroughs; not played"
+    },
+    "events": [
+      {
+        "id": "battle_style",
+        "action": "battle_style",
+        "why": "The battles from here on are read, and each move is chosen.",
+        "args": {
+          "style": "choose"
+        }
+      },
+      {
+        "id": "to_grunts",
+        "action": "explore",
+        "why": "West along the bridge to its end, where two Team Yell Grunts stand around a sleeping Silicobra by the signpost. The scene and the two battles start by themselves; the first answer to Hop starts them.",
+        "args": {
+          "id": "route_6_bridge",
+          "hints": [
+              {"toward": 270, "until": "wall"}
+          ],
+          "end": "battle",
+          "limit_s": 1500
+        }
+      },
+      {
+        "id": "second_grunt",
+        "action": "mash_until_overworld",
+        "why": "A through the second Grunt's battle, if it is still to come, and what Hop and Opal say after it, until control returns.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -69,6 +69,7 @@
 #include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
 #include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchSaves.h"
 #include "AIPlaysAll/AIPlaysAll_HuntOverview.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "AIPlaysAll/AIPlaysAll_TimeLeft.h"
@@ -76,6 +77,7 @@
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_ErrorHelp.h"
 #include "AIPlaysAll/AIPlaysAll_GraphicsWatch.h"
 #include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_LetGo.h"
@@ -130,7 +132,7 @@
 #include "VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.h"
 #include "VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
-#include "AIPlaysAll/AIPlaysAll_3DSHzMod.h"
+#include "AIPlaysAll/AIPlaysAll_3DSChiruno.h"
 #include "AIPlaysAll/AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll/AIPlaysAll_3DSMemory.h"
 #include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
@@ -318,6 +320,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_Gen3Wild(ret);
     AIPlaysAll::add_tests_HuntLog(ret);
     AIPlaysAll::add_tests_SaveBackup(ret);
+    AIPlaysAll::SwitchSaves::add_tests(ret);
     AIPlaysAll::add_tests_HuntPace(ret);
     AIPlaysAll::TimeLeft::add_tests_TimeLeft(ret);
     AIPlaysAll::add_tests_ShinyFilter(ret);
@@ -327,6 +330,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
     AIPlaysAll::add_tests_ButtonWatch(ret);
+    AIPlaysAll::add_tests_ErrorHelp(ret);
     AIPlaysAll::add_tests_GraphicsWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
     AIPlaysAll::add_tests_LetGo(ret);
@@ -383,7 +387,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     NintendoSwitch::PokemonLGPE::add_tests_HiddenItemRNG(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSLink(ret);
-    AIPlaysAll::ThreeDS::add_tests_ThreeDSHzMod(ret);
+    AIPlaysAll::ThreeDS::add_tests_ThreeDSChiruno(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSPokemon(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDSMemory(ret);
     AIPlaysAll::UsumRng::add_tests_UsumGame(ret);

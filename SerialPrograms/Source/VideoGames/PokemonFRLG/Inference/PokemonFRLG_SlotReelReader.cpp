@@ -20,7 +20,8 @@ SlotReelReader::SlotReelReader(){
         for (int state = 0; state < NUM_STATES; state++){
             int pos = slot_state_pos(state);
             int sub = slot_state_sub(state);
-            Cells& e = m_expected[reel][state];
+            Cells& e = m_expected[0][reel][state];
+            Cells& firered = m_expected[1][reel][state];
             for (int m = 0; m < CELL_ROWS; m++){
                 //  Icon k of the strip is drawn with its top at y = 32 + 24 * (k - pos) + 8 * sub.
                 int q = 3 + m - sub;
@@ -30,6 +31,12 @@ SlotReelReader::SlotReelReader(){
                 for (int c = 0; c < CELL_COLS; c++){
                     for (int ch = 0; ch < 3; ch++){
                         e[m][c][ch] = SIGNATURES[m][icon][third][c][ch];
+                        firered[m][c][ch] = e[m][c][ch];
+                        for (int i = 0; i < 3; i++){
+                            if (icon == FIRERED_ICONS[i]){
+                                firered[m][c][ch] = FIRERED_SIGNATURES[m][i][third][c][ch];
+                            }
+                        }
                     }
                 }
             }
@@ -70,36 +77,42 @@ SlotReelReader::Cells SlotReelReader::cells(const ImageViewRGB32& game, int reel
     return out;
 }
 
+double SlotReelReader::mismatch(const Cells& obs, const Cells& e){
+    //  Per-channel least-squares gain, then mean squared residual.
+    double ab[3] = {0, 0, 0};
+    double bb[3] = {0, 0, 0};
+    for (int m = 0; m < CELL_ROWS; m++){
+        for (int c = 0; c < CELL_COLS; c++){
+            for (int ch = 0; ch < 3; ch++){
+                ab[ch] += (double)obs[m][c][ch] * e[m][c][ch];
+                bb[ch] += (double)e[m][c][ch] * e[m][c][ch];
+            }
+        }
+    }
+    double gain[3];
+    for (int ch = 0; ch < 3; ch++){
+        gain[ch] = ab[ch] / std::max(bb[ch], 1e-6);
+    }
+    double err = 0;
+    for (int m = 0; m < CELL_ROWS; m++){
+        for (int c = 0; c < CELL_COLS; c++){
+            for (int ch = 0; ch < 3; ch++){
+                double d = obs[m][c][ch] - e[m][c][ch] * gain[ch];
+                err += d * d;
+            }
+        }
+    }
+    return err / (CELL_ROWS * CELL_COLS * 3);
+}
+
 SlotReelReader::Scores SlotReelReader::scores(const ImageViewRGB32& game, int reel) const{
     Cells obs = cells(game, reel);
     Scores out{};
     for (int state = 0; state < NUM_STATES; state++){
-        const Cells& e = m_expected[reel][state];
-        //  Per-channel least-squares gain, then mean squared residual.
-        double ab[3] = {0, 0, 0};
-        double bb[3] = {0, 0, 0};
-        for (int m = 0; m < CELL_ROWS; m++){
-            for (int c = 0; c < CELL_COLS; c++){
-                for (int ch = 0; ch < 3; ch++){
-                    ab[ch] += (double)obs[m][c][ch] * e[m][c][ch];
-                    bb[ch] += (double)e[m][c][ch] * e[m][c][ch];
-                }
-            }
-        }
-        double gain[3];
-        for (int ch = 0; ch < 3; ch++){
-            gain[ch] = ab[ch] / std::max(bb[ch], 1e-6);
-        }
-        double err = 0;
-        for (int m = 0; m < CELL_ROWS; m++){
-            for (int c = 0; c < CELL_COLS; c++){
-                for (int ch = 0; ch < 3; ch++){
-                    double d = obs[m][c][ch] - e[m][c][ch] * gain[ch];
-                    err += d * d;
-                }
-            }
-        }
-        out[state] = err / (CELL_ROWS * CELL_COLS * 3);
+        out[state] = std::min(
+            mismatch(obs, m_expected[0][reel][state]),
+            mismatch(obs, m_expected[1][reel][state])
+        );
     }
     return out;
 }

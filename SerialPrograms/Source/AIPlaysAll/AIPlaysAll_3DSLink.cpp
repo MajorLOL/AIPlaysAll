@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <thread>
 #include <vector>
 #include <QByteArray>
@@ -32,7 +33,7 @@
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_WindowPicture.h"
 #include "AIPlaysAll_WindowVideo.h"
-#include "AIPlaysAll_3DSHzMod.h"
+#include "AIPlaysAll_3DSChiruno.h"
 #include "AIPlaysAll_3DSLink.h"
 
 namespace PokemonAutomation{
@@ -360,27 +361,14 @@ std::string no_picture_text(const Stream& stream, const char* what){
     return "No new picture of " + std::string(what) + " came from the console for " + std::to_string(NO_PICTURE_MS / 1000) +
         " seconds" + (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") + ". " + stream.advice();
 }
-const char* const TOP_ONLY_ADVICE =
-    "HzMod sends only the top screen of the 3DS. ChirunoMod, what HzMod became, sends both, also on a 3DS or 2DS that is not "
-    "a New one: install that, and start it instead of HzMod. How: "
-    "https://github.com/MajorLOL/AIPlaysAll/blob/main/docs/3DS-TESTING.md#the-picture-of-the-3ds";
 
-void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec, bool top_is_enough){
+void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec){
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < msec){
         const Pictures now = stream.latest();
         if (!now.top.isNull() && !now.bottom.isNull()){
             return;
-        }
-        if (!now.top.isNull() && stream.top_only()){
-            if (top_is_enough){
-                return;
-            }
-            throw OperationFailedException(
-                ErrorReportMode::NO_ERROR_REPORT,
-                std::string("This program needs the lower screen of the 3DS too. ") + TOP_ONLY_ADVICE
-            );
         }
         scope.wait_for(std::chrono::milliseconds(50));
     }
@@ -418,7 +406,84 @@ private:
 };
 
 
-//  The stream over Wi-Fi: of ChirunoMod, HzMod or NTR-HR, whichever runs on the
+//  One connection with ChirunoMod, from its start to its end: gives each picture
+//  to "add", until "done" says so, the connection ends or nothing comes any more.
+//  False: no picture came.
+bool read_chiruno(
+    QTcpSocket& socket, int quality,
+    const std::function<bool()>& done,
+    const std::function<void(bool top, const QImage& picture, int64_t since_ms)>& add
+){
+    QElapsedTimer open;
+    open.start();
+    qint64 taken_ms = -1;
+    socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
+    bool came = false;
+    if (!done()){
+        (void)socket.write(chiruno_start(quality));
+        (void)socket.waitForBytesWritten(2000);
+    }
+
+    ChirunoScreens screens;
+    QByteArray buffer;
+    QElapsedTimer silent;
+    silent.start();
+    while (!done()){
+        if (socket.bytesAvailable() == 0 && !socket.waitForReadyRead(50)){
+            //  (The first picture can take a while: the 3DS sends none while
+            //  the Rosalina menu is open.)
+            if (socket.state() != QAbstractSocket::ConnectedState || silent.elapsed() > (came ? 10000 : 15000)){
+                break;
+            }
+            continue;
+        }
+        if (taken_ms < 0){
+            taken_ms = open.elapsed();
+        }
+        buffer += socket.readAll();
+        (void)silent.restart();
+        ChirunoPacket packet;
+        ChirunoRead read = ChirunoRead::PACKET;
+        while ((read = take_chiruno_packet(buffer, packet)) == ChirunoRead::PACKET){
+            bool top = false;
+            QImage picture;
+            int64_t since_ms = 0;
+            if (screens.add(packet, clock_ms(), top, picture, since_ms)){
+                came = true;
+                add(top, picture, since_ms);
+            }
+        }
+        if (read == ChirunoRead::NONSENSE){
+            break;
+        }
+    }
+
+    //  Not over too soon: that makes ChirunoMod hang.
+    while (
+        socket.state() == QAbstractSocket::ConnectedState &&
+        open.elapsed() < (taken_ms < 0 ? CHIRUNO_STAY_SILENT_MS : taken_ms + CHIRUNO_STAY_MS)
+    ){
+        if (socket.waitForReadyRead(20)){
+            if (taken_ms < 0){
+                taken_ms = open.elapsed();
+            }
+            (void)socket.readAll();
+        }
+    }
+    if (socket.state() == QAbstractSocket::ConnectedState){
+        (void)socket.write(chiruno_goodbye());
+        (void)socket.waitForBytesWritten(300);
+        socket.disconnectFromHost();
+        if (socket.state() != QAbstractSocket::UnconnectedState){
+            (void)socket.waitForDisconnected(300);
+        }
+    }
+    socket.abort();
+    return came;
+}
+
+
+//  The stream over Wi-Fi: of ChirunoMod or NTR-HR, whichever runs on the
 //  3DS, on a thread of its own. What it finds first is used, and after a while
 //  without pictures it looks again.
 class WifiStream : public Stream{
@@ -443,17 +508,12 @@ public:
             m_thread.join();
         }
     }
-    virtual bool top_only() const override{
-        //  (The first builds of HzMod sent both screens. So it is known after a
-        //  few pictures, and not at the first one.)
-        return m_source == Source::HZMOD && m_hz_tops >= 6 && !m_hz_bottom;
-    }
     virtual void rest(int msec) override{
-        if (m_source != Source::HZMOD && m_source != Source::CHIRUNOMOD){
+        if (m_source != Source::CHIRUNOMOD){
             return;
         }
         m_rest_until = clock_ms() + msec;
-        for (int c = 0; c < 200 && m_hz_open; c++){
+        for (int c = 0; c < 300 && m_chiruno_open; c++){
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
     }
@@ -461,7 +521,7 @@ public:
     virtual std::string advice() const override{
         const std::string freeze =
             " (A 3DS freezes when its Wi-Fi drops while InputRedirection is on: hold POWER to turn it off.)";
-        if (m_source == Source::HZMOD || m_source == Source::CHIRUNOMOD){
+        if (m_source == Source::CHIRUNOMOD){
             return
                 "Is the 3DS awake and on the Wi-Fi, and does ChirunoMod still run on it? A 3DS or 2DS that is not a New one "
                 "also restarts when a big game opens or closes: then start ChirunoMod and turn on InputRedirection again." + freeze;
@@ -480,7 +540,7 @@ public:
     }
 
 private:
-    enum class Source{ NONE, NTR, HZMOD, CHIRUNOMOD };
+    enum class Source{ NONE, NTR, CHIRUNOMOD };
 
     void pause(int64_t msec) const{
         const int64_t end = clock_ms() + msec;
@@ -493,30 +553,21 @@ private:
     }
 
     void run(){
-        HzKind kind = HzKind::HZMOD;
         while (!m_stop){
             if (resting()){
                 pause(20);
                 continue;
             }
             QTcpSocket socket;
-            socket.connectToHost(m_host, (quint16)HZMOD_PORT);
+            socket.connectToHost(m_host, (quint16)CHIRUNO_PORT);
             if (socket.waitForConnected(2500)){
-                if (resting()){
-                    socket.abort();
-                    continue;
-                }
-                if (!run_hz(socket, kind) && !resting()){
-                    //  A command that it does not know closes the connection: it
-                    //  is the other one of the two.
-                    kind = kind == HzKind::HZMOD ? HzKind::CHIRUNOMOD : HzKind::HZMOD;
-                }
+                run_chiruno(socket);
                 //  (It takes one connection at a time, and needs a moment to be
                 //  ready for the next one.)
                 pause(700);
                 continue;
             }
-            const QString hz_error = socket.errorString();
+            const QString chiruno_error = socket.errorString();
             socket.abort();
             if (m_stop){
                 return;
@@ -526,78 +577,35 @@ private:
                 run_ntr(control);
             }else{
                 set_error(
-                    "nothing for the picture answers at " + m_host + ": not ChirunoMod or HzMod (port " + QString::number(HZMOD_PORT) + ": " +
-                    hz_error + "), and not NTR-HR (port " + QString::number(NTR_PORT) + ": " + control.errorString() + ")"
+                    "nothing for the picture answers at " + m_host + ": not ChirunoMod (port " + QString::number(CHIRUNO_PORT) + ": " +
+                    chiruno_error + "), and not NTR-HR (port " + QString::number(NTR_PORT) + ": " + control.errorString() + ")"
                 );
             }
             pause(700);
         }
     }
 
-    //  HzMod or ChirunoMod, until the connection ends. False: no picture came.
-    bool run_hz(QTcpSocket& socket, HzKind kind){
-        const Source source = kind == HzKind::HZMOD ? Source::HZMOD : Source::CHIRUNOMOD;
-        m_hz_open = true;
-        socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
-        (void)socket.write(hz_start(kind, m_quality));
-        (void)socket.waitForBytesWritten(2000);
-
-        bool came = false;
-        HzScreens screens(kind);
-        QByteArray buffer;
-        QElapsedTimer silent;
-        silent.start();
-        while (!m_stop && !resting()){
-            if (socket.bytesAvailable() == 0 && !socket.waitForReadyRead(50)){
-                if (socket.state() != QAbstractSocket::ConnectedState){
-                    break;
-                }
-                if (silent.elapsed() > (came ? 10000 : 5000)){
-                    break;
-                }
-                continue;
+    //  ChirunoMod, until the connection ends.
+    void run_chiruno(QTcpSocket& socket){
+        m_chiruno_open = true;
+        const bool came = read_chiruno(
+            socket, m_quality,
+            [this]{ return m_stop || resting(); },
+            [this](bool top, const QImage& picture, int64_t since_ms){
+                m_source = Source::CHIRUNOMOD;
+                publish(top, picture, since_ms);
             }
-            buffer += socket.readAll();
-            (void)silent.restart();
-            HzPacket packet;
-            HzRead read = HzRead::PACKET;
-            while ((read = take_hz_packet(kind, buffer, packet)) == HzRead::PACKET){
-                bool top = false;
-                QImage picture;
-                int64_t since_ms = 0;
-                if (screens.add(packet, clock_ms(), top, picture, since_ms)){
-                    came = true;
-                    m_source = source;
-                    if (top){
-                        m_hz_tops++;
-                    }else{
-                        m_hz_bottom = true;
-                    }
-                    publish(top, picture, since_ms);
-                }
-            }
-            if (read == HzRead::NONSENSE){
-                break;
-            }
-        }
+        );
         if (!m_stop && !resting()){
             set_error(
                 came
-                    ? "the connection with the program for the picture on the 3DS ended"
-                    : "something answers on port " + QString::number(HZMOD_PORT) + " of the 3DS, but no picture came from it"
+                    ? "the connection with ChirunoMod on the 3DS ended"
+                    : "something answers on port " + QString::number(CHIRUNO_PORT) + " of the 3DS, but it sends no picture: the Rosalina menu "
+                      "may still be open (close it with B), ChirunoMod may hang (the light of the 3DS keeps flashing yellow and purple: turn "
+                      "the 3DS off and on), or it may be another program than ChirunoMod"
             );
         }
-        if (socket.state() == QAbstractSocket::ConnectedState){
-            (void)socket.write(hz_goodbye(kind));
-            (void)socket.waitForBytesWritten(300);
-            socket.disconnectFromHost();
-            if (socket.state() != QAbstractSocket::UnconnectedState){
-                (void)socket.waitForDisconnected(300);
-            }
-        }
-        socket.abort();
-        m_hz_open = false;
-        return came;
+        m_chiruno_open = false;
     }
 
     //  NTR: sends the command that starts the stream. The TCP connection stays
@@ -673,15 +681,30 @@ private:
     const int m_quality;
     const bool m_top_first;
     std::atomic<Source> m_source{Source::NONE};
-    //  (HzMod, ChirunoMod)
-    std::atomic<bool> m_hz_open{false};
-    std::atomic<int> m_hz_tops{0};
-    std::atomic<bool> m_hz_bottom{false};
+    //  (ChirunoMod)
+    std::atomic<bool> m_chiruno_open{false};
     std::atomic<int64_t> m_rest_until{0};
     std::atomic<bool> m_stop{false};
     std::thread m_thread;
 };
 
+}
+
+ChirunoTest test_chiruno(const QString& host, int connect_ms, int picture_ms){
+    QTcpSocket socket;
+    socket.connectToHost(host, (quint16)CHIRUNO_PORT);
+    if (!socket.waitForConnected(connect_ms)){
+        return ChirunoTest::NO_ANSWER;
+    }
+    bool lower = false;
+    QElapsedTimer timer;
+    timer.start();
+    (void)read_chiruno(
+        socket, 50,
+        [&]{ return lower || timer.elapsed() > picture_ms; },
+        [&](bool top, const QImage&, int64_t){ lower |= !top; }
+    );
+    return lower ? ChirunoTest::PICTURES : ChirunoTest::NO_PICTURE;
 }
 
 QString wifi_host(Logger& logger){
@@ -1147,7 +1170,7 @@ public:
 class Test_ThreeDSLink_Wifi : public UnitTest{
 public:
     Test_ThreeDSLink_Wifi()
-        : UnitTest("AIPlaysAll::ThreeDS - the stream finds HzMod and ChirunoMod by itself")
+        : UnitTest("AIPlaysAll::ThreeDS - the stream finds ChirunoMod by itself")
     {}
     virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
         std::string failures;
@@ -1156,10 +1179,8 @@ public:
                 failures += what + "\n";
             }
         };
-        for (HzKind kind : {HzKind::CHIRUNOMOD, HzKind::HZMOD}){
-            const bool hzmod = kind == HzKind::HZMOD;
-            const std::string name = hzmod ? "HzMod: " : "ChirunoMod: ";
-            MadeUpHzMod console(kind);
+        {
+            MadeUpChiruno console;
             if (!console.listening()){
                 //  Another program on this computer has the port.
                 return true;
@@ -1169,28 +1190,65 @@ public:
             std::unique_ptr<Stream> stream = make_wifi_stream("127.0.0.1", 75, true);
             stream->start();
             try{
-                wait_for_pictures(scope, *stream, 20000, true);
+                wait_for_pictures(scope, *stream, 20000);
                 //  The page that the program runs on has the same picture.
                 const QImage shown = page_picture(fps, 1200, size);
-                check(!shown.isNull() && size == stream->latest().both().size() && fps > 0, name + "the page of the program shows it");
-                check(stream->top_only() == hzmod, name + "the screens that it sends");
-                check(stream->latest().bottom.isNull() == hzmod, name + "the lower screen");
-                check(hzmod || console.connections() == 2, name + "the second command was the right one");
-                wait_for_pictures(scope, *stream, 20000);
-                check(!hzmod, name + "both screens are asked for, and only one comes");
+                check(!shown.isNull() && size == stream->latest().both().size() && fps > 0, "the page of the program shows it");
+                check(console.connections() == 1, "the first connection was the right one");
             }catch (OperationFailedException& e){
-                check(hzmod && e.message().find("ChirunoMod") != std::string::npos, name + e.message());
+                check(false, e.message());
             }
 
             //  The reset of a game: the stream stops first, and comes back by itself.
             stream->rest(1000);
             const uint64_t before = stream->latest().count;
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
-            check(stream->latest().count == before, name + "no pictures during a reset");
-            check(stream->wait_newer(before, 10000), name + "the pictures come back after a reset");
+            check(stream->latest().count == before, "no pictures during a reset");
+            check(stream->wait_newer(before, 10000), "the pictures come back after a reset");
             stream->stop();
             stream.reset();
-            check(page_picture(fps, 1200, size).isNull() && fps == 0, name + "and nothing once the program is done");
+            check(page_picture(fps, 1200, size).isNull() && fps == 0, "and nothing once the program is done");
+
+            //  Who stops at once leaves a ChirunoMod that still works.
+            {
+                const std::unique_ptr<Stream> short_one = make_wifi_stream("127.0.0.1", 75, true);
+                const int connections = console.connections();
+                short_one->start();
+                for (int c = 0; c < 500 && console.connections() == connections; c++){
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                short_one->stop();
+            }
+            check(test_chiruno("127.0.0.1", 4000, 20000) == ChirunoTest::PICTURES, "a program that stops at once leaves it in order");
+            check(!console.hangs(), "no connection was over too soon");
+            //  ... and one that only looks whether it answers does not: that is
+            //  what this made-up one is for.
+            //  (More than once: on a busy computer one can last longer.)
+            for (int c = 0; c < 10 && !console.hangs(); c++){
+                {
+                    QTcpSocket socket;
+                    socket.connectToHost("127.0.0.1", (quint16)CHIRUNO_PORT);
+                    check(socket.waitForConnected(4000), "it answers");
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            }
+            check(test_chiruno("127.0.0.1", 4000, 1000) == ChirunoTest::NO_PICTURE && console.hangs(), "a connection of a moment makes it hang");
+        }
+        {
+            //  Another program on that port: no picture, and a message that says what to start.
+            const MadeUpChiruno console(true);
+            const std::unique_ptr<Stream> stream = make_wifi_stream("127.0.0.1", 75, true);
+            stream->start();
+            try{
+                wait_for_pictures(scope, *stream, 3000);
+                check(!console.listening(), "a picture came from another program");
+            }catch (OperationFailedException& e){
+                check(
+                    !console.listening() || e.message().find("it may be another program than ChirunoMod") != std::string::npos,
+                    "another program: " + e.message()
+                );
+            }
+            stream->stop();
         }
         {
             //  A program that gets no picture: the page shows none, also not
