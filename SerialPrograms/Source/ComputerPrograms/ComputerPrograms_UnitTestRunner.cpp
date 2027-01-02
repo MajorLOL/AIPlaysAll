@@ -156,6 +156,7 @@
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_PcAlert.h"
+#include "AIPlaysAll/AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll/AIPlaysAll_ShortSounds.h"
 #include "AIPlaysAll/AIPlaysAll_DiscordLog.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
@@ -415,6 +416,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
     AIPlaysAll::add_tests_PcAlert(ret);
+    AIPlaysAll::add_tests_PoolThread(ret);
     AIPlaysAll::add_tests_ShortSounds(ret);
     AIPlaysAll::DiscordLog::add_tests_DiscordLog(ret);
     AIPlaysAll::add_tests_SwitchPi(ret);

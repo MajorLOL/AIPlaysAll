@@ -44,7 +44,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
-#include <thread>
+#include "AIPlaysAll_PoolThread.h"
 
 namespace PokemonAutomation{
 
@@ -114,7 +114,7 @@ private:
     std::condition_variable m_cv;
     bool m_stopping = false;
     std::deque<Job> m_jobs;
-    std::thread m_thread;
+    PoolThread m_thread;
 };
 
 //  A whisper from the account of the saved token to a viewer (Twitch's

@@ -26,6 +26,7 @@
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoMap.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_StuckWatch.h"
 
 namespace PokemonAutomation{
@@ -1096,8 +1097,21 @@ QString PhoneBot::setting_text(const QString& key, const QString& fallback){
 }
 
 Throw::Later PhoneBot::screenshot_later(){
-    std::shared_future<cv::Mat> shot = std::async(std::launch::async, [this]{ return m_phone.screenshot(); }).share();
-    return [shot]{ return shot.get(); };
+    //  (As std::async: the last one that holds this waits for the picture.)
+    struct Shot{
+        std::promise<cv::Mat> taken;
+        std::shared_future<cv::Mat> picture = taken.get_future().share();
+        PoolThread thread;                                  //  the last member: it uses the others
+    };
+    const std::shared_ptr<Shot> shot = std::make_shared<Shot>();
+    shot->thread = PoolThread([this, raw = shot.get()]{
+        try{
+            raw->taken.set_value(m_phone.screenshot());
+        }catch (...){
+            raw->taken.set_exception(std::current_exception());
+        }
+    });
+    return [shot]{ return shot->picture.get(); };
 }
 
 QString PhoneBot::send(const QStringList& args){
@@ -1144,7 +1158,7 @@ int PhoneBot::adb_start(const QStringList& argv, bool capture){
     const int handle = m_next_handle++;
     std::unique_ptr<Running> running = std::make_unique<Running>();
     Running* slot = running.get();
-    slot->thread = std::thread([this, argv, slot]{
+    slot->thread = PoolThread([this, argv, slot]{
         try{
             slot->out = send(argv);
         }catch (const std::exception& e){

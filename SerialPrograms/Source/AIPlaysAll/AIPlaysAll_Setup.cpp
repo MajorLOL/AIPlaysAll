@@ -150,6 +150,7 @@
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll_Panel.h"
+#include "AIPlaysAll_PoolThread.h"
 #include "AIPlaysAll_QtFaults.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_RunStats.h"
@@ -6627,7 +6628,7 @@ public:
         const QSize picture = m_picture.size();
         const PhoneSource phone = m_phone;
         std::shared_ptr<PhoneTouches> touches = m_touches;
-        std::thread([phone, touches, picture, from, to, ms, swipe]{
+        PoolThread([phone, touches, picture, from, to, ms, swipe]{
             std::lock_guard<std::mutex> lock(touches->lock);
             try{
                 const MobileAgent agent(phone.host, phone.port, phone.token, 5000);
@@ -6997,7 +6998,7 @@ private:
         if (m_phone_audio){
             //  The last holder waits for its thread (a connection that is being
             //  made can take seconds): not on the window's thread.
-            std::thread([audio = std::move(m_phone_audio)]() mutable{
+            PoolThread([audio = std::move(m_phone_audio)]() mutable{
                 audio.reset();
             }).detach();
             m_phone_audio.reset();
@@ -7033,7 +7034,7 @@ private:
         std::shared_ptr<PhoneAsk> state = std::make_shared<PhoneAsk>();
         m_ask = state;
         const PhoneSource phone = m_phone;
-        std::thread([phone, state]{
+        PoolThread([phone, state]{
             QString message;
             bool ok = false;
             try{
